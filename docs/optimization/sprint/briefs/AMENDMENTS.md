@@ -10413,3 +10413,45 @@ Written by the advising session on machine A. Sources: nine readers of mine (rea
 
 1. Read from the byte copies of both `variables.json` (168.2, item 4): with its cards on (machine C) and with them off (machine B) A1 held the same four variables (the product cooler's outlet temperature, the second bed's volume, the split of the tee after the compressors, the feed pumps' outlet pressure) and kept the same seven for the search. Its bounds have about the same width around each base's own values.
 2. The two chain bases are not equal. They differ in the first bed's volume, in the column's top pressure, in the feed preheater's and the reactor effluent cooler's outlet temperatures, in the split of the tee after the compressors and in the tower feed heater's outlet temperature. So the two searches show that the search works with A1's cards on and off. They do not show what the cards change in the result (168.2).
+
+## 170. Saturday 5 December, 10:59: machine A's full suite on ced449f shows no new failure (24 failed as on c03f414, 12307 passed): the build is read; what machines B and C start when their searches end (machine B: the rehearsal of the section's second run of record; machine C: the worktree's proof, then the whole-case search with A1's cards off on its own base); the key `screening_fold` is not built before the tag; P-S1's row T30 is its BUILD REQUEST
+
+Written by the advising session on machine A. Sources: machine A's suite logs on c03f414 and on ced449f; the top lines of B-S1 (at de9f413) and of C-R (at 623de99); A-S1's message of 10:30 UTC and its note at 445ba88; P-S1's note at 0854d39. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 170.1 Machine A's full suite on ced449f: the reading of the build
+
+1. THE COUNTS. Machine A's full suite (`tests/optim` and `tests/paper`; no HYSYS and no model call) ran on ced449f from 10:06:36 to 10:58:41 UTC in machine A's build folder: 24 failed, 12307 passed, 6 skipped. No file of the folder changed.
+2. AGAINST c03f414 (24 failed, 12250 passed, 6 skipped): the 24 failed tests are the same 24 by name. No new failure, no new error, and none gone. 57 more tests pass: the new tests of the build.
+3. THE READING STANDS FROM 10:58:41 UTC. Every failure is one of the known 24, as on the tree of the NG3 merge. From now on a HYSYS run may start from ced449f (`RULES.md`, section 6, the night builds, point 4; `TIMELINE.md`, section 5, point 6, with Haochen's exception). Those pages name the entry of machine C's suite runner. Machine C runs a search and can run no suite, so I take machine A's run of the same two suites as the reading (168.6, item 3). I do not call the build green by point 5: B-S2's branch is left out of it on purpose, until Haochen's answer on `not_offered`.
+4. THE TWO RUNNING SEARCHES started about 68 minutes before this reading stood. The suite found nothing on their path. They stay development steps "started before their build was read" until Haochen's word (his page, point 1.7): nothing of them enters `PARTS.md`, and no row of record and no number for a page rests on them.
+
+### 170.2 What machines B and C start when their whole-case searches end
+
+1. COMMON TO BOTH. Each step below is a development step, never a run of record. It starts from ced449f, which is read (170.1), unless a later amendment names a newer build with its reading. It starts only after the ended search's own work is done: its record check with `--chain-run`, and the reports and byte copies of 156.2, item 5, and 168.4. A fresh run folder and a dry run first, as always. The reports of 168.4 are owed for each new search too, and A1's facts as 164.2, item 2, lists them.
+2. MACHINE B: THE REHEARSAL OF THE SECTION'S SECOND RUN OF RECORD (the cards on). It has not run since B-S2's fix of A1.
+   (a) the section in one line to its dry run, in machine B's run worktree at ced449f, as its chain run of 05:33 UTC, with one change: `--cards basis,reviewer`;
+   (b) then the section's search on that base, the line of its search of 05:39 UTC with one change: `--cards a1`;
+   (c) at its end the record check with `--chain-run`, and the prompt audit's hit lines counted by class.
+   The top line says what A1 did with its cards on the section (from the model or not, its tries, the slots not offered, what it held and kept) and whether F1 checks the front.
+3. MACHINE C: TWO STEPS.
+   (a) THE WORKTREE'S PROOF (169.5, item 4): the section in one line from a detached worktree at ced449f, with `--cards basis,reviewer` and `--stop-after dry_run`. C-R shows the `git_status` of its `run_case_command.json`. If the chain cannot find the key file from the worktree without a copy of it, C-R makes no copy, says so in its top line and goes on with (b);
+   (b) THE WHOLE-CASE SEARCH WITH A1'S CARDS OFF ON ITS OWN BASE: the line of `runs\c_cs4_search_4` once more on `runs\c_cs4_2\base`, in a fresh folder, with one change: no `--cards`. With the search that runs now it makes a pair on one base and one build that differs in A1's cards only (and in what A1 answers from call to call).
+4. THE SUITE RUNNER on machine C starts no line from the search's end until C-R's top line says that the steps of this section have ended. C-R's top line says at the search's end that the steps follow. Machine A's suite reads the next build.
+5. WHY THESE STEPS. The section's runs of record are one with the cards off and one with the cards on. Machine B's two section searches of today ran with the cards off, and both ended with a front that F1 checked. The cards-on search of the section has not been tried. And today's two whole-case searches run on two bases that are not equal (168.2), so they cannot show what A1's cards change.
+6. IF HAOCHEN RULES that the two running searches are restarted (his page, point 1.7), this section falls, and a new order follows.
+
+### 170.3 The key `screening_fold` is not built before the tag
+
+1. A-S1'S ANSWERS to my two questions (its message of 10:30 UTC; its note at 445ba88): (a) the fold's two lines go to the output stream only. No file that the launcher writes holds them. Where `tools/sprint/run_case.py` starts the search, it saves the launcher's whole output in `stage_search.out.txt` of the chain's run folder; (b) the fold can be rebuilt from a run's records through the base: the launcher record's `plain_base` with its SHA-256, the D0 record and the manifest that `plain_base.json` covers, and the fold's function at the record's `code_commit`. The `engine_configuration_sha256` of `paper_summary.json` hashes the folded plan and the kept rows, so it confirms the rebuild. A reader of mine checks both answers with c920842; a difference is published.
+2. RULED: the key is not built before the tag. A new field needs a sentence of `STRUCTURE.md`, which is Haochen's, a change in the path that writes the manifest at every search's start, one more build and its reading. The fold is already kept by what item 1 names, and each dry run's output, which holds the fold's lines, stands as a byte copy beside the stream's note. A-S1's proposal is recorded as a possible change after the paper is handed in.
+3. THE PAPER states the rule as a limit: a unit that the builder made as several objects is priced on its one row of the cost table, a reactor's beds by the sum of their volumes.
+
+### 170.4 An addition to 169.1, item 3 (a)
+
+A-S1 says that the comparison cuts a name at the first slash for two words: `tray_section` and `column_spec`. The order of 169.1, item 3 (a), holds for both: each takes its column as the evaluator does, with one test for each.
+
+### 170.5 Recorded
+
+1. P-S1's row T30 (36342f9, pushed 10:56 UTC) is its BUILD REQUEST for the five orders of 169.3, item 2. It enters the next build. My readers read it with that build's delta.
+2. B-S1 read amendment 169 at 10:50 UTC and makes its copies beside the running search. Machine B's search at 10:49:31 UTC: 87 rows (the base row, 32 screening rows, the 35 rows of the initial design and 19 rows of the pairs), 73 converged, 14 failed (13 by `column_unconverged`, 1 by the drill's crash); 2 planned recycles besides the drill's restart. At this pace machine B's search reaches F1 well before 16:00 UTC.
+3. THE NEXT BUILD is cut when A-S1's next commit and C-R's fix of the aid stand (P-S1's stands). Machine A's suite reads it before any HYSYS run starts from it (168.6, item 6).
