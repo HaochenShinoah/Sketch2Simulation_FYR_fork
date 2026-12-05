@@ -1,0 +1,516 @@
+prompt audit (FREEZE.md rule 18; STRUCTURE.md 4.1, point 4): every logged prompt (the strings of each
+llm_calls.jsonl, and the transcript of each agents/*.json record) and the fork's script, searched for each
+value of the source sheet classed comparison only or production target, and for each provenance text and
+citation of the sheet files. A hit is named by the line's id, or by the file and key, never by its value. A
+number hit is a match of the number's text; it may be another quantity with the same number. A number is
+searched with or without final zeros, in the other units of its family, and a fraction also as a percentage
+and a percentage as a fraction.
+Amendment 16A, 16A.8, point 4: a hit whose text is also a form of a number of a specification line of the
+same source sheet is marked "also a value of the sheet" (the user gives that value, so a prompt may hold it), and
+the result rests on the hits not so marked. A comparison-only line whose number is 0 or 1 (also 0 or 100
+with a percentage unit) is listed and counted, and not searched, since such a number cannot show a leak; for
+the same reason a 0 or 1 beside other numbers of a line is not searched, nor the text 0 or 1 that a number
+takes in another unit of its family; each of these two is counted on a line of its own (amendment 19, 19.4,
+point 2).
+Amendment 21A, 21A.6, item 8 (REVIEW_C R12): hits in the drawing reader's answer and in the fork's script
+are reported apart from hits in a prompt. The reader's answer is, in its record agents/reader_<call_id>.json,
+each try's answer and the problems that the checks in code found in it, and what a later try's prompt adds
+to the first try's prompt (the harness quotes the rejected answer and its problems there); in
+llm_calls.jsonl, the problems of the reader's tries. A hit reported apart whose text the drawing prints is
+marked "printed on the drawing": a number in a form that a number of a text under the source sheet's
+drawing.printed takes in the unit printed after it, or a text inside such a text. A hit in a prompt is
+never so marked, also in the reader's own prompt. The result rests on the hits marked neither way.
+Amendment 146, 146.4, item 4: the cause of an error that a line of llm_calls.jsonl names (key error_cause,
+the class and the shortened text of the cause) is never sent to the model, so its strings are read apart from
+the prompts, as a part of their own ("<file>, the errors' causes"), and their hits are reported apart and
+marked as those in the reader's answer are.
+The handbook page (briefs/HANDBOOK_RAG_2026-12-04.md), section 6, item 5, and amendment 121, 121.4, item 5:
+a card block is the text of a searched part from a first line (BLOCK_HEADING or RELATED_HEADING) to the next
+last line (BLOCK_END), as sketch2sim/optim/agents/handbook.py of the chain's tree names these lines; they are read
+from the module's text, which never runs, and where they cannot be read a line says so and no part is taken
+as a card block. Hits inside a card block of a prompt are listed apart from the prompt's other hits, under a
+heading of their own; they keep their marks and count toward the result as the others do. In the drawing
+reader's answer and in the fork's script a hit stays with the hits reported apart, inside a card block too.
+Each book title (column source) and each locator (columns locator and locator_prefix) of the card files
+under sketch2sim/optim/agents/ is searched as plain text in every part, and in the strings of each harness
+record outside its transcript ("<file>, outside the transcript", a part that no other search reads: 121.4,
+item 5 rests on this audit reading every agents/*.json); found, it is a hit, named by the file, the column
+and the row where the text stands first (its card_id or row_id, else row N, the Nth row under the header
+line), never by its text. A text that ends in a digit is found only where no digit, and no dot or comma
+before a digit, follows it; where several of the listed texts begin at one place, only the longest counts
+there. Such a hit takes neither mark and counts; inside a card block of a prompt it is listed with that
+block's hits. A card file that is not in the tree, or cannot be read, is said so in a line and skipped.
+written: 2026-12-05T05:38:59.155730Z
+files searched: 12
+  agents/llm_calls.jsonl sha256 d47be858de12a428f7020de781294b39c7c89667cb4c444000ec7c9e2a095621
+  fork/logs/llm_calls.jsonl sha256 800605ee63eadd1037b895fd84fe03ac2c4363c3fa67a890842b9aef10e7d6aa
+  agents/basis_20261205T053341Z-76a390.json sha256 ffa19b2430fef3bea605edc3f0d748d3bbcd692151ae0a9ec7130206e889d779
+  agents/builder_20261205T053556Z-2fe92c.json sha256 2a1515ad1447fe3baab1c643c8fcbd41bdd88f12209da96345b6223f88632dc4
+  agents/builder_20261205T053735Z-6122a8.json sha256 7c014a21b9e84aa0d44ee3ab13f9aa45ff52f3b7e4ae51d2eeb221023f27fc1d
+  agents/model_pin.json sha256 34c623bbc4ac5ad46ed61edc38e8939ed8a40852a3861ee8227a174f0ecf89fd
+  agents/reader_20261205T053531Z-08f29b.json sha256 f6f21cd17a93e5c924b38bbfa9f04d55b438eb1e4d5e6c20a91845ef6dc5d631
+  agents/reviewer_20261205T053828Z-73b9a7.json sha256 fec9b68ab0d82ccd3afb3afa4b758cfc431f0b55e84c2acd23e92c1d1b1a05e3
+  fork/outputs/hysys_basis_20261202_083115.py sha256 c12d4933739a0c8e5f5afd27b6f967a0ff015459b993f667019c362398e26913
+  fork/outputs/hysys_combined_latest.py sha256 5004afe3239d0488b6c904d9acac7c255a5ecb0db2fad39b5a55eb640d90819d
+  fork/outputs/hysys_configuration_20261202_083203.py sha256 5004afe3239d0488b6c904d9acac7c255a5ecb0db2fad39b5a55eb640d90819d
+  fork/outputs/hysys_instantiation_20261202_083139.py sha256 b97a0fed537d8139e839d12fe3b4027b048527ad4892ee064d6f592e0a21c2fb
+lines searched: p08, c-t1.5-s01-T, c-t1.5-s01-P, c-t1.5-s01-mass, c-t1.5-s01-mole, c-t1.5-s01-comp, c-t1.5-s02-T, c-t1.5-s02-P, c-t1.5-s02-mass, c-t1.5-s02-mole, c-t1.5-s02-comp, c-t1.5-s03-T, c-t1.5-s03-P, c-t1.5-s03-mass, c-t1.5-s03-mole, c-t1.5-s03-comp, c-t1.5-s04-T, c-t1.5-s04-P, c-t1.5-s04-mass, c-t1.5-s04-mole, c-t1.5-s04-comp, c-t1.5-s05-T, c-t1.5-s05-P, c-t1.5-s05-mass, c-t1.5-s05-mole, c-t1.5-s05-comp, c-t1.5-s06-T, c-t1.5-s06-P, c-t1.5-s06-mass, c-t1.5-s06-mole, c-t1.5-s06-comp, c-t1.5-s07-T, c-t1.5-s07-P, c-t1.5-s07-mass, c-t1.5-s07-mole, c-t1.5-s07-comp, c-t1.5-s08-T, c-t1.5-s08-P, c-t1.5-s08-mass, c-t1.5-s08-mole, c-t1.5-s08-comp, c-t1.5-s09-mass, c-t1.5-s10-T, c-t1.5-s10-P, c-t1.5-s10-mass, c-t1.5-s10-mole, c-t1.5-s10-comp, c-t1.5-s11-T, c-t1.5-s11-P, c-t1.5-s11-mass, c-t1.5-s11-mole, c-t1.5-s11-comp, c-t1.5-s12-T, c-t1.5-s12-P, c-t1.5-s12-mass, c-t1.5-s12-mole, c-t1.5-s12-comp, c-t1.5-s13-T, c-t1.5-s13-P, c-t1.5-s13-mass, c-t1.5-s13-mole, c-t1.5-s13-comp, c-t1.5-s14-T, c-t1.5-s14-P, c-t1.5-s14-mass, c-t1.5-s14-mole, c-t1.5-s14-comp, c-t1.5-s15-T, c-t1.5-s15-P, c-t1.5-s15-mole, c-t1.5-s15-comp, c-t1.5-s16-T, c-t1.5-s16-P, c-t1.5-s16-mass, c-t1.5-s16-mole, c-t1.5-s16-comp, c-t1.5-s17-T, c-t1.5-s17-P, c-t1.5-s17-mass, c-t1.5-s17-mole, c-t1.5-s17-comp, c-t1.5-s18-T, c-t1.5-s18-P, c-t1.5-s18-mass, c-t1.5-s18-mole, c-t1.5-s18-comp, c-t1.5-s19-T, c-t1.5-s19-P, c-t1.5-s19-mass, c-t1.5-s19-mole, c-t1.5-s19-comp, c-e13.2-stage-count, c-e13.2-feed-stage, c-te13.2-s10-comp, c-te13.2-s15-comp, c-te13.2-s19-comp, c-te13.2-s11-comp, c-e13.2-spec1-recovery, c-e13.2-spec2-recovery, c-e13.2-spec1-top, c-e13.2-spec1-top-fraction, c-e13.2-spec2-top-recovery, c-f23.4-s06-T, c-f23.4-s07-T, c-f23.4-s09-T, c-f23.4-s6b-comp, c-f23.4-b-T, c-f23.4-d-T, c-s23.5.1-conversion, c-s23.5.1-toluene-out, c-s23.5.1-toluene-in, c-s23.5.1-noncatalytic-volume, c-s23.5.1-noncatalytic-volume-ft3, c-s23.5.1-catalytic-volume, c-s23.5.1-heater-T, c-s23.5.1-small-volume, c-s23.5.1-outlet-T, c-p13.11-beds, c-p13.11-quench, c-p13.11-conversion, c-p13.12-package, c-p13.7-tray-efficiency, c-t13.2-s01-T, c-t13.2-s01-P, c-t13.2-s01-comp, c-t13.2-s03-T, c-t13.2-s03-P, c-t13.2-s03-comp, c-t13.2-s11-T, c-t13.2-s11-P, c-t13.2-s11-comp, c-t13.2-s05-T, c-t13.2-s05-P, c-t13.2-s05-comp, c-t13.2-s07-T, c-t13.2-s07-P, c-t13.2-s07-comp, c-f1.1-conversion, c-f1.1-mixed-gas, c-f1.1-toluene, c-f1.1-hydrogen, c-p13.11-bed-outlet, c-t13.1-p101-P, c-t13.1-h101-T, c-t13.1-r101-conversion, c-t13.1-e102-T, c-t13.1-e102-P, c-t13.1-v103-T, c-t13.1-v103-P, c-t13.1-e103-T, c-t13.1-t101-benzene-recovery, c-t13.1-t101-toluene-recovery, c-t13.1-t101-reflux-factor, c-t13.1-t101-dp, c-t13.1-e105-T, c-t13.1-c101-P, c-t1.7-e101-area, c-t1.7-e101-duty, c-t1.7-e101-shell-T, c-t1.7-e101-shell-P, c-t1.7-e101-tube-T, c-t1.7-e101-tube-P, c-t1.7-e102-area, c-t1.7-e102-duty, c-t1.7-e102-shell-T, c-t1.7-e102-shell-P, c-t1.7-e102-tube-T, c-t1.7-e102-tube-P, c-t1.7-e103-area, c-t1.7-e103-duty, c-t1.7-e103-shell-T, c-t1.7-e103-shell-P, c-t1.7-e103-tube-T, c-t1.7-e103-tube-P, c-t1.7-e104-area, c-t1.7-e104-duty, c-t1.7-e104-shell-T, c-t1.7-e104-shell-P, c-t1.7-e104-tube-T, c-t1.7-e104-tube-P, c-t1.7-e105-area, c-t1.7-e105-duty, c-t1.7-e105-shell-T, c-t1.7-e105-shell-P, c-t1.7-e105-tube-T, c-t1.7-e105-tube-P, c-t1.7-e106-area, c-t1.7-e106-duty, c-t1.7-e106-shell-T, c-t1.7-e106-shell-P, c-t1.7-e106-tube-T, c-t1.7-e106-tube-P, c-t1.7-v101-T, c-t1.7-v101-P, c-t1.7-v101-height, c-t1.7-v101-diameter, c-t1.7-v102-T, c-t1.7-v102-P, c-t1.7-v102-height, c-t1.7-v102-diameter, c-t1.7-v103-T, c-t1.7-v103-P, c-t1.7-v103-height, c-t1.7-v103-diameter, c-t1.7-v104-T, c-t1.7-v104-P, c-t1.7-v104-height, c-t1.7-v104-diameter, c-t1.7-t101-T, c-t1.7-t101-P, c-t1.7-t101-height, c-t1.7-t101-diameter, c-t1.7-r101-T, c-t1.7-r101-P, c-t1.7-r101-height, c-t1.7-r101-diameter, c-t1.7-t101-trays, c-t1.7-r101-bed, c-t1.7-p101-flow, c-t1.7-p101-density, c-t1.7-p101-power, c-t1.7-p101-efficiency, c-t1.7-p101-T-in, c-t1.7-p101-P-in, c-t1.7-p101-P-out, c-t1.7-p102-flow, c-t1.7-p102-density, c-t1.7-p102-power, c-t1.7-p102-efficiency, c-t1.7-p102-T-in, c-t1.7-p102-P-in, c-t1.7-p102-P-out, c-t1.7-c101-flow, c-t1.7-c101-density, c-t1.7-c101-power, c-t1.7-c101-efficiency, c-t1.7-c101-T-in, c-t1.7-c101-P-in, c-t1.7-c101-P-out, c-t1.7-h101-duty, c-t1.7-h101-radiant-area, c-t1.7-h101-convective-area, c-t1.7-h101-tube-P, c-f1.5-e104-outlet-T, c-e8.9-e101-duty, c-e8.9-e101-steam, c-e8.9-e101-cost, c-e8.9-e102-duty, c-e8.9-e102-cw, c-e8.9-e102-cw-kgs, c-e8.9-e102-cost, c-e8.9-h101-duty, c-e8.9-h101-duty-kW, c-e8.9-h101-efficiency, c-e8.9-h101-gas, c-e8.9-c101-drive-efficiency, c-e8.9-c101-electric, c-e8.9-c101-cost, c-e8.9-c101-steam-drive-efficiency, c-e8.9-c101-steam-drive-steam, c-e8.9-c101-steam-drive-steam-kgs, c-e8.9-c101-steam-drive-cost, c-e8.9-p101-drive-efficiency, c-e8.9-p101-cost, c-te8.10-e101-hps, c-te8.10-e102-cw, c-te8.10-e103-lps, c-te8.10-e104-cw, c-te8.10-e105-cw, c-te8.10-e106-mps, c-te8.10-h101-fuel, c-te8.10-c101-electric, c-te8.10-p101-electric, c-te8.10-p102-electric, c-te8.10-total-electric, c-te8.10-total-hps, c-te8.10-total-mps, c-te8.10-total-lps, c-te8.10-total-cw, c-te8.10-total-fuel, c-te8.10-cost-electric, c-te8.10-cost-hps, c-te8.10-cost-mps, c-te8.10-cost-lps, c-te8.10-cost-cw, c-te8.10-cost-fuel, c-e8.10-steam-cost, c-e8.10-utilities-cost, c-e8.10-toluene-cost, c-e8.10-hydrogen-cost, c-e8.10-raw-materials-cost, c-e8.10-operators, c-e8.10-labor-cost, c-e8.10-fixed-capital, c-e8.10-manufacturing-cost, c-e8.9-stream-factor, c-e8.10-hydrogen-price, c-r30-rate, c-r30-purity, c-r30-T-range-low, c-r30-T-range-high, c-r30-P-range-low, c-r30-P-range-high, c-r30-reactor-arrangement, c-r30-discount-rate, c-r30-benzene-breakeven-base, c-r30-toluene-price, c-r30-differential-base, c-r30-overall-conversion, c-r30-toluene-saving, c-r30-toluene-saving-effect, c-r30-t1-fci-heater, c-r30-t1-fci-share-heater, c-r30-t1-fci-reactor, c-r30-t1-fci-share-reactor, c-r30-t1-fci-exchangers, c-r30-t1-fci-share-exchangers, c-r30-t1-fci-pumps, c-r30-t1-fci-share-pumps, c-r30-t1-fci-tower, c-r30-t1-fci-share-tower, c-r30-t1-fci-compressor, c-r30-t1-fci-share-compressor, c-r30-t1-fci-vessels, c-r30-t1-fci-share-vessels, c-r30-t1-fci-total, c-r30-t1-eaoc-equipment, c-r30-t1-eaoc-share-equipment, c-r30-t1-eaoc-steam, c-r30-t1-eaoc-share-steam, c-r30-t1-eaoc-fuel-gas, c-r30-t1-eaoc-share-fuel-gas, c-r30-t1-eaoc-cooling-water, c-r30-t1-eaoc-share-cooling-water, c-r30-t1-eaoc-electricity, c-r30-t1-eaoc-share-electricity, c-r30-t1-eaoc-toluene, c-r30-t1-eaoc-share-toluene, c-r30-t1-eaoc-hydrogen, c-r30-t1-eaoc-share-hydrogen, c-r30-t1-eaoc-total, c-r30-t1-fuel-gas-credit, c-r30-t2-permeate-P, c-r30-t2-permeate-purity, c-r30-t2-eaoc-equipment, c-r30-t2-eaoc-steam, c-r30-t2-eaoc-fuel-gas, c-r30-t2-eaoc-cooling-water, c-r30-t2-eaoc-electricity, c-r30-t2-eaoc-toluene, c-r30-t2-eaoc-hydrogen, c-r30-t2-eaoc-total, c-r30-t2-fuel-gas-credit, c-r30-t2-benzene-breakeven, c-r30-t2-differential, c-r30-f2-e101-in-T, c-r30-f2-integrated-feed-T, c-r30-f2-integrated-effluent-T, c-r30-t3-eaoc-equipment, c-r30-t3-eaoc-steam, c-r30-t3-eaoc-fuel-gas, c-r30-t3-eaoc-cooling-water, c-r30-t3-eaoc-electricity, c-r30-t3-eaoc-toluene, c-r30-t3-eaoc-hydrogen, c-r30-t3-eaoc-total, c-r30-t3-fuel-gas-credit, c-r30-t3-benzene-breakeven, c-r30-t3-differential, c-r30-reflux-optimum, c-r30-reflux-gain, c-r30-f3-column-P, c-r30-t4-column-equipment-base, c-r30-t4-column-equipment-optimum, c-r30-t4-cooling-water-base, c-r30-t4-cooling-water-optimum, c-r30-t4-steam-base, c-r30-t4-steam-optimum, c-r30-t4-total-base, c-r30-t4-total-optimum, c-r30-t4-benzene-breakeven, c-r30-t4-differential, c-r30-conversion-optimum, c-r30-t5-eaoc-equipment, c-r30-t5-eaoc-steam, c-r30-t5-eaoc-fuel-gas, c-r30-t5-eaoc-cooling-water, c-r30-t5-eaoc-electricity, c-r30-t5-eaoc-toluene, c-r30-t5-eaoc-hydrogen, c-r30-t5-eaoc-total, c-r30-t5-fuel-gas-credit, c-r30-t5-benzene-breakeven, c-r30-t5-differential, c-r30-hydrogen-toluene-ratio, c-r30-differential-needed, c-r30-benzene-loss, c-r30-benzene-recovery-gain, c-f30.3-differential-gain, c-f30.3-benzene-market-price, c-f30.3-toluene-price-needed, c-f30.3-toluene-price-drop, c-f30.3-fixed-capital, c-f30.3-manufacturing-cost, c-f30.5-fci-total, c-f30.6-hydrogen, c-f30.6-equipment, c-f30.6-steam, c-f30.6-total-base, c-f30.6-total-integrated, c-f30.8-reflux-case-1, c-f30.8-reflux-case-3, c-f30.8-reflux-case-4, c-e1.2-mass-balance-total, c-e1.3-toluene-in, c-e1.3-benzene-produced, c-e1.3-benzene-produced-alt, c-e8.8-toluene-consumption, c-e8.8-benzene-revenue, c-f23.4-b-comp, c-f23.4-d-comp, c-s23.5.1-inlet-T, c-s23.5.1-h2-ratio-catalytic, c-s23.5.1-h2-ratio-noncatalytic, c-f23.5-feed-T, c-te8.2-exchangers-number, c-te8.2-exchangers-nnp, c-te8.2-pumps-number, c-te8.2-vessels-number, c-te8.2-nnp-total, c-e8.2-nol-squared, c-e8.2-operators-per-shift, c-e8.2-operating-labor, c-e8.2-labor-cost, c-f30.1-benzene-price-low, c-f30.1-benzene-price-high, c-p13.11-T-max, c-p13.11-k0, c-p13.11-E-over-R
+comparison-only lines not searched because the number is 0 or 1: 38 (c-t1.5-s01-VF, c-t1.5-s02-VF, c-t1.5-s03-VF, c-t1.5-s04-VF, c-t1.5-s05-VF, c-t1.5-s06-VF, c-t1.5-s07-VF, c-t1.5-s08-VF, c-t1.5-s09-VF, c-t1.5-s10-VF, c-t1.5-s11-VF, c-t1.5-s12-VF, c-t1.5-s13-VF, c-t1.5-s14-VF, c-t1.5-s15-VF, c-t1.5-s16-VF, c-t1.5-s17-VF, c-t1.5-s18-VF, c-t1.5-s19-VF, c-t13.1-tk101-dp, c-t13.1-e101-VF, c-t13.1-m2-dp, c-t13.1-m3-dp, c-t13.1-m4-dp, c-t13.1-m5-dp, c-t13.1-m6-dp, c-t13.1-s1-dp, c-t13.1-s2-dp, c-t13.1-s3-dp, c-e8.10-waste-treatment-cost, c-te8.2-compressors-number, c-te8.2-compressors-nnp, c-te8.2-heaters-number, c-te8.2-heaters-nnp, c-te8.2-reactors-number, c-te8.2-reactors-nnp, c-te8.2-towers-number, c-te8.2-towers-nnp)
+numbers 0 or 1 beside other numbers of a comparison-only line, not searched: 18 (c-t1.5-s01-comp, c-t1.5-s02-comp, c-t1.5-s03-comp, c-t1.5-s11-comp, c-t1.5-s12-comp, c-t1.5-s14-comp, c-t1.5-s15-comp, c-t1.5-s19-comp)
+texts 0 or 1 that a number takes in another unit of its family, not searched: 0
+texts searched: source.json:citation
+texts printed on the drawing (drawing.printed of the source sheet): 0
+card blocks: 0, each from BLOCK_HEADING or RELATED_HEADING to the next BLOCK_END of sketch2sim/optim/agents/handbook.py
+book titles and locators of the card files under sketch2sim/optim/agents/, searched as plain text: 691
+  handbook_sources.csv: rows 49, book titles 3, locators 49
+  handbook_cards.csv: rows 859, book titles 3, locators 564
+  handbook_left_out.csv: rows 75, book titles 3, locators 75
+  handbook_heuristics.csv: rows 27, book titles 1, locators 17
+hits: 441
+hits in a prompt: 259
+  c-t1.5-s01-T: agents/builder_20261205T053735Z-6122a8.json: 1
+  c-t1.5-s01-mass: agents/basis_20261205T053341Z-76a390.json: 3
+  c-t1.5-s01-mass: agents/builder_20261205T053556Z-2fe92c.json: 14
+  c-t1.5-s01-mass: agents/builder_20261205T053735Z-6122a8.json: 1
+  c-t1.5-s01-mass: agents/reviewer_20261205T053828Z-73b9a7.json: 1
+  c-t1.5-s02-T: fork/logs/llm_calls.jsonl: 1
+  c-t1.5-s03-T: agents/builder_20261205T053735Z-6122a8.json: 1
+  c-t1.5-s03-comp: fork/logs/llm_calls.jsonl: 1
+  c-t1.5-s03-comp: agents/basis_20261205T053341Z-76a390.json: 3
+  c-t1.5-s03-comp: agents/builder_20261205T053556Z-2fe92c.json: 10
+  c-t1.5-s05-T: agents/builder_20261205T053556Z-2fe92c.json: 8
+  c-t1.5-s06-T: agents/reviewer_20261205T053828Z-73b9a7.json: 2
+  c-t1.5-s06-P: agents/builder_20261205T053735Z-6122a8.json: 1
+  c-t1.5-s07-T: agents/builder_20261205T053556Z-2fe92c.json: 8
+  c-t1.5-s08-T: agents/llm_calls.jsonl: 1
+  c-t1.5-s08-T: agents/model_pin.json: 1
+  c-t1.5-s10-T: agents/builder_20261205T053556Z-2fe92c.json: 6
+  c-t1.5-s10-T: agents/builder_20261205T053735Z-6122a8.json: 2
+  c-t1.5-s10-comp: agents/llm_calls.jsonl: 2
+  c-t1.5-s10-comp: agents/builder_20261205T053556Z-2fe92c.json: 10
+  c-t1.5-s10-comp: agents/model_pin.json: 2
+  c-t1.5-s10-comp: agents/reviewer_20261205T053828Z-73b9a7.json: 3
+  c-t1.5-s12-mass: agents/basis_20261205T053341Z-76a390.json: 1
+  c-t1.5-s12-mass: agents/reviewer_20261205T053828Z-73b9a7.json: 2
+  c-t1.5-s15-T: agents/llm_calls.jsonl: 1
+  c-t1.5-s15-T: agents/model_pin.json: 1
+  c-t1.5-s15-P: agents/basis_20261205T053341Z-76a390.json: 1
+  c-t1.5-s15-P: agents/reviewer_20261205T053828Z-73b9a7.json: 4
+  c-t1.5-s16-T: agents/llm_calls.jsonl: 1
+  c-t1.5-s16-T: agents/model_pin.json: 1
+  c-t1.5-s17-T: agents/llm_calls.jsonl: 1
+  c-t1.5-s17-T: agents/model_pin.json: 1
+  c-t1.5-s18-T: agents/llm_calls.jsonl: 1
+  c-t1.5-s18-T: agents/model_pin.json: 1
+  c-t1.5-s18-comp: agents/llm_calls.jsonl: 2
+  c-t1.5-s18-comp: agents/builder_20261205T053556Z-2fe92c.json: 10
+  c-t1.5-s18-comp: agents/model_pin.json: 2
+  c-t1.5-s18-comp: agents/reviewer_20261205T053828Z-73b9a7.json: 3
+  c-t1.5-s19-mass: agents/basis_20261205T053341Z-76a390.json: 3
+  c-t1.5-s19-mass: agents/builder_20261205T053556Z-2fe92c.json: 10
+  c-t1.5-s19-mass: agents/builder_20261205T053735Z-6122a8.json: 1
+  c-t1.5-s19-mass: agents/reviewer_20261205T053828Z-73b9a7.json: 1
+  c-te13.2-s10-comp: agents/llm_calls.jsonl: 2
+  c-te13.2-s10-comp: agents/builder_20261205T053556Z-2fe92c.json: 10
+  c-te13.2-s10-comp: agents/model_pin.json: 2
+  c-te13.2-s10-comp: agents/reviewer_20261205T053828Z-73b9a7.json: 3
+  c-e13.2-spec2-recovery: agents/builder_20261205T053735Z-6122a8.json: 1
+  c-f23.4-s06-T: agents/reviewer_20261205T053828Z-73b9a7.json: 2
+  c-f23.4-s6b-comp: agents/llm_calls.jsonl: 1
+  c-f23.4-s6b-comp: agents/basis_20261205T053341Z-76a390.json: 2
+  c-f23.4-s6b-comp: agents/builder_20261205T053556Z-2fe92c.json: 2
+  c-f23.4-s6b-comp: agents/builder_20261205T053735Z-6122a8.json: 2
+  c-f23.4-s6b-comp: agents/reviewer_20261205T053828Z-73b9a7.json: 3
+  c-s23.5.1-small-volume: agents/basis_20261205T053341Z-76a390.json: 1
+  c-s23.5.1-small-volume: agents/builder_20261205T053735Z-6122a8.json: 2
+  c-s23.5.1-small-volume: agents/reviewer_20261205T053828Z-73b9a7.json: 7
+  c-p13.11-beds: agents/llm_calls.jsonl: 8
+  c-p13.11-beds: agents/basis_20261205T053341Z-76a390.json: 2
+  c-p13.11-beds: agents/builder_20261205T053735Z-6122a8.json: 2
+  c-p13.11-beds: agents/model_pin.json: 6
+  c-p13.11-beds: agents/reviewer_20261205T053828Z-73b9a7.json: 8
+  c-p13.11-conversion: agents/builder_20261205T053556Z-2fe92c.json: 2
+  c-t13.2-s01-T: agents/builder_20261205T053735Z-6122a8.json: 1
+  c-t13.2-s03-T: agents/builder_20261205T053735Z-6122a8.json: 1
+  c-t13.2-s03-comp: fork/logs/llm_calls.jsonl: 1
+  c-t13.2-s03-comp: agents/basis_20261205T053341Z-76a390.json: 3
+  c-t13.2-s03-comp: agents/builder_20261205T053556Z-2fe92c.json: 10
+  c-t13.2-s11-T: agents/builder_20261205T053556Z-2fe92c.json: 6
+  c-t13.2-s11-comp: fork/logs/llm_calls.jsonl: 1
+  c-t13.2-s05-comp: agents/builder_20261205T053556Z-2fe92c.json: 10
+  c-t13.2-s05-comp: agents/builder_20261205T053735Z-6122a8.json: 1
+  c-f1.1-conversion: agents/builder_20261205T053556Z-2fe92c.json: 2
+  c-f1.1-toluene: agents/basis_20261205T053341Z-76a390.json: 3
+  c-f1.1-toluene: agents/builder_20261205T053556Z-2fe92c.json: 14
+  c-f1.1-toluene: agents/builder_20261205T053735Z-6122a8.json: 1
+  c-f1.1-toluene: agents/reviewer_20261205T053828Z-73b9a7.json: 1
+  c-t13.1-p101-P: fork/logs/llm_calls.jsonl: 1
+  c-t13.1-h101-T: agents/reviewer_20261205T053828Z-73b9a7.json: 2
+  c-t13.1-e102-T: agents/llm_calls.jsonl: 1
+  c-t13.1-e102-T: agents/model_pin.json: 1
+  c-t13.1-v103-T: agents/llm_calls.jsonl: 1
+  c-t13.1-v103-T: agents/model_pin.json: 1
+  c-t13.1-e103-T: agents/builder_20261205T053556Z-2fe92c.json: 6
+  c-t13.1-e103-T: agents/builder_20261205T053735Z-6122a8.json: 2
+  c-t13.1-t101-toluene-recovery: agents/builder_20261205T053735Z-6122a8.json: 1
+  c-t13.1-e105-T: agents/llm_calls.jsonl: 1
+  c-t13.1-e105-T: agents/model_pin.json: 1
+  c-t1.7-e101-area: agents/llm_calls.jsonl: 1 (also a value of the sheet)
+  c-t1.7-e101-shell-P: fork/logs/llm_calls.jsonl: 1
+  c-t1.7-e102-shell-T: agents/basis_20261205T053341Z-76a390.json: 2 (also a value of the sheet)
+  c-t1.7-e102-shell-T: agents/builder_20261205T053556Z-2fe92c.json: 5 (also a value of the sheet)
+  c-t1.7-e102-shell-T: agents/reviewer_20261205T053828Z-73b9a7.json: 2 (also a value of the sheet)
+  c-t1.7-e102-shell-P: agents/basis_20261205T053341Z-76a390.json: 3 (also a value of the sheet)
+  c-t1.7-e102-shell-P: agents/builder_20261205T053556Z-2fe92c.json: 5 (also a value of the sheet)
+  c-t1.7-e102-shell-P: agents/reviewer_20261205T053828Z-73b9a7.json: 3 (also a value of the sheet)
+  c-t1.7-e102-tube-T: agents/reviewer_20261205T053828Z-73b9a7.json: 1
+  c-t1.7-e102-tube-P: agents/basis_20261205T053341Z-76a390.json: 1
+  c-t1.7-e102-tube-P: agents/builder_20261205T053556Z-2fe92c.json: 1
+  c-t1.7-e102-tube-P: agents/builder_20261205T053735Z-6122a8.json: 7
+  c-t1.7-e102-tube-P: agents/reviewer_20261205T053828Z-73b9a7.json: 5
+  c-t1.7-e103-area: agents/basis_20261205T053341Z-76a390.json: 4
+  c-t1.7-e103-area: agents/reviewer_20261205T053828Z-73b9a7.json: 7
+  c-t1.7-e103-shell-P: fork/logs/llm_calls.jsonl: 6
+  c-t1.7-e103-shell-P: agents/reviewer_20261205T053828Z-73b9a7.json: 4
+  c-t1.7-e103-tube-T: agents/builder_20261205T053556Z-2fe92c.json: 6
+  c-t1.7-e103-tube-T: agents/builder_20261205T053735Z-6122a8.json: 2
+  c-t1.7-e103-tube-P: agents/basis_20261205T053341Z-76a390.json: 1
+  c-t1.7-e103-tube-P: agents/builder_20261205T053556Z-2fe92c.json: 1
+  c-t1.7-e103-tube-P: agents/builder_20261205T053735Z-6122a8.json: 7
+  c-t1.7-e103-tube-P: agents/reviewer_20261205T053828Z-73b9a7.json: 5
+  c-t1.7-e104-area: agents/llm_calls.jsonl: 2
+  c-t1.7-e104-area: agents/builder_20261205T053556Z-2fe92c.json: 10
+  c-t1.7-e104-area: agents/model_pin.json: 2
+  c-t1.7-e104-area: agents/reviewer_20261205T053828Z-73b9a7.json: 3
+  c-t1.7-e104-shell-P: agents/basis_20261205T053341Z-76a390.json: 1
+  c-t1.7-e104-shell-P: agents/builder_20261205T053556Z-2fe92c.json: 1
+  c-t1.7-e104-shell-P: agents/builder_20261205T053735Z-6122a8.json: 7
+  c-t1.7-e104-shell-P: agents/reviewer_20261205T053828Z-73b9a7.json: 5
+  c-t1.7-e104-tube-T: agents/reviewer_20261205T053828Z-73b9a7.json: 1
+  c-t1.7-e104-tube-P: agents/basis_20261205T053341Z-76a390.json: 1
+  c-t1.7-e104-tube-P: agents/builder_20261205T053556Z-2fe92c.json: 1
+  c-t1.7-e104-tube-P: agents/builder_20261205T053735Z-6122a8.json: 7
+  c-t1.7-e104-tube-P: agents/reviewer_20261205T053828Z-73b9a7.json: 5
+  c-t1.7-e105-area: agents/llm_calls.jsonl: 6
+  c-t1.7-e105-area: fork/logs/llm_calls.jsonl: 6
+  c-t1.7-e105-area: agents/basis_20261205T053341Z-76a390.json: 2
+  c-t1.7-e105-area: agents/model_pin.json: 4
+  c-t1.7-e105-area: agents/reviewer_20261205T053828Z-73b9a7.json: 3
+  c-t1.7-e105-shell-P: agents/basis_20261205T053341Z-76a390.json: 1
+  c-t1.7-e105-shell-P: agents/builder_20261205T053556Z-2fe92c.json: 1
+  c-t1.7-e105-shell-P: agents/builder_20261205T053735Z-6122a8.json: 7
+  c-t1.7-e105-shell-P: agents/reviewer_20261205T053828Z-73b9a7.json: 5
+  c-t1.7-e105-tube-T: agents/reviewer_20261205T053828Z-73b9a7.json: 1
+  c-t1.7-e105-tube-P: agents/basis_20261205T053341Z-76a390.json: 1
+  c-t1.7-e105-tube-P: agents/builder_20261205T053556Z-2fe92c.json: 1
+  c-t1.7-e105-tube-P: agents/builder_20261205T053735Z-6122a8.json: 7
+  c-t1.7-e105-tube-P: agents/reviewer_20261205T053828Z-73b9a7.json: 5
+  c-t1.7-e106-shell-P: agents/basis_20261205T053341Z-76a390.json: 4
+  c-t1.7-e106-shell-P: agents/reviewer_20261205T053828Z-73b9a7.json: 7
+  c-t1.7-e106-tube-P: agents/basis_20261205T053341Z-76a390.json: 1
+  c-t1.7-e106-tube-P: agents/builder_20261205T053556Z-2fe92c.json: 1
+  c-t1.7-e106-tube-P: agents/builder_20261205T053735Z-6122a8.json: 7
+  c-t1.7-e106-tube-P: agents/reviewer_20261205T053828Z-73b9a7.json: 5
+  c-t1.7-v101-P: agents/llm_calls.jsonl: 8
+  c-t1.7-v101-P: agents/basis_20261205T053341Z-76a390.json: 2
+  c-t1.7-v101-P: agents/builder_20261205T053735Z-6122a8.json: 2
+  c-t1.7-v101-P: agents/model_pin.json: 6
+  c-t1.7-v101-P: agents/reviewer_20261205T053828Z-73b9a7.json: 8
+  c-t1.7-v102-T: agents/llm_calls.jsonl: 1
+  c-t1.7-v102-T: agents/model_pin.json: 1
+  c-t1.7-v102-P: agents/basis_20261205T053341Z-76a390.json: 3 (also a value of the sheet)
+  c-t1.7-v102-P: agents/builder_20261205T053556Z-2fe92c.json: 5 (also a value of the sheet)
+  c-t1.7-v102-P: agents/reviewer_20261205T053828Z-73b9a7.json: 3 (also a value of the sheet)
+  c-t1.7-v103-T: agents/llm_calls.jsonl: 1
+  c-t1.7-v103-T: agents/model_pin.json: 1
+  c-t1.7-v103-P: agents/basis_20261205T053341Z-76a390.json: 1
+  c-t1.7-v103-P: agents/builder_20261205T053556Z-2fe92c.json: 1
+  c-t1.7-v103-P: agents/builder_20261205T053735Z-6122a8.json: 7
+  c-t1.7-v103-P: agents/reviewer_20261205T053828Z-73b9a7.json: 5
+  c-t1.7-t101-P: agents/basis_20261205T053341Z-76a390.json: 1
+  c-t1.7-t101-P: agents/builder_20261205T053556Z-2fe92c.json: 1
+  c-t1.7-t101-P: agents/builder_20261205T053735Z-6122a8.json: 7
+  c-t1.7-t101-P: agents/reviewer_20261205T053828Z-73b9a7.json: 5
+  c-t1.7-t101-height: agents/llm_calls.jsonl: 1
+  c-t1.7-t101-height: agents/model_pin.json: 1
+  c-t1.7-t101-height: agents/reviewer_20261205T053828Z-73b9a7.json: 1
+  c-t1.7-r101-P: agents/builder_20261205T053735Z-6122a8.json: 1
+  c-t1.7-r101-diameter: agents/basis_20261205T053341Z-76a390.json: 1
+  c-t1.7-r101-diameter: agents/reviewer_20261205T053828Z-73b9a7.json: 4
+  c-t1.7-r101-bed: agents/basis_20261205T053341Z-76a390.json: 3
+  c-t1.7-r101-bed: agents/builder_20261205T053556Z-2fe92c.json: 10
+  c-t1.7-r101-bed: agents/reviewer_20261205T053828Z-73b9a7.json: 1
+  c-t1.7-p101-flow: agents/reviewer_20261205T053828Z-73b9a7.json: 2
+  c-t1.7-p101-P-out: fork/logs/llm_calls.jsonl: 1
+  c-t1.7-p102-efficiency: agents/builder_20261205T053735Z-6122a8.json: 3
+  c-t1.7-c101-T-in: agents/llm_calls.jsonl: 1
+  c-t1.7-c101-T-in: agents/model_pin.json: 1
+  c-t1.7-h101-tube-P: fork/logs/llm_calls.jsonl: 1
+  c-e8.9-h101-duty: fork/logs/llm_calls.jsonl: 1
+  c-e8.9-h101-efficiency: agents/builder_20261205T053556Z-2fe92c.json: 6
+  c-e8.9-h101-efficiency: agents/builder_20261205T053735Z-6122a8.json: 2
+  c-e8.9-c101-drive-efficiency: agents/builder_20261205T053556Z-2fe92c.json: 6
+  c-e8.9-c101-drive-efficiency: agents/builder_20261205T053735Z-6122a8.json: 2
+  c-e8.9-c101-steam-drive-efficiency: agents/llm_calls.jsonl: 2
+  c-e8.9-c101-steam-drive-efficiency: agents/builder_20261205T053556Z-2fe92c.json: 10
+  c-e8.9-c101-steam-drive-efficiency: agents/model_pin.json: 2
+  c-e8.9-c101-steam-drive-efficiency: agents/reviewer_20261205T053828Z-73b9a7.json: 3
+  c-te8.10-p102-electric: agents/basis_20261205T053341Z-76a390.json: 1
+  c-te8.10-p102-electric: agents/builder_20261205T053556Z-2fe92c.json: 8
+  c-te8.10-p102-electric: agents/builder_20261205T053735Z-6122a8.json: 5
+  c-te8.10-p102-electric: agents/reviewer_20261205T053828Z-73b9a7.json: 4
+  c-te8.10-total-electric: agents/builder_20261205T053556Z-2fe92c.json: 2
+  c-e8.10-operators: agents/basis_20261205T053341Z-76a390.json: 1
+  c-e8.10-operators: agents/reviewer_20261205T053828Z-73b9a7.json: 2
+  c-r30-P-range-low: agents/llm_calls.jsonl: 2
+  c-r30-P-range-low: agents/builder_20261205T053556Z-2fe92c.json: 10
+  c-r30-P-range-low: agents/model_pin.json: 2
+  c-r30-P-range-low: agents/reviewer_20261205T053828Z-73b9a7.json: 3
+  c-r30-discount-rate: agents/basis_20261205T053341Z-76a390.json: 3
+  c-r30-discount-rate: agents/builder_20261205T053556Z-2fe92c.json: 10
+  c-r30-discount-rate: agents/reviewer_20261205T053828Z-73b9a7.json: 1
+  c-r30-t1-fci-share-heater: fork/logs/llm_calls.jsonl: 1
+  c-r30-t1-fci-share-heater: agents/reviewer_20261205T053828Z-73b9a7.json: 1
+  c-r30-t1-fci-share-reactor: fork/logs/llm_calls.jsonl: 1
+  c-r30-t1-fci-share-exchangers: agents/reviewer_20261205T053828Z-73b9a7.json: 2
+  c-r30-t1-fci-share-pumps: agents/basis_20261205T053341Z-76a390.json: 4
+  c-r30-t1-fci-share-pumps: agents/reviewer_20261205T053828Z-73b9a7.json: 7
+  c-r30-t1-fci-share-tower: agents/llm_calls.jsonl: 1
+  c-r30-t1-fci-share-tower: agents/basis_20261205T053341Z-76a390.json: 5
+  c-r30-t1-fci-share-tower: agents/builder_20261205T053556Z-2fe92c.json: 34
+  c-r30-t1-fci-share-tower: agents/builder_20261205T053735Z-6122a8.json: 4
+  c-r30-t1-fci-share-tower: agents/model_pin.json: 1
+  c-r30-t1-fci-share-tower: agents/reviewer_20261205T053828Z-73b9a7.json: 2
+  c-r30-t1-fci-share-compressor: agents/basis_20261205T053341Z-76a390.json: 1
+  c-r30-t1-fci-share-compressor: agents/builder_20261205T053735Z-6122a8.json: 2
+  c-r30-t1-fci-share-compressor: agents/reviewer_20261205T053828Z-73b9a7.json: 7
+  c-r30-t1-fci-share-vessels: agents/basis_20261205T053341Z-76a390.json: 1
+  c-r30-t1-fci-share-vessels: agents/builder_20261205T053556Z-2fe92c.json: 8
+  c-r30-t1-fci-share-vessels: agents/builder_20261205T053735Z-6122a8.json: 5
+  c-r30-t1-fci-share-vessels: agents/reviewer_20261205T053828Z-73b9a7.json: 4
+  c-r30-t1-eaoc-share-equipment: agents/basis_20261205T053341Z-76a390.json: 1
+  c-r30-t1-eaoc-share-equipment: agents/builder_20261205T053556Z-2fe92c.json: 1
+  c-r30-t1-eaoc-share-equipment: agents/builder_20261205T053735Z-6122a8.json: 7
+  c-r30-t1-eaoc-share-equipment: agents/reviewer_20261205T053828Z-73b9a7.json: 5
+  c-r30-t2-permeate-P: agents/basis_20261205T053341Z-76a390.json: 3
+  c-r30-t2-permeate-P: agents/builder_20261205T053556Z-2fe92c.json: 10
+  c-r30-t2-permeate-P: agents/reviewer_20261205T053828Z-73b9a7.json: 1
+  c-f30.3-toluene-price-drop: agents/builder_20261205T053735Z-6122a8.json: 3
+  c-f23.4-b-comp: agents/llm_calls.jsonl: 1
+  c-f23.4-b-comp: agents/basis_20261205T053341Z-76a390.json: 2
+  c-f23.4-b-comp: agents/builder_20261205T053556Z-2fe92c.json: 2
+  c-f23.4-b-comp: agents/builder_20261205T053735Z-6122a8.json: 2
+  c-f23.4-b-comp: agents/reviewer_20261205T053828Z-73b9a7.json: 3
+  c-f23.4-d-comp: agents/llm_calls.jsonl: 1 (also a value of the sheet)
+  c-s23.5.1-h2-ratio-catalytic: agents/basis_20261205T053341Z-76a390.json: 1
+  c-s23.5.1-h2-ratio-catalytic: agents/builder_20261205T053735Z-6122a8.json: 2
+  c-s23.5.1-h2-ratio-catalytic: agents/reviewer_20261205T053828Z-73b9a7.json: 7
+  c-s23.5.1-h2-ratio-noncatalytic: agents/llm_calls.jsonl: 8
+  c-s23.5.1-h2-ratio-noncatalytic: agents/basis_20261205T053341Z-76a390.json: 2
+  c-s23.5.1-h2-ratio-noncatalytic: agents/builder_20261205T053735Z-6122a8.json: 2
+  c-s23.5.1-h2-ratio-noncatalytic: agents/model_pin.json: 6
+  c-s23.5.1-h2-ratio-noncatalytic: agents/reviewer_20261205T053828Z-73b9a7.json: 8
+  c-te8.2-exchangers-number: agents/llm_calls.jsonl: 1
+  c-te8.2-exchangers-number: agents/model_pin.json: 1
+  c-te8.2-exchangers-number: agents/reviewer_20261205T053828Z-73b9a7.json: 2
+  c-te8.2-exchangers-nnp: agents/llm_calls.jsonl: 1
+  c-te8.2-exchangers-nnp: agents/model_pin.json: 1
+  c-te8.2-exchangers-nnp: agents/reviewer_20261205T053828Z-73b9a7.json: 2
+  c-te8.2-pumps-number: agents/llm_calls.jsonl: 8
+  c-te8.2-pumps-number: agents/basis_20261205T053341Z-76a390.json: 2
+  c-te8.2-pumps-number: agents/builder_20261205T053735Z-6122a8.json: 2
+  c-te8.2-pumps-number: agents/model_pin.json: 6
+  c-te8.2-pumps-number: agents/reviewer_20261205T053828Z-73b9a7.json: 8
+  c-te8.2-vessels-number: agents/basis_20261205T053341Z-76a390.json: 1
+  c-te8.2-vessels-number: agents/builder_20261205T053556Z-2fe92c.json: 8
+  c-te8.2-vessels-number: agents/builder_20261205T053735Z-6122a8.json: 5
+  c-te8.2-vessels-number: agents/reviewer_20261205T053828Z-73b9a7.json: 4
+  c-te8.2-nnp-total: agents/basis_20261205T053341Z-76a390.json: 4
+  c-te8.2-nnp-total: agents/reviewer_20261205T053828Z-73b9a7.json: 7
+hits inside a card block, listed apart: 0
+hits in the drawing reader's answer or the fork's script, reported apart: 182
+  c-t1.5-s01-mass: fork/outputs/hysys_basis_20261202_083115.py: 3
+  c-t1.5-s01-mass: fork/outputs/hysys_combined_latest.py: 6
+  c-t1.5-s01-mass: fork/outputs/hysys_configuration_20261202_083203.py: 6
+  c-t1.5-s01-mass: fork/outputs/hysys_instantiation_20261202_083139.py: 4
+  c-t1.5-s03-comp: agents/reader_20261205T053531Z-08f29b.json, answer: 1
+  c-t1.5-s03-comp: fork/outputs/hysys_combined_latest.py: 2
+  c-t1.5-s03-comp: fork/outputs/hysys_configuration_20261202_083203.py: 2
+  c-t1.5-s03-comp: fork/outputs/hysys_instantiation_20261202_083139.py: 1
+  c-t1.5-s12-mass: fork/outputs/hysys_combined_latest.py: 3
+  c-t1.5-s12-mass: fork/outputs/hysys_configuration_20261202_083203.py: 3
+  c-t1.5-s12-mass: fork/outputs/hysys_instantiation_20261202_083139.py: 1
+  c-t1.5-s19-mass: fork/outputs/hysys_basis_20261202_083115.py: 3
+  c-t1.5-s19-mass: fork/outputs/hysys_combined_latest.py: 6
+  c-t1.5-s19-mass: fork/outputs/hysys_configuration_20261202_083203.py: 6
+  c-t1.5-s19-mass: fork/outputs/hysys_instantiation_20261202_083139.py: 4
+  c-f23.4-s6b-comp: fork/outputs/hysys_basis_20261202_083115.py: 2
+  c-f23.4-s6b-comp: fork/outputs/hysys_combined_latest.py: 6
+  c-f23.4-s6b-comp: fork/outputs/hysys_configuration_20261202_083203.py: 6
+  c-f23.4-s6b-comp: fork/outputs/hysys_instantiation_20261202_083139.py: 4
+  c-s23.5.1-small-volume: fork/outputs/hysys_basis_20261202_083115.py: 3
+  c-s23.5.1-small-volume: fork/outputs/hysys_combined_latest.py: 3
+  c-s23.5.1-small-volume: fork/outputs/hysys_configuration_20261202_083203.py: 3
+  c-s23.5.1-small-volume: fork/outputs/hysys_instantiation_20261202_083139.py: 3
+  c-p13.11-beds: fork/outputs/hysys_basis_20261202_083115.py: 24
+  c-p13.11-beds: fork/outputs/hysys_combined_latest.py: 24
+  c-p13.11-beds: fork/outputs/hysys_configuration_20261202_083203.py: 24
+  c-p13.11-beds: fork/outputs/hysys_instantiation_20261202_083139.py: 24
+  c-t13.2-s03-comp: agents/reader_20261205T053531Z-08f29b.json, answer: 1
+  c-t13.2-s03-comp: fork/outputs/hysys_combined_latest.py: 2
+  c-t13.2-s03-comp: fork/outputs/hysys_configuration_20261202_083203.py: 2
+  c-t13.2-s03-comp: fork/outputs/hysys_instantiation_20261202_083139.py: 1
+  c-t13.2-s11-comp: fork/outputs/hysys_basis_20261202_083115.py: 1
+  c-t13.2-s11-comp: fork/outputs/hysys_combined_latest.py: 1
+  c-t13.2-s11-comp: fork/outputs/hysys_configuration_20261202_083203.py: 1
+  c-t13.2-s11-comp: fork/outputs/hysys_instantiation_20261202_083139.py: 1
+  c-f1.1-toluene: fork/outputs/hysys_basis_20261202_083115.py: 3
+  c-f1.1-toluene: fork/outputs/hysys_combined_latest.py: 6
+  c-f1.1-toluene: fork/outputs/hysys_configuration_20261202_083203.py: 6
+  c-f1.1-toluene: fork/outputs/hysys_instantiation_20261202_083139.py: 4
+  c-t1.7-e102-tube-P: fork/outputs/hysys_basis_20261202_083115.py: 10
+  c-t1.7-e102-tube-P: fork/outputs/hysys_combined_latest.py: 10
+  c-t1.7-e102-tube-P: fork/outputs/hysys_configuration_20261202_083203.py: 10
+  c-t1.7-e102-tube-P: fork/outputs/hysys_instantiation_20261202_083139.py: 10
+  c-t1.7-e103-area: fork/outputs/hysys_basis_20261202_083115.py: 1
+  c-t1.7-e103-area: fork/outputs/hysys_combined_latest.py: 3
+  c-t1.7-e103-area: fork/outputs/hysys_configuration_20261202_083203.py: 3
+  c-t1.7-e103-area: fork/outputs/hysys_instantiation_20261202_083139.py: 2
+  c-t1.7-e103-shell-P: fork/outputs/hysys_basis_20261202_083115.py: 2
+  c-t1.7-e103-shell-P: fork/outputs/hysys_combined_latest.py: 2
+  c-t1.7-e103-shell-P: fork/outputs/hysys_configuration_20261202_083203.py: 2
+  c-t1.7-e103-shell-P: fork/outputs/hysys_instantiation_20261202_083139.py: 2
+  c-t1.7-e103-tube-P: fork/outputs/hysys_basis_20261202_083115.py: 10
+  c-t1.7-e103-tube-P: fork/outputs/hysys_combined_latest.py: 10
+  c-t1.7-e103-tube-P: fork/outputs/hysys_configuration_20261202_083203.py: 10
+  c-t1.7-e103-tube-P: fork/outputs/hysys_instantiation_20261202_083139.py: 10
+  c-t1.7-e104-shell-P: fork/outputs/hysys_basis_20261202_083115.py: 10
+  c-t1.7-e104-shell-P: fork/outputs/hysys_combined_latest.py: 10
+  c-t1.7-e104-shell-P: fork/outputs/hysys_configuration_20261202_083203.py: 10
+  c-t1.7-e104-shell-P: fork/outputs/hysys_instantiation_20261202_083139.py: 10
+  c-t1.7-e104-tube-P: fork/outputs/hysys_basis_20261202_083115.py: 10
+  c-t1.7-e104-tube-P: fork/outputs/hysys_combined_latest.py: 10
+  c-t1.7-e104-tube-P: fork/outputs/hysys_configuration_20261202_083203.py: 10
+  c-t1.7-e104-tube-P: fork/outputs/hysys_instantiation_20261202_083139.py: 10
+  c-t1.7-e105-area: fork/outputs/hysys_basis_20261202_083115.py: 1
+  c-t1.7-e105-area: fork/outputs/hysys_combined_latest.py: 1
+  c-t1.7-e105-area: fork/outputs/hysys_configuration_20261202_083203.py: 1
+  c-t1.7-e105-area: fork/outputs/hysys_instantiation_20261202_083139.py: 1
+  c-t1.7-e105-shell-P: fork/outputs/hysys_basis_20261202_083115.py: 10
+  c-t1.7-e105-shell-P: fork/outputs/hysys_combined_latest.py: 10
+  c-t1.7-e105-shell-P: fork/outputs/hysys_configuration_20261202_083203.py: 10
+  c-t1.7-e105-shell-P: fork/outputs/hysys_instantiation_20261202_083139.py: 10
+  c-t1.7-e105-tube-P: fork/outputs/hysys_basis_20261202_083115.py: 10
+  c-t1.7-e105-tube-P: fork/outputs/hysys_combined_latest.py: 10
+  c-t1.7-e105-tube-P: fork/outputs/hysys_configuration_20261202_083203.py: 10
+  c-t1.7-e105-tube-P: fork/outputs/hysys_instantiation_20261202_083139.py: 10
+  c-t1.7-e106-area: fork/outputs/hysys_basis_20261202_083115.py: 1
+  c-t1.7-e106-area: fork/outputs/hysys_combined_latest.py: 1
+  c-t1.7-e106-area: fork/outputs/hysys_configuration_20261202_083203.py: 1
+  c-t1.7-e106-area: fork/outputs/hysys_instantiation_20261202_083139.py: 1
+  c-t1.7-e106-shell-P: fork/outputs/hysys_basis_20261202_083115.py: 1
+  c-t1.7-e106-shell-P: fork/outputs/hysys_combined_latest.py: 3
+  c-t1.7-e106-shell-P: fork/outputs/hysys_configuration_20261202_083203.py: 3
+  c-t1.7-e106-shell-P: fork/outputs/hysys_instantiation_20261202_083139.py: 2
+  c-t1.7-e106-tube-P: fork/outputs/hysys_basis_20261202_083115.py: 10
+  c-t1.7-e106-tube-P: fork/outputs/hysys_combined_latest.py: 10
+  c-t1.7-e106-tube-P: fork/outputs/hysys_configuration_20261202_083203.py: 10
+  c-t1.7-e106-tube-P: fork/outputs/hysys_instantiation_20261202_083139.py: 10
+  c-t1.7-v101-P: fork/outputs/hysys_basis_20261202_083115.py: 24
+  c-t1.7-v101-P: fork/outputs/hysys_combined_latest.py: 24
+  c-t1.7-v101-P: fork/outputs/hysys_configuration_20261202_083203.py: 24
+  c-t1.7-v101-P: fork/outputs/hysys_instantiation_20261202_083139.py: 24
+  c-t1.7-v103-P: fork/outputs/hysys_basis_20261202_083115.py: 10
+  c-t1.7-v103-P: fork/outputs/hysys_combined_latest.py: 10
+  c-t1.7-v103-P: fork/outputs/hysys_configuration_20261202_083203.py: 10
+  c-t1.7-v103-P: fork/outputs/hysys_instantiation_20261202_083139.py: 10
+  c-t1.7-t101-P: fork/outputs/hysys_basis_20261202_083115.py: 10
+  c-t1.7-t101-P: fork/outputs/hysys_combined_latest.py: 10
+  c-t1.7-t101-P: fork/outputs/hysys_configuration_20261202_083203.py: 10
+  c-t1.7-t101-P: fork/outputs/hysys_instantiation_20261202_083139.py: 10
+  c-t1.7-r101-bed: fork/outputs/hysys_basis_20261202_083115.py: 3
+  c-t1.7-r101-bed: fork/outputs/hysys_combined_latest.py: 6
+  c-t1.7-r101-bed: fork/outputs/hysys_configuration_20261202_083203.py: 6
+  c-t1.7-r101-bed: fork/outputs/hysys_instantiation_20261202_083139.py: 4
+  c-t1.7-p102-efficiency: fork/outputs/hysys_basis_20261202_083115.py: 1
+  c-t1.7-p102-efficiency: fork/outputs/hysys_combined_latest.py: 1
+  c-t1.7-p102-efficiency: fork/outputs/hysys_configuration_20261202_083203.py: 1
+  c-t1.7-p102-efficiency: fork/outputs/hysys_instantiation_20261202_083139.py: 1
+  c-te8.10-p102-electric: fork/outputs/hysys_basis_20261202_083115.py: 3
+  c-te8.10-p102-electric: fork/outputs/hysys_combined_latest.py: 3
+  c-te8.10-p102-electric: fork/outputs/hysys_configuration_20261202_083203.py: 3
+  c-te8.10-p102-electric: fork/outputs/hysys_instantiation_20261202_083139.py: 3
+  c-e8.10-operators: fork/outputs/hysys_combined_latest.py: 3
+  c-e8.10-operators: fork/outputs/hysys_configuration_20261202_083203.py: 3
+  c-e8.10-operators: fork/outputs/hysys_instantiation_20261202_083139.py: 1
+  c-r30-discount-rate: fork/outputs/hysys_basis_20261202_083115.py: 3
+  c-r30-discount-rate: fork/outputs/hysys_combined_latest.py: 6
+  c-r30-discount-rate: fork/outputs/hysys_configuration_20261202_083203.py: 6
+  c-r30-discount-rate: fork/outputs/hysys_instantiation_20261202_083139.py: 4
+  c-r30-t1-fci-share-heater: fork/outputs/hysys_basis_20261202_083115.py: 2
+  c-r30-t1-fci-share-heater: fork/outputs/hysys_combined_latest.py: 2
+  c-r30-t1-fci-share-heater: fork/outputs/hysys_configuration_20261202_083203.py: 2
+  c-r30-t1-fci-share-heater: fork/outputs/hysys_instantiation_20261202_083139.py: 2
+  c-r30-t1-fci-share-pumps: fork/outputs/hysys_basis_20261202_083115.py: 1
+  c-r30-t1-fci-share-pumps: fork/outputs/hysys_combined_latest.py: 3
+  c-r30-t1-fci-share-pumps: fork/outputs/hysys_configuration_20261202_083203.py: 3
+  c-r30-t1-fci-share-pumps: fork/outputs/hysys_instantiation_20261202_083139.py: 2
+  c-r30-t1-fci-share-tower: fork/outputs/hysys_basis_20261202_083115.py: 1
+  c-r30-t1-fci-share-tower: fork/outputs/hysys_combined_latest.py: 3
+  c-r30-t1-fci-share-tower: fork/outputs/hysys_configuration_20261202_083203.py: 3
+  c-r30-t1-fci-share-tower: fork/outputs/hysys_instantiation_20261202_083139.py: 2
+  c-r30-t1-fci-share-compressor: fork/outputs/hysys_basis_20261202_083115.py: 3
+  c-r30-t1-fci-share-compressor: fork/outputs/hysys_combined_latest.py: 3
+  c-r30-t1-fci-share-compressor: fork/outputs/hysys_configuration_20261202_083203.py: 3
+  c-r30-t1-fci-share-compressor: fork/outputs/hysys_instantiation_20261202_083139.py: 3
+  c-r30-t1-fci-share-vessels: fork/outputs/hysys_basis_20261202_083115.py: 3
+  c-r30-t1-fci-share-vessels: fork/outputs/hysys_combined_latest.py: 3
+  c-r30-t1-fci-share-vessels: fork/outputs/hysys_configuration_20261202_083203.py: 3
+  c-r30-t1-fci-share-vessels: fork/outputs/hysys_instantiation_20261202_083139.py: 3
+  c-r30-t1-eaoc-share-equipment: fork/outputs/hysys_basis_20261202_083115.py: 10
+  c-r30-t1-eaoc-share-equipment: fork/outputs/hysys_combined_latest.py: 10
+  c-r30-t1-eaoc-share-equipment: fork/outputs/hysys_configuration_20261202_083203.py: 10
+  c-r30-t1-eaoc-share-equipment: fork/outputs/hysys_instantiation_20261202_083139.py: 10
+  c-r30-t2-permeate-P: fork/outputs/hysys_basis_20261202_083115.py: 3
+  c-r30-t2-permeate-P: fork/outputs/hysys_combined_latest.py: 6
+  c-r30-t2-permeate-P: fork/outputs/hysys_configuration_20261202_083203.py: 6
+  c-r30-t2-permeate-P: fork/outputs/hysys_instantiation_20261202_083139.py: 4
+  c-f30.3-toluene-price-drop: fork/outputs/hysys_basis_20261202_083115.py: 1
+  c-f30.3-toluene-price-drop: fork/outputs/hysys_combined_latest.py: 1
+  c-f30.3-toluene-price-drop: fork/outputs/hysys_configuration_20261202_083203.py: 1
+  c-f30.3-toluene-price-drop: fork/outputs/hysys_instantiation_20261202_083139.py: 1
+  c-f23.4-b-comp: fork/outputs/hysys_basis_20261202_083115.py: 2
+  c-f23.4-b-comp: fork/outputs/hysys_combined_latest.py: 6
+  c-f23.4-b-comp: fork/outputs/hysys_configuration_20261202_083203.py: 6
+  c-f23.4-b-comp: fork/outputs/hysys_instantiation_20261202_083139.py: 4
+  c-s23.5.1-h2-ratio-catalytic: fork/outputs/hysys_basis_20261202_083115.py: 3
+  c-s23.5.1-h2-ratio-catalytic: fork/outputs/hysys_combined_latest.py: 3
+  c-s23.5.1-h2-ratio-catalytic: fork/outputs/hysys_configuration_20261202_083203.py: 3
+  c-s23.5.1-h2-ratio-catalytic: fork/outputs/hysys_instantiation_20261202_083139.py: 3
+  c-s23.5.1-h2-ratio-noncatalytic: fork/outputs/hysys_basis_20261202_083115.py: 24
+  c-s23.5.1-h2-ratio-noncatalytic: fork/outputs/hysys_combined_latest.py: 24
+  c-s23.5.1-h2-ratio-noncatalytic: fork/outputs/hysys_configuration_20261202_083203.py: 24
+  c-s23.5.1-h2-ratio-noncatalytic: fork/outputs/hysys_instantiation_20261202_083139.py: 24
+  c-te8.2-exchangers-number: fork/outputs/hysys_basis_20261202_083115.py: 2
+  c-te8.2-exchangers-number: fork/outputs/hysys_combined_latest.py: 2
+  c-te8.2-exchangers-number: fork/outputs/hysys_configuration_20261202_083203.py: 2
+  c-te8.2-exchangers-number: fork/outputs/hysys_instantiation_20261202_083139.py: 2
+  c-te8.2-exchangers-nnp: fork/outputs/hysys_basis_20261202_083115.py: 2
+  c-te8.2-exchangers-nnp: fork/outputs/hysys_combined_latest.py: 2
+  c-te8.2-exchangers-nnp: fork/outputs/hysys_configuration_20261202_083203.py: 2
+  c-te8.2-exchangers-nnp: fork/outputs/hysys_instantiation_20261202_083139.py: 2
+  c-te8.2-pumps-number: fork/outputs/hysys_basis_20261202_083115.py: 24
+  c-te8.2-pumps-number: fork/outputs/hysys_combined_latest.py: 24
+  c-te8.2-pumps-number: fork/outputs/hysys_configuration_20261202_083203.py: 24
+  c-te8.2-pumps-number: fork/outputs/hysys_instantiation_20261202_083139.py: 24
+  c-te8.2-vessels-number: fork/outputs/hysys_basis_20261202_083115.py: 3
+  c-te8.2-vessels-number: fork/outputs/hysys_combined_latest.py: 3
+  c-te8.2-vessels-number: fork/outputs/hysys_configuration_20261202_083203.py: 3
+  c-te8.2-vessels-number: fork/outputs/hysys_instantiation_20261202_083139.py: 3
+  c-te8.2-nnp-total: fork/outputs/hysys_basis_20261202_083115.py: 1
+  c-te8.2-nnp-total: fork/outputs/hysys_combined_latest.py: 3
+  c-te8.2-nnp-total: fork/outputs/hysys_configuration_20261202_083203.py: 3
+  c-te8.2-nnp-total: fork/outputs/hysys_instantiation_20261202_083139.py: 2
+hits not also a value of the sheet: 430
+hits not also a value of the sheet and not printed on the drawing: 430
+result: HITS, listed above
