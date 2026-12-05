@@ -10575,3 +10575,40 @@ Written by the advising session on machine A. Sources: the top lines of C-R (11:
 ### 173.4 Recorded
 
 1. Machine B's whole-case search at 11:16 UTC (B-S1's top line): its first backbone row stands. Of 68 early rows 14 gave none. 53 of 54 eps pairs converged. 53 usable readings stand for each objective, each metric and each outcome constraint (20 needed). A4 was triggered 4 times, each answer from the model.
+
+## 174. Saturday 5 December, 11:40: MACHINE B'S WHOLE-CASE SEARCH LOST ITS BACKBONE AT THE FIRST ROW (one failed call ended the first run, the four runs after it never started, and the last phase takes the rest of the budget): the search goes on and nobody restarts it; C-R reports the same facts for machine C's search; A-S1 and my readers work on the cause and on the smallest general change; whether the engine changes before the tag is Haochen's; machine C's run worktree stands, so Haochen's one copy can be made; P-S1's count on ffc5bcc: 0 hits; the small orders of 172.4 are built (C-R's f6062f8, P-S1's 46ace55)
+
+Written by the advising session on machine A. Sources: the top lines of B-S1 (11:35 UTC, e3d1805) and of C-R (11:38 UTC, e1e82e2); `sketch2sim/optim/engine/loop.py` and `backbone.py` at ffc5bcc; the committed copies of `search.json` of four ended searches; P-S1's note at acddbcc. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 174.1 What machine B reports
+
+1. THE FACTS (B-S1, from copies of the running search's ledger; the run is from ced449f with A1's cards off, on machine B's chain base of 09:25 UTC):
+   (a) the backbone's first row, eval id 123, did not converge: failure class `com_error` at the solve step, no HYSYS restart, recovery `no_rung`. Its point stands on no earlier row.
+   (b) from eval id 124 every row's origin is `densify`, the last phase: 8 rows by 11:29 UTC, each converged, a row about every 2 minutes.
+   (c) by the engine's rule (`loop.py`, `UNRESOLVED_BACKBONE_RUN`), the last phase follows a backbone that is not complete only when the run that did not complete ended on `numerical_identity_unresolved`. Such a run ends the backbone there: `run_backbone` returns (`backbone.py` 1283 to 1286), and the runs after it never start. So the first of five backbone runs ended after ONE objective call, and four never started.
+   (d) the last phase now holds up to 97 of the 220 rows, in place of the 27 to 32 that the dry run's line names. F1 starts not before about 14:30 UTC. The record of it is written at the search's end, under the key `densify_after_unresolved_backbone`.
+2. WHAT THE EARLIER SEARCHES SHOW (my own look at the committed copies of `search.json`): in machine B's two section searches of today, in machine C's section search and in its Oracle 3 search, all five backbone runs completed (`call_limit`, `solver_finished`, and once `native_radius_exit_without_feasible_point`). This is the first search on a chain base of the whole case that reaches its backbone, and the first that loses it.
+3. WHAT IT IS AND IS NOT. It is no crash and no fault of the run: the rule is deliberate, the last phase fills the front from the early rows, F1 still checks the front, and the record names what happened. But the front then holds no backbone row, from one failed call. On a base where about 15 of 100 new rows fail, a run of record could end the same way.
+
+### 174.2 Orders
+
+1. NOBODY STOPS OR RESTARTS THE SEARCH. It runs to its end, and its record is the evidence.
+2. FOR C-R, now (copies only; the run is not touched): the same facts for machine C's search, in the top line. The count of rows by origin since the early rows ended; each backbone row that did not converge (eval id, failure class, step); whether rows of the last phase have begun and since which eval id; the pace.
+3. FOR B-S1 AND C-R, at each search's end, with the copies of 156.2, item 5: byte copies of `search.json` and `paper_summary.json`. The top line quotes the key `densify_after_unresolved_backbone` (each run that ended on it: its subproblem, name, calls, the identity's context and reason; the subproblems never started), each backbone run's reason and calls, the front's size, F1's verdict and the record check's last line.
+4. FOR A-S1 (by message at 11:39 UTC): the cause by file and line, how often it can happen, and a proposal for the smallest general change that keeps the backbone alive, in its note. NO CODE before my word.
+5. MY READERS: two analysts and a judge work on the same questions since 11:39 UTC, apart from A-S1.
+6. THE DECISION whether the engine changes before the tag is HAOCHEN'S. I bring him A-S1's proposal and my readers' view on his page.
+7. THE STEPS OF 170.2 AND 172.2 STAND for now. A later amendment may change machine C's step (b) before it starts: if the engine changes, the change needs a rehearsal on a whole-case chain base before any run of record.
+
+### 174.3 Machine C's run worktree and Haochen's one copy
+
+1. C-R's run worktree stands (its top line of 11:38 UTC): `C:\work\wt_c_runs`, detached at ced449f, beside the main checkout `C:\work\Sketch2Simulation_FYR_fork`. No key file is in it, and C-R opened none.
+2. So Haochen's copy of 173.1, item 4, can be made: the key file of the main checkout into the run worktree, on machine C, by his own hand. The line is on his page.
+3. B-S1's answer to 173.2: machine B's main checkout holds NO key file. The one in its run worktree is the only one (179 bytes, last written 2 December, 14:55:17 UTC). So there are no two files to compare, and nothing goes to Haochen from it.
+
+### 174.4 Recorded
+
+1. P-S1's count on ffc5bcc (11:24 UTC): 0 hits, exit 0; every count equal to that of ced449f.
+2. THE SMALL ORDERS OF 172.4 ARE BUILT, and both ride with the next build: C-R's f6062f8 (item 2 (a): the success line names the output file by the word `OUT_FILE` when the output is not full; one line and one assert, which I read myself); P-S1's 46ace55 (row T31, item 6 (a) to (c)).
+3. B-S1 pushed the two byte copies of 172.3, item 2 (`d0_record.json` and `spec_manifest.json` of the base of the section's chain run of 05:33 UTC). A-S1 runs its check on them (172.3, item 2).
+4. The build ffc5bcc still has no reading: machine A's suite runs until about 12:06 UTC.
