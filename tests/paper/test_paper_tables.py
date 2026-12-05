@@ -376,7 +376,9 @@ def test_use_beside_limits_shows_verify_wait_s_beside_the_searchs_limit(tmp_path
     the grace of 5 minutes, so where ``given`` is below the limit the wait ends that much sooner;
     the note says so. The lines of the search and the entries of the search (a retry's
     ``search_stopped_1 search``, then ``search``; the attempt holds none) pair in their order,
-    and a line without the key leaves its cell empty. Where their numbers differ, only ``search``
+    and a line without the key leaves its cell empty, with no problem, also where its child started
+    (the readers' l_small-4 on 62b6ced: the built behaviour, pinned so that a change of it shows).
+    Where their numbers differ, only ``search``
     gets the key, from the last line; where a line was left out (torn) or the file cannot be
     read, none does; each is reported."""
     chain = make_chain_run(tmp_path / "chains")
@@ -416,6 +418,14 @@ def test_use_beside_limits_shows_verify_wait_s_beside_the_searchs_limit(tmp_path
     assert "| search | 1088.5 | 1095.0 | 600.0 | 1080.0 | min | 99 % |" in md
     assert "The chain waits for the search the deadline it gave it (given), plus verify_wait_s, plus its grace of 5 minutes" in md
     assert "attempt search" not in pt.__doc__ and "where the command's time left less" in pt.__doc__
+    # the search's line without the key although its child started: the cell stays empty and no problem stands
+    write_status([*status[:3], {"stage": "search", "exit_code": 0, "child_started": True}, status[4]])
+    no_key = tmp_path / "tables_no_key"
+    assert pt.main(["--out", str(no_key), "--chain-run", str(chain), "--parts-ref", "none"]) == 0, capsys.readouterr()
+    rows = {r["what"]: r for r in _rows(no_key / "use_beside_limits.csv")}
+    assert (rows["search_stopped_1 search"]["verify_wait_s"], rows["search"]["verify_wait_s"]) == ("", "")
+    assert (rows["search"]["limit"], rows["search"]["given"]) == ("1095.0", "1080.0")
+    write_status(status)
     # the stopped command's entries are missing: only "search" gets the key, from the last line, and it is reported
     (chain / pt.CHAIN_USE_FILE).write_text(json.dumps([u for u in uses if not u["what"].startswith("search_stopped_1")]),
                                            encoding="utf-8")
