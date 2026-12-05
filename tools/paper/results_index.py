@@ -351,7 +351,8 @@ def _index_row(path: Path, row: IndexRow, case: str | None) -> IndexRow:
         row.seed = "" if f.get("seed") is None else str(f["seed"])
         row.budget = "" if f.get("budget") is None else str(f["budget"])
         # the number of points of pareto_front.json (amendment 162, 162.3, item 4); "-" where the summary is in no
-        # known form, as the number delivered is then not known (amendment 169, 169.3, item 2 (c))
+        # known form, as the number delivered is then not known (amendment 169, 169.3, item 2 (c)), and for a
+        # comparison arm without points, as F1 does not run for it (172.4, item 6 (c))
         unknown = f.get("front_counts_source") == "none" and str(f.get("front_counts_reason") or "").startswith(
             lr.UNKNOWN_FORM
         )
@@ -505,9 +506,10 @@ def markdown(rows: Sequence[IndexRow], *, title: str = "Results index") -> str:
         "Pareto set. `epsilon-front (delivered)`: the points of `pareto_front.json` that the run vouches for; "
         "where the summary shows that F1 delivered nothing in its last invocation (then that file may be older "
         "than that invocation), or is in no known form, such a file is not shown, and the line under the table "
-        "says that it stands in the folder and why (amendment 165, 165.6). The cell is 0 where the summary shows "
-        "that F1 delivered nothing, and `-` where the summary is in no known form, as the number of points "
-        "delivered is then not known (amendment 169, 169.3). `outside eps (objective / "
+        "says that it stands in the folder and why (amendment 165, 165.6). The cell is 0 where the summary of a "
+        "run of the engine shows that F1 delivered nothing, `-` for a comparison arm, as F1 does not run for it "
+        "(amendment 172, 172.4, item 6 (c)), and `-` where the summary is in no known form, as the number of "
+        "points delivered is then not known (amendment 169, 169.3). `outside eps (objective / "
         "any)`: the points whose second solve differs from their search values by more than `epsilon` in one of "
         "the three objectives / in any of the five reported metrics (`within_epsilon` false); `(N unknown)` after the "
         "second number: N points whose `within_epsilon` is null or missing (no metric was found outside its "

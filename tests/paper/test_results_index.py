@@ -298,3 +298,11 @@ def test_a_summary_of_an_earlier_invocation_gets_one_note_in_its_row(tmp_path):
     named = [note for note in ri.index_row(folder).notes if "run_id" in note]
     assert len(named) == 1 and f"run_id {first['run_id']}" in named[0]
     assert "20261202T010000Z-resume" in named[0] and "error exit" in named[0]
+
+
+def test_a_comparison_arm_has_a_dash_in_the_delivered_cell_and_the_legend_says_why(tmp_path):
+    """Amendment 172, 172.4, item 6 (c): F1 does not run for a comparison arm, so its delivered
+    cell is ``-`` although its summary shows that F1 delivered nothing, and the legend says so."""
+    row = ri.index_row(s.write_run(tmp_path, "cs_random_3", arm="random", seed=3))
+    assert row.front == "-" and row.front_counts_reason.startswith("F1 wrote no delivery")
+    assert "`-` for a comparison arm, as F1 does not run for it" in ri.markdown([row])
