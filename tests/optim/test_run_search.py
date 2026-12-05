@@ -1098,6 +1098,7 @@ def test_a_flat_plain_base_end_to_end_through_f1_and_f2(short_tmp_path, with_rep
         assert front["finished"] is True
         assert (case.search_dir() / "report.md").is_file()  # F2 wrote its report
         report = (case.search_dir() / "report.md").read_text(encoding="utf-8")
+        assert sorted(front["counts"]) == sorted(paper_log.FRONT_COUNTS)  # 178.1, 5 (a)
         assert counts_paragraph(delivered(case), front["counts"]) in report.splitlines()  # 177.1, item 3
     else:
         assert front["finished"] is False

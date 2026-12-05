@@ -611,15 +611,15 @@ def test_a_start_whose_initial_set_failed_is_passed_over_while_another_remains()
     assert result.completed
 
 
-def test_one_run_passes_over_two_starts_and_names_both_in_rank_order():
+def test_one_run_passes_over_two_starts_and_names_both_in_the_order_passed_over():
     """(a2) 177.2, item 3 (a): two eligible starts each lead into the failed point at the
     bound inside their initial set: the base row at 0.04 is moved onto the bound (call 1),
     and an init row at 0.08 is moved to 0.1, whose set (0.1, 0.2 and 0.0) meets the bound
-    at call 3. Run 3 passes over both, in its subproblem's rank order, and its report
-    names both. It starts from run 2's row at 0.1, whose initial set meets the failed
-    point too, so runs 4 and 5 pass over three starts. Run 4 fails after its initial set
-    (call 4), so run 5 takes run 4's start again: the rule sets aside only a start whose
-    initial set failed."""
+    at call 3. Run 3 passes over both, and its report names both in the order the run
+    passes over them (STRUCTURE.md, 4.9; 178.1, item 5 (b)). It starts from run 2's row
+    at 0.1, whose initial set meets the failed point too, so runs 4 and 5 pass over
+    three starts. Run 4 fails after its initial set (call 4), so run 5 takes run 4's
+    start again: the rule sets aside only a start whose initial set failed."""
     port, space, prefix = _fixture(
         _Problem(
             values=_rising,
