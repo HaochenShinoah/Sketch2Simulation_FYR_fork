@@ -1,0 +1,329 @@
+{
+  "run_name": "c_sec_search_1",
+  "inputs": {
+    "image": {
+      "sha256": "aa384c572fa7c4d5811529ddfae41d32550133ad9e8c32213f358632f58608d9",
+      "file_name": "cs4_separation.png",
+      "run_id": "20261205T034122Z-c3075a",
+      "recorded_at": "2026-12-05T03:41:22Z"
+    }
+  },
+  "invocations": [
+    {
+      "run_id": "20261205T034122Z-c3075a",
+      "started_at": "2026-12-05T03:41:22Z",
+      "loader_version": "0.3",
+      "workbook_sha256": "89c11928e9f055478731e994df475b0b60a61788ef41cdbb8e10c15b87ea643a",
+      "settings_sha256": "3c7f2053fc74d91e687952d023185001514afb78eddf9f8f03e3854bd7832b10",
+      "settings_identity_sha256": "3f25cd69f753498c693a9231f06f111030bcc4a2ae41ff8e242361bb7301f738",
+      "settings_changed": [],
+      "new_search_from_settings": null,
+      "launcher": {
+        "arm": "engine",
+        "seed": 1,
+        "overrides": [
+          {
+            "path": "run.run_name",
+            "workbook": "cs4_separation_chain",
+            "launcher": "c_sec_search_1",
+            "provenance": "launcher:--run-folder"
+          },
+          {
+            "path": "optimizer.seed",
+            "workbook": 0,
+            "launcher": 1,
+            "provenance": "launcher:--seed"
+          },
+          {
+            "path": "optimizer.solve_budget",
+            "workbook": 400,
+            "launcher": 220,
+            "provenance": "launcher:--solve-budget"
+          },
+          {
+            "path": "optimizer.stopping.hv_window",
+            "workbook": 30,
+            "launcher": 1000,
+            "provenance": "launcher:--optimizer stopping.hv_window"
+          },
+          {
+            "path": "optimizer.eval_timeout_s",
+            "workbook": 60.0,
+            "launcher": 120.0,
+            "provenance": "launcher:--optimizer eval_timeout_s"
+          },
+          {
+            "path": "optimizer.morris_r",
+            "workbook": 10,
+            "launcher": 4,
+            "provenance": "launcher:--optimizer morris_r"
+          },
+          {
+            "path": "optimizer.backbone_evals_per_run",
+            "workbook": 30,
+            "launcher": 24,
+            "provenance": "launcher:--optimizer backbone_evals_per_run"
+          },
+          {
+            "path": "optimizer.sobol_factor",
+            "workbook": 2,
+            "launcher": 5,
+            "provenance": "launcher:initial design rule"
+          }
+        ],
+        "initial_design": {
+          "searched": 3,
+          "start": 2,
+          "value": 5,
+          "by": "rule",
+          "stored": false,
+          "pairs_needed": 23,
+          "pairs_floor": 24
+        },
+        "code_commit": "bb68bf27afe0b9d34d12a913386fb00249e19689",
+        "code_dirty": false,
+        "launcher_version": "a-s1-6",
+        "plain_base": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_section_3\\base",
+        "plain_base_sha256": "71cbbbb14109acc1c648317bcd9feefc8ad60a3a453f56e2a12e1016a78a1787",
+        "base_sha256": "93e18cdfffa603de91ec7a3540b05323bd12ed546ec5abc154f5bbb4af51d729",
+        "workbook": "C:\\work\\Sketch2Simulation_FYR_fork\\docs\\optimization\\sprint\\dev_cases\\cs4_separation\\setting_cs4_separation.xlsx",
+        "workbook_sha256": "89c11928e9f055478731e994df475b0b60a61788ef41cdbb8e10c15b87ea643a",
+        "variables": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_sec_search_1\\variables.json",
+        "variables_sha256": "14040a4c04eef1c41b8e9805c60a06381c1404b15dfbafc0db9f1a83b41ede66",
+        "deadline_min": 730.0,
+        "verify_front": true,
+        "costing": "screening",
+        "dry_run": true,
+        "agents": true,
+        "live_llm": true,
+        "try_of_record": true,
+        "cards": [
+          "a1"
+        ],
+        "sheet_limits": null,
+        "agent_outcomes": {
+          "A1": {
+            "source": "llm",
+            "call_id": "20261205T034030Z-420197",
+            "fallback_reason": null,
+            "tries": 1,
+            "skeleton": null,
+            "skeleton_sha256": null,
+            "variables_sha256": "14040a4c04eef1c41b8e9805c60a06381c1404b15dfbafc0db9f1a83b41ede66",
+            "outlet_entries": [],
+            "sheet_sha256": null,
+            "cards_switch": [
+              "a1"
+            ],
+            "cards": {
+              "Feed_cooler_T_out": [
+                "UT-05",
+                "GD-16"
+              ],
+              "Tee_from_V-102_overhead_split": [],
+              "Gas_compressors_P_out": [],
+              "Column_feed_heater_T_out": [
+                "UT-01",
+                "HX-04"
+              ],
+              "Distillation_column_P_top": [
+                "TW-115",
+                "TW-171"
+              ],
+              "Distillation_column_Reflux_Ratio": [],
+              "Benzene_product_cooler_T_out": [
+                "UT-05",
+                "GD-16"
+              ]
+            }
+          }
+        },
+        "outlet_check": null,
+        "a4_observer": true,
+        "crash_drill": {
+          "after_rows": 18,
+          "given": "init2",
+          "budget": 220,
+          "base_rows": 1,
+          "morris_rows": 16,
+          "after_base_and_morris": true
+        },
+        "restart_limit": 12,
+        "restart_wait_step_s": 30.0,
+        "a4_max_calls": 30,
+        "a4_wall_cap_s": 1000.0,
+        "command": "python -m sketch2sim.optim.run_search --base C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_section_3\\base --workbook C:\\work\\Sketch2Simulation_FYR_fork\\docs\\optimization\\sprint\\dev_cases\\cs4_separation\\setting_cs4_separation.xlsx --arm engine --costing screening --seed 1 --solve-budget 220 --morris-r 4 --backbone-evals 24 --optimizer stopping.hv_window=1000 --optimizer eval_timeout_s=120 --restart-limit 12 --restart-wait-step-s 30 --a4-max-calls 30 --a4-wall-cap-s 1000 --crash-drill-after init2 --agents on --live-llm --cards a1 --verify-front --try-of-record --fork-root C:\\work\\Sketch2Simulation_FYR_fork --marker C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_C\\HYSYS_IN_USE_C-R.md --run-folder C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_sec_search_1 --deadline-min 730 --dry-run",
+        "marker": "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_C\\HYSYS_IN_USE_C-R.md"
+      },
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "search_id": "26f462ab439a2b29c96f1aa73a9fd1bdc163043b7072e081d489a309e4ad5808",
+      "manifest_sha256": "c58a87f981904c36f49886ea7560c28ba283f2ff316da5334c5032e0b3f4ca05",
+      "ended": "dry run: every check passed; no HYSYS started"
+    },
+    {
+      "run_id": "20261205T034142Z-eb7934",
+      "started_at": "2026-12-05T03:41:42Z",
+      "loader_version": "0.3",
+      "workbook_sha256": "89c11928e9f055478731e994df475b0b60a61788ef41cdbb8e10c15b87ea643a",
+      "settings_sha256": "3c7f2053fc74d91e687952d023185001514afb78eddf9f8f03e3854bd7832b10",
+      "settings_identity_sha256": "3f25cd69f753498c693a9231f06f111030bcc4a2ae41ff8e242361bb7301f738",
+      "settings_changed": [],
+      "new_search_from_settings": false,
+      "launcher": {
+        "arm": "engine",
+        "seed": 1,
+        "overrides": [
+          {
+            "path": "run.run_name",
+            "workbook": "cs4_separation_chain",
+            "launcher": "c_sec_search_1",
+            "provenance": "launcher:--run-folder"
+          },
+          {
+            "path": "optimizer.seed",
+            "workbook": 0,
+            "launcher": 1,
+            "provenance": "launcher:--seed"
+          },
+          {
+            "path": "optimizer.solve_budget",
+            "workbook": 400,
+            "launcher": 220,
+            "provenance": "launcher:--solve-budget"
+          },
+          {
+            "path": "optimizer.stopping.hv_window",
+            "workbook": 30,
+            "launcher": 1000,
+            "provenance": "launcher:--optimizer stopping.hv_window"
+          },
+          {
+            "path": "optimizer.eval_timeout_s",
+            "workbook": 60.0,
+            "launcher": 120.0,
+            "provenance": "launcher:--optimizer eval_timeout_s"
+          },
+          {
+            "path": "optimizer.morris_r",
+            "workbook": 10,
+            "launcher": 4,
+            "provenance": "launcher:--optimizer morris_r"
+          },
+          {
+            "path": "optimizer.backbone_evals_per_run",
+            "workbook": 30,
+            "launcher": 24,
+            "provenance": "launcher:--optimizer backbone_evals_per_run"
+          },
+          {
+            "path": "optimizer.sobol_factor",
+            "workbook": 2,
+            "launcher": 5,
+            "provenance": "launcher:initial design rule"
+          }
+        ],
+        "initial_design": {
+          "searched": 3,
+          "start": 2,
+          "value": 5,
+          "by": "rule",
+          "stored": true,
+          "pairs_needed": 23,
+          "pairs_floor": 24
+        },
+        "code_commit": "bb68bf27afe0b9d34d12a913386fb00249e19689",
+        "code_dirty": false,
+        "launcher_version": "a-s1-6",
+        "plain_base": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_section_3\\base",
+        "plain_base_sha256": "71cbbbb14109acc1c648317bcd9feefc8ad60a3a453f56e2a12e1016a78a1787",
+        "base_sha256": "93e18cdfffa603de91ec7a3540b05323bd12ed546ec5abc154f5bbb4af51d729",
+        "workbook": "C:\\work\\Sketch2Simulation_FYR_fork\\docs\\optimization\\sprint\\dev_cases\\cs4_separation\\setting_cs4_separation.xlsx",
+        "workbook_sha256": "89c11928e9f055478731e994df475b0b60a61788ef41cdbb8e10c15b87ea643a",
+        "variables": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_sec_search_1\\variables.json",
+        "variables_sha256": "14040a4c04eef1c41b8e9805c60a06381c1404b15dfbafc0db9f1a83b41ede66",
+        "deadline_min": 730.0,
+        "verify_front": true,
+        "costing": "screening",
+        "dry_run": false,
+        "agents": true,
+        "live_llm": true,
+        "try_of_record": true,
+        "cards": [
+          "a1"
+        ],
+        "sheet_limits": null,
+        "agent_outcomes": {
+          "A1": {
+            "source": "llm",
+            "call_id": "20261205T034030Z-420197",
+            "fallback_reason": null,
+            "tries": 1,
+            "skeleton": null,
+            "skeleton_sha256": null,
+            "variables_sha256": "14040a4c04eef1c41b8e9805c60a06381c1404b15dfbafc0db9f1a83b41ede66",
+            "outlet_entries": [],
+            "sheet_sha256": null,
+            "cards_switch": [
+              "a1"
+            ],
+            "cards": {
+              "Feed_cooler_T_out": [
+                "UT-05",
+                "GD-16"
+              ],
+              "Tee_from_V-102_overhead_split": [],
+              "Gas_compressors_P_out": [],
+              "Column_feed_heater_T_out": [
+                "UT-01",
+                "HX-04"
+              ],
+              "Distillation_column_P_top": [
+                "TW-115",
+                "TW-171"
+              ],
+              "Distillation_column_Reflux_Ratio": [],
+              "Benzene_product_cooler_T_out": [
+                "UT-05",
+                "GD-16"
+              ]
+            },
+            "reused": true,
+            "file": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_sec_search_1\\variables.json"
+          }
+        },
+        "outlet_check": null,
+        "a4_observer": true,
+        "crash_drill": {
+          "after_rows": 18,
+          "given": "init2",
+          "budget": 220,
+          "base_rows": 1,
+          "morris_rows": 16,
+          "after_base_and_morris": true
+        },
+        "restart_limit": 12,
+        "restart_wait_step_s": 30.0,
+        "a4_max_calls": 30,
+        "a4_wall_cap_s": 1000.0,
+        "command": "python -m sketch2sim.optim.run_search --base C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_section_3\\base --workbook C:\\work\\Sketch2Simulation_FYR_fork\\docs\\optimization\\sprint\\dev_cases\\cs4_separation\\setting_cs4_separation.xlsx --arm engine --costing screening --seed 1 --solve-budget 220 --morris-r 4 --backbone-evals 24 --optimizer stopping.hv_window=1000 --optimizer eval_timeout_s=120 --restart-limit 12 --restart-wait-step-s 30 --a4-max-calls 30 --a4-wall-cap-s 1000 --crash-drill-after init2 --agents on --live-llm --cards a1 --verify-front --try-of-record --fork-root C:\\work\\Sketch2Simulation_FYR_fork --marker C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_C\\HYSYS_IN_USE_C-R.md --run-folder C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_sec_search_1 --deadline-min 730",
+        "marker": "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_C\\HYSYS_IN_USE_C-R.md"
+      },
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "search_id": "26f462ab439a2b29c96f1aa73a9fd1bdc163043b7072e081d489a309e4ad5808",
+      "manifest_sha256": "c58a87f981904c36f49886ea7560c28ba283f2ff316da5334c5032e0b3f4ca05",
+      "audit": {
+        "tool": "C:\\work\\Sketch2Simulation_FYR_fork\\tools\\paper\\audit_no_cs4.py",
+        "limit_s": 900.0,
+        "tool_sha256": "355d93bd4aa290f4175e5e6d4872596a2fae69ffe21d7d8623f0c221cfbbca84",
+        "ran": true,
+        "exit": 0,
+        "seconds": 10.2,
+        "file": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_sec_search_1\\audit\\no_cs4_audit.json",
+        "sha256": "4e65036a6f0befa7a14f23eb483c3968f6d596f568a2a17482117f365fb33c4e",
+        "output": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_sec_search_1\\work\\20261205T034142Z-eb7934\\audit_output.txt"
+      },
+      "ended": "done: engine search, stop collapse with no new row"
+    }
+  ],
+  "created_at": "2026-12-05T03:41:22Z"
+}

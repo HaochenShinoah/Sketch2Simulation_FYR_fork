@@ -1,0 +1,730 @@
+{
+ "manifest_sha256": "2a462488ee9cee993800f41d00ffbedb6209ea1e129ff558e4f1c0463d0bc4fa",
+ "variables_sha256": "73e644e7f8aed12424a0eed20e01a76af9fa771c8646bb2aa9ecce1db3f9e9f9",
+ "settings_identity_sha256": "764697c78790ae677b6d27d389eba2f20417f7b77576313f904c7728997df6eb",
+ "evaluation_code_version": "4",
+ "seed": 1,
+ "stop_rule": "solve_budget",
+ "stop_limits": {
+  "solve_budget": 65,
+  "hv_plateau_pct": 1.0,
+  "hv_window": 1000
+ },
+ "search_id": "3a607053c433f84fc7f8ad7d9a4a5c0f86d9b13562ef1666279fef5f233a6452",
+ "e4": {
+  "active_variables": [
+   "Feed_heater_T_out",
+   "Distillation_column_P_top"
+  ],
+  "scaling": {},
+  "source": "llm",
+  "rules": {
+   "kept": "A2: The small-set rule keeps every searched variable active. Neither range spans a decade, so both stay linear.",
+   "a2_call_id": "20261205T054330Z-66edc1"
+  }
+ },
+ "reference_point": {
+  "values": {
+   "capex_MUSD": 1.1075452253866716,
+   "opex_MUSD_y": 1.754316262183771,
+   "co2e_kg_t": 119.52437748797797
+  },
+  "rule": "feasible",
+  "n_rows": 29
+ },
+ "frame": {
+  "ideal": {
+   "capex_MUSD": 1.0596685956998944,
+   "opex_MUSD_y": 1.7526094681580462,
+   "co2e_kg_t": 119.0963221593133
+  },
+  "nadir": {
+   "capex_MUSD": 1.1031928045060555,
+   "opex_MUSD_y": 1.7541610990905232,
+   "co2e_kg_t": 119.48546336719028
+  },
+  "rule": "feasible",
+  "n_rows": 29,
+  "flat": []
+ },
+ "backbone_runs": [
+  {
+   "backbone_run": 1,
+   "name": "min capex_MUSD (augmented)",
+   "caps": {},
+   "reason": "call_limit",
+   "allowance": 6,
+   "objective_calls": 6,
+   "remaining_calls": 0,
+   "new_rows": 6,
+   "served_calls": 0,
+   "selected_start_eval_id": 17,
+   "selected_start_x": {
+    "Feed_pump_P_out": 351.325,
+    "Feed_heater_T_out": 93.5531272366643,
+    "Distillation_column_P_top": 236.19269207771868,
+    "Distillation_column_Reflux_Ratio": 3.1845538945121596,
+    "Product_cooler_T_out": 25.0,
+    "Bottoms_pump_P_out": 401.325,
+    "Bottoms_cooler_T_out": 45.0
+   },
+   "selected_start_unit": [
+    0.942125089466572,
+    0.9214213946834211
+   ],
+   "first_x": {
+    "Feed_pump_P_out": 351.325,
+    "Feed_heater_T_out": 92.5,
+    "Distillation_column_P_top": 235.70000000000002,
+    "Distillation_column_Reflux_Ratio": 3.1845538945121596,
+    "Product_cooler_T_out": 25.0,
+    "Bottoms_pump_P_out": 401.325,
+    "Bottoms_cooler_T_out": 45.0
+   },
+   "first_unit": [
+    0.9,
+    0.9
+   ],
+   "start_moved": true,
+   "first_eval_id": 59,
+   "first_served": false,
+   "solver_status": 5,
+   "solver_success": false,
+   "solver_message": "The maximum number of function evaluations has been exceeded",
+   "solver_maxcv": 0.0,
+   "solver_eval_id": 64,
+   "best_eval_id": 64,
+   "least_violating_eval_id": 59,
+   "least_violating_maxcv": 0.0,
+   "n": 2,
+   "model_steps": 1
+  },
+  {
+   "backbone_run": 2,
+   "name": "min opex_MUSD_y (augmented)",
+   "caps": {},
+   "reason": "call_limit",
+   "allowance": 6,
+   "objective_calls": 6,
+   "remaining_calls": 0,
+   "new_rows": 6,
+   "served_calls": 0,
+   "selected_start_eval_id": 11,
+   "selected_start_x": {
+    "Feed_pump_P_out": 351.325,
+    "Feed_heater_T_out": 82.21315576694906,
+    "Distillation_column_P_top": 236.73131231032312,
+    "Distillation_column_Reflux_Ratio": 3.1845538945121596,
+    "Product_cooler_T_out": 25.0,
+    "Bottoms_pump_P_out": 401.325,
+    "Bottoms_cooler_T_out": 45.0
+   },
+   "selected_start_unit": [
+    0.4885262306779625,
+    0.9448396656662221
+   ],
+   "first_x": {
+    "Feed_pump_P_out": 351.325,
+    "Feed_heater_T_out": 82.21315576694906,
+    "Distillation_column_P_top": 235.70000000000002,
+    "Distillation_column_Reflux_Ratio": 3.1845538945121596,
+    "Product_cooler_T_out": 25.0,
+    "Bottoms_pump_P_out": 401.325,
+    "Bottoms_cooler_T_out": 45.0
+   },
+   "first_unit": [
+    0.4885262306779625,
+    0.9
+   ],
+   "start_moved": true,
+   "first_eval_id": 65,
+   "first_served": false,
+   "solver_status": 5,
+   "solver_success": false,
+   "solver_message": "The maximum number of function evaluations has been exceeded",
+   "solver_maxcv": 0.0,
+   "solver_eval_id": 70,
+   "best_eval_id": 70,
+   "least_violating_eval_id": 65,
+   "least_violating_maxcv": 0.0,
+   "n": 2,
+   "model_steps": 1
+  },
+  {
+   "backbone_run": 3,
+   "name": "min co2e_kg_t (augmented)",
+   "caps": {},
+   "reason": "call_limit",
+   "allowance": 6,
+   "objective_calls": 6,
+   "remaining_calls": 0,
+   "new_rows": 6,
+   "served_calls": 0,
+   "selected_start_eval_id": 26,
+   "selected_start_x": {
+    "Feed_pump_P_out": 351.325,
+    "Feed_heater_T_out": 76.00596095900983,
+    "Distillation_column_P_top": 216.3132135439664,
+    "Distillation_column_Reflux_Ratio": 3.1845538945121596,
+    "Product_cooler_T_out": 25.0,
+    "Bottoms_pump_P_out": 401.325,
+    "Bottoms_cooler_T_out": 45.0
+   },
+   "selected_start_unit": [
+    0.24023843836039327,
+    0.057096241042017645
+   ],
+   "first_x": {
+    "Feed_pump_P_out": 351.325,
+    "Feed_heater_T_out": 76.00596095900983,
+    "Distillation_column_P_top": 217.3,
+    "Distillation_column_Reflux_Ratio": 3.1845538945121596,
+    "Product_cooler_T_out": 25.0,
+    "Bottoms_pump_P_out": 401.325,
+    "Bottoms_cooler_T_out": 45.0
+   },
+   "first_unit": [
+    0.24023843836039327,
+    0.1
+   ],
+   "start_moved": true,
+   "first_eval_id": 71,
+   "first_served": false,
+   "solver_status": 5,
+   "solver_success": false,
+   "solver_message": "The maximum number of function evaluations has been exceeded",
+   "solver_maxcv": 0.0,
+   "solver_eval_id": 76,
+   "best_eval_id": 76,
+   "least_violating_eval_id": 71,
+   "least_violating_maxcv": 0.0,
+   "n": 2,
+   "model_steps": 1
+  },
+  {
+   "backbone_run": 4,
+   "name": "min OpEx under CapEx cap",
+   "caps": {
+    "capex_MUSD": 1.078390920518336
+   },
+   "reason": "call_limit",
+   "allowance": 6,
+   "objective_calls": 6,
+   "remaining_calls": 0,
+   "new_rows": 5,
+   "served_calls": 1,
+   "selected_start_eval_id": 70,
+   "selected_start_x": {
+    "Feed_pump_P_out": 351.325,
+    "Feed_heater_T_out": 79.71315576694907,
+    "Distillation_column_P_top": 238.0,
+    "Distillation_column_Reflux_Ratio": 3.1845538945121596,
+    "Product_cooler_T_out": 25.0,
+    "Bottoms_pump_P_out": 401.325,
+    "Bottoms_cooler_T_out": 45.0
+   },
+   "selected_start_unit": [
+    0.38852623067796305,
+    1.0
+   ],
+   "first_x": {
+    "Feed_pump_P_out": 351.325,
+    "Feed_heater_T_out": 79.71315576694907,
+    "Distillation_column_P_top": 238.0,
+    "Distillation_column_Reflux_Ratio": 3.1845538945121596,
+    "Product_cooler_T_out": 25.0,
+    "Bottoms_pump_P_out": 401.325,
+    "Bottoms_cooler_T_out": 45.0
+   },
+   "first_unit": [
+    0.38852623067796305,
+    1.0
+   ],
+   "start_moved": false,
+   "first_eval_id": 70,
+   "first_served": true,
+   "solver_status": 5,
+   "solver_success": false,
+   "solver_message": "The maximum number of function evaluations has been exceeded",
+   "solver_maxcv": 0.0,
+   "solver_eval_id": 70,
+   "best_eval_id": 70,
+   "least_violating_eval_id": 70,
+   "least_violating_maxcv": 0.0,
+   "n": 2,
+   "model_steps": 1
+  },
+  {
+   "backbone_run": 5,
+   "name": "min OpEx under CapEx and CO2e caps",
+   "caps": {
+    "capex_MUSD": 1.0637073520345526,
+    "co2e_kg_t": 119.42249823317191
+   },
+   "reason": "call_limit",
+   "allowance": 6,
+   "objective_calls": 6,
+   "remaining_calls": 0,
+   "new_rows": 2,
+   "served_calls": 4,
+   "selected_start_eval_id": 60,
+   "selected_start_x": {
+    "Feed_pump_P_out": 351.325,
+    "Feed_heater_T_out": 95.0,
+    "Distillation_column_P_top": 235.70000000000002,
+    "Distillation_column_Reflux_Ratio": 3.1845538945121596,
+    "Product_cooler_T_out": 25.0,
+    "Bottoms_pump_P_out": 401.325,
+    "Bottoms_cooler_T_out": 45.0
+   },
+   "selected_start_unit": [
+    1.0,
+    0.9000000000000004
+   ],
+   "first_x": {
+    "Feed_pump_P_out": 351.325,
+    "Feed_heater_T_out": 95.0,
+    "Distillation_column_P_top": 235.70000000000002,
+    "Distillation_column_Reflux_Ratio": 3.1845538945121596,
+    "Product_cooler_T_out": 25.0,
+    "Bottoms_pump_P_out": 401.325,
+    "Bottoms_cooler_T_out": 45.0
+   },
+   "first_unit": [
+    1.0,
+    0.9
+   ],
+   "start_moved": true,
+   "first_eval_id": 60,
+   "first_served": true,
+   "solver_status": 5,
+   "solver_success": false,
+   "solver_message": "The maximum number of function evaluations has been exceeded",
+   "solver_maxcv": 0.0015325880368874945,
+   "solver_eval_id": 83,
+   "best_eval_id": 82,
+   "least_violating_eval_id": 82,
+   "least_violating_maxcv": 0.0008251498660591938,
+   "cap_outcome": "no cap-feasible point found, not proof that the caps cannot be met",
+   "n": 2,
+   "model_steps": 1
+  }
+ ],
+ "epsilon": {
+  "capex_MUSD": 1.3501633597146068e-05,
+  "opex_MUSD_y": 2.8848071498277505e-05,
+  "co2e_kg_t": 0.008350018931793102,
+  "energy_GJ_t": 0.00014870809365596926,
+  "purity": 3.5537778896310712e-06
+ },
+ "epsilon_g": {},
+ "epsilon_pairs": {
+  "estimator": "nearest_rank",
+  "percentile": 95,
+  "minimum_usable": 20,
+  "slack_difference": "absolute_scaled",
+  "links": [
+   {
+    "subject": 1,
+    "subject_sha256": "e6b18b805d940bd0e2c5cafa50b455b3668a7501d57f47381335916771f3d266",
+    "check": 30,
+    "check_sha256": "b7797a67bdbe5e5f534b5313ad027c071aa85c944bf8304fc4f12a18db5e09a4",
+    "status": "observed"
+   },
+   {
+    "subject": 2,
+    "subject_sha256": "dca90f88369d1afe5e47ae1346e0dc505f2a6fa7386e98aa350e907d894fb3a8",
+    "check": 31,
+    "check_sha256": "83be227d5674b783fb153e8514b9abb1d88601b9ad7731b78926ab8898c75188",
+    "status": "observed"
+   },
+   {
+    "subject": 3,
+    "subject_sha256": "27e123cb0d0a774a035fe4db7e8a864e6c83093621b909fbe4ae0f2d14a8a5b7",
+    "check": 32,
+    "check_sha256": "60c5a3aef7d563292f48ab9b39a47f255384b6212034785a94cd2af483765967",
+    "status": "observed"
+   },
+   {
+    "subject": 4,
+    "subject_sha256": "eb1764e3ffcc4e3ed349c42c21f2447ac69688e060a9d10fa9d25db7a55c399a",
+    "check": 33,
+    "check_sha256": "5fbd0ae6ebff15acdff93aca6de06b9153db22cb46f9783c81028b39eebb0765",
+    "status": "observed"
+   },
+   {
+    "subject": 5,
+    "subject_sha256": "3b9c7d1a18bf3b6189647b12c02512a2b7e540f7f7f1059a8c8ff8bb5fd931e5",
+    "check": 34,
+    "check_sha256": "2a0d7ab36b80af1c5da5b73d27c93e1ae4442445eb246acb39dd17a4df03f1cf",
+    "status": "observed"
+   },
+   {
+    "subject": 6,
+    "subject_sha256": "9abb8d1bf6164212342c95f91e6e7645a51eaa4e79e2f25447142c66c5ef8859",
+    "check": 35,
+    "check_sha256": "9e9dfb6c446d0c0d17d65ffc8fd50c18ecacee1c16f60aa913e8f785c6b53882",
+    "status": "observed"
+   },
+   {
+    "subject": 7,
+    "subject_sha256": "59534e483d9a586a443c9fb4a5b1f364d8f7ebd0246508c2a1d84a67f5278b35",
+    "check": 36,
+    "check_sha256": "f9169244baf1ab8829c60aa64fad4021920abf87abc65edc2db56bcd32027844",
+    "status": "observed"
+   },
+   {
+    "subject": 8,
+    "subject_sha256": "79e5d4b28b8b511095b9ab48f662f8109816f1890e30e29cba7d04516bcc203b",
+    "check": 37,
+    "check_sha256": "d483f74557fe1e0a54781f52bdf563958ea96a2df544116db80049873371b0d6",
+    "status": "observed"
+   },
+   {
+    "subject": 9,
+    "subject_sha256": "29793d55d4bfcb5df9b2fef7465fcb296a9c539b30e40599548932a03f458a53",
+    "check": 38,
+    "check_sha256": "a8822993bb97418bd42409a0aa6551fa586154c30ed2320e5a0c8cbfcbc218ce",
+    "status": "observed"
+   },
+   {
+    "subject": 10,
+    "subject_sha256": "92822ee5827d3af838643db64547d410c1dff0b20bf53c9cedfc7514a9602595",
+    "check": 39,
+    "check_sha256": "234da98aeb07167716b7285cf6f0642d7771e01b9a3fc182dfe97fb42dd994e2",
+    "status": "observed"
+   },
+   {
+    "subject": 11,
+    "subject_sha256": "ef3c3f817dcdac538cab9eecde4e2f5140fb928c425c2ddf4fe1136224938b42",
+    "check": 40,
+    "check_sha256": "95e4684dc72ea7a713758cc49543eb773b8d09eafb183b0795bd55410f31c9c8",
+    "status": "observed"
+   },
+   {
+    "subject": 12,
+    "subject_sha256": "d50fa59b6310a7c36f5027d3a997632209ec9c1340d65cc4951e11496354ca00",
+    "check": 41,
+    "check_sha256": "9a874ee3c631a07df24408a8e005dfee11b2782582ff226d8a7221df57f8d36f",
+    "status": "observed"
+   },
+   {
+    "subject": 13,
+    "subject_sha256": "f57ebb641305db13804a379c93c32e8e1f030c0d21f24d99afbcbb49d4e67a49",
+    "check": 42,
+    "check_sha256": "b150c8a5f06e69925851b60f66dbcc817d160e758565ec1fbec1e1e95aae43e1",
+    "status": "observed"
+   },
+   {
+    "subject": 14,
+    "subject_sha256": "8973be9097265739da26bfec4358b62cf916357fa282c367f98f1b149105f736",
+    "check": 43,
+    "check_sha256": "760b9337cfddff4851146acc4c2cfa2787b22e4ffc2b380fa1ffcebfe75a7e21",
+    "status": "observed"
+   },
+   {
+    "subject": 15,
+    "subject_sha256": "35252f2985d1e5d9aae28837c2e3e587330d3f73aba8ba5b222622eb31e2943c",
+    "check": 44,
+    "check_sha256": "b68ae23ab25dbe49d21e31a5eee62c388fbd4530e99c6baef97a3b83a2cf8a3d",
+    "status": "observed"
+   },
+   {
+    "subject": 16,
+    "subject_sha256": "a87240c0540c1a540a30b901ed95d597bb12f34b675d5e52fb0a088283d5bf46",
+    "check": 45,
+    "check_sha256": "9cf47756c948256d228ceec6f9740a4170ddfe5fcf5742cf0037cc58735935cd",
+    "status": "observed"
+   },
+   {
+    "subject": 17,
+    "subject_sha256": "8d9a4eaf3d170ee0646d52c131165fd073fe1726dd77cf46e8ee7938d1787842",
+    "check": 46,
+    "check_sha256": "fd5e9db1f6f367aa11ac4111f238dbe960324e3e16debd00aceaedb3df7b08d1",
+    "status": "observed"
+   },
+   {
+    "subject": 18,
+    "subject_sha256": "2a930968f32dc588378e0ef626d48fbfa339c85374ea502e9865aa1090a718e0",
+    "check": 47,
+    "check_sha256": "303f497d6d8a7e70dfee5ed0dc5dc6848da4a14f97da22a94d097400608c1122",
+    "status": "observed"
+   },
+   {
+    "subject": 19,
+    "subject_sha256": "d68ef22ffb930a9238a5b7a323c7a3da1a7a9a1159653a16215672330fdd2440",
+    "check": 48,
+    "check_sha256": "b2fd6938ffeef6c74ca5ff5166497962a260d704baef47b3d52ff75cc85d8782",
+    "status": "observed"
+   },
+   {
+    "subject": 20,
+    "subject_sha256": "49d1c573010d5814412c0f886d6cdc41ca69af0d22cc2b62df6838d975427f94",
+    "check": 49,
+    "check_sha256": "aa63b8462bf4c31e22918a636dd69fdf65b277d3064728486b49969c21cf7277",
+    "status": "observed"
+   },
+   {
+    "subject": 21,
+    "subject_sha256": "b6d53d68b99896d93f85ea567af2497f4edfe01e22ad4454dadd18f91827c40d",
+    "check": 50,
+    "check_sha256": "a250a2221f36c85ab93d917250e8b47645b6470c0282e21c295b079303f1373f",
+    "status": "observed"
+   },
+   {
+    "subject": 22,
+    "subject_sha256": "4d8c64bdc0bf8b3270792e0c47cf0f2a87e5b667ede18fd5e78a9cda4fc3e1eb",
+    "check": 51,
+    "check_sha256": "ac0b1e5eaa8110d0b6c31cf7ad67270c2e22b148a952d15aa137f38872268689",
+    "status": "observed"
+   },
+   {
+    "subject": 23,
+    "subject_sha256": "3e81e77cb3bfc01275231bb2e174d8daf501d102f21637bda14e4f6bfd484068",
+    "check": 52,
+    "check_sha256": "523096861ccc506e40dccd8dd6d3b14ed52b5af05534532ef92657dac6c0ec85",
+    "status": "observed"
+   },
+   {
+    "subject": 24,
+    "subject_sha256": "4a2c85fd62027a487c123fc5d6a5b779b764b1158558d08debf998d4fb02ec60",
+    "check": 53,
+    "check_sha256": "8a5576700a6404dd22721761982659fe46ce20a0285cdb10d13cc3a085a4163a",
+    "status": "observed"
+   },
+   {
+    "subject": 25,
+    "subject_sha256": "f2777db8a9d70f451a38e9fad9b5a45c24bc9e627696a8561a1be5979197dfc8",
+    "check": 54,
+    "check_sha256": "bb9c2e54b6f5aa067efaf0731512a23f626350ce19186623fa276bfe716dbf25",
+    "status": "observed"
+   },
+   {
+    "subject": 26,
+    "subject_sha256": "2c96f6bba456ec712d2c63929055bcd57820208dc85c66d13b6c8099e15ff990",
+    "check": 55,
+    "check_sha256": "06ccc3cdf996f35080946a7137a9e32ad7cdb780ea219a17c4f0c4393fa05d2c",
+    "status": "observed"
+   },
+   {
+    "subject": 27,
+    "subject_sha256": "f5cef2d40e1cffbcdd05af042c9376f81f244f9378844c4d5f727a80c8a1dda5",
+    "check": 56,
+    "check_sha256": "31fe8157b728d1e339c1c47e6b0e8777f4646d8080e4c75eae1aef4be0333643",
+    "status": "observed"
+   },
+   {
+    "subject": 28,
+    "subject_sha256": "58dc918fae1f6f69b6188abeefa7696c552db6b37a092c06fd4542c7c2d6d857",
+    "check": 57,
+    "check_sha256": "e3f5fa0b80f940e8097afb9150033dc77288768d758766ac5c4a02549985e477",
+    "status": "observed"
+   },
+   {
+    "subject": 29,
+    "subject_sha256": "2aba70552428a31a83c897af7b9830ee0668775249ea82a70dd100eb081aa2ec",
+    "check": 58,
+    "check_sha256": "dc2e027134e029335112aedb752c27cb94397b50a459eab07ddbab4195137c44",
+    "status": "observed"
+   }
+  ],
+  "metrics": {
+   "capex_MUSD": {
+    "usable_subjects": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29
+    ],
+    "missing_read_subjects": [],
+    "n": 29
+   },
+   "opex_MUSD_y": {
+    "usable_subjects": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29
+    ],
+    "missing_read_subjects": [],
+    "n": 29
+   },
+   "co2e_kg_t": {
+    "usable_subjects": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29
+    ],
+    "missing_read_subjects": [],
+    "n": 29
+   },
+   "energy_GJ_t": {
+    "usable_subjects": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29
+    ],
+    "missing_read_subjects": [],
+    "n": 29
+   },
+   "purity": {
+    "usable_subjects": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29
+    ],
+    "missing_read_subjects": [],
+    "n": 29
+   }
+  },
+  "constraints": {},
+  "alternative_metric_widths": {
+   "linear": {
+    "capex_MUSD": 1.3113238363038349e-05,
+    "opex_MUSD_y": 2.794427405614641e-05,
+    "co2e_kg_t": 0.008092109127431968,
+    "energy_GJ_t": 0.00014412761635131943,
+    "purity": 3.5065247703913725e-06
+   },
+   "higher": {
+    "capex_MUSD": 1.3501633597146068e-05,
+    "opex_MUSD_y": 2.8848071498277505e-05,
+    "co2e_kg_t": 0.008350018931793102,
+    "energy_GJ_t": 0.00014870809365596926,
+    "purity": 3.5537778896310712e-06
+   }
+  },
+  "alternative_scaled_slack_widths": {
+   "linear": {},
+   "higher": {}
+  }
+ }
+}

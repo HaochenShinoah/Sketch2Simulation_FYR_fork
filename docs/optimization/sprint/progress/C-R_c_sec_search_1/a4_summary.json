@@ -1,0 +1,88 @@
+{
+  "format": "a-s3-a4-summary-1",
+  "settings": {
+    "cluster_window": 10,
+    "cluster_threshold": 3,
+    "cooldown_rows": 10,
+    "max_calls": 30,
+    "max_restarts_by_a4": 2,
+    "a4_wall_cap_s": 1000.0,
+    "outcome_window": 10,
+    "try_deadline_s": 120.0,
+    "tries_per_call": 3
+  },
+  "menu_tier": 1,
+  "restart_limit": {
+    "value": 12,
+    "source": "session"
+  },
+  "triggers": {
+    "cluster": 1,
+    "crash": 1
+  },
+  "decisions_by_source": {
+    "llm": 2
+  },
+  "decisions_by_action": {
+    "reset": 1,
+    "continue": 1
+  },
+  "fallbacks": [],
+  "fallbacks_by_kind_and_reason": {},
+  "errors_by_kind": {},
+  "not_asked": {},
+  "not_decided": {},
+  "withheld": {},
+  "applied": {
+    "reset": 1,
+    "continue": 1
+  },
+  "apply_failed": 0,
+  "outcomes": [
+    {
+      "event": "outcome",
+      "trigger_id": "1bf55f42fbe7b6186e7ffecd777a779528615d9dc6d934f1df9605df4081dc63",
+      "kind": "cluster",
+      "action": "reset",
+      "call_id": "20261205T034416Z-83809a",
+      "before_eval_id": 10,
+      "failures_before": 3,
+      "rows_before": 9,
+      "failures_after": 5,
+      "rows_after": 10,
+      "next_converged_eval_id": 10,
+      "at_end": false,
+      "utc": "2026-12-05T03:48:30.492+00:00"
+    },
+    {
+      "event": "outcome",
+      "trigger_id": "01592845c53f585219db6b8c98e7a56014fb862bd301c9af83ede676153fdaa8",
+      "kind": "crash",
+      "action": "continue",
+      "call_id": "20261205T034830Z-4a6e0a",
+      "before_eval_id": 20,
+      "failures_before": 5,
+      "rows_before": 10,
+      "failures_after": 0,
+      "rows_after": 10,
+      "next_converged_eval_id": 20,
+      "at_end": false,
+      "utc": "2026-12-05T03:49:01.520+00:00"
+    }
+  ],
+  "calls": 2,
+  "a4_wall_s": 27.4,
+  "restarts_by_a4": 0,
+  "restarts_by_g1": 1,
+  "drill": {
+    "event": "crash_drill",
+    "pid": 10380,
+    "started": 134409157036630132,
+    "before_eval_id": 19,
+    "search_rows": 18,
+    "after_rows": 18,
+    "utc": "2026-12-05T03:48:03.618+00:00"
+  },
+  "drill_waiting": null,
+  "problems": []
+}

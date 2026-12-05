@@ -1,0 +1,166 @@
+{
+  "run_name": "20261205T054136Z-ccde17",
+  "inputs": {
+    "image": {
+      "sha256": "3e13eff878bedbb4c84b0d7c2a8968225274a1108e5fe8b6db62fd6c6f2476fe",
+      "file_name": "oracle3_clean.png",
+      "run_id": "20261205T054248Z-0bb3e5",
+      "recorded_at": "2026-12-05T05:42:48Z"
+    }
+  },
+  "invocations": [
+    {
+      "run_id": "20261205T054248Z-0bb3e5",
+      "started_at": "2026-12-05T05:42:48Z",
+      "loader_version": "0.3",
+      "workbook_sha256": "4240997ab1d30eb0afd8b74b0d62a22a1850ebb20c8670fdd0a96a3d1b575871",
+      "settings_sha256": "da64532184b3568e8a25590e01f0db4a711b8756dff466797493337484cad17a",
+      "settings_identity_sha256": "764697c78790ae677b6d27d389eba2f20417f7b77576313f904c7728997df6eb",
+      "settings_changed": [],
+      "new_search_from_settings": null,
+      "launcher": {
+        "arm": "engine",
+        "seed": 1,
+        "overrides": [
+          {
+            "path": "run.run_name",
+            "workbook": "oracle3",
+            "launcher": "20261205T054136Z-ccde17",
+            "provenance": "launcher:--run-folder"
+          },
+          {
+            "path": "optimizer.seed",
+            "workbook": 0,
+            "launcher": 1,
+            "provenance": "launcher:--seed"
+          },
+          {
+            "path": "optimizer.solve_budget",
+            "workbook": 400,
+            "launcher": 65,
+            "provenance": "launcher:--solve-budget"
+          },
+          {
+            "path": "optimizer.stopping.hv_window",
+            "workbook": 30,
+            "launcher": 1000,
+            "provenance": "launcher:--optimizer stopping.hv_window"
+          },
+          {
+            "path": "optimizer.eval_timeout_s",
+            "workbook": 60.0,
+            "launcher": 120.0,
+            "provenance": "launcher:--optimizer eval_timeout_s"
+          },
+          {
+            "path": "optimizer.morris_r",
+            "workbook": 10,
+            "launcher": 4,
+            "provenance": "launcher:--optimizer morris_r"
+          },
+          {
+            "path": "optimizer.backbone_evals_per_run",
+            "workbook": 30,
+            "launcher": 6,
+            "provenance": "launcher:--optimizer backbone_evals_per_run"
+          },
+          {
+            "path": "optimizer.sobol_factor",
+            "workbook": 2,
+            "launcher": 7,
+            "provenance": "launcher:initial design rule"
+          }
+        ],
+        "initial_design": {
+          "searched": 2,
+          "start": 2,
+          "value": 7,
+          "by": "rule",
+          "stored": false,
+          "pairs_needed": 23,
+          "pairs_floor": 24
+        },
+        "code_commit": "c21c332edc0037ed13bd810795b2b86c733d7d39",
+        "code_dirty": false,
+        "launcher_version": "a-s1-5",
+        "plain_base": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_oracle3_9\\base",
+        "plain_base_sha256": "4af392988cf7a514579fec5874feefcac8e99ce0620eed6c9fbd813dd7be428a",
+        "base_sha256": "8e70fdc0db33a242fcdaa2cbfee75368d542bf7b379beef303dbc26931788d70",
+        "workbook": "C:\\work\\Sketch2Simulation_FYR_fork\\docs\\optimization\\sprint\\dev_cases\\oracle3\\setting_oracle3.xlsx",
+        "workbook_sha256": "4240997ab1d30eb0afd8b74b0d62a22a1850ebb20c8670fdd0a96a3d1b575871",
+        "variables": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_oracle3_9\\search\\20261205T054136Z-ccde17\\variables.json",
+        "variables_sha256": "c3527b986f76b5a7fed48748f7d8315b5806fc7cb5e04970ce03a6665d58bb70",
+        "deadline_min": 164.997,
+        "verify_front": true,
+        "costing": "screening",
+        "dry_run": false,
+        "agents": true,
+        "live_llm": true,
+        "try_of_record": false,
+        "cards": [
+          "a1"
+        ],
+        "sheet_limits": null,
+        "agent_outcomes": {
+          "A1": {
+            "source": "llm",
+            "call_id": "20261205T054145Z-302494",
+            "fallback_reason": null,
+            "tries": 1,
+            "skeleton": null,
+            "skeleton_sha256": null,
+            "variables_sha256": "c3527b986f76b5a7fed48748f7d8315b5806fc7cb5e04970ce03a6665d58bb70",
+            "outlet_entries": [],
+            "sheet_sha256": null,
+            "cards_switch": [
+              "a1"
+            ],
+            "cards": {
+              "Feed_pump_P_out": [],
+              "Feed_heater_T_out": [
+                "UT-01",
+                "HX-04"
+              ],
+              "Distillation_column_P_top": [
+                "TW-05",
+                "TW-115"
+              ],
+              "Distillation_column_Reflux_Ratio": [],
+              "Product_cooler_T_out": [],
+              "Bottoms_pump_P_out": [],
+              "Bottoms_cooler_T_out": [
+                "HX-07",
+                "HX-04"
+              ]
+            }
+          }
+        },
+        "outlet_check": null,
+        "a4_observer": true,
+        "crash_drill": null,
+        "restart_limit": null,
+        "restart_wait_step_s": null,
+        "a4_max_calls": null,
+        "a4_wall_cap_s": null,
+        "command": "python -m sketch2sim.optim.run_search --base C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_oracle3_9\\base --workbook C:\\work\\Sketch2Simulation_FYR_fork\\docs\\optimization\\sprint\\dev_cases\\oracle3\\setting_oracle3.xlsx --run-folder C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_oracle3_9\\search\\20261205T054136Z-ccde17 --arm engine --seed 1 --deadline-min 164.997 --verify-front --marker C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_C\\HYSYS_IN_USE_C-R.md --stream C-R --agents on --live-llm --cards a1 --optimizer stopping.hv_window=1000 --optimizer eval_timeout_s=120 --solve-budget 65 --morris-r 4 --backbone-evals 6",
+        "marker": "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_C\\HYSYS_IN_USE_C-R.md"
+      },
+      "base_case_id": "oracle3-8e70fdc0db33a242",
+      "search_id": "3a607053c433f84fc7f8ad7d9a4a5c0f86d9b13562ef1666279fef5f233a6452",
+      "manifest_sha256": "2a462488ee9cee993800f41d00ffbedb6209ea1e129ff558e4f1c0463d0bc4fa",
+      "audit": {
+        "tool": "C:\\work\\Sketch2Simulation_FYR_fork\\tools\\paper\\audit_no_cs4.py",
+        "limit_s": 900.0,
+        "tool_sha256": "355d93bd4aa290f4175e5e6d4872596a2fae69ffe21d7d8623f0c221cfbbca84",
+        "ran": true,
+        "exit": 0,
+        "seconds": 10.4,
+        "file": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_oracle3_9\\search\\20261205T054136Z-ccde17\\audit\\no_cs4_audit.json",
+        "sha256": "c68741feda73785473de7687a7f1f471b0cf7fbefc88e37eaa102846fcb36cc1",
+        "output": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_oracle3_9\\search\\20261205T054136Z-ccde17\\work\\20261205T054248Z-0bb3e5\\audit_output.txt"
+      },
+      "ended": "done: engine search, stop solve_budget"
+    }
+  ],
+  "created_at": "2026-12-05T05:42:48Z"
+}
