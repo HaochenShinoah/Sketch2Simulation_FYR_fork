@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 21, part 4 (lines 301–400) (items 1–20 and 22–40 done; item 21 parts 1–3 done; 20 hints so far) · 2026-12-05 21:17:32 +00:00
+State: Reading 3 · commit 61ca97de · on item 21, part 5 (lines 401–500) (items 1–20 and 22–40 done; item 21 parts 1–4 done; 20 hints so far) · 2026-12-05 21:20:22 +00:00
 
 # Prompt reading, machine C
 
@@ -1790,6 +1790,37 @@ Looked at, not counted:
 
 Verdict for part 3: no hint found
 
+#### Item 21, part 4 (lines 301–400): BC-22 to PP-13
+
+Lines 301–400 hold 100 cards, the first BC-22 and the last PP-13, as the brief gives. They come from Turton et al. (2012):
+- Table 2.1 (batch or continuous);
+- Sections 2.3.4 and 2.4.3 (feed purification, reactor staging);
+- Section 6.1 and Tables 6.1 to 6.4 (conditions of special concern);
+- Table 11.2 (physical properties).
+
+As I recall, Turton's chapters 2 and 6 use the toluene hydrodealkylation process as their running example, so several of these rules were stated around cs4. As cards they are worded generally and carry no cs4 number. Each was judged on its own words.
+
+Looked at, not counted:
+- RX-18 states the cold-shot reactor in general terms: "A reaction with only a small heat of reaction, released or absorbed, may need no heat transfer inside the reactor, and in the gas phase its temperature can instead be held by a cold or hot shot injected between adiabatic catalyst beds placed in series."
+  - It gives beds in series in any number, with a cold or a hot shot. That is the general form proposed as wording for hints 1.2, 14.7.1 and 28.1, not the two-bed, one-cold-shot form that those hints found.
+  - cs4's R-101 is one case of it, as are quench converters for ammonia or methanol.
+- RX-17 and RX-19 to RX-21 (fresh reactant fed between beds, side feeds, staged reactors) are general.
+- FP-01 says an impurity below 10 to 20 % that forms no by-product goes through with the feed. cs4's hydrogen feed carries about 5 % methane, which passes through, but the card's bound is general and is not cs4's figure. FP-02 to FP-06 are general.
+- Several cards fit cs4 as a general rule, with no cs4 number:
+  - OC-21 (a gas-phase reactor above 10 bar to speed its reactions) and OC-05 and OC-51 (above 250 °C for the rate): cs4's reactor runs at about 25 bar and 600 to 654 °C;
+  - OC-40 (an excess reactant that suppresses side reactions): cs4 feeds hydrogen to toluene about 5 to 1;
+  - OC-33 to OC-38 (an inert in the feed): cs4's methane;
+  - OC-44 (product allowed into the reactor feed when it is hard to separate from the recycled material): cs4's methane, a product, rides in the hydrogen recycle.
+  They state the handbook's reasons and limits in general terms and give no value to copy. Another drawing that meets the same condition would take the same advice.
+- The other OC cards are general:
+  - OC-02 and OC-03 (1 to 10 bar, 40 to 260 °C with no special concern);
+  - the 250 °C, 400 °C, 40 °C, 10 bar and 1 bar bounds of OC-04 to OC-32;
+  - OC-55 (stage a compressor above a ratio of 3; cs4's C-101 is about 1.07);
+  - OC-56 to OC-61 (heat recovery, steam before a process heater, letdown turbines, mixing).
+- BC-22 to BC-36 (batch or continuous) and PP-01 to PP-13 (property ranges) are general.
+
+Verdict for part 4: no hint found
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1836,4 +1867,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - descriptor_agent.py, extractor_agent.py and description_validator_agent.py: none (the image and the description are the case's own).
 - Item 39: none (a data file; it names no other file).
 - Item 40: docs/HYSYS_COM_FACTS.md, cited in the comment of the helper block (as for items 15 and 16). The rest is a literal template.
-- Item 21 (parts read so far: 1–3): none. The cards name no file; the handbooks are cited only in the source and locator columns, which the model does not see.
+- Item 21 (parts read so far: 1–4): none. The cards name no file; the handbooks are cited only in the source and locator columns, which the model does not see.
