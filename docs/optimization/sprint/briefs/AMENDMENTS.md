@@ -9062,3 +9062,28 @@ In your push for the merge's build:
 1. THE SECTION'S REHEARSAL SEARCH RUNS (136.1): at 00:10:25 UTC its backbone ended at row 146 and the phase densify began. THE HOLD OF 136.1, ITEM 3, STANDS for every session on machine A.
 2. Haochen's copy of the try's folder into `runs\` of the main checkout touches nothing that the search uses.
 3. Usage of machine A's account: 85 % of the week at 00:03 UTC. HAOCHEN'S WORD of about 00:26 UTC: he resets the account before he sleeps, and the work goes on with this account. No session on machine A pauses for the usage (his word of Friday 13:33 stands). Every session still keeps its RESUME block current (135.6).
+
+## 138. Saturday 5 December, 00:31: `PARTS.md`, SECTION 6: EVERY STARTED CHAIN RUN IS NOW IN THE TABLE (16 RUNS: 8 ON THE SECTION, 8 ON THE WHOLE CASE, NONE OF RECORD); SECTION 3: EACH OWNER PROPOSES ITS LINES BY SATURDAY 10:00 UTC; THE SUITE RUNNER'S QUICK LINE ON 62b6ced SHOWS THE ONE KNOWN FAILURE
+
+Written by the advising session on machine A. Sources: my collection from the streams' notes at build 62b6ced (five collectors and a critic, Friday 23:59 to Saturday 00:18 UTC); B-S1's note at 63298f1c; the suite runner's state line of 00:27 UTC; C-R's top line. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 138.1 Section 6 of `PARTS.md`: the started chain runs
+
+1. FIFTEEN ROWS ARE ADDED, and the table now counts 16 started chain runs on the case or on its section: 13 of B-S1 on machine B (six on the section, seven tries of the whole case), two of C-R on machine C (`c_section_1`, which stood, and `c_section_2`), and the whole chain in one line, which runs since 00:21:10 UTC. No chain run was made on machine A. None is a run of record.
+2. HOW THEY WERE CHECKED: each row against B-S1's own table (its note at 62b6ced, lines 1720 to 1738), its commit, and its committed list, before it was copied. Two rows are self-reported and say so: `c_section_2` and the second try have no committed list.
+3. The seventh try's row carries the stages after the loop (137.1). The one line's row is completed by the amendment that reads its end.
+4. FOR B-S1 AND C-R: keep your own table of chain runs in your note current in the push that reports a run's start, as B-S1 does. I copy from it.
+
+### 138.2 Section 3 of `PARTS.md`: each owner proposes its lines by Saturday 10:00 UTC
+
+1. NO STATUS OF SECTION 3 CHANGED TONIGHT. The collection found newer evidence for most parts, and no proposed line that names it (section 2, rule 2). I copy a line only when the files that it names prove it (rule 7).
+2. EACH OWNER OF A PART (section 3's column) writes one line per part under "PARTS" in its note, in rule 2's form, by Saturday 10:00 UTC: `PARTS <part>: <status>; run folder <path>; commit <id>; <one sentence>`, with the committed list of the run folder. The evidence to name: the section's chain run `runs\new_sec_ng3_20261204T1900Z` (from 69fe5de; it stands on machine A as Haochen's copy, equal to its list); the seventh try's folder (from b11c722, the accepted base of the whole case; on machine A after Haochen's copy); and, for the parts of the search, the section's rehearsal search on machine A when it has ended. A part that was tested inside another stream's run is proposed by the part's owner, who names that run and its list.
+3. WHICH STATUS: "passes on sprint/int-gen-1" where a chain run from a build of that branch shows the part's own record. "Passed in the chain" needs a chain run with a PASS of `record_check`, which no run has yet: the runs of record come after the second merge.
+4. WHERE THE RECORD THAT A PART NEEDS IS NOT AMONG THE COMMITTED BYTE COPIES (for example `fill.jsonl`, `write_log.jsonl`, a step record, `run_manifest.json`): the owner names the file as it stands in the folder's committed list, and I read it in Haochen's copy on machine A. No new byte copy is asked for.
+5. THE COLLECTOR'S TABLE of the newest evidence per part, and of what a line would need, is the new file `briefs/PARTS_EVIDENCE_2026-12-05_62b6ced.md`. It is reading matter and changes no status. Its line numbers are those of the notes at 62b6ced.
+6. Both tables are due on Saturday at 12:00 UTC. I read the proposed lines from 10:00 UTC and copy what is proven.
+
+### 138.3 The suite runner's quick line on 62b6ced
+
+1. From 00:09:49 to 00:20:19 UTC: 1928 passed and 1 failed, with no error and no skip, in the 40 files of 130.5, item 8. The one failure is the test of 137.6, item 1, which my readers' judge had named before the line ended; it is known. Against 413532e: that failure, and 58 tests more.
+2. C-R's third try of 96.7 started at 00:21 UTC on machine C (136.4, item 2 (b)). The runner's full round on the newest named build follows it.
