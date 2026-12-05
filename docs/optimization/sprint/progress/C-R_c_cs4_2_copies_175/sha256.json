@@ -1,0 +1,41 @@
+{
+ "format": "c-r-copies-175-1",
+ "order": "amendment 175, 175.6, item 2 (for one whole-case chain run: a byte copy of the spec_loop_log.jsonl that holds the event pass_test of the part open_loop, and of the output of plain_base check on its base); amendment 176, 176.4, item 2 (a byte copy of base/handover.json of runs/c_cs4_2)",
+ "run": "runs/c_cs4_2 (the whole-case chain run from 4d0627b whose base runs/c_cs4_search_4 searches)",
+ "copies": [
+  {
+   "path": "plain_base_check.out.txt",
+   "bytes": 337,
+   "sha256": "89d014ed0db4fecaa0988c9943430d9d2706617322f72221680dd1c8ca6d5869",
+   "from": "the standard output of: .venv/Scripts/python.exe -B -m sketch2sim.optim.plain_base check runs/c_cs4_2/base (PYTHONDONTWRITEBYTECODE=1), run in the main checkout C:/work/Sketch2Simulation_FYR_fork detached at ced449f, 5 December 12:19:41 to 12:19:42 UTC; exit 0; its standard error empty; read only (no HYSYS)",
+   "its_hashes": {
+    "base_sha256": "c3488ee547e3ad91744f998979ef71d6cad760a461953618ed6e668091b8586c",
+    "manifest_sha256": "75de70420dc9dfa3f215962efdfa154f782977dedd7d2cae55cb85c2356d75be",
+    "plain_base_sha256": "03921f16f46945b0a72c5a7d49c9d74c2d65d09ea62a9da40bf9c3a24e9acac2"
+   }
+  }
+ ],
+ "not_copied": [
+  {
+   "path": "spec_loop_log.jsonl",
+   "bytes": 761113,
+   "sha256": "75ca983ee06baa761094bec8a7f3e5ca702bde299da1cb8b38015e74bf4ad390",
+   "case_name_matches": 34,
+   "why_not_copied": "its bytes hold the case's name, as C-R's list of 07:37 UTC (C-R_c_cs4_2_sha256.json, not_copied) says; its SHA-256 equals that list's entry; copied on the advising session's word",
+   "event_pass_test_open_loop": {
+    "line": 1015,
+    "of_lines": 3413,
+    "bytes": 208,
+    "sha256": "f43f8448597630cccbbd69d62b1968be2f348d398dde9e381c0731b2e96802b0",
+    "text": "{\"t\": 157.177, \"utc\": \"2026-12-05T07:29:25Z\", \"event\": \"pass_test\", \"round\": 0, \"part\": \"open_loop\", \"action\": \"fixed\", \"by\": \"code\", \"passed\": true, \"detail\": {\"solved\": true, \"every_recycle_ignored\": true}}"
+   }
+  },
+  {
+   "path": "base/handover.json",
+   "bytes": 23720,
+   "sha256": "d282c5042ec1f79e084bfa645e9adefa5252bfac7d0a4c04e6aadeca6cfb17fb",
+   "case_name_matches": 20,
+   "why_not_copied": "its bytes hold the case's name, as C-R's list of 07:37 UTC (C-R_c_cs4_2_sha256.json, not_copied) says; its SHA-256 equals that list's entry; copied on the advising session's word"
+  }
+ ]
+}
