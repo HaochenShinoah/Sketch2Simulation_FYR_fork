@@ -2915,6 +2915,55 @@ def test_a_failed_f1_is_exit_9_in_both_modes(tmp_path, monkeypatch, verify):
     assert case.manifest()["invocations"][-1]["ended"].startswith("stop: F1/F2 failed")
 
 
+def test_a_save_that_wrote_no_file_in_f1_ends_0_and_a_second_start_solves_nothing(
+    short_tmp_path, monkeypatch
+):
+    """Amendment 180, 180.5, item 1 (c): the launcher with the real F1 and its cold
+    verification on the stand-in (the flat base, with the initial design rule, so that F1
+    has its 20 pairs and verifies). The stand-in keeps a case in memory and writes no file,
+    so here each verify save writes a file but the first, which returns and writes nothing
+    (machine B's save of 5 Dec). The run ends with exit 0 and a verified front, front.counts
+    names one subject as verify_unsaved, and the record of unsaved cases holds one line for
+    it; a second start of the same command ends 0, solves nothing (no new row in the ledger)
+    and writes no second line. Failing first: F1 stopped with "lacks its saved case", exit 9."""
+    tmp_path = short_tmp_path
+    backend = fake.FakeHysys()
+    real_save = backend.save
+    lost = []
+
+    def save(path, case_object):
+        real_save(path, case_object)
+        target = Path(path)
+        if target.parent.name == "verified":
+            if lost:
+                data = b"SYNTHETIC verified case " + target.name.encode("ascii")
+                target.write_bytes(data)
+            else:
+                lost.append(target.name)  # the save returned and wrote no file
+
+    monkeypatch.setattr(backend, "save", save)
+    case = Case(tmp_path, budget=60)
+    case.base = h.write_flat_base(tmp_path)
+    case.variables = tmp_path / "flat_variables.json"
+    case.variables.write_text(
+        json.dumps(h.flat_variables_json(held=("T101_P",))), encoding="utf-8"
+    )
+    start = dict(arm="engine", verify_front=True, init_rule=True)
+    assert case.run(standin=h.StandIn(backend), **start) == 0, case.output
+    front = case.summary()["front"]
+    assert front["verification"] == "verified_front" and front["verified_points"] >= 1
+    assert front["counts"]["not_delivered_by_disposition"].get("verify_unsaved") == 1
+    record = case.search_dir() / "verified_unsaved.jsonl"
+    [line] = record.read_text(encoding="utf-8").splitlines()
+    assert json.loads(line)["case"] == f"verified/{lost[0]}"
+    rows = case.rows()
+    assert case.run(standin=h.StandIn(backend), **start) == 0, case.output
+    assert case.summary()["front"]["verification"] == "verified_front"
+    assert case.rows() == rows
+    assert record.read_text(encoding="utf-8").splitlines() == [line]
+    assert len(lost) == 1
+
+
 def test_an_unexpected_error_records_its_end_and_its_line(tmp_path, monkeypatch):
     def broken(*args, **kwargs):
         raise RuntimeError("a synthetic failure")

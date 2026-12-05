@@ -560,6 +560,143 @@ def test_converged_verify_requires_the_file_its_evaluation_saved(case):
     assert not case.calls
 
 
+def _lose_the_save(case, monkeypatch, subject_id, mode):
+    """E1 appends the converged verify row of ``subject_id``, but its save wrote no file:
+    nothing under the case's name (``missing``), an empty file (``empty``), or no ordinary
+    file (``folder``; ``second_name``: an empty file with a second name)."""
+    real = case.evaluate
+
+    def lossy(request):
+        result = real(request)
+        if request.origin == "verify" and request.verifies == subject_id:
+            saved = case.folder / "verified" / f"{subject_id}.hsc"
+            saved.unlink()
+            if mode == "empty":
+                saved.write_bytes(b"")
+            elif mode == "folder":
+                saved.mkdir()
+            elif mode == "second_name":
+                saved.write_bytes(b"")
+                os.link(saved, case.folder / "second_name.hsc")
+        return result
+
+    monkeypatch.setattr(case, "evaluate", lossy)
+
+
+@pytest.mark.parametrize("mode", ["missing", "empty"])
+def test_a_verify_whose_case_was_not_written_is_set_aside_in_place_of_a_stop(
+    case, monkeypatch, mode
+):
+    """Failing first (B-S1's request (10), 5 Dec): a verify solve converged and E1 appended
+    its row, but the save had returned without an error and written no file, and F1 stopped
+    (exit 9) with the whole front lost. Now one synced line of the record of unsaved cases
+    names the row, the subject is set aside as not verified, as after a failed verify, and
+    the points it hid are verified; the publisher's check of the evidence passes, and a later
+    verification keeps the front, solves nothing again and writes no second line. Without
+    the record the missing case stops both again."""
+    case.design()
+    a = case.row("backbone", (-4, -4, -4), 0)
+    b = case.row("backbone", (1, 2, 3), 0)
+    c = case.row("densify", (3, 2, 1), 0)
+    _lose_the_save(case, monkeypatch, a["eval_id"], mode)
+    result = case.run()
+    ids = [a["eval_id"], b["eval_id"], c["eval_id"]]
+    assert case.calls == ids and result.status == "verified_front"
+    assert list(result.membership_changed) == ids
+    assert result.dispositions[ids[0]] == "verify_unsaved"
+    assert [p.subject["eval_id"] for p in result.front] == ids[1:]
+    [verify] = [
+        r
+        for r in case.ledger.rows
+        if r["origin"] == "verify" and r["verifies"] == ids[0]
+    ]
+    record = case.folder / "verified_unsaved.jsonl"
+    lines = record.read_text(encoding="utf-8").splitlines()
+    [line] = [json.loads(text) for text in lines]
+    assert line["event"] == "verified_case_missing"
+    assert (line["subject"], line["verify_eval_id"]) == (ids[0], verify["eval_id"])
+    assert line["case"] == f"verified/{ids[0]}.hsc"
+    assert line["verifying_run_id"] == case.run_id
+    f1.assert_verification_current(case.folder, result)
+    assert case.run().front == result.front and case.calls == ids
+    assert case.run(port=False).front == result.front
+    assert record.read_text(encoding="utf-8").splitlines() == lines
+    record.unlink()
+    with pytest.raises(ValueError):
+        f1.assert_verification_current(case.folder, result)
+    with pytest.raises(ValueError, match="saved case"):
+        case.run(port=False)
+    assert case.calls == ids
+
+
+@pytest.mark.parametrize("named", ["another_verify", "another_subject", "a_torn_line"])
+def test_a_missing_case_that_no_record_line_names_still_stops(case, named):
+    """Passing before and after (B-S1's request (10)): a later verification accepts a
+    missing case only where a line of the record of unsaved cases names its row, by subject
+    and eval id; a line for another row, or a line cut short, names nothing, and the
+    verification stops as before, with no solve."""
+    case.design()
+    subject = case.row("backbone", (1, 2, 3), 2)
+    verify = case.row("verify", (1, 2, 3), 2, subject=subject)
+    (case.folder / "verified" / f"{subject['eval_id']}.hsc").unlink()
+    line = {
+        "event": "verified_case_missing",
+        "subject": subject["eval_id"],
+        "verify_eval_id": verify["eval_id"],
+    }
+    if named == "another_verify":
+        text = json.dumps({**line, "verify_eval_id": verify["eval_id"] + 1}) + "\n"
+    elif named == "another_subject":
+        text = json.dumps({**line, "subject": subject["eval_id"] - 1}) + "\n"
+    else:
+        text = json.dumps(line)[:-2]
+    (case.folder / "verified_unsaved.jsonl").write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError, match="saved case"):
+        case.run()
+    assert not case.calls
+
+
+@pytest.mark.parametrize("mode", ["folder", "second_name"])
+def test_a_fresh_verify_whose_case_is_no_ordinary_file_still_stops(
+    case, monkeypatch, mode
+):
+    """Passing before and after (B-S1's request (10)): only nothing under the case's name,
+    or one ordinary empty file, is a save that wrote no file; a folder there, or an empty
+    file with a second name, stops the verification as before, and no record line is
+    written."""
+    case.design()
+    a = case.row("backbone", (1, 2, 3), 0)
+    _lose_the_save(case, monkeypatch, a["eval_id"], mode)
+    with pytest.raises(ValueError, match="saved case"):
+        case.run()
+    assert case.calls == [a["eval_id"]]
+    assert not (case.folder / "verified_unsaved.jsonl").exists()
+
+
+def test_a_record_line_whose_row_has_a_case_that_stands_stops_f1(case):
+    """Amendment 180, 180.5, item 1 (a): a line of the record of unsaved cases names a
+    converged verify row whose case stands and is not empty, so the record and the folder
+    disagree; F1 stops at its start check, with or without a port, solves nothing and writes
+    nothing to the record. Failing first: F1 verified on, and set the subject aside on the
+    record's word though its case stood."""
+    case.design()
+    subject = case.row("backbone", (1, 2, 3), 2)
+    verify = case.row("verify", (1, 2, 3), 2, subject=subject)
+    assert (case.folder / "verified" / f"{subject['eval_id']}.hsc").stat().st_size > 0
+    line = {
+        "event": "verified_case_missing",
+        "subject": subject["eval_id"],
+        "verify_eval_id": verify["eval_id"],
+    }
+    record = case.folder / "verified_unsaved.jsonl"
+    record.write_text(json.dumps(line) + "\n", encoding="utf-8")
+    for port in (True, False):
+        with pytest.raises(f1.VerificationError, match="not an unwritten case"):
+            case.run(port=port)
+    assert not case.calls
+    assert record.read_text(encoding="utf-8") == json.dumps(line) + "\n"
+
+
 @pytest.mark.parametrize(
     "mode", ["wrong_subject", "uncommitted", "wrong_returned", "character_change"]
 )

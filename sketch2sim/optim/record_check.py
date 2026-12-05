@@ -76,7 +76,7 @@ from sketch2sim.optim.engine.config import KEEP_DEFAULT
 from sketch2sim.optim.engine.loop import STOP_BUDGET, STOP_COLLAPSE, STOP_PLATEAU
 from sketch2sim.optim.evaluator import SEARCH_ORIGINS
 from sketch2sim.optim.pareto_verification import _MIN_PAIRS as F1_MIN_PAIRS
-from sketch2sim.optim.pareto_verification import UNCLAIMED_RECORD
+from sketch2sim.optim.pareto_verification import UNCLAIMED_RECORD, UNSAVED_RECORD
 from sketch2sim.optim.run_folder import write_json_atomic
 
 __all__ = [
@@ -1092,6 +1092,7 @@ def _item7(f: Folder, seams: Seams, git: Any) -> Result:
     always.append(_use_line(f.summary))  # R41: information, never a problem
     always += _sheet_lines(f.launchers)  # 119.5, point 6: information, never a problem
     always += _set_aside_lines(f.search)  # 113.3, point (a): information, never a problem
+    always += _unsaved_lines(f.search)  # 180.5, item 1 (b): information, no problem
     return (FAIL, problems + always) if problems else (PASS, notes + always)
 
 
@@ -1130,6 +1131,42 @@ def _set_aside_lines(search: Path) -> list[str]:
             + f", verifying run {line.get('verifying_run_id', line.get('run_id'))}, "
             f"at {line.get('at_utc')}"
             + (f", error: {line.get('error')}" if "error" in line else "")
+        )
+    return out
+
+
+def _unsaved_lines(search: Path) -> list[str]:
+    """F1's set-asides of a save that wrote no file (amendment 180, 180.5, item 1 (b)): one
+    line of information for each line of ``verified_unsaved.jsonl`` in the search folder,
+    beside :func:`_set_aside_lines`, never a problem. A verify solve converged and E1
+    appended its row, but its case was not written (nothing under its name, or an empty
+    file), and F1 set its subject aside as not verified
+    (``pareto_verification._record_unsaved``); this record is its only trace. Nothing when
+    the record does not exist; a line that cannot be read (a stop in the middle of a line)
+    is named as such."""
+    path = search / UNSAVED_RECORD
+    if not path.is_file():
+        return []
+    head = f"F1 set aside as not verified ({UNSAVED_RECORD}"
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError as error:
+        return [f"{head}): the record could not be read: {error}"]
+    out = []
+    for number, raw in enumerate(text.splitlines(), 1):
+        if not raw.strip():
+            continue
+        try:
+            line = json.loads(raw)
+        except ValueError:
+            line = None
+        if not isinstance(line, Mapping):
+            out.append(f"{head} line {number}): not a readable line")
+            continue
+        out.append(
+            f"{head} line {number}): {line.get('event')}, subject {line.get('subject')}, "
+            f"verify row {line.get('verify_eval_id')}, {line.get('case')}, "
+            f"verifying run {line.get('verifying_run_id')}, at {line.get('at_utc')}"
         )
     return out
 
