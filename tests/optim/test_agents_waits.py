@@ -101,11 +101,6 @@ def connection_error(text: str = NAME_LOOKUP):
     return _raised(openai.APIConnectionError(request=REQUEST), transport.ConnectError(text))
 
 
-def timeout_error():
-    """The SDK's timeout, a subclass of ``APIConnectionError`` with a class name of its own."""
-    return _raised(openai.APITimeoutError(request=REQUEST), transport.ConnectTimeout("timed out"))
-
-
 class FakeTime:
     """The harness's clock and sleep: the clock moves only when the harness sleeps."""
 
@@ -310,18 +305,17 @@ def test_the_wait_is_no_part_of_the_trys_duration(log_dir, fake_time, monkeypatc
     [
         (BAD, "size must be positive", None),
         (llm.LLMError("truncated"), "The call failed before an answer arrived (LLMError", None),
-        ("timeout", "The call failed before an answer arrived (APITimeoutError", None),
         (OSError("no key file"), "The call failed before an answer arrived (OSError", None),
         (result(GOOD, stripped=["reasoning:high->medium"]), "did not keep the pinned settings", None),
         ("blocked", "No answer arrived within 0.05 s", 0.05),
     ],
-    ids=["rejected", "LLMError", "APITimeoutError", "OSError", "pin_not_kept", "deadline"],
+    ids=["rejected", "LLMError", "OSError", "pin_not_kept", "deadline"],
 )
 def test_every_other_outcome_keeps_its_path(log_dir, fake_time, first, feedback, deadline_s):
+    """The SDK's request timeout (``APITimeoutError``) left this list with FIX-AGENTS, task 1: it
+    waits as a connection error does (``tests/optim/test_fix_agents_timeout_waits.py``)."""
     fake = ScriptedModel()
-    if first == "timeout":
-        first = timeout_error()
-    elif first == "blocked":
+    if first == "blocked":
         first = fake.block(GOOD)
     fake.script = [first, GOOD]
     try:
