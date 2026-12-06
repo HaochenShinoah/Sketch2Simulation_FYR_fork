@@ -1,0 +1,360 @@
+{
+  "solved": false,
+  "rounds": 108,
+  "stop_reason": "call limit: 110 of 110 model calls used",
+  "unsolved": {
+    "solved": false,
+    "unknown_streams": [
+      "Toluene-rich column-bottoms recycle",
+      "Reflux-drum vent leaving through the fuel-gas header",
+      "Reflux-pump discharge product branch",
+      "Benzene product"
+    ],
+    "unsolved_units": [
+      "Benzene Column",
+      "Product Cooler"
+    ],
+    "unconverged_columns": [
+      "Benzene Column"
+    ],
+    "streams": {
+      "Toluene feed-pump suction": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "V-101 Vent": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "P-101A/B outlet to tee": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "Pumped toluene to the combined-feed line": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "Feed-pump discharge return to storage": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "Mixer outlet to E-101": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "Preheated combined feed": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "C-101A/B outlet to tee": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "Compressed recycle gas joining the feed-preheater inlet line": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "Compressed recycle gas directly to reactor": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "Cooled reactor effluent": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "High-pressure separator liquid through letdown valve": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "V-102 outlet to tee (overhead)": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "High-pressure separator overhead gas to recycle compression": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "High-pressure separator purge leaving through the combined fuel-gas header with S17 and S19": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "Low-pressure separator liquid": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "Low-pressure separator off-gas leaving through the fuel-gas header": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "Heated benzene-column feed": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "Toluene-rich column-bottoms recycle": {
+        "Temperature": false,
+        "Pressure": true,
+        "MolarFlow": false
+      },
+      "Reflux-drum vent leaving through the fuel-gas header": {
+        "Temperature": false,
+        "Pressure": true,
+        "MolarFlow": false
+      },
+      "Reflux-pump discharge product branch": {
+        "Temperature": false,
+        "Pressure": true,
+        "MolarFlow": false
+      },
+      "Benzene product": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": false
+      },
+      "Heated reactor feed": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "R-101 bed 1 Outlet": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "R-101 bed 2 Inlet": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "Reactor effluent": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "Feed-pump discharge return to storage RCY": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "Toluene-rich column-bottoms recycle RCY": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      },
+      "C-101A/B outlet to tee RCY": {
+        "Temperature": true,
+        "Pressure": true,
+        "MolarFlow": true
+      }
+    },
+    "columns": {
+      "Benzene Column": {
+        "converged": false,
+        "degrees_of_freedom": 0,
+        "valid": true,
+        "active": [
+          "Distillate Rate",
+          "Benzene Purity",
+          "Condenser Temperature"
+        ],
+        "errors": {
+          "Distillate Rate": 1.558369171947814e-05,
+          "Benzene Purity": -9.85657461534003e-06,
+          "Condenser Temperature": -5.292668492984376e-07
+        }
+      }
+    },
+    "read_errors": [],
+    "first_column_stop": {
+      "code": "purity_ramp_stopped",
+      "part": "recycle:RCY-2",
+      "round": 26
+    }
+  },
+  "active_pair": [
+    "purity",
+    "distillate_rate"
+  ],
+  "calls_used": 110,
+  "call_ids": [
+    "20261206T195307Z-40e256",
+    "20261206T195349Z-c56b01",
+    "20261206T195548Z-dd9fe6",
+    "20261206T195625Z-45feb8",
+    "20261206T195750Z-e66dea",
+    "20261206T195814Z-3a81b7",
+    "20261206T195832Z-7b9e96",
+    "20261206T195847Z-9e3486",
+    "20261206T195905Z-8990e8",
+    "20261206T195920Z-eec197",
+    "20261206T195940Z-38e7c4",
+    "20261206T200000Z-57d43d",
+    "20261206T200209Z-b0975e",
+    "20261206T200246Z-dc75cc",
+    "20261206T200307Z-9dfbd0",
+    "20261206T200329Z-ef2c71",
+    "20261206T200343Z-b26c20",
+    "20261206T200358Z-df1651",
+    "20261206T200421Z-35da11",
+    "20261206T200436Z-7e3791",
+    "20261206T200500Z-6e72ac",
+    "20261206T200515Z-18f9a3",
+    "20261206T200540Z-f78638",
+    "20261206T200607Z-b58e9f",
+    "20261206T200825Z-bc2140",
+    "20261206T200852Z-cec558",
+    "20261206T200925Z-e42e5a",
+    "20261206T200953Z-b14ca2",
+    "20261206T201314Z-4490fe",
+    "20261206T201529Z-c25992",
+    "20261206T201959Z-61c9c6",
+    "20261206T202037Z-da8162",
+    "20261206T202106Z-91b4d3",
+    "20261206T202121Z-39d777",
+    "20261206T202141Z-3c28a5",
+    "20261206T202211Z-492240",
+    "20261206T202225Z-1b4fea",
+    "20261206T202433Z-8d702a",
+    "20261206T202505Z-938e45",
+    "20261206T202520Z-2c0ec7",
+    "20261206T202540Z-1cb643",
+    "20261206T202613Z-f94f1a",
+    "20261206T202628Z-ff1fd8",
+    "20261206T202948Z-722423",
+    "20261206T203022Z-8c54e7",
+    "20261206T203037Z-55b9d0",
+    "20261206T203057Z-3a501b",
+    "20261206T203134Z-44ebcf",
+    "20261206T203154Z-804b15",
+    "20261206T203403Z-c91e52",
+    "20261206T203441Z-a984bb",
+    "20261206T203805Z-2c5790",
+    "20261206T204144Z-3cc164",
+    "20261206T204222Z-0c3361",
+    "20261206T204251Z-14435b",
+    "20261206T204331Z-753d29",
+    "20261206T204713Z-192485",
+    "20261206T204751Z-496e25",
+    "20261206T204832Z-bd39fa",
+    "20261206T204847Z-3eedae",
+    "20261206T204901Z-b9a124",
+    "20261206T204915Z-8bd296",
+    "20261206T204930Z-030568",
+    "20261206T204950Z-1db0d3",
+    "20261206T205009Z-29f6ad",
+    "20261206T205054Z-b2cc47",
+    "20261206T205109Z-6564b5",
+    "20261206T205153Z-6332d4",
+    "20261206T205236Z-1869dc",
+    "20261206T205321Z-cd7630",
+    "20261206T205349Z-7c3b80",
+    "20261206T205556Z-4cedff",
+    "20261206T205642Z-602e52",
+    "20261206T205702Z-723e73",
+    "20261206T205749Z-d5e865",
+    "20261206T205804Z-052299",
+    "20261206T205819Z-8aefff",
+    "20261206T205833Z-6de2e3",
+    "20261206T205921Z-c2e3af",
+    "20261206T205937Z-d596d4",
+    "20261206T205958Z-b5e79b",
+    "20261206T210017Z-fb3888",
+    "20261206T210032Z-40316c",
+    "20261206T210122Z-2c11ec",
+    "20261206T210138Z-7809a6",
+    "20261206T210229Z-fc0042",
+    "20261206T210310Z-db594f",
+    "20261206T210402Z-0a6d30",
+    "20261206T210417Z-f15131",
+    "20261206T210431Z-ae4794",
+    "20261206T210527Z-b2744c",
+    "20261206T210542Z-768a46",
+    "20261206T210556Z-a3fdd2",
+    "20261206T210651Z-0a461f",
+    "20261206T210707Z-227dbe",
+    "20261206T210721Z-6b67ce",
+    "20261206T210741Z-217b79",
+    "20261206T210838Z-129b9f",
+    "20261206T210915Z-42a7f4",
+    "20261206T211013Z-11a189",
+    "20261206T211032Z-d59f38",
+    "20261206T211247Z-55df44",
+    "20261206T211346Z-dc204d",
+    "20261206T211406Z-367500",
+    "20261206T211506Z-1771b0",
+    "20261206T211521Z-23abc0",
+    "20261206T211623Z-b6074d",
+    "20261206T211639Z-31362a",
+    "20261206T211658Z-5df6a8",
+    "20261206T211800Z-237c3a"
+  ],
+  "call_limit": {
+    "limit": 110,
+    "form": 962,
+    "fill_calls": 2,
+    "parts": 10,
+    "calls_per_part": 96,
+    "cap": 110
+  },
+  "seconds": 5132.687,
+  "free_rounds": "on",
+  "book": "closed",
+  "inputs": {
+    "d0": {
+      "run_id": "20261206T195226Z-8dac68",
+      "sha256": "1a9ee396bc71968d391b949c1787aeb8e1bdc4ed9a9f1bd39e8c74aaab5bcb7d",
+      "driver_sha256": "aa5b792d73e9e508f7e0a3a3aa130779b1c96618f3bdc3b16058f0e60c39d200"
+    },
+    "fork": {
+      "fork_input_sha256": "acdf54df8ace11e804bdecdb6db7d6a86209d222bd18713e58932494ad2124b9",
+      "script_sha256": "879a4e2bdb74418c4e59bd08ddb4817d6819ba8b9ac88f7ba3e8d479f990f852",
+      "step7_sha256": "9e80ecfbec84e1769509a2ddf25d75e1c7bdb8a747d73136a09baaf21e7a1f59",
+      "step9_sha256": "c3da5c95097a90f36c5de9790253f8487710dc771a7bfa88fd8201bcfc609351"
+    },
+    "answers_sha256": "4e75112d71928e60f977febac65a71a724840fad0d6a447eccadd627ee74fb3e",
+    "image_sha256": "f57a595a2ccbd01c6acc83fd64823fc641f6a3c193a2c02d220aa558e3cecf14",
+    "reactions_sha256": "a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658",
+    "workbook_sha256": "d7cec16a4767b74853e0ac690d5f15d4e2a6925f4ec7dc89a49436315be90010"
+  },
+  "answers_unused": [],
+  "beds_off_band": {
+    "reaction": [],
+    "reaction_resize": [
+      {
+        "bed": "R-101 bed 2",
+        "met": true,
+        "search_end": "two_steps_no_closer",
+        "reason": "exit_no_closer",
+        "conversion": 0.0004067931165874228,
+        "outlet_temperature_C": 628.0976923330911,
+        "sizing_met": true,
+        "off_after_pass": false,
+        "outside_band": true,
+        "band": {
+          "limit_C": 655.0,
+          "bound": "max",
+          "width_K": 2.0
+        },
+        "round": 0,
+        "n": 6
+      }
+    ]
+  }
+}
