@@ -200,6 +200,8 @@ def main():
     a = r["cmd"]["argv"]
     a[a.index("--solve-budget") + 1] = "70"
     a[a.index("--marker") + 1] = BS.join(["logs", "notes_A", "HYSYS_IN_USE_rehearsal.md"])
+    a += ["--account", "SECRET_ACCOUNT"]
+    r["cmd"]["account"] = "SECRET_ACCOUNT"
     r["cmd"]["commit"] = "0123456789abcdef0123456789abcdef01234567"
     r["cmd"]["git_status"] = "?? SECRET_GS/protected_copy.hsc" + chr(10) + " M SECRET_GS2/changed.py" + chr(10)
     m["m7_line_differs"] = r

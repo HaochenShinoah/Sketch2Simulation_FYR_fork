@@ -102,12 +102,12 @@ front: verification verified_front, verified points 64, counts {gate_ok=159}
 A4: calls 0, not_asked 0, not_decided 0, restarts_by_a4 0, restarts_by_g1 0, triggers 0, withheld 0; decisions_by_action {}, decisions_by_source {}, errors_by_kind {}, fallbacks_by_kind_and_reason {}
 the light gate: marker removed true, protected files changed 0; the crash drill none; the code commit is the tag's: yes, code dirty false
 == AspenHysys.exe now (the process list)
-AspenHysys.exe processes at 01:20:14 UTC: 0
+AspenHysys.exe processes at 01:25:13 UTC: 0
 == 191.4, item 6, by the run folder's records and the process list
 holds: the chain's exit 0 (its end line) (exit 0)
 holds: level.json: level L4 (L4)
 holds: front_verification verified_front (verified_front)
-holds: no AspenHysys.exe now (0 at 01:20:14 UTC)
+holds: no AspenHysys.exe now (0 at 01:25:13 UTC)
 holds: the chain's log keeps no marker (no line marker_kept) (kept after none; removed by the chain after none)
 holds: the line as 191.4, item 5 gives it (yes)
 holds: the tag's commit (yes)
@@ -215,12 +215,12 @@ chain: 59.48 of 2160 (given 2160) min
 == the search (paper_summary.json of the search folder that level.json names)
 paper_summary.json: no search folder named
 == AspenHysys.exe now (the process list)
-AspenHysys.exe processes at 01:20:14 UTC: 0
+AspenHysys.exe processes at 01:25:13 UTC: 0
 == 191.4, item 6, by the run folder's records and the process list
 FAILS: the chain's exit 0 (its end line) (exit 4)
 FAILS: level.json: level L4 (L2)
 FAILS: front_verification verified_front (null)
-holds: no AspenHysys.exe now (0 at 01:20:14 UTC)
+holds: no AspenHysys.exe now (0 at 01:25:13 UTC)
 FAILS: the chain's log keeps no marker (no line marker_kept) (kept after search; removed by the chain after none)
 holds: the line as 191.4, item 5 gives it (yes)
 holds: the tag's commit (yes)
@@ -273,12 +273,12 @@ use_beside_limits.json: <missing>
 == the search (paper_summary.json of the search folder that level.json names)
 paper_summary.json: no search folder named
 == AspenHysys.exe now (the process list)
-AspenHysys.exe processes at 01:20:15 UTC: 0
+AspenHysys.exe processes at 01:25:14 UTC: 0
 == 191.4, item 6, by the run folder's records and the process list
 FAILS: the chain's exit 0 (its end line) (exit null)
 FAILS: level.json: level L4 (null)
 FAILS: front_verification verified_front (null)
-holds: no AspenHysys.exe now (0 at 01:20:15 UTC)
+holds: no AspenHysys.exe now (0 at 01:25:14 UTC)
 holds: the chain's log keeps no marker (no line marker_kept) (kept after none; removed by the chain after none)
 holds: the line as 191.4, item 5 gives it (yes)
 holds: the tag's commit (yes)
@@ -384,12 +384,12 @@ chain: 59.48 of 2160 (given 2160) min
 == the search (paper_summary.json of the search folder that level.json names)
 paper_summary.json: no search folder named
 == AspenHysys.exe now (the process list)
-AspenHysys.exe processes at 01:20:15 UTC: 0
+AspenHysys.exe processes at 01:25:14 UTC: 0
 == 191.4, item 6, by the run folder's records and the process list
 FAILS: the chain's exit 0 (its end line) (exit null)
 FAILS: level.json: level L4 (L2)
 FAILS: front_verification verified_front (null)
-holds: no AspenHysys.exe now (0 at 01:20:15 UTC)
+holds: no AspenHysys.exe now (0 at 01:25:14 UTC)
 holds: the chain's log keeps no marker (no line marker_kept) (kept after none; removed by the chain after none)
 holds: the line as 191.4, item 5 gives it (yes)
 holds: the tag's commit (yes)
@@ -502,12 +502,12 @@ front: verification verified_front, verified points 64, counts {gate_ok=159}
 A4: calls 0, not_asked 0, not_decided 0, restarts_by_a4 0, restarts_by_g1 0, triggers 0, withheld 0; decisions_by_action {}, decisions_by_source {}, errors_by_kind {}, fallbacks_by_kind_and_reason {}
 the light gate: marker removed true, protected files changed 0; the crash drill none; the code commit is the tag's: yes, code dirty false
 == AspenHysys.exe now (the process list)
-AspenHysys.exe processes at 01:20:16 UTC: 0
+AspenHysys.exe processes at 01:25:15 UTC: 0
 == 191.4, item 6, by the run folder's records and the process list
 FAILS: the chain's exit 0 (its end line) (exit 6)
 holds: level.json: level L4 (L4)
 holds: front_verification verified_front (verified_front)
-holds: no AspenHysys.exe now (0 at 01:20:16 UTC)
+holds: no AspenHysys.exe now (0 at 01:25:15 UTC)
 FAILS: the chain's log keeps no marker (no line marker_kept) (kept after search; removed by the chain after none)
 holds: the line as 191.4, item 5 gives it (yes)
 holds: the tag's commit (yes)
@@ -573,12 +573,12 @@ chain: 59.48 of 2160 (given 2160) min
 == the search (paper_summary.json of the search folder that level.json names)
 paper_summary.json: no search folder named
 == AspenHysys.exe now (the process list)
-AspenHysys.exe processes at 01:20:17 UTC: 0
+AspenHysys.exe processes at 01:25:15 UTC: 0
 == 191.4, item 6, by the run folder's records and the process list
 FAILS: the chain's exit 0 (its end line) (exit 2)
 FAILS: level.json: level L4 (null)
 FAILS: front_verification verified_front (null)
-holds: no AspenHysys.exe now (0 at 01:20:17 UTC)
+holds: no AspenHysys.exe now (0 at 01:25:15 UTC)
 holds: the chain's log keeps no marker (no line marker_kept) (kept after none; removed by the chain after none)
 holds: the line as 191.4, item 5 gives it (yes)
 holds: the tag's commit (yes)
@@ -604,16 +604,18 @@ search_only: false
 deadline_min: 2160
 fake: false
 cards: [basis, reviewer]; stages: [checks, fork, basis, d0, loop, accept, export, dry_run, search, audit]
-remark: none; account: none; fork_from: none; web_block: none
+remark: none; account: given (not shown); fork_from: none; web_block: none
 inputs: answers, image, source_sheet, workbook (their paths and SHA-256 not shown)
 commit: 0123 4567 (NOT the tag's commit)
 git status at the start: 2 line(s): ?? .hsc;  M .py
 the record's machine is this machine: yes (the name not shown)
 the package file lies in the clean copy: yes (the path not shown)
 started: 2026-12-06 10:00:01 UTC
-the line: NOT as 191.4, item 5 gives it: 33 tokens, 191.4's 33
+the line: NOT as 191.4, item 5 gives it: 35 tokens, 191.4's 33
   token 16: typed logs\notes_A\HYSYS_IN_USE_rehearsal.md; 191.4 gives logs\notes_B\HYSYS_IN_USE_rehearsal.md
   token 29: typed 70; 191.4 gives 65
+  token 34: typed --account; 191.4 gives nothing
+  token 35: typed <not shown>; 191.4 gives nothing
 == the stages (status.jsonl)
 checks: exit 0, run, 10:00:00 to 10:00:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
 fork: exit 0, run, 10:01:00 to 10:04:50 (3.8 min), deadline 40.0 min, timed out false, child started true, interrupted false, run id given
@@ -691,12 +693,12 @@ front: verification verified_front, verified points 64, counts {gate_ok=159}
 A4: calls 0, not_asked 0, not_decided 0, restarts_by_a4 0, restarts_by_g1 0, triggers 0, withheld 0; decisions_by_action {}, decisions_by_source {}, errors_by_kind {}, fallbacks_by_kind_and_reason {}
 the light gate: marker removed true, protected files changed 0; the crash drill none; the code commit is the tag's: yes, code dirty false
 == AspenHysys.exe now (the process list)
-AspenHysys.exe processes at 01:20:17 UTC: 0
+AspenHysys.exe processes at 01:25:16 UTC: 0
 == 191.4, item 6, by the run folder's records and the process list
 holds: the chain's exit 0 (its end line) (exit 0)
 holds: level.json: level L4 (L4)
 holds: front_verification verified_front (verified_front)
-holds: no AspenHysys.exe now (0 at 01:20:17 UTC)
+holds: no AspenHysys.exe now (0 at 01:25:16 UTC)
 holds: the chain's log keeps no marker (no line marker_kept) (kept after none; removed by the chain after none)
 FAILS: the line as 191.4, item 5 gives it (no)
 FAILS: the tag's commit (no)
@@ -807,12 +809,12 @@ front: verification not_verified, verified points 64, counts {gate_ok=159}
 A4: calls 0, not_asked 0, not_decided 0, restarts_by_a4 0, restarts_by_g1 0, triggers 0, withheld 0; decisions_by_action {}, decisions_by_source {}, errors_by_kind {}, fallbacks_by_kind_and_reason {}
 the light gate: marker removed true, protected files changed 0; the crash drill none; the code commit is the tag's: yes, code dirty false
 == AspenHysys.exe now (the process list)
-AspenHysys.exe processes at 01:20:18 UTC: 0
+AspenHysys.exe processes at 01:25:16 UTC: 0
 == 191.4, item 6, by the run folder's records and the process list
 holds: the chain's exit 0 (its end line) (exit 0)
 FAILS: level.json: level L4 (L3)
 FAILS: front_verification verified_front (not_verified)
-holds: no AspenHysys.exe now (0 at 01:20:18 UTC)
+holds: no AspenHysys.exe now (0 at 01:25:16 UTC)
 holds: the chain's log keeps no marker (no line marker_kept) (kept after none; removed by the chain after none)
 holds: the line as 191.4, item 5 gives it (yes)
 holds: the tag's commit (yes)
@@ -923,12 +925,12 @@ front: verification verified_front, verified points 64, counts {gate_ok=159}
 A4: calls 0, not_asked 0, not_decided 0, restarts_by_a4 0, restarts_by_g1 0, triggers 0, withheld 0; decisions_by_action {}, decisions_by_source {}, errors_by_kind {}, fallbacks_by_kind_and_reason {}
 the light gate: marker removed true, protected files changed 0; the crash drill none; the code commit is the tag's: yes, code dirty false
 == AspenHysys.exe now (the process list)
-AspenHysys.exe processes at 01:20:18 UTC: 0
+AspenHysys.exe processes at 01:25:17 UTC: 0
 == 191.4, item 6, by the run folder's records and the process list
 FAILS: the chain's exit 0 (its end line) (exit 7)
 holds: level.json: level L4 (L4)
 holds: front_verification verified_front (verified_front)
-holds: no AspenHysys.exe now (0 at 01:20:18 UTC)
+holds: no AspenHysys.exe now (0 at 01:25:17 UTC)
 holds: the chain's log keeps no marker (no line marker_kept) (kept after none; removed by the chain after none)
 holds: the line as 191.4, item 5 gives it (yes)
 holds: the tag's commit (yes)

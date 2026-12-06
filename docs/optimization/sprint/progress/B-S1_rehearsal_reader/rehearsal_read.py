@@ -233,7 +233,8 @@ def main():
                 g = got[i] if i < len(got) else None
                 w = want[i] if i < len(want) else None
                 if g != w:
-                    print("  token " + str(i + 1) + ": typed " + (lab(g, 160) if g is not None else "nothing")
+                    hide = i > 0 and got[i - 1] == "--account"
+                    print("  token " + str(i + 1) + ": typed " + ("nothing" if g is None else "<not shown>" if hide else lab(g, 160))
                           + "; 191.4 gives " + (w if w is not None else "nothing"))
         else:
             print("the line: argv " + lab(got))
