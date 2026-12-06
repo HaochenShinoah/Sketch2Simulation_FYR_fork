@@ -3582,6 +3582,9 @@ def run_loop_stage(
                     # where both pairs stopped, the rule's call of the short order's
                     # column part raises the reflux ratio (FIX-D0E's reflux raise)
                     reflux_raise=by_rule and half == "both" and part == "column",
+                    # the D0 record's tray count: a tall column keeps the start cap
+                    # (FIX-D0E's tall column; column_step.cap_top)
+                    stages=trays,
                 )
                 error = record.get("error")
                 refused = isinstance(error, Mapping) and error.get("class") == "refused"
@@ -3626,7 +3629,12 @@ def run_loop_stage(
 
         def column_check(params: Mapping[str, Any]) -> list[str]:
             return column_step.check_params(
-                params, case=case, registry=registry, defaults=defaults, purity=purity
+                params,
+                case=case,
+                registry=registry,
+                defaults=defaults,
+                purity=purity,
+                stages=trays,
             )
 
         def column_table(half: str, part: str) -> StepTable:
@@ -3635,7 +3643,7 @@ def run_loop_stage(
                 {"column": column_check},
                 # the builder's call_step gives scalars: column_step's flat form
                 {"column": column_step.from_flat},
-                {"column": column_step.flat_help(case, defaults)},
+                {"column": column_step.flat_help(case, defaults, stages=trays)},
             )
 
         def column_after(part: str, part_halves: tuple[str, ...]) -> StepTable:
@@ -3706,7 +3714,7 @@ def run_loop_stage(
             def check(params: Mapping[str, Any]) -> list[str]:
                 return own_problems(params) + column_check(without_half(params))
 
-            shown = dict(column_step.flat_help(case, defaults))
+            shown = dict(column_step.flat_help(case, defaults, stages=trays))
             shown["half"] = {
                 "one of": list(part_halves),
                 "when left out": HALF_LEFT_OUT if by_state else part_halves[0],
@@ -3763,7 +3771,13 @@ def run_loop_stage(
                 "column", params, "column_final", by="rule", call_id=None
             )
 
-        def column_raise_cap(part: str = "column") -> Callable[[], Any]:
+        def column_raise_cap(part: str = "column") -> Callable[[], Any] | None:
+            if column_step.cap_top(defaults, trays) < column_cap(defaults, final=True):
+                # the raise's cap lies above the column's own range: a tall column
+                # keeps the start cap, so the fixed menu makes no raise (FIX-D0E's
+                # tall column)
+                return None
+
             def raise_cap() -> Any:
                 # the fixed menu's one raise: the step again, the cap at COLUMN-CAP-FINAL
                 # (in column_final on its action's half and parameters: 89.3, item 1;
@@ -4680,7 +4694,7 @@ def run_loop_stage(
             return raise_cap
 
         cap_lo = int(defaults["COLUMN-CAP-MIN"].value)
-        cap_hi = int(defaults["COLUMN-CAP-MAX"].value)
+        cap_hi = column_step.cap_top(defaults, trays)  # a tall column: the start cap
         recycle_names = {
             str(p.get("hysys_name") or u): u for u, p in plan.places.items()
         }

@@ -11,7 +11,8 @@ The agent chooses (``params``, checked by :func:`check_params` before any call):
 ``start_pair`` and ``final_pair`` (each one of ``templates.SPEC_PAIRS``), ``start_goals``
 (one value per role of the start pair, in its slot's unit), ``condenser_temperature_C``
 (a partial condenser only; optional) and ``iteration_cap`` (within the rows
-``COLUMN-CAP-MIN`` and ``COLUMN-CAP-MAX``). :func:`fallback_params` is the labelled rule
+``COLUMN-CAP-MIN`` and ``COLUMN-CAP-MAX``; on a tall column ``COLUMN-CAP-START`` is the
+upper end: :func:`cap_top`). :func:`fallback_params` is the labelled rule
 (origin ``rule``): the pairs of the stage, the start goals of ``templates.start_pair``
 with ``case_basis.default_reflux``, the start cap. The builder's free round gives the
 same parameters in a flat form of scalars (:func:`from_flat`; :func:`flat_help` is what
@@ -161,6 +162,17 @@ def clock_write_run_s(door: Any) -> float:
     return float(release) + float(door.read_back_s) + RUN_S
 
 
+def cap_top(defaults: Mapping[str, Any], stages: Any = None) -> int:
+    """The upper end of a column's iteration cap (``iteration_cap``): the row
+    ``COLUMN-CAP-MAX``; on a tall column, one whose tray count in the D0 record
+    (``stages``; None: not known) is above the row ``COLUMN-STAGES-MAX``, the row
+    ``COLUMN-CAP-START`` (FIX-D0E's tall column): on very many stages one solve at a
+    higher cap can outlast the deadline of one ``Run`` (:data:`RUN_S`), whose timeout
+    ends the session, and the start cap keeps a solve that does not converge short."""
+    tall = stages is not None and float(stages) > defaults["COLUMN-STAGES-MAX"].value
+    return int(defaults["COLUMN-CAP-START" if tall else "COLUMN-CAP-MAX"].value)
+
+
 def _pair(value: Any) -> tuple[str, str] | None:
     if isinstance(value, (list, tuple)) and len(value) == 2:
         pair = (str(value[0]), str(value[1]))
@@ -200,11 +212,14 @@ def check_params(
     registry: Any,
     defaults: Mapping[str, Any],
     purity: float | None,
+    stages: Any = None,
 ) -> list[str]:
     """The problems of the agent's parameters (empty: the step may run). ``column``, the
     name that the prompt shows beside the parameters (:func:`flat_help`), may come back:
     it must name this step's column, and the step does not use it (amendment 51, 51.9,
-    item 2: round 3's refused try in the rerun of NG1 (a))."""
+    item 2: round 3's refused try in the rerun of NG1 (a)). ``stages``, the column's
+    tray count in the D0 record, sets the upper end of ``iteration_cap``
+    (:func:`cap_top`)."""
     problems = [
         f"unknown parameter {k!r}" for k in params if k not in (*PARAM_KEYS, "column")
     ]
@@ -282,7 +297,7 @@ def check_params(
                     f"condenser_temperature_C {t_c} is outside [{tmpl.lo}, {tmpl.hi}]"
                 )
     cap = params.get("iteration_cap")
-    lo, hi = defaults["COLUMN-CAP-MIN"].value, defaults["COLUMN-CAP-MAX"].value
+    lo, hi = defaults["COLUMN-CAP-MIN"].value, cap_top(defaults, stages)
     if not isinstance(cap, int) or isinstance(cap, bool) or not lo <= cap <= hi:
         problems.append(f"iteration_cap is a whole number in [{lo:g}, {hi:g}]")
     return problems
@@ -321,10 +336,13 @@ def from_flat(params: Mapping[str, Any]) -> tuple[dict[str, Any], list[str]]:
     return out, []
 
 
-def flat_help(case: CaseObjects, defaults: Mapping[str, Any]) -> dict[str, Any]:
+def flat_help(
+    case: CaseObjects, defaults: Mapping[str, Any], *, stages: Any = None
+) -> dict[str, Any]:
     """What the builder's prompt shows of this step's flat parameters
     (:func:`from_flat`) for this column: the pairs its specifications allow, each start
-    goal's unit and range, the cap's range, and a partial condenser's temperature."""
+    goal's unit and range, the cap's range (by ``stages``, the column's tray count in
+    the D0 record: :func:`cap_top`), and a partial condenser's temperature."""
     pairs = ["+".join(p) for p in SPEC_PAIRS if all(r in case.spec_names for r in p)]
     roles = list(dict.fromkeys(r for p in SPEC_PAIRS for r in p))
     out: dict[str, Any] = {
@@ -341,7 +359,7 @@ def flat_help(case: CaseObjects, defaults: Mapping[str, Any]) -> dict[str, Any]:
         if role in case.spec_names:
             tmpl = slot("distillation", GOAL_SLOTS["start"][role])
             out[f"{FLAT_GOAL}{role}"] = {"unit": tmpl.unit, "range": [tmpl.lo, tmpl.hi]}
-    lo, hi = defaults["COLUMN-CAP-MIN"].value, defaults["COLUMN-CAP-MAX"].value
+    lo, hi = defaults["COLUMN-CAP-MIN"].value, cap_top(defaults, stages)
     out["iteration_cap"] = {"whole number in": [int(lo), int(hi)]}
     if case.partial:
         tmpl = slot("distillation", "condenser_temperature")
@@ -1389,6 +1407,7 @@ def run(
     product_fraction: Callable[[], float | None] | None = None,
     in_order: bool = False,
     reflux_raise: bool = False,
+    stages: Any = None,
 ) -> dict[str, Any]:
     """The step (see the module's text); returns its record. ``source`` and ``ref`` are
     the origin of the step's own values: ``rule`` by default (a call by the rule or the
@@ -1425,7 +1444,9 @@ def run(
     ``reflux_raise`` (the stage gives it to its own call in part ``column``) lets such a
     call of half ``both`` raise the reflux ratio once the order has no pair left
     (:func:`reflux_raise_goal`; ``result.reflux_raises``; the module's text); without
-    ``in_order``, or in another half, it makes no raise.
+    ``in_order``, or in another half, it makes no raise. ``stages``, the column's tray
+    count in the D0 record, sets the upper end of the call's ``iteration_cap``
+    (:func:`cap_top`; :func:`check_params`).
     A call of the final half on a column
     that has not converged is refused as :data:`FINAL_ON_UNCONVERGED` before any write;
     a stop of the ramp whose set back did not converge says ``case_changed``, so that
@@ -1457,6 +1478,7 @@ def run(
         registry=door.registry,
         defaults=door.defaults,
         purity=purity,
+        stages=stages,
     )
     if problems:
         record["error"] = {"class": "refused", "problems": problems}
