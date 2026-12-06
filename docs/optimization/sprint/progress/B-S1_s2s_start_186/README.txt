@@ -13,6 +13,8 @@ checks before its first line; the texts after an exit 9; steps 5, 5b and 6 in sh
 HYSYS that stays, for the word of step 5b, for a launcher line that says run the same command, and for the stamp.
 Changed by B-S1 for amendment 194, 194.5, item 7 (6 Dec): the advising session's word in steps 5b and 6 (and in step 5
 after any other exit, 194.5, item 5), the first words of the line on a refusal, and one number for the search's length.
+Changed by B-S1 for amendment 198, 198.2, item 4 (b) (6 Dec): under step 5 what its script checks and what it does not;
+under steps 5 and 5b what to do while they run, and after a red error that follows the line 'launcher started'.
 
 WHAT LIES HERE
   tpl\            the six scripts' templates, their places marked @@...@@. A template is never started.
@@ -93,6 +95,12 @@ fails, and reports after its line)
      stop. Tell B-S1. Type nothing. Wait for the advising session's word. It tells you what to type next. Any other exit:
      stop. Tell B-S1. Type nothing. Leave the marker and any HYSYS. Wait for the advising session's word. It tells you
      what to type next (194.5, item 5).
+     Step 5 is the script of the first fill. It checks the window's S2S_ names, the gate, the stored line, the dry run and
+     its record. It does not check the key file, the git and Python names or the two protected cases. Steps 2 and 4
+     checked the key file's S2S_ names. The launcher reads the protected cases itself (198.2, item 4 (b)).
+     While step 5 or 5b runs, do not open start.txt or resume.txt in a program that locks files (for example Excel or
+     Word). If a red error follows the line 'launcher started', the launcher still runs. Type nothing. Do not close the
+     window. Tell B-S1 the process id from that line (198.2, item 4 (b)).
   5b. Only after EXIT 9, and only when the advising session's word says step 5b (188.9, item 3; A-S1's parts (8) and (12);
      193.2, item 4). In the same window. The word for step 5b gives the full line:
      powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\work\s2s_start\6_lineA_resume.ps1 -RunName new_whole_search_rec_<stamp> -Word '<the word: its amendment and item, or its message and hour>'
@@ -108,6 +116,9 @@ fails, and reports after its line)
      When it ends: EXIT 0: tell B-S1, then type the step 6 line that it printed. Any other exit, also EXIT 9: stop. Tell
      B-S1. Type nothing. Leave the marker and any HYSYS. Wait for the advising session's word. It tells you what to type
      next (194.5, item 7).
+     While step 5 or 5b runs, do not open start.txt or resume.txt in a program that locks files (for example Excel or
+     Word). If a red error follows the line 'launcher started', the launcher still runs. Type nothing. Do not close the
+     window. Tell B-S1 the process id from that line (198.2, item 4 (b)).
   6. Type step 6 only when the last line of step 5 or of step 5b says EXIT 0. Type the line that the script printed. Never
      type step 6 after EXIT 9 (193.2, item 4). The line, with the chain's own run folder taken from the stored line's --base:
      powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\5_record_check.ps1 -RunName new_whole_search_rec_<stamp> -Chain new_cs4_rec_<stamp> -Folder C:\work\s2s_run_cs4
