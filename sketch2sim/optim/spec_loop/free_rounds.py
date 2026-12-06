@@ -24,8 +24,10 @@ The limits (6.4): the wall deadline of the stage, less the end reserve; at most
 the run's call limit of model calls of ``reader`` and ``builder``, counted by the run's
 own call ids (:func:`call_limit`: the calls before the first round and
 ``CALLS_PER_PART`` for each part of the run's order, never above :data:`CALL_LIMIT`;
-in a development try, the override that its own lines set, :data:`CALL_LIMIT_ENV`). A
-limit reached ends the stage unsolved, with its reason.
+in a development try, the override that its own lines set, :data:`CALL_LIMIT_ENV`). The
+builder's tries on a column have an end of their own: :data:`SAME_STOP_LIMIT` calls in a
+row of step ``column`` by the builder in one part, each stopping under the same error
+code. A limit reached ends the stage unsolved, with its reason.
 
 The switch back to the fixed menu (6.5): with the agents off, with free rounds off, or
 when a free round's call ends without an accepted answer, whatever the harness's reason
@@ -98,6 +100,18 @@ only where the run folder's ``run_case_command.json`` names the kind ``developme
 for any other run, and for a test, the limit stays :func:`call_limit`'s and the record
 says that the override was refused (96.4, item 2). ``loop_result.json`` names it under
 ``call_limit`` (``override``, ``override_from``)."""
+SAME_STOP_LIMIT = 8
+"""How many calls in a row of step ``column`` by the builder in one part, each failing
+under the same error code (the step record's error ``code``, as :func:`last_result`
+reads it), end the build: after the last one's round line, unsolved, with the reason
+"the same stop N times in a row on part P: step column, CODE", which the stage reads as
+it reads a call limit reached (FIX-AGENTS, the advising session's task
+of 6 December, on Haochen's approval of 17:38 UTC: the builder's tries on a column that
+stop the same way again and again get an end of their own before the call limit). The
+count starts again at a pass, at a call of step ``column`` with another code or none,
+and in the next part; another action between two such calls (a write, a reset, a change
+of the cap, a call of another step) leaves it as it is. Only mode ``on`` counts: the
+fixed menu's calls are code's. A rule that looks at no case."""
 HISTORY_SHOWN = 12
 """The free-round prompt's ``history`` shows at most this many of the part's actions
 (request 8, answered by amendment 62, 62.11, item 2): the first and the latest
@@ -548,6 +562,10 @@ class FreeRounds:
     """The record of the part's last step call whose step ran (its result is not
     empty): the prompt shows it as ``last_step_result`` while the last action is another
     one, a reset among them (R-S1's proposal 1; 62.11, item 2)."""
+    same_stop: tuple[str, int] | None = None
+    """The builder's calls in a row of step ``column`` in this part that stopped under one
+    error code: the code and how many, or None (:meth:`count_same_stop`;
+    :data:`SAME_STOP_LIMIT`). Each part's start empties it."""
     started: float = field(default=0.0)
 
     def __post_init__(self) -> None:
@@ -700,6 +718,31 @@ class FreeRounds:
         if len(self.call_ids) >= self.call_limit:
             return f"call limit: {len(self.call_ids)} of {self.call_limit} model calls used"
         return None
+
+    def count_same_stop(
+        self, answer: Mapping[str, Any], part: str, passed: bool
+    ) -> str | None:
+        """The count of :data:`SAME_STOP_LIMIT` after the builder's action ``answer`` in
+        ``part`` (``passed``: the part's pass test after it), and the reason that ends the
+        build once the count reaches the limit (else None). A call of step ``column``
+        whose record fails under an error code (:func:`stop_code`) counts one more where
+        the builder's previous call of that step in the part failed under the same code,
+        else it starts the count at 1; a pass, or a call with another code or none, empties
+        it. Any other action leaves it as it is (:attr:`same_stop`)."""
+        if answer.get("action") != "call_step" or answer.get("step") != "column":
+            return None
+        code = None if passed else stop_code(self.last)
+        if code is None:
+            self.same_stop = None
+            return None
+        same = self.same_stop is not None and self.same_stop[0] == code
+        count = self.same_stop[1] + 1 if same else 1
+        self.same_stop = (code, count)
+        if count < SAME_STOP_LIMIT:
+            return None
+        return (
+            f"the same stop {count} times in a row on part {part}: step column, {code}"
+        )
 
     # -- the check of an answer -------------------------------------------------------
     def check(
@@ -1257,6 +1300,7 @@ class FreeRounds:
                 self.acted = self.last
                 ok, detail = part.passed(self.last)
                 self.history, self.kept = [], None  # the part's own record
+                self.same_stop = None  # SAME_STOP_LIMIT counts in one part
                 by = self.last.get("by") if _is_step_record(self.last) else None
                 self.remember("start", str(by or "code"), ok)
                 self._round_line(
@@ -1358,6 +1402,9 @@ class FreeRounds:
                             passed=ok,
                             detail=detail,
                         )
+                        same = self.count_same_stop(answer, part.name, ok)
+                        if same is not None:  # its round's line stands, then the end
+                            raise Stop(same)
                     else:
                         if (
                             fixed_rounds >= len(self.fixed_order)
@@ -1672,6 +1719,19 @@ def last_result(last: Any) -> Any:
             ],
         }
     return None
+
+
+def stop_code(last: Any) -> str | None:
+    """The error code of a step's record that failed (``ok`` false), as the builder sees
+    it (:func:`last_result`: the record's own error, else R-S1's under its ``result``);
+    None for a record that passed, an error without a code, or anything else
+    (:data:`SAME_STOP_LIMIT`)."""
+    seen = last_result(last)
+    if not isinstance(seen, Mapping) or "step" not in seen or seen.get("ok"):
+        return None
+    error = seen.get("error")
+    code = error.get("code") if isinstance(error, Mapping) else None
+    return code if isinstance(code, str) and code else None
 
 
 def _view(entry: Mapping[str, Any], keys: Sequence[str]) -> dict[str, Any]:
