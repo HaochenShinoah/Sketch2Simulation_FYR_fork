@@ -21,9 +21,10 @@ The fallback reason is the outcome of the last try: ``rejected_3``, ``llm_error`
 ``deadline`` or ``pin_not_kept``; ``llm_disabled`` when no call was made at all (live
 calls not switched on).
 
-After a try that ended ``llm_error`` with the class ``CONNECTION_ERROR_CLASS``, an agent of
-``CONNECTION_WAITS_S`` (A1, A2 and A3) waits before its next try, and that try sends the same
-message again (amendment 146).
+After a try that ended ``llm_error`` with a class of ``WAIT_ERROR_CLASSES`` (the SDK's connection
+error and its request timeout), an agent of ``CONNECTION_WAITS_S`` (A1, A2 and A3) waits before its
+next try, and that try sends the same message again (amendment 146; the request timeout since
+FIX-AGENTS, task 1, of 6 December).
 
 Files in ``ctx.log_dir`` (``<run folder>/agents``):
 
@@ -239,10 +240,19 @@ _sleep = time.sleep
 """The sleep of a wait before a try (``run_agent``'s ``connection_waits_s``); tests replace it."""
 
 CONNECTION_ERROR_CLASS = "APIConnectionError"
-"""The recorded class (``error_class``) of a try after which ``connection_waits_s`` waits: the
-SDK's error for a transport failure that was not a timeout (amendment 140, 140.6, item 2; the
-advising session's message of about 01:42 UTC on Sat 5 Dec). The name is matched, so its
-subclass ``APITimeoutError`` is not it."""
+"""The SDK's error for a transport failure that was not a timeout (amendment 140, 140.6, item 2;
+the advising session's message of about 01:42 UTC on Sat 5 Dec): a class of
+``WAIT_ERROR_CLASSES``."""
+TIMEOUT_ERROR_CLASS = "APITimeoutError"
+"""The SDK's request timeout of the transport, a subclass of ``CONNECTION_ERROR_CLASS`` with a
+name of its own (for example a connect timeout after the SDK's own retries, while the network path
+to the model's host is down): a class of ``WAIT_ERROR_CLASSES`` since FIX-AGENTS, task 1, of
+Sunday 6 December (a search of record whose A3 got three such timeouts in a row; amendment 203)."""
+WAIT_ERROR_CLASSES = (CONNECTION_ERROR_CLASS, TIMEOUT_ERROR_CLASS)
+"""The recorded classes (``error_class``) of a try after which ``connection_waits_s`` waits. The
+names are matched, as the record writes them; an error of the model layer that only carries such
+an error as its cause (``LLMError``) is not one of them, and the harness's own deadline per try
+(the outcome ``deadline``) is no error class at all."""
 LINE_EXTRA_FIELDS = ("wait_before_s", "error_cause")
 """Keys that a line of ``llm_calls.jsonl`` holds after ``TRY_FIELDS``, each only where it applies:
 ``wait_before_s`` on a try made after a wait of ``connection_waits_s``, ``error_cause`` on a try
@@ -252,9 +262,10 @@ CONNECTION_WAITS_S: Mapping[str, tuple[float, ...]] = {
     "A2": (120.0, 240.0),
     "A3": (120.0, 240.0),
 }
-"""Each agent's waits after a connection error, keyed by the agent's name as the harness takes it
-(Haochen's approval of about 02:07 UTC on Sat 5 Dec; amendment 146): A1, A2 and A3 wait 120 s
-before the first try after such an error and 240 s before the second. An agent without an entry
+"""Each agent's waits after a connection error or a request timeout (``WAIT_ERROR_CLASSES``), keyed
+by the agent's name as the harness takes it (Haochen's approval of about 02:07 UTC on Sat 5 Dec;
+amendment 146): A1, A2 and A3 wait 120 s before the first try after such an error and 240 s
+before the second. An agent without an entry
 (A4, the basis agent, the reviewer, the builder, the reader) never waits. ``run_agent`` takes its
 schedule from here when the caller gives none."""
 _URL_QUERY = re.compile(r"(?i)\b((?:https?|wss?)://[^\s?#'\"<>]+)\?[^\s'\"<>]*")
@@ -1098,11 +1109,12 @@ def run_agent(
     keys ``cards`` (the switch, in ``CARD_AGENTS``'s order) and ``retrievals`` beside ``book``.
     Without it the record is what it was before the hook; the record's format name is the same.
 
-    ``connection_waits_s`` (optional) is the call's schedule of waits after a connection error
-    (amendment 140, 140.6, item 2; amendment 146). Left out or None, it is the agent's entry of
-    ``CONNECTION_WAITS_S`` (no wait for an agent without one); an empty sequence means no wait,
-    which is the behaviour before the waits. Only before a try that follows a try that ended
-    ``llm_error`` with the class ``CONNECTION_ERROR_CLASS``, the harness waits the schedule's next
+    ``connection_waits_s`` (optional) is the call's schedule of waits after a connection error or
+    a request timeout of the transport (amendment 140, 140.6, item 2; amendment 146; FIX-AGENTS,
+    task 1). Left out or None, it is the agent's entry of ``CONNECTION_WAITS_S`` (no wait for an
+    agent without one); an empty sequence means no wait, which is the behaviour before the waits.
+    Only before a try that follows a try that ended ``llm_error`` with a class of
+    ``WAIT_ERROR_CLASSES``, the harness waits the schedule's next
     number of seconds (past its end, its last again), and that try sends the message of the try
     before it, with no feedback block, since the model never saw that try. The wait is no part of
     the try's ``duration_s``; it is written in that try's line as ``wait_before_s`` and counted in
@@ -1175,7 +1187,7 @@ def run_agent(
     prompt = user_prompt
     budget_start = _clock()
     budget_stop = False
-    after_connection_error = False  # the try before ended with CONNECTION_ERROR_CLASS, and a schedule is set
+    after_connection_error = False  # the try before ended with a WAIT_ERROR_CLASSES class, and a schedule is set
     waits_made = 0
     for attempt in range(1, MAX_TRIES + 1):
         wait = waits[min(waits_made, len(waits) - 1)] if after_connection_error else None
@@ -1282,7 +1294,7 @@ def run_agent(
                 _write_answer(log_dir, call_id, attempt, answer_slot)
         if outcome == ACCEPTED:
             break
-        after_connection_error = bool(waits) and outcome == LLM_ERROR and error_class == CONNECTION_ERROR_CLASS
+        after_connection_error = bool(waits) and outcome == LLM_ERROR and error_class in WAIT_ERROR_CLASSES
         if not after_connection_error:  # after a connection error the next try sends this try's message again
             prompt = user_prompt + _feedback(attempt, outcome, problems, answer_text, settings["deadline_s"])
 
@@ -1697,7 +1709,9 @@ __all__ = [
     "PinEntry",
     "PinMismatch",
     "REJECTED",
+    "TIMEOUT_ERROR_CLASS",
     "TRY_FIELDS",
+    "WAIT_ERROR_CLASSES",
     "WIRED_CARD_AGENTS",
     "answer_wrappers_in_place",
     "code_commit",
