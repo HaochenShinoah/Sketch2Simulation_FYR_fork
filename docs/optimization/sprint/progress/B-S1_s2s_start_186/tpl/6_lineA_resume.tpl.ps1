@@ -20,8 +20,8 @@
 #     comes before the first line of resume.txt, so that a refused try does not read like a resume (190.6, item 3).
 # Once (190.6, item 3): a launcher that ends at once uses up the one resume, since Start-Process makes resume.out.txt; if the
 #     resume's launcher ends with any exit other than 0, the one resume is used: report. So that the launcher's own gate
-#     does not use it up, the script checks before the start the two protected cases at their pins and that the worktree's
-#     key file .env exists, as steps 1, 2 and 4 do.
+#     does not use it up, the script checks before the start the two protected cases at their pins, as steps 1, 2 and 5
+#     check them, and the worktree's key file, as steps 2, 4 and 5 check it (193.2, item 5).
 # Not in between: a record check after the start (record_check.out.txt there) stops this script; ask first.
 # The resume's two streams go to <run>_logs\resume.out.txt and resume.err.txt, its lines to resume.txt, and a refusal to
 # refused.txt, marked (resume). What the same line then does (A-S1's part (12)): it adds no search row, the drill does not run
@@ -38,6 +38,10 @@
 # file's existence are checked before the first line of resume.txt; the last lines differ by the launcher's exit (exit 0:
 # the record check's line, printed after exit 0 alone; exit 9 again: stop, tell B-S1, type neither 5b nor 6, and wait for
 # the word; any other exit: the one resume is used, report, type nothing, and leave the marker as it is).
+# Changed for amendments 192, 192.3, and 193, 193.2 (B-S1, 6 Dec): from step 5's template it takes the window's git and Python
+# names, the key file's names, the account's fact line (192.3) and the checks of the stored line's model variables and of
+# the two protected cases before the first line (193.2, item 2); A-S1's (3)(e) stays here, before the first line of
+# resume.txt; the texts after an exit 9 again and after any other exit (193.2, items 3 and 5).
 # The header of 4_lineA_start.tpl.ps1 follows.
 # PERSON'S SCRIPT, STEP 5 OF C:\work\s2s_start\README.txt: THE START OF LINE A, THE WHOLE CASE'S SEARCH OF RECORD (amendment
 # 186, 186.3, item 5 (b)). Haochen starts it by hand (185.1, item 6 (c)), after step 4's dry run passed; B-S1 never starts it
@@ -55,6 +59,16 @@
 # (item 3); the gate names each check that fails (item 4); the STEP 6 line names the chain's run folder from the stored line's
 # --base and the record check after exit 0 alone (items 4 and 5); the sentence on the background is taken out (item 4); the
 # trap writes refused.txt only once $logs is named, so that a stop before it shows its own message (B-S1's finding of 5 Dec).
+# Changed for amendment 192, 192.3 (B-S1, 6 Dec): before its header line the script reads the worktree's key file as steps 2
+# and 4 read it, and stops where the file is missing or a line of it names an S2S_ variable (item 3) or a name of another form
+# (item 6); in step 5b this comes before the first line of resume.txt. It stops where the window holds a git or Python name
+# that the test helper refuses (FOREIGN_ENV of tools/sprint/start_test.py at the tag) other than PYTHONPATH (item 4); it prints
+# which of the model account's names beside the key the window holds and which a line of the key file sets (item 2: a fact,
+# no stop); each line that clears a name stands on a line of its own, before a short stop text (item 5).
+# Changed for amendment 193, 193.2 (B-S1, 6 Dec): the stored line's model variables and the two protected cases at their pins
+# are checked before the first line of start.txt, beside the key file's check (item 2), so that a refused try writes no line
+# there; the texts after an exit 9 and after any other exit (items 3 and 5); the refusal of a second start says that step 5
+# does not start this folder again (item 5).
 # Changed for amendment 190, 190.6, item 3 (B-S1, 6 Dec): the last lines differ by the launcher's exit. Exit 0: tell B-S1 the
 # exit, then the record check's line, which is printed after exit 0 alone. Exit 9: stop, tell B-S1, type neither step 5b nor
 # step 6, and wait for the advising session's word, which says 5b or 6 (after an exit 9 the record check cannot pass, and its
@@ -118,7 +132,16 @@ $ErrorActionPreference = 'Stop'
 # script goes on removing from its own process, and the two that the stored line sets (S2S_OPTIM_LIVE_LLM, S2S_LLM_TIMEOUT);
 # the stop names each name found and the line that clears it in the window
 $s2sHeld = @(Get-ChildItem Env: | Where-Object { $_.Name -like 'S2S_*' -and @('S2S_LOOP_CALL_LIMIT', 'S2S_OPTIM_LIVE_LLM', 'S2S_LLM_TIMEOUT') -notcontains $_.Name } | ForEach-Object { $_.Name } | Sort-Object)
-if ($s2sHeld.Count -gt 0) { throw ('the window holds ' + ($s2sHeld -join ', ') + ' (189.2, item 3): the line that clears each in this window: ' + (($s2sHeld | ForEach-Object { 'Remove-Item Env:' + $_ }) -join '; ')) }
+# amendment 192, 192.3, item 4: nor a git or Python name that the test helper refuses (FOREIGN_ENV of tools/sprint/start_test.py
+# at the tag), without PYTHONPATH, which this script sets itself; names only, never a value
+$foreignEnv = @('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_CEILING_DIRECTORIES', 'GIT_CONFIG_PARAMETERS', 'GIT_CONFIG_COUNT', 'PYTHONHOME', 'PYTHONINSPECT', 'PYTHONSAFEPATH', 'PYTHONWARNINGS', 'PYTHONOPTIMIZE', 'PYTHONNOUSERSITE', 'PYTHONUSERBASE')
+$foreignHeld = @(Get-ChildItem Env: | Where-Object { $foreignEnv -contains $_.Name } | ForEach-Object { $_.Name } | Sort-Object)
+$toClear = @($s2sHeld) + @($foreignHeld)
+# amendment 192, 192.3, item 5: each line that clears a name stands on a line of its own, before a short stop text
+if ($toClear.Count -gt 0) {
+    foreach ($tc in $toClear) { Write-Output ('Remove-Item Env:' + $tc) }
+    throw 'the window holds the names that the lines above clear (189.2, item 3; 192.3, item 4): tell B-S1 the whole message'
+}
 Remove-Item Env:S2S_LOOP_CALL_LIMIT -ErrorAction SilentlyContinue
 if (Test-Path Env:S2S_LOOP_CALL_LIMIT) { throw 'the pool variable stands (181.3, item 11 (d))' }
 # amendment 185, 185.3, item 6: no starter sets a model variable of the fork or its effort (the defaults of the build's config.py are the table); this script stops if the window holds one of the eight names
@@ -249,20 +272,61 @@ $design = "156.2, item 3: sobol_factor $dv by the launcher's initial design rule
 $L = $inv[0].launcher
 $hn = (Get-Content -Raw -Encoding UTF8 -LiteralPath "$($line.chain)\base\handover.json" | ConvertFrom-Json).chain.user_sheet
 if ($L.code_dirty -ne $false -or [string]$L.crash_drill.given -cne 'init2' -or [int]$L.crash_drill.after_rows -ne $k -or 1 + [int]$L.crash_drill.morris_rows -ne $mEnd -or $L.workbook_sha256 -ne $hn.workbook_sha256 -or [string]$L.sheet_limits.sha256 -ne [string]$hn.reactions_sha256) { throw 'the dry run record against the line and the note' }
-# amendment 190, 190.6, item 3: every check comes before the first line of resume.txt, so that a refused try does not read
-# like a resume: the stored line's model variables (185.3, item 6), A-S1's (3)(e), and, so that the launcher's own gate does
-# not use up the one resume, the two protected cases at their pins and the worktree's key file (its existence), as steps 1,
-# 2 and 4 check them
+# amendment 192, 192.3, items 3 and 6: the worktree's key file, read as steps 2 and 4 read it, before the launcher starts (in
+# step 5b before the first line of resume.txt): a line that names an S2S_ variable or a name of another form stops the step
+# amendment 189, 189.2, item 3: the S2S_ names that lines of the key file set, read as the build's config.py reads them (a line
+# that is empty, a comment or holds no = sets nothing; export before the name is dropped); of each line only the text before
+# its first = is read, never a value; a file that cannot be read stops with the error's type alone
+# amendment 192, 192.3, items 1, 2, 3 and 6: the function gives every name that a line of the key file sets, by the same
+# rules; a name that holds a character other than a letter, a digit or _ is given as (a name of another form), never as itself
+function Get-KeyFileNames([string]$p) {
+    try {
+        $kt = [System.IO.File]::ReadAllText($p)
+    } catch {
+        $ke = $_.Exception
+        if ($null -ne $ke.InnerException) { $ke = $ke.InnerException }
+        throw ('the key file cannot be read: ' + $ke.GetType().FullName)
+    }
+    $kf = @()
+    foreach ($kl in [regex]::Split($kt, '\r\n|[\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]')) {
+        $kx = $kl.Trim()
+        if ($kx.Length -eq 0 -or $kx.StartsWith('#') -or $kx.IndexOf('=') -lt 0) { continue }
+        if ($kx.ToLower().StartsWith('export ')) { $kx = $kx.Substring(7).Trim() }
+        $kn = $kx.Substring(0, $kx.IndexOf('=')).Trim()
+        if ($kn.Length -eq 0) { continue }
+        if ($kn -match '^[A-Za-z0-9_]+$') { $kf += $kn } else { $kf += '(a name of another form)' }
+    }
+    return $kf
+}
+if (-not (Test-Path -LiteralPath "$code\.env")) { throw "code folder: no key file .env in $code (step 1's last line: Haochen copies it by hand; 192.3, item 3)" }
+$keyNames = @(Get-KeyFileNames "$code\.env")
+if ($keyNames -contains '(a name of another form)') { throw "a line of the key file $code\.env sets (a name of another form) (192.3, item 6): the key file is Haochen's hand's alone; tell B-S1" }
+$s2sKey = @($keyNames | Where-Object { $_ -like 'S2S_*' })
+if ($s2sKey.Count -gt 0) { throw ("a line of the key file $code\.env names " + ($s2sKey -join ', ') + ' (189.2, item 3; 192.3, item 3: such a line would reach line A with no trace; a key file holds the key''s line and the account''s lines alone, 189.4, item 3): the key file is Haochen''s hand''s alone') }
+# amendment 192, 192.3, item 2: the model account's names beside the key (ACCOUNT_SETTINGS of tools/sprint/start_test.py at the
+# tag), one fact line on the screen and in the step's own record where it keeps one; names only, never a value; no stop: an
+# account may need them
+$acctNames = @('OPENAI_BASE_URL', 'OPENAI_ORG_ID', 'OPENAI_PROJECT_ID')
+$acctWindow = @($acctNames | Where-Object { Test-Path -LiteralPath "Env:$_" })
+$acctFile = @($acctNames | Where-Object { $keyNames -contains $_ })
+$acctFact = 'fact (192.3, item 2): of the model account''s names beside the key, this window holds ' + $(if ($acctWindow.Count -gt 0) { $acctWindow -join ', ' } else { 'none' }) + ', and a line of the key file sets ' + $(if ($acctFile.Count -gt 0) { $acctFile -join ', ' } else { 'none' }) + ' (names only; no stop)'
+# amendment 193, 193.2, item 2: these checks come before the first line of start.txt, beside the key file's check above, so
+# that a refused try writes no line there and the launcher's own gate does not use up the folder's one start: the stored
+# line's model variables (185.3, item 6) and the two protected cases at their pins, as steps 1 and 2 check them (in step 5b
+# they come before the first line of resume.txt; 190.6, item 3)
 $storedModel = @($line.env.PSObject.Properties | Where-Object { $forkModel -contains $_.Name } | ForEach-Object { $_.Name })
 if ($storedModel.Count -gt 0) { throw ('the stored line sets a model variable of the fork (185.3, item 6): ' + ($storedModel -join ', ')) }
 $pinned = [ordered]@{ 'probe11_cs4_oracle.hsc' = '@@P11@@'; 'probe16_cs4_oracle.hsc' = '@@P16@@' }
 foreach ($pn in $pinned.Keys) {
     $pc = @(Get-ChildItem -Path "$root\tools\*\results\$pn" -File -ErrorAction SilentlyContinue)
-    if ($pc.Count -ne 1) { throw "the protected case $pn is found $($pc.Count) times under $root\tools\*\results, not once (186.2, item 5 (c); 190.6, item 3)" }
+    if ($pc.Count -ne 1) { throw "the protected case $pn is found $($pc.Count) times under $root\tools\*\results, not once (186.2, item 5 (c); 193.2, item 2)" }
     $ph = (Get-FileHash -Algorithm SHA256 -LiteralPath $pc[0].FullName).Hash.ToLower()
-    if ($ph -cne $pinned[$pn]) { throw "the protected case $($pc[0].FullName) has SHA-256 $ph, not $($pinned[$pn]) (190.6, item 3)" }
+    if ($ph -cne $pinned[$pn]) { throw "the protected case $($pc[0].FullName) has SHA-256 $ph, not $($pinned[$pn]) (193.2, item 2)" }
 }
-if (-not (Test-Path -LiteralPath "$code\.env")) { throw "code folder: no key file .env in $code (step 1's last line: Haochen copies it by hand; 190.6, item 3)" }
+# amendment 190, 190.6, item 3: every check comes before the first line of resume.txt, so that a refused try does not read
+# like a resume: A-S1's (3)(e) here; above, the key file (192.3, item 3), and the stored line's model variables and the two
+# protected cases at their pins from step 5's template (193.2, item 2), so that the launcher's own gate does not use up the
+# one resume
 Push-Location $code
 try {
     foreach ($p in $line.env.PSObject.Properties) { Set-Item -Path "Env:$($p.Name)" -Value ([string]$p.Value) }
@@ -277,6 +341,7 @@ Say ("== B-S1 188.9, item 3: THE RESUME after exit 9 of the whole case's search 
 Say $design
 Say $recLine
 if (Test-Path Env:OPENAI_API_KEY) { Say 'fact (189.2, item 3): the window holds OPENAI_API_KEY: it is set, and it wins over the key file (sketch2sim/config.py: a variable that is set wins over a line of the key file); no stop' }
+Say $acctFact
 Say "A-S1's (3)(e): in the stored line's environment sketch2sim loads from $($loaded[0])"
 Say "190.6, item 3, checked before the first line: the stored line sets no model variable of the fork; both protected cases found once under $root\tools\*\results at their pinned SHA-256; a file .env in $code (its existence only)"
 Push-Location $code
@@ -301,7 +366,7 @@ Say "git status --porcelain of $code`: $($st2.Count) lines (git exit $LASTEXITCO
 if ($x -eq 0) {
     Say "EXIT 0 AFTER THE RESUME: tell B-S1 the exit. Then STEP 6, the record check: powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\5_record_check.ps1 -RunName $RunName -Chain $chainName -Folder $code (the chain's run folder $chainRun, from the stored line's --base; 189.2, items 4 and 5; script 5 prints this resume's line of the launcher's exit, 190.6, item 3)."
 } elseif ($x -eq 9) {
-    Say "EXIT 9 AGAIN: STOP HERE. Tell B-S1 the exit. Type neither step 5b (it refuses a second resume; A-S1's part (12)) nor step 6, and wait for the advising session's word (190.6, items 3 and 4)."
+    Say "EXIT 9 AGAIN: STOP HERE. Tell B-S1 the exit. Type nothing. The one resume is used: step 5b refuses a second resume (A-S1's part (12)). Wait for the advising session's word. It tells you what to type next (190.6, items 3 and 4; 193.2, item 3)."
 } else {
-    Say "EXIT ${x} AFTER THE RESUME: STOP HERE. The one resume is used (190.6, item 3). Tell B-S1 the exit, type nothing more, and leave the marker as it is: the advising session's word says what follows."
+    Say "EXIT ${x} AFTER THE RESUME: STOP HERE. The one resume is used (190.6, item 3). Tell B-S1 the exit. Type nothing. Leave the marker and any HYSYS as they are: Haochen clears them only on the advising session's word (193.2, item 5). Wait for that word. It tells you what to type next."
 }

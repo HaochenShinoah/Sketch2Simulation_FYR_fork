@@ -21,8 +21,8 @@
 #     comes before the first line of resume.txt, so that a refused try does not read like a resume (190.6, item 3).
 # Once (190.6, item 3): a launcher that ends at once uses up the one resume, since Start-Process makes resume.out.txt; if the
 #     resume's launcher ends with any exit other than 0, the one resume is used: report. So that the launcher's own gate
-#     does not use it up, the script checks before the start the two protected cases at their pins and that the worktree's
-#     key file .env exists, as steps 1, 2 and 4 do.
+#     does not use it up, the script checks before the start the two protected cases at their pins, as steps 1, 2 and 5
+#     check them, and the worktree's key file, as steps 2, 4 and 5 check it (193.2, item 5).
 # Not in between: a record check after the start (record_check.out.txt there) stops this script; ask first.
 # The resume's two streams go to <run>_logs\resume.out.txt and resume.err.txt, its lines to resume.txt, and a refusal to
 # refused.txt, marked (resume). What the same line then does (A-S1's part (12)): it adds no search row, the drill does not run
@@ -39,6 +39,10 @@
 # file's existence are checked before the first line of resume.txt; the last lines differ by the launcher's exit (exit 0:
 # the record check's line, printed after exit 0 alone; exit 9 again: stop, tell B-S1, type neither 5b nor 6, and wait for
 # the word; any other exit: the one resume is used, report, type nothing, and leave the marker as it is).
+# Changed for amendments 192, 192.3, and 193, 193.2 (B-S1, 6 Dec): from step 5's template it takes the window's git and Python
+# names, the key file's names, the account's fact line (192.3) and the checks of the stored line's model variables and of
+# the two protected cases before the first line (193.2, item 2); A-S1's (3)(e) stays here, before the first line of
+# resume.txt; the texts after an exit 9 again and after any other exit (193.2, items 3 and 5).
 # The header of 4_lineA_start.tpl.ps1 follows.
 @@OLD1
 param([Parameter(Mandatory = $true)][string]$RunName, [string]$Folder = 'C:\work\s2s_run_cs4')
@@ -54,7 +58,7 @@ function Say([string]$t) { Write-Output $t; Add-Content -LiteralPath "$logs\star
 function Say([string]$t) { Write-Output $t; Add-Content -LiteralPath "$logs\resume.txt" -Value $t -Encoding UTF8 }
 @@OLD4
 if (-not (Test-Path -LiteralPath "$logs\line.json")) { throw 'no stored line' }
-if (Test-Path -LiteralPath "$logs\search.out.txt") { throw 'this folder was started once: no second start or resume (143.2, item 4)' }
+if (Test-Path -LiteralPath "$logs\search.out.txt") { throw 'this folder was started once; step 5 does not start it again (143.2, item 4; 193.2, item 5)' }
 $inv = @((Get-Content -Raw -Encoding UTF8 -LiteralPath "$run\run_manifest.json" | ConvertFrom-Json).invocations)
 if ($inv.Count -ne 1 -or $inv[0].launcher.dry_run -ne $true) { throw 'run_manifest.json does not hold the dry run alone' }
 @@NEW4
@@ -88,8 +92,7 @@ if ((Get-OptValue '--run-folder') -cne $run) { throw "the stored line's --run-fo
 $mk = Get-OptValue '--marker'
 if (Test-Path -LiteralPath $mk) { throw "the run's marker $mk stands: report (A-S1's part (12): the marker gone)" }
 @@OLD7
-$storedModel = @($line.env.PSObject.Properties | Where-Object { $forkModel -contains $_.Name } | ForEach-Object { $_.Name })
-if ($storedModel.Count -gt 0) { throw ('the stored line sets a model variable of the fork (185.3, item 6): ' + ($storedModel -join ', ')) }
+Say "193.2, item 2, checked before the first line: the stored line sets no model variable of the fork; both protected cases found once under $root\tools\*\results at their pinned SHA-256; the key file .env in $code (its existence and its names)"
 @@NEW7
 Say "A-S1's (3)(e): in the stored line's environment sketch2sim loads from $($loaded[0])"
 Say "190.6, item 3, checked before the first line: the stored line sets no model variable of the fork; both protected cases found once under $root\tools\*\results at their pinned SHA-256; a file .env in $code (its existence only)"
@@ -97,19 +100,9 @@ Say "190.6, item 3, checked before the first line: the stored line sets no model
 Say ("== B-S1 181.3, item 11 (c): the start of the whole case's search of record $RunName from line A, from the merge commit @@C7@@ (amendment @@AMEND@@), "
 @@NEW8
 # amendment 190, 190.6, item 3: every check comes before the first line of resume.txt, so that a refused try does not read
-# like a resume: the stored line's model variables (185.3, item 6), A-S1's (3)(e), and, so that the launcher's own gate does
-# not use up the one resume, the two protected cases at their pins and the worktree's key file (its existence), as steps 1,
-# 2 and 4 check them
-$storedModel = @($line.env.PSObject.Properties | Where-Object { $forkModel -contains $_.Name } | ForEach-Object { $_.Name })
-if ($storedModel.Count -gt 0) { throw ('the stored line sets a model variable of the fork (185.3, item 6): ' + ($storedModel -join ', ')) }
-$pinned = [ordered]@{ 'probe11_cs4_oracle.hsc' = '@@P11@@'; 'probe16_cs4_oracle.hsc' = '@@P16@@' }
-foreach ($pn in $pinned.Keys) {
-    $pc = @(Get-ChildItem -Path "$root\tools\*\results\$pn" -File -ErrorAction SilentlyContinue)
-    if ($pc.Count -ne 1) { throw "the protected case $pn is found $($pc.Count) times under $root\tools\*\results, not once (186.2, item 5 (c); 190.6, item 3)" }
-    $ph = (Get-FileHash -Algorithm SHA256 -LiteralPath $pc[0].FullName).Hash.ToLower()
-    if ($ph -cne $pinned[$pn]) { throw "the protected case $($pc[0].FullName) has SHA-256 $ph, not $($pinned[$pn]) (190.6, item 3)" }
-}
-if (-not (Test-Path -LiteralPath "$code\.env")) { throw "code folder: no key file .env in $code (step 1's last line: Haochen copies it by hand; 190.6, item 3)" }
+# like a resume: A-S1's (3)(e) here; above, the key file (192.3, item 3), and the stored line's model variables and the two
+# protected cases at their pins from step 5's template (193.2, item 2), so that the launcher's own gate does not use up the
+# one resume
 Push-Location $code
 try {
     foreach ($p in $line.env.PSObject.Properties) { Set-Item -Path "Env:$($p.Name)" -Value ([string]$p.Value) }
@@ -134,9 +127,9 @@ Get-Content -Encoding UTF8 -LiteralPath "$logs\resume.out.txt", "$logs\resume.er
 if ($x -eq 0) {
     Say "EXIT 0: tell B-S1 the exit. Then STEP 6, the record check: powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\5_record_check.ps1 -RunName $RunName -Chain $chainName -Folder $code (the chain's run folder $chainRun, from the stored line's --base; 189.2, items 4 and 5)."
 } elseif ($x -eq 9) {
-    Say "EXIT 9: STOP HERE. Tell B-S1 the exit. Type neither step 5b nor step 6, and wait for the advising session's word, which says 5b or 6 (190.6, items 3 and 4): after an exit 9 the record check cannot pass, and its output file would block the resume."
+    Say "EXIT 9: STOP HERE. Tell B-S1 the exit. Type nothing. Wait for the advising session's word. It tells you what to type next (190.6, items 3 and 4; 193.2, item 3)."
 } else {
-    Say "EXIT ${x}: STOP HERE. Tell B-S1 the exit, type nothing more, and leave the marker as it is (190.6, item 3): the advising session's word says what follows."
+    Say "EXIT ${x}: STOP HERE. Tell B-S1 the exit. Type nothing. Leave the marker and any HYSYS as they are: Haochen clears them only on the advising session's word (190.6, item 3; 193.2, item 5). Wait for that word. It tells you what to type next."
 }
 @@NEW11
 # amendment 190, 190.6, item 3: the last lines by the resume's launcher exit; the record check's line is printed after exit 0
@@ -144,7 +137,7 @@ if ($x -eq 0) {
 if ($x -eq 0) {
     Say "EXIT 0 AFTER THE RESUME: tell B-S1 the exit. Then STEP 6, the record check: powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\5_record_check.ps1 -RunName $RunName -Chain $chainName -Folder $code (the chain's run folder $chainRun, from the stored line's --base; 189.2, items 4 and 5; script 5 prints this resume's line of the launcher's exit, 190.6, item 3)."
 } elseif ($x -eq 9) {
-    Say "EXIT 9 AGAIN: STOP HERE. Tell B-S1 the exit. Type neither step 5b (it refuses a second resume; A-S1's part (12)) nor step 6, and wait for the advising session's word (190.6, items 3 and 4)."
+    Say "EXIT 9 AGAIN: STOP HERE. Tell B-S1 the exit. Type nothing. The one resume is used: step 5b refuses a second resume (A-S1's part (12)). Wait for the advising session's word. It tells you what to type next (190.6, items 3 and 4; 193.2, item 3)."
 } else {
-    Say "EXIT ${x} AFTER THE RESUME: STOP HERE. The one resume is used (190.6, item 3). Tell B-S1 the exit, type nothing more, and leave the marker as it is: the advising session's word says what follows."
+    Say "EXIT ${x} AFTER THE RESUME: STOP HERE. The one resume is used (190.6, item 3). Tell B-S1 the exit. Type nothing. Leave the marker and any HYSYS as they are: Haochen clears them only on the advising session's word (193.2, item 5). Wait for that word. It tells you what to type next."
 }

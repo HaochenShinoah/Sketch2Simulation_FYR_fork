@@ -14,6 +14,12 @@
 # once in the run's own environment (tools\read_table.py), and stops unless they are those of 187.2, item 2: every role of the
 # fork on gpt-6.2-astra, the effort max (the defaults of config.py; no starter sets them, 185.3, item 6).
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\2_chain.ps1 [-Folder C:\work\s2s_run_cs4] [-RunName new_cs4_rec_<stamp>] [-Trial] [-SecondChain]
+# Changed for amendment 192, 192.3 (B-S1, 6 Dec): the script stops where neither the window nor a line of the key file names
+# OPENAI_API_KEY (item 1), where the window holds a git or Python name that the test helper refuses (FOREIGN_ENV of
+# tools/sprint/start_test.py at the tag) other than PYTHONPATH, which the script sets itself (item 4), and where a line of the
+# key file sets a name of another form (item 6); it prints which of the model account's names beside the key the window holds
+# and which a line of the key file sets (item 2: a fact, no stop); each line that clears a name stands on a line of its own,
+# before a short stop text (item 5).
 # Changed for amendment 189, 189.2 (B-S1, 5 Dec): the line takes --stop-after dry_run after --free-rounds on (item 1; its stages
 # and its least deadline unchanged); the script stops where the window holds an S2S_ name other than S2S_LOOP_CALL_LIMIT, or a
 # line of the key file names an S2S_ variable, by names alone (item 3), and prints a fact line where the window holds
@@ -82,7 +88,16 @@ $env:PYTHONPATH = $code; $env:PYTHONIOENCODING = 'utf-8'
 # script goes on removing from its own process below (189.3, item 2: a line of run_case.py runs in a window with PYTHONPATH and
 # no S2S_ name); the stop names each name found and the line that clears it in the window
 $s2sHeld = @(Get-ChildItem Env: | Where-Object { $_.Name -like 'S2S_*' -and $_.Name -ne 'S2S_LOOP_CALL_LIMIT' } | ForEach-Object { $_.Name } | Sort-Object)
-if ($s2sHeld.Count -gt 0) { throw ('the window holds ' + ($s2sHeld -join ', ') + ' (189.2, item 3): the line that clears each in this window: ' + (($s2sHeld | ForEach-Object { 'Remove-Item Env:' + $_ }) -join '; ')) }
+# amendment 192, 192.3, item 4: nor a git or Python name that the test helper refuses (FOREIGN_ENV of tools/sprint/start_test.py
+# at the tag), without PYTHONPATH, which this script sets itself; names only, never a value
+$foreignEnv = @('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_CEILING_DIRECTORIES', 'GIT_CONFIG_PARAMETERS', 'GIT_CONFIG_COUNT', 'PYTHONHOME', 'PYTHONINSPECT', 'PYTHONSAFEPATH', 'PYTHONWARNINGS', 'PYTHONOPTIMIZE', 'PYTHONNOUSERSITE', 'PYTHONUSERBASE')
+$foreignHeld = @(Get-ChildItem Env: | Where-Object { $foreignEnv -contains $_.Name } | ForEach-Object { $_.Name } | Sort-Object)
+$toClear = @($s2sHeld) + @($foreignHeld)
+# amendment 192, 192.3, item 5: each line that clears a name stands on a line of its own, before a short stop text
+if ($toClear.Count -gt 0) {
+    foreach ($tc in $toClear) { Write-Output ('Remove-Item Env:' + $tc) }
+    throw 'the window holds the names that the lines above clear (189.2, item 3; 192.3, item 4): tell B-S1 the whole message'
+}
 # amendment 185, 185.3, item 6: no starter sets a model variable of the fork or its effort (the defaults of the build's config.py are the table); this script stops if the window holds one of the eight names
 $forkModel = @('S2S_DESCRIPTOR_MODEL', 'S2S_EXTRACTOR_MODEL', 'S2S_DESCRIPTION_VALIDATOR_MODEL', 'S2S_BASIS_MODEL', 'S2S_INSTANTIATION_MODEL', 'S2S_CONFIGURATION_MODEL', 'S2S_FIXER_MODEL', 'S2S_LLM_REASONING_EFFORT')
 $heldModel = @($forkModel | Where-Object { Test-Path -LiteralPath "Env:$_" })
@@ -105,7 +120,9 @@ function Get-GateFaults {
 # amendment 189, 189.2, item 3: the S2S_ names that lines of the key file set, read as the build's config.py reads them (a line
 # that is empty, a comment or holds no = sets nothing; export before the name is dropped); of each line only the text before
 # its first = is read, never a value; a file that cannot be read stops with the error's type alone
-function Get-KeyFileS2S([string]$p) {
+# amendment 192, 192.3, items 1, 2, 3 and 6: the function gives every name that a line of the key file sets, by the same
+# rules; a name that holds a character other than a letter, a digit or _ is given as (a name of another form), never as itself
+function Get-KeyFileNames([string]$p) {
     try {
         $kt = [System.IO.File]::ReadAllText($p)
     } catch {
@@ -119,7 +136,8 @@ function Get-KeyFileS2S([string]$p) {
         if ($kx.Length -eq 0 -or $kx.StartsWith('#') -or $kx.IndexOf('=') -lt 0) { continue }
         if ($kx.ToLower().StartsWith('export ')) { $kx = $kx.Substring(7).Trim() }
         $kn = $kx.Substring(0, $kx.IndexOf('=')).Trim()
-        if ($kn -like 'S2S_*') { if ($kn -match '^S2S_[A-Za-z0-9_]{1,64}$') { $kf += $kn } else { $kf += '(an S2S_ name of another form)' } }
+        if ($kn.Length -eq 0) { continue }
+        if ($kn -match '^[A-Za-z0-9_]+$') { $kf += $kn } else { $kf += '(a name of another form)' }
     }
     return $kf
 }
@@ -142,10 +160,23 @@ $st = @(git -C $code status --porcelain)
 if ($LASTEXITCODE -ne 0) { throw 'git status' }
 if ($head -ne $build -or $st.Count -ne 0) { throw "code folder: $head, status lines $($st.Count)" }
 if (-not (Test-Path -LiteralPath "$code\.env")) { throw "code folder: no key file .env in $code (step 1's last line: Haochen copies it by hand)" }
-$s2sKey = @(Get-KeyFileS2S "$code\.env")
+$keyNames = @(Get-KeyFileNames "$code\.env")
+# amendment 192, 192.3, item 6: a line of the key file that sets a name of another form stops the step
+if ($keyNames -contains '(a name of another form)') { throw "a line of the key file $code\.env sets (a name of another form) (192.3, item 6): the key file is Haochen's hand's alone; tell B-S1" }
+# amendment 192, 192.3, item 1: the key's name, in this window or in a line of the key file (names only)
+if (-not (Test-Path Env:OPENAI_API_KEY) -and $keyNames -notcontains 'OPENAI_API_KEY') { throw "neither this window nor a line of the key file $code\.env names OPENAI_API_KEY (192.3, item 1; the key line has the form OPENAI_API_KEY=...): the first model call would fail; tell B-S1" }
+$s2sKey = @($keyNames | Where-Object { $_ -like 'S2S_*' })
 if ($s2sKey.Count -gt 0) { throw ("a line of the key file $code\.env names " + ($s2sKey -join ', ') + ' (189.2, item 3; 70.2, item 8: such a line cancels calls of the chain''s loop; a key file holds the key''s line and the account''s lines alone, 189.4, item 3): the key file is Haochen''s hand''s alone') }
-Write-Output "check 1: $code at $head, git status empty, a file .env: it exists, and no line of it names an S2S_ variable (of each line the name before its first = alone is read; 189.2, item 3)"
+Write-Output "check 1: $code at $head, git status empty, a file .env: it exists, and no line of it names an S2S_ variable (of each line the name before its first = alone is read; 189.2, item 3) or a name of another form (192.3, item 6); the key's name OPENAI_API_KEY in this window or in a line of it (192.3, item 1)"
 if (Test-Path Env:OPENAI_API_KEY) { Write-Output 'fact (189.2, item 3): the window holds OPENAI_API_KEY: it is set, and it wins over the key file (sketch2sim/config.py: a variable that is set wins over a line of the key file); no stop' }
+# amendment 192, 192.3, item 2: the model account's names beside the key (ACCOUNT_SETTINGS of tools/sprint/start_test.py at the
+# tag), one fact line on the screen and in the step's own record where it keeps one; names only, never a value; no stop: an
+# account may need them
+$acctNames = @('OPENAI_BASE_URL', 'OPENAI_ORG_ID', 'OPENAI_PROJECT_ID')
+$acctWindow = @($acctNames | Where-Object { Test-Path -LiteralPath "Env:$_" })
+$acctFile = @($acctNames | Where-Object { $keyNames -contains $_ })
+$acctFact = 'fact (192.3, item 2): of the model account''s names beside the key, this window holds ' + $(if ($acctWindow.Count -gt 0) { $acctWindow -join ', ' } else { 'none' }) + ', and a line of the key file sets ' + $(if ($acctFile.Count -gt 0) { $acctFile -join ', ' } else { 'none' }) + ' (names only; no stop)'
+Write-Output $acctFact
 # check 1b: the copy's interpreter, the protected cases in the copy at their pinned SHA-256, and the fork's table and effort
 # read once in this run's own environment (the window's variables and the key file, as config.py reads them)
 if (-not (Test-Path -LiteralPath $py)) { throw "no $py (the copy's .venv; 186.2, item 5 (a))" }

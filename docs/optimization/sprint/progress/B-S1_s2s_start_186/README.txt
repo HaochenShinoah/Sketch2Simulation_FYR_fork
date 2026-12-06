@@ -5,6 +5,12 @@ Changed by B-S1 for amendment 189, 189.2 (5 Dec): the chain's line, the window's
 message, a stop at a second chain folder, the STEP 6 line, fill_person.py's refusals, and the lines below on how to start.
 Changed by B-S1 for amendment 190, 190.6, item 3 (6 Dec): the last lines of steps 5 and 5b by the launcher's exit, step 5b's
 -NonInteractive, its word, its window and its once, and step 6 after a resume.
+Changed by B-S1 for amendment 192, 192.3 (6 Dec): the key's name, the account's names as a fact line, the key file's names in
+steps 5 and 5b, the window's git and Python names, the lines that clear a name, and the lines on how to start and after a
+stop.
+Changed by B-S1 for amendment 193, 193.2 (6 Dec): step 6 reads the launcher's last exit and stops unless it is 0; step 5's
+checks before its first line; the texts after an exit 9; steps 5, 5b and 6 in short sentences; the rules for a marker or a
+HYSYS that stays, for the word of step 5b, for a launcher line that says run the same command, and for the stamp.
 
 WHAT LIES HERE
   tpl\            the six scripts' templates, their places marked @@...@@. A template is never started.
@@ -34,14 +40,27 @@ THE PLACES
 
 HOW EACH SCRIPT IS STARTED, AND WHAT FOLLOWS A STOP (amendment 189, 189.2, item 5)
   - Start each script only in the printed form powershell -NoProfile -ExecutionPolicy Bypass -File ..., never as
-    .\script.ps1, with & or with a dot: otherwise the script's variables stay in the window, and the start helper refuses
-    the next test there. Open a new window for a test.
+    .\script.ps1, with & or with a dot: started in another way, the names that a script sets (PYTHONPATH, S2S_LLM_TIMEOUT
+    and others) stay in the window, and the start helper refuses the next test there. No right click with "Run with
+    PowerShell": it closes the window at the end, and the messages are lost (192.3, item 7). Open a new window for a test.
   - After any refusal or a failed dry run, type nothing more and tell B-S1 the message. Copy the last screen lines of step 2
     into B-S1's chat: the chain's screen output is kept in no file.
-  - After exit 1, 5 or 6 of a command a marker or a HYSYS may stay. Haochen alone clears them, after he told B-S1. The
-    meaning of each exit stands in A-S1's part (8) and in the exit table of tools\sprint\run_case.py.
+  - After a stop that prints lines Remove-Item Env:NAME, each on a line of its own: tell B-S1 the whole message first; type
+    those lines only when B-S1 says so; then start the same step again (192.3, items 5 and 7).
+  - After a stop of the gate that names a process: wait two minutes and start the same step again; if it stops again, tell
+    B-S1 the process id (192.3, item 7).
+  - If step 4 stops with "the logs folder exists": wait one minute and start step 4 again (192.3, item 7).
+  - After exit 1, 5 or 6 of a command a marker or a HYSYS may stay. Leave them: Haochen clears them only on the advising
+    session's word (193.2, item 5). The meaning of each exit stands in A-S1's part (8) and in the exit table of
+    tools\sprint\run_case.py.
+  - A launcher line that says run the same command is not for you (193.2, item 5).
+  - A script's own exit code means nothing: read its last lines (193.2, item 7).
   - Where the window holds OPENAI_API_KEY, steps 2, 4, 5 and 5b print one fact line: it is set, and it wins over the key
     file (sketch2sim/config.py). No stop.
+  - Steps 2, 4, 5 and 5b print one fact line that names which of OPENAI_BASE_URL, OPENAI_ORG_ID and OPENAI_PROJECT_ID the
+    window holds and which a line of the key file sets (names only; no stop; 192.3, item 2). Steps 2 and 4 stop where
+    neither the window nor a line of the key file names OPENAI_API_KEY: the key line has the form OPENAI_API_KEY=..., the
+    name, the equal sign and the key, with nothing before the name (192.2, item 5; 192.3, item 1).
 
 THE STEPS (in one PowerShell window on machine B; each script checks before its line, stops with a message where a check
 fails, and reports after its line)
@@ -56,53 +75,65 @@ fails, and reports after its line)
      the chain to dry_run (--stop-after dry_run in its line, 189.2, item 1), with the stored fork (187.2, item 5). It names
      its run folder new_cs4_rec_<stamp>. Where a folder new_cs4_rec_* stands in the worktree already, it stops: a second
      start would begin a second live chain of record; its switch -SecondChain is given on the advising session's word alone.
-  3. Tell B-S1 in its chat: "the chain new_cs4_rec_<stamp> has ended". B-S1 reads the chain's folder and answers GO or NO GO
-     for line A, with the reason (186.3, item 5 (c)). On NO GO nothing more is typed.
+  3. Tell B-S1 in its chat: "the chain new_cs4_rec_<stamp> has ended", with its exit and the last lines of the window (192.3,
+     item 7). B-S1 reads the chain's folder and answers GO or NO GO for line A, with the reason (186.3, item 5 (c)); a GO
+     gives the full line of step 4 with the chain's name in it (192.2, item 3). On NO GO nothing more is typed.
   4. On GO: powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\3_lineA_dry.ps1 -Which whole -Chain new_cs4_rec_<stamp>
-     Line A's dry run, no search: it stores the line once and prints the line of step 5 with the search's name.
+     Type the line that B-S1's GO gives (192.2, item 3). Line A's dry run, no search: it stores the line once and prints the
+     line of step 5 with the search's name.
   5. The line that step 4 printed: ...\4_lineA_start.ps1 -RunName new_whole_search_rec_<stamp> -Folder C:\work\s2s_run_cs4
-     The search of record; the window waits for the launcher. Do not close the window, press no Ctrl+C, and keep the machine
-     awake (70.3, item 3). The rehearsals took about 6 to 8 hours; the outer limit is about 34 hours (1190 and 836 minutes;
-     188.5, item 1). If the window closes or a Ctrl+C happens, type nothing and tell B-S1. A second start of the same folder
-     is refused. Its last lines differ by the launcher's exit (190.6, item 3): after exit 0, tell B-S1 the exit, then step 6
-     with the line that it prints; after exit 9, stop, tell B-S1, type neither step 5b nor step 6, and wait for the advising
-     session's word, which says 5b or 6; after any other exit, report it, type nothing, and leave the marker as it is.
-  5b. ONLY AFTER EXIT 9, AND ONLY ON THE ADVISING SESSION'S WORD (188.9, item 3; A-S1's parts (8) and (12)), in the same
-     window: powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\work\s2s_start\6_lineA_resume.ps1 -RunName new_whole_search_rec_<stamp> -Word '<the word: its amendment and item, or its message and hour>'
-     Copy the word as the advising session gives it, with no apostrophe and no double quote in it (-NonInteractive makes a
-     missing -Word an error, not a prompt; 190.6, item 3).
+     The search of record; the window waits for the launcher. The rehearsals took about 6 to 8 hours; the outer limit is
+     about 34 hours (1190 and 836 minutes; 188.5, item 1). Do not press Ctrl+C. Do not close the window. Keep the machine
+     awake (70.3, item 3). If the window closes or a Ctrl+C happens: type nothing and tell B-S1. The checks of the two
+     protected cases, the stored line and the key file come before the first line of start.txt (193.2, item 2). A second
+     start of the same folder is refused: this folder was started once; step 5 does not start it again (193.2, item 5).
+     Read the last line (193.2, item 4). EXIT 0: tell B-S1, then type the step 6 line that the script printed. EXIT 9:
+     stop. Tell B-S1. Type nothing. Wait for the advising session's word. It tells you what to type next. Any other exit:
+     stop. Tell B-S1. Type nothing. Leave the marker and any HYSYS.
+  5b. Only after EXIT 9, and only when the advising session's word says step 5b (188.9, item 3; A-S1's parts (8) and (12);
+     193.2, item 4). In the same window. The word for step 5b gives the full line:
+     powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\work\s2s_start\6_lineA_resume.ps1 -RunName new_whole_search_rec_<stamp> -Word '<the word: its amendment and item, or its message and hour>'
+     The advising session gives a word with no apostrophe and no double quote. Copy it exactly, between the single quotes
+     after -Word (193.2, item 5; -NonInteractive makes a missing -Word an error, not a prompt; 190.6, item 3).
      The same stored line once more in the same folder. It checks A-S1's four conditions (the start's ended names F1's stop
      at the session's restart limit; no marker and no AspenHysys left; the same folder, commit, line and run folder; the
-     word, once), the two protected cases at their pins and the worktree's key file (its existence), and stops where one
-     fails; every check comes before its first line of resume.txt. Press no Ctrl+C and do not close the window; the search
-     does not run again; F1 has up to 836 minutes from its start; keep the machine awake (190.6, item 3).
-     Once: a launcher that ends at once uses up the one resume (Start-Process makes resume.out.txt). If the resume's launcher
-     ends with any exit other than 0, the one resume is used: report to B-S1, type nothing more, and leave the marker as it
-     is. After exit 0, tell B-S1 the exit, then step 6 with the line that it prints. After exit 9 again, stop, tell B-S1,
-     and type neither step 5b (a second resume is refused) nor step 6 before the advising session's word.
-  6. Tell B-S1 the launcher's exit. Run 5_record_check.ps1 after exit 0 alone (of step 5, or of 5b); after any other exit
-     tell B-S1 the exit and wait for the advising session's word (after an exit 9 the record check cannot pass: its item 1
-     needs an ended that begins with done:, and its output file would block the resume). The line that step 5 (or 5b)
-     prints after exit 0 alone, with the chain's own run folder taken from the stored line's --base:
+     word, once), the two protected cases at their pins and the worktree's key file, and stops where one fails; every
+     check comes before its first line of resume.txt. The search does not run again; F1 has up to 836 minutes from its
+     start (190.6, item 3).
+     You can use step 5b one time. A resume that ends at once also uses it. Do not press Ctrl+C. Do not close the window.
+     Keep the machine awake. If the window closes or a Ctrl+C happens: type nothing and tell B-S1; the one resume is used.
+     When it ends: EXIT 0: tell B-S1, then type the step 6 line that it printed. Any other exit, also EXIT 9: stop. Tell
+     B-S1. Type nothing. Leave the marker and any HYSYS.
+  6. Type step 6 only when the last line of step 5 or of step 5b says EXIT 0. Type the line that the script printed. Never
+     type step 6 after EXIT 9 (193.2, item 4). The line, with the chain's own run folder taken from the stored line's --base:
      powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\5_record_check.ps1 -RunName new_whole_search_rec_<stamp> -Chain new_cs4_rec_<stamp> -Folder C:\work\s2s_run_cs4
-     It fetches in the copy (git fetch -q origin --tags), then runs the record check: no HYSYS, no model call. Its item 1
-     says TAG PENDING until a tag sprint-freeze holds the commit: that is no fault, the tag of the nine runs is test-freeze.
-     After a resume (resume.out.txt in the run's logs folder), it demands exactly one line "launcher exit" in resume.txt and
-     prints it; otherwise it stops with "the resume has not ended" (190.6, item 3).
+     In the lines of steps 5b and 6, new_whole_search_rec_<stamp> is the run folder that step 4 printed and
+     new_cs4_rec_<stamp> the chain of step 2; the word for step 5b and the last line of step 5 or 5b give the full line
+     (193.2, item 5).
+     Before its gate and its fetch the script reads the last launcher exit: the one line "launcher exit" in start.txt, or
+     after a resume (resume.out.txt in the run's logs folder) the one line in resume.txt. It stops unless that exit is 0:
+     then type nothing, tell B-S1, and wait for the advising session's word (193.2, item 1). Then it fetches in the copy
+     (git fetch -q origin --tags) and runs the record check: no HYSYS, no model call. Its item 1 says TAG PENDING until a
+     tag sprint-freeze holds the commit: that is no fault, the tag of the nine runs is test-freeze.
 
 WHAT THE SCRIPTS REFUSE (among other things)
   a marker in the copy's, the worktree's or the main checkout's logs\notes_*; a HYSYS, or a pytest, chain or launcher
   process (the gate's message names each: the marker's path, AspenHysys, or the process's kind and id); a model or effort
   variable of the fork in the window (185.3, item 6); any other S2S_ name in the window but S2S_LOOP_CALL_LIMIT and, in
   steps 4, 5 and 5b, the stored line's two (S2S_OPTIM_LIVE_LLM, S2S_LLM_TIMEOUT), each named with the line that clears it
-  (189.2, item 3); a line of the worktree's key file that names an S2S_ variable (steps 2 and 4; of each line only the name
-  before its first = is read); a code folder that is not at the commit or not clean; no key file in the worktree (steps 2,
-  4 and 5b check that it exists); a chain folder new_cs4_rec_* in the worktree without -SecondChain (step 2); a fork table or
+  (189.2, item 3), and any git or Python name of the test helper's list but PYTHONPATH (steps 2, 4, 5 and 5b; 192.3, item 4);
+  a line of the worktree's key file that names an S2S_ variable or a name of another form (steps 2, 4, 5 and 5b; of each line
+  only the name before its first = is read; 192.3, items 3 and 6); neither the window nor a line of the key file naming
+  OPENAI_API_KEY (steps 2 and 4; 192.3, item 1); a code folder that is not at the commit or not clean; no key file in the
+  worktree (steps 2, 4, 5 and 5b check that it exists); a chain folder new_cs4_rec_* in the worktree without -SecondChain
+  (step 2); a fork table or
   effort, read once in the run's own
   environment, other than 187.2, item 2's (step 2); F62-1's folder or its copy not equal to R-S1's list (step 2); a
   protected case not found once in the copy, or not at its pinned
-  SHA-256 (steps 1, 2 and 5b); the copy not a full clone detached at the commit that the tag names, or its status other than
+  SHA-256 (steps 1, 2, 5 and 5b); the copy not a full clone detached at the commit that the tag names, or its status other than
   the one untracked protected case (step 1); a resume without -Word, without one exit 9 of step 5 whose ended names F1's
   stop at the session's restart limit, after a record check, with a stored line other than the started one, or a second
-  resume (step 5b); after a resume, a resume.txt without exactly one line "launcher exit" (step 6).
-  S2S_LOOP_CALL_LIMIT is not refused: each script removes it from its own process (the build's default pool).
+  resume (step 5b); a start.txt without exactly one line "launcher exit", after a resume a resume.txt without exactly
+  one such line, or a last launcher exit other than 0 (step 6; 190.6, item 3; 193.2, item 1).
+  S2S_LOOP_CALL_LIMIT is not refused: steps 2, 4, 5 and 5b remove it from their own process (the build's default pool);
+  steps 1 and 6 hold no such line (192.3, item 7).
