@@ -149,7 +149,13 @@ def test_t1_a_rules_call_raises_the_reflux_ratio_once_and_passes():
         write["value"],
         write["source"],
         write["ref"],
-    ) == (f"{case.column}/Reflux Ratio", "GoalValue", 3.0, "rule", "reflux raise 1 of 4")
+    ) == (
+        f"{case.column}/Reflux Ratio",
+        "GoalValue",
+        3.0,
+        "rule",
+        "reflux raise 1 of 4",
+    )
     assert sorted(result["active_pair"]) == ["purity", "reflux_ratio"]
     assert [t["pair"] for t in result["pairs_tried"]] == [ON_RATIO, ON_RATE, ON_RATIO]
     assert result["pairs_tried"][1]["reflux_raise"]["k"] == 1
@@ -276,7 +282,8 @@ def _keywords(monkeypatch):
 
 
 def test_t5_through_the_stage_a_column_that_needs_a_higher_reflux_ratio_ends_solved(
-    chain, monkeypatch
+    chain,  # noqa: F811 - the stage tests' fixture
+    monkeypatch,
 ):
     """T5: the short order on the stage's stand-in, whose column reaches the sheet's
     purity on neither pair at the rule's start goal of the reflux ratio (made up): the
@@ -376,7 +383,11 @@ def _row_value(monkeypatch, row, value):
     ],
 )
 def test_t6_a_bad_row_of_the_raise_ends_the_stage_before_hysys(
-    chain, monkeypatch, row, value, said
+    chain,  # noqa: F811 - the stage tests' fixture
+    monkeypatch,
+    row,
+    value,
+    said,
 ):
     """T6: the rows of the raise are read when the stage reads ``defaults.csv``,
     before its session, as the ramp's rows are: a bad one ends the stage there, no
@@ -480,9 +491,7 @@ def test_g6_a_raise_that_the_time_left_does_not_hold_is_not_made():
     stops as today with ``out_of_time`` before the raise, and writes nothing more."""
     reads: list = []
     today = _column(ratio_reach=_needs(3.0))
-    before = _call(
-        today, in_order=True, time_left=lambda: reads.append(1) or 1e6
-    )
+    before = _call(today, in_order=True, time_left=lambda: reads.append(1) or 1e6)
     n, asked = len(reads), []
 
     def short_after():
@@ -535,7 +544,8 @@ def test_g8b_a_call_whose_first_purity_pair_holds_the_distillate_rate():
 
 
 def test_g9_through_the_stage_the_long_orders_rule_calls_ask_no_raise(
-    long_chain, monkeypatch
+    long_chain,  # noqa: F811 - the long order tests' fixture
+    monkeypatch,
 ):
     """G9: the long order (parts ``column_start``, ``column_final``,
     ``reaction_closed``) calls the column step without asking for the raise."""
