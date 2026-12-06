@@ -1,6 +1,15 @@
 # FIX-AGENTS progress (amendment 205, 205.3; branch `sprint/fix-agents`, cut from the ruled commit `9a0297f`)
 
-## RESUME (Sun 6 Dec, about 19:50 UTC; rewritten at every step)
+## RESUME (Sun 6 Dec, about 20:25 UTC; rewritten at every step)
+
+- READ IN (about 20:25 UTC): the successor session of FIX-AGENTS, on the new account of machine A, has read in. The earlier session is retired with its account (amendment 207, 207.4, item 2).
+  - Worktree `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\fix-agents-11f99e`, branch `sprint/fix-agents` at `d04496a1`, equal to origin, no uncommitted file (checked with git before anything else).
+  - Read: `RULES.md` at `origin/sprint/dec7` (`61a7761f`); amendments 205, 206 and 207 of `briefs/AMENDMENTS.md` at `origin/sprint/dec7`; this note whole, RESUME first; `FIX-AGENTS_ahead-rule-again.md` at `origin/sprint/ahead-rule-again` (`f1a9f8b0`), by `git show`, with this folder not switched.
+  - My area (the advising session's start text): the agents' waits after a timeout; `free_rounds.py`; my named places of `stage.py`. My second branch is `sprint/ahead-rule-again` at `f1a9f8b0`, a build ahead that never goes onto this fix branch.
+  - The limits I keep: 205.2 and 205.3 hold for me unchanged (207.4, item 2). No HYSYS, no live model call, pytest only in this worktree. Of `C:\work\test sets` I may read only the eight opened sets, and I change neither them nor the quick tests' run folders. No change that Haochen has not approved is pushed onto this fix branch.
+  - Since the line NEXT below was written, amendment 207 (207.1, item 2) answers two of its points, in the advising session's reading of Haochen's words, which he can correct: (g) `SAME_STOP_LIMIT` stays 8; (c) B may enter a ruled commit if the proof run of `ES22` passes with it and a review finds it neutral for the development cases. That proof run passed once at trial integration 1 (207.3, item 2); B has no review yet.
+  - Requests: none is addressed to FIX-AGENTS in the other fix branches' notes or in `REHEARSALS.md`. Seen, not acted on: FIX-D0E's note on `sprint/fix-d0e` (section "The tall column", "What differs", item 1) names one branch of `free_rounds.py` that it left as it is, because the file is mine: on its `sprint/ahead-cap`, with `column_raise_cap` None, the fixed menu's `raise_cap_once` still writes the column's `MaximumIterations` at the top of `cap_range` by `fallback` and runs nothing.
+  - NEXT: wait for the advising session's order. I start nothing by myself.
 
 - DONE (about 19:50 UTC): task 5 as the advising session's later messages made it exact (section "Task 5" at the end).
   - This branch was brought to integration 3 by `git merge --ff-only 1f0c3088`. Its content is `1f0c3088`'s again: only this note differs.
@@ -29,7 +38,7 @@
   - The 25th is `tests/optim/test_scenario_observation.py::test_physical_claim_requires_the_measured_saved_state[Peng-Robinson-reporting-component_order]`. Its file is outside my area and imports none of the changed code: no agent and no `_harness.py`. It runs on `tmp_path` with the fake HYSYS and the observation's own `threading` deadlines. The run printed no reason (`--tb=no`).
   - I did not run it again, because it is not a test file of my area (205.3, item 4). The advising session's run of the merged tree shows whether it repeats. The machine ran other sessions' suites and quick tests beside mine. Amendment 61.2 records a 25th failure on machine A that did not repeat.
   - The totals against amendment 204.2 (24 failed, 12663 passed, 6 skipped at `9a0297f`): this branch adds 17 tests and drops 1 row, so `tests/optim` at `9a0297f` held about 12410 tests. 204.2's count of 12693 then most probably also covers the 283 tests outside `tests/optim`, with their one skip. That is my reading of the counts.
-- NEXT: Haochen's word on B (`sprint/ahead-rule-again`) and on the same stop's number, through the advising session; its quick tests with HYSYS, if it names me a run folder to read. Its run of the merged tree shows whether the failure in `test_scenario_observation.py` repeats.
+- NEXT AT 19:50 UTC (the earlier session's line; amendment 207 has since answered its first two points, see READ IN above): Haochen's word on B (`sprint/ahead-rule-again`) and on the same stop's number, through the advising session; its quick tests with HYSYS, if it names me a run folder to read. Its run of the merged tree shows whether the failure in `test_scenario_observation.py` repeats.
 - Commits: `c4035d5a`, `39db9875`, `e3c0836f`, `93d2893b`; task 5 `0d23b664` (A) and `47096297` (B), reverted by `66eaf3c7` (B) and `e771c396` (A); and the commits of this note (`c403beee` to this one). B's own commits are on `sprint/ahead-rule-again`.
 - Test counts (machine A, one process, `PYTHONPATH` = this worktree):
   - `c4035d5a` on the harness of `9a0297f`: 9 failed (the new tests, for the fault alone), 46 passed (`test_fix_agents_timeout_waits.py` with `test_agents_waits.py`).
