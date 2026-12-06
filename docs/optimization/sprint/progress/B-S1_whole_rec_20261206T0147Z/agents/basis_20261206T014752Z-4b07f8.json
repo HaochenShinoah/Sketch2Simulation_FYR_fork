@@ -1,0 +1,756 @@
+{
+  "format": "b-s2-agent-record-1",
+  "agent": "basis",
+  "call_id": "20261206T014752Z-4b07f8",
+  "harness_version": "b-s2-1",
+  "code_commit": "81450c5552cd148f37bfb8d2e71cdc7b955daeab",
+  "started_utc": "2026-12-06T01:47:52.414Z",
+  "finished_utc": "2026-12-06T01:48:18.653Z",
+  "mode": "live",
+  "live": true,
+  "pin": {
+    "model": "gpt-6.2-astra",
+    "effort": "high",
+    "max_output_tokens": 32000,
+    "deadline_s": 600.0
+  },
+  "schema_name": "basis_answer",
+  "schema_sha256": "d2bd1d63d93048bd41d1949c05424f15e5ed543c191e4b2f6f1d99b7f6b3abab",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "package": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "cards": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "TM-01",
+                "TM-02",
+                "TM-03",
+                "TM-04",
+                "TM-05",
+                "TM-06",
+                "TM-07",
+                "TM-08",
+                "TM-09",
+                "TM-10",
+                "TM-11",
+                "TM-12",
+                "TM-13",
+                "TM-14",
+                "TM-15",
+                "TM-16",
+                "TM-17",
+                "TM-18",
+                "TM-19",
+                "TM-20",
+                "PP-19",
+                "TW-91",
+                "TW-99",
+                "HX-59"
+              ]
+            }
+          }
+        },
+        "required": [
+          "name",
+          "reason",
+          "cards"
+        ],
+        "additionalProperties": false
+      },
+      "substitutions": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "unit_id": {
+              "type": "string",
+              "enum": [
+                "H-101",
+                "R-101"
+              ]
+            },
+            "from": {
+              "type": "string"
+            },
+            "cold_shots": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "S1",
+                  "P-101A/B return to V-101",
+                  "S11",
+                  "V-101 to P-101A/B",
+                  "S_TEE_FROM_P-101A/B",
+                  "S2",
+                  "S3",
+                  "S5",
+                  "S_MIXER_TO_E-101",
+                  "S4",
+                  "S6",
+                  "Combustion Products",
+                  "S7",
+                  "S9",
+                  "S8",
+                  "S_TEE_FROM_C-101A/B",
+                  "E-102 to V-102",
+                  "V-102 to V-103",
+                  "S_TEE_FROM_V-102_OVERHEAD",
+                  "V-102 purge",
+                  "S17",
+                  "S18",
+                  "S10",
+                  "S19",
+                  "S14",
+                  "S15",
+                  "S16"
+                ]
+              }
+            },
+            "to": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "streams": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "feed": {
+                  "type": "string",
+                  "enum": [
+                    "S1",
+                    "P-101A/B return to V-101",
+                    "S11",
+                    "V-101 to P-101A/B",
+                    "S_TEE_FROM_P-101A/B",
+                    "S2",
+                    "S3",
+                    "S5",
+                    "S_MIXER_TO_E-101",
+                    "S4",
+                    "S6",
+                    "Combustion Products",
+                    "S7",
+                    "S9",
+                    "S8",
+                    "S_TEE_FROM_C-101A/B",
+                    "E-102 to V-102",
+                    "V-102 to V-103",
+                    "S_TEE_FROM_V-102_OVERHEAD",
+                    "V-102 purge",
+                    "S17",
+                    "S18",
+                    "S10",
+                    "S19",
+                    "S14",
+                    "S15",
+                    "S16"
+                  ]
+                },
+                "cold_shot": {
+                  "type": "string",
+                  "enum": [
+                    "S1",
+                    "P-101A/B return to V-101",
+                    "S11",
+                    "V-101 to P-101A/B",
+                    "S_TEE_FROM_P-101A/B",
+                    "S2",
+                    "S3",
+                    "S5",
+                    "S_MIXER_TO_E-101",
+                    "S4",
+                    "S6",
+                    "Combustion Products",
+                    "S7",
+                    "S9",
+                    "S8",
+                    "S_TEE_FROM_C-101A/B",
+                    "E-102 to V-102",
+                    "V-102 to V-103",
+                    "S_TEE_FROM_V-102_OVERHEAD",
+                    "V-102 purge",
+                    "S17",
+                    "S18",
+                    "S10",
+                    "S19",
+                    "S14",
+                    "S15",
+                    "S16"
+                  ]
+                },
+                "product": {
+                  "type": "string",
+                  "enum": [
+                    "S1",
+                    "P-101A/B return to V-101",
+                    "S11",
+                    "V-101 to P-101A/B",
+                    "S_TEE_FROM_P-101A/B",
+                    "S2",
+                    "S3",
+                    "S5",
+                    "S_MIXER_TO_E-101",
+                    "S4",
+                    "S6",
+                    "Combustion Products",
+                    "S7",
+                    "S9",
+                    "S8",
+                    "S_TEE_FROM_C-101A/B",
+                    "E-102 to V-102",
+                    "V-102 to V-103",
+                    "S_TEE_FROM_V-102_OVERHEAD",
+                    "V-102 purge",
+                    "S17",
+                    "S18",
+                    "S10",
+                    "S19",
+                    "S14",
+                    "S15",
+                    "S16"
+                  ]
+                }
+              },
+              "required": [
+                "feed",
+                "cold_shot",
+                "product"
+              ],
+              "additionalProperties": false
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unit_id",
+            "from",
+            "cold_shots",
+            "to",
+            "streams",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "tears": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "stream_id": {
+              "type": "string",
+              "enum": [
+                "S1",
+                "P-101A/B return to V-101",
+                "S11",
+                "V-101 to P-101A/B",
+                "S_TEE_FROM_P-101A/B",
+                "S2",
+                "S3",
+                "S5",
+                "S_MIXER_TO_E-101",
+                "S4",
+                "S6",
+                "Combustion Products",
+                "S7",
+                "S9",
+                "S8",
+                "S_TEE_FROM_C-101A/B",
+                "E-102 to V-102",
+                "V-102 to V-103",
+                "S_TEE_FROM_V-102_OVERHEAD",
+                "V-102 purge",
+                "S17",
+                "S18",
+                "S10",
+                "S19",
+                "S14",
+                "S15",
+                "S16"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "stream_id",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "column": {
+        "type": "object",
+        "properties": {
+          "unit_id": {
+            "type": "string",
+            "enum": [
+              "T-101"
+            ]
+          },
+          "stages": {
+            "type": "integer"
+          },
+          "stages_basis": {
+            "type": "string",
+            "enum": [
+              "theoretical",
+              "trays"
+            ]
+          },
+          "feed_stage": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "cards": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "TW-03",
+                "TW-04",
+                "TW-06",
+                "TW-13",
+                "TW-28",
+                "TW-102",
+                "TW-103",
+                "TW-105",
+                "TW-122",
+                "TW-123",
+                "TW-124",
+                "TW-125",
+                "TW-126",
+                "TW-127",
+                "TW-128",
+                "TW-178",
+                "TW-184",
+                "TW-185",
+                "TW-192",
+                "TW-121",
+                "TW-32",
+                "TW-38",
+                "TW-71",
+                "TW-75",
+                "TW-74"
+              ]
+            }
+          }
+        },
+        "required": [
+          "unit_id",
+          "stages",
+          "stages_basis",
+          "feed_stage",
+          "reason",
+          "cards"
+        ],
+        "additionalProperties": false
+      },
+      "add_species": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "package",
+      "substitutions",
+      "tears",
+      "column",
+      "add_species"
+    ],
+    "additionalProperties": false
+  },
+  "inputs_sha256": "4598befa6d2e6d5a3a857ce83c05cb1300bdbf3c7bf51c395c37e2c1eac26d23",
+  "system_prompt_sha256": "08a80226db739fa45fc1557e2acbd62ba1e73f0c83e7298719812dc870ff5672",
+  "user_prompt_sha256": "0487a9913537302cb3b5d2156e0b8399a14b1508fce49c23e84c05caf4dfb22c",
+  "n_images": 0,
+  "book": null,
+  "cards": [
+    "basis"
+  ],
+  "retrievals": {
+    "seqs": [
+      1,
+      2,
+      3
+    ],
+    "ids": [
+      "TM-01",
+      "TM-02",
+      "TM-03",
+      "TM-04",
+      "TM-05",
+      "TM-06",
+      "TM-07",
+      "TM-08",
+      "TM-09",
+      "TM-10",
+      "TM-11",
+      "TM-12",
+      "TM-13",
+      "TM-14",
+      "TM-15",
+      "TM-16",
+      "TM-17",
+      "TM-18",
+      "TM-19",
+      "TM-20",
+      "PP-19",
+      "TW-91",
+      "TW-99",
+      "HX-59",
+      "TW-03",
+      "TW-04",
+      "TW-06",
+      "TW-13",
+      "TW-28",
+      "TW-102",
+      "TW-103",
+      "TW-105",
+      "TW-122",
+      "TW-123",
+      "TW-124",
+      "TW-125",
+      "TW-126",
+      "TW-127",
+      "TW-128",
+      "TW-178",
+      "TW-184",
+      "TW-185",
+      "TW-192",
+      "TW-121",
+      "TW-32",
+      "TW-38",
+      "TW-71",
+      "TW-75",
+      "TW-74"
+    ],
+    "mode": "embedding",
+    "card_file_sha256": "8bed63c7bde3c8759e410ece9cd7e808dbfb1ad46896ff312076ece939aea507",
+    "embedding_model": "text-embedding-3-small"
+  },
+  "source": "llm",
+  "fallback_reason": null,
+  "tries": 1,
+  "try_outcomes": [
+    "accepted"
+  ],
+  "errors": [
+    []
+  ],
+  "accepted_try": 1,
+  "answer": {
+    "column": {
+      "unit_id": "T-101",
+      "stages": 24,
+      "cards": [
+        "TW-13",
+        "TW-122"
+      ],
+      "feed_stage": 11,
+      "reason": "For a preliminary benzene/toluene split, use the 0.996 benzene product target and assume 0.01 mole fraction benzene in the recycled bottoms and a mean relative volatility of 2.4. TW-13 then gives about 11.6 minimum stages; TW-122 suggests about twice that, rounded to 24. Count the partial condenser and reboiler as stages. Stage 11 from the top is a starting point for a benzene-rich feed; refine it by matching the stage composition to S10 after the recycle converges.",
+      "stages_basis": "theoretical"
+    },
+    "add_species": [],
+    "substitutions": [
+      {
+        "unit_id": "H-101",
+        "streams": null,
+        "cold_shots": [],
+        "to": [
+          "heaterop"
+        ],
+        "reason": "Model only the heat added to the process feed between S4 and S6; no combustion calculation is needed.",
+        "from": "dynamicfiredheaterop"
+      },
+      {
+        "unit_id": "R-101",
+        "streams": {
+          "feed": "S6",
+          "product": "S9",
+          "cold_shot": "S7"
+        },
+        "cold_shots": [
+          "S7"
+        ],
+        "to": [
+          "pfreactorop",
+          "mixerop",
+          "pfreactorop"
+        ],
+        "reason": "S6 is the heated top feed. S7 bypasses the heaters and enters at the side, so mix it between two adiabatic kinetic beds as a cold shot to limit the temperature rise. Check both beds against the 655 °C limit.",
+        "from": "conversionreactorop"
+      }
+    ],
+    "tears": [
+      {
+        "stream_id": "P-101A/B return to V-101",
+        "reason": "Cut the pump return at the storage drum to open cycle 1 without interrupting forward toluene flow through S2."
+      },
+      {
+        "stream_id": "S11",
+        "reason": "Cut the column-bottoms return where it rejoins fresh toluene in V-101 to open cycle 2."
+      },
+      {
+        "stream_id": "S_TEE_FROM_C-101A/B",
+        "reason": "Cut the compressor discharge before it splits into S5 and S7. This single tear opens both gas-recycle cycles."
+      }
+    ],
+    "package": {
+      "cards": [
+        "TW-99"
+      ],
+      "name": "Peng-Robinson",
+      "reason": "A cubic equation of state suits the pressurized hydrogen/methane recycle and the benzene/toluene mixture from the hot reactor through the cooled separators. TW-99 supports treating the similar aromatic keys as nearly ideal in the column; the pressurized gas flashes still call for an equation of state."
+    }
+  },
+  "value": {
+    "format": "s2s-basis-block-1",
+    "package": "Peng-Robinson",
+    "block": {
+      "property_package": {
+        "to": "Peng-Robinson"
+      },
+      "substitute_units": [
+        {
+          "unit_id": "H-101",
+          "from": "dynamicfiredheaterop",
+          "to": [
+            "heaterop"
+          ]
+        },
+        {
+          "unit_id": "R-101",
+          "from": "conversionreactorop",
+          "to": [
+            "pfreactorop",
+            "mixerop",
+            "pfreactorop"
+          ],
+          "hysys_names": [
+            "R-101 bed 1",
+            "R-101 quench mixer",
+            "R-101 bed 2"
+          ],
+          "streams": {
+            "feed": "S6",
+            "cold_shot": "S7",
+            "product": "S9"
+          }
+        }
+      ],
+      "energy_streams": [
+        {
+          "unit_id": "P-101A/B"
+        },
+        {
+          "unit_id": "E-101"
+        },
+        {
+          "unit_id": "H-101"
+        },
+        {
+          "unit_id": "C-101A/B"
+        },
+        {
+          "unit_id": "E-102"
+        },
+        {
+          "unit_id": "E-103"
+        },
+        {
+          "unit_id": "E-105"
+        }
+      ],
+      "tears": [
+        {
+          "stream_id": "P-101A/B return to V-101",
+          "recycle_unit": "RCY-1"
+        },
+        {
+          "stream_id": "S11",
+          "recycle_unit": "RCY-2"
+        },
+        {
+          "stream_id": "S_TEE_FROM_C-101A/B",
+          "recycle_unit": "RCY-3"
+        }
+      ]
+    },
+    "required": [
+      "Hydrogen",
+      "Methane",
+      "Benzene",
+      "Toluene"
+    ],
+    "columns": {
+      "T-101": {
+        "stages": 24,
+        "feed_stage": 11,
+        "stages_basis": "theoretical",
+        "reason": "For a preliminary benzene/toluene split, use the 0.996 benzene product target and assume 0.01 mole fraction benzene in the recycled bottoms and a mean relative volatility of 2.4. TW-13 then gives about 11.6 minimum stages; TW-122 suggests about twice that, rounded to 24. Count the partial condenser and reboiler as stages. Stage 11 from the top is a starting point for a benzene-rich feed; refine it by matching the stage composition to S10 after the recycle converges.",
+        "hysys_stages": 22,
+        "hysys_feed_stage": 10
+      }
+    },
+    "choices": [
+      {
+        "what": "package",
+        "value": "Peng-Robinson",
+        "reason": "A cubic equation of state suits the pressurized hydrogen/methane recycle and the benzene/toluene mixture from the hot reactor through the cooled separators. TW-99 supports treating the similar aromatic keys as nearly ideal in the column; the pressurized gas flashes still call for an equation of state.",
+        "source": "llm",
+        "call_id": null,
+        "cards": [
+          "TW-99"
+        ]
+      },
+      {
+        "what": "substitution.H-101",
+        "value": "fired_heater_as_heater",
+        "reason": "Model only the heat added to the process feed between S4 and S6; no combustion calculation is needed.",
+        "source": "llm",
+        "call_id": null
+      },
+      {
+        "what": "substitution.R-101",
+        "value": "conversion_reactor_as_two_beds",
+        "reason": "S6 is the heated top feed. S7 bypasses the heaters and enters at the side, so mix it between two adiabatic kinetic beds as a cold shot to limit the temperature rise. Check both beds against the 655 °C limit.",
+        "source": "llm",
+        "call_id": null
+      },
+      {
+        "what": "reactor_beds.R-101",
+        "value": 2,
+        "reason": "S6 is the heated top feed. S7 bypasses the heaters and enters at the side, so mix it between two adiabatic kinetic beds as a cold shot to limit the temperature rise. Check both beds against the 655 °C limit.",
+        "source": "llm",
+        "call_id": null
+      },
+      {
+        "what": "tear.P-101A/B return to V-101",
+        "value": "P-101A/B return to V-101",
+        "reason": "Cut the pump return at the storage drum to open cycle 1 without interrupting forward toluene flow through S2.",
+        "source": "llm",
+        "call_id": null
+      },
+      {
+        "what": "tear.S11",
+        "value": "S11",
+        "reason": "Cut the column-bottoms return where it rejoins fresh toluene in V-101 to open cycle 2.",
+        "source": "llm",
+        "call_id": null
+      },
+      {
+        "what": "tear.S_TEE_FROM_C-101A/B",
+        "value": "S_TEE_FROM_C-101A/B",
+        "reason": "Cut the compressor discharge before it splits into S5 and S7. This single tear opens both gas-recycle cycles.",
+        "source": "llm",
+        "call_id": null
+      },
+      {
+        "what": "column.T-101.stages",
+        "value": 24,
+        "reason": "For a preliminary benzene/toluene split, use the 0.996 benzene product target and assume 0.01 mole fraction benzene in the recycled bottoms and a mean relative volatility of 2.4. TW-13 then gives about 11.6 minimum stages; TW-122 suggests about twice that, rounded to 24. Count the partial condenser and reboiler as stages. Stage 11 from the top is a starting point for a benzene-rich feed; refine it by matching the stage composition to S10 after the recycle converges.",
+        "source": "llm",
+        "call_id": null,
+        "cards": [
+          "TW-13",
+          "TW-122"
+        ]
+      },
+      {
+        "what": "column.T-101.feed_stage",
+        "value": 11,
+        "reason": "For a preliminary benzene/toluene split, use the 0.996 benzene product target and assume 0.01 mole fraction benzene in the recycled bottoms and a mean relative volatility of 2.4. TW-13 then gives about 11.6 minimum stages; TW-122 suggests about twice that, rounded to 24. Count the partial condenser and reboiler as stages. Stage 11 from the top is a starting point for a benzene-rich feed; refine it by matching the stage composition to S10 after the recycle converges.",
+        "source": "llm",
+        "call_id": null,
+        "cards": [
+          "TW-13",
+          "TW-122"
+        ]
+      },
+      {
+        "what": "column.T-101.stages_basis",
+        "value": "theoretical",
+        "reason": "For a preliminary benzene/toluene split, use the 0.996 benzene product target and assume 0.01 mole fraction benzene in the recycled bottoms and a mean relative volatility of 2.4. TW-13 then gives about 11.6 minimum stages; TW-122 suggests about twice that, rounded to 24. Count the partial condenser and reboiler as stages. Stage 11 from the top is a starting point for a benzene-rich feed; refine it by matching the stage composition to S10 after the recycle converges.",
+        "source": "llm",
+        "call_id": null,
+        "cards": [
+          "TW-13",
+          "TW-122"
+        ]
+      }
+    ],
+    "call_id": null,
+    "inputs": {
+      "answers_sha256": "4e75112d71928e60f977febac65a71a724840fad0d6a447eccadd627ee74fb3e",
+      "reactions_sha256": "a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658",
+      "unit_view_sha256": "f077cb07192e1fb8d912ac342d772c488d78af4aae5521af459ee01ef469ec55",
+      "topology_sha256": "099dfb736ffccfae01646d01d42e0cf78b79d5c8367558f5f16f28048277ab75",
+      "fork_input_sha256": "61e77e995f8048b16c4deb5f139222ab89676285da4722bcdc996891b6a29517",
+      "build_script_sha256": "83bbb615389dbabafa970dec5ee137946137916e2034641eef3d490f68bb52bc",
+      "handbook_cards_sha256": "8bed63c7bde3c8759e410ece9cd7e808dbfb1ad46896ff312076ece939aea507",
+      "handbook_embedding_model": "text-embedding-3-small"
+    },
+    "fold": {
+      "ran": true,
+      "rule": {
+        "id": "reflux_fold",
+        "version": 2
+      },
+      "returned": [],
+      "stops": [],
+      "result": "no return found"
+    }
+  },
+  "transcript": {
+    "system_prompt": "# The basis agent\n\nYou complete the simulation basis of one flowsheet before it is built in Aspen HYSYS.\n\nA program has read the flowsheet from a drawing. You see what it read: the units with their ids, labels and HYSYS types, the material streams between them with their ids and labels, and the cycles of the graph. You also see the user's sheet: the components, the product and its purity, the values at the feeds and, when the flowsheet has a reactor, the reactions with their kinetics and the limits that the problem statement sets. You never see the drawing, a number that the reading program wrote, or a book.\n\nYou answer with one JSON object that follows the schema. Code checks every part of it. When a check fails, you get the problems and answer again, at most three times in all. Each choice carries a short reason in plain words: what in the flowsheet or the sheet led to it.\n\n## What you decide\n\nOnly the parts that the user prompt asks for. A choice that the user's sheet already makes is copied by code and is not asked.\n\n1. **The property package**, from the list given, by its name in that list.\n2. **A substitution** for every unit whose HYSYS type the build stage cannot keep, from the closed list given. No other unit gets one.\n3. **The tears**: streams that, taken together, cut every cycle of the graph. A Recycle is placed on each.\n4. **The column**: its number of stages, the basis of that number, and its feed stage, where the sheet does not give them.\n5. **Species to add** to the required components, each with a reason. You may not remove a species. The sheet's components and every species of the reactions are already required.\n\n## How to choose\n\n**Property package.** Choose for the components and the conditions of the sheet. A cubic equation of state suits mixtures of hydrocarbons and light gases over wide ranges of temperature and pressure; an activity-coefficient model suits strongly polar liquids at low pressure. Say in the reason which components and conditions decided it.\n\n**Substitutions.** Give `from` as the unit's HYSYS type exactly as listed, and `to` as the list of HYSYS types of one member of the closed list, in the member's order. The member is fixed by these two lists.\n\n- A fired heater is modelled by its process side only, as a heater.\n- A conversion reactor becomes adiabatic plug-flow reactor beds that the user's kinetics drive. First list in `cold_shots` the ids of the reactor's inlets that are cold shots (a cooler stream fed between the beds to limit the temperature); the list is empty when no inlet is one. Choose one bed when no inlet of the reactor is a cold shot, whatever the number of its feeds: every feed of the reactor then enters that one bed. Choose two beds with a cold-shot mixer between them when the reactor has exactly two inlets, one of which is its one cold shot, and one product. Then name, by stream id, the reactor's feed to the first bed, the cold shot and the product. A reactor with two or more cold shots, or with one cold shot beside two or more other inlets, has no form in the closed list: list its cold shots all the same and give the one-bed member with `streams` null; code then stops the stage by name and asks the user. In every other case `streams` is null, and `cold_shots` is empty for every unit that is not a conversion reactor.\n- A reactor replaced by beds must have exactly one product stream in the graph.\n\n**Tears.** A tear must be a recycle stream: a stream that no path from a fresh feed to a product uses without passing a unit twice. A fresh feed is a stream that comes from no unit, and a product is a stream that goes to no unit. Never tear a stream that carries a fresh feed forward to the rest of the process. Every cycle listed must contain at least one tear, and every tear must lie on a cycle. Among recycle streams use as few tears as cut all cycles; one stream on two cycles cuts both. A tear must enter a unit that stays after the substitutions: not a unit that a substitution replaces. It must enter that unit through a single inlet, or through the feeds of a mixer, a two-phase separator or a tank (the types mixerop, flashtank and tankop); a column feed, a reactor feed, the feed of a three-phase separator or a feed into another collection of inlets cannot be a tear. On each cycle, of the streams that can be a tear by these rules, code ranks first the recycle streams (all of them when the cycle has none), then among those the streams whose cut leaves the fewest units without any fresh feed, then those whose cut takes away the fewest links between a fresh feed and a unit that it reaches (a unit that loses two fresh feeds counts twice, and a tee that the tear alone feeds counts in neither); each tear must rank first on one of its cycles, and this comes before the fewest tears. In these paths and counts each side of an exchanger or of a fired heater is a unit of its own where code knows the side of each of its streams; where it does not, a path through the unit may cross from one side to the other. The user prompt lists under each cycle the streams that rank first; where it says that a cycle is not ranked, any of its streams that can be a tear by these rules may be its tear. Prefer the recycle stream that closes the loop just before the mixer where it joins the fresh feed. Where a cycle has no recycle stream, its tear is still the stream that ranks first, though it carries a fresh feed forward. Code records such a tear, and a tear that ranks first but leaves a unit without fresh feed, other than a tee that the tear alone feeds.\n\n**The column.** Count stages either as theoretical stages (the reboiler is one stage; a partial condenser is one stage) with `stages_basis` \"theoretical\", or as the trays of the tray section without condenser and reboiler with `stages_basis` \"trays\". Estimate the minimum number of stages from the product purity and the relative volatility that you expect for the key components at the column's conditions, then take about twice that minimum. Put the feed stage where the feed's composition lies between those of the stages above and below it, counted from the top. The number must lie in the range given, and the feed stage between 1 and the number of stages.\n\n**Species to add.** Add a species only when the reactions or the separation need it and the sheet does not name it, for example a reaction product that the reactions list omits. Write its name as HYSYS's component library lists it.\n\n## What you never do\n\n- You never change the structure of the flowsheet: no unit or stream is added or removed except through a member of the closed list.\n- You never write a number that the drawing or the reading program gave for a stream or a unit.\n- You never cite a book or a page.\n\n## Handbook cards\n\nThe user prompt may hold a block of handbook cards. Each card is a DEFAULT handbook rule: a general rule of design in plain words, named only by its card_id, with its unit kind, its topic and its numbers (a low and a high bound or a typical value, in the card's unit). A card is no value of this case: it names no flowsheet, and the user's sheet, the flowsheet, the lists and the range given come first.\n\n- The cards were looked up only for those of the property package, the column's number of stages and its feed stage that you are asked to choose here. Use a card where its rule bears on such a choice, and leave it where it does not.\n- A card states a general rule, not a number of this case. A rule given relative to another quantity (a multiple of a minimum, for example) gives no number by itself: the number still follows from that quantity as the instructions above estimate it.\n- Where the schema has them, `package.cards` and `column.cards` list the card_ids that the choice rests on, each once, and are empty when it rests on none. Name only cards of the block, and say in the reason how a card bore on the choice.\n- Name a card only by its card_id. You still never cite a book or a page.\n- The checks of your answer are the same with or without cards: no answer is refused for the cards that it names or leaves out.\n",
+    "tries": [
+      {
+        "try": 1,
+        "user_prompt": "The flowsheet as the drawing reader built it. Ids are the reader's; labels are the drawing's.\n\nUnits (id | label | HYSYS type):\n- V-101 | Toluene storage drum | tankop\n- P-101A/B | Toluene feed pumps | pumpop\n- TEE_FROM_P-101A/B | Tee from P-101A/B | teeop\n- MIXER_TO_E-101 | Mixer to E-101 | mixerop\n- E-101 | Feed preheater | heaterop\n- H-101 | Fired feed heater | dynamicfiredheaterop\n- R-101 | Reactor | conversionreactorop\n- C-101A/B | Recycle gas compressors | compressor\n- TEE_FROM_C-101A/B | Tee from C-101A/B | teeop\n- E-102 | Reactor effluent cooler | coolerop\n- V-102 | High-pressure phase separator | flashtank\n- TEE_FROM_V-102_OVERHEAD | Tee from V-102 (overhead) | teeop\n- V-103 | Low-pressure phase separator | flashtank\n- E-103 | Tower feed heater | heaterop\n- T-101 | Benzene column | distillation\n- E-105 | Product cooler | coolerop\n- fuel-gas header | Common fuel-gas header (piping junction) | mixerop\n\nMaterial streams (id | label | from | to); feed and product mark the ends of the flowsheet:\n- S1 | Fresh toluene | feed | V-101\n- P-101A/B return to V-101 | Valved toluene return to storage | TEE_FROM_P-101A/B | V-101\n- S11 | Net column bottoms returned to toluene storage | T-101 | V-101\n- V-101 to P-101A/B | Stored toluene to feed-pump suction | V-101 | P-101A/B\n- S_TEE_FROM_P-101A/B | P-101A/B outlet to tee | P-101A/B | TEE_FROM_P-101A/B\n- S2 | Forward pumped toluene to the mixed-feed line | TEE_FROM_P-101A/B | MIXER_TO_E-101\n- S3 | Fresh hydrogen to the mixed-feed line | feed | MIXER_TO_E-101\n- S5 | Compressed recycle gas joining fresh hydrogen upstream of the toluene junction | TEE_FROM_C-101A/B | MIXER_TO_E-101\n- S_MIXER_TO_E-101 | Mixer outlet to E-101 | MIXER_TO_E-101 | E-101\n- S4 | Preheated mixed feed | E-101 | H-101\n- S6 | Hot feed to the reactor top | H-101 | R-101\n- Combustion Products | Combustion Products | H-101 | product\n- S7 | Compressed recycle gas to the reactor side inlet | TEE_FROM_C-101A/B | R-101\n- S9 | Reactor effluent | R-101 | E-102\n- S8 | High-pressure separator overhead gas, recycle branch | TEE_FROM_V-102_OVERHEAD | C-101A/B\n- S_TEE_FROM_C-101A/B | C-101A/B outlet to tee | C-101A/B | TEE_FROM_C-101A/B\n- E-102 to V-102 | Cooled reactor effluent | E-102 | V-102\n- V-102 to V-103 | High-pressure separator bottoms through the letdown valve | V-102 | V-103\n- S_TEE_FROM_V-102_OVERHEAD | V-102 outlet to tee (overhead) | V-102 | TEE_FROM_V-102_OVERHEAD\n- V-102 purge | Valved purge branch of high-pressure separator overhead gas | TEE_FROM_V-102_OVERHEAD | fuel-gas header\n- S17 | Low-pressure separator overhead gas | V-103 | fuel-gas header\n- S18 | Low-pressure separator bottom liquid | V-103 | E-103\n- S10 | Heated benzene-column feed | E-103 | T-101\n- S19 | Reflux-drum overhead gas | T-101 | fuel-gas header\n- S14 | Pumped reflux-drum liquid, product branch after reflux takeoff | T-101 | E-105\n- S15 | Benzene | E-105 | product\n- S16 | Fuel gas | fuel-gas header | product\n\nHandbook cards (DEFAULT handbook rules: general rules of design in plain words, each named by its card_id; a card is no value of this case):\n{\"card_id\": \"TM-01\", \"unit_kind\": \"any\", \"topic\": \"property_package\", \"text\": \"Expect an activity-coefficient model to treat any pair of components that lacks binary interaction parameters roughly, though not always exactly, as an ideal solution.\", \"quantity\": \"activity_model_pair_without_binary_parameters\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TM-02\", \"unit_kind\": \"any\", \"topic\": \"property_package\", \"text\": \"For a liquid mixture that may be partly immiscible, pick an activity-coefficient model other than the standard form of the Wilson equation, since that form misses any liquid-liquid split.\", \"quantity\": \"wilson_equation_liquid_liquid_split\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TM-03\", \"unit_kind\": \"any\", \"topic\": \"property_package\", \"text\": \"An activity-coefficient model whose binary interaction parameters come from a UNIFAC estimate carries extra uncertainty, so use such estimated parameters only with care.\", \"quantity\": \"binary_parameters_estimated_by_unifac\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TM-04\", \"unit_kind\": \"any\", \"topic\": \"property_package\", \"text\": \"Bear in mind that a process simulator may supply some binary interaction parameters of an activity-coefficient model by estimating them on its own.\", \"quantity\": \"binary_parameters_estimated_by_simulator\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TM-05\", \"unit_kind\": \"any\", \"topic\": \"property_package\", \"text\": \"Select an activity-coefficient model by fitting the measured phase-equilibrium data with several candidate models and keeping whichever correlates them best, as no dependable rule settles the choice beforehand.\", \"quantity\": \"activity_model_choice_by_data_fit\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TM-06\", \"unit_kind\": \"any\", \"topic\": \"property_package\", \"text\": \"Use activity-coefficient parameters fitted to vapor-liquid data for vapor-liquid calculations and those fitted to liquid-liquid data for liquid-liquid ones, since a set fitted to either kind often fails on the other; some simulators keep both sets to choose from.\", \"quantity\": \"binary_parameters_vle_or_lle_fit\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TM-07\", \"unit_kind\": \"any\", \"topic\": \"property_package\", \"text\": \"Treat with caution what an activity-coefficient model built on binary interaction parameters predicts for ternary and larger mixtures, as such predictions are often poor.\", \"quantity\": \"activity_model_multicomponent_prediction\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TM-08\", \"unit_kind\": \"any\", \"topic\": \"property_package\", \"text\": \"Quite different sets of binary interaction parameters can fit the same experimental data about equally well in an activity-coefficient model, because the parameters are strongly intercorrelated and the model is empirical.\", \"quantity\": \"binary_parameters_correlated_fits\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TM-09\", \"unit_kind\": \"any\", \"topic\": \"property_package\", \"text\": \"Keep the Pitzer model for electrolyte activity coefficients out of nonaqueous and mixed-solvent systems and solutions that also hold molecular solutes, and use it only below 6 molal ionic concentration.\", \"quantity\": \"pitzer_model_max_ionic_concentration\", \"unit\": \"molal\", \"low\": null, \"high\": 6.0, \"typical\": null}\n{\"card_id\": \"TM-10\", \"unit_kind\": \"any\", \"topic\": \"property_package\", \"text\": \"The modified Pitzer model for electrolyte activity coefficients copes with molecular solutes but not with nonaqueous or mixed-solvent systems, and only below 6 molal ionic concentration.\", \"quantity\": \"modified_pitzer_model_max_ionic_concentration\", \"unit\": \"molal\", \"low\": null, \"high\": 6.0, \"typical\": null}\n{\"card_id\": \"TM-11\", \"unit_kind\": \"any\", \"topic\": \"property_package\", \"text\": \"Keep the Bromley-Pitzer model for electrolyte activity coefficients out of nonaqueous and mixed-solvent systems and solutions that also hold molecular solutes, and use it only below 6 molal ionic concentration.\", \"quantity\": \"bromley_pitzer_model_max_ionic_concentration\", \"unit\": \"molal\", \"low\": null, \"high\": 6.0, \"typical\": null}\n{\"card_id\": \"TM-12\", \"unit_kind\": \"any\", \"topic\": \"property_package\", \"text\": \"The unsymmetric electrolyte NRTL model copes with mixed solvents and molecular solutes over a wide range of ionic concentration, and with nonaqueous electrolyte systems too, though there it is clumsy to apply and may lose accuracy.\", \"quantity\": \"electrolyte_nrtl_unsymmetric_range_of_use\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TM-13\", \"unit_kind\": \"any\", \"topic\": \"property_package\", \"text\": \"The symmetric electrolyte NRTL model copes with nonaqueous and mixed-solvent electrolyte systems and with molecular solutes, over a wide range of ionic concentration.\", \"quantity\": \"electrolyte_nrtl_symmetric_range_of_use\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TM-14\", \"unit_kind\": \"any\", \"topic\": \"property_package\", \"text\": \"Use the unsymmetric eNRTL-SAC model only below 6 molal ionic concentration; there it copes with mixed solvents and molecular solutes, and with nonaqueous electrolyte systems too, though these make it clumsy to apply and may cost accuracy.\", \"quantity\": \"enrtl_sac_unsymmetric_max_ionic_concentration\", \"unit\": \"molal\", \"low\": null, \"high\": 6.0, \"typical\": null}\n{\"card_id\": \"TM-15\", \"unit_kind\": \"any\", \"topic\": \"property_package\", \"text\": \"The symmetric eNRTL-SAC model copes with nonaqueous and mixed-solvent electrolyte systems and with molecular solutes, below 6 molal ionic concentration.\", \"quantity\": \"enrtl_sac_symmetric_max_ionic_concentration\", \"unit\": \"molal\", \"low\": null, \"high\": 6.0, \"typical\": null}\n{\"card_id\": \"TM-16\", \"unit_kind\": \"any\", \"topic\": \"property_package\", \"text\": \"When the Margules equation supplies activity coefficients in a solid phase, fit its A and B parameters, which change with temperature (often as 1/T) but not with composition or pressure, to solid-liquid equilibrium data taken at several temperatures.\", \"quantity\": \"margules_solid_phase_parameters\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TM-17\", \"unit_kind\": \"any\", \"topic\": \"property_package\", \"text\": \"Where an equation of state needs interaction parameters for gas-phase fugacity coefficients in a solids system, regress them from experimental data for compounds that are solid under ambient conditions, as databanks often lack them; heterogeneous solids of complex structure make this harder.\", \"quantity\": \"eos_interaction_parameters_solid_compounds\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TM-18\", \"unit_kind\": \"any\", \"topic\": \"property_package\", \"text\": \"Since most models of thermodynamic and transport properties for solids are empirical, test the chosen model against published work and against measured data in the region where the plant will run before trusting it for a given system.\", \"quantity\": \"solids_model_applicability_check\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TM-19\", \"unit_kind\": \"any\", \"topic\": \"property_package\", \"text\": \"Parameters found in a databank for a solids model may not be enough, so confirm which further parameters the chosen model needs and whether the stored values must be changed.\", \"quantity\": \"solids_model_databank_parameters\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TM-20\", \"unit_kind\": \"any\", \"topic\": \"property_package\", \"text\": \"Fit the polynomial correlations often used for solids by least squares, an easy step that needs no process simulator because the parameters of such polynomials usually enter linearly.\", \"quantity\": \"solids_polynomial_least_squares_fit\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"PP-19\", \"unit_kind\": \"any\", \"topic\": \"property_package\", \"text\": \"Prefer measured property data to values estimated from correlations in a design, and fall back on correlation estimates for a preliminary design when no measured data are at hand.\", \"quantity\": \"measured_property_data_preference\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TW-91\", \"unit_kind\": \"column\", \"topic\": \"property_package\", \"text\": \"Before distilling a highly nonideal mixture, study its phase equilibrium with special care and, above all, establish whether it can form azeotropes.\", \"quantity\": \"nonideal_mixture_azeotrope_check\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TW-99\", \"unit_kind\": \"column\", \"topic\": \"property_package\", \"text\": \"For chemically similar components whose relative volatility is close to constant, treat the liquid as an ideal solution.\", \"quantity\": \"ideal_liquid_similar_components\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"HX-59\", \"unit_kind\": \"any\", \"topic\": \"general\", \"text\": \"Approach temperatures for heat exchangers come out better from an energy-integration procedure than from rules of thumb.\", \"quantity\": \"approach_temperature_method\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TW-03\", \"unit_kind\": \"column\", \"topic\": \"stage_count\", \"text\": \"A column costs least with about twice its minimum number of theoretical stages.\", \"quantity\": \"optimum_stages_over_minimum_stages\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": 2.0}\n{\"card_id\": \"TW-04\", \"unit_kind\": \"column\", \"topic\": \"stage_count\", \"text\": \"Add 10 percent to the number of trays given by the best available calculation as a safety margin.\", \"quantity\": \"tray_count_safety_margin_fraction\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": 0.1}\n{\"card_id\": \"TW-06\", \"unit_kind\": \"column\", \"topic\": \"stage_count\", \"text\": \"In distillation of light hydrocarbons and of aqueous solutions, trays reach 60 to 90 percent efficiency.\", \"quantity\": \"tray_efficiency_distillation\", \"unit\": \"-\", \"low\": 0.6, \"high\": 0.9, \"typical\": null}\n{\"card_id\": \"TW-13\", \"unit_kind\": \"column\", \"topic\": \"stage_count\", \"text\": \"Use the Fenske-Underwood equation, Nmin = ln{[x/(1 - x)]top / [x/(1 - x)]bottom} / ln(alpha), for the fewest trays that can make the split.\", \"quantity\": \"minimum_trays_fenske_underwood\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TW-28\", \"unit_kind\": \"column\", \"topic\": \"stage_count\", \"text\": \"Trays in gas absorption and in stripping are only 10 to 20 percent efficient.\", \"quantity\": \"tray_efficiency_absorption_stripping\", \"unit\": \"-\", \"low\": 0.1, \"high\": 0.2, \"typical\": null}\n{\"card_id\": \"TW-102\", \"unit_kind\": \"column\", \"topic\": \"stage_count\", \"text\": \"Use the Kremser equation, once for the section above the feed and once for the section below it, for a column's preliminary design when the mixture is ideal, its components alike and their boiling points far apart.\", \"quantity\": \"kremser_by_section_wide_boiling_ideal\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TW-103\", \"unit_kind\": \"column\", \"topic\": \"stage_count\", \"text\": \"For an ideal mixture of similar components with widely spaced boiling points, a McCabe-Thiele diagram built on fictitious molecular weights can serve for the column design.\", \"quantity\": \"mccabe_thiele_fictitious_molecular_weights\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TW-105\", \"unit_kind\": \"column\", \"topic\": \"stage_count\", \"text\": \"For certain nonideal liquid mixtures with widely spaced boiling points, a column's preliminary design can rest on the Kremser equation applied to the rectifying and the stripping section.\", \"quantity\": \"kremser_by_section_wide_boiling_nonideal\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TW-122\", \"unit_kind\": \"column\", \"topic\": \"stage_count\", \"text\": \"Put a column's number of theoretical stages at about 2 times the minimum, or take it from Gilliland's correlation.\", \"quantity\": \"theoretical_stages_over_minimum\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": 2.0}\n{\"card_id\": \"TW-123\", \"unit_kind\": \"column\", \"topic\": \"stage_count\", \"text\": \"To get a column's actual trays from its theoretical stages, take the overall tray efficiency as 50 percent.\", \"quantity\": \"overall_tray_efficiency\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": 0.5}\n{\"card_id\": \"TW-124\", \"unit_kind\": \"column\", \"topic\": \"stage_count\", \"text\": \"For a close-boiling ideal mixture, take a column's overall tray efficiency above the usual first assumption.\", \"quantity\": \"tray_efficiency_higher_close_boiling_ideal\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TW-125\", \"unit_kind\": \"column\", \"topic\": \"stage_count\", \"text\": \"For a mixture whose boiling points differ widely, take a column's overall tray efficiency below the usual first assumption.\", \"quantity\": \"tray_efficiency_lower_wide_boiling\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TW-126\", \"unit_kind\": \"column\", \"topic\": \"stage_count\", \"text\": \"O'Connell's correlation can give a column's overall tray efficiency, though its estimates are of limited reliability.\", \"quantity\": \"tray_efficiency_oconnell\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TW-127\", \"unit_kind\": \"column\", \"topic\": \"stage_count\", \"text\": \"When the relative volatility is nearly constant along a column, enter its average value in O'Connell's tray efficiency correlation.\", \"quantity\": \"oconnell_average_relative_volatility\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TW-128\", \"unit_kind\": \"column\", \"topic\": \"stage_count\", \"text\": \"If a column is designed with the Kremser equation, make separate tray efficiency estimates for its top and bottom sections.\", \"quantity\": \"tray_efficiency_by_section_kremser\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TW-178\", \"unit_kind\": \"column\", \"topic\": \"stage_count\", \"text\": \"For dilute concentrations, base a plate absorber's design on the Kremser equation.\", \"quantity\": \"plate_absorber_kremser_dilute\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TW-184\", \"unit_kind\": \"column\", \"topic\": \"stage_count\", \"text\": \"Estimate a plate absorber's tray efficiency with O'Connell's correlation.\", \"quantity\": \"absorber_tray_efficiency_method\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TW-185\", \"unit_kind\": \"column\", \"topic\": \"stage_count\", \"text\": \"Since the liquid in an absorber does not boil, its trays are less efficient than those of a distillation column.\", \"quantity\": \"absorber_tray_efficiency_relative\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TW-192\", \"unit_kind\": \"column\", \"topic\": \"stage_count\", \"text\": \"In a packed absorber's design, take the number of overall gas-phase transfer units, N_OG, from the Kremser equation.\", \"quantity\": \"packed_absorber_n_og_from_kremser\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TW-121\", \"unit_kind\": \"column\", \"topic\": \"general\", \"text\": \"Plan a distillation column with sieve trays, or with valve trays as the alternative.\", \"quantity\": \"tray_type\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TW-32\", \"unit_kind\": \"column\", \"topic\": \"general\", \"text\": \"On cost, valve trays usually beat sieve trays.\", \"quantity\": \"tray_type_cost\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TW-38\", \"unit_kind\": \"column\", \"topic\": \"general\", \"text\": \"An existing tray column can gain both capacity and separation by having its trays swapped for packing within the same shell.\", \"quantity\": \"tray_to_packing_retrofit\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TW-71\", \"unit_kind\": \"column\", \"topic\": \"structure\", \"text\": \"A sidestream column should always be among the options for a ternary feed whose fraction of the lightest component, of the heaviest component or of each lies below 0.1.\", \"quantity\": \"light_or_heavy_feed_fraction_for_sidestream_column\", \"unit\": \"-\", \"low\": null, \"high\": 0.1, \"typical\": null}\n{\"card_id\": \"TW-75\", \"unit_kind\": \"column\", \"topic\": \"structure\", \"text\": \"When the middle component of a ternary feed separates at least as easily from the heavy component as from the light one, a side draw below the feed is the option to weigh for a sidestream column.\", \"quantity\": \"sidestream_draw_below_feed\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\n{\"card_id\": \"TW-74\", \"unit_kind\": \"column\", \"topic\": \"structure\", \"text\": \"When the middle component of a ternary feed separates less easily from the heavy component than from the light one, a side draw above the feed is the option to weigh for a sidestream column.\", \"quantity\": \"sidestream_draw_above_feed\", \"unit\": \"-\", \"low\": null, \"high\": null, \"typical\": null}\nEnd of the handbook cards.\n\nCycles of the graph (the streams of each, in order), each with the streams that code ranks first as its tear:\n1. V-101 to P-101A/B (V-101 -> P-101A/B), S_TEE_FROM_P-101A/B (P-101A/B -> TEE_FROM_P-101A/B), P-101A/B return to V-101 (TEE_FROM_P-101A/B -> V-101)\n   ranks first: P-101A/B return to V-101\n2. V-101 to P-101A/B (V-101 -> P-101A/B), S_TEE_FROM_P-101A/B (P-101A/B -> TEE_FROM_P-101A/B), S2 (TEE_FROM_P-101A/B -> MIXER_TO_E-101), S_MIXER_TO_E-101 (MIXER_TO_E-101 -> E-101), S4 (E-101 -> H-101), S6 (H-101 -> R-101), S9 (R-101 -> E-102), E-102 to V-102 (E-102 -> V-102), V-102 to V-103 (V-102 -> V-103), S18 (V-103 -> E-103), S10 (E-103 -> T-101), S11 (T-101 -> V-101)\n   ranks first: S11\n3. S_MIXER_TO_E-101 (MIXER_TO_E-101 -> E-101), S4 (E-101 -> H-101), S6 (H-101 -> R-101), S9 (R-101 -> E-102), E-102 to V-102 (E-102 -> V-102), S_TEE_FROM_V-102_OVERHEAD (V-102 -> TEE_FROM_V-102_OVERHEAD), S8 (TEE_FROM_V-102_OVERHEAD -> C-101A/B), S_TEE_FROM_C-101A/B (C-101A/B -> TEE_FROM_C-101A/B), S5 (TEE_FROM_C-101A/B -> MIXER_TO_E-101)\n   ranks first: S_TEE_FROM_C-101A/B, S5\n4. S9 (R-101 -> E-102), E-102 to V-102 (E-102 -> V-102), S_TEE_FROM_V-102_OVERHEAD (V-102 -> TEE_FROM_V-102_OVERHEAD), S8 (TEE_FROM_V-102_OVERHEAD -> C-101A/B), S_TEE_FROM_C-101A/B (C-101A/B -> TEE_FROM_C-101A/B), S7 (TEE_FROM_C-101A/B -> R-101)\n   ranks first: S_TEE_FROM_C-101A/B\n\nThe closed list of substitutions (member: from type -> to types, in order):\n- fired_heater_as_heater: dynamicfiredheaterop -> ['heaterop']\n- conversion_reactor_as_two_beds: conversionreactorop -> ['pfreactorop', 'mixerop', 'pfreactorop']\n- conversion_reactor_as_pfr: conversionreactorop -> ['pfreactorop']\n\nProperty packages: SRK, Peng-Robinson\n\nNumber of stages of a column: from 10 to 100.\nStage rule: no hint is offered; its inputs (the relative volatility of the key components and the light key's fractions in feed, distillate and bottoms) are not known before a solve.\n\nThe user's sheet, with every provenance and book citation removed.\nanswers.json:\n{\n \"format\": \"s2s-answers-1\",\n \"property_package\": \"not given\",\n \"components\": [\n  {\n   \"id\": \"a01\",\n   \"quantity\": \"component_name\",\n   \"location\": {\n    \"kind\": \"case\"\n   },\n   \"value\": \"Hydrogen\",\n   \"unit\": \"\",\n   \"source\": \"answer\",\n   \"source_ref\": \"p14\"\n  },\n  {\n   \"id\": \"a02\",\n   \"quantity\": \"component_name\",\n   \"location\": {\n    \"kind\": \"case\"\n   },\n   \"value\": \"Methane\",\n   \"unit\": \"\",\n   \"source\": \"answer\",\n   \"source_ref\": \"p15\"\n  },\n  {\n   \"id\": \"a03\",\n   \"quantity\": \"component_name\",\n   \"location\": {\n    \"kind\": \"case\"\n   },\n   \"value\": \"Benzene\",\n   \"unit\": \"\",\n   \"source\": \"answer\",\n   \"source_ref\": \"p16\"\n  },\n  {\n   \"id\": \"a04\",\n   \"quantity\": \"component_name\",\n   \"location\": {\n    \"kind\": \"case\"\n   },\n   \"value\": \"Toluene\",\n   \"unit\": \"\",\n   \"source\": \"answer\",\n   \"source_ref\": \"p17\"\n  }\n ],\n \"product\": {\n  \"stream\": \"15\",\n  \"component\": \"Benzene\",\n  \"purity\": {\n   \"id\": \"a05\",\n   \"quantity\": \"purity\",\n   \"location\": {\n    \"kind\": \"stream\",\n    \"label\": \"15\",\n    \"role\": \"product\"\n   },\n   \"value\": 0.996,\n   \"unit\": \"fraction\",\n   \"basis\": \"mole\",\n   \"source\": \"answer\",\n   \"source_ref\": \"p12\"\n  }\n },\n \"values\": [\n  {\n   \"id\": \"a06\",\n   \"quantity\": \"flow\",\n   \"location\": {\n    \"kind\": \"stream\",\n    \"label\": \"1\",\n    \"role\": \"feed\"\n   },\n   \"value\": 108.7,\n   \"unit\": \"kmol/h\",\n   \"source\": \"answer\",\n   \"source_ref\": \"p03\"\n  },\n  {\n   \"id\": \"a07\",\n   \"quantity\": \"composition\",\n   \"location\": {\n    \"kind\": \"stream\",\n    \"label\": \"1\",\n    \"role\": \"feed\"\n   },\n   \"value\": {\n    \"Hydrogen\": 0.0,\n    \"Methane\": 0.0,\n    \"Benzene\": 0.0,\n    \"Toluene\": 1.0\n   },\n   \"unit\": \"fraction\",\n   \"basis\": \"mole\",\n   \"source\": \"answer\",\n   \"source_ref\": \"p05\"\n  },\n  {\n   \"id\": \"a08\",\n   \"quantity\": \"temperature\",\n   \"location\": {\n    \"kind\": \"stream\",\n    \"label\": \"1\",\n    \"role\": \"feed\"\n   },\n   \"value\": 25,\n   \"unit\": \"C\",\n   \"source\": \"answer\",\n   \"source_ref\": \"p01\"\n  },\n  {\n   \"id\": \"a09\",\n   \"quantity\": \"pressure\",\n   \"location\": {\n    \"kind\": \"stream\",\n    \"label\": \"1\",\n    \"role\": \"feed\"\n   },\n   \"value\": 1.9,\n   \"unit\": \"bar\",\n   \"pressure_basis\": \"absolute\",\n   \"source\": \"answer\",\n   \"source_ref\": \"p02\"\n  },\n  {\n   \"id\": \"a10\",\n   \"quantity\": \"flow\",\n   \"location\": {\n    \"kind\": \"stream\",\n    \"label\": \"3\",\n    \"role\": \"feed\"\n   },\n   \"value\": 301.0,\n   \"unit\": \"kmol/h\",\n   \"source\": \"answer\",\n   \"source_ref\": \"p08\"\n  },\n  {\n   \"id\": \"a11\",\n   \"quantity\": \"composition\",\n   \"location\": {\n    \"kind\": \"stream\",\n    \"label\": \"3\",\n    \"role\": \"feed\"\n   },\n   \"value\": {\n    \"Hydrogen\": 0.950166,\n    \"Methane\": 0.049834,\n    \"Benzene\": 0.0,\n    \"Toluene\": 0.0\n   },\n   \"unit\": \"fraction\",\n   \"basis\": \"mole\",\n   \"source\": \"answer\",\n   \"source_ref\": \"p10\"\n  },\n  {\n   \"id\": \"a12\",\n   \"quantity\": \"temperature\",\n   \"location\": {\n    \"kind\": \"stream\",\n    \"label\": \"3\",\n    \"role\": \"feed\"\n   },\n   \"value\": 25,\n   \"unit\": \"C\",\n   \"source\": \"answer\",\n   \"source_ref\": \"p06\"\n  },\n  {\n   \"id\": \"a13\",\n   \"quantity\": \"pressure\",\n   \"location\": {\n    \"kind\": \"stream\",\n    \"label\": \"3\",\n    \"role\": \"feed\"\n   },\n   \"value\": 25.5,\n   \"unit\": \"bar\",\n   \"pressure_basis\": \"absolute\",\n   \"source\": \"answer\",\n   \"source_ref\": \"p07\"\n  }\n ],\n \"columns\": [\n  {\n   \"label\": \"T-101\",\n   \"stages\": \"not given\",\n   \"feed_stage\": \"not given\",\n   \"condenser_type\": \"not given\"\n  }\n ]\n}\nreactions.json:\n{\n \"format\": \"s2s-reactions-1\",\n \"reactions\": [\n  {\n   \"name\": \"hydrodealkylation of toluene\",\n   \"type\": \"kinetic\",\n   \"stoichiometry\": {\n    \"Toluene\": -1,\n    \"Hydrogen\": -1,\n    \"Benzene\": 1,\n    \"Methane\": 1\n   },\n   \"base_component\": \"Toluene\",\n   \"kinetics\": {\n    \"form\": \"-r_tol = k * c_tol * c_hyd^0.5 with k = k0 * exp(-E_over_R / T); -r_tol in kmol/(m3 reactor s), T in K, c_tol and c_hyd the concentrations of toluene and hydrogen\",\n    \"orders\": {\n     \"Toluene\": 1,\n     \"Hydrogen\": 0.5\n    },\n    \"regime\": \"heterogeneous_catalytic\",\n    \"rate_basis\": \"reactor_volume\",\n    \"reactor\": {\n     \"unit_id\": \"R-101\",\n     \"catalyst\": true\n    },\n    \"nominal\": \"k1\",\n    \"parameter_sets\": [\n     {\n      \"id\": \"k1\",\n      \"role\": \"unknown\",\n      \"constants\": {\n       \"k0\": {\n        \"value\": 28330000.0,\n        \"unit\": \"m^1.5/(kmol^0.5 s)\"\n       },\n       \"E_over_R\": {\n        \"value\": 17814,\n        \"unit\": \"K\"\n       }\n      },\n      \"fitted_range\": \"unknown\"\n     }\n    ]\n   }\n  }\n ],\n \"limits\": [\n  {\n   \"id\": \"lim01\",\n   \"quantity\": \"temperature\",\n   \"location\": {\n    \"kind\": \"unit\",\n    \"label\": \"R-101\"\n   },\n   \"bound\": \"max\",\n   \"value\": 655,\n   \"unit\": \"C\"\n  }\n ]\n}\n\nWhat you answer, and only this:\n- package: the name of one package of the list, with a reason.\n- substitutions: one entry for each of these units and for no other: H-101 (dynamicfiredheaterop), R-101 (conversionreactorop). 'cold_shots' lists the ids of a conversion reactor's inlets that are cold shots, and is empty when none is and for every other unit. 'streams' names the feed, cold shot and product stream ids for a member of several objects, and is null for any other member.\n- tears: the streams that together cut every cycle above, each with a reason; each tear must be one of the streams that rank first on one of its cycles.\n- column T-101 (distillation): stages, feed_stage, stages_basis, with a reason.\n- add_species: species to add to the required components, each with a reason; an empty list when none is needed. Required already: Hydrogen, Methane, Benzene, Toluene.",
+        "answer_text": "{\n  \"column\": {\n    \"unit_id\": \"T-101\",\n    \"stages\": 24,\n    \"cards\": [\"TW-13\", \"TW-122\"],\n    \"feed_stage\": 11,\n    \"reason\": \"For a preliminary benzene/toluene split, use the 0.996 benzene product target and assume 0.01 mole fraction benzene in the recycled bottoms and a mean relative volatility of 2.4. TW-13 then gives about 11.6 minimum stages; TW-122 suggests about twice that, rounded to 24. Count the partial condenser and reboiler as stages. Stage 11 from the top is a starting point for a benzene-rich feed; refine it by matching the stage composition to S10 after the recycle converges.\",\n    \"stages_basis\": \"theoretical\"\n  },\n  \"add_species\": [],\n  \"substitutions\": [\n    {\n      \"unit_id\": \"H-101\",\n      \"streams\": null,\n      \"cold_shots\": [],\n      \"to\": [\"heaterop\"],\n      \"reason\": \"Model only the heat added to the process feed between S4 and S6; no combustion calculation is needed.\",\n      \"from\": \"dynamicfiredheaterop\"\n    },\n    {\n      \"unit_id\": \"R-101\",\n      \"streams\": {\n        \"feed\": \"S6\",\n        \"product\": \"S9\",\n        \"cold_shot\": \"S7\"\n      },\n      \"cold_shots\": [\"S7\"],\n      \"to\": [\"pfreactorop\", \"mixerop\", \"pfreactorop\"],\n      \"reason\": \"S6 is the heated top feed. S7 bypasses the heaters and enters at the side, so mix it between two adiabatic kinetic beds as a cold shot to limit the temperature rise. Check both beds against the 655 °C limit.\",\n      \"from\": \"conversionreactorop\"\n    }\n  ],\n  \"tears\": [\n    {\n      \"stream_id\": \"P-101A/B return to V-101\",\n      \"reason\": \"Cut the pump return at the storage drum to open cycle 1 without interrupting forward toluene flow through S2.\"\n    },\n    {\n      \"stream_id\": \"S11\",\n      \"reason\": \"Cut the column-bottoms return where it rejoins fresh toluene in V-101 to open cycle 2.\"\n    },\n    {\n      \"stream_id\": \"S_TEE_FROM_C-101A/B\",\n      \"reason\": \"Cut the compressor discharge before it splits into S5 and S7. This single tear opens both gas-recycle cycles.\"\n    }\n  ],\n  \"package\": {\n    \"cards\": [\"TW-99\"],\n    \"name\": \"Peng-Robinson\",\n    \"reason\": \"A cubic equation of state suits the pressurized hydrogen/methane recycle and the benzene/toluene mixture from the hot reactor through the cooled separators. TW-99 supports treating the similar aromatic keys as nearly ideal in the column; the pressurized gas flashes still call for an equation of state.\"\n  }\n}",
+        "outcome": "accepted",
+        "problems": []
+      }
+    ]
+  },
+  "budget": {
+    "budget_s": 1485.3289496000507,
+    "stopped": false
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "format": "s2s-review-1",
+  "run_id": "20261206T015318Z-08bc5d",
+  "call_id": "20261206T015354Z-c86e60",
+  "source": "llm",
+  "fallback_reason": null,
+  "remarks": [
+    {
+      "about": "M1",
+      "kind": "concern",
+      "text": "M1 passes at a relative error of 3.93e-05, but its component accounting includes a benzene recycle inlet-minus-outlet difference of 4.117 kgmole/h. Check the benzene flow on each side of each tear before using the case to estimate recovery; the converged Recycle states do not explain that difference.",
+      "cards": []
+    },
+    {
+      "about": "reactor_beds.R-101",
+      "kind": "concern",
+      "text": "The final reactor effluent is at 635.88 °C, below the stated 655 °C limit, but that reading is downstream of the cold shot. Check the peak temperature in each bed, especially before the cold shot, before concluding that both beds meet the limit.",
+      "cards": []
+    },
+    {
+      "about": "M6",
+      "kind": "note",
+      "text": "The liquid product purity of 0.9959988 matches the 0.996 target to the reported precision, but purity does not establish benzene recovery. TW-110 flags the partial condenser as a reason to check how much benzene leaves in the reflux-drum overhead gas rather than in the liquid product.",
+      "cards": [
+        "TW-110"
+      ]
+    },
+    {
+      "about": "accepted",
+      "kind": "concern",
+      "text": "Of the final values written, 16 came from DEFAULT, 15 from an agent and 14 from repairs, compared with 18 from the user's sheet. These assumptions and repairs deserve review before the case is used beyond the checked operating point.",
+      "cards": []
+    },
+    {
+      "about": "M2",
+      "kind": "concern",
+      "text": "M2 was not measured because CanModify is not a verified read. The save-and-reopen check confirms that the compared values persisted, not that they can be modified.",
+      "cards": []
+    },
+    {
+      "about": "column.T-101.stages",
+      "kind": "note",
+      "text": "The 24 theoretical stages are a preliminary estimate: TW-13 gives about 11.6 minimum stages using the assumed bottoms benzene fraction of 0.01 and relative volatility of 2.4, and TW-122 suggests about 2 times that minimum. Check those assumptions against the solved column and compare the feed composition with the profile around stage 11.",
+      "cards": [
+        "TW-13",
+        "TW-122"
+      ]
+    }
+  ],
+  "counts": {
+    "notes": 2,
+    "concerns": 4
+  },
+  "inputs": {
+    "accept_run_id": "20261206T015318Z-08bc5d",
+    "acceptance_sha256": "1320330e40059815605606e52f8f816711b4d866ae9994b333952581f1ae46ed",
+    "build_run_id": "20261206T014913Z-ac7915",
+    "write_log_sha256": "fc439c05f50072e8eef88f28d4e7089facaa81561a55982d5a9ec21378246ee2",
+    "rounds_sha256": "5533b500a4465575ee843ebcff3719f1c4f804454319b50664fd318db72bd9c7",
+    "basis_run_id": "20261206T014737Z-9bb1bf",
+    "basis_block_sha256": "3b7606ce0ad97773ee3fe6a0bf35f0840d8237a14815879645a5b30db78d5c0d",
+    "d0_run_id": "20261206T014819Z-f50791",
+    "d0_record_sha256": "663aec9ac7b62f38d9287fd35d3a61b7f8c6d8802158a8569d98c286c8b4f6ff",
+    "handbook_cards_sha256": "8bed63c7bde3c8759e410ece9cd7e808dbfb1ad46896ff312076ece939aea507",
+    "handbook_embedding_model": "text-embedding-3-small"
+  }
+}

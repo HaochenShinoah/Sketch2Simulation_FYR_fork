@@ -1,0 +1,22 @@
+{"utc": "2026-12-06T01:47:31.335497Z", "event": "start", "pid": 29096, "kind": "development", "case": "cs4", "search_only": false}
+{"utc": "2026-12-06T01:47:31.985214Z", "event": "stage_deadline", "stage": "checks", "deadline_s": 300.0, "rule": "the stage's own deadline (5 min)"}
+{"utc": "2026-12-06T01:47:36.341671Z", "event": "stage_deadline", "stage": "loader", "deadline_s": 295.64458359999117, "rule": "what is left of the deadline of checks (amendment 26, 26.8)"}
+{"utc": "2026-12-06T01:47:36.529386Z", "event": "loader_ask", "exit_code": 0, "timed_out": false, "command_shown": true}
+{"utc": "2026-12-06T01:47:36.770699Z", "event": "fork_copied", "source": "C:\\work\\s2s_run_cs4\\runs\\new_cs4_try_f62_20261203T2159Z\\fork", "fork_input_sha256": "61e77e995f8048b16c4deb5f139222ab89676285da4722bcdc996891b6a29517", "copy_equal": true}
+{"utc": "2026-12-06T01:47:36.771845Z", "event": "stage_deadline", "stage": "basis", "deadline_s": 1800.0, "rule": "the stage's own deadline (30 min)"}
+{"utc": "2026-12-06T01:47:36.974551Z", "event": "client_timeout", "child": "basis", "agent": "basis", "env": "S2S_LLM_TIMEOUT", "value_s": 600.0, "source": "pin_entry_for(agent).deadline_s"}
+{"utc": "2026-12-06T01:48:18.867687Z", "event": "stage_deadline", "stage": "d0", "deadline_s": 3000.0, "rule": "the stage's own deadline (50 min)"}
+{"utc": "2026-12-06T01:48:19.001777Z", "event": "census", "when": "before", "stage": "d0", "listed": [], "running": [], "ended": [], "unreadable": [], "started": {}, "error": null, "may_start": true}
+{"utc": "2026-12-06T01:49:13.130749Z", "event": "census", "when": "after", "stage": "d0", "listed": [], "running": [], "ended": [], "unreadable": [], "started": {}, "error": null, "may_start": true}
+{"utc": "2026-12-06T01:49:13.133124Z", "event": "stage_deadline", "stage": "loop", "deadline_s": 5400.0, "rule": "the stage's own deadline (90 min)"}
+{"utc": "2026-12-06T01:49:13.247960Z", "event": "census", "when": "before", "stage": "loop", "listed": [], "running": [], "ended": [], "unreadable": [], "started": {}, "error": null, "may_start": true}
+{"utc": "2026-12-06T01:53:18.227045Z", "event": "census", "when": "after", "stage": "loop", "listed": [], "running": [], "ended": [], "unreadable": [], "started": {}, "error": null, "may_start": true}
+{"utc": "2026-12-06T01:53:18.228441Z", "event": "stage_deadline", "stage": "accept", "deadline_s": 1800.0, "rule": "the stage's own deadline (30 min)"}
+{"utc": "2026-12-06T01:53:18.337574Z", "event": "census", "when": "before", "stage": "accept", "listed": [], "running": [], "ended": [], "unreadable": [], "started": {}, "error": null, "may_start": true}
+{"utc": "2026-12-06T01:53:50.136073Z", "event": "census", "when": "after", "stage": "accept", "listed": [], "running": [], "ended": [], "unreadable": [], "started": {}, "error": null, "may_start": true}
+{"utc": "2026-12-06T01:53:50.136765Z", "event": "stage_deadline", "stage": "reviewer", "deadline_s": 900.0, "rule": "the stage's own deadline (15 min)"}
+{"utc": "2026-12-06T01:53:50.302376Z", "event": "client_timeout", "child": "reviewer", "agent": "reviewer", "env": "S2S_LLM_TIMEOUT", "value_s": 300.0, "source": "pin_entry_for(agent).deadline_s"}
+{"utc": "2026-12-06T01:54:13.093291Z", "event": "stage_deadline", "stage": "export", "deadline_s": 600.0, "rule": "the stage's own deadline (10 min)"}
+{"utc": "2026-12-06T01:54:14.476560Z", "event": "stage_deadline", "stage": "dry_run", "deadline_s": 600.0, "rule": "the stage's own deadline (10 min)"}
+{"utc": "2026-12-06T01:54:15.281065Z", "event": "stage_deadline", "stage": "audit", "deadline_s": 900.0, "rule": "the audit's own deadline (15 min), always"}
+{"utc": "2026-12-06T01:54:34.211774Z", "event": "end", "exit": 0, "attempt": {"counts": true, "why": "exit 0: the run ended", "exit": 0, "interrupted": null, "hysys_stages": ["d0", "loop", "accept"]}}

@@ -1,0 +1,68 @@
+{
+ "run_folder": "runs\\new_whole_search_rec2_20261206T1456Z_logs",
+ "machine": "B",
+ "listed_utc": "2026-12-06T23:35Z",
+ "names": "every token of the audit's list in a name is written <token N>, as the audit prints it (its token list's SHA-256 5cb0f1b2964a852f6750af763a8ba235c6c7e1251e6ad70bc9072ef389ae3622); 0 names so written",
+ "files": {
+  "beds.err.txt": {
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "beds.out.txt": {
+   "bytes": 614,
+   "sha256": "5cba4b1ceb6369bbaa54912679169f1e3fc31cdef87590c6559f81427afc910b"
+  },
+  "checks.txt": {
+   "bytes": 9584,
+   "sha256": "007a55c1ef0d1ba928c39efc78cffb94a55441f756d5c9684a8999ebd8ad92d0"
+  },
+  "dryrun.err.txt": {
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "dryrun.txt": {
+   "bytes": 3156,
+   "sha256": "d4772c3d62df0a0612d67e69fc1476102110b3eb2e257734cd60e52f9ed527da"
+  },
+  "help.err.txt": {
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "help.out.txt": {
+   "bytes": 5155,
+   "sha256": "46f476b576f95393ebebf6999cd0316551dbfafeab00a3262149a68b2ca2cc11"
+  },
+  "line.json": {
+   "bytes": 2436,
+   "sha256": "2f5baeaeabae68628a34f6340bd1b23a7aa297048b4d789a95a68b4ac6210aa8"
+  },
+  "plain_base.err.txt": {
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "plain_base.out.txt": {
+   "bytes": 379,
+   "sha256": "11e5548e3973d7cd9f34af33f6148c858e68b7855eda8b0d93345a6334f01fb4"
+  },
+  "record_check.err.txt": {
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "record_check.out.txt": {
+   "bytes": 5461,
+   "sha256": "4642ee0a41ff66b72a72653ee01307b7350ac48e206c8f3b9bd75337797a04ae"
+  },
+  "search.err.txt": {
+   "bytes": 25515,
+   "sha256": "02aab4596bd89ed8b216127d52964cda926a31f1c39bc7bea3c22260ac4d7c73"
+  },
+  "search.out.txt": {
+   "bytes": 3576,
+   "sha256": "89056405af0ca21f1768c98acff013589427fbcc128974d8afff8a8feddceaad"
+  },
+  "start.txt": {
+   "bytes": 2857,
+   "sha256": "965b26215624ecab6b255e9e4dba99a0daf09961bd76b3c200d1573b1eefddbf"
+  }
+ }
+}

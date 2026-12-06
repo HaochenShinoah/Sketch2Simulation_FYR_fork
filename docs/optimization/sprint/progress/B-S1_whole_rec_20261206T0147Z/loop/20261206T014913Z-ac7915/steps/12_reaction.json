@@ -1,0 +1,889 @@
+{
+  "step": "reaction",
+  "n": 12,
+  "round": 0,
+  "params": {},
+  "by": "rule",
+  "call_id": null,
+  "write_seq": [
+    537,
+    643
+  ],
+  "result": {
+    "step": "reaction",
+    "params": {
+      "loop_guard": true,
+      "volume_reference_m3": {
+        "R-101 bed 1": 2.1639188627441297,
+        "R-101 bed 2": 0.10015552630434772
+      }
+    },
+    "result": {
+      "mode": "closed_loop",
+      "set_name": "R-101 kinetic set",
+      "target": {
+        "id": "lim01",
+        "quantity": "temperature",
+        "unit_label": "R-101",
+        "bound": "max",
+        "value": 655.0,
+        "unit": "C"
+      },
+      "limits_not_applied": [],
+      "band_K": 2.0,
+      "max_passes": 12,
+      "passes": [
+        {
+          "pass": 1,
+          "beds": [
+            {
+              "name": "R-101 bed 1",
+              "inlet": "Hot feed to the reactor top",
+              "outlet": "R-101 bed 1 Outlet",
+              "solved": true,
+              "met": false,
+              "volume_m3": 142.08487807332017,
+              "diameter_m": 1.0,
+              "tubes": 1.0,
+              "void_fraction": 1.0,
+              "outlet_temperature_C": 648.1212307488679,
+              "conversion": 0.952759403306404,
+              "first_volume_m3": 130.29240767147732,
+              "volume_cap_m3": 283629.17317759857,
+              "hysys_read_at_start": {
+                "tubes": 1.0,
+                "diameter_m": 1.0,
+                "length_m": 165.89344582608,
+                "void_fraction": 1.0
+              },
+              "search_end": "loop_bound",
+              "short_of_band": null,
+              "trial_budget": 45,
+              "bound_lapsed": null,
+              "bound_gap_doublings": null,
+              "fell_at": {
+                "pass": 1,
+                "trial": 2,
+                "length_m": 215.137182404615,
+                "move_doublings": 0.24999999999999994,
+                "search_end": null
+              },
+              "restored": true,
+              "last_whole_length_m": 180.90808547182527,
+              "move_ceiling_doublings": 0.12499999999999997,
+              "loop_reads": {
+                "fell": {
+                  "label": "reaction",
+                  "hold": 83,
+                  "column": {
+                    "converged": false,
+                    "degrees_of_freedom": 0,
+                    "active": [
+                      "Distillate Rate",
+                      "Benzene Purity",
+                      "Condenser Temperature"
+                    ],
+                    "errors": {
+                      "Distillate Rate": -0.05526521821258746,
+                      "Benzene Purity": 0.15996668922506355,
+                      "Condenser Temperature": -0.0008351640967837284
+                    },
+                    "products_known": {
+                      "Net column bottoms returned to toluene storage": false,
+                      "Reflux-drum overhead gas": false,
+                      "Pumped reflux-drum liquid, product branch after reflux takeoff": false
+                    },
+                    "active_pair": [
+                      "purity",
+                      "distillate_rate"
+                    ],
+                    "final_pair_active": true
+                  },
+                  "recycles": [
+                    {
+                      "recycle": "RCY-1",
+                      "name": "RCY-1",
+                      "state": "converged",
+                      "ignored": false,
+                      "iterations": 1
+                    },
+                    {
+                      "recycle": "RCY-2",
+                      "name": "RCY-2",
+                      "state": "unconverged",
+                      "ignored": false,
+                      "iterations": 0
+                    },
+                    {
+                      "recycle": "RCY-3",
+                      "name": "RCY-3",
+                      "state": "converged",
+                      "ignored": false,
+                      "iterations": 3
+                    }
+                  ],
+                  "members": {
+                    "Benzene column": false,
+                    "RCY-1": true,
+                    "RCY-2": false,
+                    "RCY-3": true
+                  },
+                  "seconds": 0.089
+                },
+                "after_write_back": {
+                  "label": "reaction",
+                  "hold": 84,
+                  "column": {
+                    "converged": true,
+                    "degrees_of_freedom": 0,
+                    "active": [
+                      "Distillate Rate",
+                      "Benzene Purity",
+                      "Condenser Temperature"
+                    ],
+                    "errors": {
+                      "Distillate Rate": 1.2723368153191441e-06,
+                      "Benzene Purity": 9.783732467295273e-05,
+                      "Condenser Temperature": 5.337611390814345e-07
+                    },
+                    "products_known": {
+                      "Net column bottoms returned to toluene storage": true,
+                      "Reflux-drum overhead gas": true,
+                      "Pumped reflux-drum liquid, product branch after reflux takeoff": true
+                    },
+                    "active_pair": [
+                      "purity",
+                      "distillate_rate"
+                    ],
+                    "final_pair_active": true
+                  },
+                  "recycles": [
+                    {
+                      "recycle": "RCY-1",
+                      "name": "RCY-1",
+                      "state": "converged",
+                      "ignored": false,
+                      "iterations": 1
+                    },
+                    {
+                      "recycle": "RCY-2",
+                      "name": "RCY-2",
+                      "state": "converged",
+                      "ignored": false,
+                      "iterations": 0
+                    },
+                    {
+                      "recycle": "RCY-3",
+                      "name": "RCY-3",
+                      "state": "converged",
+                      "ignored": false,
+                      "iterations": 3
+                    }
+                  ],
+                  "members": {
+                    "Benzene column": true,
+                    "RCY-1": true,
+                    "RCY-2": true,
+                    "RCY-3": true
+                  },
+                  "seconds": 0.118
+                }
+              },
+              "trial_count": 4
+            },
+            {
+              "name": "R-101 bed 2",
+              "inlet": "R-101 bed 2 Inlet",
+              "outlet": "Reactor effluent",
+              "solved": true,
+              "met": true,
+              "volume_m3": 0.18368604514075731,
+              "diameter_m": 1.0,
+              "tubes": 1.0,
+              "void_fraction": 1.0,
+              "outlet_temperature_C": 635.88362774249,
+              "conversion": 0.0036550911077684045,
+              "first_volume_m3": 0.18368604514075731,
+              "volume_cap_m3": 13127.585143763465,
+              "hysys_read_at_start": {
+                "tubes": 1.0,
+                "diameter_m": 1.0,
+                "length_m": 0.2338763364892204,
+                "void_fraction": 1.0
+              },
+              "search_end": "two_steps_no_closer",
+              "short_of_band": "short_at_full_conversion",
+              "trial_budget": 45,
+              "bound_lapsed": null,
+              "bound_gap_doublings": null,
+              "fell_at": null,
+              "restored": null,
+              "last_whole_length_m": null,
+              "move_ceiling_doublings": null,
+              "loop_reads": null,
+              "trial_count": 7
+            }
+          ],
+          "trials": 11,
+          "releases": 9,
+          "off": [
+            "R-101 bed 1"
+          ],
+          "after": [
+            {
+              "name": "R-101 bed 1",
+              "volume_m3": 142.08487807332017,
+              "outlet_temperature_C": 648.1212307488679,
+              "solved": true,
+              "met": false
+            },
+            {
+              "name": "R-101 bed 2",
+              "volume_m3": 0.18368604514075731,
+              "outlet_temperature_C": 635.88362774249,
+              "solved": true,
+              "met": true
+            }
+          ]
+        },
+        {
+          "pass": 2,
+          "beds": [
+            {
+              "name": "R-101 bed 1",
+              "inlet": "Hot feed to the reactor top",
+              "outlet": "R-101 bed 1 Outlet",
+              "solved": true,
+              "met": false,
+              "volume_m3": 142.08487807332017,
+              "diameter_m": 1.0,
+              "tubes": 1.0,
+              "void_fraction": 1.0,
+              "outlet_temperature_C": 648.1212307488679,
+              "conversion": 0.952759403306404,
+              "first_volume_m3": 142.08487807332017,
+              "volume_cap_m3": 283629.17317759857,
+              "hysys_read_at_start": {
+                "tubes": 1.0,
+                "diameter_m": 1.0,
+                "length_m": 180.90808547182527,
+                "void_fraction": 1.0
+              },
+              "search_end": "loop_bound",
+              "short_of_band": null,
+              "trial_budget": 45,
+              "bound_lapsed": null,
+              "bound_gap_doublings": null,
+              "fell_at": {
+                "pass": 1,
+                "trial": 2,
+                "length_m": 215.137182404615,
+                "move_doublings": 0.24999999999999994,
+                "search_end": null
+              },
+              "restored": true,
+              "last_whole_length_m": 180.90808547182527,
+              "move_ceiling_doublings": 0.12499999999999997,
+              "loop_reads": {
+                "fell": {
+                  "label": "reaction",
+                  "hold": 83,
+                  "column": {
+                    "converged": false,
+                    "degrees_of_freedom": 0,
+                    "active": [
+                      "Distillate Rate",
+                      "Benzene Purity",
+                      "Condenser Temperature"
+                    ],
+                    "errors": {
+                      "Distillate Rate": -0.05526521821258746,
+                      "Benzene Purity": 0.15996668922506355,
+                      "Condenser Temperature": -0.0008351640967837284
+                    },
+                    "products_known": {
+                      "Net column bottoms returned to toluene storage": false,
+                      "Reflux-drum overhead gas": false,
+                      "Pumped reflux-drum liquid, product branch after reflux takeoff": false
+                    },
+                    "active_pair": [
+                      "purity",
+                      "distillate_rate"
+                    ],
+                    "final_pair_active": true
+                  },
+                  "recycles": [
+                    {
+                      "recycle": "RCY-1",
+                      "name": "RCY-1",
+                      "state": "converged",
+                      "ignored": false,
+                      "iterations": 1
+                    },
+                    {
+                      "recycle": "RCY-2",
+                      "name": "RCY-2",
+                      "state": "unconverged",
+                      "ignored": false,
+                      "iterations": 0
+                    },
+                    {
+                      "recycle": "RCY-3",
+                      "name": "RCY-3",
+                      "state": "converged",
+                      "ignored": false,
+                      "iterations": 3
+                    }
+                  ],
+                  "members": {
+                    "Benzene column": false,
+                    "RCY-1": true,
+                    "RCY-2": false,
+                    "RCY-3": true
+                  },
+                  "seconds": 0.089
+                },
+                "after_write_back": {
+                  "label": "reaction",
+                  "hold": 84,
+                  "column": {
+                    "converged": true,
+                    "degrees_of_freedom": 0,
+                    "active": [
+                      "Distillate Rate",
+                      "Benzene Purity",
+                      "Condenser Temperature"
+                    ],
+                    "errors": {
+                      "Distillate Rate": 1.2723368153191441e-06,
+                      "Benzene Purity": 9.783732467295273e-05,
+                      "Condenser Temperature": 5.337611390814345e-07
+                    },
+                    "products_known": {
+                      "Net column bottoms returned to toluene storage": true,
+                      "Reflux-drum overhead gas": true,
+                      "Pumped reflux-drum liquid, product branch after reflux takeoff": true
+                    },
+                    "active_pair": [
+                      "purity",
+                      "distillate_rate"
+                    ],
+                    "final_pair_active": true
+                  },
+                  "recycles": [
+                    {
+                      "recycle": "RCY-1",
+                      "name": "RCY-1",
+                      "state": "converged",
+                      "ignored": false,
+                      "iterations": 1
+                    },
+                    {
+                      "recycle": "RCY-2",
+                      "name": "RCY-2",
+                      "state": "converged",
+                      "ignored": false,
+                      "iterations": 0
+                    },
+                    {
+                      "recycle": "RCY-3",
+                      "name": "RCY-3",
+                      "state": "converged",
+                      "ignored": false,
+                      "iterations": 3
+                    }
+                  ],
+                  "members": {
+                    "Benzene column": true,
+                    "RCY-1": true,
+                    "RCY-2": true,
+                    "RCY-3": true
+                  },
+                  "seconds": 0.118
+                }
+              },
+              "trial_count": 1
+            },
+            {
+              "name": "R-101 bed 2",
+              "inlet": "R-101 bed 2 Inlet",
+              "outlet": "Reactor effluent",
+              "solved": true,
+              "met": true,
+              "volume_m3": 0.18368604514075731,
+              "diameter_m": 1.0,
+              "tubes": 1.0,
+              "void_fraction": 1.0,
+              "outlet_temperature_C": 635.88362774249,
+              "conversion": 0.0036550911077684045,
+              "first_volume_m3": 0.18368604514075731,
+              "volume_cap_m3": 13127.585143763465,
+              "hysys_read_at_start": {
+                "tubes": 1.0,
+                "diameter_m": 1.0,
+                "length_m": 0.2338763364892204,
+                "void_fraction": 1.0
+              },
+              "search_end": "two_steps_no_closer",
+              "short_of_band": "short_at_full_conversion",
+              "trial_budget": 45,
+              "bound_lapsed": null,
+              "bound_gap_doublings": null,
+              "fell_at": null,
+              "restored": null,
+              "last_whole_length_m": null,
+              "move_ceiling_doublings": null,
+              "loop_reads": null,
+              "trial_count": 7
+            }
+          ],
+          "trials": 8,
+          "releases": 6,
+          "off": [
+            "R-101 bed 1"
+          ],
+          "after": [
+            {
+              "name": "R-101 bed 1",
+              "volume_m3": 142.08487807332017,
+              "outlet_temperature_C": 648.1212307488679,
+              "solved": true,
+              "met": false
+            },
+            {
+              "name": "R-101 bed 2",
+              "volume_m3": 0.18368604514075731,
+              "outlet_temperature_C": 635.88362774249,
+              "solved": true,
+              "met": true
+            }
+          ]
+        }
+      ],
+      "passes_end": "no_bed_moved",
+      "time_stop": null,
+      "settled": false,
+      "beds": [
+        {
+          "name": "R-101 bed 1",
+          "inlet": "Hot feed to the reactor top",
+          "outlet": "R-101 bed 1 Outlet",
+          "solved": true,
+          "met": false,
+          "volume_m3": 142.08487807332017,
+          "diameter_m": 1.0,
+          "tubes": 1.0,
+          "void_fraction": 1.0,
+          "outlet_temperature_C": 648.1212307488679,
+          "conversion": 0.952759403306404,
+          "sizing_met": false,
+          "start_volume_m3": 130.29240767147732,
+          "trials": [
+            {
+              "length_m": 165.89344582608,
+              "volume_m3": 130.29240767147732,
+              "outlet_temperature_C": 648.2630138160662,
+              "known": true,
+              "conversion": 0.9402799051126083,
+              "pass": 1
+            },
+            {
+              "length_m": 180.90808547182527,
+              "volume_m3": 142.08487807332017,
+              "outlet_temperature_C": 648.1195012555156,
+              "known": true,
+              "conversion": 0.9527268916108113,
+              "loop_whole": true,
+              "pass": 1
+            },
+            {
+              "length_m": 215.137182404615,
+              "volume_m3": 168.96834793908644,
+              "outlet_temperature_C": 648.7308361737752,
+              "known": true,
+              "conversion": 0.9737680771831028,
+              "loop_whole": false,
+              "pass": 1
+            },
+            {
+              "length_m": 180.90808547182527,
+              "volume_m3": 142.08487807332017,
+              "outlet_temperature_C": 648.1212307488679,
+              "known": true,
+              "conversion": 0.952759403306404,
+              "loop_whole": true,
+              "pass": 1
+            },
+            {
+              "length_m": 180.90808547182527,
+              "volume_m3": 142.08487807332017,
+              "outlet_temperature_C": 648.1212307488679,
+              "known": true,
+              "conversion": 0.952759403306404,
+              "pass": 2
+            }
+          ],
+          "search_end": "loop_bound",
+          "trial_budget": 45,
+          "short_of_band": null,
+          "volume_cap_m3": 283629.17317759857,
+          "bound_gap_doublings": null,
+          "fell_at": {
+            "pass": 1,
+            "trial": 2,
+            "length_m": 215.137182404615,
+            "move_doublings": 0.24999999999999994,
+            "search_end": null
+          },
+          "restored": true,
+          "last_whole_length_m": 180.90808547182527,
+          "move_ceiling_doublings": 0.12499999999999997,
+          "loop_reads": {
+            "fell": {
+              "label": "reaction",
+              "hold": 83,
+              "column": {
+                "converged": false,
+                "degrees_of_freedom": 0,
+                "active": [
+                  "Distillate Rate",
+                  "Benzene Purity",
+                  "Condenser Temperature"
+                ],
+                "errors": {
+                  "Distillate Rate": -0.05526521821258746,
+                  "Benzene Purity": 0.15996668922506355,
+                  "Condenser Temperature": -0.0008351640967837284
+                },
+                "products_known": {
+                  "Net column bottoms returned to toluene storage": false,
+                  "Reflux-drum overhead gas": false,
+                  "Pumped reflux-drum liquid, product branch after reflux takeoff": false
+                },
+                "active_pair": [
+                  "purity",
+                  "distillate_rate"
+                ],
+                "final_pair_active": true
+              },
+              "recycles": [
+                {
+                  "recycle": "RCY-1",
+                  "name": "RCY-1",
+                  "state": "converged",
+                  "ignored": false,
+                  "iterations": 1
+                },
+                {
+                  "recycle": "RCY-2",
+                  "name": "RCY-2",
+                  "state": "unconverged",
+                  "ignored": false,
+                  "iterations": 0
+                },
+                {
+                  "recycle": "RCY-3",
+                  "name": "RCY-3",
+                  "state": "converged",
+                  "ignored": false,
+                  "iterations": 3
+                }
+              ],
+              "members": {
+                "Benzene column": false,
+                "RCY-1": true,
+                "RCY-2": false,
+                "RCY-3": true
+              },
+              "seconds": 0.089
+            },
+            "after_write_back": {
+              "label": "reaction",
+              "hold": 84,
+              "column": {
+                "converged": true,
+                "degrees_of_freedom": 0,
+                "active": [
+                  "Distillate Rate",
+                  "Benzene Purity",
+                  "Condenser Temperature"
+                ],
+                "errors": {
+                  "Distillate Rate": 1.2723368153191441e-06,
+                  "Benzene Purity": 9.783732467295273e-05,
+                  "Condenser Temperature": 5.337611390814345e-07
+                },
+                "products_known": {
+                  "Net column bottoms returned to toluene storage": true,
+                  "Reflux-drum overhead gas": true,
+                  "Pumped reflux-drum liquid, product branch after reflux takeoff": true
+                },
+                "active_pair": [
+                  "purity",
+                  "distillate_rate"
+                ],
+                "final_pair_active": true
+              },
+              "recycles": [
+                {
+                  "recycle": "RCY-1",
+                  "name": "RCY-1",
+                  "state": "converged",
+                  "ignored": false,
+                  "iterations": 1
+                },
+                {
+                  "recycle": "RCY-2",
+                  "name": "RCY-2",
+                  "state": "converged",
+                  "ignored": false,
+                  "iterations": 0
+                },
+                {
+                  "recycle": "RCY-3",
+                  "name": "RCY-3",
+                  "state": "converged",
+                  "ignored": false,
+                  "iterations": 3
+                }
+              ],
+              "members": {
+                "Benzene column": true,
+                "RCY-1": true,
+                "RCY-2": true,
+                "RCY-3": true
+              },
+              "seconds": 0.118
+            }
+          }
+        },
+        {
+          "name": "R-101 bed 2",
+          "inlet": "R-101 bed 2 Inlet",
+          "outlet": "Reactor effluent",
+          "solved": true,
+          "met": true,
+          "volume_m3": 0.18368604514075731,
+          "diameter_m": 1.0,
+          "tubes": 1.0,
+          "void_fraction": 1.0,
+          "outlet_temperature_C": 635.88362774249,
+          "conversion": 0.0036550911077684045,
+          "sizing_met": true,
+          "start_volume_m3": 0.18368604514075731,
+          "trials": [
+            {
+              "length_m": 0.2338763364892204,
+              "volume_m3": 0.18368604514075731,
+              "outlet_temperature_C": 635.88362774249,
+              "known": true,
+              "conversion": 0.003655122171174474,
+              "pass": 1
+            },
+            {
+              "length_m": 0.2550439534289166,
+              "volume_m3": 0.20031105260869544,
+              "outlet_temperature_C": 635.88362774249,
+              "known": true,
+              "conversion": 0.0039852375026943054,
+              "loop_whole": true,
+              "pass": 1
+            },
+            {
+              "length_m": 0.30330008405609027,
+              "volume_m3": 0.238211328975945,
+              "outlet_temperature_C": 635.88362774249,
+              "known": true,
+              "conversion": 0.004737386854641867,
+              "loop_whole": true,
+              "pass": 1
+            },
+            {
+              "length_m": 0.4289310923410226,
+              "volume_m3": 0.33688169214870045,
+              "outlet_temperature_C": 635.88362774249,
+              "known": true,
+              "conversion": 0.0066927403384596795,
+              "loop_whole": true,
+              "pass": 1
+            },
+            {
+              "length_m": 0.8578621846820452,
+              "volume_m3": 0.6737633842974009,
+              "outlet_temperature_C": 635.88362774249,
+              "known": true,
+              "conversion": 0.013338270745200442,
+              "loop_whole": true,
+              "pass": 1
+            },
+            {
+              "length_m": 1.7157243693640905,
+              "volume_m3": 1.3475267685948018,
+              "outlet_temperature_C": 635.88362774249,
+              "known": true,
+              "conversion": 0.026489082831214206,
+              "loop_whole": true,
+              "pass": 1
+            },
+            {
+              "length_m": 0.2338763364892204,
+              "volume_m3": 0.18368604514075731,
+              "outlet_temperature_C": 635.88362774249,
+              "known": true,
+              "conversion": 0.0036550911077684045,
+              "loop_whole": true,
+              "pass": 1
+            },
+            {
+              "length_m": 0.2338763364892204,
+              "volume_m3": 0.18368604514075731,
+              "outlet_temperature_C": 635.88362774249,
+              "known": true,
+              "conversion": 0.0036550911077684045,
+              "pass": 2
+            },
+            {
+              "length_m": 0.2550439534289166,
+              "volume_m3": 0.20031105260869544,
+              "outlet_temperature_C": 635.88362774249,
+              "known": true,
+              "conversion": 0.003985237502722949,
+              "loop_whole": true,
+              "pass": 2
+            },
+            {
+              "length_m": 0.30330008405609027,
+              "volume_m3": 0.238211328975945,
+              "outlet_temperature_C": 635.88362774249,
+              "known": true,
+              "conversion": 0.004737386854641867,
+              "loop_whole": true,
+              "pass": 2
+            },
+            {
+              "length_m": 0.4289310923410226,
+              "volume_m3": 0.33688169214870045,
+              "outlet_temperature_C": 635.88362774249,
+              "known": true,
+              "conversion": 0.0066927403384596795,
+              "loop_whole": true,
+              "pass": 2
+            },
+            {
+              "length_m": 0.8578621846820452,
+              "volume_m3": 0.6737633842974009,
+              "outlet_temperature_C": 635.88362774249,
+              "known": true,
+              "conversion": 0.013338270745200442,
+              "loop_whole": true,
+              "pass": 2
+            },
+            {
+              "length_m": 1.7157243693640905,
+              "volume_m3": 1.3475267685948018,
+              "outlet_temperature_C": 635.88362774249,
+              "known": true,
+              "conversion": 0.026489082831214206,
+              "loop_whole": true,
+              "pass": 2
+            },
+            {
+              "length_m": 0.2338763364892204,
+              "volume_m3": 0.18368604514075731,
+              "outlet_temperature_C": 635.88362774249,
+              "known": true,
+              "conversion": 0.0036550911077684045,
+              "loop_whole": true,
+              "pass": 2
+            }
+          ],
+          "search_end": "two_steps_no_closer",
+          "trial_budget": 45,
+          "short_of_band": "short_at_full_conversion",
+          "volume_cap_m3": 13127.585143763465,
+          "bound_gap_doublings": null,
+          "fell_at": null,
+          "restored": null,
+          "last_whole_length_m": null,
+          "move_ceiling_doublings": null,
+          "loop_reads": null
+        }
+      ],
+      "sizings_met": false,
+      "met": false,
+      "loop": {
+        "guard": true,
+        "end": "whole",
+        "falls": 1,
+        "falls_max": 2,
+        "write_backs": 1,
+        "halvings_max": 6,
+        "ceiling_floor_doublings": 0.015625,
+        "at_end": {
+          "label": "reaction",
+          "hold": 96,
+          "column": {
+            "converged": true,
+            "degrees_of_freedom": 0,
+            "active": [
+              "Distillate Rate",
+              "Benzene Purity",
+              "Condenser Temperature"
+            ],
+            "errors": {
+              "Distillate Rate": 1.1843890206170363e-05,
+              "Benzene Purity": -0.0005985572876412739,
+              "Condenser Temperature": 2.2774655440116476e-07
+            },
+            "products_known": {
+              "Net column bottoms returned to toluene storage": true,
+              "Reflux-drum overhead gas": true,
+              "Pumped reflux-drum liquid, product branch after reflux takeoff": true
+            },
+            "active_pair": [
+              "purity",
+              "distillate_rate"
+            ],
+            "final_pair_active": true
+          },
+          "recycles": [
+            {
+              "recycle": "RCY-1",
+              "name": "RCY-1",
+              "state": "converged",
+              "ignored": false,
+              "iterations": 1
+            },
+            {
+              "recycle": "RCY-2",
+              "name": "RCY-2",
+              "state": "converged",
+              "ignored": false,
+              "iterations": 0
+            },
+            {
+              "recycle": "RCY-3",
+              "name": "RCY-3",
+              "state": "converged",
+              "ignored": false,
+              "iterations": 0
+            }
+          ],
+          "members": {
+            "Benzene column": true,
+            "RCY-1": true,
+            "RCY-2": true,
+            "RCY-3": true
+          },
+          "seconds": 0.102
+        }
+      }
+    },
+    "ok": false,
+    "seconds": 17.13965,
+    "error": null
+  },
+  "ok": true,
+  "seconds": 17.353,
+  "error": null
+}

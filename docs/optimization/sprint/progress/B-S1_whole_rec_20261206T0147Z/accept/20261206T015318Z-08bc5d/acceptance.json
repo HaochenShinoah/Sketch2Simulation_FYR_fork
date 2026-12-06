@@ -1,0 +1,311 @@
+{
+  "format": "s2s-acceptance-1",
+  "run_id": "20261206T015318Z-08bc5d",
+  "time_utc": "2026-12-06T01:53:44+00:00",
+  "code_commit": "81450c5552cd148f37bfb8d2e71cdc7b955daeab",
+  "checker_version": "a-s1-acceptance-3",
+  "case": {
+    "built_sha256": "f7c1f6941a0106bc83a91c5eeb7289abd34ea465438b2285bbaa1d78f3cdf7b8",
+    "path": "C:\\work\\s2s_run_cs4\\runs\\new_cs4_rec_20261206T0147Z\\accept\\20261206T015318Z-08bc5d\\accepted.hsc",
+    "sha256": "83b14bc13a498a7946b476159172068d372f188fc189c98180f1e0b78689cfa1"
+  },
+  "inputs": {
+    "build_run_id": "20261206T014913Z-ac7915",
+    "d0_record_sha256": "663aec9ac7b62f38d9287fd35d3a61b7f8c6d8802158a8569d98c286c8b4f6ff",
+    "answers_sha256": "4e75112d71928e60f977febac65a71a724840fad0d6a447eccadd627ee74fb3e",
+    "unit_view_sha256": "f077cb07192e1fb8d912ac342d772c488d78af4aae5521af459ee01ef469ec55",
+    "topology_sha256": "099dfb736ffccfae01646d01d42e0cf78b79d5c8367558f5f16f28048277ab75",
+    "write_log_sha256": "fc439c05f50072e8eef88f28d4e7089facaa81561a55982d5a9ec21378246ee2",
+    "basis_block_sha256": "3b7606ce0ad97773ee3fe6a0bf35f0840d8237a14815879645a5b30db78d5c0d",
+    "gate_inputs_claim_sha256": "8b9d04b69e902aad8f94f8c85ffd4d92607816ec809f9cf951324a43b4ff66ea",
+    "inputs_check": "ok",
+    "molecular_weights_source": "component.MolecularWeightValue.get",
+    "molecular_weights": {
+      "Toluene": 92.14080047607422,
+      "Hydrogen": 2.0160000324249268,
+      "Methane": 16.04290008544922,
+      "Benzene": 78.11000061035156
+    },
+    "molecular_weights_claim": {
+      "Toluene": {
+        "claim": 92.14080047607422,
+        "relative_difference": 0.0,
+        "gate_uses": "read"
+      },
+      "Hydrogen": {
+        "claim": 2.0160000324249268,
+        "relative_difference": 0.0,
+        "gate_uses": "read"
+      },
+      "Methane": {
+        "claim": 16.04290008544922,
+        "relative_difference": 0.0,
+        "gate_uses": "read"
+      },
+      "Benzene": {
+        "claim": 78.11000061035156,
+        "relative_difference": 0.0,
+        "gate_uses": "read"
+      }
+    },
+    "pin_purity": {
+      "claim": 0.996,
+      "sheet": 0.996,
+      "difference": 0.0,
+      "counted": false
+    }
+  },
+  "blocking": [
+    {
+      "id": "B1",
+      "passed": true,
+      "read": {
+        "solver_idle": true,
+        "columns": {
+          "Benzene column": {
+            "converged": true,
+            "degrees_of_freedom": 0
+          }
+        },
+        "products_known": {
+          "Net column bottoms returned to toluene storage": {
+            "Temperature": true,
+            "Pressure": true,
+            "MolarFlow": true
+          },
+          "Reflux-drum overhead gas": {
+            "Temperature": true,
+            "Pressure": true,
+            "MolarFlow": true
+          },
+          "Pumped reflux-drum liquid, product branch after reflux takeoff": {
+            "Temperature": true,
+            "Pressure": true,
+            "MolarFlow": true
+          }
+        }
+      },
+      "detail": "solver idle; every column converged; its products known"
+    },
+    {
+      "id": "B2",
+      "passed": true,
+      "read": {
+        "recycles": {
+          "RCY-1": {
+            "state": "Converged",
+            "ignored": false,
+            "iterations": [
+              1.0
+            ],
+            "max_iterations": 30.0
+          },
+          "RCY-2": {
+            "state": "Converged",
+            "ignored": false,
+            "iterations": [
+              0.0
+            ],
+            "max_iterations": 30.0
+          },
+          "RCY-3": {
+            "state": "Converged",
+            "ignored": false,
+            "iterations": [
+              0.0
+            ],
+            "max_iterations": 30.0
+          }
+        }
+      },
+      "detail": "every Recycle converged"
+    },
+    {
+      "id": "B3",
+      "passed": true,
+      "read": {
+        "units": 17,
+        "operations": 22,
+        "removed_by_d0": [],
+        "outlets": [
+          {
+            "term": "V-101:VapourProduct:no_flow",
+            "outlet": "V-101 Vent",
+            "flow": 0.0,
+            "drawn": "Stored toluene to feed-pump suction",
+            "drawn_flow": 752.4121054146798,
+            "factor": 1e-06,
+            "tau": 0.0007524121054146797,
+            "unit": "kgmole/h",
+            "passed": true
+          }
+        ]
+      },
+      "detail": "every unit of the fork record is present; every outlet that D0 added flows within tau"
+    },
+    {
+      "id": "B4",
+      "passed": true,
+      "read": {
+        "product_flow": 25.36423446785062,
+        "product_flow_known": true,
+        "active": {
+          "Benzene column": [
+            "Distillate Rate",
+            "Benzene Purity",
+            "Condenser Temperature"
+          ]
+        }
+      },
+      "detail": "the product flows; its purity specification is active"
+    },
+    {
+      "id": "B5",
+      "passed": true,
+      "read": {
+        "compared": 15,
+        "unknown_both": []
+      },
+      "detail": "saved, reopened and read again: equal"
+    }
+  ],
+  "accepted": true,
+  "converged_only": false,
+  "benchmark": [
+    {
+      "id": "M1",
+      "status": "pass",
+      "value": 3.931438265492175e-05,
+      "detail": "relative error 3.93e-05; gate ok None; per component (kgmole/h): numbers only",
+      "per_component": {
+        "reaction": true,
+        "unit": "kgmole/h",
+        "tolerance": 0.0001,
+        "read_errors": {},
+        "status": "numbers only",
+        "components": {
+          "Toluene": {
+            "in": 108.7,
+            "out": 0.2024289402077537,
+            "recycle_inlet_less_outlet": 0.0977618586566447,
+            "difference": 108.39980920113561,
+            "status": null
+          },
+          "Hydrogen": {
+            "in": 285.999966,
+            "out": 177.6998666826558,
+            "recycle_inlet_less_outlet": -0.09967697409558696,
+            "difference": 108.39977629143976,
+            "status": null
+          },
+          "Methane": {
+            "in": 15.000034,
+            "out": 123.46877876957464,
+            "recycle_inlet_less_outlet": -0.06896003647153748,
+            "difference": -108.3997847331031,
+            "status": null
+          },
+          "Benzene": {
+            "in": 0.0,
+            "out": 104.28259752771912,
+            "recycle_inlet_less_outlet": 4.117175511414313,
+            "difference": -108.39977303913344,
+            "status": null
+          }
+        },
+        "feed_total": 409.7
+      }
+    },
+    {
+      "id": "M2",
+      "status": "not measured",
+      "value": null,
+      "detail": "CanModify is not a verified read (ACCEPTANCE.md, M2)"
+    },
+    {
+      "id": "M3",
+      "status": "pass",
+      "value": {
+        "components": [
+          "Toluene",
+          "Hydrogen",
+          "Methane",
+          "Benzene"
+        ],
+        "package": "Peng-Robinson"
+      },
+      "detail": ""
+    },
+    {
+      "id": "M4",
+      "status": "pass",
+      "value": {
+        "temperature": "pass",
+        "sign": "pass",
+        "sign_source": "probe P1 of 29 Oct 2026 (its results file probe_20261029_041746.jsonl; registry entry energy_stream.HeatFlow.GetValue.call, verified): step read.A, a heater heating its feed to 600 C reads +2226.06 kW and a cooler cooling that stream from 600 to 40 C reads +2188.56 kW through their energy streams; step fail.heater_negative_duty, a heater whose outlet is set below its inlet (10 C) reads -35.96 kW",
+        "units": {
+          "Feed preheater": {
+            "in": 71.41993533346641,
+            "out": 250.0,
+            "duty": 12121.653072506211
+          },
+          "Reactor effluent cooler": {
+            "in": 635.88362774249,
+            "out": 40.0,
+            "duty": 32169.19945072496
+          },
+          "Tower feed heater": {
+            "in": 40.0,
+            "out": 95.0,
+            "duty": 1547.5107535580482
+          },
+          "Product cooler": {
+            "in": 85.00011387330994,
+            "out": 35.0,
+            "duty": 46.211294282391236
+          },
+          "Fired feed heater": {
+            "in": 250.0,
+            "out": 620.0,
+            "duty": 17610.716870779783
+          }
+        },
+        "read_errors": {}
+      },
+      "detail": "every heater heats and every cooler cools, each with the duty's expected sign"
+    },
+    {
+      "id": "M5",
+      "status": "pass",
+      "value": {
+        "Toluene feed pumps": {
+          "in": 160.0,
+          "out": 2550.0
+        },
+        "Recycle gas compressors": {
+          "in": 2458.0,
+          "out": 2550.0
+        }
+      },
+      "detail": ""
+    },
+    {
+      "id": "M6",
+      "status": "pass",
+      "value": 0.9959988051047659,
+      "detail": "the sheet's purity 0.996"
+    }
+  ],
+  "gate": {
+    "with_pin": {
+      "status": "ok",
+      "failure_label": null
+    },
+    "no_pin": {
+      "status": "ok",
+      "failure_label": null,
+      "balance_rel_error": 3.931438265492175e-05
+    }
+  },
+  "searchable": true
+}

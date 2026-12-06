@@ -1,0 +1,383 @@
+{
+  "step": "reaction",
+  "n": 6,
+  "round": 0,
+  "params": {},
+  "by": "rule",
+  "call_id": null,
+  "write_seq": [
+    193,
+    268
+  ],
+  "result": {
+    "step": "reaction",
+    "params": {
+      "loop_guard": true,
+      "volume_reference_m3": {
+        "R-101 bed 1": 2.1639188627441297,
+        "R-101 bed 2": 0.10015552630434772
+      }
+    },
+    "result": {
+      "mode": "closed_loop",
+      "set_name": "R-101 kinetic set",
+      "target": {
+        "id": "lim01",
+        "quantity": "temperature",
+        "unit_label": "R-101",
+        "bound": "max",
+        "value": 655.0,
+        "unit": "C"
+      },
+      "limits_not_applied": [],
+      "band_K": 2.0,
+      "max_passes": 1,
+      "passes": [
+        {
+          "pass": 1,
+          "beds": [
+            {
+              "name": "R-101 bed 1",
+              "inlet": "Hot feed to the reactor top",
+              "outlet": "R-101 bed 1 Outlet",
+              "solved": true,
+              "met": true,
+              "volume_m3": 8.880304879582509,
+              "diameter_m": 1.0,
+              "tubes": 1.0,
+              "void_fraction": 1.0,
+              "outlet_temperature_C": 653.9435637263621,
+              "conversion": 0.36591355131238057,
+              "first_volume_m3": 2.1639188627441297,
+              "volume_cap_m3": 283629.17317759857,
+              "hysys_read_at_start": {
+                "tubes": 1.0,
+                "diameter_m": 1.0,
+                "length_m": 2.7551870676441665,
+                "void_fraction": 1.0
+              },
+              "search_end": "in_band",
+              "short_of_band": null,
+              "trial_budget": 45,
+              "bound_lapsed": null,
+              "bound_gap_doublings": null,
+              "fell_at": null,
+              "restored": null,
+              "last_whole_length_m": null,
+              "move_ceiling_doublings": null,
+              "loop_reads": null,
+              "trial_count": 7
+            },
+            {
+              "name": "R-101 bed 2",
+              "inlet": "R-101 bed 2 Inlet",
+              "outlet": "Reactor effluent",
+              "solved": true,
+              "met": true,
+              "volume_m3": 0.18368604514075731,
+              "diameter_m": 1.0,
+              "tubes": 1.0,
+              "void_fraction": 1.0,
+              "outlet_temperature_C": 619.2028113031358,
+              "conversion": 0.00581011098945905,
+              "first_volume_m3": 0.10015552630434772,
+              "volume_cap_m3": 13127.585143763465,
+              "hysys_read_at_start": {
+                "tubes": 1.0,
+                "diameter_m": 1.0,
+                "length_m": 0.1275219767144583,
+                "void_fraction": 1.0
+              },
+              "search_end": "two_steps_no_closer",
+              "short_of_band": "exit_no_closer",
+              "trial_budget": 45,
+              "bound_lapsed": null,
+              "bound_gap_doublings": null,
+              "fell_at": null,
+              "restored": null,
+              "last_whole_length_m": null,
+              "move_ceiling_doublings": null,
+              "loop_reads": null,
+              "trial_count": 7
+            }
+          ],
+          "trials": 14,
+          "releases": 12,
+          "off": [],
+          "after": [
+            {
+              "name": "R-101 bed 1",
+              "volume_m3": 8.880304879582509,
+              "outlet_temperature_C": 653.9435637263621,
+              "solved": true,
+              "met": true
+            },
+            {
+              "name": "R-101 bed 2",
+              "volume_m3": 0.18368604514075731,
+              "outlet_temperature_C": 619.2028113031358,
+              "solved": true,
+              "met": true
+            }
+          ]
+        }
+      ],
+      "passes_end": "settled",
+      "time_stop": null,
+      "settled": true,
+      "beds": [
+        {
+          "name": "R-101 bed 1",
+          "inlet": "Hot feed to the reactor top",
+          "outlet": "R-101 bed 1 Outlet",
+          "solved": true,
+          "met": true,
+          "volume_m3": 8.880304879582509,
+          "diameter_m": 1.0,
+          "tubes": 1.0,
+          "void_fraction": 1.0,
+          "outlet_temperature_C": 653.9435637263621,
+          "conversion": 0.36591355131238057,
+          "sizing_met": true,
+          "start_volume_m3": 2.1639188627441297,
+          "trials": [
+            {
+              "length_m": 2.7551870676441665,
+              "volume_m3": 2.1639188627441297,
+              "outlet_temperature_C": 628.4437856387519,
+              "known": true,
+              "conversion": 0.08568342518304883,
+              "pass": 1
+            },
+            {
+              "length_m": 3.00455280220528,
+              "volume_m3": 2.3597702526826834,
+              "outlet_temperature_C": 629.2270858121105,
+              "known": true,
+              "conversion": 0.09376913852060464,
+              "loop_whole": true,
+              "pass": 1
+            },
+            {
+              "length_m": 3.573035569783882,
+              "volume_m3": 2.806255574262016,
+              "outlet_temperature_C": 630.9476191140512,
+              "known": true,
+              "conversion": 0.11199185566608749,
+              "loop_whole": true,
+              "pass": 1
+            },
+            {
+              "length_m": 5.053035361629846,
+              "volume_m3": 3.968644692606442,
+              "outlet_temperature_C": 635.462878701057,
+              "known": true,
+              "conversion": 0.16017845717901646,
+              "loop_whole": true,
+              "pass": 1
+            },
+            {
+              "length_m": 10.106070723259691,
+              "volume_m3": 7.937289385212884,
+              "outlet_temperature_C": 650.5500581591727,
+              "known": true,
+              "conversion": 0.32704830769293025,
+              "loop_whole": true,
+              "pass": 1
+            },
+            {
+              "length_m": 11.84180743641151,
+              "volume_m3": 9.300533811863845,
+              "outlet_temperature_C": 655.5373717450663,
+              "known": true,
+              "conversion": 0.3837897373668112,
+              "loop_whole": true,
+              "pass": 1
+            },
+            {
+              "length_m": 11.306755341989078,
+              "volume_m3": 8.880304879582509,
+              "outlet_temperature_C": 653.9435637263621,
+              "known": true,
+              "conversion": 0.36591355131238057,
+              "loop_whole": true,
+              "pass": 1
+            }
+          ],
+          "search_end": "in_band",
+          "trial_budget": 45,
+          "short_of_band": null,
+          "volume_cap_m3": 283629.17317759857,
+          "bound_gap_doublings": null,
+          "fell_at": null,
+          "restored": null,
+          "last_whole_length_m": null,
+          "move_ceiling_doublings": null,
+          "loop_reads": null
+        },
+        {
+          "name": "R-101 bed 2",
+          "inlet": "R-101 bed 2 Inlet",
+          "outlet": "Reactor effluent",
+          "solved": true,
+          "met": true,
+          "volume_m3": 0.18368604514075731,
+          "diameter_m": 1.0,
+          "tubes": 1.0,
+          "void_fraction": 1.0,
+          "outlet_temperature_C": 619.2028113031358,
+          "conversion": 0.00581011098945905,
+          "sizing_met": true,
+          "start_volume_m3": 0.10015552630434772,
+          "trials": [
+            {
+              "length_m": 0.1275219767144583,
+              "volume_m3": 0.10015552630434772,
+              "outlet_temperature_C": 619.0572152396344,
+              "known": true,
+              "conversion": 0.0031676286294586298,
+              "pass": 1
+            },
+            {
+              "length_m": 0.1390637016918757,
+              "volume_m3": 0.1092203759040498,
+              "outlet_temperature_C": 619.0721788924137,
+              "known": true,
+              "conversion": 0.0034543067142909223,
+              "loop_whole": true,
+              "pass": 1
+            },
+            {
+              "length_m": 0.16537554349059452,
+              "volume_m3": 0.12988564812836778,
+              "outlet_temperature_C": 619.1088501662687,
+              "known": true,
+              "conversion": 0.004108056761845669,
+              "loop_whole": true,
+              "pass": 1
+            },
+            {
+              "length_m": 0.2338763364892204,
+              "volume_m3": 0.18368604514075731,
+              "outlet_temperature_C": 619.2042995081649,
+              "known": true,
+              "conversion": 0.005810288868712599,
+              "loop_whole": true,
+              "pass": 1
+            },
+            {
+              "length_m": 0.4677526729784408,
+              "volume_m3": 0.36737209028151463,
+              "outlet_temperature_C": 619.5275307366803,
+              "known": true,
+              "conversion": 0.01162405306923242,
+              "loop_whole": true,
+              "pass": 1
+            },
+            {
+              "length_m": 0.9355053459568816,
+              "volume_m3": 0.7347441805630293,
+              "outlet_temperature_C": 620.1767138623372,
+              "known": true,
+              "conversion": 0.0232619907021826,
+              "loop_whole": true,
+              "pass": 1
+            },
+            {
+              "length_m": 0.2338763364892204,
+              "volume_m3": 0.18368604514075731,
+              "outlet_temperature_C": 619.2028113031358,
+              "known": true,
+              "conversion": 0.00581011098945905,
+              "loop_whole": true,
+              "pass": 1
+            }
+          ],
+          "search_end": "two_steps_no_closer",
+          "trial_budget": 45,
+          "short_of_band": "exit_no_closer",
+          "volume_cap_m3": 13127.585143763465,
+          "bound_gap_doublings": null,
+          "fell_at": null,
+          "restored": null,
+          "last_whole_length_m": null,
+          "move_ceiling_doublings": null,
+          "loop_reads": null
+        }
+      ],
+      "sizings_met": true,
+      "met": true,
+      "loop": {
+        "guard": true,
+        "end": "whole",
+        "falls": 0,
+        "falls_max": 2,
+        "write_backs": 0,
+        "halvings_max": 6,
+        "ceiling_floor_doublings": 0.015625,
+        "at_end": {
+          "label": "reaction",
+          "hold": 30,
+          "column": {
+            "converged": true,
+            "degrees_of_freedom": 0,
+            "active": [
+              "Reflux Ratio",
+              "Distillate Rate",
+              "Condenser Temperature"
+            ],
+            "errors": {
+              "Reflux Ratio": -7.868311767650707e-06,
+              "Distillate Rate": -9.377400932128261e-05,
+              "Condenser Temperature": -1.3924429265443905e-06
+            },
+            "products_known": {
+              "Net column bottoms returned to toluene storage": true,
+              "Reflux-drum overhead gas": true,
+              "Pumped reflux-drum liquid, product branch after reflux takeoff": true
+            },
+            "active_pair": [
+              "reflux_ratio",
+              "distillate_rate"
+            ],
+            "final_pair_active": false
+          },
+          "recycles": [
+            {
+              "recycle": "RCY-1",
+              "name": "RCY-1",
+              "state": "converged",
+              "ignored": false,
+              "iterations": 1
+            },
+            {
+              "recycle": "RCY-2",
+              "name": "RCY-2",
+              "state": "ignored",
+              "ignored": true,
+              "iterations": null
+            },
+            {
+              "recycle": "RCY-3",
+              "name": "RCY-3",
+              "state": "converged",
+              "ignored": false,
+              "iterations": 0
+            }
+          ],
+          "members": {
+            "RCY-1": true,
+            "RCY-3": true
+          },
+          "seconds": 0.101
+        }
+      }
+    },
+    "ok": true,
+    "seconds": 5.693618,
+    "error": null
+  },
+  "ok": true,
+  "seconds": 5.848,
+  "error": null
+}
