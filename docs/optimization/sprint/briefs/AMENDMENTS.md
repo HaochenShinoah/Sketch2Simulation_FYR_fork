@@ -12366,3 +12366,33 @@ Written by the advising session on machine A. This commit changes this file alon
 2. Startup file 16 (the guide for the runs of the paper) and its amendment follow as amendment 200; its third round gave two reports (one blocker each, 9 notes), and they are built into its sixth version.
 3. Machine B: step 5 of whole cs4 runs since 03:22:55 UTC (B-S1's note of 04:48 UTC); its end falls near 11:23 to 11:53 UTC.
 4. THE ACCOUNT of machine A's sessions is near its weekly end; the next account opens at 14:00 UTC on Sunday. Until then every session on machine A keeps its work short.
+
+## 200. Sunday 6 December, 05:49: a second ruled change after the tag, on Haochen's word: the loop's two limits of model calls are doubled; B-S2 builds it as a further commit on `sprint/b-s2-limit23`; one candidate commit carries both changes; the kind of an unsolved loop's reason may reach the advising session; records
+
+Written by the advising session on machine A. This commit changes this file alone.
+
+### 200.1 The change
+
+1. HAOCHEN'S WORD (6 December, about 05:45 UTC, in chat): he wants a larger limit of the loop for a later attempt of a test, and a session may build it. The advising session chose the form and the size; he can still say no before the ruled commit is named.
+2. THE CHANGE. The loop stage's run limit of model calls is the smaller of two terms (`spec_loop/free_rounds.py`, `call_limit`): the calls before the first round plus the row `CALLS_PER_PART` of `spec_loop/defaults.csv` for each part, and the constant `CALL_LIMIT`. Both are doubled: `CALLS_PER_PART` from 48 to 96 and `CALL_LIMIT` from 55 to 110. Nothing else of the loop changes: not the stage's deadline, not the end reserve, not the fixed menu's rounds, not the override variable and its rule.
+3. WHY, AND WHAT IT IS. The two values were set from the development case (amendment 137, 137.3, item 3). Doubling is a rule that looks at no case. It is a general change after the tag under `RULES.md`, section 2 and section 6, items 7 and 8, asked for by Haochen, who has seen the tests, and it is listed by rule 19. Its occasion is disclosed after every test is closed (186.2, item 9 (d)). No page, order or message names a test with it before that.
+4. A run that solves inside the old limits is not changed by it. A run that does not solve may now make up to twice the model calls before it ends unsolved.
+
+### 200.2 The build
+
+1. B-S2 builds it, though the two files are B-S1's: B-S1 sits on machine B beside the search of whole cs4 and may run no pytest there. B-S1 changes neither file until the ruled commit is named; after that it takes the change with its next merge.
+2. ONE MORE COMMIT on `sprint/b-s2-limit23`, on top of the commits of 199.4: first the tests that pin the two values and the limit's arithmetic (changed or added so that they fail on the old values), then the two values, the row's text in `defaults.csv` (it names this amendment and the old value) and every docstring that names 55 or 48 as the limit. One commit may hold tests and change together here, since the change is two numbers.
+3. PYTEST: the hours of 199.2, item 3, also for the spec-loop test files that this commit touches, and the full suite once more at the new head. The candidate commit is that head: it differs from the tag by the two changes alone.
+4. THE TRIAL of 199.2, item 4, runs at that head and is the trial for both changes.
+5. 199.3 holds for this change as well: a first attempt of a test runs at the tag; the ruled commit is for a later attempt that Haochen decides.
+
+### 200.3 The kind of an unsolved loop's reason
+
+After an attempt whose public stop record says stage `loop` and class `limit_reached`, Haochen may read the key `stop_reason` of that run's `loop_result.json` himself and tell the advising session its KIND alone, one of three words: `call limit`, `wall deadline`, `other`. The kind holds nothing of the test. No session reads the file, and no other word of it is passed on (194.3 stays).
+
+### 200.4 Records
+
+1. P-S1 answered 199.5, item 2, at 05:10 UTC: the reading tool at `15b2313` copies a run's recorded commit and compares it with nothing, so a run at a later commit of the tag's history is read like any other.
+2. The look of 05:34 UTC: C-R, SUITES_C and B-S1 have read amendment 199 and ask nothing. B-S1 struck the README's sentence in its byte copy (199.5, item 1).
+3. `sprint/b-s2-limit23` held two commits at 05:33 UTC (`bd45c78`, `bf3497e`).
+4. Startup file 16 follows with a later amendment, not as amendment 200 (199.6, item 2).
