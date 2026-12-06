@@ -32,8 +32,13 @@ a field left empty and ``reason FIELD: REASON`` for a field filled with a reason
 one form of its own, ``empty api_cost_usd of RUN: by_hand``, RUN being a run's name);
 ``problems: N``, the count of the problems that the JSON file lists; ``refused: WHY`` (exit 2,
 nothing written); ``error: CLASS`` (exit 1: the class of the error alone, never its message;
-``error: KeyboardInterrupt`` included). Python's warnings are off, so nothing reaches the
-error output but the lines of ``argparse`` for a mistyped command. (2) An ``--out`` is
+``error: KeyboardInterrupt`` included). The last line is printed after the error is handled,
+outside every except block, so that an error while it prints (a failed print, a second
+interrupt) carries no earlier error; and as a command the interpreter's hooks for an uncaught
+error and for an error that cannot be raised print ``error: CLASS`` alone too, on the output
+(on the error output where the output fails), never a message, a traceback or a chained error
+(193.4, item 4). Python's warnings are off, so nothing reaches the error output but the lines
+of ``argparse`` for a mistyped command. (2) An ``--out`` is
 refused (exit 2) where it lies inside a run folder or a git working tree, where it or a
 folder above it holds ``run_case_log.jsonl``, ``status.jsonl`` or ``run_manifest.json``, or
 where ``pack_run.check_place`` refuses it (a part of its path named like a test's run
@@ -54,8 +59,9 @@ no ``end`` line after it (the rule of ``run_case.py``: the command may still run
 without its records); a launcher's run folder, given as the run folder or with
 ``--search-run``, whose ``run_manifest.json`` cannot be read or holds no invocation, or whose
 last invocation has no ``ended`` (the key absent or None; its text is never printed); a
-``--search-run`` folder inside the run folder; a run folder that is or holds a link or a
-junction (``pack_run._is_link``), on the path as given and on the resolved path; for
+``--search-run`` folder inside the run folder; a run folder or ``--search-run`` folder that is
+a link or a junction (``pack_run._is_link``) on the path as given (the folder itself, no part
+of the path above it: the path is then resolved) or that holds one (on the resolved path); for
 ``combine``, an ``--out`` that is its input folder or lies inside it. The three files are
 written under temporary names first and then renamed. The module sets
 ``sys.dont_write_bytecode`` before its imports and calls git with ``--no-optional-locks``. It
@@ -85,10 +91,20 @@ The fields (each with its source in the JSON):
 5. autonomy: the signs found (``AUTONOMY_SIGNS``, each with the file where it was found; the
    four checks of a command record, ``fake``, ``live_llm``, ``agents`` and ``remark``, also on
    ``run_case_command_search.json``; ``interrupted`` from an end line of ``run_case_log.jsonl``
-   or from ``level.json``'s ``attempt.interrupted``), and ``autonomy_auto`` pass where none is;
-   ``--autonomy-by-hand`` overrides it.
+   or from ``level.json``'s ``attempt.interrupted``; ``launcher_invocations_more_than_one``
+   counts only the invocations whose ``ended`` does not begin with ``dry run:``), and
+   ``autonomy_auto`` pass where none is; ``--autonomy-by-hand`` overrides it.
 6. front: the verified front's size and the front's verification status (``load_run``'s
-   facts ``verified_front_points``, ``front_points``, ``front_verification``).
+   facts ``verified_front_points``, ``front_points``, ``front_verification``). The measured
+   launcher's end (``search_end``, 193.4, item 4): where its last invocation's ``ended`` does
+   not begin with ``done:`` (an exit 9 or another stop, which may be resumed), the line
+   ``reason search_end: launcher_not_done``, the search's fields read as they stand; where the
+   launcher inside a chain folder (``search/<run_id>/``) has no ``ended`` in its last
+   invocation (a search child that the chain ended at its deadline, or otherwise without its
+   records), its search is not read and the search's fields are empty with
+   ``search_not_ended``. The text of ``ended`` is compared in code and never printed; the JSON
+   keeps the code alone (``search_end``: the launcher's folder name and ``done``, ``not_done``
+   or ``not_ended``).
 7. hypervolume: of the VERIFIED front (its points' verified metrics) in the run's fixed frame
    (``hv_frame.json`` inside the run folders; the engine's ``hypervolume``), the base's own box
    (the margin cubed: the base sits at z = 0) and their ratio; the search rows' ``final_hv``
@@ -132,8 +148,28 @@ sys.dont_write_bytecode = True  # before every import below: no __pycache__ besi
 
 import warnings  # noqa: E402
 
-if __name__ == "__main__":  # as a command: Python's warnings off before the imports below (190.8, item 4)
+
+def _class_alone(kind: object, value: object = None, traceback: object = None) -> None:
+    """The interpreter's hook for an uncaught error and for an error that cannot be raised, when the
+    tool runs as a command (193.4, item 4): ``error: CLASS`` alone, never the error's message, its
+    traceback or an error chained to it; on the output, else on the error output, else nowhere."""
+    try:
+        line = f"error: {getattr(kind, '__name__', 'BaseException')}\n"
+    except BaseException:  # noqa: BLE001 - nothing is printed
+        return
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.write(line)
+            stream.flush()
+            return
+        except BaseException:  # noqa: BLE001 - the next stream, or none
+            continue
+
+
+if __name__ == "__main__":  # as a command, before the imports below: Python's warnings off (190.8, item 4)
     warnings.simplefilter("ignore")
+    sys.excepthook = _class_alone  # and the class alone for an uncaught error (193.4, item 4)
+    sys.unraisablehook = lambda unraisable: _class_alone(unraisable.exc_type)
 
 import argparse  # noqa: E402
 import contextlib  # noqa: E402
@@ -147,7 +183,7 @@ import os  # noqa: E402
 import re  # noqa: E402
 import subprocess  # noqa: E402
 from collections import Counter  # noqa: E402
-from collections.abc import Iterator, Mapping, Sequence  # noqa: E402
+from collections.abc import Callable, Iterator, Mapping, Sequence  # noqa: E402
 from pathlib import Path  # noqa: E402
 from typing import Any  # noqa: E402
 
@@ -256,7 +292,7 @@ FIELDS = frozenset({
     "level", "convergence", "accepted", "searchable", "consistency_source", "model_components", "model_unit_kind",
     *BY_HAND, "front_verified_points", "front_points", "front_verification", "hv_verified_front",
     "final_hv_search_rows", "verified_points_skipped", "wall_time_s", "wall_span_s", "launcher_wall_s",
-    "fork_minutes_stored", "fork_mode", "stage_minutes", "api_cost_usd", "fork_tokens",
+    "fork_minutes_stored", "fork_mode", "stage_minutes", "api_cost_usd", "fork_tokens", "search_end",
 })
 """Every field that a line ``empty FIELD: REASON`` or ``reason FIELD: REASON`` may name."""
 REASONS = frozenset({
@@ -265,6 +301,7 @@ REASONS = frozenset({
     "no_d0_record_or_topology", "not_in_source", "by_hand", "not_in_paper_summary", "no_frame_in_run_folder",
     "no_verified_front", "hypervolume_unavailable", "verified_point_without_objective", "no_run_case_log",
     "command_without_end", "copied_fork", "no_fork_line", "no_status_lines", "no_fork_call_log",
+    "search_not_ended", "launcher_not_done",
 })
 """Every reason code that such a line may give: codes only, never a value."""
 AGENT_TABLE_COLUMNS = (
@@ -345,21 +382,45 @@ def _unfinished(log: Sequence[Mapping[str, Any]]) -> str | None:
     return None
 
 
-def _launcher_not_ended(folder: Path, what: str) -> str | None:
-    """Why a launcher's run folder may not be read yet, or None: its ``run_manifest.json`` cannot be
-    read or holds no invocation, or its last invocation has no ``ended`` (the key absent or None, as
-    ``run_search`` itself reads it; 190.8, item 4). The text of ``ended`` is never printed."""
+def _last_invocation(folder: Path, what: str) -> tuple[Mapping[str, Any] | None, str | None]:
+    """``(the last invocation of a launcher's run folder, None)``, or ``(None, why)`` where its
+    ``run_manifest.json`` cannot be read or holds no invocation, or its last invocation has no
+    ``ended`` (the key absent or None, as ``run_search`` itself reads it; 190.8, item 4)."""
     try:
         data = json.loads((folder / lr.RUN_MANIFEST).read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, ValueError):
-        return f"run_manifest.json of the {what} cannot be read (it is missing or no JSON)"
+        return None, f"run_manifest.json of the {what} cannot be read (it is missing or no JSON)"
     invocations = data.get("invocations") if isinstance(data, Mapping) else None
     if not isinstance(invocations, list) or not invocations or not isinstance(invocations[-1], Mapping):
-        return f"run_manifest.json of the {what} holds no invocation"
+        return None, f"run_manifest.json of the {what} holds no invocation"
     if invocations[-1].get("ended") is None:
-        return (f"the last invocation in run_manifest.json of the {what} has no ended key: the search may still "
-                "run, or it ended without its records")
-    return None
+        return None, (f"the last invocation in run_manifest.json of the {what} has no ended key: the search may "
+                      "still run, or it ended without its records")
+    return invocations[-1], None
+
+
+def _launcher_not_ended(folder: Path, what: str) -> str | None:
+    """Why a launcher's run folder may not be read yet, or None (``_last_invocation``). The text of
+    ``ended`` is never printed."""
+    return _last_invocation(folder, what)[1]
+
+
+def _launcher_end(folder: Path) -> str:
+    """How the last invocation of a launcher's run folder ended, as a code (193.4, item 4): ``done``
+    where its ``ended`` begins with ``done:``, ``not_done`` where it begins otherwise (or is no
+    text), ``not_ended`` where ``_last_invocation`` finds none that has ended. The text is compared
+    here and not kept."""
+    last, _why = _last_invocation(folder, "launcher's run folder")
+    if last is None:
+        return "not_ended"
+    ended = last.get("ended")
+    return "done" if isinstance(ended, str) and ended.startswith("done:") else "not_done"
+
+
+def _dry_run(entry: Any) -> bool:
+    """An invocation whose ``ended`` begins with ``dry run:`` (193.4, item 4); the text is compared
+    here and never kept."""
+    return isinstance(entry, Mapping) and isinstance(entry.get("ended"), str) and entry["ended"].startswith("dry run:")
 
 
 def _read_log(path: Path, problems: list[str]) -> list[dict[str, Any]]:
@@ -901,7 +962,8 @@ def _autonomy(run: Path, chain: bool, command: Mapping[str, Any] | None, search_
     for launcher in launchers:
         manifest = _json(launcher / lr.RUN_MANIFEST, problems, lr.RUN_MANIFEST)
         invocations = manifest.get("invocations") if isinstance(manifest, Mapping) else None
-        if isinstance(invocations, list) and len(invocations) > 1:
+        # a dry run's invocation is no resume: only the others are counted (193.4, item 4)
+        if isinstance(invocations, list) and sum(1 for entry in invocations if not _dry_run(entry)) > 1:
             sign("launcher_invocations_more_than_one", f"{launcher.name}/{lr.RUN_MANIFEST}")
     auto = "pass" if not signs else "fail"
     return {
@@ -1272,14 +1334,21 @@ def measure(run: Path, *, search_run: Path | None = None, api_cost_usd: float | 
     if chain and not lines:
         empty("stage_minutes", "no_status_lines")
     launchers, main, separate = _launchers(run, chain, lines, search_run)
+    # how the measured launcher's last invocation ended, by a code (193.4, item 4); where it has not ended (a
+    # search child that the chain ended at its deadline, or without its records), its search is not read
+    end = _launcher_end(main) if main is not None else None
+    cut = end == "not_ended"
     folders = [run] + ([separate] if separate is not None else [])
-    loaded = _load_search(main, folders, problems) if main is not None else None
+    loaded = _load_search(main, folders, problems) if main is not None and not cut else None
     if loaded is not None:
         problems.extend(f"search: {note}" for note in loaded.notes)
     # the search's fields come from a search folder read; without one each is empty with its reason
     tables = loaded if loaded is not None and loaded.search_folder is not None else None
-    why = "no_search_folder" if main is None or (loaded is not None and loaded.search_folder is None) else (
-        "search_unreadable" if loaded is None else None)
+    why = "search_not_ended" if cut else (
+        "no_search_folder" if main is None or (loaded is not None and loaded.search_folder is None) else (
+            "search_unreadable" if loaded is None else None))
+    if end == "not_done":  # an exit 9 or another stop, which may be resumed: the fields are read as they stand
+        empty.note("search_end", "launcher_not_done")
     agents = _agents(run, chain, launchers, problems)
     wall = _wall_time(run, chain, log, lines, tables if separate is not None else None, empty,
                       bool((command or {}).get("fork_from")))
@@ -1289,6 +1358,7 @@ def measure(run: Path, *, search_run: Path | None = None, api_cost_usd: float | 
         "made_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "run_folder": str(run),
         "search_run": str(separate) if separate is not None else None,
+        "search_end": {"launcher": main.name if main is not None else None, "end": end},
         "identity": _identity(run, chain, command, search_command, level_data, tables, empty, why),
         "level": _level(run, chain, level_data, tables, separate is not None, problems, empty),
         "convergence": _convergence(run, chain, lines, problems, empty),
@@ -1592,25 +1662,7 @@ def _main(argv: Sequence[str] | None) -> int:
         parser.add_argument("--out", type=Path, required=True)
         parser.add_argument("--costs", type=Path, help="a hand-written CSV: run name, API cost in US dollars")
         args = parser.parse_args(args_in[1:])
-        try:
-            if not _bytecode_flag():
-                raise Refused(NO_BYTECODE)
-            if not args.folder.is_dir():
-                raise Refused("the folder of measures files does not exist")
-            if args.costs is not None and not args.costs.is_file():
-                raise Refused("--costs names no file")
-            check_out(args.out, [])
-            if _inside(args.out, args.folder):
-                raise Refused("--out is the folder of the measures files or lies inside it")
-            written, empty, problems = combine(args.folder, _resolved(args.out), args.costs)
-            _report(written, empty, [], len(problems))
-        except Refused as error:
-            _say(f"refused: {error}")
-            return 2
-        except BaseException as error:  # noqa: BLE001 - only the class (a message may hold a value); KeyboardInterrupt too
-            _say(f"error: {type(error).__name__}")
-            return 1
-        return 0
+        return _finish(lambda: _combine_command(args))
     parser = argparse.ArgumentParser(prog="run_measures.py", description="The measures of one finished run.")
     parser.add_argument("run_folder", type=Path)
     parser.add_argument("--out", type=Path, required=True)
@@ -1618,33 +1670,66 @@ def _main(argv: Sequence[str] | None) -> int:
     parser.add_argument("--api-cost-usd", type=_usd)
     parser.add_argument("--autonomy-by-hand", choices=("pass", "fail"))
     args = parser.parse_args(args_in)
+    return _finish(lambda: _run_command(args))
+
+
+def _finish(body: Callable[[], None]) -> int:
+    """Run a command's body and print its last line: ``refused: WHY`` (2) or ``error: CLASS`` (1),
+    else nothing more (0). The line is printed after the error is handled, outside every except
+    block, so that an error while it prints (a failed print, a second interrupt) carries no earlier
+    error whose message could reach a traceback (193.4, item 4)."""
+    refusal: str | None = None
+    failure: str | None = None
     try:
-        if not _bytecode_flag():
-            raise Refused(NO_BYTECODE)
-        if not args.run_folder.is_dir():
-            raise Refused("the run folder does not exist")
-        for given, what in ((args.run_folder, "run folder"), (args.search_run, "--search-run folder")):
-            if given is not None and pr._is_link(_as_given(given)):  # the path as given (190.8, item 4)
-                raise Refused(f"the {what} is a link or a junction")
-        # absolute paths: the run's name is its folder's name even when given as "."
-        run = _resolved(args.run_folder)
-        search_run = _resolved(args.search_run) if args.search_run is not None else None
-        if search_run is not None and not (
-            (search_run / lr.RUN_MANIFEST).is_file() or (search_run / lr.SEARCH_DIR).is_dir()
-        ):
-            raise Refused("--search-run names no launcher's run folder (run_manifest.json or search/)")
-        check_out(args.out, [run] + ([search_run] if search_run is not None else []))
-        data = measure(run, search_run=search_run, api_cost_usd=args.api_cost_usd,
-                       autonomy_by_hand=args.autonomy_by_hand)
-        written = write_measures(data, _resolved(args.out))
-        _report(written, data["empty"], data["reasons"], len(data["problems"]))
+        body()
     except Refused as error:
-        _say(f"refused: {error}")
-        return 2
+        refusal = str(error)
     except BaseException as error:  # noqa: BLE001 - only the class (a message may hold a value); KeyboardInterrupt too
-        _say(f"error: {type(error).__name__}")
+        failure = type(error).__name__
+    if refusal is not None:
+        _say(f"refused: {refusal}")
+        return 2
+    if failure is not None:
+        _say(f"error: {failure}")
         return 1
     return 0
+
+
+def _combine_command(args: argparse.Namespace) -> None:
+    if not _bytecode_flag():
+        raise Refused(NO_BYTECODE)
+    if not args.folder.is_dir():
+        raise Refused("the folder of measures files does not exist")
+    if args.costs is not None and not args.costs.is_file():
+        raise Refused("--costs names no file")
+    check_out(args.out, [])
+    if _inside(args.out, args.folder):
+        raise Refused("--out is the folder of the measures files or lies inside it")
+    written, empty, problems = combine(args.folder, _resolved(args.out), args.costs)
+    _report(written, empty, [], len(problems))
+
+
+def _run_command(args: argparse.Namespace) -> None:
+    if not _bytecode_flag():
+        raise Refused(NO_BYTECODE)
+    if not args.run_folder.is_dir():
+        raise Refused("the run folder does not exist")
+    for given, what in ((args.run_folder, "run folder"), (args.search_run, "--search-run folder")):
+        # the path as given (190.8, item 4): the folder itself, no part above it (the path is resolved below)
+        if given is not None and pr._is_link(_as_given(given)):
+            raise Refused(f"the {what} is a link or a junction")
+    # absolute paths: the run's name is its folder's name even when given as "."
+    run = _resolved(args.run_folder)
+    search_run = _resolved(args.search_run) if args.search_run is not None else None
+    if search_run is not None and not (
+        (search_run / lr.RUN_MANIFEST).is_file() or (search_run / lr.SEARCH_DIR).is_dir()
+    ):
+        raise Refused("--search-run names no launcher's run folder (run_manifest.json or search/)")
+    check_out(args.out, [run] + ([search_run] if search_run is not None else []))
+    data = measure(run, search_run=search_run, api_cost_usd=args.api_cost_usd,
+                   autonomy_by_hand=args.autonomy_by_hand)
+    written = write_measures(data, _resolved(args.out))
+    _report(written, data["empty"], data["reasons"], len(data["problems"]))
 
 
 if __name__ == "__main__":

@@ -3,7 +3,8 @@ Sat 5 Dec, about 21:40 UTC): on stand-in folders (``standin_run.write_chain_run`
 made up) and on copies, in run-folder layout, of the committed development runs under
 ``docs/optimization/sprint/progress`` (skipped where this tree does not hold them). Never a
 test's folder; no HYSYS, no model call. The command's error output stays empty in every test
-that runs it (amendment 190, 190.8, item 4)."""
+that runs it (amendment 190, 190.8, item 4), but where a test makes the output fail: there it
+holds the class alone (193.4, item 4)."""
 
 from __future__ import annotations
 
@@ -388,6 +389,7 @@ def test_a_search_absent_or_unreadable_a_search_run_that_is_no_launcher_and_a_do
     assert rm.main([".", "--out", str(tmp_path / "o2")]) == 0
     assert sorted(p.name for p in (tmp_path / "o2").iterdir()) == [
         "two_searches_consistency_sheet.md", "two_searches_measures.csv", "two_searches_measures.json"]
+    _check_printed(_printed(capsys), tmp_path / "o2", "two_searches")  # after the last call too (193.4, item 4)
 
 
 def test_an_out_inside_a_run_folder_or_a_git_tree_is_refused(tmp_path, capsys):
@@ -403,6 +405,7 @@ def test_an_out_inside_a_run_folder_or_a_git_tree_is_refused(tmp_path, capsys):
     assert lines == ["refused: --out lies inside a run folder", "refused: --out lies inside a git working tree",
                      "refused: --out lies inside a run folder"]
     assert rm.main([str(tmp_path / "missing"), "--out", str(tmp_path / "o")]) == 2
+    assert _printed(capsys) == ["refused: the run folder does not exist"]  # after the last call too (193.4, item 4)
 
 
 def _strip(line: str, roots: list[Path]) -> str:
@@ -656,11 +659,12 @@ def _tree(folder: Path) -> dict[str, tuple[int, int, str] | None]:
             if p.is_file() else None for p in sorted(folder.rglob("*"))}
 
 
-def test_the_run_folder_is_unchanged_by_a_run(tmp_path):
+def test_the_run_folder_is_unchanged_by_a_run(tmp_path, capsys):
     run = s.write_chain_run(tmp_path / "runs", "standin_chain")
     before = _tree(run)
     assert rm.main([str(run), "--out", str(tmp_path / "out")]) == 0
     assert _tree(run) == before
+    _check_printed(_printed(capsys), tmp_path / "out", "standin_chain")  # its error output too (193.4, item 4)
 
 
 def test_git_without_optional_locks_no_bytecode_and_a_print_that_never_fails(monkeypatch):
@@ -800,6 +804,262 @@ def test_marks_planted_in_every_source_file_never_reach_the_output(tmp_path, cap
     captured = capsys.readouterr()
     assert MARK not in captured.out and captured.err == ""
     _check_printed(captured.out.splitlines(), table)
+
+
+# -- the order of amendment 193, 193.4, item 4 ------------------------------------------------------------------------
+
+
+def test_the_last_line_is_printed_outside_the_except_block_and_the_hook_prints_the_class_alone(tmp_path, capsys,
+                                                                                              monkeypatch):
+    run = s.write_chain_run(tmp_path / "runs", "standin_chain")
+    said = []
+
+    def failing_say(text):
+        said.append(text)
+        raise OSError("the output is gone")
+
+    def broken(*_args, **_kwargs):
+        raise RuntimeError(f"a made-up message with a value of the run, {MARK}")
+
+    def refusing(*_args, **_kwargs):
+        raise rm.Refused("a made-up refusal")
+
+    for name, body, argv, line in (
+        ("measure", broken, [str(run), "--out", str(tmp_path / "o1")], "error: RuntimeError"),
+        ("measure", refusing, [str(run), "--out", str(tmp_path / "o2")], "refused: a made-up refusal"),
+        ("combine", broken, ["combine", str(tmp_path / "runs"), "--out", str(tmp_path / "o3")], "error: RuntimeError"),
+    ):
+        with monkeypatch.context() as patch:
+            patch.setattr(rm, name, body)
+            patch.setattr(rm, "_say", failing_say)
+            with pytest.raises(OSError) as caught:
+                rm.main(argv)
+        assert said[-1] == line
+        # raised outside every except block: no earlier error is chained to it, so none can reach a traceback
+        assert caught.value.__context__ is None and caught.value.__cause__ is None
+    assert _printed(capsys) == []
+    # the interpreter's hook as a command: the class alone, never the message or a chained error
+    chained = OSError("the output is gone")
+    chained.__context__ = RuntimeError(MARK)
+    rm._class_alone(OSError, chained, None)
+    assert _printed(capsys) == ["error: OSError"]
+
+    class Gone(io.StringIO):
+        def write(self, _text):
+            raise OSError("gone")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(sys, "stdout", Gone())
+        rm._class_alone(KeyboardInterrupt, KeyboardInterrupt(), None)
+    captured = capsys.readouterr()
+    assert (captured.out, captured.err) == ("", "error: KeyboardInterrupt\n")  # the error output where the output fails
+
+
+DRIVER = '''import runpy
+import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+from tools.paper import results_index as ri
+
+
+def failing(path, notes):  # an error inside the measuring whose message holds the planted run's own text
+    raise ValueError((Path(path) / "level.json").read_text(encoding="utf-8"))
+
+
+ri._chain_level = failing
+tool = sys.argv[2]
+sys.argv = [tool, *sys.argv[3:]]
+runpy.run_path(tool, run_name="__main__")
+'''
+"""Runs the tool as a command (``__main__``, its hooks set) with a reader of the run that fails."""
+
+
+def test_as_a_command_an_error_while_its_line_prints_shows_no_message_of_the_run(tmp_path):
+    run = s.write_chain_run(tmp_path / "runs", "planted")
+    plant_marks(run)
+    assert MARK in (run / "level.json").read_text(encoding="utf-8")
+    driver = tmp_path / "driver.py"
+    driver.write_text(DRIVER, encoding="utf-8")
+    command = [sys.executable, "-I", "-B", str(driver), str(REPO), str(REPO / "tools" / "paper" / "run_measures.py"),
+               str(run)]
+    # the output as usual: the class alone, nothing written, an empty error output
+    done = subprocess.run([*command, "--out", str(tmp_path / "o1")], capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", cwd=tmp_path, timeout=300, check=False)
+    assert (done.returncode, done.stdout.splitlines(), done.stderr) == (1, ["error: ValueError"], "")
+    assert not (tmp_path / "o1").exists()
+    # an output that cannot be written: the line fails as it prints, outside the except block; the hooks print the
+    # class alone on the error output, and no message of the run, no traceback and no chained error reach it
+    unwritable = tmp_path / "unwritable.txt"
+    unwritable.write_text("", encoding="utf-8")
+    with unwritable.open("rb") as handle:  # opened for reading: every write to it fails
+        done = subprocess.run([*command, "--out", str(tmp_path / "o2")], stdout=handle, stderr=subprocess.PIPE,
+                              text=True, encoding="utf-8", errors="replace", cwd=tmp_path, timeout=300, check=False)
+    lines = done.stderr.splitlines()
+    assert done.returncode != 0 and lines, done.returncode
+    assert all(re.fullmatch(r"error: [A-Za-z_][A-Za-z0-9_]*", line) for line in lines), len(lines)
+    assert MARK not in done.stderr and "Traceback" not in done.stderr
+    assert not (tmp_path / "o2").exists()
+
+
+def test_a_planted_run_that_fails_inside_the_measuring_prints_its_class_alone(tmp_path, capsys, monkeypatch):
+    run = s.write_chain_run(tmp_path / "runs", "planted")
+    plant_marks(run)
+    raised = []
+
+    def failing(path, _notes):  # an error whose message holds the run's own text, the planted marks with it
+        error = ValueError((Path(path) / "level.json").read_text(encoding="utf-8"))
+        raised.append(error)
+        raise error
+
+    monkeypatch.setattr(rm.ri, "_chain_level", failing)
+    assert rm.main([str(run), "--out", str(tmp_path / "out")]) == 1
+    assert len(raised) == 1 and MARK in str(raised[0])
+    assert _printed(capsys) == ["error: ValueError"] and not (tmp_path / "out").exists()
+
+
+def _set_last_invocation(launcher: Path, **fields) -> None:
+    """The launcher's ``run_manifest.json`` with its last invocation changed; ``...`` removes a key."""
+    path = launcher / "run_manifest.json"
+    manifest = _load(path)
+    last = {k: v for k, v in manifest["invocations"][-1].items() if fields.get(k, None) is not ...}
+    last.update({k: v for k, v in fields.items() if v is not ...})
+    manifest["invocations"][-1] = last
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+
+
+SEARCH_FIELDS = ("paper_summary_sha256", "pareto_front_sha256", "front_verified_points", "front_points",
+                 "front_verification", "hv_verified_front", "final_hv_search_rows")
+
+
+def test_the_measured_launchers_end_not_ended_inside_a_chain_and_not_done(tmp_path, capsys):
+    runs = tmp_path / "runs"
+    run = s.write_chain_run(runs, "cut")
+    launcher = _launcher(run)
+    d = rm.measure(run)
+    assert d["search_end"] == {"launcher": s.CHAIN_RUN_IDS["search"], "end": "done"}
+    assert not any(x["field"] == "search_end" for x in d["reasons"])
+    # a search child that the chain ended at its deadline: its last invocation has no ended (absent, None), or its
+    # manifest cannot be read; the run is read, and the search's fields are empty with a code of their own
+    for i, case in enumerate(({"ended": ...}, {"ended": None}, None)):
+        if case is None:
+            (launcher / "run_manifest.json").write_text("{ no json", encoding="utf-8")
+        else:
+            _set_last_invocation(launcher, **case)
+        out = tmp_path / f"cut_{i}"
+        assert rm.main([str(run), "--out", str(out)]) == 0
+        lines = _printed(capsys)
+        _check_printed(lines, out, "cut")
+        assert {f"empty {field}: search_not_ended" for field in SEARCH_FIELDS} <= set(lines)
+        d = _load(out / "cut_measures.json")
+        assert d["search_end"] == {"launcher": s.CHAIN_RUN_IDS["search"], "end": "not_ended"}
+        assert (d["front"]["verified_points"], d["hypervolume"]["value"], d["identity"]["launcher_commits"]) == (
+            None, None, None)
+        assert d["convergence"]["value"] == "pass" and d["agents"]["totals"]["all_eight"]["calls"] > 0  # the rest read
+    # an end that does not begin with "done:" (an exit 9, a stop), inside a chain, as a separate search and as the run
+    # folder: read as it stands, with a reason beside it; the text is compared in code and never printed
+    run = s.write_chain_run(runs, "stopped")
+    _set_last_invocation(_launcher(run), ended=f"stop: wall deadline reached (240 min); resumable {MARK}")
+    plain = s.write_chain_run(runs, "plain", search=False)
+    separate = s.write_run(runs, "stopped_launcher", agents=True, exit_code=9)
+    for name, argv in (("stopped", [str(run)]), ("plain", [str(plain), "--search-run", str(separate)]),
+                       ("stopped_launcher", [str(separate)])):
+        out = tmp_path / f"o_{name}"
+        assert rm.main([*argv, "--out", str(out)]) == 0
+        lines = _printed(capsys)
+        _check_printed(lines, out, name)
+        assert "reason search_end: launcher_not_done" in lines and not any(MARK in line for line in lines)
+        d = _load(out / f"{name}_measures.json")
+        assert d["search_end"]["end"] == "not_done" and d["front"]["verified_points"] is not None
+        assert {"field": "search_end", "reason": "launcher_not_done"} in d["reasons"]
+
+
+def test_the_sign_of_more_than_one_launcher_invocation_leaves_out_a_dry_run(tmp_path):
+    run = s.write_chain_run(tmp_path / "runs", "dry_then_start")
+    path = _launcher(run) / "run_manifest.json"
+    manifest = _load(path)
+    start = manifest["invocations"][-1]
+    dry = {**start, "run_id": "a_made_up_dry_run", "ended": "dry run: every check passed; no HYSYS started"}
+    unended = {k: v for k, v in start.items() if k != "ended"}
+    for invocations, expected in (([dry, start], False), ([dry, dry, start], False), ([start], False),
+                                  ([dry, start, {**start, "run_id": "a_made_up_resume"}], True), ([unended, start], True)):
+        path.write_text(json.dumps({**manifest, "invocations": invocations}), encoding="utf-8")
+        signs = [x["sign"] for x in rm.measure(run)["autonomy"]["signs"]]
+        assert ("launcher_invocations_more_than_one" in signs) is expected, invocations
+
+
+def _hold_unshared(path: Path):
+    """Open ``path`` on Windows with no sharing, so that every other open of it fails until the handle is
+    closed; returns the function that closes it, or None where this cannot be done here."""
+    if os.name != "nt":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateFileW.restype = wintypes.HANDLE
+    kernel32.CreateFileW.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD,
+                                     wintypes.DWORD, wintypes.HANDLE)
+    kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+    handle = kernel32.CreateFileW(str(path), 0x80000000, 0, None, 3, 0x80, None)  # read, no sharing, existing
+    if handle in (None, wintypes.HANDLE(-1).value):
+        return None
+    return lambda: kernel32.CloseHandle(handle)
+
+
+def test_a_log_that_cannot_be_opened_is_refused(tmp_path, capsys):
+    run = s.write_chain_run(tmp_path / "runs", "standin_chain")
+    log = run / "run_case_log.jsonl"
+    release = _hold_unshared(log)
+    if release is None:  # elsewhere: no permission to read it, where the user is not one that reads every file
+        log.chmod(0)
+        if os.access(log, os.R_OK):
+            log.chmod(0o644)
+            pytest.skip("this machine lets the test read a file that it cannot keep from being opened")
+
+        def release():
+            log.chmod(0o644)
+
+    try:
+        with pytest.raises(OSError):
+            log.read_bytes()  # the log cannot be opened
+        assert rm.main([str(run), "--out", str(tmp_path / "out")]) == 2
+    finally:
+        release()
+    assert _printed(capsys) == ["refused: " + rm.LOG_UNREADABLE] and not (tmp_path / "out").exists()
+    assert rm.main([str(run), "--out", str(tmp_path / "out")]) == 0  # once it can be opened, the run is read
+    _check_printed(_printed(capsys), tmp_path / "out", "standin_chain")
+
+
+def test_an_out_through_a_link_alone_a_search_run_junction_and_a_linked_folder_above_the_run(tmp_path, capsys):
+    runs = tmp_path / "runs"
+    run = s.write_chain_run(runs, "standin_chain")
+    separate = s.write_run(runs, "separate_launcher", agents=True)
+    tree, held, links = tmp_path / "a_tree", tmp_path / "a_run", tmp_path / "links"
+    (tree / ".git").mkdir(parents=True)
+    (tree / "inner").mkdir()
+    (held / "inner").mkdir(parents=True)
+    (held / "run_manifest.json").write_text("{}", encoding="utf-8")
+    links.mkdir()
+    if not (_make_link(links / "to_tree", tree / "inner") and _make_link(links / "to_run", held / "inner")
+            and _make_link(links / "to_launcher", separate) and _make_link(links / "to_runs", runs)):
+        pytest.skip("this machine makes neither a symbolic link nor a junction")
+    measures = tmp_path / "measures"
+    assert rm.main([str(run), "--out", str(measures)]) == 0
+    _check_printed(_printed(capsys), measures, "standin_chain")
+    for out in (links / "to_tree" / "out", links / "to_run" / "out"):  # only the resolved path reaches .git or the file
+        assert rm.main([str(run), "--out", str(out)]) == 2
+        assert rm.main(["combine", str(measures), "--out", str(out)]) == 2
+    assert rm.main([str(run), "--out", str(tmp_path / "o1"), "--search-run", str(links / "to_launcher")]) == 2
+    assert _printed(capsys) == ["refused: --out lies inside a git working tree"] * 2 + [
+        "refused: --out lies in a run folder: it or a folder above it holds run_manifest.json"] * 2 + [
+        "refused: the --search-run folder is a link or a junction"]
+    assert not (tree / "inner" / "out").exists() and not (held / "inner" / "out").exists()
+    assert not (tmp_path / "o1").exists()
+    # the check on the path as given looks at the folder itself and at no part above it: a run reached through a
+    # linked folder above it is read, on its resolved path
+    assert rm.main([str(links / "to_runs" / "standin_chain"), "--out", str(tmp_path / "o2")]) == 0
+    _check_printed(_printed(capsys), tmp_path / "o2", "standin_chain")
 
 
 # -- copies of the committed development runs, in run-folder layout -------------------------------------------------
