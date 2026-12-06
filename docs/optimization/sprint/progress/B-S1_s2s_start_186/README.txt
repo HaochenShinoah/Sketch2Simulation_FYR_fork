@@ -15,6 +15,8 @@ Changed by B-S1 for amendment 194, 194.5, item 7 (6 Dec): the advising session's
 after any other exit, 194.5, item 5), the first words of the line on a refusal, and one number for the search's length.
 Changed by B-S1 for amendment 198, 198.2, item 4 (b) (6 Dec): under step 5 what its script checks and what it does not;
 under steps 5 and 5b what to do while they run, and after a red error that follows the line 'launcher started'.
+Changed by B-S1 for amendment 199, 199.5, item 1 (6 Dec): step 5's older sentence on the checks that come before the first
+line of start.txt (193.2, item 2) struck.
 
 WHAT LIES HERE
   tpl\            the six scripts' templates, their places marked @@...@@. A template is never started.
@@ -88,8 +90,7 @@ fails, and reports after its line)
   5. The line that step 4 printed: ...\4_lineA_start.ps1 -RunName new_whole_search_rec_<stamp> -Folder C:\work\s2s_run_cs4
      The search of record; the window waits for the launcher: about 8 to 8.5 hours with a healthy F1 (186.2, item 3). Do
      not press Ctrl+C. Do not close the window. Keep the machine awake (70.3, item 3). If the window closes or a Ctrl+C
-     happens: type nothing and tell B-S1. The checks of the two protected cases, the stored line and the key file come
-     before the first line of start.txt (193.2, item 2). A second start of the same folder is refused: this folder was
+     happens: type nothing and tell B-S1. A second start of the same folder is refused: this folder was
      started once; step 5 does not start it again (193.2, item 5).
      Read the last line (193.2, item 4). EXIT 0: tell B-S1, then type the step 6 line that the script printed. EXIT 9:
      stop. Tell B-S1. Type nothing. Wait for the advising session's word. It tells you what to type next. Any other exit:
