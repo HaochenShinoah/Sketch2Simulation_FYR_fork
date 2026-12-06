@@ -1,134 +1,342 @@
-######## A_crash
-== 190.6, item 4: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
-run folder: A_crash (exists)
-the person's start.txt: lines 'launcher exit': 1; exits 9
-the person's resume.txt: none
-run_manifest.json: invocations 2 (dry runs 1, others 1)
-  invocation 1: ended begins 'done:'
-  invocation 2: ended begins with F1's stop at the session's restart limit (the ended of 190.6, item 4)
-search folders: 1
-  ledger: found; rows 7; lines not read as a row 0
-  rows by origin: init 2, search 2, verify 3
-  verify rows: 3; by failure label: com_error 1, none 2
-  rows with a G1 crash event: 2; by origin and its restart's outcome: init/reopened 1, verify/failed 1
-  a crash whose restart failed at the restart limit: eval_id 7, origin verify, failure label com_error
-  crash rows of an origin other than init whose restart is not reopened (A4 line 2 fails on such a row): 1
-  restart attempts without a row (g1/restart_attempts): files 0, not readable 0; by the attempt's origin: none; by the error's type: none
-  of them with a restart refused at the restart limit: 0; that restart's trigger: none
-SHAPE: THE CRASH PATH
-what follows by 190.6, item 4 (the advising session's ruling, its word alone): no resume; line A runs again in a new run folder on the advising session's word, from the same chain folder, and the stopped folder stays as a record (the record check's item 6, A4 line 2, fails on it for good)
-(reader exit 0)
-######## B_timeout
-== 190.6, item 4: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
-run folder: B_timeout (exists)
-the person's start.txt: lines 'launcher exit': 1; exits 9
-the person's resume.txt: none
-run_manifest.json: invocations 2 (dry runs 1, others 1)
-  invocation 1: ended begins 'done:'
-  invocation 2: ended begins with F1's stop at the session's restart limit (the ended of 190.6, item 4)
-search folders: 1
-  ledger: found; rows 8; lines not read as a row 0
-  rows by origin: init 2, search 2, verify 4
-  verify rows: 4; by failure label: none 2, timeout 2
-  rows with a G1 crash event: 1; by origin and its restart's outcome: init/reopened 1
-  crash rows of an origin other than init whose restart is not reopened (A4 line 2 fails on such a row): 0
-  restart attempts without a row (g1/restart_attempts): files 1, not readable 0; by the attempt's origin: verify 1; by the error's type: RestartLimit 1
-  of them with a restart refused at the restart limit: 1; that restart's trigger: session_unavailable 1
-SHAPE: THE TIMEOUT PATH
-what follows by 190.6, item 4 (the advising session's ruling, its word alone): step 5b, the resume, on the advising session's word
-(reader exit 0)
-######## C_both
-== 190.6, item 4: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
-run folder: C_both (exists)
-the person's start.txt: lines 'launcher exit': 1; exits 9
-the person's resume.txt: none
-run_manifest.json: invocations 2 (dry runs 1, others 1)
-  invocation 1: ended begins 'done:'
-  invocation 2: ended begins with F1's stop at the session's restart limit (the ended of 190.6, item 4)
-search folders: 1
-  ledger: found; rows 7; lines not read as a row 0
-  rows by origin: init 2, search 2, verify 3
-  verify rows: 3; by failure label: com_error 1, none 2
-  rows with a G1 crash event: 2; by origin and its restart's outcome: init/reopened 1, verify/failed 1
-  a crash whose restart failed at the restart limit: eval_id 7, origin verify, failure label com_error
-  crash rows of an origin other than init whose restart is not reopened (A4 line 2 fails on such a row): 1
-  restart attempts without a row (g1/restart_attempts): files 1, not readable 0; by the attempt's origin: verify 1; by the error's type: RestartLimit 1
-  of them with a restart refused at the restart limit: 1; that restart's trigger: session_unavailable 1
-SHAPE: BOTH SHAPES FOUND
-what follows by 190.6, item 4 (the advising session's ruling, its word alone): not one of the two shapes of the ruling: the advising session reads it
-(reader exit 0)
-######## D_lost_save
-== 190.6, item 4: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
-run folder: D_lost_save (exists)
-the person's start.txt: lines 'launcher exit': 1; exits 9
-the person's resume.txt: none
-run_manifest.json: invocations 2 (dry runs 1, others 1)
-  invocation 1: ended begins 'done:'
-  invocation 2: ended F1/F2 failed, NOT at the restart limit
-search folders: 1
-  ledger: found; rows 6; lines not read as a row 0
-  rows by origin: init 2, search 2, verify 2
-  verify rows: 2; by failure label: none 2
-  rows with a G1 crash event: 1; by origin and its restart's outcome: init/reopened 1
-  crash rows of an origin other than init whose restart is not reopened (A4 line 2 fails on such a row): 0
-  restart attempts without a row (g1/restart_attempts): files 1, not readable 0; by the attempt's origin: search 1; by the error's type: SessionTimeout 1
-  of them with a restart refused at the restart limit: 0; that restart's trigger: none
-SHAPE: NEITHER SHAPE: no verify row and no restart attempt of a verify holds a restart refused at the limit
-what follows by 190.6, item 4 (the advising session's ruling, its word alone): not one of the two shapes of the ruling: the advising session reads it
-(reader exit 0)
-######## E_broken
-== 190.6, item 4: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
-run folder: E_broken (exists)
-the person's start.txt: lines 'launcher exit': 1; exits 9
-the person's resume.txt: none
-run_manifest.json: none
-search folders: 1
-  ledger: found; rows 0; lines not read as a row 2
-  rows by origin: none
-  verify rows: 0; by failure label: none
-  rows with a G1 crash event: 0; by origin and its restart's outcome: none
-  crash rows of an origin other than init whose restart is not reopened (A4 line 2 fails on such a row): 0
-  restart attempts without a row (g1/restart_attempts): files 0, not readable 0; by the attempt's origin: none; by the error's type: none
-  of them with a restart refused at the restart limit: 0; that restart's trigger: none
-SHAPE: NEITHER SHAPE: no verify row and no restart attempt of a verify holds a restart refused at the limit
-what follows by 190.6, item 4 (the advising session's ruling, its word alone): not one of the two shapes of the ruling: the advising session reads it
-(reader exit 0)
-######## F_partial_resumed
-== 190.6, item 4: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
-run folder: F_partial_resumed (exists)
-the person's start.txt: lines 'launcher exit': 1; exits 9
-the person's resume.txt: lines 'launcher exit': 1; exits 9
-run_manifest.json: invocations 2 (dry runs 1, others 1)
-  invocation 1: ended begins 'done:'
-  invocation 2: ended begins with F1's stop at the session's restart limit (the ended of 190.6, item 4)
-search folders: 1
-  ledger: found; rows 7; lines not read as a row 1
-  rows by origin: init 2, search 2, verify 3
-  verify rows: 3; by failure label: none 2, timeout 1
-  rows with a G1 crash event: 1; by origin and its restart's outcome: init/reopened 1
-  crash rows of an origin other than init whose restart is not reopened (A4 line 2 fails on such a row): 0
-  restart attempts without a row (g1/restart_attempts): files 1, not readable 0; by the attempt's origin: verify 1; by the error's type: RestartLimit 1
-  of them with a restart refused at the restart limit: 1; that restart's trigger: session_unavailable 1
-SHAPE: THE TIMEOUT PATH
-what follows by 190.6, item 4 (the advising session's ruling, its word alone): step 5b, the resume, on the advising session's word
-(reader exit 0)
-######## G_search_crash_at_limit
-== 190.6, item 4: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
-run folder: G_search_crash_at_limit (exists)
-the person's start.txt: lines 'launcher exit': 1; exits 9
-the person's resume.txt: none
-run_manifest.json: invocations 2 (dry runs 1, others 1)
-  invocation 1: ended begins 'done:'
-  invocation 2: ended begins 'error_exit:'
-search folders: 1
-  ledger: found; rows 7; lines not read as a row 0
-  rows by origin: init 2, search 3, verify 2
-  verify rows: 2; by failure label: none 2
-  rows with a G1 crash event: 2; by origin and its restart's outcome: init/reopened 1, search/failed 1
-  a crash whose restart failed at the restart limit: eval_id 7, origin search, failure label com_error
-  crash rows of an origin other than init whose restart is not reopened (A4 line 2 fails on such a row): 1
-  restart attempts without a row (g1/restart_attempts): files 0, not readable 0; by the attempt's origin: none; by the error's type: none
-  of them with a restart refused at the restart limit: 0; that restart's trigger: none
-SHAPE: NEITHER SHAPE: no verify row and no restart attempt of a verify holds a restart refused at the limit
-what follows by 190.6, item 4 (the advising session's ruling, its word alone): not one of the two shapes of the ruling: the advising session reads it
-(reader exit 0)
+== A_crash: exit 0, as meant
+   == 190.6, item 4, and 194.6, item 2: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
+   run folder: A_crash (exists)
+   the person's start.txt: lines 'launcher exit': 1; exits 9
+   the person's resume.txt: none
+   run_manifest.json: invocations 2 (dry runs 1, others 1)
+     invocation 1: a dry run; ended begins with dry run:
+     invocation 2: no dry run; ended begins with F1's text of the restart limit; THE REFERENCE (the last that is no dry run)
+   search folders: 1
+     search folder 1:
+     ledger: found; rows 9, of them of the reference run_id 9 (only these count for a shape), others 0; lines not read as a row 0
+     rows of the reference by origin: backbone 1, base 1, init 2, screening 2, verify 3
+     verify rows of the reference: 3; by failure label: com_error 1, none 1, timeout 1
+     rows of the reference with a G1 crash event: 2; by origin and its restart's outcome: init/reopened 1, verify/failed 1
+     a crash whose restart failed at the restart limit: eval_id 9, origin verify, failure label com_error
+     a4_events.jsonl: found; crash_drill lines 1; lines not read 0; the drill's row: eval_id 4, origin init, a crash event yes, its restart reopened
+     crash rows not reopened, the drill's own row left out, in every row of the ledger as A4 line 2 reads it: 1; by origin: verify 1; of them init rows (the first design): 0
+       eval_id 9, origin verify, label com_error, restart failed
+     194.6, item 2, the two new counts: files g1/*.json.tmp 0; checkpoints g1/N.json whose N is no eval_id of the ledger 0 (of 2 checkpoints; other .json files in g1 0; temporary files in g1/restart_attempts 0)
+     restart attempts without a row (g1/restart_attempts): files 0, not readable 0, of the reference run_id 0 (only these count), others 0; of the reference, by the attempt's origin: none; by the error's type: none
+     of the reference's attempts, with a restart refused at the restart limit: 0; that restart's trigger: none
+   SHAPE: THE CRASH PATH
+   what follows by 190.6, item 4, and 194.6 (the advising session's ruling, its word alone): no resume; line A runs again in a new run folder on the advising session's word, from the same chain folder, and the stopped folder stays as a record (the record check's item 6, A4 line 2, fails on it for good)
+== B_timeout: exit 0, as meant
+   == 190.6, item 4, and 194.6, item 2: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
+   run folder: B_timeout (exists)
+   the person's start.txt: lines 'launcher exit': 1; exits 9
+   the person's resume.txt: none
+   run_manifest.json: invocations 2 (dry runs 1, others 1)
+     invocation 1: a dry run; ended begins with dry run:
+     invocation 2: no dry run; ended begins with F1's text of the restart limit; THE REFERENCE (the last that is no dry run)
+   search folders: 1
+     search folder 1:
+     ledger: found; rows 9, of them of the reference run_id 9 (only these count for a shape), others 0; lines not read as a row 0
+     rows of the reference by origin: backbone 1, base 1, init 2, screening 2, verify 3
+     verify rows of the reference: 3; by failure label: none 1, timeout 2
+     rows of the reference with a G1 crash event: 1; by origin and its restart's outcome: init/reopened 1
+     a4_events.jsonl: found; crash_drill lines 1; lines not read 0; the drill's row: eval_id 4, origin init, a crash event yes, its restart reopened
+     crash rows not reopened, the drill's own row left out, in every row of the ledger as A4 line 2 reads it: 0; by origin: none; of them init rows (the first design): 0
+     194.6, item 2, the two new counts: files g1/*.json.tmp 0; checkpoints g1/N.json whose N is no eval_id of the ledger 0 (of 1 checkpoints; other .json files in g1 0; temporary files in g1/restart_attempts 0)
+     restart attempts without a row (g1/restart_attempts): files 1, not readable 0, of the reference run_id 1 (only these count), others 0; of the reference, by the attempt's origin: verify 1; by the error's type: RestartLimit 1
+     of the reference's attempts, with a restart refused at the restart limit: 1; that restart's trigger: session_unavailable 1
+   SHAPE: THE TIMEOUT PATH
+   what follows by 190.6, item 4, and 194.6 (the advising session's ruling, its word alone): step 5b, the resume, on the advising session's word alone; the two new counts are 0 and no crash row beside the drill's is left without a reopened restart (194.6, item 3)
+== C_both: exit 0, as meant
+   == 190.6, item 4, and 194.6, item 2: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
+   run folder: C_both (exists)
+   the person's start.txt: lines 'launcher exit': 1; exits 9
+   the person's resume.txt: none
+   run_manifest.json: invocations 2 (dry runs 1, others 1)
+     invocation 1: a dry run; ended begins with dry run:
+     invocation 2: no dry run; ended begins with F1's text of the restart limit; THE REFERENCE (the last that is no dry run)
+   search folders: 1
+     search folder 1:
+     ledger: found; rows 9, of them of the reference run_id 9 (only these count for a shape), others 0; lines not read as a row 0
+     rows of the reference by origin: backbone 1, base 1, init 2, screening 2, verify 3
+     verify rows of the reference: 3; by failure label: com_error 1, none 1, timeout 1
+     rows of the reference with a G1 crash event: 2; by origin and its restart's outcome: init/reopened 1, verify/failed 1
+     a crash whose restart failed at the restart limit: eval_id 9, origin verify, failure label com_error
+     a4_events.jsonl: found; crash_drill lines 1; lines not read 0; the drill's row: eval_id 4, origin init, a crash event yes, its restart reopened
+     crash rows not reopened, the drill's own row left out, in every row of the ledger as A4 line 2 reads it: 1; by origin: verify 1; of them init rows (the first design): 0
+       eval_id 9, origin verify, label com_error, restart failed
+     194.6, item 2, the two new counts: files g1/*.json.tmp 0; checkpoints g1/N.json whose N is no eval_id of the ledger 0 (of 2 checkpoints; other .json files in g1 0; temporary files in g1/restart_attempts 0)
+     restart attempts without a row (g1/restart_attempts): files 1, not readable 0, of the reference run_id 1 (only these count), others 0; of the reference, by the attempt's origin: verify 1; by the error's type: RestartLimit 1
+     of the reference's attempts, with a restart refused at the restart limit: 1; that restart's trigger: session_unavailable 1
+   SHAPE: BOTH SHAPES FOUND: report
+   what follows by 190.6, item 4, and 194.6 (the advising session's ruling, its word alone): not one of the two shapes of the ruling: the advising session reads it; never step 5b
+== D_lost_save: exit 0, as meant
+   == 190.6, item 4, and 194.6, item 2: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
+   run folder: D_lost_save (exists)
+   the person's start.txt: lines 'launcher exit': 1; exits 9
+   the person's resume.txt: none
+   run_manifest.json: invocations 2 (dry runs 1, others 1)
+     invocation 1: a dry run; ended begins with dry run:
+     invocation 2: no dry run; ended begins with another text; THE REFERENCE (the last that is no dry run)
+   search folders: 1
+     search folder 1:
+     ledger: found; rows 8, of them of the reference run_id 8 (only these count for a shape), others 0; lines not read as a row 0
+     rows of the reference by origin: backbone 1, base 1, init 2, screening 2, verify 2
+     verify rows of the reference: 2; by failure label: none 1, timeout 1
+     rows of the reference with a G1 crash event: 1; by origin and its restart's outcome: init/reopened 1
+     a4_events.jsonl: found; crash_drill lines 1; lines not read 0; the drill's row: eval_id 4, origin init, a crash event yes, its restart reopened
+     crash rows not reopened, the drill's own row left out, in every row of the ledger as A4 line 2 reads it: 0; by origin: none; of them init rows (the first design): 0
+     194.6, item 2, the two new counts: files g1/*.json.tmp 0; checkpoints g1/N.json whose N is no eval_id of the ledger 0 (of 1 checkpoints; other .json files in g1 0; temporary files in g1/restart_attempts 0)
+     restart attempts without a row (g1/restart_attempts): files 1, not readable 0, of the reference run_id 1 (only these count), others 0; of the reference, by the attempt's origin: search 1; by the error's type: SessionTimeout 1
+     of the reference's attempts, with a restart refused at the restart limit: 0; that restart's trigger: none
+   NOT THE EXIT 9 OF THE RULING: report (start.txt holds 1 lines 'launcher exit', exit 9; the last invocation's ended begins with another text)
+   SHAPE: none printed (194.6, item 2); never step 5b
+   what follows: B-S1 reports the exit, this output and 194.6, item 3's lines in its note; the advising session rules
+== E_broken: exit 0, as meant
+   == 190.6, item 4, and 194.6, item 2: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
+   run folder: E_broken (exists)
+   the person's start.txt: lines 'launcher exit': 1; exits 9
+   the person's resume.txt: none
+   run_manifest.json: none
+   search folders: 1
+     search folder 1:
+     ledger: found; rows 0, of them of the reference run_id 0 (only these count for a shape), others 0; lines not read as a row 2
+     rows of the reference by origin: none
+     verify rows of the reference: 0; by failure label: none
+     rows of the reference with a G1 crash event: 0; by origin and its restart's outcome: none
+     a4_events.jsonl: found; crash_drill lines 1; lines not read 0; the drill's row: none found (every crash row is counted below)
+     crash rows not reopened, the drill's own row left out, in every row of the ledger as A4 line 2 reads it: 0; by origin: none; of them init rows (the first design): 0
+     194.6, item 2, the two new counts: files g1/*.json.tmp 0; checkpoints g1/N.json whose N is no eval_id of the ledger 0 (of 0 checkpoints; other .json files in g1 0; temporary files in g1/restart_attempts 0)
+     restart attempts without a row (g1/restart_attempts): files 0, not readable 0, of the reference run_id 0 (only these count), others 0; of the reference, by the attempt's origin: none; by the error's type: none
+     of the reference's attempts, with a restart refused at the restart limit: 0; that restart's trigger: none
+   no invocation that is no dry run with a run_id: report
+   NOT THE EXIT 9 OF THE RULING: report (start.txt holds 1 lines 'launcher exit', exit 9; the last invocation's ended no invocation)
+   SHAPE: none printed (194.6, item 2); never step 5b
+   what follows: B-S1 reports the exit, this output and 194.6, item 3's lines in its note; the advising session rules
+== F_exit9_after_resume_old_attempt: exit 0, as meant
+   == 190.6, item 4, and 194.6, item 2: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
+   run folder: F_exit9_after_resume_old_attempt (exists)
+   the person's start.txt: lines 'launcher exit': 1; exits 9
+   the person's resume.txt: lines 'launcher exit': 1; exits 9
+   run_manifest.json: invocations 3 (dry runs 1, others 2)
+     invocation 1: a dry run; ended begins with dry run:
+     invocation 2: no dry run; ended begins with F1's text of the restart limit
+     invocation 3: no dry run; ended begins with F1's text of the restart limit; THE REFERENCE (the last that is no dry run)
+   search folders: 1
+     search folder 1:
+     ledger: found; rows 10, of them of the reference run_id 1 (only these count for a shape), others 9; lines not read as a row 0
+     rows of the reference by origin: verify 1
+     verify rows of the reference: 1; by failure label: none 1
+     rows of the reference with a G1 crash event: 0; by origin and its restart's outcome: none
+     a4_events.jsonl: found; crash_drill lines 1; lines not read 0; the drill's row: eval_id 4, origin init, a crash event yes, its restart reopened
+     crash rows not reopened, the drill's own row left out, in every row of the ledger as A4 line 2 reads it: 0; by origin: none; of them init rows (the first design): 0
+     194.6, item 2, the two new counts: files g1/*.json.tmp 0; checkpoints g1/N.json whose N is no eval_id of the ledger 0 (of 1 checkpoints; other .json files in g1 0; temporary files in g1/restart_attempts 0)
+     restart attempts without a row (g1/restart_attempts): files 1, not readable 0, of the reference run_id 0 (only these count), others 1; of the reference, by the attempt's origin: none; by the error's type: none
+     of the reference's attempts, with a restart refused at the restart limit: 0; that restart's trigger: none
+   the one resume is used: report (194.6, item 2: never step 5b)
+   SHAPE: none printed (194.6, item 2); never step 5b
+   what follows: B-S1 reports the exit, this output and 194.6, item 3's lines in its note; the advising session rules
+== G_search_crash_at_limit: exit 0, as meant
+   == 190.6, item 4, and 194.6, item 2: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
+   run folder: G_search_crash_at_limit (exists)
+   the person's start.txt: lines 'launcher exit': 1; exits 9
+   the person's resume.txt: none
+   run_manifest.json: invocations 2 (dry runs 1, others 1)
+     invocation 1: a dry run; ended begins with dry run:
+     invocation 2: no dry run; ended begins with another text; THE REFERENCE (the last that is no dry run)
+   search folders: 1
+     search folder 1:
+     ledger: found; rows 9, of them of the reference run_id 9 (only these count for a shape), others 0; lines not read as a row 0
+     rows of the reference by origin: backbone 1, base 1, init 2, screening 2, search 1, verify 2
+     verify rows of the reference: 2; by failure label: none 1, timeout 1
+     rows of the reference with a G1 crash event: 2; by origin and its restart's outcome: init/reopened 1, search/failed 1
+     a crash whose restart failed at the restart limit: eval_id 9, origin search, failure label com_error
+     a4_events.jsonl: found; crash_drill lines 1; lines not read 0; the drill's row: eval_id 4, origin init, a crash event yes, its restart reopened
+     crash rows not reopened, the drill's own row left out, in every row of the ledger as A4 line 2 reads it: 1; by origin: search 1; of them init rows (the first design): 0
+       eval_id 9, origin search, label com_error, restart failed
+     194.6, item 2, the two new counts: files g1/*.json.tmp 0; checkpoints g1/N.json whose N is no eval_id of the ledger 0 (of 2 checkpoints; other .json files in g1 0; temporary files in g1/restart_attempts 0)
+     restart attempts without a row (g1/restart_attempts): files 0, not readable 0, of the reference run_id 0 (only these count), others 0; of the reference, by the attempt's origin: none; by the error's type: none
+     of the reference's attempts, with a restart refused at the restart limit: 0; that restart's trigger: none
+   NOT THE EXIT 9 OF THE RULING: report (start.txt holds 1 lines 'launcher exit', exit 9; the last invocation's ended begins with another text)
+   SHAPE: none printed (194.6, item 2); never step 5b
+   what follows: B-S1 reports the exit, this output and 194.6, item 3's lines in its note; the advising session rules
+== H_attempt_of_another_run_id: exit 0, as meant
+   == 190.6, item 4, and 194.6, item 2: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
+   run folder: H_attempt_of_another_run_id (exists)
+   the person's start.txt: lines 'launcher exit': 1; exits 9
+   the person's resume.txt: none
+   run_manifest.json: invocations 2 (dry runs 1, others 1)
+     invocation 1: a dry run; ended begins with dry run:
+     invocation 2: no dry run; ended begins with F1's text of the restart limit; THE REFERENCE (the last that is no dry run)
+   search folders: 1
+     search folder 1:
+     ledger: found; rows 9, of them of the reference run_id 9 (only these count for a shape), others 0; lines not read as a row 0
+     rows of the reference by origin: backbone 1, base 1, init 2, screening 2, verify 3
+     verify rows of the reference: 3; by failure label: none 1, timeout 2
+     rows of the reference with a G1 crash event: 1; by origin and its restart's outcome: init/reopened 1
+     a4_events.jsonl: found; crash_drill lines 1; lines not read 0; the drill's row: eval_id 4, origin init, a crash event yes, its restart reopened
+     crash rows not reopened, the drill's own row left out, in every row of the ledger as A4 line 2 reads it: 0; by origin: none; of them init rows (the first design): 0
+     194.6, item 2, the two new counts: files g1/*.json.tmp 0; checkpoints g1/N.json whose N is no eval_id of the ledger 0 (of 1 checkpoints; other .json files in g1 0; temporary files in g1/restart_attempts 0)
+     restart attempts without a row (g1/restart_attempts): files 1, not readable 0, of the reference run_id 0 (only these count), others 1; of the reference, by the attempt's origin: none; by the error's type: none
+     of the reference's attempts, with a restart refused at the restart limit: 0; that restart's trigger: none
+   SHAPE: NEITHER SHAPE: no verify row and no restart attempt of a verify of the reference holds a restart refused at the limit: report
+   what follows by 190.6, item 4, and 194.6 (the advising session's ruling, its word alone): not one of the two shapes of the ruling: the advising session reads it; never step 5b
+== I_first_design_crash_at_limit: exit 0, as meant
+   == 190.6, item 4, and 194.6, item 2: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
+   run folder: I_first_design_crash_at_limit (exists)
+   the person's start.txt: lines 'launcher exit': 1; exits 9
+   the person's resume.txt: none
+   run_manifest.json: invocations 2 (dry runs 1, others 1)
+     invocation 1: a dry run; ended begins with dry run:
+     invocation 2: no dry run; ended begins with F1's text of the restart limit; THE REFERENCE (the last that is no dry run)
+   search folders: 1
+     search folder 1:
+     ledger: found; rows 9, of them of the reference run_id 9 (only these count for a shape), others 0; lines not read as a row 0
+     rows of the reference by origin: backbone 1, base 1, init 3, screening 2, verify 2
+     verify rows of the reference: 2; by failure label: none 1, timeout 1
+     rows of the reference with a G1 crash event: 2; by origin and its restart's outcome: init/failed 1, init/reopened 1
+     a crash whose restart failed at the restart limit: eval_id 9, origin init, failure label com_error
+     a4_events.jsonl: found; crash_drill lines 1; lines not read 0; the drill's row: eval_id 4, origin init, a crash event yes, its restart reopened
+     crash rows not reopened, the drill's own row left out, in every row of the ledger as A4 line 2 reads it: 1; by origin: init 1; of them init rows (the first design): 1
+       eval_id 9, origin init, label com_error, restart failed
+     194.6, item 2, the two new counts: files g1/*.json.tmp 0; checkpoints g1/N.json whose N is no eval_id of the ledger 0 (of 2 checkpoints; other .json files in g1 0; temporary files in g1/restart_attempts 0)
+     restart attempts without a row (g1/restart_attempts): files 0, not readable 0, of the reference run_id 0 (only these count), others 0; of the reference, by the attempt's origin: none; by the error's type: none
+     of the reference's attempts, with a restart refused at the restart limit: 0; that restart's trigger: none
+   SHAPE: NEITHER SHAPE: no verify row and no restart attempt of a verify of the reference holds a restart refused at the limit: report
+   what follows by 190.6, item 4, and 194.6 (the advising session's ruling, its word alone): not one of the two shapes of the ruling: the advising session reads it; never step 5b
+== J_first_design_crash_beside_drill: exit 0, as meant
+   == 190.6, item 4, and 194.6, item 2: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
+   run folder: J_first_design_crash_beside_drill (exists)
+   the person's start.txt: lines 'launcher exit': 1; exits 9
+   the person's resume.txt: none
+   run_manifest.json: invocations 2 (dry runs 1, others 1)
+     invocation 1: a dry run; ended begins with dry run:
+     invocation 2: no dry run; ended begins with F1's text of the restart limit; THE REFERENCE (the last that is no dry run)
+   search folders: 1
+     search folder 1:
+     ledger: found; rows 10, of them of the reference run_id 10 (only these count for a shape), others 0; lines not read as a row 0
+     rows of the reference by origin: backbone 1, base 1, init 3, screening 2, verify 3
+     verify rows of the reference: 3; by failure label: none 1, timeout 2
+     rows of the reference with a G1 crash event: 2; by origin and its restart's outcome: init/reopened 1, init/unknown 1
+     a4_events.jsonl: found; crash_drill lines 1; lines not read 0; the drill's row: eval_id 4, origin init, a crash event yes, its restart reopened
+     crash rows not reopened, the drill's own row left out, in every row of the ledger as A4 line 2 reads it: 1; by origin: init 1; of them init rows (the first design): 1
+       eval_id 9, origin init, label com_error, restart unknown
+     194.6, item 2, the two new counts: files g1/*.json.tmp 0; checkpoints g1/N.json whose N is no eval_id of the ledger 0 (of 2 checkpoints; other .json files in g1 0; temporary files in g1/restart_attempts 0)
+     restart attempts without a row (g1/restart_attempts): files 1, not readable 0, of the reference run_id 1 (only these count), others 0; of the reference, by the attempt's origin: verify 1; by the error's type: RestartLimit 1
+     of the reference's attempts, with a restart refused at the restart limit: 1; that restart's trigger: session_unavailable 1
+   SHAPE: NOT CLEAN: a verify's attempt file refused at the restart limit, but 1 crash rows not reopened beside the drill's (A4 line 2 fails on them): report
+   what follows by 190.6, item 4, and 194.6 (the advising session's ruling, its word alone): not one of the two shapes of the ruling: the advising session reads it; never step 5b
+== K_two_search_folders: exit 0, as meant
+   == 190.6, item 4, and 194.6, item 2: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
+   run folder: K_two_search_folders (exists)
+   the person's start.txt: lines 'launcher exit': 1; exits 9
+   the person's resume.txt: none
+   run_manifest.json: invocations 2 (dry runs 1, others 1)
+     invocation 1: a dry run; ended begins with dry run:
+     invocation 2: no dry run; ended begins with F1's text of the restart limit; THE REFERENCE (the last that is no dry run)
+   search folders: 2
+     search folder 1:
+     ledger: found; rows 9, of them of the reference run_id 9 (only these count for a shape), others 0; lines not read as a row 0
+     rows of the reference by origin: backbone 1, base 1, init 2, screening 2, verify 3
+     verify rows of the reference: 3; by failure label: none 1, timeout 2
+     rows of the reference with a G1 crash event: 1; by origin and its restart's outcome: init/reopened 1
+     a4_events.jsonl: found; crash_drill lines 1; lines not read 0; the drill's row: eval_id 4, origin init, a crash event yes, its restart reopened
+     crash rows not reopened, the drill's own row left out, in every row of the ledger as A4 line 2 reads it: 0; by origin: none; of them init rows (the first design): 0
+     194.6, item 2, the two new counts: files g1/*.json.tmp 0; checkpoints g1/N.json whose N is no eval_id of the ledger 0 (of 1 checkpoints; other .json files in g1 0; temporary files in g1/restart_attempts 0)
+     restart attempts without a row (g1/restart_attempts): files 1, not readable 0, of the reference run_id 1 (only these count), others 0; of the reference, by the attempt's origin: verify 1; by the error's type: RestartLimit 1
+     of the reference's attempts, with a restart refused at the restart limit: 1; that restart's trigger: session_unavailable 1
+     search folder 2:
+     ledger: found; rows 9, of them of the reference run_id 9 (only these count for a shape), others 0; lines not read as a row 0
+     rows of the reference by origin: backbone 1, base 1, init 2, screening 2, verify 3
+     verify rows of the reference: 3; by failure label: none 1, timeout 2
+     rows of the reference with a G1 crash event: 1; by origin and its restart's outcome: init/reopened 1
+     a4_events.jsonl: found; crash_drill lines 1; lines not read 0; the drill's row: eval_id 4, origin init, a crash event yes, its restart reopened
+     crash rows not reopened, the drill's own row left out, in every row of the ledger as A4 line 2 reads it: 0; by origin: none; of them init rows (the first design): 0
+     194.6, item 2, the two new counts: files g1/*.json.tmp 0; checkpoints g1/N.json whose N is no eval_id of the ledger 0 (of 1 checkpoints; other .json files in g1 0; temporary files in g1/restart_attempts 0)
+     restart attempts without a row (g1/restart_attempts): files 1, not readable 0, of the reference run_id 1 (only these count), others 0; of the reference, by the attempt's origin: verify 1; by the error's type: RestartLimit 1
+     of the reference's attempts, with a restart refused at the restart limit: 1; that restart's trigger: session_unavailable 1
+   2 search folders, not one: report
+   SHAPE: none printed (194.6, item 2); never step 5b
+   what follows: B-S1 reports the exit, this output and 194.6, item 3's lines in its note; the advising session rules
+== L_tmp_and_orphan_checkpoint: exit 0, as meant
+   == 190.6, item 4, and 194.6, item 2: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
+   run folder: L_tmp_and_orphan_checkpoint (exists)
+   the person's start.txt: lines 'launcher exit': 1; exits 9
+   the person's resume.txt: none
+   run_manifest.json: invocations 2 (dry runs 1, others 1)
+     invocation 1: a dry run; ended begins with dry run:
+     invocation 2: no dry run; ended begins with F1's text of the restart limit; THE REFERENCE (the last that is no dry run)
+   search folders: 1
+     search folder 1:
+     ledger: found; rows 9, of them of the reference run_id 9 (only these count for a shape), others 0; lines not read as a row 0
+     rows of the reference by origin: backbone 1, base 1, init 2, screening 2, verify 3
+     verify rows of the reference: 3; by failure label: none 1, timeout 2
+     rows of the reference with a G1 crash event: 1; by origin and its restart's outcome: init/reopened 1
+     a4_events.jsonl: found; crash_drill lines 1; lines not read 0; the drill's row: eval_id 4, origin init, a crash event yes, its restart reopened
+     crash rows not reopened, the drill's own row left out, in every row of the ledger as A4 line 2 reads it: 0; by origin: none; of them init rows (the first design): 0
+     194.6, item 2, the two new counts: files g1/*.json.tmp 1; checkpoints g1/N.json whose N is no eval_id of the ledger 1 (of 2 checkpoints; other .json files in g1 0; temporary files in g1/restart_attempts 0)
+     restart attempts without a row (g1/restart_attempts): files 1, not readable 0, of the reference run_id 1 (only these count), others 0; of the reference, by the attempt's origin: verify 1; by the error's type: RestartLimit 1
+     of the reference's attempts, with a restart refused at the restart limit: 1; that restart's trigger: session_unavailable 1
+   SHAPE: NOT CLEAN: a verify's attempt file refused at the restart limit, but 1 files g1/*.json.tmp; 1 checkpoints with no row: report
+   what follows by 190.6, item 4, and 194.6 (the advising session's ruling, its word alone): not one of the two shapes of the ruling: the advising session reads it; never step 5b
+== M_two_exit_lines_in_start: exit 0, as meant
+   == 190.6, item 4, and 194.6, item 2: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
+   run folder: M_two_exit_lines_in_start (exists)
+   the person's start.txt: lines 'launcher exit': 2; exits 9, 9
+   the person's resume.txt: none
+   run_manifest.json: invocations 2 (dry runs 1, others 1)
+     invocation 1: a dry run; ended begins with dry run:
+     invocation 2: no dry run; ended begins with F1's text of the restart limit; THE REFERENCE (the last that is no dry run)
+   search folders: 1
+     search folder 1:
+     ledger: found; rows 9, of them of the reference run_id 9 (only these count for a shape), others 0; lines not read as a row 0
+     rows of the reference by origin: backbone 1, base 1, init 2, screening 2, verify 3
+     verify rows of the reference: 3; by failure label: none 1, timeout 2
+     rows of the reference with a G1 crash event: 1; by origin and its restart's outcome: init/reopened 1
+     a4_events.jsonl: found; crash_drill lines 1; lines not read 0; the drill's row: eval_id 4, origin init, a crash event yes, its restart reopened
+     crash rows not reopened, the drill's own row left out, in every row of the ledger as A4 line 2 reads it: 0; by origin: none; of them init rows (the first design): 0
+     194.6, item 2, the two new counts: files g1/*.json.tmp 0; checkpoints g1/N.json whose N is no eval_id of the ledger 0 (of 1 checkpoints; other .json files in g1 0; temporary files in g1/restart_attempts 0)
+     restart attempts without a row (g1/restart_attempts): files 1, not readable 0, of the reference run_id 1 (only these count), others 0; of the reference, by the attempt's origin: verify 1; by the error's type: RestartLimit 1
+     of the reference's attempts, with a restart refused at the restart limit: 1; that restart's trigger: session_unavailable 1
+   NOT THE EXIT 9 OF THE RULING: report (start.txt holds 2 lines 'launcher exit'; the last invocation's ended begins with F1's text of the restart limit)
+   SHAPE: none printed (194.6, item 2); never step 5b
+   what follows: B-S1 reports the exit, this output and 194.6, item 3's lines in its note; the advising session rules
+== N_exit_3_with_F1_text: exit 0, as meant
+   == 190.6, item 4, and 194.6, item 2: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
+   run folder: N_exit_3_with_F1_text (exists)
+   the person's start.txt: lines 'launcher exit': 1; exits 3
+   the person's resume.txt: none
+   run_manifest.json: invocations 2 (dry runs 1, others 1)
+     invocation 1: a dry run; ended begins with dry run:
+     invocation 2: no dry run; ended begins with F1's text of the restart limit; THE REFERENCE (the last that is no dry run)
+   search folders: 1
+     search folder 1:
+     ledger: found; rows 9, of them of the reference run_id 9 (only these count for a shape), others 0; lines not read as a row 0
+     rows of the reference by origin: backbone 1, base 1, init 2, screening 2, verify 3
+     verify rows of the reference: 3; by failure label: none 1, timeout 2
+     rows of the reference with a G1 crash event: 1; by origin and its restart's outcome: init/reopened 1
+     a4_events.jsonl: found; crash_drill lines 1; lines not read 0; the drill's row: eval_id 4, origin init, a crash event yes, its restart reopened
+     crash rows not reopened, the drill's own row left out, in every row of the ledger as A4 line 2 reads it: 0; by origin: none; of them init rows (the first design): 0
+     194.6, item 2, the two new counts: files g1/*.json.tmp 0; checkpoints g1/N.json whose N is no eval_id of the ledger 0 (of 1 checkpoints; other .json files in g1 0; temporary files in g1/restart_attempts 0)
+     restart attempts without a row (g1/restart_attempts): files 1, not readable 0, of the reference run_id 1 (only these count), others 0; of the reference, by the attempt's origin: verify 1; by the error's type: RestartLimit 1
+     of the reference's attempts, with a restart refused at the restart limit: 1; that restart's trigger: session_unavailable 1
+   NOT THE EXIT 9 OF THE RULING: report (start.txt holds 1 lines 'launcher exit', exit 3; the last invocation's ended begins with F1's text of the restart limit)
+   SHAPE: none printed (194.6, item 2); never step 5b
+   what follows: B-S1 reports the exit, this output and 194.6, item 3's lines in its note; the advising session rules
+== O_no_drill_line: exit 0, as meant
+   == 190.6, item 4, and 194.6, item 2: the shape of an exit 9 of line A, from the run folder's records (B-S1; labels and counts only)
+   run folder: O_no_drill_line (exists)
+   the person's start.txt: lines 'launcher exit': 1; exits 9
+   the person's resume.txt: none
+   run_manifest.json: invocations 2 (dry runs 1, others 1)
+     invocation 1: a dry run; ended begins with dry run:
+     invocation 2: no dry run; ended begins with F1's text of the restart limit; THE REFERENCE (the last that is no dry run)
+   search folders: 1
+     search folder 1:
+     ledger: found; rows 9, of them of the reference run_id 9 (only these count for a shape), others 0; lines not read as a row 0
+     rows of the reference by origin: backbone 1, base 1, init 2, screening 2, verify 3
+     verify rows of the reference: 3; by failure label: none 1, timeout 2
+     rows of the reference with a G1 crash event: 1; by origin and its restart's outcome: init/reopened 1
+     a4_events.jsonl: none; crash_drill lines 0; lines not read 0; the drill's row: none found (every crash row is counted below)
+     crash rows not reopened, the drill's own row left out, in every row of the ledger as A4 line 2 reads it: 0; by origin: none; of them init rows (the first design): 0
+     194.6, item 2, the two new counts: files g1/*.json.tmp 0; checkpoints g1/N.json whose N is no eval_id of the ledger 0 (of 1 checkpoints; other .json files in g1 0; temporary files in g1/restart_attempts 0)
+     restart attempts without a row (g1/restart_attempts): files 1, not readable 0, of the reference run_id 1 (only these count), others 0; of the reference, by the attempt's origin: verify 1; by the error's type: RestartLimit 1
+     of the reference's attempts, with a restart refused at the restart limit: 1; that restart's trigger: session_unavailable 1
+   SHAPE: NOT CLEAN: a verify's attempt file refused at the restart limit, but 0 crash_drill lines, not one (A4 line 1 fails): report
+   what follows by 190.6, item 4, and 194.6 (the advising session's ruling, its word alone): not one of the two shapes of the ruling: the advising session reads it; never step 5b
+15 stand-ins, 0 not as meant; the stand-ins unchanged
