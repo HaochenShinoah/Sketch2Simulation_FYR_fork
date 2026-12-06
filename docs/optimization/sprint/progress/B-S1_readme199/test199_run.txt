@@ -1,0 +1,11 @@
+c1 written: exit 0; file 61be8ae3; README.txt of 3942931a copied at 05:22:35 UTC; SHA-256 61be 8ae3 23da 2774 4f51 786c 8bd4 96f9 c57f e24f b733 b235 10a8 42bb a4ef bf9b; before: 8c06 e
+c2 the same file again: exit 1; file 61be8ae3; REFUSED: the folder's README is not that of 60ec50a9
+c3 one byte changed: exit 1; file 78b6955b; REFUSED: the folder's README is not that of 60ec50a9
+c4 a script runs: exit 1; file 8c06ef09; REFUSED: a script of the person's folder runs, or the listing found no python.exe; nothing in the folder was read: scripts of the person's folder runn
+c5 no python.exe: exit 1; file 8c06ef09; REFUSED: a script of the person's folder runs, or the listing found no python.exe; nothing in the folder was read: scripts of the person's folder runn
+c6 the count did not run: exit 1; file 8c06ef09; REFUSED: the process count did not run: nothing here
+c7 a temporary file stands: exit 1; file 8c06ef09; REFUSED: a temporary file stands
+README.txt README.txt.new199r 
+c8 a test path outside the temporary folder: exit 1; file none; REFUSED: a test path must lie in the temporary folder, outside the person's folder
+c9 the real mode while step 5 runs: exit 1; REFUSED: a script of the person's folder runs, or the listing found no python.exe; nothing in the folder was read: scripts of the person's folder running: 1_worktree.ps1 0, 2_chain.ps1 0, 3_lineA_dry.ps1 0, 4_lineA_start.ps1 1, 5_record_check.ps1 0, 6_lineA_resume.ps1 0; AspenHysys.exe: 1; python.exe processes in all: 4
+60ec50a9's README: 8c06ef09; 3942931a's: 61be8ae3
