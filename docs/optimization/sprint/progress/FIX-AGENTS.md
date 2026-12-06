@@ -1,9 +1,15 @@
 # FIX-AGENTS progress (amendment 205, 205.3; branch `sprint/fix-agents`, cut from the ruled commit `9a0297f`)
 
-## RESUME (Sun 6 Dec, about 18:15 UTC; rewritten at every step)
+## RESUME (Sun 6 Dec, about 19:50 UTC; rewritten at every step)
+
+- DONE (about 19:50 UTC): task 5 as the advising session's later messages made it exact (section "Task 5" at the end).
+  - This branch was brought to integration 3 by `git merge --ff-only 1f0c3088`. Its content is `1f0c3088`'s again: only this note differs.
+  - A (`SAME_STOP_LIMIT` 18) is WITHDRAWN: amendment 206, 206.7, item 5 (b) says the constant stays 8 and the number is open for Haochen. A had been pushed as `0d23b664`; `e771c396` reverts it.
+  - B (the start rule again after a write that makes the feed known) lives on the branch `sprint/ahead-rule-again`, cut from `1f0c3088`, head `f1a9f8b0`. Its commits are `c1232801` (tests), `4c6b5288` (change) and `f1a9f8b0` (its note, `FIX-AGENTS_ahead-rule-again.md`). Haochen has not approved B. B had first been pushed here as `47096297`; `66eaf3c7` reverts it, so this branch holds no commit of B in its content.
+  - No reset and no force-push: the two reverts are plain commits.
 
 - DONE (about 18:15 UTC): task 4, the free rounds' own end when the builder's calls of the column stop the same way again and again (section "Task 4" at the end).
-  - `SAME_STOP_LIMIT = 8` in `free_rounds.py`, the one code file. Commits `e3c0836f` (stand-in tests) and `93d2893b` (the change), both pushed.
+  - `SAME_STOP_LIMIT = 8` in `free_rounds.py`, the one code file (it stays 8: task 5's A was withdrawn). Commits `e3c0836f` (stand-in tests) and `93d2893b` (the change), both pushed.
   - The new reason comes out as the call limit does: unsolved, exit 12, class `limit_reached`. Nothing outside `free_rounds.py` changed.
   - No existing test meets the new end; none was touched.
   - Another action between two such calls leaves the count, as the advising session proposed.
@@ -23,14 +29,15 @@
   - The 25th is `tests/optim/test_scenario_observation.py::test_physical_claim_requires_the_measured_saved_state[Peng-Robinson-reporting-component_order]`. Its file is outside my area and imports none of the changed code: no agent and no `_harness.py`. It runs on `tmp_path` with the fake HYSYS and the observation's own `threading` deadlines. The run printed no reason (`--tb=no`).
   - I did not run it again, because it is not a test file of my area (205.3, item 4). The advising session's run of the merged tree shows whether it repeats. The machine ran other sessions' suites and quick tests beside mine. Amendment 61.2 records a 25th failure on machine A that did not repeat.
   - The totals against amendment 204.2 (24 failed, 12663 passed, 6 skipped at `9a0297f`): this branch adds 17 tests and drops 1 row, so `tests/optim` at `9a0297f` held about 12410 tests. 204.2's count of 12693 then most probably also covers the 283 tests outside `tests/optim`, with their one skip. That is my reading of the counts.
-- NEXT: the advising session's quick tests with HYSYS on the sets, if it names me a run folder to read. Its run of the merged tree shows whether the failure in `test_scenario_observation.py` repeats.
-- Commits: `c4035d5a`, `39db9875`, `e3c0836f`, `93d2893b`, and the commits of this note (`c403beee` to this one).
+- NEXT: Haochen's word on B (`sprint/ahead-rule-again`) and on the same stop's number, through the advising session; its quick tests with HYSYS, if it names me a run folder to read. Its run of the merged tree shows whether the failure in `test_scenario_observation.py` repeats.
+- Commits: `c4035d5a`, `39db9875`, `e3c0836f`, `93d2893b`; task 5 `0d23b664` (A) and `47096297` (B), reverted by `66eaf3c7` (B) and `e771c396` (A); and the commits of this note (`c403beee` to this one). B's own commits are on `sprint/ahead-rule-again`.
 - Test counts (machine A, one process, `PYTHONPATH` = this worktree):
   - `c4035d5a` on the harness of `9a0297f`: 9 failed (the new tests, for the fault alone), 46 passed (`test_fix_agents_timeout_waits.py` with `test_agents_waits.py`).
   - `39db9875`: 120 passed (`test_fix_agents_timeout_waits.py`, `test_agents_waits.py`, `test_agents_harness.py`).
   - The area at `39db9875` (every `test_agents_*.py`, `test_fix_agents_*.py` and `test_run_search*.py`): 1030 passed, 0 failed, in 367 s.
   - The whole of `tests/optim` at `d0afb6bd`: 25 failed (the 24 known `test_m2_*` and one in `test_scenario_observation.py`, outside my area), 12396 passed, 5 skipped. See the DONE line above.
   - Task 4: `e3c0836f` on the free rounds of `9a0297f`: 5 failed (the new end's tests), 9 passed (the guards). `93d2893b`: 14 passed; the files of the task, see section "Task 4", item 5. The whole of `tests/optim` not run again (the task's word).
+  - Task 5: A's changed tests at 8: 11 failed, 3 passed; at 18: 14 passed; my area's six files at A: 327 passed (A since reverted). B: its new tests on `1f0c3088`: 11 failed, 1 passed; with the change: 12 passed; every `test_spec_loop_*.py` and `test_fix_*.py` with B: 1397 passed, 1 skipped, 0 failed (on `sprint/ahead-rule-again`).
 - No HYSYS started, no live model call, nothing installed. No set's label or value is in the code, a test or this note.
 
 ## Task 1: a request timeout of the transport gets the waits of a connection error
@@ -233,3 +240,15 @@ The advising session's task of about 17:45 UTC, on Haochen's approval of 17:38 U
    - With the mend it ends at the 8th: unsolved, exit 12, class `limit_reached`, earlier and with the new reason.
    - Every other run gets the same slots, writes and results.
    - I read no run folder, so I cannot say whether a run of cs4 or the Oracles ever reached 8 such stops in a row. Under the rule of 16:38 this is the one point to weigh: a 9th call that would have converged is now not made. The task asked for the end as it stands.
+
+## Task 5: the same stop's limit (A, withdrawn) and the start rule again (B, on a branch of its own)
+
+The advising session's order of about 19:18 UTC, then its two messages after it (19:21 UTC, and the one after amendment 206, which holds where the two differ).
+
+1. THE BASE. `git merge --ff-only 1f0c3088` (integration 3, which holds my `8f7a0dad`).
+2. A, WITHDRAWN. Built and pushed as `0d23b664` before the later messages were read: `SAME_STOP_LIMIT` from 8 to 18, with its tests (at 8: 11 failed, 3 passed; at 18: 14 passed; my area's six files: 327 passed). The advising session withdrew it: on a slow column 18 calls can last longer than the loop stage's cap, so that end would not act there. 8 meets rule 24 against the row measured at today's build family (2; three times is 6). Amendment 206, 206.7, item 5 (b): the constant stays 8, and the number is open for Haochen. `e771c396` reverts A (a plain `git revert`, no reset, no force-push).
+3. B, MOVED. Built and pushed here as `47096297`, on top of A, before the later messages were read. A fix branch holds approved changes only, and Haochen has not approved B. So `66eaf3c7` reverts B here, and B was built again, tests first, on the branch `sprint/ahead-rule-again`, cut from `1f0c3088`:
+   - `c1232801`: the stand-in tests. On `1f0c3088`: 11 failed, 1 passed (T5, a guard). T7 now reads the limit from `free_rounds.SAME_STOP_LIMIT`, so it holds at 8.
+   - `4c6b5288`: the change, the same code as `47096297` without A: `free_rounds.py` (`Part.again`, `FreeRounds.start_again`) and `stage.py` (`feed_stop`, `cannot_start`, `column_action`'s first line, `column_again`, `part_of`). 12 passed. Every `test_spec_loop_*.py` and `test_fix_*.py`: 1397 passed, 1 skipped, 0 failed.
+   - `f1a9f8b0`: B's note, `docs/optimization/sprint/progress/FIX-AGENTS_ahead-rule-again.md`. It is a file of its own, so that the two branches meet no conflict in this note.
+4. THE CHECK BEFORE EACH PUSH OF THIS BRANCH. After the two reverts, `git diff 1f0c3088 HEAD` showed nothing. After this note's commit, it shows this note alone.
