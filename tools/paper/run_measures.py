@@ -28,14 +28,17 @@ the cost that the run's file holds.
 Hard rules. (1) Nothing is printed but lines of six fixed kinds, none with a measure or a
 value of a run: ``wrote PATH sha256 HEX`` for each file written; ``empty FIELD: REASON`` for
 a field left empty and ``reason FIELD: REASON`` for a field filled with a reason beside it
-(every name and code that may stand there is in ``FIELDS`` and ``REASONS``); ``problems: N``,
-the count of the problems that the JSON file lists; ``refused: WHY`` (exit 2, nothing
-written); ``error: CLASS`` (exit 1: the class of the error alone, never its message). (2) An
-``--out`` is refused (exit 2) where it lies inside a run folder or a git working tree, where
-it or a folder above it holds ``run_case_log.jsonl``, ``status.jsonl`` or
-``run_manifest.json``, or where ``pack_run.check_place`` refuses it (a part of its path named
-like a test's run folder, ``test sets`` or a key folder); paths are compared without a
-long-path prefix. (3) Nothing outside the run folder or folders is read (a frame file that
+(every name and code that may stand there is in ``FIELDS`` and ``REASONS``; ``combine`` has
+one form of its own, ``empty api_cost_usd of RUN: by_hand``, RUN being a run's name);
+``problems: N``, the count of the problems that the JSON file lists; ``refused: WHY`` (exit 2,
+nothing written); ``error: CLASS`` (exit 1: the class of the error alone, never its message;
+``error: KeyboardInterrupt`` included). Python's warnings are off, so nothing reaches the
+error output but the lines of ``argparse`` for a mistyped command. (2) An ``--out`` is
+refused (exit 2) where it lies inside a run folder or a git working tree, where it or a
+folder above it holds ``run_case_log.jsonl``, ``status.jsonl`` or ``run_manifest.json``, or
+where ``pack_run.check_place`` refuses it (a part of its path named like a test's run
+folder, ``test sets`` or a key folder); each check is made on the path as given and on the
+resolved path, without a long-path prefix. (3) Nothing outside the run folder or folders is read (a frame file that
 the summary names outside them is not read either), and inside them a transcript, a prompt
 audit, an audit file, the fork's step texts and the ``inputs`` and ``argv`` of
 ``run_case_command.json`` are never kept, printed or written: the key ``transcript`` of a
@@ -44,14 +47,19 @@ call record is dropped as this tool parses the record (``paper_tables``' handboo
 record only the keys of ``COMMAND_KEYS`` are taken. (4) It may read a test's run folder, the
 one paper tool allowed to: a person or a reading session runs it and sees no value.
 
-Refusals besides (2), each before anything is written: a chain folder whose last ``start``
-line of ``run_case_log.jsonl`` has no ``end`` line after it, or that holds no start line
-(the rule of ``run_case.py``: the command may still run); a ``--search-run`` folder inside
-the run folder; a run folder that is or holds a link or a junction (``pack_run._is_link``).
-The three files are written under temporary names first and then renamed. The module sets
-``sys.dont_write_bytecode`` before its imports (run it with ``python -B`` as well, so that the
-packages above it write none either) and calls git with ``--no-optional-locks``. It needs a
-Python that holds numpy and moocore (the engine's hypervolume).
+Refusals besides (2), each before anything is written: a Python whose own flag
+``dont_write_bytecode`` is 0 (run the tool with ``python -B``); a chain folder whose
+``run_case_log.jsonl`` cannot be read, holds no start line, or whose last ``start`` line has
+no ``end`` line after it (the rule of ``run_case.py``: the command may still run, or it ended
+without its records); a launcher's run folder, given as the run folder or with
+``--search-run``, whose ``run_manifest.json`` cannot be read or holds no invocation, or whose
+last invocation has no ``ended`` (the key absent or None; its text is never printed); a
+``--search-run`` folder inside the run folder; a run folder that is or holds a link or a
+junction (``pack_run._is_link``), on the path as given and on the resolved path; for
+``combine``, an ``--out`` that is its input folder or lies inside it. The three files are
+written under temporary names first and then renamed. The module sets
+``sys.dont_write_bytecode`` before its imports and calls git with ``--no-optional-locks``. It
+needs a Python that holds numpy and moocore (the engine's hypervolume).
 
 The fields (each with its source in the JSON):
 
@@ -89,8 +97,9 @@ The fields (each with its source in the JSON):
 8. wall time: the sum of the commands' durations from ``run_case_log.jsonl`` (a start line
    with its end line), with the launcher's own (``paper_summary.json``'s ``wall_s``) for a
    separate search run; the span from the first start to the last end; the stage minutes
-   from ``status.jsonl``; the fork's mode; for a copied fork the stored fork's minutes are
-   left empty (reason ``copied_fork``); where a command has no end line, both sums are left
+   from ``status.jsonl``; the fork's mode; for a copied fork (the fork's mode ``copied``, or
+   ``fork_from`` in the command record) the stored fork's minutes are left empty (reason
+   ``copied_fork``); where a command has no end line, both sums are left
    empty (reason ``command_without_end``).
 9. API cost: ``--api-cost-usd`` or empty (reason ``by_hand``); beside it the token sum of
    our agents' calls from every ``agents/llm_calls.jsonl`` read, and the fork's token sum
@@ -120,6 +129,11 @@ from __future__ import annotations
 import sys
 
 sys.dont_write_bytecode = True  # before every import below: no __pycache__ beside the code (item (i))
+
+import warnings  # noqa: E402
+
+if __name__ == "__main__":  # as a command: Python's warnings off before the imports below (190.8, item 4)
+    warnings.simplefilter("ignore")
 
 import argparse  # noqa: E402
 import contextlib  # noqa: E402
@@ -198,6 +212,10 @@ AUTONOMY_SIGNS = (
 )
 RUN_FILES = (LOG_FILE, STATUS_FILE, "run_manifest.json")
 """Files of a run folder: an ``--out`` at or below a folder that holds one is refused."""
+LOG_UNREADABLE = "run_case_log.jsonl of the run folder cannot be read (it is missing or cannot be opened)"
+NOT_ENDED = ("the last command in the run folder has no end line after its start line in run_case_log.jsonl: "
+             "the command may still run, or it ended without its records")
+NO_BYTECODE = "Python's own flag dont_write_bytecode is 0: run the tool with python -B"
 _SCHEMA_PROBLEM = re.compile(r"^\$.*?: ")
 """A schema problem of the harness: ``$`` and any text up to the first ``: `` (item (n))."""
 _RUN_ID = re.compile(r"[0-9A-Za-z][0-9A-Za-z_.-]*")
@@ -261,14 +279,23 @@ class Refused(Exception):
 # -- small readers -----------------------------------------------------------------------------------
 
 
-def _resolved(path: Path) -> Path:
-    """The absolute path without a long-path prefix (``\\\\?\\``, ``\\\\?\\UNC\\``)."""
-    text = str(path.resolve())
+def _strip_prefix(text: str) -> str:
+    """A path's text without a long-path prefix (``\\\\?\\``, ``\\\\?\\UNC\\``)."""
     if text.startswith("\\\\?\\UNC\\"):
-        text = "\\\\" + text[8:]
-    elif text.startswith("\\\\?\\"):
-        text = text[4:]
-    return Path(text)
+        return "\\\\" + text[8:]
+    if text.startswith("\\\\?\\"):
+        return text[4:]
+    return text
+
+
+def _resolved(path: Path) -> Path:
+    """The absolute path with its links resolved, without a long-path prefix."""
+    return Path(_strip_prefix(str(Path(path).resolve())))
+
+
+def _as_given(path: Path) -> Path:
+    """The absolute path as given (no link resolved), without a long-path prefix (190.8, item 4)."""
+    return Path(_strip_prefix(os.path.abspath(str(path))))
 
 
 def _inside(path: Path, folder: Path) -> bool:
@@ -280,17 +307,16 @@ def _inside(path: Path, folder: Path) -> bool:
 
 
 def _git_tree(path: Path) -> Path | None:
-    here = _resolved(path)
-    for folder in (here, *here.parents):
+    """The folder at or above the absolute path ``path`` that holds ``.git``, or None."""
+    for folder in (path, *path.parents):
         if (folder / ".git").exists():
             return folder
     return None
 
 
 def _run_file_above(path: Path) -> str | None:
-    """The name of a run's file (``RUN_FILES``) in ``path`` or a folder above it, or None."""
-    here = _resolved(path)
-    for folder in (here, *here.parents):
+    """The name of a run's file (``RUN_FILES``) in the absolute path ``path`` or a folder above it."""
+    for folder in (path, *path.parents):
         for name in RUN_FILES:
             if (folder / name).exists():
                 return name
@@ -315,8 +341,40 @@ def _unfinished(log: Sequence[Mapping[str, Any]]) -> str | None:
     if not starts:
         return "run_case_log.jsonl of the run folder holds no start line"
     if "end" not in events[starts[-1] + 1:]:
-        return "the last command in the run folder has no end line after its start line in run_case_log.jsonl"
+        return NOT_ENDED
     return None
+
+
+def _launcher_not_ended(folder: Path, what: str) -> str | None:
+    """Why a launcher's run folder may not be read yet, or None: its ``run_manifest.json`` cannot be
+    read or holds no invocation, or its last invocation has no ``ended`` (the key absent or None, as
+    ``run_search`` itself reads it; 190.8, item 4). The text of ``ended`` is never printed."""
+    try:
+        data = json.loads((folder / lr.RUN_MANIFEST).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError):
+        return f"run_manifest.json of the {what} cannot be read (it is missing or no JSON)"
+    invocations = data.get("invocations") if isinstance(data, Mapping) else None
+    if not isinstance(invocations, list) or not invocations or not isinstance(invocations[-1], Mapping):
+        return f"run_manifest.json of the {what} holds no invocation"
+    if invocations[-1].get("ended") is None:
+        return (f"the last invocation in run_manifest.json of the {what} has no ended key: the search may still "
+                "run, or it ended without its records")
+    return None
+
+
+def _read_log(path: Path, problems: list[str]) -> list[dict[str, Any]]:
+    """The lines of a chain folder's ``run_case_log.jsonl``; refused where it cannot be read."""
+    if not path.is_file():
+        raise Refused(LOG_UNREADABLE)
+    try:
+        lines, unreadable, torn = pt._read_jsonl(path)
+    except (OSError, UnicodeDecodeError):
+        raise Refused(LOG_UNREADABLE) from None
+    if unreadable:
+        problems.append(f"{LOG_FILE}: {unreadable} line(s) are no JSON object (not read)")
+    if torn:
+        problems.append(f"{LOG_FILE}: a torn last line left out")
+    return lines
 
 
 def _sha256(path: Path | None) -> str | None:
@@ -927,7 +985,7 @@ def _hypervolume(tables: lr.RunTables | None, empty: _Empty, why: str | None) ->
 
 
 def _wall_time(run: Path, chain: bool, log: Sequence[Mapping[str, Any]], lines: Sequence[Mapping[str, Any]],
-               separate: lr.RunTables | None, empty: _Empty) -> dict[str, Any]:
+               separate: lr.RunTables | None, empty: _Empty, fork_from: bool = False) -> dict[str, Any]:
     commands: list[dict[str, Any]] = []
     current: dict[str, Any] | None = None
     for line in log:
@@ -967,6 +1025,7 @@ def _wall_time(run: Path, chain: bool, log: Sequence[Mapping[str, Any]], lines: 
         "span_s": round((max(ends) - min(starts)).total_seconds(), 3) if starts and ends else None,
         "stage_minutes": stages,
         "fork_mode": fork_mode,
+        "fork_copied": fork_mode == "copied" or fork_from,
         "fork_minutes_stored": None,
     }
     parts = [v for v in (out["chain_s"], launcher_s) if v is not None]
@@ -981,9 +1040,9 @@ def _wall_time(run: Path, chain: bool, log: Sequence[Mapping[str, Any]], lines: 
         empty("wall_span_s", "no_run_case_log" if chain else "not_a_chain_folder")
     if separate is not None and launcher_s is None:
         empty("launcher_wall_s", "not_in_paper_summary")
-    if fork_mode == "copied":
+    if out["fork_copied"]:  # the fork's mode copied, or a command record that holds fork_from (190.8, item 4)
         empty("fork_minutes_stored", "copied_fork")
-    elif fork_mode is None:
+    if fork_mode is None:
         empty("fork_mode", "no_fork_line" if chain else "not_a_chain_folder")
     return out
 
@@ -992,11 +1051,10 @@ def _tokens_of(lines: Sequence[Mapping[str, Any]]) -> int:
     return sum(lr._usage_total(line.get("usage")) for line in lines)
 
 
-def _cost(run: Path, chain: bool, usd: float | None, agent_tokens: int, fork_mode: Any, problems: list[str],
+def _cost(run: Path, chain: bool, usd: float | None, agent_tokens: int, copied: bool, problems: list[str],
           empty: _Empty) -> dict[str, Any]:
     fork_log = run / FORK_CALL_LOG
     fork_tokens = _tokens_of(_jsonl(fork_log, problems, "fork/logs/llm_calls.jsonl")) if chain and fork_log.is_file() else None
-    copied = fork_mode == "copied"
     if usd is None:
         empty("api_cost_usd", "by_hand")
     if copied:  # the log is the stored fork's: kept apart, under its own name
@@ -1198,8 +1256,13 @@ def measure(run: Path, *, search_run: Path | None = None, api_cost_usd: float | 
     chain = (run / COMMAND_FILE).is_file() or (run / STATUS_FILE).is_file() or (run / LOG_FILE).is_file()
     if not chain and not (run / lr.RUN_MANIFEST).is_file():
         chain = True  # a chain folder without its records: the refusal below says so
+    for folder, what in ((None if chain else run, "run folder"), (search_run, "--search-run folder")):
+        if folder is not None:  # a launcher's run folder: its last invocation has ended (190.8, item 4)
+            not_ended = _launcher_not_ended(folder, what)
+            if not_ended:
+                raise Refused(not_ended)
     lines = _jsonl(run / STATUS_FILE, problems, STATUS_FILE) if chain else []
-    log = _jsonl(run / LOG_FILE, problems, LOG_FILE) if chain else []
+    log = _read_log(run / LOG_FILE, problems) if chain else []
     unfinished = _unfinished(log) if chain else None
     if unfinished:
         raise Refused(unfinished)
@@ -1218,7 +1281,8 @@ def measure(run: Path, *, search_run: Path | None = None, api_cost_usd: float | 
     why = "no_search_folder" if main is None or (loaded is not None and loaded.search_folder is None) else (
         "search_unreadable" if loaded is None else None)
     agents = _agents(run, chain, launchers, problems)
-    wall = _wall_time(run, chain, log, lines, tables if separate is not None else None, empty)
+    wall = _wall_time(run, chain, log, lines, tables if separate is not None else None, empty,
+                      bool((command or {}).get("fork_from")))
     data = {
         "format": FORMAT,
         "tool": {"name": TOOL, "commit": _tool_commit(), "dirty": _tool_dirty()},
@@ -1234,7 +1298,7 @@ def measure(run: Path, *, search_run: Path | None = None, api_cost_usd: float | 
         "front": _front(tables, empty, why),
         "hypervolume": _hypervolume(tables, empty, why),
         "wall_time": wall,
-        "api_cost": _cost(run, chain, api_cost_usd, agents["tokens"], wall["fork_mode"], problems, empty),
+        "api_cost": _cost(run, chain, api_cost_usd, agents["tokens"], wall["fork_copied"], problems, empty),
         "agents": agents,
     }
     data["empty"] = empty.items
@@ -1346,19 +1410,27 @@ def _write_all(out: Path, files: Sequence[tuple[str, str]]) -> list[tuple[Path, 
 
 def check_out(out: Path, runs: Sequence[Path]) -> None:
     """Refuse an ``--out`` inside a run folder, at or below a folder that holds a run's file, inside a
-    git working tree, or in a place that ``pack_run.check_place`` refuses (item (h))."""
+    git working tree, or in a place that ``pack_run.check_place`` refuses (item (h)); each check on the
+    path as given and on the resolved path (190.8, item 4)."""
     for run in runs:
         if _inside(out, run):
             raise Refused("--out lies inside a run folder")
-    held = _run_file_above(out)
-    if held is not None:
-        raise Refused(f"--out lies in a run folder: it or a folder above it holds {held}")
-    if _git_tree(out) is not None:
+    forms = list(dict.fromkeys((_as_given(out), _resolved(out))))
+    for form in forms:
+        held = _run_file_above(form)
+        if held is not None:
+            raise Refused(f"--out lies in a run folder: it or a folder above it holds {held}")
+    if any(_git_tree(form) is not None for form in forms):
         raise Refused("--out lies inside a git working tree")
-    try:
-        pr.check_place(_resolved(out), "--out folder")
-    except pr.Refused as error:
-        raise Refused(str(error)) from None
+    for form in forms:  # pack_run's walled names on each form's own parts (check_place resolves the path itself)
+        for part in form.parts:
+            reason = pr._forbidden_name(part)
+            if reason:
+                raise Refused(f"the --out folder {form} lies in {reason} ({part})")
+        try:
+            pr.check_place(form, "--out folder")
+        except pr.Refused as error:
+            raise Refused(str(error)) from None
 
 
 def write_measures(data: Mapping[str, Any], out: Path) -> list[tuple[Path, str]]:
@@ -1498,7 +1570,20 @@ def _report(written: Sequence[tuple[Path, str]], empty: Sequence[Mapping[str, st
     _say(f"problems: {problems}")
 
 
+def _bytecode_flag() -> int:
+    """Python's own flag ``dont_write_bytecode`` (``-B`` or ``PYTHONDONTWRITEBYTECODE``), not the
+    module's ``sys.dont_write_bytecode``."""
+    return sys.flags.dont_write_bytecode
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    """The command; Python's warnings are off while it runs (190.8, item 4)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return _main(argv)
+
+
+def _main(argv: Sequence[str] | None) -> int:
     args_in = list(sys.argv[1:] if argv is None else argv)
     if args_in and args_in[0] == "combine":
         parser = argparse.ArgumentParser(prog="run_measures.py combine",
@@ -1508,18 +1593,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.add_argument("--costs", type=Path, help="a hand-written CSV: run name, API cost in US dollars")
         args = parser.parse_args(args_in[1:])
         try:
+            if not _bytecode_flag():
+                raise Refused(NO_BYTECODE)
             if not args.folder.is_dir():
                 raise Refused("the folder of measures files does not exist")
             if args.costs is not None and not args.costs.is_file():
                 raise Refused("--costs names no file")
-            args.out = _resolved(args.out)
             check_out(args.out, [])
-            written, empty, problems = combine(args.folder, args.out, args.costs)
+            if _inside(args.out, args.folder):
+                raise Refused("--out is the folder of the measures files or lies inside it")
+            written, empty, problems = combine(args.folder, _resolved(args.out), args.costs)
             _report(written, empty, [], len(problems))
         except Refused as error:
             _say(f"refused: {error}")
             return 2
-        except Exception as error:  # noqa: BLE001 - only the class: a message may hold a value
+        except BaseException as error:  # noqa: BLE001 - only the class (a message may hold a value); KeyboardInterrupt too
             _say(f"error: {type(error).__name__}")
             return 1
         return 0
@@ -1531,26 +1619,29 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--autonomy-by-hand", choices=("pass", "fail"))
     args = parser.parse_args(args_in)
     try:
+        if not _bytecode_flag():
+            raise Refused(NO_BYTECODE)
         if not args.run_folder.is_dir():
             raise Refused("the run folder does not exist")
+        for given, what in ((args.run_folder, "run folder"), (args.search_run, "--search-run folder")):
+            if given is not None and pr._is_link(_as_given(given)):  # the path as given (190.8, item 4)
+                raise Refused(f"the {what} is a link or a junction")
         # absolute paths: the run's name is its folder's name even when given as "."
-        args.run_folder = _resolved(args.run_folder)
-        args.out = _resolved(args.out)
-        if args.search_run is not None:
-            args.search_run = _resolved(args.search_run)
-        if args.search_run is not None and not (
-            (args.search_run / lr.RUN_MANIFEST).is_file() or (args.search_run / lr.SEARCH_DIR).is_dir()
+        run = _resolved(args.run_folder)
+        search_run = _resolved(args.search_run) if args.search_run is not None else None
+        if search_run is not None and not (
+            (search_run / lr.RUN_MANIFEST).is_file() or (search_run / lr.SEARCH_DIR).is_dir()
         ):
             raise Refused("--search-run names no launcher's run folder (run_manifest.json or search/)")
-        check_out(args.out, [args.run_folder] + ([args.search_run] if args.search_run is not None else []))
-        data = measure(args.run_folder, search_run=args.search_run, api_cost_usd=args.api_cost_usd,
+        check_out(args.out, [run] + ([search_run] if search_run is not None else []))
+        data = measure(run, search_run=search_run, api_cost_usd=args.api_cost_usd,
                        autonomy_by_hand=args.autonomy_by_hand)
-        written = write_measures(data, args.out)
+        written = write_measures(data, _resolved(args.out))
         _report(written, data["empty"], data["reasons"], len(data["problems"]))
     except Refused as error:
         _say(f"refused: {error}")
         return 2
-    except Exception as error:  # noqa: BLE001 - only the class: a message may hold a value
+    except BaseException as error:  # noqa: BLE001 - only the class (a message may hold a value); KeyboardInterrupt too
         _say(f"error: {type(error).__name__}")
         return 1
     return 0

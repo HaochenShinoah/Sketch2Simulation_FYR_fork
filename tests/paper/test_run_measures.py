@@ -2,7 +2,8 @@
 Sat 5 Dec, about 21:40 UTC): on stand-in folders (``standin_run.write_chain_run``, every value
 made up) and on copies, in run-folder layout, of the committed development runs under
 ``docs/optimization/sprint/progress`` (skipped where this tree does not hold them). Never a
-test's folder; no HYSYS, no model call."""
+test's folder; no HYSYS, no model call. The command's error output stays empty in every test
+that runs it (amendment 190, 190.8, item 4)."""
 
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ import re
 import shutil
 import subprocess
 import sys
+import warnings
 from pathlib import Path
 
 import pytest
@@ -30,10 +32,19 @@ DEV_ORACLE = DEV / "C-R_c_oracle3_9"
 DEV_ORACLE_SEARCH = DEV / "C-R_c_oracle3_9_search"
 HEX64 = re.compile(r"[0-9a-f]{64}")
 LINE = re.compile(
-    r"^(?:wrote (?P<path>.+) sha256 [0-9a-f]{64}|empty (?P<ef>[a-z0-9_]+): (?P<er>[a-z_]+)"
-    r"|reason (?P<rf>[a-z0-9_]+): (?P<rr>[a-z_]+)|problems: \d+|refused: .+|error: [A-Za-z_][A-Za-z0-9_]*)$"
+    r"^(?:wrote (?P<path>.+) sha256 [0-9a-f]{64}|empty (?P<ef>[a-z0-9_]+): (?P<er>[a-z0-9_]+)"
+    r"|empty api_cost_usd of (?P<run>.+): by_hand"
+    r"|reason (?P<rf>[a-z0-9_]+): (?P<rr>[a-z0-9_]+)|problems: \d+|refused: .+|error: [A-Za-z_][A-Za-z0-9_]*)$"
 )
-"""The six kinds of printed line (rule 1): nothing else may be printed."""
+"""The six kinds of printed line (rule 1), with ``combine``'s own form of an empty cost: nothing
+else may be printed. A reason code may hold digits (190.8, item 4)."""
+COMBINE_FILES = {"runs_measures.csv", "runs_agent_counts.csv", "runs_measures.json"}
+MARK = "PLANTED-MARK-Q7"
+CONTENT_KEYS = frozenset({
+    "about", "case", "detail", "ended", "failure_label", "fallback_reason", "hysys_name", "label", "machine",
+    "material", "model", "notes", "reason", "remark", "requested_model", "system_prompt", "text", "user_prompt", "why",
+})
+"""The keys whose texts and names ``plant_marks`` marks; every other value stays as written."""
 OBJECTIVES = ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t")
 
 
@@ -49,10 +60,12 @@ def _search_folder(run: Path) -> Path:
     return next(p.parent for p in _launcher(run).glob("search/*/paper_summary.json"))
 
 
-def _check_printed(lines: list[str], out: Path, name: str) -> None:
-    """Every printed line is of a fixed kind: a file written into ``out``, an empty field or a
-    reason with a known name and code, the count of problems."""
-    files = {f"{name}_measures.json", f"{name}_measures.csv", f"{name}_consistency_sheet.md"}
+def _check_printed(lines: list[str], out: Path, name: str | None = None) -> None:
+    """Every printed line is of a fixed kind: a file written into ``out`` (the three of run NAME,
+    or ``combine``'s three where NAME is None), an empty field or a reason with a known name and
+    code, ``combine``'s empty cost, the count of problems."""
+    files = COMBINE_FILES if name is None else {f"{name}_measures.json", f"{name}_measures.csv",
+                                                f"{name}_consistency_sheet.md"}
     for line in lines:
         m = LINE.match(line)
         assert m is not None, line
@@ -62,6 +75,53 @@ def _check_printed(lines: list[str], out: Path, name: str) -> None:
             assert m["ef"] in rm.FIELDS and m["er"] in rm.REASONS, line
         if m["rf"]:
             assert m["rf"] in rm.FIELDS and m["rr"] in rm.REASONS, line
+        if m["run"]:
+            assert name is None, line
+
+
+def _printed(capsys) -> list[str]:
+    """The lines the command printed; its error output is empty (190.8, item 4)."""
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    return captured.out.splitlines()
+
+
+@pytest.fixture(autouse=True)
+def _python_b(monkeypatch):
+    """The command refuses where Python's own flag ``dont_write_bytecode`` is 0 (190.8, item 4). In
+    this process that flag depends on how pytest was started, so the tests that call ``main`` here
+    take it as set; the flag itself is checked in processes of their own
+    (``test_it_runs_from_another_working_folder``) and by ``test_python_without_b_is_refused``."""
+    monkeypatch.setattr(rm, "_bytecode_flag", lambda: 1)
+
+
+def _plant(value):
+    if isinstance(value, dict):
+        out = {k: (f"{v} {MARK}" if k in CONTENT_KEYS and isinstance(v, str) else _plant(v)) for k, v in value.items()}
+        out["planted_name"] = MARK
+        out["planted_text"] = f"{MARK}: a made-up text with a value, 12.5"
+        return out
+    if isinstance(value, list):
+        return [_plant(v) for v in value]
+    return value
+
+
+def plant_marks(folder: Path) -> int:
+    """Marked names and texts in every source file of a stand-in run folder: in each JSON object (a
+    file's, or a line's of a JSONL file) two marked keys and the mark after each text of
+    ``CONTENT_KEYS``; a marked line at the end of every other file. Returns the count of files."""
+    count = 0
+    for path in sorted(x for x in folder.rglob("*") if x.is_file()):
+        if path.suffix == ".json":
+            path.write_text(json.dumps(_plant(_load(path))), encoding="utf-8")
+        elif path.suffix == ".jsonl":
+            lines = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
+            path.write_text("".join(json.dumps(_plant(x)) + "\n" for x in lines), encoding="utf-8")
+        else:
+            with path.open("a", encoding="utf-8") as handle:
+                handle.write(f"\n{MARK} a made-up line\n")
+        count += 1
+    return count
 
 
 # -- one stand-in run of a test's kind: every field ---------------------------------------------------
@@ -321,7 +381,7 @@ def test_a_search_absent_or_unreadable_a_search_run_that_is_no_launcher_and_a_do
     # --search-run must name a launcher's run folder
     assert rm.main([str(run), "--out", str(tmp_path / "o1"), "--search-run", str(run / "accept")]) == 2
     assert not (tmp_path / "o1").exists()
-    assert capsys.readouterr().out.splitlines() == [
+    assert _printed(capsys) == [
         "refused: --search-run names no launcher's run folder (run_manifest.json or search/)"]
     # "." as the run folder: the files take the folder's own name
     monkeypatch.chdir(run)
@@ -339,7 +399,7 @@ def test_an_out_inside_a_run_folder_or_a_git_tree_is_refused(tmp_path, capsys):
                        (separate / "out", ["--search-run", str(separate)])):
         assert rm.main([str(run), "--out", str(out), *extra]) == 2
         assert not out.exists()
-    lines = capsys.readouterr().out.splitlines()
+    lines = _printed(capsys)
     assert lines == ["refused: --out lies inside a run folder", "refused: --out lies inside a git working tree",
                      "refused: --out lies inside a run folder"]
     assert rm.main([str(tmp_path / "missing"), "--out", str(tmp_path / "o")]) == 2
@@ -356,7 +416,7 @@ def test_nothing_printed_holds_a_value_and_no_transcript_is_taken(tmp_path, caps
     run = s.write_chain_run(tmp_path / "runs", "standin_chain")
     out = tmp_path / "out"
     assert rm.main([str(run), "--out", str(out), "--api-cost-usd", "12.34"]) == 0
-    lines = capsys.readouterr().out.splitlines()
+    lines = _printed(capsys)
     names = [f"standin_chain_{x}" for x in ("measures.json", "measures.csv", "consistency_sheet.md")]
     assert [line.split()[0] for line in lines[:3]] == ["wrote"] * 3
     _check_printed(lines, out, "standin_chain")
@@ -387,9 +447,10 @@ def test_combine_sums_the_runs_and_takes_the_costs_file(tmp_path, capsys):
     costs = tmp_path / "costs.csv"
     costs.write_text("run,cost\nfirst,1.5\n", encoding="utf-8")
     table = tmp_path / "table"
-    capsys.readouterr()
+    _printed(capsys)
     assert rm.main(["combine", str(out), "--out", str(table), "--costs", str(costs)]) == 0
-    lines = capsys.readouterr().out.splitlines()
+    lines = _printed(capsys)
+    _check_printed(lines, table)
     assert [line.split()[1] for line in lines[:3]] == [str(table / n) for n in
                                                        ("runs_measures.csv", "runs_agent_counts.csv", "runs_measures.json")]
     assert lines[3:] == ["empty api_cost_usd of second: by_hand", "problems: 0"]
@@ -406,17 +467,29 @@ def test_combine_sums_the_runs_and_takes_the_costs_file(tmp_path, capsys):
     assert rm.main(["combine", str(out), "--out", str(tmp_path / "repo" / "t")]) == 0  # no .git there
     (tmp_path / "repo2" / ".git").mkdir(parents=True)
     assert rm.main(["combine", str(out), "--out", str(tmp_path / "repo2" / "t")]) == 2
+    _printed(capsys)
+    for inside in (out, out / "inside"):  # its input folder, or a folder inside it
+        assert rm.main(["combine", str(out), "--out", str(inside)]) == 2
+    assert not (out / "inside").exists()
+    assert _printed(capsys) == ["refused: --out is the folder of the measures files or lies inside it"] * 2
 
 
 def test_it_runs_from_another_working_folder(tmp_path):
     run = s.write_chain_run(tmp_path / "runs", "standin_chain")
     out = tmp_path / "out"
-    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
-    done = subprocess.run([sys.executable, "-B", str(REPO / "tools" / "paper" / "run_measures.py"), str(run), "--out",
-                           str(out)], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=300, check=False)
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONDONTWRITEBYTECODE", "PYTHONWARNINGS")}
+    tool = str(REPO / "tools" / "paper" / "run_measures.py")
+    done = subprocess.run([sys.executable, "-B", "-W", "always", tool, str(run), "--out", str(out)], cwd=tmp_path,
+                          env=env, capture_output=True, text=True, timeout=300, check=False)
     assert done.returncode == 0, done.stdout[-2000:]
+    assert done.stderr == ""  # Python's warnings are off in the command (190.8, item 4)
+    _check_printed(done.stdout.splitlines(), out, "standin_chain")
     assert sorted(p.name for p in out.iterdir()) == ["standin_chain_consistency_sheet.md", "standin_chain_measures.csv",
                                                      "standin_chain_measures.json"]
+    done = subprocess.run([sys.executable, tool, str(run), "--out", str(tmp_path / "o2")], cwd=tmp_path, env=env,
+                          capture_output=True, text=True, timeout=300, check=False)
+    assert (done.returncode, done.stdout.splitlines(), done.stderr) == (2, ["refused: " + rm.NO_BYTECODE], "")
+    assert not (tmp_path / "o2").exists()
 
 
 def test_the_test_folder_patterns_of_the_other_paper_tools(tmp_path):
@@ -436,11 +509,15 @@ def test_a_run_not_ended_is_refused_and_an_interrupt_is_a_sign(tmp_path, capsys)
         handle.write(json.dumps({"utc": "2026-12-02T04:00:00Z", "event": "start", "pid": 9, "search_only": True}) + "\n")
     out = tmp_path / "out"
     assert rm.main([str(run), "--out", str(out)]) == 2 and not out.exists()
-    assert capsys.readouterr().out.splitlines() == [
-        "refused: the last command in the run folder has no end line after its start line in run_case_log.jsonl"]
+    assert _printed(capsys) == ["refused: " + rm.NOT_ENDED]  # both cases: still running, or ended without records
+    assert "may still run" in rm.NOT_ENDED and "ended without its records" in rm.NOT_ENDED
     bare = tmp_path / "runs" / "no_log"
     bare.mkdir()
     (bare / "status.jsonl").write_text("", encoding="utf-8")
+    with pytest.raises(rm.Refused) as refused:
+        rm.measure(bare)
+    assert str(refused.value) == rm.LOG_UNREADABLE  # the log cannot be read: a text of its own
+    (bare / "run_case_log.jsonl").write_text(json.dumps({"event": "note"}) + "\n", encoding="utf-8")
     with pytest.raises(rm.Refused, match="holds no start line"):
         rm.measure(bare)
     d = rm.measure(s.write_chain_run(tmp_path / "runs", "interrupted", interrupted=True))
@@ -465,14 +542,14 @@ def test_an_earlier_command_without_an_end_and_a_search_run_inside_the_run_folde
     inner = run / "search" / s.CHAIN_RUN_IDS["search"]
     out = tmp_path / "out"
     assert rm.main([str(run), "--out", str(out), "--search-run", str(inner)]) == 2 and not out.exists()
-    assert capsys.readouterr().out.splitlines() == ["refused: --search-run lies inside the run folder"]
+    assert _printed(capsys) == ["refused: --search-run lies inside the run folder"]
 
 
 def test_a_copied_forks_tokens_and_the_new_columns_of_the_csv_file(tmp_path, capsys):
     run = s.write_chain_run(tmp_path / "runs", "copied", fork="copied")
     out = tmp_path / "out"
     assert rm.main([str(run), "--out", str(out)]) == 0
-    _check_printed(capsys.readouterr().out.splitlines(), out, "copied")
+    _check_printed(_printed(capsys), out, "copied")
     data = _load(out / "copied_measures.json")
     assert (data["api_cost"]["fork_tokens"], data["api_cost"]["fork_tokens_stored"]) == (None, 5000)
     row = next(csv.DictReader((out / "copied_measures.csv").read_text(encoding="utf-8").splitlines()))
@@ -488,7 +565,7 @@ def test_combine_refuses_a_run_twice_and_a_costs_file_without_its_header(tmp_pat
     runs, out = tmp_path / "runs", tmp_path / "measures"
     assert rm.main([str(s.write_chain_run(runs, "first")), "--out", str(out)]) == 0
     shutil.copy2(out / "first_measures.json", out / "copy_of_first_measures.json")
-    capsys.readouterr()
+    _printed(capsys)
     assert rm.main(["combine", str(out), "--out", str(tmp_path / "t1")]) == 2 and not (tmp_path / "t1").exists()
     (out / "copy_of_first_measures.json").unlink()
     bad = tmp_path / "bad.csv"
@@ -498,7 +575,7 @@ def test_combine_refuses_a_run_twice_and_a_costs_file_without_its_header(tmp_pat
     costs = tmp_path / "costs.csv"
     costs.write_text("run,cost\nfirst,1.5\nfirst,2.5\nshort\n\n", encoding="utf-8")
     assert rm.main(["combine", str(out), "--out", str(tmp_path / "t3"), "--costs", str(costs)]) == 0
-    lines = capsys.readouterr().out.splitlines()
+    lines = _printed(capsys)
     assert lines[:2] == [
         "refused: one run name stands in two measures files: copy_of_first_measures.json and first_measures.json",
         "refused: the first line of the costs file is not the header run,cost"]
@@ -516,7 +593,7 @@ def test_the_wider_checks_of_out(tmp_path, capsys):
     for out in (held / "deeper", tmp_path / "a_test_results" / "x"):
         assert rm.main([str(run), "--out", str(out)]) == 2 and not out.exists()
         assert rm.main(["combine", str(tmp_path), "--out", str(out)]) == 2 and not out.exists()
-    lines = capsys.readouterr().out.splitlines()
+    lines = _printed(capsys)
     assert lines[0] == lines[1] == "refused: --out lies in a run folder: it or a folder above it holds status.jsonl"
     assert lines[2] == lines[3] and lines[2].startswith("refused: the --out folder ") and "a test's run folder" in lines[2]
     if os.name == "nt":  # a long-path prefix is removed before paths are compared
@@ -549,7 +626,7 @@ def test_a_link_or_junction_in_the_run_folder_is_refused(tmp_path, capsys):
         pytest.skip("this machine makes neither a symbolic link nor a junction")
     out = tmp_path / "out"
     assert rm.main([str(run), "--out", str(out)]) == 2 and not out.exists()
-    assert capsys.readouterr().out.splitlines() == ["refused: the run folder holds a link or a junction"]
+    assert _printed(capsys) == ["refused: the run folder holds a link or a junction"]
 
 
 def test_a_failure_prints_its_class_alone_and_leaves_no_temporary_file(tmp_path, capsys, monkeypatch):
@@ -561,7 +638,7 @@ def test_a_failure_prints_its_class_alone_and_leaves_no_temporary_file(tmp_path,
     with monkeypatch.context() as patch:
         patch.setattr(rm, "measure", broken)
         assert rm.main([str(run), "--out", str(tmp_path / "out")]) == 1
-    assert capsys.readouterr().out.splitlines() == ["error: RuntimeError"]
+    assert _printed(capsys) == ["error: RuntimeError"]
 
     def no_rename(*_args, **_kwargs):
         raise PermissionError("made up")
@@ -570,7 +647,7 @@ def test_a_failure_prints_its_class_alone_and_leaves_no_temporary_file(tmp_path,
     with monkeypatch.context() as patch:
         patch.setattr(rm.os, "replace", no_rename)
         assert rm.main([str(run), "--out", str(out)]) == 1
-    assert capsys.readouterr().out.splitlines() == ["error: PermissionError"]
+    assert _printed(capsys) == ["error: PermissionError"]
     assert list(out.iterdir()) == []  # nothing renamed, no temporary file left
 
 
@@ -607,6 +684,122 @@ def test_git_without_optional_locks_no_bytecode_and_a_print_that_never_fails(mon
         rm._say("wrote C:/caf\u00e9 sha256 x")
         stream.flush()
     assert buffer.getvalue() == b"wrote C:/caf? sha256 x\n"
+
+
+# -- the order of amendment 190, 190.8, item 4 ------------------------------------------------------------------------
+
+
+def test_a_launcher_folder_whose_last_invocation_has_not_ended_is_refused(tmp_path, capsys):
+    runs = tmp_path / "runs"
+    run = s.write_chain_run(runs, "chain")
+    separate = s.write_run(runs, "separate_launcher", agents=True)
+    path = separate / "run_manifest.json"
+    manifest = _load(path)
+    assert manifest["invocations"][-1].get("ended")  # the stand-in's search has ended
+    manifest["invocations"][-1]["ended"] = f"done: {MARK}"  # the key's text is never printed
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    assert rm.main([str(separate), "--out", str(tmp_path / "o1")]) == 0
+    assert rm.main([str(run), "--out", str(tmp_path / "o2"), "--search-run", str(separate)]) == 0
+    assert not any(MARK in line for line in _printed(capsys))
+    later = {k: v for k, v in manifest["invocations"][-1].items() if k != "ended"}  # a later one, still running
+    for entry in (later, {**later, "ended": None}):
+        path.write_text(json.dumps({**manifest, "invocations": [*manifest["invocations"], entry]}), encoding="utf-8")
+        assert rm.main([str(separate), "--out", str(tmp_path / "o3")]) == 2
+        assert rm.main([str(run), "--out", str(tmp_path / "o4"), "--search-run", str(separate)]) == 2
+    assert not (tmp_path / "o3").exists() and not (tmp_path / "o4").exists()
+    tail = "has no ended key: the search may still run, or it ended without its records"
+    assert _printed(capsys) == [
+        f"refused: the last invocation in run_manifest.json of the run folder {tail}",
+        f"refused: the last invocation in run_manifest.json of the --search-run folder {tail}"] * 2
+    path.write_text(json.dumps({**manifest, "invocations": []}), encoding="utf-8")
+    assert rm.main([str(separate), "--out", str(tmp_path / "o5")]) == 2
+    path.write_text("{ no json", encoding="utf-8")
+    assert rm.main([str(separate), "--out", str(tmp_path / "o6")]) == 2
+    assert _printed(capsys) == ["refused: run_manifest.json of the run folder holds no invocation",
+                                "refused: run_manifest.json of the run folder cannot be read (it is missing or no JSON)"]
+
+
+def test_copied_also_where_the_command_record_holds_fork_from(tmp_path):
+    run = s.write_chain_run(tmp_path / "runs", "fork_from_only")
+    command = _load(run / "run_case_command.json")
+    command["fork_from"] = "C:/made/up/fork"
+    (run / "run_case_command.json").write_text(json.dumps(command), encoding="utf-8")
+    d = rm.measure(run)
+    assert (d["wall_time"]["fork_mode"], d["wall_time"]["fork_copied"]) == ("run", True)
+    assert (d["api_cost"]["fork_tokens"], d["api_cost"]["fork_tokens_stored"]) == (None, 5000)
+    assert {"field": "fork_tokens", "reason": "copied_fork"} in d["empty"]
+    assert {"field": "fork_minutes_stored", "reason": "copied_fork"} in d["empty"]
+    d = rm.measure(s.write_chain_run(tmp_path / "runs", "not_copied"))
+    assert d["wall_time"]["fork_copied"] is False and d["api_cost"]["fork_tokens"] == 5000
+
+
+def test_a_keyboard_interrupt_and_warnings_print_one_line_or_none(tmp_path, capsys, monkeypatch):
+    run = s.write_chain_run(tmp_path / "runs", "standin_chain")
+
+    def interrupted(*_args, **_kwargs):
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(rm, "measure", interrupted)
+        assert rm.main([str(run), "--out", str(tmp_path / "o1")]) == 1
+        patch.setattr(rm, "combine", interrupted)
+        assert rm.main(["combine", str(tmp_path / "runs"), "--out", str(tmp_path / "o2")]) == 1
+    assert _printed(capsys) == ["error: KeyboardInterrupt"] * 2
+
+    def warn_then_none():
+        warnings.warn("a made-up warning with a value, 12.5")
+        return None
+
+    with warnings.catch_warnings(record=True) as seen, monkeypatch.context() as patch:
+        warnings.simplefilter("always")
+        patch.setattr(rm, "_tool_commit", warn_then_none)
+        assert rm.main([str(run), "--out", str(tmp_path / "o3")]) == 0
+        assert seen == []  # off while the command runs
+        warnings.warn("after the command")
+        assert len(seen) == 1  # and as before after it
+    _check_printed(_printed(capsys), tmp_path / "o3", "standin_chain")
+
+
+def test_python_without_b_is_refused(tmp_path, capsys, monkeypatch):
+    run = s.write_chain_run(tmp_path / "runs", "standin_chain")
+    monkeypatch.setattr(rm, "_bytecode_flag", lambda: 0)
+    assert rm.main([str(run), "--out", str(tmp_path / "o1")]) == 2
+    assert rm.main(["combine", str(tmp_path / "runs"), "--out", str(tmp_path / "o2")]) == 2
+    assert _printed(capsys) == ["refused: " + rm.NO_BYTECODE] * 2
+    assert not (tmp_path / "o1").exists() and not (tmp_path / "o2").exists()
+
+
+def test_out_and_the_run_folder_checked_as_given_and_resolved(tmp_path, capsys):
+    run = s.write_chain_run(tmp_path / "runs", "standin_chain")
+    walled_target, plain_target = tmp_path / "a_test_target", tmp_path / "plain_target"
+    walled_target.mkdir()
+    plain_target.mkdir()
+    plain_link, walled_link, run_link = tmp_path / "plain_link", tmp_path / "a_test_link", tmp_path / "run_link"
+    if not (_make_link(plain_link, walled_target) and _make_link(walled_link, plain_target) and _make_link(run_link, run)):
+        pytest.skip("this machine makes neither a symbolic link nor a junction")
+    for out in (plain_link / "out", walled_link / "out"):  # a walled name only once resolved, or only as given
+        assert rm.main([str(run), "--out", str(out)]) == 2
+    assert rm.main([str(run_link), "--out", str(tmp_path / "o")]) == 2
+    lines = _printed(capsys)
+    assert all(line.startswith("refused: the --out folder ") and "a test's run folder" in line for line in lines[:2])
+    assert lines[2] == "refused: the run folder is a link or a junction"
+    assert not (walled_target / "out").exists() and not (plain_target / "out").exists()
+    assert not (tmp_path / "o").exists()
+
+
+def test_marks_planted_in_every_source_file_never_reach_the_output(tmp_path, capsys):
+    run = s.write_chain_run(tmp_path / "runs", "planted")
+    assert plant_marks(run) == sum(1 for x in run.rglob("*") if x.is_file()) >= 30
+    out, table = tmp_path / "out", tmp_path / "table"
+    assert rm.main([str(run), "--out", str(out), "--api-cost-usd", "1.5"]) == 0
+    captured = capsys.readouterr()
+    assert MARK not in captured.out and captured.err == ""
+    _check_printed(captured.out.splitlines(), out, "planted")
+    assert MARK in (out / "planted_measures.json").read_text(encoding="utf-8")  # read and written, never printed
+    assert rm.main(["combine", str(out), "--out", str(table)]) == 0
+    captured = capsys.readouterr()
+    assert MARK not in captured.out and captured.err == ""
+    _check_printed(captured.out.splitlines(), table)
 
 
 # -- copies of the committed development runs, in run-folder layout -------------------------------------------------
@@ -656,7 +849,7 @@ def _expected_convergence(acceptance: Path) -> str:
 
 
 @pytest.mark.skipif(not DEV_CHAIN.is_dir(), reason="this tree holds no committed development run")
-def test_a_copy_of_a_committed_development_chain_run(tmp_path):
+def test_a_copy_of_a_committed_development_chain_run(tmp_path, capsys):
     run = dev_layout(DEV_CHAIN, tmp_path / "runs" / "dev_chain")
     d = rm.measure(run)
     command = _load(DEV_CHAIN / "run_case_command.json")
@@ -679,11 +872,14 @@ def test_a_copy_of_a_committed_development_chain_run(tmp_path):
     sheet = rm.write_measures(d, tmp_path / "out")
     assert [p.name for p, _ in sheet] == ["dev_chain_measures.json", "dev_chain_measures.csv",
                                           "dev_chain_consistency_sheet.md"]
+    printed = tmp_path / "printed"  # the command on the same copy: only lines of the fixed kinds (190.8, item 4)
+    assert rm.main([str(run), "--out", str(printed)]) == 0
+    _check_printed(_printed(capsys), printed, "dev_chain")
 
 
 @pytest.mark.skipif(not (DEV_ORACLE.is_dir() and DEV_ORACLE_SEARCH.is_dir()),
                     reason="this tree holds no committed development run with its search")
-def test_a_copy_of_a_committed_development_run_with_its_search(tmp_path):
+def test_a_copy_of_a_committed_development_run_with_its_search(tmp_path, capsys):
     run = dev_layout(DEV_ORACLE, tmp_path / "runs" / "dev_search", DEV_ORACLE_SEARCH)
     d = rm.measure(run)
     level = _load(DEV_ORACLE_SEARCH / "level.json")["level"]
@@ -702,3 +898,6 @@ def test_a_copy_of_a_committed_development_run_with_its_search(tmp_path):
     # the run's frame file is not committed: no hypervolume, and a reason
     assert d["hypervolume"]["value"] is None and d["hypervolume"]["reason"] == "no_frame_in_run_folder"
     assert d["hypervolume"]["final_hv_search_rows"] == _load(summary).get("final_hv")
+    printed = tmp_path / "printed"  # the command on the same copy: only lines of the fixed kinds (190.8, item 4)
+    assert rm.main([str(run), "--out", str(printed)]) == 0
+    _check_printed(_printed(capsys), printed, "dev_search")
