@@ -2,13 +2,15 @@
 
 ## RESUME (rewritten at every step)
 
-- Updated: Sunday 6 December 2026, about 17:05 UTC.
+- Updated: Sunday 6 December 2026, 16:30 UTC (the version before said 17:05 by a slip: commit 2 is of 16:19 UTC).
 - Branch `sprint/fix-d0e`, cut from the ruled commit `9a0297f` (`sprint/b-s2-limit23`); worktree `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\fix-d0e-a54842`.
 - My files: `sketch2sim/optim/completion.py`, `completion_exec.py`, `completion_run.py`, their tests `tests/optim/test_completion*.py` and new tests `tests/optim/test_fix_d0e_*.py` (amendment 205, 205.3).
-- Read: `RULES.md` whole; amendments 199 to 205.
-- DONE: task 1, commit 1 `48253a0` (stand-in tests, `tests/optim/test_fix_d0e_border_feed.py`); task 1, commit 2 (the change in `completion_exec.py` alone).
-- WAITING: the advising session's quick test of `NT4` up to stage d0 at commit 2 (asked in my turn's last message).
-- NEXT: task 2 (walk D0 for `NT4`, `NT1`, `NT5`, `NT6`; list every other refusal; small general mends, tests first); then the whole of `tests/optim` once at my last commit.
+- Read: `RULES.md` whole; amendments 199 to 205 (none newer at 16:25 UTC).
+- DONE: task 1, commit 1 `48253a0` (stand-in tests, `tests/optim/test_fix_d0e_border_feed.py`); task 1, commit 2 `46468be` (the change in `completion_exec.py` alone).
+- The advising session's first quick test (`NT4` at `9a0297f` up to stage d0; run folder `C:\work\wt_b-s2_runs\runs\q_NT4_base`, read only) stopped at d0 with exit 8 on task 1's refusal, as expected: the fork built the column with its one feed from the border.
+- Offline replay of that run's D0 (a script in my scratchpad, not committed: it takes the run folder's logged d0 reading, specification names and `d0_driver_*.json`, and the fork's step 7 and step 9 files, and runs `run_d0` on the stand-in, guarded from the real HYSYS): with the code at `9a0297f` (exported by `git archive`) it stops at the plan with the run's own text; with the code at `46468be` it runs every step of D0 to the record (outcome completed). It shows the code's own checks only, not what HYSYS does (see "What I am unsure of on HYSYS").
+- WAITING: the advising session's quick test of `NT4` up to stage d0 at this branch (code of `46468be`).
+- NEXT: task 2 (walk D0 for `NT4`, `NT1`, `NT5`, `NT6`; list every other refusal; small general mends, tests first), with the replay on each run folder the advising session names; then the whole of `tests/optim` once at my last commit.
 - Test counts. At `9a0297f` (commit 1): `test_fix_d0e_border_feed.py` 5 failed, 1 passed; the 5 fail for this fault alone (the plan's refusal "is not the single product of a unit that stays"; the resize's put-back, `ops.Item(None)` or a put with no port); the 1 that passes is a pin of what does not change (a feed that leaves a tee's `Products` stays refused). At commit 2: `test_fix_d0e_border_feed.py`, `test_completion.py`, `test_completion_exec.py`, `test_completion_run.py` in one process: 334 passed; the D0 driver's tests that call D0 (`test_spec_loop_d0_driver.py`, `test_spec_loop_general_case.py`, `test_spec_loop_fold_wiring.py`, `test_r_s1_package_write.py`): 126 passed. The whole suite has not run yet (once at my last commit).
 - Existing tests changed: none. `D0_VERSION` stays `m1-d0-stage2-2`: no input that D0 accepted before is written otherwise (a column fed from the border was refused before any write).
 
