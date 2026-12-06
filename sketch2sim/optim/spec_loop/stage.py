@@ -20,8 +20,11 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
    is open; any other is a named stop before HYSYS (review 3, should-fix 8 (b)).
 3. A copy of D0's completed case, ``loop/<run_id>/work.hsc``, opened in a session; the
    boiling points and molecular weights read (``properties``, through members a probe
-   has verified; a missing one is a named stop), and a feed given in mass units
-   converted to kmol/h and mole fractions with them (``case_basis.mass_to_molar_feed``).
+   has verified; a missing one is a named stop), the claim's gate inputs built and
+   checked once as the release builds them (:func:`gate_claim`: the named stop
+   ``gate_inputs_invalid`` before any write; amendment 205, 205.3, item 2), and a feed
+   given in mass units converted to kmol/h and mole fractions with them
+   (``case_basis.mass_to_molar_feed``).
 4. The column, with the solver free: a total condenser's type (``CondenserType``, never
    under the hold), the start cap from ``defaults.csv``, a partial condenser's
    temperature specification created when it is missing (as D1 does: ``Specifications.
@@ -997,6 +1000,46 @@ def _gate_inputs(model: Any, **fields: Any) -> Any:
         raise LoopStop(
             "gate_inputs_invalid", f"the gate inputs do not validate: {error}"
         ) from error
+
+
+def gate_claim(
+    case: CaseObjects,
+    record: Mapping[str, Any],
+    *,
+    product_stream: str,
+    component: str,
+    purity: float,
+    weights: Mapping[str, float],
+) -> Any:
+    """The claim's gate inputs (``gate.GateInputs``) as ``gate_inputs.json`` gives them:
+    the column, the D0 record's Recycles and read terms, the case's feeds, products and
+    energy streams, the product and its pin, the component order and the molecular
+    weights read. Inputs that do not validate are the named stop
+    ``gate_inputs_invalid`` (:func:`_gate_inputs`). Built once before the first round,
+    so that such inputs stop the stage there and not at release after the whole loop
+    (amendment 205, 205.3, item 2), and again at release (:func:`export_parts`)."""
+    from ..gate import Column, GateInputs, Pin, Product, Recycle
+
+    column_unit = case.plan.unit(case.column)
+    return _gate_inputs(
+        GateInputs,
+        columns=[
+            Column(
+                name=case.column,
+                feeds=list(column_unit.feeds),
+                products=list(column_unit.products),
+            )
+        ],
+        recycles=[Recycle(**r) for r in recycles_of(record)],
+        feeds=list(case.plan.feeds),
+        products=list(case.plan.products),
+        energy_streams=[u.energy for u in case.units if u.energy],
+        product=Product(stream=product_stream, component=component),
+        pin=Pin(stream=product_stream, component=component, value=purity),
+        component_order=list(case.component_order),
+        molecular_weights=weights,
+        extra_reads=d0_read_terms(record),
+    )
 
 
 def _start_item(start: Proposal | DoorItem) -> DoorItem:
@@ -3036,6 +3079,18 @@ def run_loop_stage(
                 "boiling_points",
                 f"a normal boiling point is not read: {type(error).__name__}: {error}",
             ) from error
+        # the claim's gate inputs, built and checked as the release builds them, once
+        # before the first round: inputs that cannot validate (a product the drawing
+        # sends on to another unit) are the named stop gate_inputs_invalid here, not
+        # after the whole loop (amendment 205, 205.3, item 2)
+        gate_claim(
+            case,
+            record,
+            product_stream=product_stream,
+            component=component,
+            purity=purity,
+            weights=weights,
+        )
         if case_basis is None and needs_conversion(case, mapped.by_slot):
             raise LoopStop(
                 "case_basis_missing",
@@ -5618,31 +5673,18 @@ def export_parts(
     compares it with the D0 record and the user sheet before it uses it. Its
     ``extra_reads`` are the D0 record's read terms (:func:`d0_read_terms`; amendment
     25, 25.1, item 9): the gate tests their sentinels at every point."""
-    from ..gate import Column, GateInputs, Pin, Product, Recycle
-
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
     recycles = recycles_of(record)
     column_unit = case.plan.unit(case.column)
     energy = [u.energy for u in case.units if u.energy]
-    gate_inputs = _gate_inputs(
-        GateInputs,
-        columns=[
-            Column(
-                name=case.column,
-                feeds=list(column_unit.feeds),
-                products=list(column_unit.products),
-            )
-        ],
-        recycles=[Recycle(**r) for r in recycles],
-        feeds=list(case.plan.feeds),
-        products=list(case.plan.products),
-        energy_streams=energy,
-        product=Product(stream=product_stream, component=component),
-        pin=Pin(stream=product_stream, component=component, value=purity),
-        component_order=list(case.component_order),
-        molecular_weights=weights,
-        extra_reads=d0_read_terms(record),
+    gate_inputs = gate_claim(
+        case,
+        record,
+        product_stream=product_stream,
+        component=component,
+        purity=purity,
+        weights=weights,
     )
     lookup_json = lookup_for(
         case.plan,
