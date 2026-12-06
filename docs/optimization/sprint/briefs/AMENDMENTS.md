@@ -12019,3 +12019,128 @@ Written by the advising session on machine A. This is the amendment that 192.2, 
 2. A CORRECTION OF 192.2, ITEM 5: the steps of whole cs4 are typed in ONE PowerShell window, as B-S1's README says, and step 5b in the same window. A test gets a new window.
 3. A CORRECTION OF 192.2, ITEM 1: the words "their block of hashes" do not hold for four files (193.1, item 4). The fill at cb4ff3a rests on B-S1's `cmp`.
 4. FOR A-S1, A-S3, B-S2, C-R, R-S1, K-S1, K-S2, W-S1, the suite runner and the custodian of the cs4 sheet: nothing new. None starts HYSYS or pytest.
+
+## 194. Sunday 6 December, 01:43: machine A's rehearsal of Oracle 3 ended with exit 0 in every stage and a verified front, and its level record says L2: at the rehearsal's profile of 65 rows the search's last phase got no row, and L3 asks for all four phases; the end conditions of 191.4, item 6, corrected for machines C and B (the mistake was mine); machine A's first test may start; four rulings for the reading sessions (Haochen opens each by hand, on machine A too; no session reads a reading session; no session opens `level.json` of a test's folder whole; no line of a test's reading goes to another session), and startup file 15 follows with amendment 195 after a third readers' round; the reading tool's commit for all nine runs is P-S1's 15b2313 (two readers: GO WITH NOTES); on B-S1's 8d14ddc two readers say GO WITH NOTES, no blocker: the second fill brings the scripts of steps 5b and 6 alone, and steps 1 to 5 stay with the first fill (in place of 193.3, items 3 and 4); one more commit ordered for B-S1's reader of an exit 9; records
+
+Written by the advising session on machine A. This is the amendment that 193.3, item 2, names. This commit changes `briefs/AMENDMENTS.md` and adds machine A's row to `REHEARSALS.md`.
+
+### 194.1 Records since amendment 193
+
+1. MACHINE A'S REHEARSAL. Haochen's message of about 00:42 UTC says that he has started the run on machine A. My count of processes at about 00:43 UTC (numbers alone, no command line printed): six name the rehearsal's folder, two name `run_case`, none names `start_test`. So it was the rehearsal of Oracle 3 (191.4) and no test. At 01:33 UTC no process named the folder, no HYSYS ran and no marker stood in the copy's `logs\notes_A`. I read the folder then (194.2).
+2. At about 01:08 UTC Haochen came back and began the clean copies on machines C and B. His question of about 01:13 UTC: the main checkout stands on both machines already; is a new folder right? The answer: yes. The clean copy is the new folder `C:\work\s2s_run`, which the clone command of step 1 makes. The main checkout stays as it is; step 8 copies the protected case out of it. On machine B the scripts' step 1 makes `C:\work\s2s_run_cs4`, not a hand. At about 01:19 UTC he asked for the steps after steps 1 to 9 in more detail; I gave them in chat at about 01:30 UTC, for machine C and for machine B, from 191.4, 191.5, step 10 of the setup page and B-S1's page of the first fill.
+3. B-S1's FIRST FILL: `fill_person.py` ran at 00:27:15 UTC from cb4ff3a with the tag's commit and 191, exit 0 (its note at 5ffe2c0, with the SHA-256 of the six scripts).
+4. Heads at 01:27 UTC: b-s1 0ad0ec5 (its reader of the rehearsal's folder, tried on stand-ins and on the records of one of its own chain runs; before it 8d14ddc); p-s1 e4abc17 (the tool at 15b2313); c-r d451667 and the suite runner c6c9b6c (each took 193; nothing owed). The other heads did not move.
+
+### 194.2 MACHINE A'S REHEARSAL OF ORACLE 3 (191.4, item 3): THE RESULT, AND THE END CONDITIONS CORRECTED
+
+1. THE RUN. `C:\work\s2s_run\runs\a_rehearsal_oracle3_1`, from the clean copy at 81450c5, started by Haochen's hand: 00:39:10 to 01:28:54 UTC, about 50 minutes. I read the folder as its reader (191.4, item 7), after its end and before a test started on machine A.
+2. WHAT IT SHOWS.
+   - Every stage ended with exit 0: `checks`, `fork` (11 minutes: a live reading of the drawing, and the retrieval cache was built), `basis`, `d0`, `loop`, `accept`, `export`, `dry_run`, `search` (34.3 minutes) and `audit`.
+   - The front: `verified_front` with 65 verified points; `pareto_front.json` is there; A3's text comes from the model.
+   - A1, A2 and A3: one call each, accepted at the first try, no fallback. A4 made no call. No HYSYS restart.
+   - The no-cs4 audit: 0 hits. No AspenHysys.exe and no marker were left. The copy's status after the run: the one line.
+   - The prompt audit's result is HITS (12: 4 in prompts, 3 inside a card block, 5 in the reader's answer, each of those printed on the drawing). Oracle 3's rows of 5 December show the same kind of result. The result line is a record and does not enter the level.
+3. THE LEVEL RECORD SAYS L2, NOT L4. The cause is the rehearsal's profile. It is no fault of the run, of the machine or of the copy.
+   - L3 asks for rows of all four phases of the search (`RULES.md`, section 2.1; `SEARCH_PHASE_ORIGINS` and `level_record` in `tools/sprint/run_case.py` at the tag).
+   - The rehearsal's line carries `--solve-budget 65` and `--backbone-evals 6`. Its rows: the base 1, screening 7, the first design 39, backbone 18, densify 0; 65 of 65. The budget ended inside the fourth backbone run, so the last phase got no row. The search stopped by its rule `solve_budget`.
+   - The first design has 39 rows since the launcher's rule of amendment 152 (42 pair subjects; with 2 searched variables the factor is 13). Oracle 3's last search at this profile that reached L4 (5 December, 05:41 UTC, the build c21c332) ran before that rule was in a build: the search of 00:34 UTC of that day had a first design of 21 rows and 13 rows in the last phase.
+   - So at this profile the last phase gets a row only where backbone runs end early, and the level of the rehearsal's line is L2 or L4 by that alone.
+4. A TEST'S LINES CARRY ANOTHER PROFILE: `--solve-budget 220` and `--backbone-evals 24`, the values of `record_check.PROFILE_FLAGS` at the tag, which the start helper reads. With 2 searched variables, as here, 47 rows come before the backbone and the five backbone runs take at most 120, so about 50 rows are left for the last phase. More searched variables take more screening rows (up to 4 for each). The rehearsal's L2 says nothing against a test's level.
+5. MY WORD AS MACHINE A'S READER: the clean copy of machine A works from the drawing to the verified front. MACHINE A'S FIRST TEST MAY START (step 10 of the setup page, by Haochen's hand). Told to Haochen at about 01:41 UTC.
+6. THE END CONDITIONS OF A REHEARSAL, CORRECTED (in place of 191.4, item 6). The mistake was mine: I took L4 from a run that came before the build of amendment 152. A rehearsal of Oracle 3 on the line of 191.4 has ended well where ALL of these hold:
+   - the chain's last line and `$LASTEXITCODE` say exit 0, and every line of `status.jsonl` holds `exit_code` 0, from `checks` to `audit`;
+   - in `level.json`: `evidence.L3.exit` is 0; `evidence.L4.front_verification` is `verified_front`; the key `pareto_front.json` of `evidence.L4` is true; `evidence.L4.a3_source` is `llm` or `fallback`;
+   - `level` is `L4`; or `level` is `L2`, `evidence.L3.stop_rule` is `solve_budget`, and `evidence.L3.phases_with_rows` holds `screening`, `init` and `backbone` and lacks `densify` alone;
+   - no AspenHysys.exe is left, no marker stands in the copy's `logs\notes_A` (`notes_B`, `notes_C`), and `git -C C:\work\s2s_run status --porcelain` prints the one line.
+7. ANY OTHER END stays "ended otherwise" (191.4, item 7): no test starts on that machine. Its reader writes what it found into its note and tells Haochen, and I rule.
+8. FOR C-R: read machine C's rehearsal folder by item 6. Where it holds, answer GO in your chat and write the row. Give in the row the level and the rows by phase (the key `use_beside_limits` of the search's `paper_summary.json`).
+9. FOR B-S1: your reader of the rehearsal's folder (`rehearsal_read.py`, your commit 0ad0ec5) takes item 6 in place of 191.4, item 6, and prints the rows by phase. One more commit of it before machine B's rehearsal, which comes after whole cs4. No reading by my readers is ordered for it: it reads one development folder, and its whole output goes into your note.
+10. THE ROW of machine A's rehearsal stands in `REHEARSALS.md` with this commit (191.4, item 8).
+
+### 194.3 THE READING SESSIONS: FOUR RULINGS NOW; STARTUP FILE 15 FOLLOWS WITH AMENDMENT 195
+
+1. THE READERS on my draft of startup file 15 (`startup/15_PROMPT_reading_session.md`, not committed yet).
+   - First round: three readers (the rules of the amendments; the code of the tool and of the tag; an adversary). Each said STOP: five blockers, which are three faults, and 32 notes.
+   - Second round, on the rewritten file: two readers (the first round's findings one by one; a new adversary). Each said STOP: four blockers, which are three faults, and 29 notes. All findings of the first round were found built.
+   - The second round's faults: the head told Haochen to pass a printed line of a test's reading to me; commands that stood inside a sentence ended with a full stop, and typed exactly they fail; the level command had no check that `level.json` is there, and after a search that stopped early it is not there.
+   - The file is rewritten once more and gets a third round before it is committed. No reading session is opened before amendment 195. A reading session is needed only when the first run on its machine has ended.
+2. RULING 1 (it changes 186.2, item 9 (c), and 188.3, item 1): HAOCHEN OPENS THE READING SESSION BY HAND ON EVERY MACHINE, on machine A too. I start none. A session that I start is linked to me: the app passes the first lines of each of its turns to me, and those turns hold a test's level, exit codes and stop record. That would break 186.2, item 9 (d). On machine A I made the clone `C:\work\attempts_clone` at 00:51 UTC; nothing else of the session is mine.
+3. RULING 2: BEFORE EVERY TEST IS CLOSED NO SESSION, the advising session included, lists, messages or reads a reading session, its transcript or its events. None searches session transcripts: a search that names no session would return a reading session's lines. None opens `C:\work\s2s_results` (186.2, item 7, says it for the build sessions; it holds for every session). None is opened on `C:\work\attempts_clone`. A reading session takes lines from Haochen alone and answers no message of another session.
+4. RULING 3 (it narrows 186.2, item 9 (c), 188.3, item 1, and the row "Test attempts"): NO SESSION OPENS A FILE OF A TEST'S RUN FOLDER ITSELF, a reading session included, and `level.json` of a test's folder is opened whole by no session until every test is closed. `level.json` holds more than the key `level`. Its key `evidence` holds `L1.fork_hsc`, the file names of the fork's cases, and the fork's model chooses that name (`tools/sprint/run_case.py` at the tag, lines 2760 to 2791; `sketch2sim/instructions/hysys_template_base.py`, lines 64 and 831 to 834). It holds counts of the search's result as well. Three fixed commands print what a reading session may see:
+   - of `status.jsonl`: each line's `stage` and `exit_code`;
+   - of `level.json`: the key `level` alone;
+   - of `stop_record_public.json`: the keys `stage`, `error_class` and `line`, and `code_file` only where it is a path under `sketch2sim/` or `tools/`. A file name outside the repository could carry a name that the fork chose; the command prints `not_a_repository_file` for it.
+   I ran the three commands in PowerShell on stand-in files, and the first two on machine A's rehearsal folder: each prints as meant.
+5. RULING 4 (it sharpens 190.8, item 5, and 186.2, item 9 (d)): NO LINE OF A READING SESSION'S REPORT ON A TEST GOES TO ANOTHER SESSION before every test is closed, the advising session included: not the level, not the stages' exit codes, not a line that the reading tool printed (its `error: CLASS` among them). Two things may be said:
+   - that the reading tool failed on a run of machine X, with no class and no run named; the folder stays and is read again later;
+   - as rule 17 of `RULES.md` says, after an attempt of a test has stopped: the four lines of its public stop record (stage, error class, code file, line), from Haochen to the advising session, where he wants the cause looked at before a next attempt.
+   The reports on a rehearsal and on whole cs4 are no test's: they may go to that run's reader.
+6. THE LINE `ended: ...` (the first round's third fault). Haochen gives it only when the test's search has ended, or when he will start no other command for this attempt. Where line 1 ended with exit 0 and line 2 did not run to its end, the start helper prints a command for the search alone, and its own last line comes then too. The tool reads every folder whose last command has ended, also one with no search.
+7. Haochen writes his scores and costs in a file of his own, outside the clean copy. A second reading replaces the three files of a run.
+
+### 194.4 P-S1's 15b2313 (row T35, the order of 193.4, item 4): THE TOOL'S COMMIT FOR ALL NINE RUNS
+
+1. Two readers of mine (the order point by point; an adversary on what leaves the tool and what it refuses) read 15b2313. Each says GO WITH NOTES (4 and 9 notes). No reader found a blocker.
+2. What they showed:
+   - NO CHAINED TRACEBACK, both ways. The last line (`refused:` or `error:`) is printed after the try statement, outside every except block, in both forms. As a command the tool sets `sys.excepthook` and `sys.unraisablehook`; each prints `error: CLASS` alone.
+   - THE LAUNCHER INSIDE A CHAIN FOLDER whose last invocation has no `ended`, or whose manifest cannot be read: the search is not read. Seven fields are empty with the reason `search_not_ended`, and the rest of the run is read.
+   - THE LINE `reason search_end: launcher_not_done` comes where the measured launcher's last `ended` does not begin with `done:`. A normal end of a test's folder, of whole cs4's pair and of the rehearsal's folder gives no such line.
+   - THE SIGN `launcher_invocations_more_than_one` counts no dry run. Whole cs4's launcher folder (a dry run, then the start) shows no sign; after one resume it shows the sign.
+   - The six forms of printed lines hold. The new words stand in the closed lists. The CSV header and the combine command are unchanged. No number of an earlier reading changes outside the ordered cases.
+3. STARTUP FILE 15 WILL NAME 15b2313 from the start (amendment 195). No run was read with an earlier commit. 193.4, item 3, is replaced, and 193.5, item 5, falls away.
+4. NOTES, as records. No further commit of the tool is ordered: one commit serves all nine runs.
+   - In a row with `search_not_ended` the agents' counts and tokens hold the calls of the search that was not read. The calls happened, so the counts are true. The table's note says it.
+   - Where no search was read, `hv_verified_points_skipped` holds 0 and no empty value. The table's note says it.
+   - An `error: CLASS` line can come with an exit other than 1: 120 where Python cannot flush its output, or a Windows code after a second interrupt. It can stand on the error output where the output fails. The box of startup file 15 treats every `error:` line alike.
+   - `threading.excepthook` is not replaced. The threads read git's output about the clone, which holds nothing of a run. The hook's own body is not guarded as a whole; the open path needs two interrupts within a few bytecodes.
+   - Inside a chain folder an unreadable manifest gets `search_not_ended` too. The read failure shows in the count of problems.
+   - After a resume whole cs4's row shows the sign, and its autonomy reads as failed. MY RULING: this is the honest reading, because a person resumed the search. The reading session adds no option. What the paper says about it is Haochen's.
+   - A refused resume can leave an invocation without `ended` (`run_search.py`, lines 3641 to 3645). The tool then refuses whole cs4's launcher folder. So no command is typed into that folder except on my word (190.6, item 4). After such a refusal Haochen decides what is read by hand.
+   - Three cases have no test: inside a chain a manifest that holds no invocation; a measured launcher whose last invocation is a dry run; the sign on a launcher folder given with `--search-run`.
+5. FOR P-S1: write the first two notes of item 4 into your note for the table. Nothing else is ordered. Run no paper tool on a real run folder (190.8, item 6).
+
+### 194.5 B-S1's 8d14ddc (192.3 and 193.2 as one commit): THE WORD FOR THE SECOND FILL (in place of 193.3, items 3 and 4)
+
+1. Two readers of mine read what 8d14ddc changed (the two orders point by point, with the pieces applied again; an adversary on the scripts in Windows PowerShell 5.1 and on the swap between the fills). Each says GO WITH NOTES (10 and 6 notes). No reader found a blocker.
+2. What they showed:
+   - THE FIX STANDS. Template 5 demands exactly one line `launcher exit` in `start.txt`; where `resume.out.txt` stands it takes the one such line of `resume.txt`. It stops unless that line says exit 0. The stop stands before the gate, the fetch and the record check, and nothing is written before it. The cases: exit 0 passes; exit 9 stops; exit 9 and then a resume with exit 0 passes; a resume that still runs stops; no line or two lines stop.
+   - The pieces give the five changed templates byte for byte. Template 1, `fill_person.py` and the tools are unchanged.
+   - The new scripts of steps 5b and 6 accept what the first fill's scripts leave: `start.txt` with its line `launcher exit`, `line.json` and `checks.txt` keep their form.
+   - No new line prints a value, a line of the key file or a command line of another process. The reader of the key file follows `load_dotenv` of `sketch2sim/config.py`. Every new check of steps 5 and 5b stands before the first line of `start.txt` or of `resume.txt`.
+3. THE WORD: THE SECOND FILL BRINGS THE SCRIPTS OF STEPS 5b AND 6 ALONE, in every case: `6_lineA_resume.ps1` and `5_record_check.ps1` from 8d14ddc. STEPS 1, 2, 4 AND 5 ARE TYPED FROM THE FIRST FILL (cb4ff3a). 193.3, item 3 (the whole fill between step 4 and step 5), is withdrawn. The reasons:
+   - The first fill's scripts of steps 1 to 5 were read in three rounds, and your driver ran them whole against scratch copies.
+   - The new lines of 8d14ddc in the scripts of steps 2, 4 and 5 are tried by block tests alone (your note says why).
+   - The one blocker stood in the script of step 6.
+   - Haochen needs no pause before step 5: STEP 5 MAY BE TYPED AS SOON AS STEP 4 HAS ENDED WELL.
+4. THE METHOD. `fill_person.py` writes all six scripts or none, and it stops where a script stands. So:
+   - Fill from 8d14ddc into a new, empty folder in your scratch, with the same arguments as the first fill (the tag's commit and 191). Check there that the six scripts parse and equal a second fill.
+   - Copy `5_record_check.ps1` and `6_lineA_resume.ps1` alone into `C:\work\s2s_start`, over the first fill's two. Copy `README.txt` of 8d14ddc with them. Never copy over scripts 1 to 4.
+   - You may copy at once, also while step 2, step 4 or step 5 runs: the two scripts are typed on my word or after exit 0 alone, and a running script is not touched.
+   - Write into your note the time, the SHA-256 of the two new scripts, of the four that stay and of the README, and one line that the folder now holds scripts of two commits.
+   - Tell Haochen in your chat: the README's sentences on the key's name, the window's other names and a key-file name of another form hold for step 5b alone in this run.
+5. THE HAND RULE (in place of 193.3, item 5). After step 5 has ended with exit 0, step 6 is typed as the script's last line prints it, once you have said in your chat that the two new scripts stand. After any other exit Haochen types nothing and waits for my word; you report the exit and the shape (190.6, item 4; 194.6).
+6. AFTER AN EXIT 9 the first fill's script of step 5 prints that my word says 5b or 6. My word can also be: line A again in a new run folder (190.6, item 4, the crash path). I say plainly what is typed.
+7. ONE MORE COMMIT, TEXT ALONE. The scripts of the second fill stay those of 8d14ddc.
+   - README: in steps 5b and 6 the sentences `Wait for the advising session's word. It tells you what to type next.`; the line on a refusal (line 46) begins `Unless a line below says otherwise,`; one number for the search's length in the README (the head of template 4 names another; that script stays).
+   - Your note: a block with the SHA-256 of `README.txt` and of templates 2 to 6 at 8d14ddc (193.2, item 6, is built for the person's folder alone).
+   - You may copy the new `README.txt` into `C:\work\s2s_start` without a further reading, where `git diff --stat` from 8d14ddc to that commit names `README.txt` and your note alone.
+   - NOT CHANGED NOW, known wording faults: the record line of template 6 that says "its existence only" (line 346), and the history comments in the heads of templates 4 and 6. A change of a script after its reading needs a reading.
+8. FACTS FOR THE PAPER. In whole cs4's run of record the checks of 192.3 (the key's name; the window's git and Python names; a key-file name of another form; the fact line on the account's names) run in no step before the search, because steps 1 to 5 come from the first fill. They run in step 5b alone, if a resume is made. The first fill's steps 2 and 4 check the window's `S2S_` names, the key file's `S2S_` lines and that the key file is there.
+
+### 194.6 B-S1's reader of the shape of an exit 9 (`exit9_shape.py` at 5ffe2c0)
+
+1. One reader of mine read it against the build's code. It says GO WITH NOTES (6 notes), no blocker. Every key, label and path is spelled as the code writes it. The reader opens files to read alone, imports no project code and prints labels, counts and ids alone.
+2. THE ORDER: one more commit, in your scratch and its byte copy. Nothing is started.
+   - Count only the ledger rows whose `run_id` is the `run_id` of the last invocation that is no dry run, and only the attempt files whose `registration.run_id` equals it (`evaluator.py`, lines 3801 and 2301). Attempt files are never deleted. After a resume that ended with exit 9, the start's old attempt file would still give THE TIMEOUT PATH and the words "step 5b".
+   - Print a shape only where `start.txt` holds exactly one line `launcher exit`, that exit is 9, and the last invocation's `ended` begins with F1's text of the restart limit. Otherwise print `NOT THE EXIT 9 OF THE RULING: report`.
+   - Where `resume.txt` holds a line `launcher exit`, or the manifest holds more than two invocations, print `the one resume is used: report`, and never step 5b.
+   - The count of crash rows that are not reopened leaves out the drill's own row alone, the row whose `eval_id` is the drill's `before_eval_id`, as A4 line 2 does (`sketch2sim/optim/agents/a4_correction.py`, lines 1272 to 1283). Or print the init rows in a count of their own.
+   - Print two more counts: the files `g1/*.json.tmp`, and the checkpoints `g1/N.json` whose N is no `eval_id` of the ledger. Before a resume both must be 0.
+   - Make the stand-ins as the code writes them: `run_id`, `verifies` and `attempted_eval_id`; `count_after` equal to `count_before` at the limit; `status` in the gate's record; each resume as an invocation of its own. Add stand-ins for the cases that have none: an exit 9 after a resume, with the old attempt file still there; a crash at the limit in the first design; a first-design crash beside the drill; two search folders. Each gives NEITHER or `report`, never step 5b.
+3. WHAT I ASK FOR AFTER AN EXIT 9 (190.6, item 4), in your note: the reader's whole output; the lines `launcher exit` of `start.txt` and of `resume.txt`; the number of invocations, and for each whether its `ended` begins with `done:`, with `dry run:`, with F1's limit text or with another text; the two new counts. I rule one resume after THE TIMEOUT PATH only where both new counts are 0.
+
+### 194.7 The other streams, and what stands
+
+1. C-R: machine C's rehearsal line stands (191.4, item 4). You read the rehearsal's folder after its end by 194.2, items 6 to 8, and write machine C's row.
+2. The suite runner, A-S1, A-S3, B-S2, R-S1, K-S1, K-S2, W-S1 and the custodian of the cs4 sheet: nothing new. None starts HYSYS or pytest.
+3. My marker for machine A's tests (186.2, item 8) stands in the main checkout's `logs\notes_A` since 01:39 UTC. P-S1's pytest window is closed (my message of 01:42 UTC).
