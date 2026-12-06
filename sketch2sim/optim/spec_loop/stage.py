@@ -174,6 +174,8 @@ from .templates import (
     load_defaults,
     purity_halvings,
     purity_steps,
+    reflux_raise_count,
+    reflux_raise_factor,
     release_deadline_s,
     slot_for,
     start_pair,
@@ -2777,6 +2779,9 @@ def run_loop_stage(
         # stage here too; the column step reads the row from the door's defaults
         purity_steps(defaults)
         purity_halvings(defaults)  # its halvings too (89.3, item 3)
+        # and the raises of the reflux ratio (FIX-D0E's reflux raise)
+        reflux_raise_factor(defaults)
+        reflux_raise_count(defaults)
         registry = load_registry()
         case_basis = deps.case_basis
         if case_basis is None:
@@ -3496,6 +3501,9 @@ def run_loop_stage(
                     # the rule's calls take the purity pairs in the brief's order; the
                     # builder's call keeps the pair it names (89.3, item 4)
                     in_order=by_rule,
+                    # where both pairs stopped, the rule's call of the short order's
+                    # column part raises the reflux ratio (FIX-D0E's reflux raise)
+                    reflux_raise=by_rule and half == "both" and part == "column",
                 )
                 error = record.get("error")
                 refused = isinstance(error, Mapping) and error.get("class") == "refused"

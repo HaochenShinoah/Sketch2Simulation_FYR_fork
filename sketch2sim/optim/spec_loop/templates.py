@@ -27,6 +27,7 @@ that knows the service better than this rule stays possible.
 from __future__ import annotations
 
 import csv
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -569,10 +570,23 @@ PURITY_HALVINGS = "COLUMN-PURITY-HALVINGS"
 purity goal may halve its step where a step does not converge (amendment 89, 89.3, item
 3; ``column_step``'s ``_ramp_steps``)."""
 
-RUN_ROWS = frozenset({CALLS_PER_PART, PURITY_STEPS, PURITY_HALVINGS})
+REFLUX_RAISE = "COLUMN-REFLUX-RAISE"
+"""The row of ``defaults.csv`` that gives the factor by which a rule's call of the column
+step raises the reflux ratio's start goal, once the ramp of the purity goal has stopped
+on each purity pair of the order (FIX-D0E's reflux raise; ``column_step.run``,
+``reflux_raise``): raise k writes the start goal times this factor to the power k."""
+
+REFLUX_RAISES = "COLUMN-REFLUX-RAISES"
+"""The row of ``defaults.csv`` that gives how many such raises a call may make; 0: none,
+the call stops as it did before the raise."""
+
+RUN_ROWS = frozenset(
+    {CALLS_PER_PART, PURITY_STEPS, PURITY_HALVINGS, REFLUX_RAISE, REFLUX_RAISES}
+)
 """The rows of ``defaults.csv`` that set the run and are no value of a flowsheet: no
 model's prompt shows them (amendment 34, 34.2, item 4; the ramp's steps are how the
-column step runs, not a value of the column)."""
+column step runs, not a value of the column, and so are the raises of the reflux
+ratio)."""
 
 
 def purity_steps(defaults: Mapping[str, DefaultRow]) -> int:
@@ -608,6 +622,42 @@ def purity_halvings(defaults: Mapping[str, DefaultRow]) -> int:
     if value is None or not float(value).is_integer() or value < 0:
         raise ValueError(
             f"defaults.csv row {PURITY_HALVINGS} must be a whole number of at least 0,"
+            f" not {value!r}"
+        )
+    return int(value)
+
+
+def reflux_raise_factor(defaults: Mapping[str, DefaultRow]) -> float:
+    """The row ``COLUMN-REFLUX-RAISE``: a number above 1. Any other value, or no row, is
+    :class:`ValueError`; the stage reads it with ``defaults.csv``, before its session,
+    as it reads ``COLUMN-PURITY-STEPS``."""
+    row = defaults.get(REFLUX_RAISE)
+    if row is None:
+        raise ValueError(
+            f"defaults.csv has no row {REFLUX_RAISE}: it must be a number above 1"
+        )
+    value = row.value
+    if value is None or not math.isfinite(value) or value <= 1:
+        raise ValueError(
+            f"defaults.csv row {REFLUX_RAISE} must be a number above 1, not {value!r}"
+        )
+    return float(value)
+
+
+def reflux_raise_count(defaults: Mapping[str, DefaultRow]) -> int:
+    """The row ``COLUMN-REFLUX-RAISES``: a whole number of at least 0. Any other value,
+    or no row, is :class:`ValueError`; the stage reads it with ``defaults.csv``, before
+    its session, as it reads ``COLUMN-PURITY-HALVINGS``."""
+    row = defaults.get(REFLUX_RAISES)
+    if row is None:
+        raise ValueError(
+            f"defaults.csv has no row {REFLUX_RAISES}: it must be a whole number of at"
+            " least 0"
+        )
+    value = row.value
+    if value is None or not float(value).is_integer() or value < 0:
+        raise ValueError(
+            f"defaults.csv row {REFLUX_RAISES} must be a whole number of at least 0,"
             f" not {value!r}"
         )
     return int(value)
