@@ -8,6 +8,8 @@
 # --fork-root names it, the repository whose git the check asks about the commits, so the copy fetches first (A-S1's line A
 # for a person, part (11); its item 1 reads TAG PENDING until a tag sprint-freeze holds the commit, which does not fail); the
 # run folders lie under the worktree's runs\ (186.2, item 7).
+# Changed for amendment 190, 190.6, item 3 (B-S1, 6 Dec): where resume.out.txt stands (a resume of step 5b), the script demands
+# exactly one line "launcher exit" in resume.txt and prints it, and otherwise stops with "the resume has not ended".
 @@OLD1
 -File rec_whole_record_check_@@C7@@.ps1 -RunName
 @@NEW1
@@ -58,3 +60,16 @@ $env:PYTHONPATH = $code; $env:PYTHONDONTWRITEBYTECODE = '1'
 'sketch2sim.optim.record_check', "$root\runs\$RunName", '--fork-root', $root, '--chain-run', "$root\runs\$Chain")
 @@NEW7
 'sketch2sim.optim.record_check', "$code\runs\$RunName", '--fork-root', $root, '--chain-run', "$code\runs\$Chain")
+@@OLD8
+if ((Get-Content -Raw -Encoding UTF8 -LiteralPath "$logs\start.txt") -notmatch 'launcher exit \S+ at \d\d:\d\d:\d\d UTC') { throw 'the search has not ended' }
+@@NEW8
+if ((Get-Content -Raw -Encoding UTF8 -LiteralPath "$logs\start.txt") -notmatch 'launcher exit \S+ at \d\d:\d\d:\d\d UTC') { throw 'the search has not ended' }
+# amendment 190, 190.6, item 3: after a resume (resume.out.txt there, which only step 5b's start of the launcher writes),
+# resume.txt holds exactly one line "launcher exit"; it is printed, or the script stops
+if (Test-Path -LiteralPath "$logs\resume.out.txt") {
+    $resumeText = ''
+    if (Test-Path -LiteralPath "$logs\resume.txt") { $resumeText = [string](Get-Content -Raw -Encoding UTF8 -LiteralPath "$logs\resume.txt") }
+    $resumeExit = @([regex]::Matches($resumeText, '(?m)^launcher exit \S+ at \d\d:\d\d:\d\d UTC\s*$') | ForEach-Object { $_.Value.TrimEnd() })
+    if ($resumeExit.Count -ne 1) { throw 'the resume has not ended' }
+    Write-Output ('after the resume (190.6, item 3): ' + $resumeExit[0])
+}

@@ -7,6 +7,8 @@
 # --fork-root names it, the repository whose git the check asks about the commits, so the copy fetches first (A-S1's line A
 # for a person, part (11); its item 1 reads TAG PENDING until a tag sprint-freeze holds the commit, which does not fail); the
 # run folders lie under the worktree's runs\ (186.2, item 7).
+# Changed for amendment 190, 190.6, item 3 (B-S1, 6 Dec): where resume.out.txt stands (a resume of step 5b), the script demands
+# exactly one line "launcher exit" in resume.txt and prints it, and otherwise stops with "the resume has not ended".
 # Changed for amendment 185, 185.3, item 6 (B-S1, 5 Dec): the line no longer sets S2S_FIXER_MODEL, and the script stops if the window holds any of the eight model or effort names of 185.3, item 6.
 # B-S1, amendment 181, 181.3, item 11 (c), and 176.4, item 2: THE RECORD CHECK OF THE WHOLE CASE'S SEARCH OF RECORD,
 # FROM THE MERGE COMMIT @@C7@@ (@@BUILD@@) that amendment @@AMEND@@ names; written by make_rec_set.py from
@@ -74,6 +76,15 @@ if ($LASTEXITCODE -ne 0) { throw 'git status' }
 if ($head -ne $build -or $st.Count -ne 0) { throw 'code folder' }
 if (Test-Path -LiteralPath "$logs\record_check.out.txt") { throw 'the record check ran already' }
 if ((Get-Content -Raw -Encoding UTF8 -LiteralPath "$logs\start.txt") -notmatch 'launcher exit \S+ at \d\d:\d\d:\d\d UTC') { throw 'the search has not ended' }
+# amendment 190, 190.6, item 3: after a resume (resume.out.txt there, which only step 5b's start of the launcher writes),
+# resume.txt holds exactly one line "launcher exit"; it is printed, or the script stops
+if (Test-Path -LiteralPath "$logs\resume.out.txt") {
+    $resumeText = ''
+    if (Test-Path -LiteralPath "$logs\resume.txt") { $resumeText = [string](Get-Content -Raw -Encoding UTF8 -LiteralPath "$logs\resume.txt") }
+    $resumeExit = @([regex]::Matches($resumeText, '(?m)^launcher exit \S+ at \d\d:\d\d:\d\d UTC\s*$') | ForEach-Object { $_.Value.TrimEnd() })
+    if ($resumeExit.Count -ne 1) { throw 'the resume has not ended' }
+    Write-Output ('after the resume (190.6, item 3): ' + $resumeExit[0])
+}
 if (Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction Stop | Where-Object { $_.CommandLine -match 'sketch2sim\.optim\.run_search' }) { throw 'a launcher runs' }
 # amendment 185, 185.3, item 6: no starter sets a model variable of the fork or its effort (the defaults of the build's config.py are the table); this script stops if the window holds one of the eight names
 $forkModel = @('S2S_DESCRIPTOR_MODEL', 'S2S_EXTRACTOR_MODEL', 'S2S_DESCRIPTION_VALIDATOR_MODEL', 'S2S_BASIS_MODEL', 'S2S_INSTANTIATION_MODEL', 'S2S_CONFIGURATION_MODEL', 'S2S_FIXER_MODEL', 'S2S_LLM_REASONING_EFFORT')

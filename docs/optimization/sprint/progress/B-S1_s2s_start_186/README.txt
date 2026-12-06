@@ -3,6 +3,8 @@ Prepared by B-S1 on Sat 5 Dec 2026; nothing here has been started. Haochen start
 B-S1 starts none of them, not even with -Trial (185.4, item 6). A refusal starts nothing: tell B-S1 its message.
 Changed by B-S1 for amendment 189, 189.2 (5 Dec): the chain's line, the window's and the key file's S2S_ names, the gate's
 message, a stop at a second chain folder, the STEP 6 line, fill_person.py's refusals, and the lines below on how to start.
+Changed by B-S1 for amendment 190, 190.6, item 3 (6 Dec): the last lines of steps 5 and 5b by the launcher's exit, step 5b's
+-NonInteractive, its word, its window and its once, and step 6 after a resume.
 
 WHAT LIES HERE
   tpl\            the six scripts' templates, their places marked @@...@@. A template is never started.
@@ -62,18 +64,31 @@ fails, and reports after its line)
      The search of record; the window waits for the launcher. Do not close the window, press no Ctrl+C, and keep the machine
      awake (70.3, item 3). The rehearsals took about 6 to 8 hours; the outer limit is about 34 hours (1190 and 836 minutes;
      188.5, item 1). If the window closes or a Ctrl+C happens, type nothing and tell B-S1. A second start of the same folder
-     is refused; after an exit other than 0 nothing is typed, not step 6 either, before the advising session's word.
+     is refused. Its last lines differ by the launcher's exit (190.6, item 3): after exit 0, tell B-S1 the exit, then step 6
+     with the line that it prints; after exit 9, stop, tell B-S1, type neither step 5b nor step 6, and wait for the advising
+     session's word, which says 5b or 6; after any other exit, report it, type nothing, and leave the marker as it is.
   5b. ONLY AFTER EXIT 9, AND ONLY ON THE ADVISING SESSION'S WORD (188.9, item 3; A-S1's parts (8) and (12)), in the same
-     window: powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\6_lineA_resume.ps1 -RunName new_whole_search_rec_<stamp> -Word '<the word: its amendment and item, or its message and hour>'
+     window: powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\work\s2s_start\6_lineA_resume.ps1 -RunName new_whole_search_rec_<stamp> -Word '<the word: its amendment and item, or its message and hour>'
+     Copy the word as the advising session gives it, with no apostrophe and no double quote in it (-NonInteractive makes a
+     missing -Word an error, not a prompt; 190.6, item 3).
      The same stored line once more in the same folder. It checks A-S1's four conditions (the start's ended names F1's stop
      at the session's restart limit; no marker and no AspenHysys left; the same folder, commit, line and run folder; the
-     word, once) and stops where one fails. A second resume is refused: if it ends 9 again, report and type nothing more.
+     word, once), the two protected cases at their pins and the worktree's key file (its existence), and stops where one
+     fails; every check comes before its first line of resume.txt. Press no Ctrl+C and do not close the window; the search
+     does not run again; F1 has up to 836 minutes from its start; keep the machine awake (190.6, item 3).
+     Once: a launcher that ends at once uses up the one resume (Start-Process makes resume.out.txt). If the resume's launcher
+     ends with any exit other than 0, the one resume is used: report to B-S1, type nothing more, and leave the marker as it
+     is. After exit 0, tell B-S1 the exit, then step 6 with the line that it prints. After exit 9 again, stop, tell B-S1,
+     and type neither step 5b (a second resume is refused) nor step 6 before the advising session's word.
   6. Tell B-S1 the launcher's exit. Run 5_record_check.ps1 after exit 0 alone (of step 5, or of 5b); after any other exit
-     tell B-S1 the exit and wait for the advising session's word. The line that step 5 (or 5b) prints, with the chain's own
-     run folder taken from the stored line's --base:
+     tell B-S1 the exit and wait for the advising session's word (after an exit 9 the record check cannot pass: its item 1
+     needs an ended that begins with done:, and its output file would block the resume). The line that step 5 (or 5b)
+     prints after exit 0 alone, with the chain's own run folder taken from the stored line's --base:
      powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\5_record_check.ps1 -RunName new_whole_search_rec_<stamp> -Chain new_cs4_rec_<stamp> -Folder C:\work\s2s_run_cs4
      It fetches in the copy (git fetch -q origin --tags), then runs the record check: no HYSYS, no model call. Its item 1
      says TAG PENDING until a tag sprint-freeze holds the commit: that is no fault, the tag of the nine runs is test-freeze.
+     After a resume (resume.out.txt in the run's logs folder), it demands exactly one line "launcher exit" in resume.txt and
+     prints it; otherwise it stops with "the resume has not ended" (190.6, item 3).
 
 WHAT THE SCRIPTS REFUSE (among other things)
   a marker in the copy's, the worktree's or the main checkout's logs\notes_*; a HYSYS, or a pytest, chain or launcher
@@ -81,13 +96,13 @@ WHAT THE SCRIPTS REFUSE (among other things)
   variable of the fork in the window (185.3, item 6); any other S2S_ name in the window but S2S_LOOP_CALL_LIMIT and, in
   steps 4, 5 and 5b, the stored line's two (S2S_OPTIM_LIVE_LLM, S2S_LLM_TIMEOUT), each named with the line that clears it
   (189.2, item 3); a line of the worktree's key file that names an S2S_ variable (steps 2 and 4; of each line only the name
-  before its first = is read); a code folder that is not at the commit or not clean; no key file in the worktree (steps 2
-  and 4 check that it exists); a chain folder new_cs4_rec_* in the worktree without -SecondChain (step 2); a fork table or
+  before its first = is read); a code folder that is not at the commit or not clean; no key file in the worktree (steps 2,
+  4 and 5b check that it exists); a chain folder new_cs4_rec_* in the worktree without -SecondChain (step 2); a fork table or
   effort, read once in the run's own
   environment, other than 187.2, item 2's (step 2); F62-1's folder or its copy not equal to R-S1's list (step 2); a
   protected case not found once in the copy, or not at its pinned
-  SHA-256 (steps 1 and 2); the copy not a full clone detached at the commit that the tag names, or its status other than
+  SHA-256 (steps 1, 2 and 5b); the copy not a full clone detached at the commit that the tag names, or its status other than
   the one untracked protected case (step 1); a resume without -Word, without one exit 9 of step 5 whose ended names F1's
   stop at the session's restart limit, after a record check, with a stored line other than the started one, or a second
-  resume (step 5b).
+  resume (step 5b); after a resume, a resume.txt without exactly one line "launcher exit" (step 6).
   S2S_LOOP_CALL_LIMIT is not refused: each script removes it from its own process (the build's default pool).

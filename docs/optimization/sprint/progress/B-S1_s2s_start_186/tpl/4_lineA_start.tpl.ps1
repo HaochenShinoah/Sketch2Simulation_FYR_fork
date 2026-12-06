@@ -14,6 +14,10 @@
 # (item 3); the gate names each check that fails (item 4); the STEP 6 line names the chain's run folder from the stored line's
 # --base and the record check after exit 0 alone (items 4 and 5); the sentence on the background is taken out (item 4); the
 # trap writes refused.txt only once $logs is named, so that a stop before it shows its own message (B-S1's finding of 5 Dec).
+# Changed for amendment 190, 190.6, item 3 (B-S1, 6 Dec): the last lines differ by the launcher's exit. Exit 0: tell B-S1 the
+# exit, then the record check's line, which is printed after exit 0 alone. Exit 9: stop, tell B-S1, type neither step 5b nor
+# step 6, and wait for the advising session's word, which says 5b or 6 (after an exit 9 the record check cannot pass, and its
+# output file would block the resume). Any other exit: report it, type nothing, and leave the marker as it is.
 # Changed for amendment 185, 185.3, item 6 (B-S1, 5 Dec): the script stops if the window holds any of the eight model or effort names of 185.3, item 6, or if the stored line's environment sets one.
 # B-S1, amendment 181, 181.3, item 11 (c): THE START OF THE WHOLE CASE'S SEARCH OF RECORD FROM LINE A, on machine
 # B, FROM THE MERGE COMMIT @@C7@@ (@@BUILD@@) that amendment @@AMEND@@ names; written by make_rec_set.py from
@@ -210,4 +214,11 @@ Say ("markers after: " + @(Get-ChildItem -Path "$root\logs\notes_*\HYSYS_IN_USE_
 Get-Process AspenHysys -ErrorAction SilentlyContinue | ForEach-Object { Say ("AspenHysys.exe stands: id " + $_.Id) }
 $st2 = @(git -C $code status --porcelain)
 Say "git status --porcelain of $code`: $($st2.Count) lines (git exit $LASTEXITCODE); HEAD $(git -C $code rev-parse HEAD)"
-Say "STEP 6, after the launcher's exit: tell B-S1 the exit. After exit 0 alone, the record check: powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\5_record_check.ps1 -RunName $RunName -Chain $chainName -Folder $code (the chain's run folder $chainRun, from the stored line's --base; 189.2, items 4 and 5). After any other exit type nothing more, not step 6 either, and wait for the advising session's word; after exit 9 that word may be the resume 6_lineA_resume.ps1 (amendment 188, 188.9, item 3)."
+# amendment 190, 190.6, item 3: the last lines by the launcher's exit; the record check's line is printed after exit 0 alone
+if ($x -eq 0) {
+    Say "EXIT 0: tell B-S1 the exit. Then STEP 6, the record check: powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\5_record_check.ps1 -RunName $RunName -Chain $chainName -Folder $code (the chain's run folder $chainRun, from the stored line's --base; 189.2, items 4 and 5)."
+} elseif ($x -eq 9) {
+    Say "EXIT 9: STOP HERE. Tell B-S1 the exit. Type neither step 5b nor step 6, and wait for the advising session's word, which says 5b or 6 (190.6, items 3 and 4): after an exit 9 the record check cannot pass, and its output file would block the resume."
+} else {
+    Say "EXIT ${x}: STOP HERE. Tell B-S1 the exit, type nothing more, and leave the marker as it is (190.6, item 3): the advising session's word says what follows."
+}

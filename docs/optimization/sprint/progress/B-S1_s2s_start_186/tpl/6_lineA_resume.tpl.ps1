@@ -16,16 +16,28 @@
 #     line's own (set in this script's process, as in step 5), with sketch2sim loaded from the worktree (A-S1's (3)(e));
 # (4) the advising session's word, once: -Word names it and resume.txt keeps it; a folder resumed once (resume.out.txt there,
 #     which only the launcher's start writes, as search.out.txt for step 5) is refused, so after a second exit 9 nothing more
-#     starts here: report. A refused try writes no resume.out.txt and may be made again once its cause is gone.
+#     starts here: report. A refused try writes no resume.out.txt and may be made again once its cause is gone; every check
+#     comes before the first line of resume.txt, so that a refused try does not read like a resume (190.6, item 3).
+# Once (190.6, item 3): a launcher that ends at once uses up the one resume, since Start-Process makes resume.out.txt; if the
+#     resume's launcher ends with any exit other than 0, the one resume is used: report. So that the launcher's own gate
+#     does not use it up, the script checks before the start the two protected cases at their pins and that the worktree's
+#     key file .env exists, as steps 1, 2 and 4 do.
 # Not in between: a record check after the start (record_check.out.txt there) stops this script; ask first.
 # The resume's two streams go to <run>_logs\resume.out.txt and resume.err.txt, its lines to resume.txt, and a refusal to
 # refused.txt, marked (resume). What the same line then does (A-S1's part (12)): it adds no search row, the drill does not run
 # again, F1 verifies only the points that have no verify row, a lost save's line is kept; 1190 min count again from its start.
-# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\6_lineA_resume.ps1 [-Folder C:\work\s2s_run_cs4] -RunName new_whole_search_rec_<stamp> -Word '<the advising session's word>'
+# Usage: powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\work\s2s_start\6_lineA_resume.ps1 [-Folder C:\work\s2s_run_cs4] -RunName new_whole_search_rec_<stamp> -Word '<the word of the advising session, copied as given>'
+# (-NonInteractive: a missing -Word is an error, not a prompt. The word is copied as the advising session gives it, with no
+# apostrophe and no double quote in it; 190.6, item 3.)
 # Changed for amendment 189, 189.2 (B-S1, 5 Dec): from step 5's template it takes the window's check of S2S_ names and the fact
 # line of OPENAI_API_KEY (item 3), the gate's named faults (item 4), the trap's guard and the header without the sentence on
 # the background; its last line names the chain's run folder from the stored line's --base and step 6 after exit 0 alone
 # (items 4 and 5).
+# Changed for amendment 190, 190.6, item 3 (B-S1, 6 Dec): -NonInteractive in the usage line and the placeholder of -Word
+# without an apostrophe; the stored line's model variables, A-S1's (3)(e), the two protected cases at their pins and the key
+# file's existence are checked before the first line of resume.txt; the last lines differ by the launcher's exit (exit 0:
+# the record check's line, printed after exit 0 alone; exit 9 again: stop, tell B-S1, type neither 5b nor 6, and wait for
+# the word; any other exit: the one resume is used, report, type nothing, and leave the marker as it is).
 # The header of 4_lineA_start.tpl.ps1 follows.
 # PERSON'S SCRIPT, STEP 5 OF C:\work\s2s_start\README.txt: THE START OF LINE A, THE WHOLE CASE'S SEARCH OF RECORD (amendment
 # 186, 186.3, item 5 (b)). Haochen starts it by hand (185.1, item 6 (c)), after step 4's dry run passed; B-S1 never starts it
@@ -43,6 +55,10 @@
 # (item 3); the gate names each check that fails (item 4); the STEP 6 line names the chain's run folder from the stored line's
 # --base and the record check after exit 0 alone (items 4 and 5); the sentence on the background is taken out (item 4); the
 # trap writes refused.txt only once $logs is named, so that a stop before it shows its own message (B-S1's finding of 5 Dec).
+# Changed for amendment 190, 190.6, item 3 (B-S1, 6 Dec): the last lines differ by the launcher's exit. Exit 0: tell B-S1 the
+# exit, then the record check's line, which is printed after exit 0 alone. Exit 9: stop, tell B-S1, type neither step 5b nor
+# step 6, and wait for the advising session's word, which says 5b or 6 (after an exit 9 the record check cannot pass, and its
+# output file would block the resume). Any other exit: report it, type nothing, and leave the marker as it is.
 # Changed for amendment 185, 185.3, item 6 (B-S1, 5 Dec): the script stops if the window holds any of the eight model or effort names of 185.3, item 6, or if the stored line's environment sets one.
 # B-S1, amendment 181, 181.3, item 11 (c): THE START OF THE WHOLE CASE'S SEARCH OF RECORD FROM LINE A, on machine
 # B, FROM THE MERGE COMMIT @@C7@@ (@@BUILD@@) that amendment @@AMEND@@ names; written by make_rec_set.py from
@@ -233,12 +249,20 @@ $design = "156.2, item 3: sobol_factor $dv by the launcher's initial design rule
 $L = $inv[0].launcher
 $hn = (Get-Content -Raw -Encoding UTF8 -LiteralPath "$($line.chain)\base\handover.json" | ConvertFrom-Json).chain.user_sheet
 if ($L.code_dirty -ne $false -or [string]$L.crash_drill.given -cne 'init2' -or [int]$L.crash_drill.after_rows -ne $k -or 1 + [int]$L.crash_drill.morris_rows -ne $mEnd -or $L.workbook_sha256 -ne $hn.workbook_sha256 -or [string]$L.sheet_limits.sha256 -ne [string]$hn.reactions_sha256) { throw 'the dry run record against the line and the note' }
-Say ("== B-S1 188.9, item 3: THE RESUME after exit 9 of the whole case's search of record $RunName, the same stored line in the same folder, from the merge commit @@C7@@ (amendment @@AMEND@@), on the advising session's word: $Word; the start's ended names F1's stop at the session's restart limit; " + (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss') + " UTC; build $head, status empty; the stored line $lineSha; the dry run exit 0, A1 from the model; $rule; drill after row $k (the crash row $($k + 1)); the dry run's launcher record agrees")
-Say $design
-Say $recLine
-if (Test-Path Env:OPENAI_API_KEY) { Say 'fact (189.2, item 3): the window holds OPENAI_API_KEY: it is set, and it wins over the key file (sketch2sim/config.py: a variable that is set wins over a line of the key file); no stop' }
+# amendment 190, 190.6, item 3: every check comes before the first line of resume.txt, so that a refused try does not read
+# like a resume: the stored line's model variables (185.3, item 6), A-S1's (3)(e), and, so that the launcher's own gate does
+# not use up the one resume, the two protected cases at their pins and the worktree's key file (its existence), as steps 1,
+# 2 and 4 check them
 $storedModel = @($line.env.PSObject.Properties | Where-Object { $forkModel -contains $_.Name } | ForEach-Object { $_.Name })
 if ($storedModel.Count -gt 0) { throw ('the stored line sets a model variable of the fork (185.3, item 6): ' + ($storedModel -join ', ')) }
+$pinned = [ordered]@{ 'probe11_cs4_oracle.hsc' = '@@P11@@'; 'probe16_cs4_oracle.hsc' = '@@P16@@' }
+foreach ($pn in $pinned.Keys) {
+    $pc = @(Get-ChildItem -Path "$root\tools\*\results\$pn" -File -ErrorAction SilentlyContinue)
+    if ($pc.Count -ne 1) { throw "the protected case $pn is found $($pc.Count) times under $root\tools\*\results, not once (186.2, item 5 (c); 190.6, item 3)" }
+    $ph = (Get-FileHash -Algorithm SHA256 -LiteralPath $pc[0].FullName).Hash.ToLower()
+    if ($ph -cne $pinned[$pn]) { throw "the protected case $($pc[0].FullName) has SHA-256 $ph, not $($pinned[$pn]) (190.6, item 3)" }
+}
+if (-not (Test-Path -LiteralPath "$code\.env")) { throw "code folder: no key file .env in $code (step 1's last line: Haochen copies it by hand; 190.6, item 3)" }
 Push-Location $code
 try {
     foreach ($p in $line.env.PSObject.Properties) { Set-Item -Path "Env:$($p.Name)" -Value ([string]$p.Value) }
@@ -246,7 +270,18 @@ try {
     $exe = [string]$line.exe
     $loaded = @(& $exe -B -c "import sketch2sim; print(sketch2sim.__file__)")
     if ($LASTEXITCODE -ne 0 -or $loaded.Count -ne 1 -or -not ([string]$loaded[0]).StartsWith("$code\sketch2sim\", [System.StringComparison]::OrdinalIgnoreCase)) { throw "in the stored line's environment sketch2sim loads from '$loaded', not from $code\sketch2sim" }
-    Say "A-S1's (3)(e): in the stored line's environment sketch2sim loads from $($loaded[0])"
+} finally {
+    Pop-Location
+}
+Say ("== B-S1 188.9, item 3: THE RESUME after exit 9 of the whole case's search of record $RunName, the same stored line in the same folder, from the merge commit @@C7@@ (amendment @@AMEND@@), on the advising session's word: $Word; the start's ended names F1's stop at the session's restart limit; " + (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss') + " UTC; build $head, status empty; the stored line $lineSha; the dry run exit 0, A1 from the model; $rule; drill after row $k (the crash row $($k + 1)); the dry run's launcher record agrees")
+Say $design
+Say $recLine
+if (Test-Path Env:OPENAI_API_KEY) { Say 'fact (189.2, item 3): the window holds OPENAI_API_KEY: it is set, and it wins over the key file (sketch2sim/config.py: a variable that is set wins over a line of the key file); no stop' }
+Say "A-S1's (3)(e): in the stored line's environment sketch2sim loads from $($loaded[0])"
+Say "190.6, item 3, checked before the first line: the stored line sets no model variable of the fork; both protected cases found once under $root\tools\*\results at their pinned SHA-256; a file .env in $code (its existence only)"
+Push-Location $code
+try {
+    foreach ($p in $line.env.PSObject.Properties) { Set-Item -Path "Env:$($p.Name)" -Value ([string]$p.Value) }
     $proc = Start-Process -FilePath $line.exe -ArgumentList $argv -WorkingDirectory $code -NoNewWindow -PassThru -RedirectStandardOutput "$logs\resume.out.txt" -RedirectStandardError "$logs\resume.err.txt"
     $null = $proc.Handle
     Say ("launcher started at " + (Get-Date).ToUniversalTime().ToString('HH:mm:ss') + " UTC, process id $($proc.Id)")
@@ -261,4 +296,12 @@ Say ("markers after: " + @(Get-ChildItem -Path "$root\logs\notes_*\HYSYS_IN_USE_
 Get-Process AspenHysys -ErrorAction SilentlyContinue | ForEach-Object { Say ("AspenHysys.exe stands: id " + $_.Id) }
 $st2 = @(git -C $code status --porcelain)
 Say "git status --porcelain of $code`: $($st2.Count) lines (git exit $LASTEXITCODE); HEAD $(git -C $code rev-parse HEAD)"
-Say "AFTER THE RESUME: tell B-S1 the exit. After exit 0 alone, step 6, the record check: powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\5_record_check.ps1 -RunName $RunName -Chain $chainName -Folder $code (the chain's run folder $chainRun, from the stored line's --base; 189.2, items 4 and 5). On exit 9 again: report, and start nothing more in this folder (A-S1's part (12)); this script refuses a second resume. After any other exit type nothing more and wait for the advising session's word."
+# amendment 190, 190.6, item 3: the last lines by the resume's launcher exit; the record check's line is printed after exit 0
+# alone; after any other exit the one resume is used
+if ($x -eq 0) {
+    Say "EXIT 0 AFTER THE RESUME: tell B-S1 the exit. Then STEP 6, the record check: powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\5_record_check.ps1 -RunName $RunName -Chain $chainName -Folder $code (the chain's run folder $chainRun, from the stored line's --base; 189.2, items 4 and 5; script 5 prints this resume's line of the launcher's exit, 190.6, item 3)."
+} elseif ($x -eq 9) {
+    Say "EXIT 9 AGAIN: STOP HERE. Tell B-S1 the exit. Type neither step 5b (it refuses a second resume; A-S1's part (12)) nor step 6, and wait for the advising session's word (190.6, items 3 and 4)."
+} else {
+    Say "EXIT ${x} AFTER THE RESUME: STOP HERE. The one resume is used (190.6, item 3). Tell B-S1 the exit, type nothing more, and leave the marker as it is: the advising session's word says what follows."
+}
