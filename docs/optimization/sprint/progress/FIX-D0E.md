@@ -1,5 +1,7 @@
 # FIX-D0E progress note (machine A, branch `sprint/fix-d0e`)
 
+READ IN (Sunday 6 December 2026, 20:25 UTC): a successor session of the new account continues FIX-D0E in this folder, on `sprint/fix-d0e` at `2f04833` (equal to origin, no uncommitted file). Read whole: `RULES.md` (of `sprint/dec7` at `61a7761`); amendments 205, 206 and 207 of `briefs/AMENDMENTS.md` on `sprint/dec7`; this note, its RESUME block first; the note `FIX-D0E_ahead_cap.md` of `sprint/ahead-cap` at `08da477`. No request to FIX-D0E stands in the other branches' notes. This paragraph is the only change; every other line of this note stands as at `2f04833`. Nothing is started: I wait for the advising session's order.
+
 TAKEN BACK (amendment 206): the tall column's guard stands on `sprint/ahead-cap` at `08da477d` (the same code and tests as `441f8d5` and `a17e10b` under new commit ids, cut from the third integration `1f0c308`, with its own note `FIX-D0E_ahead_cap.md`); it stood on this branch from 19:27 UTC (`a17e10b`, `441f8d5`, note `7999449`) to the revert that follows `7999449`, and is taken back because Haochen has not approved it. The lines and the section below that name the tall column describe that guard, not this branch.
 
 ## RESUME (rewritten at every step)
