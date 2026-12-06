@@ -6,11 +6,42 @@
   advising session. Folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\fix-d0d-974ee2`
   (a worktree), branch `sprint/fix-d0d`, cut from the ruled commit `9a0297f`.
 - Files: `sketch2sim/optim/spec_loop/d0_driver.py`, `reflux_fold.py`, `__main__.py`, and
-  their tests (`tests/optim/test_fix_d0d_*.py` new).
+  their tests (`tests/optim/test_fix_d0d_*.py` new). By the advising session's narrow
+  leave (third round): one statement of FIX-LOOP's `stage.py`, in `overhead_draw` alone.
 - The binding rule of the advising session's message (Sunday, after my first report): a
   mend changes nothing for a case that runs today; it acts only where today's code raises,
-  stops or drops an answer. The two commits of code below keep it: each acts only where
-  the code of `9a0297f` raised or stopped, and no existing test changed.
+  stops or drops an answer. The commits of code below keep it: each acts only where the
+  code of `9a0297f` raised or stopped, or (corrections A and B) where my own mends gave a
+  wrong end; no existing pin moved.
+- THIRD ROUND (the advising session's decisions and its reviews of `409ba76` and
+  `6c17360`, both neutral for the development cases, both to be merged with one
+  correction):
+  - DONE: correction B (`6c17360`: a tolerated failed read of `FeedStages` kept a
+    traceback that gave `stop_b` a wrong public place): `00d3352` (test, failing at
+    `95bf478` for that fault alone: 1 failed, 12 passed), `278c042` (the change).
+  - DONE: correction A (`409ba76`: `stage.overhead_draw` ended with a `KeyError` on the
+    first of two side draws): `61fe75b` (tests, failing at `278c042` for that fault
+    alone: 2 failed, 26 passed), `5cf42b6` (the change, one statement of `stage.py`).
+  - Decided: task 2's corrected form, choice 1: nothing built (no helper, no twin; NT3
+    goes its own way; a rule for a drawing without labels is a question of the format
+    for Haochen). Task 3: no change to the fork's coupler (a file of the frozen engine);
+    the two findings stay as known limits for the paper.
+  - The advising session's quick tests at the integration commit `d0d3bf20`: NT4, NT1,
+    NT5 and NT6 pass stage d0 from their kept forks; T2 passes fork, basis and d0
+    (`q_T2_base_int1`); ES22's base run was going. In the kept builds of T2, NT1 and NT4
+    the column's key is `Distillation column` and the sheets' column label is `column`,
+    so the sheets' rows at the column's parts fill no slot (FIX-LOOP's task 3 carries
+    the fall-back).
+- Tests at `5cf42b6`: every `tests/optim/test_spec_loop_*.py`, `test_fix_d0d_*.py` and
+  `test_agents_basis*.py` in one process: 1460 passed, 1 skipped;
+  `tests/optim/test_hysys_b_s1_probe33.py` (at `278c042`): 64 passed.
+- RUNNING: the whole of `tests/optim`, once, at this note's commit (the code of `5cf42b6`),
+  one process, in the background; its counts follow here. The run of 17:11 UTC at
+  `95bf478` was stopped at 32 % (no failure until then) before correction B's edits.
+- NEXT: the counts of that run. Hand-over notes: `FIX-D0D_findings.md` in the shared notes
+  folder.
+
+Second round (kept for the record):
 - DONE: task 1 (the place of a raise in stage d0): `898a0c1` (tests, failing at `9a0297f`
   for the fault alone: 11 failed, 1 passed), `6c17360` (the change). The advising
   session's addition (the exit 8 of `_fold_on_hysys` when the fold's structure step reads
@@ -38,14 +69,57 @@
   NT1, NT4 and NT5 ended with exit 8 at `d0_error`: the border feed's refusal of
   `completion_exec.py` (raised at line 900, FIX-D0E's file). Their public record names
   `__main__.py` with no line; with `6c17360` it names that raise.
-- STOPPED on purpose about 17:00 UTC: the whole-suite run of 16:50 UTC (before task 2's
-  check, which might have changed code). It runs again once at this note's commit (the
-  code of `409ba76`); its counts follow here.
-- NEXT: the advising session's decisions on task 2's twin and on task 3's two mends of the
-  fork. Hand-over for the advising session, FIX-LOOP and FIX-D0E: `FIX-D0D_findings.md`
-  in the shared notes folder.
 - Tests at `409ba76`: every `tests/optim/test_spec_loop_*.py`, `test_fix_d0d_*.py` and
   `test_agents_basis*.py` in one process: 1453 passed, 1 skipped.
+
+## Third round: corrections A and B of the reviews
+
+### Correction B: a read whose failure the fold tolerates keeps its text alone
+
+The fault (found by the advising session's reviewer in `6c17360`): a failed read of the
+tray section's `FeedStages` fails no check of the fold (`reflux_fold._apply`,
+`d0_driver.folded_form`), but since `6c17360` it kept a `traceback` in the events
+`fold_structure` and `fold_read_back`. When stage d0 then ended with an exit that logs no
+traceback of its own (`stop_b`, exit 7), `run_case.error_class_and_code` took the last
+frame of that tolerated read as the public record's code place.
+
+What changed (`278c042`): `reflux_fold._read` takes a keyword `place` (default True); with
+`place=False` a failed read is recorded as `{"error": ...}` alone, as at the ruled commit.
+The structure step's read of `FeedStages` passes `place=False`. `d0_driver.folded_form`'s
+`get` takes the same keyword, and its read of `FeedStages` passes `place=False`. Every
+other read and call keeps its traceback: each of their failures fails a check, so the fold
+fails and `fold_failed` (the raise in `make_fold`) is the stage's last frame.
+
+Tests (`00d3352`, `tests/optim/test_fix_d0d_error_place.py`): a fold that holds with a
+failed `FeedStages` read, then D0 returns `stop_b`. The read is kept as its text alone in
+both events, the stage's log holds no frame, and `error_class_and_code` gives
+`("stop_b", "sketch2sim/optim/spec_loop/__main__.py")`. At `95bf478`: 1 failed (at the
+read's traceback), 12 passed. The helper `_public_place` of the same file (this branch's
+own) now asserts the class `error_exit` before it returns, the advising session's line;
+both of its callers end with exit 8.
+
+### Correction A: the loop stage's check reads the role of every product of the column
+
+The fault (named in my note as task 2, "Reported, not mended", item 3, and confirmed by the
+review of `409ba76`): `stage.overhead_draw` built its table of roles from
+`build.column_products` alone, which holds only the last of two side draws. Since mend (a)
+D0 traces a product from the first side draw, so stage loop ended there with an unnamed
+`KeyError`, where the ruled commit gave the named stop `untraced_product`.
+
+What changed (`5cf42b6`), by the advising session's narrow leave for one statement of
+FIX-LOOP's file: in `stage.overhead_draw` alone, the roles are
+`{build.streams.get(stream, stream): role for stream, role in build.products_of(column).items()}`.
+A product from the first side draw now gets the role `side_draw` and meets the named stop
+`product_not_overhead`. No other line of `stage.py` changed. For a column whose roles are
+each given once (every development case, every set), `products_of` gives the same pairs as
+`column_products`, so the check returns the same role as before.
+
+Tests (`61fe75b`, `tests/optim/test_fix_d0d_product_trace.py`, the neutral build
+`SIDE_DRAWS`): a product from the first of two side draws, through its cooler or the draw
+itself, is `LoopStop` `product_not_overhead` with the role `side_draw` and the draw `Side
+one`; guards: the distillate and the bottoms keep their roles, and a product from the
+second side draw is the named stop as before. At `278c042`: 2 failed (`KeyError: 'Side
+one'`, `stage.py` line 1361), 26 passed.
 
 ## Task 1: the place of a raise in stage d0
 
@@ -243,6 +317,11 @@ Choices, the advising session's:
    helper and the twin, tests first, with a stand-in test that compares the two on one
    small build and its D0 reading. NT3 still needs its feed label.
 
+The advising session's decision (third round): choice 1. No role-word helper and no twin;
+no rule of the acceptance checker changes for the sets. NT3 goes its own way (a probe copy
+of its sheet carries the kept fork's names). A rule for a drawing without labels is a
+question of the format, which the advising session brings to Haochen.
+
 ## Task 3: the forms of a drawn reflux return, for NT1, NT5, NT6, NT2, NT3 and T2
 
 By reading, at `409ba76`; the fork's builds of the sets were not in my hands. Places are
@@ -416,6 +495,12 @@ What the six builds show (each quick test's `fork/logs/step3_extraction.json`,
    session's list.
 
 I built none of these: the advising session's order was to build nothing without its word.
+
+The advising session's decision (third round): no change now. `coupling_normalizer.py` is a
+file of the frozen engine (it changes only on Haochen's word), and in all six quick-test
+builds the coupler folded the whole overhead and the reboiler, so no set needs it today.
+The two findings (a valve on the reflux leg; a condenser or reboiler whose extracted name
+lacks the coupler's word) stay as known limits for the paper.
 
 ### The sets' product labels (task 2, reason 1, for all eight)
 
