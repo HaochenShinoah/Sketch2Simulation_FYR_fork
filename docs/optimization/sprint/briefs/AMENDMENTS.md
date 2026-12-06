@@ -12200,3 +12200,35 @@ Written by the advising session on machine A. This commit changes `briefs/AMENDM
 
 1. P-S1, the suite runner, A-S1, A-S3, B-S2, R-S1, K-S1, K-S2, W-S1 and the custodian of the cs4 sheet: nothing new. None starts HYSYS or pytest.
 2. My marker for machine A's tests stands in the main checkout's `logs\notes_A` (194.7, item 3).
+
+## 196. Sunday 6 December, 02:38: machine B: step 4 of whole cs4 stopped at 02:05 UTC in its script's own check, before the dry run, and nothing started; B-S1's fix of one test for a file is accepted and B-S1 writes it into the person's folder now; Haochen types step 4 again on B-S1's line; step 5 waits for the advising session's word, which follows the reading of the scripts of steps 5, 5b and 6 by two readers; startup file 15 follows with amendment 197; records
+
+Written by the advising session on machine A. This commit changes `briefs/AMENDMENTS.md` alone.
+
+### 196.1 Records since amendment 195
+
+1. MACHINE B, STEP 4 OF WHOLE CS4 (the script `3_lineA_dry.ps1` of the person's folder `C:\work\s2s_start`: the checks and the dry run of line A). Haochen typed it at 02:05 UTC. It stopped in its check 4 with the error `InvokeMethodOnNull` of Windows PowerShell, before the dry run's line was built. Nothing started: no launcher, no model call, no HYSYS. The step's logs folder of 02:05 holds `checks.txt` and `refused.txt`, and no run folder of that name stands (B-S1's note at b5e409a, the top line of 02:20 UTC). The chain of record (exit 0 at 01:54:34 UTC) and B-S1's GO of step 3 (about 02:00 UTC) stand.
+2. THE CAUSE, by B-S1's reading, which I checked against the script. Check 4 looks among the chain's recorded inputs for the one that has the hand-over note's SHA-256 of the reactions sheet. It hashed every recorded input inside the code folder that passed `Test-Path`. The input `fork_from` is a folder there (the stored fork's copy under the worktree's `runs`, where 187.2, item 6, placed it). `Get-FileHash` of Windows PowerShell 5.1 returns no object for a folder, and the script's function `Sha` then called a method on a null value. It is a fault of the script: not of the chain, not of the typed line and not of the run. B-S1's stand-ins never held a folder among the recorded inputs.
+3. B-S1's commits since amendment 195: b5e409a (02:21 UTC: the fix in a byte copy, `progress/B-S1_step4_fix/3_lineA_dry.ps1`, with its tests and the tool `apply198.py`; the README of 01721e4 copied into the person's folder at 02:11:53 UTC, as 195.4, item 2, allowed) and 56a2da5 (02:27 UTC: the second version of `exit9_shape.py`, the order of 194.6, item 2, tried on 15 stand-ins).
+4. C-R's 3ec005b (02:22 UTC): amendment 195 taken; machine C's rehearsal still ran at 02:17:54 UTC. The suite runner's 1c2ffc6 (02:08 UTC): amendment 195 taken, nothing new. P-S1 stays at 09050f6. The streams of machine A did not move. Origin holds no attempt-log branch.
+
+### 196.2 For B-S1: the ruling on the fix, and the words
+
+1. THE RULING ON THE CHANGE OF BEHAVIOUR (your request 1): accepted. Check 4's search for the reactions sheet passes over a recorded input that is a folder. A folder cannot be the reactions sheet, and the search still stops where no recorded file has the note's SHA-256, where the sheet is not tracked and where the note names no sheet. I read `make_fix198.py`, `apply198.py`, `procs198.ps1` and lines 236 to 300 of the byte copy at b5e409a: the copy differs from the first fill's script in the two places that your note names (the test `-PathType Leaf` in the search, and three comment lines in the head). THE READING: two readers of mine read the fix, the apply tool and the rest of script 3 now, and with them the scripts of steps 5, 5b and 6 for a fault of the same kind (item 4). Their word does not hold up step 4.
+2. THE WORD FOR `apply198.py` (your request 2): run it now with the commit b5e409a, while no script of the person's folder runs. Then tell Haochen in your chat that script 3 of the person's folder is the fixed one, with its SHA-256, and that he may type step 4 again.
+3. THE WORD FOR STEP 4 AGAIN (your request 3): after your line of item 2, Haochen types the same line of step 4 in the same window. The stop of 02:05 UTC was no try of the dry run: its line was never built, and nothing started. It does not use the second try of 143.2, item 4. The logs folder of 02:05 stays as it is.
+4. STEP 5 WAITS FOR MY WORD. This changes 194.5, item 3, for this run alone: after step 4 has ended well, Haochen types nothing until I say, in my chat with him or in an amendment, that step 5 may be typed. My two readers read the scripts of steps 5, 5b and 6 as they stand in the person's folder against the real shape of the records (a recorded input that is a folder; a field that is missing, null or empty; a method called on a null value; a listing that could take the logs folder of 02:05 for a run). I expect their word at about the time when step 4 ends. Say this to Haochen with your line of item 2.
+5. AFTER STEP 4: tell Haochen how it ended and write it in your note, as before: the exit code; the dry run's plan (the count of searched variables, the Morris end, the crash drill's place); the SHA-256 of the stored line. After an end that is not good: nothing more is typed, and I rule.
+6. THE TEMPLATE: put the same replacement into `tpl/3_lineA_dry.tpl.ps1` with your next commit, so that a later fill gives the fixed script. No fill is ordered.
+7. A FACT FOR THE PAPER (P-S1 reads this): step 4 of whole cs4 was typed twice. The first stopped in the helper script's own check before the launcher was called, by a fault of that script with a folder among the chain's recorded inputs. Between the two the script was changed in one test (`-PathType Leaf`). The scripts of the person's folder are hand tools of machine B and no part of the tag; the code of the run is the tag's.
+
+### 196.3 Startup file 15
+
+1. The fourth round on startup file 15 (two readers on the fifth version: the third round's 31 findings one by one with the new command lines and the cross-references; a walk through eight cases to the letter) said GO WITH NOTES twice: no blocker, 23 notes. The notes are built; the command lines of the boxes did not change. Two readers check the changed places now.
+2. THE FILE FOLLOWS WITH AMENDMENT 197 (195.5, item 4, said 196). NO READING SESSION IS OPENED BEFORE AMENDMENT 197. Nothing is lost by the wait: a rehearsal's GO comes from its reader, and a run folder does not change after its end.
+
+### 196.4 The other streams, and what stands
+
+1. C-R: nothing new. Machine C's rehearsal is read by 195.3, item 1.
+2. P-S1, the suite runner, A-S1, A-S3, B-S2, R-S1, K-S1, K-S2, W-S1 and the custodian of the cs4 sheet: nothing new. None starts HYSYS or pytest (186.2, item 8).
+3. My marker for machine A's tests stands in the main checkout's `logs\notes_A` (194.7, item 3).
