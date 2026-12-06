@@ -271,14 +271,9 @@ class _Way:
 
 
 def _products(build: ForkBuild, column: str) -> dict[str, str]:
-    """The column's product streams with their roles."""
-    found = {
-        stream: str(place.get("role"))
-        for stream, place in build.product_places.get(column, {}).items()
-    }
-    for role, stream in build.column_products.get(column, {}).items():
-        found.setdefault(stream, role)
-    return found
+    """The column's product streams with their roles (:meth:`ForkBuild.products_of`, the
+    one table that the product trace of D0 reads too)."""
+    return build.products_of(column)
 
 
 def _trace(build: ForkBuild, column: str, feed: str) -> _Way | None:

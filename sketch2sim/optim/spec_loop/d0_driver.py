@@ -344,8 +344,9 @@ class BadBasisBlock(D0DriverStop):
 
 class UntracedProduct(D0DriverStop):
     """The answer sheet's product stream cannot be followed back to one of the
-    column's products through single-inlet units, so the purity and recovery
-    specifications would have no known draw."""
+    column's products through single-inlet units (or one side of a unit with two sides,
+    :data:`TWO_SIDES`), so the purity and recovery specifications would have no known
+    draw."""
 
     code = "untraced_product"
 
@@ -410,12 +411,24 @@ class ForkBuild:
             s for u, s, role in self.connections if u == unit and not _is_inlet(role)
         ]
 
+    def products_of(self, column: str) -> dict[str, str]:
+        """The column's product streams with their roles: every ``connect_column_product``
+        call, from ``product_places`` (by stream), then ``column_products`` (by role, so it
+        holds only the last of two side draws)."""
+        found = {
+            stream: str(place.get("role"))
+            for stream, place in self.product_places.get(column, {}).items()
+        }
+        for role, stream in self.column_products.get(column, {}).items():
+            found.setdefault(stream, role)
+        return found
+
     def producer(self, stream: str) -> str | None:
         for unit, s, role in self.connections:
             if s == stream and not _is_inlet(role):
                 return unit
-        for column, products in self.column_products.items():
-            if stream in products.values():
+        for column in {**self.product_places, **self.column_products}:
+            if stream in self.products_of(column):
                 return column
         return None
 
@@ -1114,16 +1127,60 @@ class D0Arguments:
         }
 
 
+TWO_SIDES: Mapping[str, Mapping[str, str]] = {
+    "heatexop": {
+        "tube_in": "tube",
+        "tube_out": "tube",
+        "shell_in": "shell",
+        "shell_out": "shell",
+    },
+    "dynamicfiredheaterop": {
+        "fired_in": "process",
+        "fired_out": "process",
+        "fuel_in": "fuel",
+        "flue_gas_out": "fuel",
+    },
+}
+"""The types with two sides, and the side of each role of the build's ``connect`` calls
+(the fork template's ``PORTS``): the same table as ``agents.basis_agent.TWO_SIDES``. A
+stream that leaves one side comes from the inlet on that side, never from the other."""
+
+
+def same_side_inlets(build: ForkBuild, unit: str, outlet: str) -> list[str]:
+    """The inlets of ``unit`` on the side that its outlet ``outlet`` leaves, when the unit's
+    type has two sides (:data:`TWO_SIDES`) and the build's ``connect`` roles give the
+    outlet one side; else an empty list."""
+    known = build.units.get(unit)
+    table = TWO_SIDES.get(known.type) if known is not None else None
+    if table is None:
+        return []
+    sides = {
+        table.get(role)
+        for u, s, role in build.connections
+        if u == unit and s == outlet and not _is_inlet(role)
+    }
+    if len(sides) != 1 or None in sides:
+        return []
+    (side,) = sides
+    return [
+        s
+        for u, s, role in build.connections
+        if u == unit and _is_inlet(role) and table.get(role) == side
+    ]
+
+
 def _column_draw(
     build: ForkBuild, column: str, product_stream: str | None, label: str
 ) -> str:
     """The column product (its stream's name) that the answer sheet's product comes from,
-    followed upstream through single-inlet units that are not columns. Anything else is
-    the named stop :class:`UntracedProduct`: the product's stream is not in the build, the
-    trace meets a unit with no or several inlets, another column or a loop, or it ends
-    without reaching one of the column's products."""
-    products = build.column_products.get(column, {})
-    by_stream = {s: role for role, s in products.items()}
+    followed upstream through single-inlet units that are not columns; through a unit
+    with two sides (:data:`TWO_SIDES`) and more inlets, through the one inlet on the side
+    that the stream leaves (:func:`same_side_inlets`). Every product of the column counts,
+    each of two side draws included (:meth:`ForkBuild.products_of`). Anything else is the
+    named stop :class:`UntracedProduct`: the product's stream is not in the build, the
+    trace meets a unit with no or several inlets (on the stream's side), another column or
+    a loop, or it ends without reaching one of the column's products."""
+    by_stream = build.products_of(column)
 
     def stop(why: str) -> UntracedProduct:
         return UntracedProduct(
@@ -1156,9 +1213,10 @@ def _column_draw(
         ):
             raise stop(f"{stream!r} comes from another column, {unit!r}")
         inlets = build.inlets(unit)
-        if len(inlets) != 1:
+        way = inlets if len(inlets) == 1 else same_side_inlets(build, unit, stream)
+        if len(way) != 1:
             raise stop(f"{unit!r} on the way has {len(inlets)} inlets, not one")
-        stream = inlets[0]
+        stream = way[0]
 
 
 TEE_TYPES = frozenset({"teeop"})

@@ -272,6 +272,14 @@ def test_a_mixer_with_two_inlets_is_still_a_named_stop(tmp_path):
         _draw(build, "N5")
 
 
+def test_the_trace_takes_the_sides_that_the_basis_agent_takes():
+    # added with the change (commit 2): one table of sides for the trace and the basis
+    # agent's walk, so that the two never disagree about a unit's sides
+    from sketch2sim.optim.agents import basis_agent
+
+    assert drv.TWO_SIDES == basis_agent.TWO_SIDES
+
+
 def test_d0_takes_the_draw_through_a_two_sided_exchanger(tmp_path, sheet, utilities):
     """The crop-shaped stand-in with an exchanger between the column's top product and
     the product cooler: the top product on the tube side, a coolant on the shell side."""
