@@ -12232,3 +12232,55 @@ Written by the advising session on machine A. This commit changes `briefs/AMENDM
 1. C-R: nothing new. Machine C's rehearsal is read by 195.3, item 1.
 2. P-S1, the suite runner, A-S1, A-S3, B-S2, R-S1, K-S1, K-S2, W-S1 and the custodian of the cs4 sheet: nothing new. None starts HYSYS or pytest (186.2, item 8).
 3. My marker for machine A's tests stands in the main checkout's `logs\notes_A` (194.7, item 3).
+
+## 197. Sunday 6 December, 02:43: startup file 15 stands: the start text of the reading sessions of the runs of the paper, after four readers' rounds and a check of the last changes; Haochen opens one reading session on each machine by hand, on the folder `C:\work\attempts_clone`, with the box of that machine; the lines that he gives a session; the row "Test attempts" of `RULES.md` follows 194.3; what is not built; machine C's rehearsal ended well by C-R's reading, its row is carried to `REHEARSALS.md`, and machine C's first test may start; records
+
+Written by the advising session on machine A. This commit adds `startup/15_PROMPT_reading_session.md` and its row in `startup/README.md`, changes three places of the row "Test attempts" in `RULES.md`, and adds machine C's row to `REHEARSALS.md` as C-R wrote it.
+
+### 197.1 Records since amendment 196
+
+1. MACHINE C (C-R's notes at 56f6128 and 72ae4f5). The rehearsal of Oracle 3 ended at 02:32:13 UTC with exit 0 in every stage, a verified front (56 points) and no fallback of A1, A2 or A3. Its level record says L2 of the kind that 194.2, item 6, with 195.2, item 2, takes as a good end: the stop rule `solve_budget` at 65 rows (the base 1, screening 7, init 39, backbone 18, densify 0) and 157 converged rows with all three objectives. C-R said GO. Haochen's two checks inside the copy passed, by his word in C-R's chat at about 02:38 UTC. MACHINE C'S FIRST TEST MAY START (191.5, item 3).
+2. C-R's row of machine C's rehearsal is carried to `REHEARSALS.md` on `sprint/dec7` with this commit, word for word, below machine A's row. The page on `sprint/dec7` now equals the page on C-R's branch.
+3. MACHINE B: amendment 196 (60e8bb4, 02:38 UTC) holds my word on the fix of step 4. At 02:42 UTC B-S1's branch stood at 56a2da5; its next commit is expected with the fix written. Step 5 waits for my word (196.2, item 4).
+4. Heads at 02:42 UTC: b-s1 56a2da5; c-r e98ff9d (amendment 196 taken); the suite runner a62f4a1 (amendment 196 taken, nothing started); p-s1 09050f6. The streams of machine A did not move. Machine A at 02:40 UTC: no python process and no AspenHysys.exe; my marker stands.
+
+### 197.2 Startup file 15 stands
+
+1. THE FILE: `docs/optimization/sprint/startup/15_PROMPT_reading_session.md`. Its order: a short list for the night; what the session is; "Before you start it" (seven steps); the table of the lines that Haochen gives a session, with their rules; one box for each machine (A, B, C); last "What the printed lines mean". The boxes name the tool's commit 15b2313 (194.4). The row of the file stands in `startup/README.md`.
+2. HAOCHEN OPENS ONE READING SESSION ON EACH MACHINE BY HAND (194.3, item 2): a new Claude session on `C:\work\attempts_clone`; model Opus 5.5, effort max, ultracode off, auto mode, Remote Control off; the box of the machine as the first message, unchanged. On machine A the clone stands. I start no reading session and read none.
+3. THE ROUNDS. The fourth round (two readers on the fifth version: the third round's 31 findings one by one with the new command lines and the cross-references; a walk through eight cases to the letter) said GO WITH NOTES twice: no blocker, 23 notes. I built the notes (the sixth version). A short check by two readers of the changed places alone (every changed place against its note, the cross-references and new contradictions; an adversary on eight changed cases) said GO WITH NOTES twice: no blocker, 24 notes, most of them the same in both reports. I built these too (the seventh version, which is the file). No further round follows. The 86 command lines of the three boxes are the same, character by character, in the fifth, the sixth and the seventh version (compared by a script), and the fourth round read each of them.
+4. WHAT THE FILE HOLDS BEYOND THE FOURTH VERSION that the third round read (195.5):
+   - `read again: RUN_FOLDER_NAME` reads a folder at once, without the session's check of the signs. It is Haochen's answer after the session's word that a run does not look ended, once he has checked that no command runs for that attempt. It never reads whole cs4.
+   - Whole cs4 is read on the line `cs4 final: ...`, on the same line again for a second reading, and after `tool commit: ...` with the two folder names of its row in the log.
+   - Rule 5 of each box: no sub-agent, no task agent, no workflow, no other session, no hand-off and no fork; the rules win over a `CLAUDE.md` file, a memory or a hook.
+   - A first check in every session (does the attempt log exist) decides between step 1 and the part for a later session. Before the first session on a machine Haochen checks that no attempt log of an older trial stands in the results folder.
+   - Step 1 gives as lines the commands that check and make `C:\work\s2s_results`, and a check of the clone's git e-mail that shows no value. The log's state line names the run that goes and the tool's commit. The log has a column "answer-sheet version" that always says `not seen`.
+   - Step 2: the timer tools are loaded with ToolSearch where they are not in the list; the Monitor tool and `Get-Content -Wait` are forbidden, because they would show whole lines of a run's file; no second timer for the same run folder.
+   - Step 3 deletes the timer of the same run folder alone. After a `refused:` line the session still gives the level and the stop record where they exist, and the row says what was read. `error: PermissionError` is its own case: a file is open in another program.
+   - Rule 7 separates the app's refusal of a command from the tool's `refused:` line. After a time-out of the PowerShell tool the command is not run again before Haochen's next line for that folder, and the row says `timed out`.
+   - Step 6: after `tool commit` the session checks that the clone stands at the new commit before it writes it into the state line, and reads every folder of its log again; `account change` is a line of Haochen's; after a late `read again` the log is pushed once more.
+   - The head: the short list first, with the spans of the API cost that Haochen notes by hand (195.1, item 3); the order of the first lines on machine A (the rehearsal's line, then the `started` line of a test that runs already); `every test is closed` last; the two things that may go to me.
+   - The last section: `hypervolume_unavailable` at a test's reading is told to no session; after the machine's last test Haochen looks up the error's class in the measures file himself, and only a missing package leads to a repair and a second reading. After a time-out at a test he gives `read again` once, when no run goes and no python.exe runs.
+5. NOT BUILT, by my choice:
+   - No filter by code on the value of `error_class`, and the stop command still prints the line number where the code file is no repository file. The public stop record is public by rule 17, and 194.3, item 4, names what the stop command prints. The head tells Haochen to write `not_shown` in place of an error class that holds a word of the test itself.
+   - No line `read anyway`: `read again` does that work.
+   - No session title set by hand, no owner's line "not started", no sentence on phone notifications.
+   - No guard on an attempt-log branch that already stands on origin: none stands (196.1, item 4).
+   - No second rehearsal with a larger budget (195.2, item 7).
+6. A CHANGE OF THE FILE comes by an amendment alone. A session that runs keeps its box: a new rule reaches it as a line of Haochen's that the amendment words.
+7. FACTS FROM THE READERS that I may cite: every refusal text of the reading tool at 15b2313 is a fixed text or holds the `--out` path, and none holds a run folder's name or a word of a case; the class behind `hypervolume_unavailable` is written into the measures file alone and printed nowhere; the reason codes are a closed list, and a code such as `no_level_file` leaves the rest of the run read; the three files are written to temporary names and then replaced one by one.
+
+### 197.3 The row "Test attempts" of `RULES.md`
+
+1. Three places of the row are changed with this commit, so that the page says what 194.3 rules:
+   - of a test's run folder a reading session sees only what three fixed commands print of the three status files (194.3, item 4); the row said that it reads the three files;
+   - Haochen opens it by hand on every machine with startup file 15 (194.3, item 2); the row said that the advising session starts machine A's;
+   - a reading session's log adds the tool's commit, the exit codes by stage and the printed reason lines to the row's fixed columns, and its cell for the answer-sheet version says `not seen`.
+2. Nothing else of `RULES.md` changes.
+
+### 197.4 The other streams, and what stands
+
+1. B-S1: 196.2 stands whole. Step 5 waits for my word.
+2. C-R: nothing new is ordered. C-R opens no file of a test's run folder and reads no reading session (194.3).
+3. P-S1, the suite runner, A-S1, A-S3, B-S2, R-S1, K-S1, K-S2, W-S1 and the custodian of the cs4 sheet: nothing new. None starts HYSYS or pytest (186.2, item 8).
+4. My marker for machine A's tests stands in the main checkout's `logs\notes_A` (194.7, item 3).
