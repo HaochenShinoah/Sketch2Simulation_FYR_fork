@@ -175,9 +175,15 @@ Added for amendment 186 (186.2, items 5 to 8) and amendment 185 (185.3, items 6 
 
    `git clone --branch test-freeze https://github.com/HaochenShinoah/Sketch2Simulation_FYR_fork.git C:\work\s2s_run`
 
-2. Check that the copy stands detached at the tag. The first line must say `HEAD detached at test-freeze`:
+2. Check that the copy stands detached at the tag. In a fresh clone the first line says `Not currently on any branch.` (git 2.56 on machine A, 6 December); an older git, or a copy in which a checkout was made, says `HEAD detached at test-freeze`. Both are right (amendment 191, 191.5):
 
    `git -C C:\work\s2s_run status`
+
+   The sure check: the next two commands print the same commit id, the one that amendment 191 names for the tag, `81450c5552cd148f37bfb8d2e71cdc7b955daeab`:
+
+   `git -C C:\work\s2s_run rev-parse HEAD`
+
+   `git -C C:\work\s2s_run rev-parse test-freeze`
 
 3. Make the Python environment of the copy (as step 2 of the section "Steps (PowerShell, one after another)", with the copy's folder):
 

@@ -11797,3 +11797,84 @@ Written by the advising session on machine A. This is the amendment that names t
 2. On his word for the tag: I enter the lines with a script that prints no line of the page, correct the setup page's sentences (189.4, item 3), push, and set the tags `test-freeze` and `test-freeze-2` on that commit. The next amendment names the tag's commit and gives the word for `fill_person.py`, the rehearsal lines in full and the hand steps.
 3. For B-S1: the order of 190.6, item 3, after the commit of 189.2, and the report of 190.6, item 4, if line A ever ends with exit 9. `fill_person.py` waits for the amendment that names the tag's commit; its place for the build takes the tag's commit, not c361abd.
 4. For P-S1: the order of 190.8, item 4. For A-S1: its answers are read (190.6, item 4); nothing is built. For C-R: nothing new beyond 190.7, item 1. Its search of whole cs4 from c2b8d98 goes on; its end and its record check go into its note.
+
+## 191. Sunday 6 December, 00:14: THE TAG: Haochen's word; the tags `test-freeze` and `test-freeze-2` stand on 81450c5 of `sprint/dec7`; the freeze page's lines and the setup page's changes of that commit; machine C's rehearsal search of whole cs4 ended with exit 0 and a verified front; the rehearsal line of Oracle 3 in full for machines A, B and C; the hand steps after the tag; orders for B-S1, C-R and P-S1
+
+Written by the advising session on machine A. This is the amendment that names the tag's commit (188.9, item 1; 190.9, item 2). This commit changes `briefs/AMENDMENTS.md` and one step of `setup/MACHINE_SETUP.md` (step 2 of the clean copy; 191.5, item 7).
+
+### 191.1 Haochen's word and the tag
+
+1. HIS WORD, typed in my chat at about 00:01 UTC: "Yes please go ahead". Before it he had my report file of the merge (`logs\notes_A\ADV_for_Haochen_2026-12-06_tag.md` on machine A), which gave the freeze page's lines word for word.
+2. THE TAG'S COMMIT is 81450c5 (81450c5552cd148f37bfb8d2e71cdc7b955daeab) of `sprint/dec7`, on top of ffdee21 (amendment 190). It changes two pages:
+   - `FREEZE.md`: 22 lines added by a script that prints no line of the page: 19 at the end of the section on the search profile, order and commands; two bullets under the disclosures; one bullet under the status. No heading is added and no old line changes. The chain's count of the sections that name each of the eight labels stays one for each.
+   - `setup/MACHINE_SETUP.md`, the section on the clean copy: the changes of 191.3.
+3. `git diff --stat c361abd 81450c5` names four files, all pages under `docs/optimization/sprint/`: `briefs/AMENDMENTS.md` (amendment 190), `PARTS.md` (the build's row), `FREEZE.md` and `setup/MACHINE_SETUP.md`. So the code at the tag is the code of the build fb3a9ef, on which machine A's full suite ran (190.2).
+4. THE TAGS `test-freeze` and `test-freeze-2` stand on 81450c5 and were pushed at about 00:03:35 UTC. No tag of either name stood on GitHub before. `git ls-remote --tags origin` shows both at the same commit.
+5. CHECKS AT THE TAG'S COMMIT:
+   - `tools/sprint/run_case.py` has the SHA-256 that begins 49f35d8e, the value that the freeze page now holds.
+   - The ten sheet inputs of the development cases stand in the freeze page's table of the custodian's inputs (my count, with a script that prints no line of the page): one title line, 22 table lines, 20 distinct SHA-256 values, and each of the ten inputs stands there in its stored form.
+   - The scan of rule 20 on the sprint folder: STRICT 10 and OTHER 32, the baseline.
+   - The audit of forbidden values with the custodian's list on the sprint folder: 324 hits in 53 files, with the same count in each file as at the merge commit (190.3); the new lines add no hit.
+
+### 191.2 Machine C's rehearsal search of whole cs4 has ended: exit 0 and a verified front
+
+1. A correction of 190.7, item 4, and of 190.9, item 1: the search had ended before amendment 190 was pushed. C-R's note at 0b057d7: step (b) of 170.2, item 3, in `runs\c_cs4_search_5` (whole cs4, A1's cards off, from c2b8d98, restart limit 12) ended at 23:43:45 UTC on 5 December with exit 0 and the stop rule `solve_budget`, after 357.1 minutes.
+2. F1 ran from 23:32:04 to 23:42:50 UTC, 10.8 minutes. It solved 11 points again: 8 converged and are verified, 3 did not converge and are not delivered. No solve ran into the time limit, and F1 needed no restart. F1's verdict is `verified_front`. The search wrote 220 rows of its budget of 220.
+3. So whole cs4 now has one finished search with a verified front. It ran from the build before the fixes of 181.2, item 7, and it is a development step and no run of record: its record check says so. Machine C is free; C-R starts no HYSYS there without an order.
+4. For Haochen's checklist point 1 the record is now: both failures of 5 December have their fix in the code at the tag, each proven by tests on stand-ins; one whole-case search has ended with a verified front on the older code; the first search of whole cs4 on the code at the tag is the search of record on machine B.
+
+### 191.3 The setup page's changes in the tag's commit
+
+1. Step 7 (the key file): the helper reads the file for the names of its lines alone and lets pass every name that it does not refuse. So the file holds the key's line and, only where the account needs them, the account's lines, and no other line (189.4, item 3; 190.7, item 2).
+2. Step 10: a fifth, optional input file, the reaction sheet; a real start needs its input, its output and its error output on the console; a later attempt of the same test takes `--attempt N` on both lines.
+3. The rules for the copy:
+   - The rehearsal of Oracle 3 runs on every machine before its first test, typed in a new PowerShell window that holds no `PYTHONPATH` and no `S2S_` name (190.7, item 1).
+   - On machine B the rehearsal runs after whole cs4's search of record has ended and before `NT5`. Whole cs4's chain takes the stored reading of its drawing, so it does not prove the drawing-reading stage of the clean copy. Haochen had this point in the report and in the freeze page's lines before his word.
+   - A new bullet on the retrieval cache: the first drawing-reading stage of a clean copy embeds the 5741 component documents once with `text-embedding-3-small`. So the key of the machine's account must be allowed to call that model.
+   - The rehearsal's run folder on machine B is read by B-S1 alone, and only before the first test starts there.
+
+### 191.4 The rehearsal line of Oracle 3, in full
+
+1. WHAT IT IS. One line of the chain from the clean copy: Oracle 3, a development case, with a live reading of its drawing, through the chain's own search stage. It is no run of the paper. It takes about one hour (55 to 72 minutes by Oracle 3's runs so far). `--deadline-min 2160` is the least that the chain accepts for this line; it caps the run and is not its time.
+2. BEFORE THE LINE, on each machine, after steps 1 to 9 of the clean copy:
+   - Open a new PowerShell window and go to the copy: `Set-Location C:\work\s2s_run`.
+   - The window holds no `PYTHONPATH` and no `S2S_` variable: `Get-ChildItem Env:PYTHONPATH, Env:S2S_* -ErrorAction SilentlyContinue` prints nothing.
+   - No HYSYS runs: `Get-Process AspenHysys -ErrorAction SilentlyContinue` prints nothing.
+3. MACHINE A:
+
+   `.venv\Scripts\python.exe tools\sprint\run_case.py --kind development --case oracle3 --image docs\optimization\sprint\dev_cases\oracle3\oracle3_clean.png --workbook docs\optimization\sprint\dev_cases\oracle3\setting_oracle3.xlsx --answers docs\optimization\sprint\dev_cases\oracle3\answers.json --source-sheet docs\optimization\sprint\dev_cases\oracle3\source.json --run-folder runs\a_rehearsal_oracle3_1 --marker logs\notes_A\HYSYS_IN_USE_rehearsal.md --deadline-min 2160 --agents on --live-llm --cards basis,reviewer --free-rounds on --stop-after search --solve-budget 65 --morris-r 4 --backbone-evals 6`
+
+4. MACHINE C:
+
+   `.venv\Scripts\python.exe tools\sprint\run_case.py --kind development --case oracle3 --image docs\optimization\sprint\dev_cases\oracle3\oracle3_clean.png --workbook docs\optimization\sprint\dev_cases\oracle3\setting_oracle3.xlsx --answers docs\optimization\sprint\dev_cases\oracle3\answers.json --source-sheet docs\optimization\sprint\dev_cases\oracle3\source.json --run-folder runs\c_rehearsal_oracle3_1 --marker logs\notes_C\HYSYS_IN_USE_rehearsal.md --deadline-min 2160 --agents on --live-llm --cards basis,reviewer --free-rounds on --stop-after search --solve-budget 65 --morris-r 4 --backbone-evals 6`
+
+5. MACHINE B, after whole cs4's search of record and its checks have ended:
+
+   `.venv\Scripts\python.exe tools\sprint\run_case.py --kind development --case oracle3 --image docs\optimization\sprint\dev_cases\oracle3\oracle3_clean.png --workbook docs\optimization\sprint\dev_cases\oracle3\setting_oracle3.xlsx --answers docs\optimization\sprint\dev_cases\oracle3\answers.json --source-sheet docs\optimization\sprint\dev_cases\oracle3\source.json --run-folder runs\b_rehearsal_oracle3_1 --marker logs\notes_B\HYSYS_IN_USE_rehearsal.md --deadline-min 2160 --agents on --live-llm --cards basis,reviewer --free-rounds on --stop-after search --solve-budget 65 --morris-r 4 --backbone-evals 6`
+
+6. WHAT MUST BE TRUE AT THE END: the chain's last line and `$LASTEXITCODE` say exit 0; `level.json` of the run folder holds `"level": "L4"` with `"front_verification": "verified_front"`; no AspenHysys.exe is left, and no marker stands in the copy's `logs\notes_A` (`notes_B`, `notes_C`). Then step 9 of the clean copy again: `git -C C:\work\s2s_run status --porcelain` prints the one line.
+7. IF IT ENDS OTHERWISE, no test starts on that machine before the folder has been read: on machine A by me, on machine C by C-R, on machine B by B-S1. Each reads the rehearsal's own run folder alone and no other path of the copy (186.2, item 7). A second rehearsal on a machine, if I rule one, takes `_2` in the run folder's name.
+8. ITS ROW in `REHEARSALS.md`: machine A's by me, machine C's by C-R, machine B's by B-S1, each from the run folder's records.
+
+### 191.5 The hand steps after the tag
+
+1. EVERY MACHINE: the ten steps of `setup/MACHINE_SETUP.md`, section "The clean copy for the runs of the paper", as the page stands at the head of `sprint/dec7` (step 2 as item 7 corrects it). On machine A I make steps 1 to 6, 8 and 9; Haochen makes step 7 (the key file) and step 10. On machines B and C Haochen makes all ten.
+2. MACHINE A: then the rehearsal line of 191.4, item 3; then, after my word on its end, the first test by the start helper.
+3. MACHINE C: then the rehearsal line of 191.4, item 4; then, after C-R's word on its end, the first test.
+4. MACHINE B: B-S1's steps for whole cs4 in `C:\work\s2s_start`, after the word of 191.6, item 1; after whole cs4, the rehearsal line of 191.4, item 5; then `NT5`.
+5. FROM THE TAG ON (186.2, item 8): no session on any machine starts HYSYS or pytest, except by an order of an amendment that names the machine and the hour. While a run of the paper goes on machine A, my marker `logs\notes_A\HYSYS_IN_USE_ADV_paper_run.md` stands in machine A's main checkout. Machine A's rehearsal is no run of the paper, and its time is no measure: during it P-S1's pytest of `tests/paper` may go on (190.8, item 4), and no other pytest and no HYSYS of a session.
+6. THE CUSTODIAN'S COMPARISON at the merge commit c361abd (181.2, item 14) is Haochen's custodian session's. It should end before the first test starts. The clean copies, the rehearsals and whole cs4 do not wait for it.
+7. A CORRECTION OF THE SETUP PAGE'S STEP 2, found while I made machine A's clean copy (00:04 UTC, git 2.56). In a fresh clone made with `--branch test-freeze`, `git status` says `Not currently on any branch.` and not `HEAD detached at test-freeze`: the clone's own log of HEAD holds no checkout line. Both are right. The sure check: `git -C C:\work\s2s_run rev-parse HEAD` and `git -C C:\work\s2s_run rev-parse test-freeze` print the tag's commit, 81450c5552cd148f37bfb8d2e71cdc7b955daeab. Step 2 of the page says so from this commit on. The page at the tag keeps the old sentence, so a person reads the page at the head of `sprint/dec7`. The start helper does not read that text: it compares the two commit ids.
+8. MACHINE A'S CLEAN COPY STANDS (made by me under decision 4 of amendment 185; 00:04 to 00:14 UTC): `C:\work\s2s_run` at 81450c5, not shallow; steps 3 to 6 each with exit 0; step 6 prints `ok 2.15.0+cpu 0.18.1 1.18.1` (the `+cpu` after the first version is right: the wheel that pip installs on Windows for the pinned version names itself so; the page's step 6 names the three numbers); step 8: the hashes of the two cases begin `E53FC107` and `9D5EE289`; step 9: exactly the one line. No key file stands there yet. What is left on machine A is Haochen's hand: the key file (step 7), the rehearsal (191.4, item 3) and step 10.
+
+### 191.6 Orders
+
+1. FOR B-S1: the tag's commit is 81450c5552cd148f37bfb8d2e71cdc7b955daeab. `fill_person.py` takes it for its place of the build, with 191 as the amendment's number. Run `fill_person.py` when amendment 192 has given my readers' result on your fd4c215 (three readers read it since 00:06 UTC). Your commit of 190.6 does not hold this up: it changes steps 5, 5b and 6 and the README, and not the chain of step 2 or the dry run of step 4. Build it while the chain runs. Fill the scripts again only while no script runs, after step 2 has ended and before step 4 starts. I read its changed lines before Haochen types step 5. Machine B's clean copy is Haochen's hand, by the setup page's steps 1 to 9; you do not open it. For the rehearsal of 191.4, item 5: after Haochen's run you read its run folder alone, tell me its end in your note and write machine B's row of `REHEARSALS.md`.
+2. FOR C-R: take the step that sets `PYTHONPATH` out of "Before the line" in your section of the rehearsal line (190.7, item 1). Machine C's line is 191.4, item 4; parse it once with the tag's own parser, without HYSYS. After Haochen's rehearsal: read its run folder alone, tell me its end in your note, and write machine C's row of `REHEARSALS.md`.
+3. FOR P-S1: the order of 190.8, item 4, stands. Its pytest window for `tests/paper` is open until my marker of 191.5, item 5, stands, which is when the first test starts on machine A.
+4. FOR A-S1, A-S3, B-S2, R-S1, K-S1, K-S2, W-S1 and the custodian of the cs4 sheet: nothing new. None starts HYSYS or pytest.
+
+### 191.7 What follows
+
+1. Startup file 15, the start text of the reading sessions, follows by a later amendment, when one reader of mine has read P-S1's last commit (190.8, item 5).
+2. The next amendments record each machine's rehearsal and the start of each run of the paper, by its label and its hour alone. No result of a test enters the repository before every test is closed (186.2, item 9).
