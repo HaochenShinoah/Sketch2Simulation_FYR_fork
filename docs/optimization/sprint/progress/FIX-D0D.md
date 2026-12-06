@@ -35,11 +35,17 @@
 - Tests at `5cf42b6`: every `tests/optim/test_spec_loop_*.py`, `test_fix_d0d_*.py` and
   `test_agents_basis*.py` in one process: 1460 passed, 1 skipped;
   `tests/optim/test_hysys_b_s1_probe33.py` (at `278c042`): 64 passed.
-- RUNNING: the whole of `tests/optim`, once, at this note's commit (the code of `5cf42b6`),
-  one process, in the background; its counts follow here. The run of 17:11 UTC at
+- DONE: the whole of `tests/optim`, once, at `553dfe9` (the code of `5cf42b6`), one
+  process, 17:39 to 18:39 UTC: 24 failed, 12422 passed, 5 skipped. The 24 failures are
+  all the known `tests/optim/test_m2_*` (amendment 204: 24 at `9a0297f`, the same by
+  name at `bf3497e`). The counts agree with the ruled commit's. Amendment 204's suite
+  holds 12693 tests in all at `9a0297f` (24 failed, 12663 passed, 6 skipped), which fits
+  the whole of `tests`: outside `tests/optim` 283 tests are collected here, so
+  `tests/optim` held 12410 there. Here it holds 12451: the 41 tests that this branch adds
+  (13 in `test_fix_d0d_error_place.py`, 28 in `test_fix_d0d_product_trace.py`), all
+  passing. No new failure. The run of 17:11 UTC at
   `95bf478` was stopped at 32 % (no failure until then) before correction B's edits.
-- NEXT: the counts of that run. Hand-over notes: `FIX-D0D_findings.md` in the shared notes
-  folder.
+- NEXT: nothing open. Hand-over notes: `FIX-D0D_findings.md` in the shared notes folder.
 
 Second round (kept for the record):
 - DONE: task 1 (the place of a raise in stage d0): `898a0c1` (tests, failing at `9a0297f`
