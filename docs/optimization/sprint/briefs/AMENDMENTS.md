@@ -11942,3 +11942,80 @@ Build it while the chain runs. It holds up neither the fill of 192.2 nor steps 1
 3. MACHINE A: its clean copy stands (191.5, item 8). Haochen has machine A's hand steps since about 00:17 UTC: the key file, the two checks of the window, and the rehearsal line of 191.4, item 3. I read the rehearsal's run folder after its end and write machine A's row of `REHEARSALS.md`.
 4. MACHINE C: C-R's note at 434898c says that it parsed machine C's rehearsal line with the merge commit's own parser (the same stages, the least deadline 2160, the four files in its tree) and that it reads the rehearsal folder after Haochen's run. The code at the tag is the code at the merge commit, so that parse stands.
 5. FOR A-S1, A-S3, B-S2, C-R, P-S1, R-S1, K-S1, K-S2, W-S1 and the custodian of the cs4 sheet: nothing new. None starts HYSYS or pytest (P-S1's window of 191.6, item 3, stands).
+
+## 193. Sunday 6 December, 00:37: the second readers' round: on B-S1's cb4ff3a two readers say GO WITH NOTES and the adversary says STOP, with ONE BLOCKER (the script of step 6 does not read the launcher's exit); the fix and the notes ordered into B-S1's next commit; the word on step 5; on P-S1's 9dccdd5 two readers say GO WITH NOTES: startup file 15 names it; one more commit ordered from P-S1; more rules for the reading sessions; a record: the suite runner's round on machine C before the tag did not run; two corrections of 192.2
+
+Written by the advising session on machine A. This is the amendment that 192.2, item 4, and 192.5, item 2, name. This commit changes `briefs/AMENDMENTS.md` alone.
+
+### 193.1 My readers on B-S1's cb4ff3a (the order of 190.6, item 3)
+
+1. Three readers of mine read what cb4ff3a changed: templates 4, 5 and 6, their three pieces and the README. The reader of the order says GO WITH NOTES (5 notes). The reader of the scripts as they run says GO WITH NOTES (6). The adversary says STOP: one blocker and 7 notes.
+2. What they showed:
+   - Each of the six points of 190.6, item 3, is built as written.
+   - The pieces give templates 4, 5 and 6 byte for byte (12, 8 and 11 replacements, applied in their order). Templates 1, 2 and 3, `fill_person.py`, the tools and the pieces of the chain and of the dry run are unchanged since fd4c215.
+   - The launcher's exit is read from the process object right after the wait, so no later command can change it. The script itself ends with exit 0 after every launcher exit; the person reads the printed line.
+   - In template 6 every check comes before the first line of `resume.txt`.
+   - The pins of the two protected cases come from the build's own values through `fill_person.py`.
+   - The 836 minutes are 375 (`WATCH_F1_MIN`) plus 461, the overrun that follows from line A's flags.
+3. THE BLOCKER. All three readers name the fact; the adversary rates it by 190.6's own reason. Script 5 (step 6) never reads the VALUE of the launcher's exit. It asks only for a line `launcher exit` in `start.txt`, and after a resume for one such line in `resume.txt`. So step 6, typed after an exit 9 against the README, runs the record check. The check fails at its item 1 and writes `record_check.out.txt` into the logs folder and `record_check.json` into the run folder. Step 5b then refuses the resume, because a record check ran after the start. The way past would be to move a file of record. The fault stood at fd4c215 too. 190.6 chose the printed text as the guard. I now rule that the script guards it (193.2, item 1).
+4. The note's block of hashes was not renewed at cb4ff3a: four of its thirteen rows (the README and templates 4, 5 and 6) hold the values of fd4c215. B-S1's note shows the equality of its folder and the copies at cb4ff3a by `cmp`.
+
+### 193.2 THE ORDER for B-S1: into the commit of 192.3, as one commit
+
+1. THE FIX. Before its gate and its fetch, script 5 reads the last launcher exit: the one line in `start.txt` where no `resume.out.txt` stands, the one line in `resume.txt` where it stands. It stops unless that exit is 0. Its text says: the search did not end with exit 0; type nothing; tell B-S1; wait for the advising session's word. No switch for a record check of a stopped folder is built now.
+2. STEP 5's CHECKS BEFORE ITS FIRST LINE of `start.txt`: the two protected cases at their pins and the worktree's `.env`, as template 6 checks them, and the check of the stored line's model variables. A refused try then writes no line of `start.txt`, and the launcher's own gate does not use up the folder's one start.
+3. THE TEXT AFTER AN EXIT 9, in templates 4 and 6 and in the README's steps 5, 5b and 6: "Wait for the advising session's word. It tells you what to type next." Leave out "5b or 6": the word can also say that line A runs again in a new run folder (190.6, item 4).
+4. THE README'S STEPS 5, 5b AND 6 in plain short sentences. The adversary's proposal, which you may adapt:
+   - Step 5, its end: "Read the last line. EXIT 0: tell B-S1, then type the step 6 line that the script printed. EXIT 9: stop. Tell B-S1. Type nothing. Wait for the advising session's word. Any other exit: stop. Tell B-S1. Type nothing. Leave the marker and any HYSYS."
+   - Step 5b: "Only after EXIT 9, and only when the advising session's word says step 5b. You can use step 5b one time. A resume that ends at once also uses it. Do not press Ctrl+C. Do not close the window. Keep the machine awake. If the window closes or a Ctrl+C happens: type nothing and tell B-S1; the one resume is used. When it ends: EXIT 0: tell B-S1, then type the step 6 line that it printed. Any other exit, also EXIT 9: stop, tell B-S1, type nothing."
+   - Step 6: "Type step 6 only when the last line of step 5 or of step 5b says EXIT 0. Type the line that the script printed. Never type step 6 after EXIT 9."
+5. MORE LINES OF THE README AND OF THE HEADS:
+   - One rule for a marker or a HYSYS that stays after exit 1, 5 or 6: leave them; Haochen clears them only on my word. The older bullet says that Haochen alone clears them after he told B-S1; the new last lines say to leave the marker.
+   - The word of step 5b: "The advising session gives a word with no apostrophe and no double quote. Copy it exactly, between the single quotes after `-Word`."
+   - "A launcher line that says run the same command is not for you." The refusal of a second start in template 4 says: this folder was started once; step 5 does not start it again.
+   - The place in angle brackets in the lines of steps 5b and 6 is the stamp of the run folder that step 4 printed. My word for step 5b gives the full line.
+   - The head of template 6: the pins as steps 1 and 2 check them, the key file as steps 2 and 4 check it.
+6. THE BLOCK OF HASHES: a new block of the thirteen files after each change of the folder, and with each fill the SHA-256 of the six filled scripts. An older block stays and names its commit.
+7. ONLY IF IT COSTS MINUTES: the launcher's exit in a variable of its own name; and either the scripts of steps 5 and 5b end with the launcher's exit code, or the README says that a script's own exit code means nothing.
+
+### 193.3 THE WORD ON THE STEPS (in place of 192.2, item 4)
+
+1. Steps 1, 2 and 4 stand as 192.2 says: from the first fill, at cb4ff3a.
+2. THE SECOND FILL comes from your commit that holds 192.3 and 193.2, after one reader of mine has read its changed lines and an amendment of mine has named it (192.4).
+3. CASE (a): the amendment stands before step 4 has ended. Then the whole fill is made after step 4 has ended and before step 5 is typed, while no script runs. Every later step comes from it.
+4. CASE (b): no amendment has named the commit when step 4 has ended. Then STEP 5 MAY BE TYPED FROM THE FIRST FILL. Its script, template 4 at cb4ff3a, is read, and no reader found a blocker in it. While the search runs, and after my amendment, you write the new scripts of steps 5b and 6 alone. You never rewrite a script that runs. Say in your note which case held, with the SHA-256 of the script that started the search.
+5. IN BOTH CASES steps 5b and 6 are typed from the scripts of the second fill alone. Until they stand, the hand rule holds: after any exit of step 5 other than 0, step 6 is not typed.
+
+### 193.4 My readers on P-S1's 9dccdd5 (the order of 190.8, item 4)
+
+1. Two readers of mine (the order point by point; an adversary on what leaves the tool and what it refuses) read 9dccdd5. Each says GO WITH NOTES (8 and 7 notes). No reader found a blocker.
+2. What they showed:
+   - Every point of 190.8, item 4, is built. No other file under `tools/paper` or `tests/paper` changed, and no number of an earlier reading changes.
+   - WHAT IS PRINTED. Every variable part of a printed line is a literal of a closed set, a count, a hash, the `--out` path, the run folder's own name or a class name. The forms: `wrote PATH sha256 HEX`; `empty FIELD: REASON`; `reason FIELD: REASON`; `problems: N`; `refused: TEXT`; `error: CLASS`. The combine command has one more form, `empty api_cost_usd of RUN: by_hand`, where RUN is a run folder's name. On the error output only the lines of `argparse` for a mistyped command can stand.
+   - THE LAUNCHER'S `ended` KEY at the build: a search that ended with exit 0 is never refused; a running search is refused until its `ended` is written. For every exit other than a normal end, the launcher writes `ended` BEFORE its audit and before `paper_summary.json`, so for up to about 15 minutes a launcher that still runs passes the tool's check.
+   - A launcher folder whose last invocation ended with exit 9 is read as finished: the row shows no verified front, and no line says that the search may be resumed.
+   - The command form for a reading session: the clean copy's Python with `-I -B -X utf8`, then the tool's path in the reading clone, the run folder and `--out C:\work\s2s_results`. With `-I` the variable that turns bytecode off is ignored, so `-B` stands on the line.
+3. STARTUP FILE 15 NAMES 9dccdd5. It comes with a later commit of mine, before the first run of the paper ends.
+4. THE ORDER for P-S1: ONE more commit. Build only what can be built and tested before my marker for machine A's first test stands (the rehearsal does not close your window; 191.5, item 5). What is not ready then waits for my word.
+   - NO CHAINED TRACEBACK. An error inside an except block of the main function (a failed print, a second interrupt) would print the first error's message, and a message can hold a value of a run. Keep the class name alone and print it outside the block, or set the interpreter's hook for an uncaught error so that it prints the class name alone.
+   - THE LAUNCHER INSIDE A CHAIN FOLDER (`search/RUN_ID/`): where its last invocation has no `ended`, give the search fields a fixed reason code, or refuse with a fixed text. A search child that the chain ended at its deadline is read as finished today.
+   - A fixed reason code where the last `ended` of the measured launcher does not begin with `done:`. Compare the text in code; never print it.
+   - THE SIGN OF MORE THAN ONE LAUNCHER INVOCATION: count only the invocations whose `ended` does not begin with `dry run:`. Whole cs4's launcher folder holds the dry run's invocation and the start's, so the sign names a resume that never happened.
+   - Tests: the check of the error output after the last call in the three tests that lack it; a log that cannot be opened; an `--out` that reaches `.git` or a run's file through a link alone; a `--search-run` given as a junction; one planted run that fails inside the measuring, with a marked message that is never printed.
+   - The note: the link check on the path as given looks at the folder itself and at no parent part.
+5. ONE COMMIT OF THE TOOL FOR ALL NINE RUNS. If I name a later commit of P-S1 after some runs were read, each reading session reads its runs again with it. A second reading replaces the files (190.8, item 5).
+
+### 193.5 More rules for the reading sessions (beside 190.8, item 5; they go into startup file 15)
+
+1. One command form: the script form of 193.4, item 2. Never the form with `-m`: it writes bytecode into the reading clone before the tool can refuse. `--out` is `C:\work\s2s_results` itself, with no folder below it.
+2. A test's folder is read only after Haochen says that its last line has ended. The tool cannot tell that a second line is still to come.
+3. Whole cs4 is read only after the launcher's process has exited, Haochen says so, and I have said that its line A is final: after exit 0, or after an exit 9 that is not resumed. After a resume it is read after the resume's end.
+4. Exit 2 with no `refused:` line means a mistyped command.
+5. Until I name P-S1's commit of 193.4, item 4, whole cs4's row holds the sign of more than one launcher invocation. Its dry run is the first invocation; no resume is meant.
+
+### 193.6 Records and corrections
+
+1. THE SUITE RUNNER'S ROUND ON MACHINE C BEFORE THE TAG DID NOT RUN (181.3, item 4; 181.2, item 15). The runner asked at 21:49 UTC on 5 December, and again at 23:55 UTC, whether the round is owed, on which commit and from when. No amendment answered: my miss. The tag came on Haochen's word at about 00:03 UTC. What stands in its place: machine A's full suite on the merge's build fb3a9ef (190.2); the tag's tree, which equals that build outside four pages; C-R's test file once on machine C before the tag (422 passed, 14 skipped, no HYSYS); and the rehearsal of Oracle 3 from the clean copy on every machine. MY RULING: the round is not run now. Machine C is kept for the runs of the paper, and from the tag on no pytest runs there (186.2, item 8). Haochen is told the fact and may rule otherwise.
+2. A CORRECTION OF 192.2, ITEM 5: the steps of whole cs4 are typed in ONE PowerShell window, as B-S1's README says, and step 5b in the same window. A test gets a new window.
+3. A CORRECTION OF 192.2, ITEM 1: the words "their block of hashes" do not hold for four files (193.1, item 4). The fill at cb4ff3a rests on B-S1's `cmp`.
+4. FOR A-S1, A-S3, B-S2, C-R, R-S1, K-S1, K-S2, W-S1, the suite runner and the custodian of the cs4 sheet: nothing new. None starts HYSYS or pytest.
