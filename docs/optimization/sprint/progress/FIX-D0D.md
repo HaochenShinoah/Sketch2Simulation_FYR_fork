@@ -2,6 +2,29 @@
 
 ## RESUME
 
+- READ IN (the successor of FIX-D0D on the new account of machine A; Sunday 6 December
+  2026, about 20:25 UTC): I read `RULES.md` whole and the amendments 205, 206 and 207 of
+  `briefs/AMENDMENTS.md`, both at `origin/sprint/dec7` `61a7761f`, and this note whole,
+  RESUME first. Before anything else I checked with git the folder `fix-d0d-974ee2` and
+  the branch `sprint/fix-d0d`: `2baeccb1`, equal to origin, no uncommitted file. 205.2,
+  205.3 and 207.4, item 2 hold for me: a change that Haochen has not approved goes on a
+  branch of its own that the order names, never on this branch. My area (the advising
+  session's message of about 20:25 UTC): the product trace; the place of the public stop
+  record (the proposal in the last section; nothing built); the reflux fold. The advising
+  session's second text check of this note is done (207.6, item 2: no place at
+  `2baeccb1`). The hand-over file `FIX-D0D_findings.md` stood in the old account's shared
+  notes folder; the new shared notes folder is empty, and I did not look for the old one.
+  No HYSYS, no model call, no pytest yet. NEXT: the advising session's order; I start
+  nothing by myself.
+- A FINDING IN MY FILE, from FIX-LOOP's note (`origin/sprint/fix-loop` at `9d4d49e5`), read
+  and confirmed in the code, not mended (no order): `d0_driver.condenser_type` (line 1664
+  at `2baeccb1`) returns `str(answer["value"])` for the sheet's column entry
+  `condenser_type`. So a row without a value (a DEFAULT row) gives the text `None`, and an
+  entry without the key `value` raises a `KeyError`. Its callers: `case.py` (`case.partial`)
+  and the basis agent's seam (`agents/basis_agent.py`, lines 384 and 2512). The mend that
+  FIX-LOOP names: an entry without a value is read as not given (`answers.carries_value`,
+  FIX-LOOP's function, on `sprint/fix-int`, not on this branch). By FIX-LOOP's note no
+  opened set holds such a row.
 - Stream: FIX-D0D, a build session of Sunday 6 December 2026 on machine A, started by the
   advising session. Folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\fix-d0d-974ee2`
   (a worktree), branch `sprint/fix-d0d`, cut from the ruled commit `9a0297f`.
