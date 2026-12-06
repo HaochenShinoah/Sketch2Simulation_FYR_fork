@@ -1,6 +1,13 @@
 # FIX-AGENTS progress (amendment 205, 205.3; branch `sprint/fix-agents`, cut from the ruled commit `9a0297f`)
 
-## RESUME (Sun 6 Dec, about 16:35 UTC; rewritten at every step)
+## RESUME (Sun 6 Dec, about 16:45 UTC; rewritten at every step)
+
+- DONE (about 16:45 UTC): the advising session's three facts are answered (section "The advising session's three facts" at the end). In short:
+  - One or two variables: no stop while A1 answers from the model.
+  - A condenser near the cooling water's limit: rows can go unsized, with exit 8 at more than one row in ten, or at an unsized base row.
+  - A pump below zero head: no stop in our code; HYSYS's behaviour needs the quick test.
+
+  No mend is built.
 
 - DONE: task 1, a request timeout of the transport waits as a connection error does (A1, A2, A3). Commits `c4035d5a` (stand-in tests) and `39db9875` (the change), both pushed.
 - DONE: task 2, the report on a second start of the same command on a finished folder whose A3 took its fallback (section "Task 2" below). No code; a change waits for the advising session's word.
@@ -142,3 +149,34 @@ THREE POINTS (reported; nothing for me to mend in my files):
 - (c) INPUT FILES (for the advising session).
   - ES22's folder holds two settings workbooks (`_v2` and `_v3`), so a command must name one of them.
   - T2 and ES22 hold no `drawing.json` (amendment 205.6, item 3).
+
+## The advising session's three facts (its message of about 16:38 UTC): does the search take each without a stop?
+
+These answers come from reading the code (no HYSYS, no live call). No mend is built: under the rule of that message, none of the three would leave cs4, Oracle 2 and Oracle 3 unchanged inside my files.
+
+1. ONE OR TWO SEARCHED VARIABLES (a base of one column: the top pressure, plus the active spec of reflux or recovery type if there is one; the stage count is held). Taken without a stop while A1 answers from the model.
+   - A1. Its check asks for at least one kept variable (`a1_variables.py`, 1139). A model that holds the lone variable is told so, and its next try keeps it; this costs one try at worst.
+   - A2. With 6 or fewer searched variables, every variable stays active (`a2_strategy.py`; `KEEP_DEFAULT` = 6).
+   - The engine.
+     - The trust region takes d >= 1 (`engine/trust_region.py`, 118).
+     - The initial design rule gives `sobol_factor` 20 for d = 1 and 13 for d = 2, which gives the 42 pair subjects (`record_check.py`, 212-240).
+     - The budget's lines are warnings only (`run_search.py`, 707-755).
+   - IF A1 FALLS BACK, the search does not run, and this holds for every case, cs4 included.
+     - The fallback holds every variable that no handbook row of the variable's own quantity bounds (`fallback_file`, 1250-1275). No row of `handbook_heuristics.csv` has a slot's own quantity, so every variable is held.
+     - The file then has no searched variable, and `SearchSpec` refuses it ("no candidate is searched", `engine/space.py`, 205-206). The launcher ends with exit 2 before HYSYS (`run_search.py`, 3515-3524).
+     - Under `--try-of-record`, exit 11 comes first (3507-3511).
+2. A CONDENSER A FEW KELVIN ABOVE THE COOLING WATER'S LIMIT. The agents take it: no agent reads a temperature. A1 shows the handbook row TW-01 beside the top pressure, but does not check bounds against it. The search does not switch the utility, and can stop with exit 8 in two ways.
+   - THE UTILITY IS FIXED FOR THE WHOLE SEARCH. D0 chooses it once, at the base: cooling water when the outlet lies at least `dT_min` above the water's supply temperature, refrigeration otherwise (`spec_loop/d0_driver.py`, 997-1006, FIX-D0D's). The costing keeps that utility for every row (`metrics_engine.py`, the resolved utilities).
+   - A ROW WHOSE TOP TEMPERATURE FALLS TO OR BELOW THE WATER'S RETURN TEMPERATURE.
+     - Its condenser gets no area: a terminal difference at or below 0 (`screening_sizing.py`, 961-965). Its CapEx is then None (1980-1987).
+     - The launcher counts such a row as a failed row of class `sizing_failed` (`run_search.py`, 507-522): no stop for one row.
+     - An approach between 0 and `dT_min` gives a flag only (967-971).
+   - STOP 1. If more than one search row in ten is unsized, counted from ten search rows on, the search stops with exit 8 and asks Haochen (`TooManyUnsized`; `run_search.py`, 225-228, 258-260 and 4011-4016). A range of the top pressure that reaches well below the base can do this.
+   - STOP 2. There is a band between the water's supply temperature plus `dT_min` (where D0 already picks cooling water) and the water's return temperature (where the costing can first size the condenser). A base whose top temperature lies in that band is itself unsized, and the search stops at its base row with exit 8 (`BaseUnsized`, 262-265).
+     - Whether such a band exists depends on the settings workbook's cooling-water row.
+     - The quick test, or the workbook's cooling-water row beside the base's top temperature, shows it.
+   - Nothing for me to mend. The utility choice is D0's (FIX-D0D's file). The area rule is the costing's (A-S2's files). The two stops are Haochen's rule of 1 Dec.
+3. A PUMP WHOSE OUTLET PRESSURE EQUALS THE COLUMN'S PRESSURE, so that a searched top pressure can drive its head below zero. Our code takes it without a stop; HYSYS's own answer needs the quick test.
+   - A1 offers the pump's outlet pressure and the column's top pressure as two independent slots. No rule links two slots.
+   - The costing sizes and prices a pump by the magnitude of its power (`screening_sizing.py`, 1541-1545). OpEx, energy and CO2e count a negative duty or power by its magnitude, with a flag (`opex.py`, its point 5; `energy_co2e.py`).
+   - If HYSYS solves a pump whose outlet lies below its inlet, the row is priced as if the pump did that work. That is a risk to the front's meaning, not a stop. If HYSYS does not solve it, the row fails its gate and the search goes on.
