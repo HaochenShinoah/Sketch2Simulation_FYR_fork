@@ -1,0 +1,478 @@
+the stand-in: new_<CASE>_rec_20261206T0300Z (the source's base folder whole; the command record's cards and paths and the review's card file changed)
+===== go: as meant (exit 0)
+the chain: a stand-in, read as new_<CASE>_rec_20261206T0300Z; the commit compared: c21c332e (a stand-in's own commit); the code of checks 6 to 8: the tag's 81450c55
+holds: 1. the chain's end line: exit 0 (exit 0)
+the stage lines: checks 0, fork 0, basis 0, d0 0, loop 0, accept 0, export 0, dry_run 0, audit 0
+holds: 1. every stage line with exit 0 (9 lines)
+holds: 1. accept's last line: exit 0 and reviewer_exit 0
+holds: 1. dry_run's last line: exit 0
+holds: 2. the command record's commit is c21c332e
+holds: 2. the command record's git_status is empty (0 lines)
+holds: 2. the cards basis,reviewer (basis,reviewer)
+holds: 2. the package file lies in the worktree (the path not shown)
+holds: 3. base/acceptance.json accepted and searchable (accepted true, searchable true)
+holds: 3. base/handover.json's chain.code_commit is c21c332e
+holds: 4. accept's review.json names a card file (inputs.handbook_cards_sha256) (review.json read)
+holds: 5. the recorded workbook lies inside the worktree
+holds: 5. the workbook is tracked at c21c332e
+holds: 5. the workbook's recorded SHA-256 is the hand-over's
+fact: the workbook's blob at c21c332e has the recorded SHA-256: yes
+holds: 5. the hand-over names a reactions sheet (the whole case)
+holds: 5. a recorded input inside the worktree has the hand-over's reactions SHA-256 (1 found)
+holds: 5. the reactions sheet is tracked at c21c332e
+holds: 6. exactly one loop/*/loop_result.json (1 found)
+beds: the build's BED-SIZE-TOL-K: 1 K (sketch2sim/optim/step_defaults.csv, read by reaction_step's own load_defaults)
+beds: BEDS: NONE PAST (3 entries, 1 of them loop_bound, 0 others past by more than the tolerance)
+holds: 6. beds_read.py with the tag's code: exit 0 and BEDS: NONE PAST (exit 0)
+holds: 7. the plain base check of base/ with the tag's code: exit 0 (exit 0; its summary's keys: base_sha256, case_name, folder, kind, manifest_sha256, plain_base_sha256)
+holds: 8. record_check.RECORD_DEADLINE_MIN of the tag's code is the step 4 script's 1190.0 (1190.0)
+holds: 9. the chain's name against the step 4 script's own rule (-notmatch, which ignores case)
+bytecode written into the work folder's code: 0
+GO (22 checks hold). The full line of step 4 (192.2, item 3):
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\3_lineA_dry.ps1 -Which whole -Chain new_<CASE>_rec_20261206T0300Z
+===== n01_end_exit_4: as meant (exit 0)
+the chain: a stand-in, read as new_<CASE>_rec_20261206T0300Z; the commit compared: c21c332e (a stand-in's own commit); the code of checks 6 to 8: the tag's 81450c55
+FAILS: 1. the chain's end line: exit 0 (exit 4)
+the stage lines: checks 0, fork 0, basis 0, d0 0, loop 0, accept 0, export 0, dry_run 0, audit 0
+holds: 1. every stage line with exit 0 (9 lines)
+holds: 1. accept's last line: exit 0 and reviewer_exit 0
+holds: 1. dry_run's last line: exit 0
+holds: 2. the command record's commit is c21c332e
+holds: 2. the command record's git_status is empty (0 lines)
+holds: 2. the cards basis,reviewer (basis,reviewer)
+holds: 2. the package file lies in the worktree (the path not shown)
+holds: 3. base/acceptance.json accepted and searchable (accepted true, searchable true)
+holds: 3. base/handover.json's chain.code_commit is c21c332e
+holds: 4. accept's review.json names a card file (inputs.handbook_cards_sha256) (review.json read)
+holds: 5. the recorded workbook lies inside the worktree
+holds: 5. the workbook is tracked at c21c332e
+holds: 5. the workbook's recorded SHA-256 is the hand-over's
+fact: the workbook's blob at c21c332e has the recorded SHA-256: yes
+holds: 5. the hand-over names a reactions sheet (the whole case)
+holds: 5. a recorded input inside the worktree has the hand-over's reactions SHA-256 (1 found)
+holds: 5. the reactions sheet is tracked at c21c332e
+holds: 6. exactly one loop/*/loop_result.json (1 found)
+beds: the build's BED-SIZE-TOL-K: 1 K (sketch2sim/optim/step_defaults.csv, read by reaction_step's own load_defaults)
+beds: BEDS: NONE PAST (3 entries, 1 of them loop_bound, 0 others past by more than the tolerance)
+holds: 6. beds_read.py with the tag's code: exit 0 and BEDS: NONE PAST (exit 0)
+holds: 7. the plain base check of base/ with the tag's code: exit 0 (exit 0; its summary's keys: base_sha256, case_name, folder, kind, manifest_sha256, plain_base_sha256)
+holds: 8. record_check.RECORD_DEADLINE_MIN of the tag's code is the step 4 script's 1190.0 (1190.0)
+holds: 9. the chain's name against the step 4 script's own rule (-notmatch, which ignores case)
+bytecode written into the work folder's code: 0
+NO GO: 1 of 22 checks fail: 1. the chain's end line: exit 0
+step 4 is not typed; B-S1 tells Haochen NO GO with the reason
+===== n02_not_ended: as meant (exit 2)
+the chain: a stand-in, read as new_<CASE>_rec_20261206T0300Z; the commit compared: c21c332e (a stand-in's own commit); the code of checks 6 to 8: the tag's 81450c55
+THE CHAIN HAS NOT ENDED: no end line after its last start line; nothing more is read (ask Haochen)
+===== n03_dry_run_exit_1: as meant (exit 0)
+the chain: a stand-in, read as new_<CASE>_rec_20261206T0300Z; the commit compared: c21c332e (a stand-in's own commit); the code of checks 6 to 8: the tag's 81450c55
+holds: 1. the chain's end line: exit 0 (exit 0)
+the stage lines: checks 0, fork 0, basis 0, d0 0, loop 0, accept 0, export 0, dry_run 1, audit 0
+FAILS: 1. every stage line with exit 0 (9 lines)
+holds: 1. accept's last line: exit 0 and reviewer_exit 0
+FAILS: 1. dry_run's last line: exit 0
+holds: 2. the command record's commit is c21c332e
+holds: 2. the command record's git_status is empty (0 lines)
+holds: 2. the cards basis,reviewer (basis,reviewer)
+holds: 2. the package file lies in the worktree (the path not shown)
+holds: 3. base/acceptance.json accepted and searchable (accepted true, searchable true)
+holds: 3. base/handover.json's chain.code_commit is c21c332e
+holds: 4. accept's review.json names a card file (inputs.handbook_cards_sha256) (review.json read)
+holds: 5. the recorded workbook lies inside the worktree
+holds: 5. the workbook is tracked at c21c332e
+holds: 5. the workbook's recorded SHA-256 is the hand-over's
+fact: the workbook's blob at c21c332e has the recorded SHA-256: yes
+holds: 5. the hand-over names a reactions sheet (the whole case)
+holds: 5. a recorded input inside the worktree has the hand-over's reactions SHA-256 (1 found)
+holds: 5. the reactions sheet is tracked at c21c332e
+holds: 6. exactly one loop/*/loop_result.json (1 found)
+beds: the build's BED-SIZE-TOL-K: 1 K (sketch2sim/optim/step_defaults.csv, read by reaction_step's own load_defaults)
+beds: BEDS: NONE PAST (3 entries, 1 of them loop_bound, 0 others past by more than the tolerance)
+holds: 6. beds_read.py with the tag's code: exit 0 and BEDS: NONE PAST (exit 0)
+holds: 7. the plain base check of base/ with the tag's code: exit 0 (exit 0; its summary's keys: base_sha256, case_name, folder, kind, manifest_sha256, plain_base_sha256)
+holds: 8. record_check.RECORD_DEADLINE_MIN of the tag's code is the step 4 script's 1190.0 (1190.0)
+holds: 9. the chain's name against the step 4 script's own rule (-notmatch, which ignores case)
+bytecode written into the work folder's code: 0
+NO GO: 2 of 22 checks fail: 1. every stage line with exit 0; 1. dry_run's last line: exit 0
+step 4 is not typed; B-S1 tells Haochen NO GO with the reason
+===== n04_no_reviewer_exit: as meant (exit 0)
+the chain: a stand-in, read as new_<CASE>_rec_20261206T0300Z; the commit compared: c21c332e (a stand-in's own commit); the code of checks 6 to 8: the tag's 81450c55
+holds: 1. the chain's end line: exit 0 (exit 0)
+the stage lines: checks 0, fork 0, basis 0, d0 0, loop 0, accept 0, export 0, dry_run 0, audit 0
+holds: 1. every stage line with exit 0 (9 lines)
+FAILS: 1. accept's last line: exit 0 and reviewer_exit 0
+holds: 1. dry_run's last line: exit 0
+holds: 2. the command record's commit is c21c332e
+holds: 2. the command record's git_status is empty (0 lines)
+holds: 2. the cards basis,reviewer (basis,reviewer)
+holds: 2. the package file lies in the worktree (the path not shown)
+holds: 3. base/acceptance.json accepted and searchable (accepted true, searchable true)
+holds: 3. base/handover.json's chain.code_commit is c21c332e
+holds: 4. accept's review.json names a card file (inputs.handbook_cards_sha256) (review.json read)
+holds: 5. the recorded workbook lies inside the worktree
+holds: 5. the workbook is tracked at c21c332e
+holds: 5. the workbook's recorded SHA-256 is the hand-over's
+fact: the workbook's blob at c21c332e has the recorded SHA-256: yes
+holds: 5. the hand-over names a reactions sheet (the whole case)
+holds: 5. a recorded input inside the worktree has the hand-over's reactions SHA-256 (1 found)
+holds: 5. the reactions sheet is tracked at c21c332e
+holds: 6. exactly one loop/*/loop_result.json (1 found)
+beds: the build's BED-SIZE-TOL-K: 1 K (sketch2sim/optim/step_defaults.csv, read by reaction_step's own load_defaults)
+beds: BEDS: NONE PAST (3 entries, 1 of them loop_bound, 0 others past by more than the tolerance)
+holds: 6. beds_read.py with the tag's code: exit 0 and BEDS: NONE PAST (exit 0)
+holds: 7. the plain base check of base/ with the tag's code: exit 0 (exit 0; its summary's keys: base_sha256, case_name, folder, kind, manifest_sha256, plain_base_sha256)
+holds: 8. record_check.RECORD_DEADLINE_MIN of the tag's code is the step 4 script's 1190.0 (1190.0)
+holds: 9. the chain's name against the step 4 script's own rule (-notmatch, which ignores case)
+bytecode written into the work folder's code: 0
+NO GO: 1 of 22 checks fail: 1. accept's last line: exit 0 and reviewer_exit 0
+step 4 is not typed; B-S1 tells Haochen NO GO with the reason
+===== n05_another_commit: as meant (exit 0)
+the chain: a stand-in, read as new_<CASE>_rec_20261206T0300Z; the commit compared: c21c332e (a stand-in's own commit); the code of checks 6 to 8: the tag's 81450c55
+holds: 1. the chain's end line: exit 0 (exit 0)
+the stage lines: checks 0, fork 0, basis 0, d0 0, loop 0, accept 0, export 0, dry_run 0, audit 0
+holds: 1. every stage line with exit 0 (9 lines)
+holds: 1. accept's last line: exit 0 and reviewer_exit 0
+holds: 1. dry_run's last line: exit 0
+FAILS: 2. the command record's commit is c21c332e
+holds: 2. the command record's git_status is empty (0 lines)
+holds: 2. the cards basis,reviewer (basis,reviewer)
+holds: 2. the package file lies in the worktree (the path not shown)
+holds: 3. base/acceptance.json accepted and searchable (accepted true, searchable true)
+holds: 3. base/handover.json's chain.code_commit is c21c332e
+holds: 4. accept's review.json names a card file (inputs.handbook_cards_sha256) (review.json read)
+holds: 5. the recorded workbook lies inside the worktree
+holds: 5. the workbook is tracked at c21c332e
+holds: 5. the workbook's recorded SHA-256 is the hand-over's
+fact: the workbook's blob at c21c332e has the recorded SHA-256: yes
+holds: 5. the hand-over names a reactions sheet (the whole case)
+holds: 5. a recorded input inside the worktree has the hand-over's reactions SHA-256 (1 found)
+holds: 5. the reactions sheet is tracked at c21c332e
+holds: 6. exactly one loop/*/loop_result.json (1 found)
+beds: the build's BED-SIZE-TOL-K: 1 K (sketch2sim/optim/step_defaults.csv, read by reaction_step's own load_defaults)
+beds: BEDS: NONE PAST (3 entries, 1 of them loop_bound, 0 others past by more than the tolerance)
+holds: 6. beds_read.py with the tag's code: exit 0 and BEDS: NONE PAST (exit 0)
+holds: 7. the plain base check of base/ with the tag's code: exit 0 (exit 0; its summary's keys: base_sha256, case_name, folder, kind, manifest_sha256, plain_base_sha256)
+holds: 8. record_check.RECORD_DEADLINE_MIN of the tag's code is the step 4 script's 1190.0 (1190.0)
+holds: 9. the chain's name against the step 4 script's own rule (-notmatch, which ignores case)
+bytecode written into the work folder's code: 0
+NO GO: 1 of 22 checks fail: 2. the command record's commit is c21c332e
+step 4 is not typed; B-S1 tells Haochen NO GO with the reason
+===== n06_git_status: as meant (exit 0)
+the chain: a stand-in, read as new_<CASE>_rec_20261206T0300Z; the commit compared: c21c332e (a stand-in's own commit); the code of checks 6 to 8: the tag's 81450c55
+holds: 1. the chain's end line: exit 0 (exit 0)
+the stage lines: checks 0, fork 0, basis 0, d0 0, loop 0, accept 0, export 0, dry_run 0, audit 0
+holds: 1. every stage line with exit 0 (9 lines)
+holds: 1. accept's last line: exit 0 and reviewer_exit 0
+holds: 1. dry_run's last line: exit 0
+holds: 2. the command record's commit is c21c332e
+FAILS: 2. the command record's git_status is empty (1 lines)
+holds: 2. the cards basis,reviewer (basis,reviewer)
+holds: 2. the package file lies in the worktree (the path not shown)
+holds: 3. base/acceptance.json accepted and searchable (accepted true, searchable true)
+holds: 3. base/handover.json's chain.code_commit is c21c332e
+holds: 4. accept's review.json names a card file (inputs.handbook_cards_sha256) (review.json read)
+holds: 5. the recorded workbook lies inside the worktree
+holds: 5. the workbook is tracked at c21c332e
+holds: 5. the workbook's recorded SHA-256 is the hand-over's
+fact: the workbook's blob at c21c332e has the recorded SHA-256: yes
+holds: 5. the hand-over names a reactions sheet (the whole case)
+holds: 5. a recorded input inside the worktree has the hand-over's reactions SHA-256 (1 found)
+holds: 5. the reactions sheet is tracked at c21c332e
+holds: 6. exactly one loop/*/loop_result.json (1 found)
+beds: the build's BED-SIZE-TOL-K: 1 K (sketch2sim/optim/step_defaults.csv, read by reaction_step's own load_defaults)
+beds: BEDS: NONE PAST (3 entries, 1 of them loop_bound, 0 others past by more than the tolerance)
+holds: 6. beds_read.py with the tag's code: exit 0 and BEDS: NONE PAST (exit 0)
+holds: 7. the plain base check of base/ with the tag's code: exit 0 (exit 0; its summary's keys: base_sha256, case_name, folder, kind, manifest_sha256, plain_base_sha256)
+holds: 8. record_check.RECORD_DEADLINE_MIN of the tag's code is the step 4 script's 1190.0 (1190.0)
+holds: 9. the chain's name against the step 4 script's own rule (-notmatch, which ignores case)
+bytecode written into the work folder's code: 0
+NO GO: 1 of 22 checks fail: 2. the command record's git_status is empty
+step 4 is not typed; B-S1 tells Haochen NO GO with the reason
+===== n07_cards_basis: as meant (exit 0)
+the chain: a stand-in, read as new_<CASE>_rec_20261206T0300Z; the commit compared: c21c332e (a stand-in's own commit); the code of checks 6 to 8: the tag's 81450c55
+holds: 1. the chain's end line: exit 0 (exit 0)
+the stage lines: checks 0, fork 0, basis 0, d0 0, loop 0, accept 0, export 0, dry_run 0, audit 0
+holds: 1. every stage line with exit 0 (9 lines)
+holds: 1. accept's last line: exit 0 and reviewer_exit 0
+holds: 1. dry_run's last line: exit 0
+holds: 2. the command record's commit is c21c332e
+holds: 2. the command record's git_status is empty (0 lines)
+FAILS: 2. the cards basis,reviewer (basis)
+holds: 2. the package file lies in the worktree (the path not shown)
+holds: 3. base/acceptance.json accepted and searchable (accepted true, searchable true)
+holds: 3. base/handover.json's chain.code_commit is c21c332e
+holds: 4. accept's review.json names a card file (inputs.handbook_cards_sha256) (review.json read)
+holds: 5. the recorded workbook lies inside the worktree
+holds: 5. the workbook is tracked at c21c332e
+holds: 5. the workbook's recorded SHA-256 is the hand-over's
+fact: the workbook's blob at c21c332e has the recorded SHA-256: yes
+holds: 5. the hand-over names a reactions sheet (the whole case)
+holds: 5. a recorded input inside the worktree has the hand-over's reactions SHA-256 (1 found)
+holds: 5. the reactions sheet is tracked at c21c332e
+holds: 6. exactly one loop/*/loop_result.json (1 found)
+beds: the build's BED-SIZE-TOL-K: 1 K (sketch2sim/optim/step_defaults.csv, read by reaction_step's own load_defaults)
+beds: BEDS: NONE PAST (3 entries, 1 of them loop_bound, 0 others past by more than the tolerance)
+holds: 6. beds_read.py with the tag's code: exit 0 and BEDS: NONE PAST (exit 0)
+holds: 7. the plain base check of base/ with the tag's code: exit 0 (exit 0; its summary's keys: base_sha256, case_name, folder, kind, manifest_sha256, plain_base_sha256)
+holds: 8. record_check.RECORD_DEADLINE_MIN of the tag's code is the step 4 script's 1190.0 (1190.0)
+holds: 9. the chain's name against the step 4 script's own rule (-notmatch, which ignores case)
+bytecode written into the work folder's code: 0
+NO GO: 1 of 22 checks fail: 2. the cards basis,reviewer
+step 4 is not typed; B-S1 tells Haochen NO GO with the reason
+===== n08_not_searchable: as meant (exit 0)
+the chain: a stand-in, read as new_<CASE>_rec_20261206T0300Z; the commit compared: c21c332e (a stand-in's own commit); the code of checks 6 to 8: the tag's 81450c55
+holds: 1. the chain's end line: exit 0 (exit 0)
+the stage lines: checks 0, fork 0, basis 0, d0 0, loop 0, accept 0, export 0, dry_run 0, audit 0
+holds: 1. every stage line with exit 0 (9 lines)
+holds: 1. accept's last line: exit 0 and reviewer_exit 0
+holds: 1. dry_run's last line: exit 0
+holds: 2. the command record's commit is c21c332e
+holds: 2. the command record's git_status is empty (0 lines)
+holds: 2. the cards basis,reviewer (basis,reviewer)
+holds: 2. the package file lies in the worktree (the path not shown)
+FAILS: 3. base/acceptance.json accepted and searchable (accepted true, searchable false)
+holds: 3. base/handover.json's chain.code_commit is c21c332e
+holds: 4. accept's review.json names a card file (inputs.handbook_cards_sha256) (review.json read)
+holds: 5. the recorded workbook lies inside the worktree
+holds: 5. the workbook is tracked at c21c332e
+holds: 5. the workbook's recorded SHA-256 is the hand-over's
+fact: the workbook's blob at c21c332e has the recorded SHA-256: yes
+holds: 5. the hand-over names a reactions sheet (the whole case)
+holds: 5. a recorded input inside the worktree has the hand-over's reactions SHA-256 (1 found)
+holds: 5. the reactions sheet is tracked at c21c332e
+holds: 6. exactly one loop/*/loop_result.json (1 found)
+beds: the build's BED-SIZE-TOL-K: 1 K (sketch2sim/optim/step_defaults.csv, read by reaction_step's own load_defaults)
+beds: BEDS: NONE PAST (3 entries, 1 of them loop_bound, 0 others past by more than the tolerance)
+holds: 6. beds_read.py with the tag's code: exit 0 and BEDS: NONE PAST (exit 0)
+FAILS: 7. the plain base check of base/ with the tag's code: exit 0 (exit 7; refused lines: 1)
+holds: 8. record_check.RECORD_DEADLINE_MIN of the tag's code is the step 4 script's 1190.0 (1190.0)
+holds: 9. the chain's name against the step 4 script's own rule (-notmatch, which ignores case)
+bytecode written into the work folder's code: 0
+NO GO: 2 of 22 checks fail: 3. base/acceptance.json accepted and searchable; 7. the plain base check of base/ with the tag's code: exit 0
+step 4 is not typed; B-S1 tells Haochen NO GO with the reason
+===== n09_no_card_file: as meant (exit 0)
+the chain: a stand-in, read as new_<CASE>_rec_20261206T0300Z; the commit compared: c21c332e (a stand-in's own commit); the code of checks 6 to 8: the tag's 81450c55
+holds: 1. the chain's end line: exit 0 (exit 0)
+the stage lines: checks 0, fork 0, basis 0, d0 0, loop 0, accept 0, export 0, dry_run 0, audit 0
+holds: 1. every stage line with exit 0 (9 lines)
+holds: 1. accept's last line: exit 0 and reviewer_exit 0
+holds: 1. dry_run's last line: exit 0
+holds: 2. the command record's commit is c21c332e
+holds: 2. the command record's git_status is empty (0 lines)
+holds: 2. the cards basis,reviewer (basis,reviewer)
+holds: 2. the package file lies in the worktree (the path not shown)
+holds: 3. base/acceptance.json accepted and searchable (accepted true, searchable true)
+holds: 3. base/handover.json's chain.code_commit is c21c332e
+FAILS: 4. accept's review.json names a card file (inputs.handbook_cards_sha256) (review.json read)
+holds: 5. the recorded workbook lies inside the worktree
+holds: 5. the workbook is tracked at c21c332e
+holds: 5. the workbook's recorded SHA-256 is the hand-over's
+fact: the workbook's blob at c21c332e has the recorded SHA-256: yes
+holds: 5. the hand-over names a reactions sheet (the whole case)
+holds: 5. a recorded input inside the worktree has the hand-over's reactions SHA-256 (1 found)
+holds: 5. the reactions sheet is tracked at c21c332e
+holds: 6. exactly one loop/*/loop_result.json (1 found)
+beds: the build's BED-SIZE-TOL-K: 1 K (sketch2sim/optim/step_defaults.csv, read by reaction_step's own load_defaults)
+beds: BEDS: NONE PAST (3 entries, 1 of them loop_bound, 0 others past by more than the tolerance)
+holds: 6. beds_read.py with the tag's code: exit 0 and BEDS: NONE PAST (exit 0)
+holds: 7. the plain base check of base/ with the tag's code: exit 0 (exit 0; its summary's keys: base_sha256, case_name, folder, kind, manifest_sha256, plain_base_sha256)
+holds: 8. record_check.RECORD_DEADLINE_MIN of the tag's code is the step 4 script's 1190.0 (1190.0)
+holds: 9. the chain's name against the step 4 script's own rule (-notmatch, which ignores case)
+bytecode written into the work folder's code: 0
+NO GO: 1 of 22 checks fail: 4. accept's review.json names a card file (inputs.handbook_cards_sha256)
+step 4 is not typed; B-S1 tells Haochen NO GO with the reason
+===== n10_workbook_outside: as meant (exit 0)
+the chain: a stand-in, read as new_<CASE>_rec_20261206T0300Z; the commit compared: c21c332e (a stand-in's own commit); the code of checks 6 to 8: the tag's 81450c55
+holds: 1. the chain's end line: exit 0 (exit 0)
+the stage lines: checks 0, fork 0, basis 0, d0 0, loop 0, accept 0, export 0, dry_run 0, audit 0
+holds: 1. every stage line with exit 0 (9 lines)
+holds: 1. accept's last line: exit 0 and reviewer_exit 0
+holds: 1. dry_run's last line: exit 0
+holds: 2. the command record's commit is c21c332e
+holds: 2. the command record's git_status is empty (0 lines)
+holds: 2. the cards basis,reviewer (basis,reviewer)
+holds: 2. the package file lies in the worktree (the path not shown)
+holds: 3. base/acceptance.json accepted and searchable (accepted true, searchable true)
+holds: 3. base/handover.json's chain.code_commit is c21c332e
+holds: 4. accept's review.json names a card file (inputs.handbook_cards_sha256) (review.json read)
+FAILS: 5. the recorded workbook lies inside the worktree
+FAILS: 5. the workbook is tracked at c21c332e
+holds: 5. the workbook's recorded SHA-256 is the hand-over's
+holds: 5. the hand-over names a reactions sheet (the whole case)
+holds: 5. a recorded input inside the worktree has the hand-over's reactions SHA-256 (1 found)
+holds: 5. the reactions sheet is tracked at c21c332e
+holds: 6. exactly one loop/*/loop_result.json (1 found)
+beds: the build's BED-SIZE-TOL-K: 1 K (sketch2sim/optim/step_defaults.csv, read by reaction_step's own load_defaults)
+beds: BEDS: NONE PAST (3 entries, 1 of them loop_bound, 0 others past by more than the tolerance)
+holds: 6. beds_read.py with the tag's code: exit 0 and BEDS: NONE PAST (exit 0)
+holds: 7. the plain base check of base/ with the tag's code: exit 0 (exit 0; its summary's keys: base_sha256, case_name, folder, kind, manifest_sha256, plain_base_sha256)
+holds: 8. record_check.RECORD_DEADLINE_MIN of the tag's code is the step 4 script's 1190.0 (1190.0)
+holds: 9. the chain's name against the step 4 script's own rule (-notmatch, which ignores case)
+bytecode written into the work folder's code: 0
+NO GO: 2 of 22 checks fail: 5. the recorded workbook lies inside the worktree; 5. the workbook is tracked at c21c332e
+step 4 is not typed; B-S1 tells Haochen NO GO with the reason
+===== n11_workbook_sha: as meant (exit 0)
+the chain: a stand-in, read as new_<CASE>_rec_20261206T0300Z; the commit compared: c21c332e (a stand-in's own commit); the code of checks 6 to 8: the tag's 81450c55
+holds: 1. the chain's end line: exit 0 (exit 0)
+the stage lines: checks 0, fork 0, basis 0, d0 0, loop 0, accept 0, export 0, dry_run 0, audit 0
+holds: 1. every stage line with exit 0 (9 lines)
+holds: 1. accept's last line: exit 0 and reviewer_exit 0
+holds: 1. dry_run's last line: exit 0
+holds: 2. the command record's commit is c21c332e
+holds: 2. the command record's git_status is empty (0 lines)
+holds: 2. the cards basis,reviewer (basis,reviewer)
+holds: 2. the package file lies in the worktree (the path not shown)
+holds: 3. base/acceptance.json accepted and searchable (accepted true, searchable true)
+holds: 3. base/handover.json's chain.code_commit is c21c332e
+holds: 4. accept's review.json names a card file (inputs.handbook_cards_sha256) (review.json read)
+holds: 5. the recorded workbook lies inside the worktree
+holds: 5. the workbook is tracked at c21c332e
+FAILS: 5. the workbook's recorded SHA-256 is the hand-over's
+fact: the workbook's blob at c21c332e has the recorded SHA-256: no
+holds: 5. the hand-over names a reactions sheet (the whole case)
+holds: 5. a recorded input inside the worktree has the hand-over's reactions SHA-256 (1 found)
+holds: 5. the reactions sheet is tracked at c21c332e
+holds: 6. exactly one loop/*/loop_result.json (1 found)
+beds: the build's BED-SIZE-TOL-K: 1 K (sketch2sim/optim/step_defaults.csv, read by reaction_step's own load_defaults)
+beds: BEDS: NONE PAST (3 entries, 1 of them loop_bound, 0 others past by more than the tolerance)
+holds: 6. beds_read.py with the tag's code: exit 0 and BEDS: NONE PAST (exit 0)
+holds: 7. the plain base check of base/ with the tag's code: exit 0 (exit 0; its summary's keys: base_sha256, case_name, folder, kind, manifest_sha256, plain_base_sha256)
+holds: 8. record_check.RECORD_DEADLINE_MIN of the tag's code is the step 4 script's 1190.0 (1190.0)
+holds: 9. the chain's name against the step 4 script's own rule (-notmatch, which ignores case)
+bytecode written into the work folder's code: 0
+NO GO: 1 of 22 checks fail: 5. the workbook's recorded SHA-256 is the hand-over's
+step 4 is not typed; B-S1 tells Haochen NO GO with the reason
+===== n12_reactions_sha: as meant (exit 0)
+the chain: a stand-in, read as new_<CASE>_rec_20261206T0300Z; the commit compared: c21c332e (a stand-in's own commit); the code of checks 6 to 8: the tag's 81450c55
+holds: 1. the chain's end line: exit 0 (exit 0)
+the stage lines: checks 0, fork 0, basis 0, d0 0, loop 0, accept 0, export 0, dry_run 0, audit 0
+holds: 1. every stage line with exit 0 (9 lines)
+holds: 1. accept's last line: exit 0 and reviewer_exit 0
+holds: 1. dry_run's last line: exit 0
+holds: 2. the command record's commit is c21c332e
+holds: 2. the command record's git_status is empty (0 lines)
+holds: 2. the cards basis,reviewer (basis,reviewer)
+holds: 2. the package file lies in the worktree (the path not shown)
+holds: 3. base/acceptance.json accepted and searchable (accepted true, searchable true)
+holds: 3. base/handover.json's chain.code_commit is c21c332e
+holds: 4. accept's review.json names a card file (inputs.handbook_cards_sha256) (review.json read)
+holds: 5. the recorded workbook lies inside the worktree
+holds: 5. the workbook is tracked at c21c332e
+holds: 5. the workbook's recorded SHA-256 is the hand-over's
+fact: the workbook's blob at c21c332e has the recorded SHA-256: yes
+holds: 5. the hand-over names a reactions sheet (the whole case)
+FAILS: 5. a recorded input inside the worktree has the hand-over's reactions SHA-256 (0 found)
+FAILS: 5. the reactions sheet is tracked at c21c332e
+holds: 6. exactly one loop/*/loop_result.json (1 found)
+beds: the build's BED-SIZE-TOL-K: 1 K (sketch2sim/optim/step_defaults.csv, read by reaction_step's own load_defaults)
+beds: BEDS: NONE PAST (3 entries, 1 of them loop_bound, 0 others past by more than the tolerance)
+holds: 6. beds_read.py with the tag's code: exit 0 and BEDS: NONE PAST (exit 0)
+holds: 7. the plain base check of base/ with the tag's code: exit 0 (exit 0; its summary's keys: base_sha256, case_name, folder, kind, manifest_sha256, plain_base_sha256)
+holds: 8. record_check.RECORD_DEADLINE_MIN of the tag's code is the step 4 script's 1190.0 (1190.0)
+holds: 9. the chain's name against the step 4 script's own rule (-notmatch, which ignores case)
+bytecode written into the work folder's code: 0
+NO GO: 2 of 22 checks fail: 5. a recorded input inside the worktree has the hand-over's reactions SHA-256; 5. the reactions sheet is tracked at c21c332e
+step 4 is not typed; B-S1 tells Haochen NO GO with the reason
+===== n13_two_loops: as meant (exit 0)
+the chain: a stand-in, read as new_<CASE>_rec_20261206T0300Z; the commit compared: c21c332e (a stand-in's own commit); the code of checks 6 to 8: the tag's 81450c55
+holds: 1. the chain's end line: exit 0 (exit 0)
+the stage lines: checks 0, fork 0, basis 0, d0 0, loop 0, accept 0, export 0, dry_run 0, audit 0
+holds: 1. every stage line with exit 0 (9 lines)
+holds: 1. accept's last line: exit 0 and reviewer_exit 0
+holds: 1. dry_run's last line: exit 0
+holds: 2. the command record's commit is c21c332e
+holds: 2. the command record's git_status is empty (0 lines)
+holds: 2. the cards basis,reviewer (basis,reviewer)
+holds: 2. the package file lies in the worktree (the path not shown)
+holds: 3. base/acceptance.json accepted and searchable (accepted true, searchable true)
+holds: 3. base/handover.json's chain.code_commit is c21c332e
+holds: 4. accept's review.json names a card file (inputs.handbook_cards_sha256) (review.json read)
+holds: 5. the recorded workbook lies inside the worktree
+holds: 5. the workbook is tracked at c21c332e
+holds: 5. the workbook's recorded SHA-256 is the hand-over's
+fact: the workbook's blob at c21c332e has the recorded SHA-256: yes
+holds: 5. the hand-over names a reactions sheet (the whole case)
+holds: 5. a recorded input inside the worktree has the hand-over's reactions SHA-256 (1 found)
+holds: 5. the reactions sheet is tracked at c21c332e
+FAILS: 6. exactly one loop/*/loop_result.json (2 found)
+holds: 7. the plain base check of base/ with the tag's code: exit 0 (exit 0; its summary's keys: base_sha256, case_name, folder, kind, manifest_sha256, plain_base_sha256)
+holds: 8. record_check.RECORD_DEADLINE_MIN of the tag's code is the step 4 script's 1190.0 (1190.0)
+holds: 9. the chain's name against the step 4 script's own rule (-notmatch, which ignores case)
+bytecode written into the work folder's code: 0
+NO GO: 1 of 21 checks fail: 6. exactly one loop/*/loop_result.json
+step 4 is not typed; B-S1 tells Haochen NO GO with the reason
+===== n14_bed_past: as meant (exit 0)
+the chain: a stand-in, read as new_<CASE>_rec_20261206T0300Z; the commit compared: c21c332e (a stand-in's own commit); the code of checks 6 to 8: the tag's 81450c55
+holds: 1. the chain's end line: exit 0 (exit 0)
+the stage lines: checks 0, fork 0, basis 0, d0 0, loop 0, accept 0, export 0, dry_run 0, audit 0
+holds: 1. every stage line with exit 0 (9 lines)
+holds: 1. accept's last line: exit 0 and reviewer_exit 0
+holds: 1. dry_run's last line: exit 0
+holds: 2. the command record's commit is c21c332e
+holds: 2. the command record's git_status is empty (0 lines)
+holds: 2. the cards basis,reviewer (basis,reviewer)
+holds: 2. the package file lies in the worktree (the path not shown)
+holds: 3. base/acceptance.json accepted and searchable (accepted true, searchable true)
+holds: 3. base/handover.json's chain.code_commit is c21c332e
+holds: 4. accept's review.json names a card file (inputs.handbook_cards_sha256) (review.json read)
+holds: 5. the recorded workbook lies inside the worktree
+holds: 5. the workbook is tracked at c21c332e
+holds: 5. the workbook's recorded SHA-256 is the hand-over's
+fact: the workbook's blob at c21c332e has the recorded SHA-256: yes
+holds: 5. the hand-over names a reactions sheet (the whole case)
+holds: 5. a recorded input inside the worktree has the hand-over's reactions SHA-256 (1 found)
+holds: 5. the reactions sheet is tracked at c21c332e
+holds: 6. exactly one loop/*/loop_result.json (1 found)
+beds: the build's BED-SIZE-TOL-K: 1 K (sketch2sim/optim/step_defaults.csv, read by reaction_step's own load_defaults)
+beds: BEDS: 1 PAST (3 entries, 1 of them loop_bound, 0 others past by more than the tolerance)
+FAILS: 6. beds_read.py with the tag's code: exit 0 and BEDS: NONE PAST (exit 0)
+holds: 7. the plain base check of base/ with the tag's code: exit 0 (exit 0; its summary's keys: base_sha256, case_name, folder, kind, manifest_sha256, plain_base_sha256)
+holds: 8. record_check.RECORD_DEADLINE_MIN of the tag's code is the step 4 script's 1190.0 (1190.0)
+holds: 9. the chain's name against the step 4 script's own rule (-notmatch, which ignores case)
+bytecode written into the work folder's code: 0
+NO GO: 1 of 22 checks fail: 6. beds_read.py with the tag's code: exit 0 and BEDS: NONE PAST
+the search of record waits for the advising session's ruling (181.2, item 17)
+step 4 is not typed; B-S1 tells Haochen NO GO with the reason
+===== n15_name_rule: as meant (exit 0)
+the chain: a stand-in, read as new_other_rec_20261206T0300Z; the commit compared: c21c332e (a stand-in's own commit); the code of checks 6 to 8: the tag's 81450c55
+holds: 1. the chain's end line: exit 0 (exit 0)
+the stage lines: checks 0, fork 0, basis 0, d0 0, loop 0, accept 0, export 0, dry_run 0, audit 0
+holds: 1. every stage line with exit 0 (9 lines)
+holds: 1. accept's last line: exit 0 and reviewer_exit 0
+holds: 1. dry_run's last line: exit 0
+holds: 2. the command record's commit is c21c332e
+holds: 2. the command record's git_status is empty (0 lines)
+holds: 2. the cards basis,reviewer (basis,reviewer)
+FAILS: 2. the package file lies in the worktree (the path not shown)
+holds: 3. base/acceptance.json accepted and searchable (accepted true, searchable true)
+holds: 3. base/handover.json's chain.code_commit is c21c332e
+holds: 4. accept's review.json names a card file (inputs.handbook_cards_sha256) (review.json read)
+FAILS: 5. the recorded workbook lies inside the worktree
+FAILS: 5. the workbook is tracked at c21c332e
+holds: 5. the workbook's recorded SHA-256 is the hand-over's
+holds: 5. the hand-over names a reactions sheet (the whole case)
+FAILS: 5. a recorded input inside the worktree has the hand-over's reactions SHA-256 (0 found)
+FAILS: 5. the reactions sheet is tracked at c21c332e
+holds: 6. exactly one loop/*/loop_result.json (1 found)
+beds: the build's BED-SIZE-TOL-K: 1 K (sketch2sim/optim/step_defaults.csv, read by reaction_step's own load_defaults)
+beds: BEDS: NONE PAST (3 entries, 1 of them loop_bound, 0 others past by more than the tolerance)
+holds: 6. beds_read.py with the tag's code: exit 0 and BEDS: NONE PAST (exit 0)
+holds: 7. the plain base check of base/ with the tag's code: exit 0 (exit 0; its summary's keys: base_sha256, case_name, folder, kind, manifest_sha256, plain_base_sha256)
+holds: 8. record_check.RECORD_DEADLINE_MIN of the tag's code is the step 4 script's 1190.0 (1190.0)
+FAILS: 9. the chain's name against the step 4 script's own rule (-notmatch, which ignores case)
+bytecode written into the work folder's code: 0
+NO GO: 6 of 22 checks fail: 2. the package file lies in the worktree (the path not shown); 5. the recorded workbook lies inside the worktree; 5. the workbook is tracked at c21c332e; 5. a recorded input inside the worktree has the hand-over's reactions SHA-256; 5. the reactions sheet is tracked at c21c332e; 9. the chain's name against the step 4 script's own rule (-notmatch, which ignores case)
+step 4 is not typed; B-S1 tells Haochen NO GO with the reason
+===== the refusals, by the paths' text before any read of a chain folder
+as meant: C:\work\s2s_run\runs\new_x_rec_20261206T0300Z <scratch>\work_r1 -> exit 1: not a chain folder of record by its text (C:/work/s2s_run_<x>/runs/new_<x>_rec_<stamp>): nothing read
+as meant: C:\work\s2s_run_<CASE>\runs\new_other_rec_20261206T0300Z <scratch>\work_r2 -> exit 1: not a chain folder of record by its text (C:/work/s2s_run_<x>/runs/new_<x>_rec_<stamp>): nothing read
+as meant: C:\work\s2s_results\new_<CASE>_rec_20261206T0300Z <scratch>\work_r3 -> exit 1: not a chain folder of record by its text (C:/work/s2s_run_<x>/runs/new_<x>_rec_<stamp>): nothing read
+as meant: C:\work\s2s_run_<CASE>\runs\new_<CASE>_rec_2026120T0300Z <scratch>\work_r4 -> exit 1: not a chain folder of record by its text (C:/work/s2s_run_<x>/runs/new_<x>_rec_<stamp>): nothing read
+as meant: <scratch>\go\new_<CASE>_rec_20261206T0300Z <scratch>\work_r5 -> exit 1: not a chain folder of record by its text (C:/work/s2s_run_<x>/runs/new_<x>_rec_<stamp>): nothing read
+as meant: <scratch>\go\new_<CASE>_rec_20261206T0300Z <scratch>\work_r6 --tag c21c332edc00 -> exit 1: --tag is for a stand-in alone
+as meant: <scratch>\go\new_<CASE>_rec_20261206T0300Z <scratch>\go --stand-in -> exit 1: the work folder exists, or does not lie under the system's temporary folder
+as meant: <scratch>\go\new_<CASE>_rec_20261206T0300Z C:\work\b_s1_no_work_here --stand-in -> exit 1: the work folder exists, or does not lie under the system's temporary folder
+as meant: C:\work\s2s_run_<CASE>\runs\new_<CASE>_rec_20261206T0300Z <scratch>\work_r9 --stand-in -> exit 1: a stand-in is a folder new_<x>_rec_<stamp> under the system's temporary folder
+as meant: <scratch>\go <scratch>\work_r10 --stand-in -> exit 1: a stand-in is a folder new_<x>_rec_<stamp> under the system's temporary folder
+the stand-in folders unchanged by the reader: yes
+cases: 26; not as meant: 0

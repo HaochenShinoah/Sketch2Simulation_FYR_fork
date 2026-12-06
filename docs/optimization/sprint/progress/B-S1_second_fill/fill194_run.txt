@@ -1,0 +1,52 @@
+===== test 1 at 01:48:24 UTC: a copy of the folder as the first fill left it (written as meant)
+start 01:48:24 UTC; the commit 8d14ddc808a82909c9dba9a037b8ba601a0d99e2; the folder <scratch>\b196\copy4
+the folder as the first fill left it: thirteen files equal to cb4ff3ad's copies, six scripts at the first fill's SHA-256; other entries: none
+process check: not made (--no-process-check, a test on a copy)
+fill1: filled 6 scripts in <work>\fill1 for 81450c5552cd148f37bfb8d2e71cdc7b955daeab (amendment 191, RECORD_DEADLINE_MIN 1190, the pins e53f c107 678c and 9d5e e289 261a)
+fill2: filled 6 scripts in <work>\fill2 for 81450c5552cd148f37bfb8d2e71cdc7b955daeab (amendment 191, RECORD_DEADLINE_MIN 1190, the pins e53f c107 678c and 9d5e e289 261a)
+the two fills: six scripts each, equal byte for byte
+each of the twelve scripts parses in Windows PowerShell 5.1 with 0 errors
+fact: the fill's 1_worktree.ps1 is ASCII True, holds CR False, holds @@ False, equals the folder's (first fill's) True
+fact: the fill's 2_chain.ps1 is ASCII True, holds CR False, holds @@ False, equals the folder's (first fill's) False
+fact: the fill's 3_lineA_dry.ps1 is ASCII True, holds CR False, holds @@ False, equals the folder's (first fill's) False
+fact: the fill's 4_lineA_start.ps1 is ASCII True, holds CR False, holds @@ False, equals the folder's (first fill's) False
+fact: the fill's 5_record_check.ps1 is ASCII True, holds CR False, holds @@ False, equals the folder's (first fill's) False
+fact: the fill's 6_lineA_resume.ps1 is ASCII True, holds CR False, holds @@ False, equals the folder's (first fill's) False
+written at 01:48:31 UTC; SHA-256 in groups of four:
+1_worktree.ps1      b715 626e bf82 ce3b 0698 1f27 b321 2bd2 d6d7 80a8 6933 f438 7db8 0b38 73e7 86b5  (first fill, cb4ff3ad, unchanged)
+2_chain.ps1         28a5 a105 ac38 14fa 18cd be30 ddb1 7ac7 2733 4288 b984 671f 7e7b d617 9cbb 38c6  (first fill, cb4ff3ad, unchanged)
+3_lineA_dry.ps1     7ca8 2a36 b85b d453 a7d6 1654 0db3 63fb 70aa 9c8d 310f bb07 3bce f6b6 a338 617c  (first fill, cb4ff3ad, unchanged)
+4_lineA_start.ps1   cf38 d232 2969 3c36 dcd8 fb3a a1cb 7fe3 5094 79f7 b0f4 7e2b 215f 0130 f4cc c708  (first fill, cb4ff3ad, unchanged)
+5_record_check.ps1  94e4 9677 45d3 22e8 b6a6 118f 862c 2e17 3721 621f 9c08 a206 471f 3fd3 ca85 4269  (second fill, 8d14ddc8)
+6_lineA_resume.ps1  7ee4 f9d2 5882 1c45 659b 6ee5 65ea fef4 4041 7471 e52b d050 dc4d d4ae 071e b068  (second fill, 8d14ddc8)
+README.txt          c435 7675 49b7 5da3 37bf 0ce2 48c9 7a4a 1f93 2d8b e3c5 af42 2658 3aa7 d6c4 dd88  (8d14ddc8)
+THE FOLDER NOW HOLDS SCRIPTS OF TWO COMMITS: steps 1, 2, 4 and 5 (1_worktree.ps1 to 4_lineA_start.ps1) of the first fill (cb4ff3ad), steps 6 and 5b (5_record_check.ps1 and 6_lineA_resume.ps1) of the second (8d14ddc8); README.txt of 8d14ddc8; fill_person.py, tools and tpl as the first fill left them (cb4ff3ad)
+===== test 2 at 01:48:32 UTC: the same copy again (refused)
+start 01:48:32 UTC; the commit 8d14ddc808a82909c9dba9a037b8ba601a0d99e2; the folder <scratch>\b196\copy1
+the folder's README.txt differs from its copy at cb4ff3ad: nothing is written
+===== test 3 at 01:48:34 UTC: a copy whose script of step 5 differs (refused; nothing written)
+start 01:48:34 UTC; the commit 8d14ddc808a82909c9dba9a037b8ba601a0d99e2; the folder <scratch>\b196\copy3
+the folder's 4_lineA_start.ps1 is not the first fill's: nothing is written
+===== the second fill in the person's folder at 01:48:52 to 01:49:00 UTC (194.5, item 4)
+start 01:48:52 UTC; the commit 8d14ddc808a82909c9dba9a037b8ba601a0d99e2; the folder C:\work\s2s_start
+the folder as the first fill left it: thirteen files equal to cb4ff3ad's copies, six scripts at the first fill's SHA-256; other entries: none
+process check at 01:48:54 UTC: processes whose command line names a script of the folder: 1_worktree.ps1 0, 2_chain.ps1 1, 3_lineA_dry.ps1 0, 4_lineA_start.ps1 0, 5_record_check.ps1 0, 6_lineA_resume.ps1 0
+fill1: filled 6 scripts in <work>\fill1 for 81450c5552cd148f37bfb8d2e71cdc7b955daeab (amendment 191, RECORD_DEADLINE_MIN 1190, the pins e53f c107 678c and 9d5e e289 261a)
+fill2: filled 6 scripts in <work>\fill2 for 81450c5552cd148f37bfb8d2e71cdc7b955daeab (amendment 191, RECORD_DEADLINE_MIN 1190, the pins e53f c107 678c and 9d5e e289 261a)
+the two fills: six scripts each, equal byte for byte
+each of the twelve scripts parses in Windows PowerShell 5.1 with 0 errors
+fact: the fill's 1_worktree.ps1 is ASCII True, holds CR False, holds @@ False, equals the folder's (first fill's) True
+fact: the fill's 2_chain.ps1 is ASCII True, holds CR False, holds @@ False, equals the folder's (first fill's) False
+fact: the fill's 3_lineA_dry.ps1 is ASCII True, holds CR False, holds @@ False, equals the folder's (first fill's) False
+fact: the fill's 4_lineA_start.ps1 is ASCII True, holds CR False, holds @@ False, equals the folder's (first fill's) False
+fact: the fill's 5_record_check.ps1 is ASCII True, holds CR False, holds @@ False, equals the folder's (first fill's) False
+fact: the fill's 6_lineA_resume.ps1 is ASCII True, holds CR False, holds @@ False, equals the folder's (first fill's) False
+written at 01:49:00 UTC; SHA-256 in groups of four:
+1_worktree.ps1      b715 626e bf82 ce3b 0698 1f27 b321 2bd2 d6d7 80a8 6933 f438 7db8 0b38 73e7 86b5  (first fill, cb4ff3ad, unchanged)
+2_chain.ps1         28a5 a105 ac38 14fa 18cd be30 ddb1 7ac7 2733 4288 b984 671f 7e7b d617 9cbb 38c6  (first fill, cb4ff3ad, unchanged)
+3_lineA_dry.ps1     7ca8 2a36 b85b d453 a7d6 1654 0db3 63fb 70aa 9c8d 310f bb07 3bce f6b6 a338 617c  (first fill, cb4ff3ad, unchanged)
+4_lineA_start.ps1   cf38 d232 2969 3c36 dcd8 fb3a a1cb 7fe3 5094 79f7 b0f4 7e2b 215f 0130 f4cc c708  (first fill, cb4ff3ad, unchanged)
+5_record_check.ps1  94e4 9677 45d3 22e8 b6a6 118f 862c 2e17 3721 621f 9c08 a206 471f 3fd3 ca85 4269  (second fill, 8d14ddc8)
+6_lineA_resume.ps1  7ee4 f9d2 5882 1c45 659b 6ee5 65ea fef4 4041 7471 e52b d050 dc4d d4ae 071e b068  (second fill, 8d14ddc8)
+README.txt          c435 7675 49b7 5da3 37bf 0ce2 48c9 7a4a 1f93 2d8b e3c5 af42 2658 3aa7 d6c4 dd88  (8d14ddc8)
+THE FOLDER NOW HOLDS SCRIPTS OF TWO COMMITS: steps 1, 2, 4 and 5 (1_worktree.ps1 to 4_lineA_start.ps1) of the first fill (cb4ff3ad), steps 6 and 5b (5_record_check.ps1 and 6_lineA_resume.ps1) of the second (8d14ddc8); README.txt of 8d14ddc8; fill_person.py, tools and tpl as the first fill left them (cb4ff3ad)
