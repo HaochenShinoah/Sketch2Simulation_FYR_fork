@@ -2007,8 +2007,10 @@ def test_a_stage_basis_that_cannot_stand_is_refused_before_the_call(tmp_path, sh
     assert fake.calls == []
 
 
-# -- R28 (the outside review; amendment 21A, 21A.6, items 18 and 24): a stage count outside
-# the range of stage counts is a named stop with a question, not a refused input
+# -- R28 (the outside review; amendment 21A, 21A.6, items 18 and 24): a stage count that the
+# sheet cannot take is a named stop with a question, not a refused input. Since amendment 199
+# (199.1, item 2) a count that the user gives is refused only where its tray section holds
+# fewer than 2 trays; test_agents_basis_limit23.py holds the rule's other tests
 
 
 def stage_count_sheet(stages, added=None):
@@ -2026,13 +2028,12 @@ def stage_count_sheet(stages, added=None):
 @pytest.mark.parametrize(
     "stages, added, who, value",
     [
-        (3, None, "the sheet's", 3),
-        (61, None, "the sheet's", 61),
-        (3, 2, "the added answer's", 2),
-        ("not given", 70, "the added answer's", 70),
+        (1, None, "the sheet's", 1),
+        (1, 1, "the added answer's", 1),
+        ("not given", 1, "the added answer's", 1),
     ],
 )
-def test_a_stage_count_outside_the_range_is_a_named_stop_with_a_question_before_any_call(
+def test_a_users_count_with_fewer_than_2_trays_is_a_named_stop_with_a_question_before_any_call(
     tmp_path, stages, added, who, value
 ):
     folder = make_folder(tmp_path)
@@ -2045,17 +2046,20 @@ def test_a_stage_count_outside_the_range_is_a_named_stop_with_a_question_before_
     assert not (result.path.parent / "basis_block.json").exists()
     stop = json.loads(result.path.read_text(encoding="utf-8"))
     assert (stop["stop"], stop["call_id"], stop["fallback_reason"]) == ("stage_range", None, None)
-    assert f"{who} {value} stages of the column 'CO1' lie outside the range 5 to 60" in stop["message"]
+    assert (
+        f"{who} {value} stages of the column 'CO1' (the tray section's count) give a tray section of 1 tray;"
+        in stop["message"]
+    )
     (question,) = stop["questions"]
     assert question["id"] == "basis.column.CO1.stages"
     assert (question["about"], question["quantity"]) == ("CO1", "stage_count")
-    assert "5 to 60" in question["asked"]
+    assert "at least 2 trays" in question["asked"] and "5 to 60" not in question["asked"]
     assert stop["inputs"]["answers_sha256"]
 
 
-def test_an_answer_to_the_stop_replaces_the_sheets_count_outside_the_range(tmp_path):
+def test_an_answer_to_the_stop_replaces_the_sheets_count_that_the_stop_refuses(tmp_path):
     answer = with_(GOOD, column={"unit_id": "CO1", "feed_stage": 11, "reason": "near the middle"})
-    folder, fake, result = run(tmp_path, answer, sheet=stage_count_sheet(3, added=24))
+    folder, fake, result = run(tmp_path, answer, sheet=stage_count_sheet(1, added=24))
     assert result.exit_code == 0, result
     block = json.loads(result.path.read_text(encoding="utf-8"))
     assert (block["columns"]["CO1"]["stages"], block["columns"]["CO1"]["hysys_stages"]) == (24, 24)
@@ -2322,7 +2326,7 @@ def test_the_command_returns_6_on_column_count(tmp_path):
 
 def test_the_command_returns_6_on_stage_range(tmp_path, capsys):
     folder = make_folder(tmp_path)
-    a, r = write_sheet(tmp_path, stage_count_sheet(3))
+    a, r = write_sheet(tmp_path, stage_count_sheet(1))
     code = ba.main(["--run-folder", str(folder), "--answers", str(a)], seam=standin_seam()[0], call=ScriptedModel())
     assert code == 6
     assert "named stop stage_range" in capsys.readouterr().out
