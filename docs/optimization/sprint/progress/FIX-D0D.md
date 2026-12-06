@@ -14,8 +14,12 @@
   (the change). Not mended, reported below: the NT3 stop's assumed reason (reason 1, a
   label that the drawing does not print), the question `q_draw_<column>`, one line of
   FIX-LOOP's `stage.overhead_draw`, the feed labels of FIX-LOOP's `case.py`.
-- NEXT: task 3 (the forms of a drawn reflux return that the fold takes or stops), then the
-  whole of `tests/optim` once at the last commit.
+- DONE: task 3 (the forms of a drawn reflux return that the fold takes or stops), by
+  reading; no code changed: the forms A to J with their places, the six drawings (and
+  NT4), and the sets' product labels (a gap between the format and `match_stream` for a
+  drawing that prints no label: NT3, NT1).
+- NEXT: the whole of `tests/optim` once at the last commit; then wait for the advising
+  session's quick-test folders (NT3's fork build confirms or refutes reason 1).
 - Tests at `409ba76`: every `tests/optim/test_spec_loop_*.py`, `test_fix_d0d_*.py` and
   `test_agents_basis*.py` in one process: 1453 passed, 1 skipped.
 
@@ -103,11 +107,14 @@ holds and my mends do not move NT3's stop.
 
 ### Reported, not mended
 
-1. NT3's reason 1 is not a code fault: no small general mend can map a label that the
-   drawing does not print to a stream that the fork names at run time. The choices are
-   on the input side or in the format, and both are the advising session's call. (i) The
-   set's files: a sheet cannot name the fork's run-time ids. Labels written into the
-   drawing would change what the set tests. (ii) The format: a product named by its place
+1. NT3's reason 1 has no small general mend: no code can map a label that the drawing does
+   not print to a stream that the fork names at run time. It is no input fault either:
+   `ANSWERS_FORMAT.md` allows such a label ("a name the source sheet gives where the
+   drawing prints none"). It is a gap between the format and the code (the label table
+   under task 3; NT1 is the other set it touches). The choices are on the input side or
+   in the format, and both are the advising session's call. (i) The set's files: a sheet
+   cannot name the fork's run-time ids. Labels written into the drawing would change what
+   the set tests. (ii) The format: a product named by its place
    (the column's top or bottom, as the format's column places already allow for other
    entries), with the trace going downstream from that column product. That changes
    `answers.py` (`product.purity.location` must be the product stream today), FIX-LOOP's
@@ -130,3 +137,127 @@ holds and my mends do not move NT3's stop.
 5. A limit of the trace, unchanged: it passes any unit with one inlet, a drum included,
    so the column draw that carries the specs can differ in composition from the sheet's
    product when a drum or a flash lies between them.
+
+## Task 3: the forms of a drawn reflux return, for NT1, NT5, NT6, NT2, NT3 and T2
+
+By reading, at `409ba76`; the fork's builds of the sets were not in my hands. Places are
+in `sketch2sim/optim/spec_loop/reflux_fold.py` unless named otherwise. No code changed for
+task 3: every refusal below comes from the fold's rule (amendment 20, 20.2.2; amendment 24,
+24.2, item 4) or from the fork's normaliser, and no small mend of my files changes one
+without changing that rule. The fold's existing tests pin every form of the list
+(`tests/optim/test_spec_loop_reflux_fold.py`).
+
+### What reaches the fold
+
+Stage d0 always gives D0 the fork's step 7 and step 9 (`__main__.stage_d0`, `load_ir`), so
+the fold runs first on every set (`d0_driver.d0_arguments` -> `fork_fold` ->
+`fold_returns`; its first stop is raised, a boilup stop before a reflux stop, line 710).
+What the fold sees depends on the fork's normaliser
+(`sketch2sim/coupling_normalizer.py`). It folds a column's condenser into the column
+only when the extraction's name of the unit contains "condenser", and the reboiler only
+when it contains "reboiler" (`find_integrated_attachments`). It folds the drum and the
+pump downstream of a recognised condenser by their names ("drum", "reflux",
+"accumulator"; "pump"; "reflux pump") or by a reflux edge back to the column
+(`_find_overhead_system`). A reflux line that then runs from the folded system back into
+the column becomes a loop on the column and is dropped (`apply_coupling`); so a reflux
+drawn straight from the pump (the junction read as the pump's second outlet) completes the
+chain condenser -> drum -> pump -> column, and the whole overhead is folded. After the
+coupling (`sketch2sim/pipeline.py`, lines 235 and 247) the splitting normaliser
+(`sketch2sim/splitting_points_normalizer.py`) inserts a tee `TEE_FROM_<unit>` after a pump,
+valve, heater or cooler with several outlets, found by a hint word in the unit's id, name
+or tags, and one tee per port of a drum. A unit whose id, name and tags hold no such word
+keeps its second outlet, which the configuration skips ("single-port unit, no free port").
+
+### The forms and what the code does with each
+
+| Form in the fork's build | Outcome | Place |
+|---|---|---|
+| A. Condenser, drum and pump all folded (chain complete, or names); the reflux dropped as a loop | nothing to fold; D0 goes on (cs4's form) | `fold_returns` finds no way |
+| B. Drum and pump folded, the split kept as a tee: distillate -> tee -> stage 1, tee -> product | folded | `_trace`, `_verdict` returns None |
+| C. Pump (or valve, or mixer with one inlet) before the tee (Oracle 3: a pump and a tee) | folded | `WAY_TYPES` (line 87) |
+| B or C, the return placed by `position`, or on another stage, or with no stage | `drawn_reflux_return`: `enters_by_position` or `not_stage_1` | lines 463, 465 |
+| D. A unit between the tee and the column (a valve or pump on the reflux leg after the split) | `drawn_reflux_return`: `unit_after_tee` | line 458 |
+| E. A drum, a cooler or an unfolded condenser with one inlet and one outlet before the tee | `drawn_reflux_return`: `unit_on_the_way` | line 461 |
+| F. The way starts at the column's `overhead_vapour` (condenser not folded, the column's top stream named as a vapour) | `drawn_reflux_return`: `overhead_vapour` | line 456 |
+| G. A top way without a tee (all the drum's liquid returns, through a pump or a valve) | not a return (line 312); two column feeds | `d0_driver.check_column_feeds`: `two_column_feeds` |
+| H. On the way a unit with not one inlet (a condenser drawn as an exchanger with its coolant in and out; a mixer with two inlets), or a unit that is no tee with not one outlet (a drum with a vapour line; an unfolded reboiler with a return and a product) | not a return (lines 297, 301); two column feeds | as G |
+| I. A split on the outlet of an unfolded unit whose id, name and tags hold no hint word of the splitting normaliser (no tee inserted) | the fork skips one connection of the unit | `d0_driver.stop_on_fork_build`: `fork_skipped` |
+| J. A return from the bottoms (reboiler not folded) through a tee or a heater | `drawn_boilup_return` (`bottoms_loop`), always a stop | line 454; else as H |
+
+### The six drawings (and NT4)
+
+- NT1: no tags or names at all (the drawing prints only "FEED"). Overhead: condenser
+  (exchanger with CW), drum, pump, a junction to the reflux at the top and the product.
+  Reboiler: an exchanger with steam on the column's bottom. Everything hangs on the names
+  that the extraction invents. "Condenser", "reflux drum", "reflux pump" and "reboiler"
+  give form A, or B with the junction as a tee: it runs. Without them: E or F (condenser
+  as a cooler), H (with its CW drawn as streams), J; I only when the pump's invented
+  name and tags hold no hint word.
+- NT5, NT6: tags E-101/D-101/P-101/E-102 (E-201/... in NT6), no unit names, a junction
+  after the pump with "Reflux" on the return. Reboiler E-102 drawn with the bottoms in, a
+  return to the column and the product out. With the names as above: A or B, it runs.
+  With the tags alone as names: the condenser is not recognised, so nothing of the
+  overhead is folded: E, F or H, or I when the pump keeps two outlets with no hint word.
+  The reboiler is then H (two outlets), so `two_column_feeds`.
+- NT2: a simulator screenshot; the column icon carries its own condenser and reboiler,
+  and no return is drawn. The fold finds nothing. The product line (pump, valve) passes
+  the trace.
+- NT3: condenser (exchanger, coolant valve), drum, vapour product through a valve; the
+  drum's liquid through a pump and a flow valve back to the top, with no split. Kept,
+  that is form G or H, so `two_column_feeds`. The stop observed in stage d0 was
+  `untraced_product` after `check_column_feeds`, so in that run the column had one feed:
+  the return was not in the build (form A, the extraction giving the reflux straight from
+  the pump).
+- T2 (no image in the opened folder; read from its readings and places): feed pump and
+  heater, condenser E2, drum, reflux pump P2, a split to the reflux and product 2 (with a
+  cooler), reboiler E3 with its return, bottoms pump and cooler: the shape of Oracle 3.
+  It gives form B or C if the condenser and reboiler are recognised by name, as Oracle 3's
+  legend makes them. With the tags alone: E, F or H, and J or H for the reboiler.
+- NT4 (not in the list, but it draws a loop): "Cond1" with a split to the reflux and the
+  product, and a kettle "Reb1" with its return. Neither tag holds the normaliser's word,
+  so the outcome hangs on the extraction's names as for NT5.
+
+### Reported, not mended (task 3)
+
+1. The outcome of NT1, NT5, NT6, T2 and NT4 hangs on the unit names that the extraction
+   gives (the normaliser's words), which only the quick tests show: in each fork folder,
+   `hysys_overrides` (`integrated_overhead_system`, `integrated_condenser`,
+   `integrated_reboiler`) of the column in the structured JSON. A general mend there would
+   recognise a condenser and a reboiler by place and utility (the exchanger on the
+   column's overhead line, or bottoms line, whose other side carries a coolant or steam)
+   and not by name only. That is `coupling_normalizer.py` (fork code, nobody's file in the
+   four fix sessions): the advising session's call.
+2. Forms D, E, F and the "no stage" case of `not_stage_1` are refusals of the fold's narrow
+   rule (amendment 20, 20.2.2, point 2; amendment 24, 24.2, item 4). A wider rule is the
+   advising session's decision, not a small mend. Form G (no tee) would also need units
+   removed, which the fold's preferred form excludes (20.2.2, point 4).
+3. A return through a unit with two sides (form H with an exchanger) could be traced on the
+   same side, as the product trace now is (task 2, mend (b)). It would only turn
+   `two_column_feeds` into `drawn_reflux_return` (`unit_on_the_way`), a stop either way, and
+   `record_check._return_of` mirrors `_trace` and would have to change with it. Not done.
+
+### The sets' product labels (task 2, reason 1, for all eight)
+
+`match_stream` (the product, and the feeds in FIX-LOOP's `case.py`) takes the sheet's label
+as the build's stream key, as `S<label>`, or as a stream name equal after normalizing.
+`ANSWERS_FORMAT.md` allows as a label "a name the source sheet gives where the drawing
+prints none". The code cannot resolve such a name, because the fork names those streams
+itself:
+
+| Set | Product label | On the drawing | Expected match |
+|---|---|---|---|
+| NT1 | a role word | no (the drawing prints "FEED" only) | only if the fork names the stream with that exact word |
+| NT2 | a stream number | yes | by key |
+| NT3 | one letter | no (controller tags only) | none: reason 1 |
+| NT4 | a stream tag | yes | by key |
+| NT5, NT6 | the product's printed name | yes, beside the stream number | by name, if the fork keeps the printed text as the name; the printed stream number would match by key more surely |
+| T2 | a stream number | yes | by key |
+| ES22 | one letter | printed, by its source sheet (no image in the opened folder) | by key |
+
+This is a gap between the format and the code, not an input fault of NT1 or NT3. The sets
+follow the format. Choices for the advising session: (i) the format admits only printed
+labels for the product and the feeds, which leaves NT1 and NT3 without a runnable label;
+(ii) a general rule for a drawing without labels (the product by its column place, a
+format change shared by `answers.py`, FIX-LOOP's readers and mine; see task 2, item 1). For
+NT5 and NT6 the sheet could name the printed stream number in place of the printed name,
+an input change.
