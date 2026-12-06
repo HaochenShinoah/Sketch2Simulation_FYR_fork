@@ -24,9 +24,12 @@ inlet and one outlet only, as an interstage cooler does (``reactor_form``; amend
 which no stream can take a Recycle (``cycle_without_tear``; the advising session's message
 of about 08:00 on Fri 4 Dec, point 3: its message says why each stream of the cycle cannot
 be a tear); and a
-stage count that the sheet gives outside the range of stage counts (``stage_range``; the
-outside review's R28): its question is the column's stage count, and the user's answer
-to it under ``answers_to_questions`` replaces the sheet's count outside the range. The
+stage count that the user gives whose tray section, after the conversion, holds fewer than
+:data:`MIN_TRAYS` trays (``stage_range``; the outside review's R28, with amendment 199,
+199.1, item 2): its question is the column's stage count, and the user's answer to it under
+``answers_to_questions`` replaces such a count of the sheet's own. Any other count that the
+user gives is taken as given, inside the range of stage counts or outside it: the range
+binds the agent's own count only. The
 stop ``reactor_form`` also comes after the call, when the cold shots that the agent reads
 at a reactor (``cold_shots``, which only the model can tell from feeds) fit no member of
 the closed list: two or more, or one beside more than one other inlet or with more than
@@ -39,7 +42,8 @@ ids, labels and HYSYS types; the streams' ids, labels and ends; the cycles of th
 each with the streams that code ranks first as its tear (:func:`rank_tears`), or with its
 streams that can take a Recycle when the walk behind the ranking stopped at its cap; the
 sheet with every ``provenance`` field and every book citation removed; the closed list; the
-package list; the allowed range of stage counts; ``instructions/basis.md``.
+package list; the allowed range of the agent's own stage count (where the sheet gives a count
+outside it, the count taken as given in its place); ``instructions/basis.md``.
 No image, no web, no value that the fork's build wrote. The build script
 ``fork/outputs/hysys_combined_latest.py`` is read by code only, through the seam: for
 the units' HYSYS types, for the side of each stream at a unit with two sides (the roles of
@@ -194,6 +198,14 @@ sheet that gives one of the two counts fixes the basis of the other to its own a
 COUNTED = {"trays": "the tray section's count", "theoretical": "theoretical stages"}
 """How the user prompt names a count that the sheet gives, by its basis."""
 
+MIN_TRAYS = 2
+"""The fewest trays that the tray section of a stage count that the user gives may hold after
+the conversion (amendment 199, 199.1, item 2): the least that A1's rule for a held structural
+entry carries (``lower < base < upper``, with ``lower`` from 1). A count that the user gives
+(the sheet's own entry, or an entry under ``answers_to_questions`` with the question's id) is
+refused only below it, by the named stop ``stage_range`` with its question; the agent's own
+count keeps the range of ``defaults.csv`` (:attr:`Seam.stage_range`)."""
+
 RECYCLE_NAME = "RCY-{n}"
 """Proposed: code names each tear's Recycle, the first free ``RCY-<n>`` (compared
 without case with every name of the fork record); the agent chooses only the stream."""
@@ -253,8 +265,9 @@ class BasisInputError(ValueError):
 
 class SheetStop(Exception):
     """A value of the sheet that the stage cannot take but the user can change: a named
-    stop with its questions (exit 6), not a refused input. Today only a stage count
-    outside the range of stage counts (``stage_range``; the outside review's R28)."""
+    stop with its questions (exit 6), not a refused input. Today only a stage count that
+    the user gives whose tray section holds fewer than :data:`MIN_TRAYS` trays
+    (``stage_range``; the outside review's R28, with amendment 199, 199.1, item 2)."""
 
     def __init__(self, name: str, message: str, questions: Sequence[Mapping[str, Any]]):
         super().__init__(message)
@@ -319,7 +332,8 @@ class Seam:
     ``type``; ``condenser_type(build, column id, answers)`` returns ``"total"`` or
     ``"partial"``; ``hysys_stages(stages, feed stage, partial)`` converts a theoretical
     count into the tray section's (trays, feed tray); ``stage_range`` is (lowest,
-    highest) number of stages; ``unit_types`` are the HYSYS types that the build stage has
+    highest) number of stages that the agent may choose (a count that the user gives is
+    not held to it: :data:`MIN_TRAYS`); ``unit_types`` are the HYSYS types that the build stage has
     value slots for (B-S1's ``templates.TEMPLATES``; ``STRUCTURE.md`` section 1, a closed
     list); ``default_stages(**inputs)`` is the DEFAULT stage rule; ``fold(unit view,
     topology, build, answers)`` is the chain's one fold of a drawn reflux return
@@ -859,18 +873,44 @@ def _outside(value: Any, low: int, high: int) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value >= 1 and not low <= value <= high
 
 
-def copy_from_sheet(sheet: Sheet, record: ForkRecord, column: str, seam: Seam) -> Copied:
+def tray_section(seam: Seam, stages: int, basis: str, partial: bool) -> int:
+    """The trays of the tray section that ``stages`` on ``basis`` give behind the column's
+    condenser: a theoretical count by the seam's conversion (``hysys_stages``, whose trays
+    do not depend on the feed stage), a count on the trays basis as it is."""
+    if basis == "theoretical":
+        return int(seam.hysys_stages(stages, 1, partial)[0])
+    return int(stages)
+
+
+def _too_few_trays(value: Any, basis: Any, seam: Seam, partial: bool) -> bool:
+    """A whole count from 1, on a basis of :data:`STAGE_BASES`, whose tray section holds
+    fewer than :data:`MIN_TRAYS` trays: the one count that the user gives that the stage
+    refuses (amendment 199, 199.1, item 2)."""
+    return (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and value >= 1
+        and basis in STAGE_BASES
+        and tray_section(seam, value, basis, partial) < MIN_TRAYS
+    )
+
+
+def copy_from_sheet(sheet: Sheet, record: ForkRecord, column: str, seam: Seam, partial: bool) -> Copied:
     """The package and the column's two counts where the sheet gives them: the sheet's own
     entry (origin ``answer``), else an entry under ``answers_to_questions`` with the
     stage's question id (origin ``user_added``). A given value that cannot stand is a
-    refused input: no answer of the agent could mend it. A stage count outside the range of
-    stage counts is the named stop ``stage_range`` instead (:class:`SheetStop`; the outside
-    review's R28): the user can answer its question, and an entry under
-    ``answers_to_questions`` with that question's id then replaces the sheet's own count
-    outside the range (a count of the sheet's own inside the range is kept, as before)."""
+    refused input: no answer of the agent could mend it. A stage count that the user gives
+    is taken as given, inside the range of stage counts or outside it (amendment 199, 199.1,
+    item 2); only a count whose tray section, after the conversion behind the column's
+    condenser (``partial``: a partial condenser), holds fewer than :data:`MIN_TRAYS` trays is
+    the named stop ``stage_range`` instead (:class:`SheetStop`; the outside review's R28):
+    the user can answer its question, and an entry under ``answers_to_questions`` with that
+    question's id then replaces such a count of the sheet's own (any other count of the
+    sheet's own is kept, as before). A feed stage above the column's count, or above the
+    range's highest count where the agent chooses the count, stays a refused input."""
     answers = sheet.answers
     asked = _answered_questions(answers)
-    low, high = seam.stage_range
+    high = seam.stage_range[1]
 
     def given(entry: Any, question: str) -> tuple[Any, str, str, Mapping[str, Any]] | None:
         if isinstance(entry, Mapping) and entry.get("value") is not None:
@@ -913,13 +953,19 @@ def copy_from_sheet(sheet: Sheet, record: ForkRecord, column: str, seam: Seam) -
             counts[key] = None
             continue
         value, source, reason, stated = found
-        if key == "stages" and source == "answer" and question in asked and _outside(value, low, high):
-            # the user's answer to the stop's question replaces the sheet's count (R28)
+        if (
+            key == "stages"
+            and source == "answer"
+            and question in asked
+            and _too_few_trays(value, stated.get("stage_basis", SHEET_BASIS), seam, partial)
+        ):
+            # the user's answer to the stop's question replaces the sheet's count (R28; 199.1, item 2)
             stated = asked[question]
             value, source = stated["value"], "user_added"
             reason = (
                 f"added by the user after the stop {STOP_STAGE_RANGE} (answers_to_questions,"
-                f" {question}), in place of the sheet's count outside the range {low} to {high}"
+                f" {question}), in place of the sheet's count, whose tray section holds fewer"
+                f" than {MIN_TRAYS} trays"
             )
         if isinstance(value, bool) or not isinstance(value, int) or value < 1:
             raise BasisInputError(f"the sheet's {key} of the column {column!r} is not a whole number from 1: {value!r}")
@@ -938,20 +984,22 @@ def copy_from_sheet(sheet: Sheet, record: ForkRecord, column: str, seam: Seam) -
         )
     basis = next(iter(bases.values()), SHEET_BASIS)
     stages, feed = counts["stages"], counts["feed_stage"]
-    if stages is not None and _outside(stages["value"], low, high):
+    trays = tray_section(seam, stages["value"], basis, partial) if stages is not None else None
+    if trays is not None and trays < MIN_TRAYS:
         who = "the sheet's" if stages["source"] == "answer" else "the added answer's"
         raise SheetStop(
             STOP_STAGE_RANGE,
-            f"{who} {stages['value']} stages of the column {column!r} lie outside the range"
-            f" {low} to {high} of stage counts that the chain takes",
+            f"{who} {stages['value']} stages of the column {column!r} ({COUNTED[basis]}) give a"
+            f" tray section of {trays} tray{'' if trays == 1 else 's'}; a stage count that the"
+            f" user gives must give at least {MIN_TRAYS} trays",
             [
                 {
                     "id": QUESTION_STAGES.format(unit=column),
                     "about": column,
                     "quantity": "stage_count",
                     "asked": (
-                        f"the column's stage count ({COUNTED[basis]}), from {low} to"
-                        f" {high}: {who} {stages['value']} lies outside this range"
+                        f"the column's stage count ({COUNTED[basis]}), giving a tray section of at"
+                        f" least {MIN_TRAYS} trays: {who} {stages['value']} gives {trays}"
                     ),
                     "candidates": [],
                 }
@@ -1112,7 +1160,16 @@ def user_prompt(plan: Plan) -> str:
     ]
     lines += ["", f"Property packages: {', '.join(seam.package_list)}"]
     low, high = seam.stage_range
-    lines += ["", f"Number of stages of a column: from {low} to {high}."]
+    sheet_count = plan.copied.stages
+    if sheet_count is not None and _outside(sheet_count["value"], low, high):
+        # a copied count is taken as given: the prompt names no range that it breaks (199.4 (e))
+        lines += [
+            "",
+            f"Number of stages of a column: not asked; the sheet gives {sheet_count['value']}"
+            f" ({COUNTED[plan.copied.basis]}), taken as given.",
+        ]
+    else:
+        lines += ["", f"Number of stages of a column: from {low} to {high}."]
     hint = stage_hint(seam, {})
     lines.append(
         f"Stage rule: {hint}."
@@ -2006,7 +2063,8 @@ def check_answer(
         problems.extend(found)
         choices.extend(waived)
 
-    # the column: 1 <= feed_stage <= stages, stages in the range of defaults.csv
+    # the column: 1 <= feed_stage <= stages; the agent's own stages in the range of defaults.csv
+    # (a copied count is taken as given and is not tested against the range: amendment 199)
     column = asks.column
     item = (answer.get("column") or {}) if asks.column_asked else {}
     reason = _reason(item, f"column {column}", problems) if asks.column_asked else ""
@@ -2020,7 +2078,7 @@ def check_answer(
     if not counts_ok:
         problems.append(f"column {column}: stages and feed_stage must be whole numbers, not {stages!r} and {feed!r}")
     else:
-        if not low <= stages <= high:
+        if asks.stages and not low <= stages <= high:
             problems.append(f"column {column}: {stages} stages lie outside the range {low} to {high}")
         if not 1 <= feed <= stages:
             problems.append(f"column {column}: the feed stage {feed} must lie between 1 and the {stages} stages")
@@ -2450,8 +2508,10 @@ def run_basis(
         return BasisResult(EXIT["named_stop"], run_id, path, STOP_NO_TEAR, None)
 
     column = columns[0]
+    # the condenser type comes first: the tray section of a count that the user gives needs it
+    partial = str(seam.condenser_type(record.build, column, sheet.answers)) == "partial"
     try:
-        copied = copy_from_sheet(sheet, record, column, seam)
+        copied = copy_from_sheet(sheet, record, column, seam, partial)
     except SheetStop as stop:  # R28: a value of the sheet that the user can change
         record_file = _questions_file(
             run_id=run_id,
@@ -2465,7 +2525,6 @@ def run_basis(
         write_json_atomic(path, record_file)
         return BasisResult(EXIT["named_stop"], run_id, path, stop.name, None)
     required_base = sheet_species(sheet)
-    partial = str(seam.condenser_type(record.build, column, sheet.answers)) == "partial"
     asks = asks_for(record, copied, column)
     plan = Plan(
         record=record,

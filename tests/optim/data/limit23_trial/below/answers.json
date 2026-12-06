@@ -1,0 +1,302 @@
+{
+  "format": "s2s-answers-1",
+  "case": "oracle3_limit23_below",
+  "version": 2,
+  "status": "draft",
+  "source_sheet_sha256": "bc5935859c97419458a18487c4c8b977bbe17dfef28cb42d94cc0885875764f7",
+  "property_package": "not given",
+  "components": [
+    {
+      "id": "a02",
+      "quantity": "component_name",
+      "location": {
+        "kind": "case",
+        "label": "oracle3"
+      },
+      "value": "n-Pentane",
+      "unit": "",
+      "source": "answer",
+      "source_ref": "user_comp_1"
+    },
+    {
+      "id": "a03",
+      "quantity": "component_name",
+      "location": {
+        "kind": "case",
+        "label": "oracle3"
+      },
+      "value": "2-Mpentane",
+      "unit": "",
+      "source": "answer",
+      "source_ref": "user_comp_2"
+    },
+    {
+      "id": "a04",
+      "quantity": "component_name",
+      "location": {
+        "kind": "case",
+        "label": "oracle3"
+      },
+      "value": "n-Hexane",
+      "unit": "",
+      "source": "answer",
+      "source_ref": "user_comp_3"
+    },
+    {
+      "id": "a05",
+      "quantity": "component_name",
+      "location": {
+        "kind": "case",
+        "label": "oracle3"
+      },
+      "value": "n-Heptane",
+      "unit": "",
+      "source": "answer",
+      "source_ref": "user_comp_4"
+    }
+  ],
+  "product": {
+    "stream": "10",
+    "component": "n-Pentane",
+    "purity": {
+      "id": "a06",
+      "quantity": "purity",
+      "location": {
+        "kind": "stream",
+        "label": "10",
+        "role": "product"
+      },
+      "value": 0.99,
+      "unit": "fraction",
+      "basis": "mole",
+      "source": "drawing",
+      "source_ref": "conv_s10_purity"
+    }
+  },
+  "values": [
+    {
+      "id": "a07",
+      "quantity": "flow",
+      "location": {
+        "kind": "stream",
+        "label": "1",
+        "role": "feed"
+      },
+      "value": 10,
+      "unit": "t/h",
+      "source": "drawing",
+      "source_ref": "fig_s1_flow"
+    },
+    {
+      "id": "a08",
+      "quantity": "composition",
+      "location": {
+        "kind": "stream",
+        "label": "1",
+        "role": "feed"
+      },
+      "value": {
+        "n-Pentane": 0.35,
+        "2-Mpentane": 0.25,
+        "n-Hexane": 0.25,
+        "n-Heptane": 0.15
+      },
+      "unit": "fraction",
+      "basis": "mass",
+      "source": "answer",
+      "source_ref": "user_s1_composition"
+    },
+    {
+      "id": "a09",
+      "quantity": "temperature",
+      "location": {
+        "kind": "stream",
+        "label": "1",
+        "role": "feed"
+      },
+      "value": 35,
+      "unit": "C",
+      "source": "drawing",
+      "source_ref": "fig_s1_T"
+    },
+    {
+      "id": "a10",
+      "quantity": "pressure",
+      "location": {
+        "kind": "stream",
+        "label": "1",
+        "role": "feed"
+      },
+      "value": 1.0,
+      "unit": "bar",
+      "pressure_basis": "gauge",
+      "source": "drawing",
+      "source_ref": "fig_s1_P"
+    },
+    {
+      "id": "a11",
+      "quantity": "pressure",
+      "location": {
+        "kind": "unit",
+        "label": "P-101",
+        "port": "outlet"
+      },
+      "value": 2.5,
+      "unit": "bar",
+      "pressure_basis": "gauge",
+      "source": "drawing",
+      "source_ref": "fig_p101_Pout"
+    },
+    {
+      "id": "a12",
+      "quantity": "temperature",
+      "location": {
+        "kind": "unit",
+        "label": "E-101",
+        "port": "outlet"
+      },
+      "value": 80,
+      "unit": "C",
+      "source": "drawing",
+      "source_ref": "fig_e101_Tout"
+    },
+    {
+      "id": "a13",
+      "quantity": "pressure_drop",
+      "location": {
+        "kind": "unit",
+        "label": "E-101"
+      },
+      "value": 30,
+      "unit": "kPa",
+      "source": "drawing",
+      "source_ref": "fig_e101_dP"
+    },
+    {
+      "id": "a14",
+      "quantity": "pressure",
+      "location": {
+        "kind": "column",
+        "label": "T-101",
+        "part": "top"
+      },
+      "value": 2.3,
+      "unit": "bar",
+      "pressure_basis": "absolute",
+      "source": "drawing",
+      "source_ref": "fig_t101_Ptop"
+    },
+    {
+      "id": "a15",
+      "quantity": "pressure",
+      "location": {
+        "kind": "column",
+        "label": "T-101",
+        "part": "bottom"
+      },
+      "value": 2.5,
+      "unit": "bar",
+      "pressure_basis": "absolute",
+      "source": "drawing",
+      "source_ref": "fig_t101_Pbot"
+    },
+    {
+      "id": "a16",
+      "quantity": "pressure",
+      "location": {
+        "kind": "column",
+        "label": "T-101",
+        "part": "condenser"
+      },
+      "value": 2.2,
+      "unit": "bar",
+      "pressure_basis": "absolute",
+      "source": "drawing",
+      "source_ref": "fig_v101_P"
+    },
+    {
+      "id": "a17",
+      "quantity": "pressure",
+      "location": {
+        "kind": "unit",
+        "label": "P-103",
+        "port": "outlet"
+      },
+      "value": 3.0,
+      "unit": "bar",
+      "pressure_basis": "gauge",
+      "source": "drawing",
+      "source_ref": "fig_p103_Pout"
+    },
+    {
+      "id": "a18",
+      "quantity": "temperature",
+      "location": {
+        "kind": "unit",
+        "label": "E-104",
+        "port": "outlet"
+      },
+      "value": 25,
+      "unit": "C",
+      "source": "drawing",
+      "source_ref": "fig_e104_Tout"
+    },
+    {
+      "id": "a19",
+      "quantity": "pressure_drop",
+      "location": {
+        "kind": "unit",
+        "label": "E-104"
+      },
+      "value": 20,
+      "unit": "kPa",
+      "source": "drawing",
+      "source_ref": "fig_e104_dP"
+    },
+    {
+      "id": "a20",
+      "quantity": "temperature",
+      "location": {
+        "kind": "unit",
+        "label": "E-105",
+        "port": "outlet"
+      },
+      "value": 45,
+      "unit": "C",
+      "source": "drawing",
+      "source_ref": "fig_e105_Tout"
+    },
+    {
+      "id": "a21",
+      "quantity": "pressure_drop",
+      "location": {
+        "kind": "unit",
+        "label": "E-105"
+      },
+      "value": 0.2,
+      "unit": "bar",
+      "source": "drawing",
+      "source_ref": "fig_e105_dP"
+    }
+  ],
+  "columns": [
+    {
+      "label": "T-101",
+      "stages": {
+        "id": "a22",
+        "quantity": "stage_count",
+        "location": {
+          "kind": "column",
+          "label": "T-101"
+        },
+        "value": 5,
+        "unit": "",
+        "stage_basis": "theoretical",
+        "source": "answer",
+        "source_ref": "user_t101_stages"
+      },
+      "feed_stage": "not given",
+      "condenser_type": "not given"
+    }
+  ]
+}
