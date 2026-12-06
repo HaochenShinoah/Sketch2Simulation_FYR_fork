@@ -553,7 +553,13 @@ def test_the_fills_prompt_shows_every_row_but_the_one_that_sets_the_run():
     as before ff8e30c."""
     defaults = tpl.load_defaults()
     shown = json.loads(va.filler_prompt([], [], [], defaults))["defaults"]
-    run_rows = (ROW, tpl.PURITY_STEPS, tpl.PURITY_HALVINGS)
+    run_rows = (
+        ROW,
+        tpl.PURITY_STEPS,
+        tpl.PURITY_HALVINGS,
+        tpl.REFLUX_RAISE,
+        tpl.REFLUX_RAISES,
+    )
     assert all(r in defaults for r in run_rows)
     assert [r["id"] for r in shown] == [k for k in defaults if k not in run_rows]
     assert tpl.RUN_ROWS == set(run_rows)

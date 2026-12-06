@@ -42,6 +42,19 @@ pair holds (:func:`next_pairs`),
 until a pair's ramp reaches the sheet's purity or the last pair's stops; the result
 names each pair tried under ``pairs_tried`` (amendment 89, 89.3, item 4). A
 builder's call keeps the pair it names.
+A rule's call of half ``both`` that asks for it (``reflux_raise``: the stage's own call
+in part ``column``) raises the reflux ratio itself where the order has no pair left
+(FIX-D0E's reflux raise, on Haochen's approval of 6 December 2026): where its start pair
+holds the reflux ratio, its first purity pair is purity with the reflux ratio, that
+pair's first ramp went up and its last ramp's switch converged, the last ramp's stop
+lets the order go on, and the time left holds two writes and two runs, raise k puts the
+start pair on again with the reflux ratio's goal at its start goal times the row
+``COLUMN-REFLUX-RAISE`` to the power k (inside the slot's range; nothing read from the
+column, no distillate rate written), runs it, and ramps the purity goal with the
+reflux ratio held once more, from the purity that the column then reads; up to the row
+``COLUMN-REFLUX-RAISES`` times (:func:`reflux_raise_goal`). A raise that does not take
+or does not converge stops the call with ``case_changed``; with no raise left the call
+stops as before. The result names each raise under ``reflux_raises``.
 The ramp starts from the purity specification's read where that read is a fraction that
 agrees with the product stream's fraction of the component, or where that fraction is
 not known; else from the stream's fraction; where neither is known the half stops as
@@ -72,13 +85,21 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Callable, Mapping, Sequence
-from typing import Any
+from typing import Any, NoReturn
 
 from ..hysys import SessionError
 from .case import CONDENSER_TEMPERATURE, CaseObjects
 from .loop import active_specs, every_spec, switch_pair, wanted_specs
 from .proposals import Proposal, check_proposal
-from .templates import SPEC_PAIRS, column_cap, purity_halvings, purity_steps, slot
+from .templates import (
+    SPEC_PAIRS,
+    column_cap,
+    purity_halvings,
+    purity_steps,
+    reflux_raise_count,
+    reflux_raise_factor,
+    slot,
+)
 from .writer import REL_TOL, Door, DoorItem
 
 STEP = "column"
@@ -975,7 +996,8 @@ def _stands_at_sheet(state: Mapping[str, Any]) -> bool:
 def pairs_text(tried: Sequence[Mapping[str, Any]]) -> str:
     """The stop's words where the order took more than one pair, or tried to (89.3,
     item 4): each pair tried, how far its ramp got (:func:`ramp_text`) and, after it,
-    the set back on the start pair; one pair alone keeps :func:`ramp_text`'s words."""
+    the set back on the start pair or the raise of the reflux ratio
+    (:func:`raise_text`); one pair alone keeps :func:`ramp_text`'s words."""
     if len(tried) == 1 and not tried[0].get("start_set_back"):
         return ramp_text(tried[0]["ramp"])
     said = []
@@ -991,8 +1013,93 @@ def pairs_text(tried: Sequence[Mapping[str, Any]]) -> str:
                 "; set back on the start pair and run: converged"
                 f" {back.get('converged')}"
             )
+        if t.get("reflux_raise") is not None:
+            text += f"; {raise_text(t['reflux_raise'])}"
         said.append(text)
     return "; then ".join(said)
+
+
+REFLUX_RAISE_REF = "reflux raise"
+"""The ``ref`` of a raise's goal of the reflux ratio: ``reflux raise k of n``
+(:func:`run`, ``reflux_raise``)."""
+RAISE_RAMP_KEYS = ("from", "target", "steps", "done", "position", "reached")
+"""What ``reflux_raises`` keeps of the ramp that followed a raise: how far it got."""
+
+
+def reflux_raise_goal(
+    defaults: Mapping[str, Any],
+    params: Mapping[str, Any],
+    start: Sequence[str],
+    first_final: Sequence[str],
+    tried: Sequence[Mapping[str, Any]],
+    made: int,
+) -> tuple[int, int, float] | None:
+    """The next raise of the reflux ratio of a rule's call whose order has no pair left
+    and whose last ramp's stop lets it go on (:func:`run`, ``reflux_raise``; the caller
+    checks those): ``(k, n, goal)``, raise k of the row ``COLUMN-REFLUX-RAISES`` (n),
+    with the goal the start goal of the reflux ratio times the row
+    ``COLUMN-REFLUX-RAISE`` to the power k. None where no raise is due: the start pair
+    ``start`` does not hold the reflux ratio, or the call's first purity pair
+    ``first_final`` is not purity with the reflux ratio; the call's first ramp (that of
+    ``tried[0]``) did not go up, or the last ramp on purity with the reflux ratio has
+    no converged switch; ``made`` raises leave none; the goal lies outside the range of
+    the slot ``start_reflux_ratio``. Reads the rows only where the pairs and the ramps
+    let a raise come."""
+    on_ratio = ["purity", "reflux_ratio"]
+    if "reflux_ratio" not in start or sorted(first_final) != on_ratio:
+        return None
+    first = tried[0]["ramp"] if tried else None
+    if (
+        not first
+        or "skipped" in first
+        or first.get("from") is None
+        or not first["target"] > first["from"]
+    ):
+        return None
+    last = [t for t in tried if sorted(t["pair"]) == on_ratio][-1]["ramp"]
+    if last.get("reached") is None:
+        return None
+    n = reflux_raise_count(defaults)
+    k = made + 1
+    if k > n:
+        return None
+    goal = (
+        float(params["start_goals"]["reflux_ratio"])
+        * reflux_raise_factor(defaults) ** k
+    )
+    tmpl = slot("distillation", GOAL_SLOTS["start"]["reflux_ratio"])
+    if (
+        not math.isfinite(goal)
+        or (tmpl.lo is not None and goal < tmpl.lo)
+        or (tmpl.hi is not None and goal > tmpl.hi)
+    ):
+        return None
+    return k, n, goal
+
+
+def raise_text(raised: Mapping[str, Any]) -> str:
+    """A raise's words in the stop's (:func:`pairs_text`)."""
+    said = (
+        f"{REFLUX_RAISE_REF} {raised['k']} of {raised['of']}: the start pair on again"
+        f" with the reflux ratio's goal at {raised['value']:.6g}"
+    )
+    if raised.get("took") is False:
+        return f"{said}, which did not take ({raised.get('why')})"
+    return f"{said}, and run: converged {raised.get('converged')}"
+
+
+def _raises_out(
+    raises: Sequence[Mapping[str, Any]], ramps: Sequence[Mapping[str, Any] | None]
+) -> list[dict[str, Any]]:
+    """``reflux_raises``: each raise with how far the ramp that followed it got (None
+    where none was planned)."""
+    return [
+        {
+            **r,
+            "ramp": None if m is None else {k: m.get(k) for k in RAISE_RAMP_KEYS},
+        }
+        for r, m in zip(raises, ramps)
+    ]
 
 
 def _switch_to(
@@ -1281,6 +1388,7 @@ def run(
     time_left: Callable[[], float] | None = None,
     product_fraction: Callable[[], float | None] | None = None,
     in_order: bool = False,
+    reflux_raise: bool = False,
 ) -> dict[str, Any]:
     """The step (see the module's text); returns its record. ``source`` and ``ref`` are
     the origin of the step's own values: ``rule`` by default (a call by the rule or the
@@ -1314,6 +1422,10 @@ def run(
     stage gives it to its own calls and the fixed menu's) takes the purity pairs in
     the brief's order where the ramp stops short of the sheet's purity
     (:func:`next_pairs`; ``result.pairs_tried``; amendment 89, 89.3, item 4).
+    ``reflux_raise`` (the stage gives it to its own call in part ``column``) lets such a
+    call of half ``both`` raise the reflux ratio once the order has no pair left
+    (:func:`reflux_raise_goal`; ``result.reflux_raises``; the module's text); without
+    ``in_order``, or in another half, it makes no raise.
     A call of the final half on a column
     that has not converged is refused as :data:`FINAL_ON_UNCONVERGED` before any write;
     a stop of the ramp whose set back did not converge says ``case_changed``, so that
@@ -1362,6 +1474,10 @@ def run(
     # says case_changed (the review of 89.3, item 4, should-fix 1)
     switch_wrote = False
     before_final: dict[str, Any] = {}
+    # the raises of the reflux ratio once the order has no pair left (FIX-D0E's reflux
+    # raise), and the ramp that followed each (None until it is planned)
+    raises: list[dict[str, Any]] = []
+    raise_ramps: list[dict[str, Any] | None] = []
     try:
         cf = lookup("column_flowsheet", case.column)
         if half == "final":
@@ -1465,13 +1581,18 @@ def run(
             # goes back on its start pair, converges there, and the next pair of the
             # order takes the ramp; a builder's call keeps the pair it names
             later = next_pairs(final, start, case.spec_names) if in_order else []
+            # the call's first purity pair, which a raise of the reflux ratio ramps
+            # again (FIX-D0E's reflux raise)
+            first_final = final
 
-            def stop_here() -> None:
+            def stop_here() -> NoReturn:
                 # the stop by its true name, with each pair tried where the order
-                # went on (89.3, item 4)
+                # went on (89.3, item 4) and each raise of the reflux ratio
                 record["result"] = {**state, "runs": runs, "ramp": ramp}
                 if len(tried) > 1 or tried[-1].get("start_set_back"):
                     record["result"]["pairs_tried"] = list(tried)
+                if raises:
+                    record["result"]["reflux_raises"] = _raises_out(raises, raise_ramps)
                 raise LoopStop(RAMP_STOPPED, pairs_text(tried))
 
             while True:
@@ -1565,7 +1686,113 @@ def run(
                     # there (the review of 99.3, item 1, should-fix 3)
                     ramp["order_ended"] = ORDER_AT_SHEET
                 if not later or not _goes_on(ramp) or "order_ended" in ramp:
-                    stop_here()
+                    # FIX-D0E's reflux raise: where a rule's call that asks for it
+                    # has no pair left, the start pair on again at a raised reflux
+                    # ratio, one run, and the first purity pair's ramp once more
+                    due = (
+                        reflux_raise_goal(
+                            door.defaults,
+                            params,
+                            start,
+                            first_final,
+                            tried,
+                            len(raises),
+                        )
+                        if reflux_raise
+                        and in_order
+                        and half == "both"
+                        and not later
+                        and _goes_on(ramp)
+                        and "order_ended" not in ramp
+                        else None
+                    )
+                    if due is None:
+                        stop_here()
+                    k, n, goal = due
+                    named = f"{REFLUX_RAISE_REF} {k} of {n}"
+                    # the raise and the switch after it, each a write and a run, only
+                    # where the time left holds them; else nothing is written
+                    need = 2 * clock_write_run_s(door)
+                    left = None if time_left is None else float(time_left())
+                    if left is not None and left < need:
+                        ramp["out_of_time"] = {
+                            "before": named,
+                            "left_s": round(left, 1),
+                            "needed_s": need,
+                        }
+                        stop_here()
+                    raised: dict[str, Any] = {"k": k, "of": n, "value": goal}
+                    raises.append(raised)
+                    raise_ramps.append(None)
+                    tried[-1]["reflux_raise"] = raised
+                    on_start = wanted_specs(start, case.spec_names, keep)
+                    # one write: the start pair on again, as the set back below, and
+                    # the raised goal; nothing read from the column for it, and the
+                    # distillate rate's goal not written
+                    lifted = door.write(
+                        [
+                            DoorItem(p)
+                            for p in switch_pair(
+                                case.column, start, case.spec_names, keep, every
+                            )
+                        ]
+                        + [
+                            DoorItem(
+                                goal_proposal(
+                                    case,
+                                    "reflux_ratio",
+                                    goal,
+                                    which="start",
+                                    source="rule",
+                                    ref=named,
+                                ),
+                                slot(
+                                    "distillation", GOAL_SLOTS["start"]["reflux_ratio"]
+                                ),
+                            )
+                        ],
+                        **labels,
+                    )
+                    back = set(active_specs(lookup, case.column))
+                    if lifted.failed or lifted.refused or back != on_start:
+                        raised.update(
+                            took=False,
+                            why=_not_taken(lifted, back, on_start),
+                            converged=None,
+                        )
+                        left_unconverged = True
+                        stop_here()
+                    _run(
+                        session,
+                        door,
+                        cf,
+                        case.column,
+                        round_,
+                        part=part,
+                        by=by,
+                        call_id=call_id,
+                    )
+                    runs += 1
+                    state = column_state(lookup, case, purity=purity)
+                    raised.update(took=True, converged=state.get("converged") is True)
+                    if not raised["converged"]:
+                        left_unconverged = True
+                        stop_here()
+                    # the first purity pair's ramp again, from the purity the column
+                    # now reads; the order's other pair is not tried again
+                    before, final, ramp = state, first_final, None
+                    ramp = plan_ramp(
+                        lookup,
+                        case,
+                        before,
+                        float(purity),
+                        purity_steps(door.defaults),
+                        final=final,
+                        fraction=product_fraction,
+                        halvings=purity_halvings(door.defaults),
+                    )
+                    raise_ramps[-1] = ramp
+                    continue
                 on_start = wanted_specs(start, case.spec_names, keep)
                 # where the switch itself did not converge, the ramp's own set back
                 # may have left the column converged on the start pair already
@@ -1647,6 +1874,8 @@ def run(
                 state["pairs_tried"] = [*tried, {"pair": list(final), "ramp": ramp}]
             if ramp is not None:
                 state["ramp"] = ramp
+            if raises:
+                state["reflux_raises"] = _raises_out(raises, raise_ramps)
         elif half == "both" and not state["converged"]:
             # the start half did not converge, so the final half did not run (amendment
             # 82, 82.4, item 8)
@@ -1707,11 +1936,21 @@ def run(
         record["result"] or {}
     ):
         # a stop or an error after the order went on: each pair tried before it
-        # (89.3, item 4)
-        now = [] if tried[-1]["pair"] == list(final) else [{"pair": list(final)}]
+        # (89.3, item 4), and the pair a converged raise of the reflux ratio began
+        # again
+        began = tried[-1]["pair"] != list(final) or (
+            (tried[-1].get("reflux_raise") or {}).get("converged") is True
+        )
+        now = [{"pair": list(final)}] if began else []
         record["result"] = {
             **(record["result"] or {}),
             "pairs_tried": [*tried, *now],
+        }
+    if raises and "reflux_raises" not in (record["result"] or {}):
+        # a stop or an error after a raise of the reflux ratio: each raise made
+        record["result"] = {
+            **(record["result"] or {}),
+            "reflux_raises": _raises_out(raises, raise_ramps),
         }
     # a refused call returned above, before any write
     skipped = not_written_by_final(params) if half == "final" else None

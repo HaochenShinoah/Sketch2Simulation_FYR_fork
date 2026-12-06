@@ -2,7 +2,10 @@
 
 ## RESUME (rewritten at every step)
 
-- Updated: Sunday 6 December 2026, after the reading of `NT3` (a version before said 17:05 by a slip: commit 2 is of 16:19 UTC).
+- Updated: Sunday 6 December 2026, after the reflux raise (the advising session's task on Haochen's approval of 17:38 UTC).
+- DONE: the reflux raise (section below), tests first: commit 1 `6d6ddfd` (stand-in tests, `tests/optim/test_fix_col_reflux_raise.py`; at the base 20 failed for this fault alone, 1 passed, G9 a pin); `705fc69` (that file's lint only: noqa F811 on its three fixture parameters, ruff format; no assertion changed); commit 2 `bf999e9` (the change: `column_step.py`, `templates.py`, `defaults.csv`, `stage.py`'s two places, and the tuple of one existing test). Not yet on HYSYS: the advising session's quick test shows it.
+- Test counts at `bf999e9`: the new file with `test_spec_loop_column_step.py`, `test_spec_loop_stage.py`, `test_spec_loop_long_order.py` and `test_spec_loop_call_limit.py`, one process: 345 passed (the new file alone: 21 passed). Also the two files that read every row of `defaults.csv`, `test_spec_loop_templates.py` and `test_spec_loop_values_agent.py`: 45 passed. Not the whole of `tests/optim` (the advising session runs it on the merged tree).
+- Existing tests touched by the reflux raise: one, by its tuple only, `test_spec_loop_call_limit.py::test_the_fills_prompt_shows_every_row_but_the_one_that_sets_the_run`.
 - PROVEN ON HYSYS: the advising session's quick tests at the integration commit `d0d3bf20` (my `fee2088` merged with the three other branches on the ruled commit), each from its kept fork to stage d0: `NT4`, `NT1`, `NT5` and `NT6` all ended with exit 0 (run folders `q_NT4_d0_int1`, `q_NT1_d0_int1`, `q_NT5_d0_int1`, `q_NT6_d0_int1` under `C:\work\wt_b-s2_runs\runs`). The review: neutral for the development cases (`plan_build` gives the same build, field by field, on the logged D0 readings of Oracle 3, the section and whole cs4); may be merged with no correction.
 - DONE after the review (tests and note only, no code): test 6 below (a border feed named as a tear is still refused); the limit's sentence made exact (`a04ce39`).
 - DONE: the whole of `tests/optim`, once, at `dbb23ea` (the code of `46468be`), one process: 24 failed, 12387 passed, 5 skipped, 4027 s. None of the 24 comes from my change (section "The whole suite" below).
@@ -17,7 +20,7 @@
 - WAITING: the probe run of `NT3` (`q_NT3_probe_d0_int1`, to stage d0), which the advising session sends me when it has run; nothing is built for `NT3` before its word.
 - Test counts after test 6: `test_fix_d0e_border_feed.py` with the three `test_completion*.py` files, one process: 335 passed.
 - Test counts. At `9a0297f` (commit 1): `test_fix_d0e_border_feed.py` 5 failed, 1 passed; the 5 fail for this fault alone (the plan's refusal "is not the single product of a unit that stays"; the resize's put-back, `ops.Item(None)` or a put with no port); the 1 that passes is a pin of what does not change (a feed that leaves a tee's `Products` stays refused). At commit 2: `test_fix_d0e_border_feed.py`, `test_completion.py`, `test_completion_exec.py`, `test_completion_run.py` in one process: 334 passed; the D0 driver's tests that call D0 (`test_spec_loop_d0_driver.py`, `test_spec_loop_general_case.py`, `test_spec_loop_fold_wiring.py`, `test_r_s1_package_write.py`): 126 passed. The whole suite: section below.
-- Existing tests changed: none. `D0_VERSION` stays `m1-d0-stage2-2`: no input that D0 accepted before is written otherwise (a column fed from the border was refused before any write).
+- Existing tests changed by task 1: none. `D0_VERSION` stays `m1-d0-stage2-2`: no input that D0 accepted before is written otherwise (a column fed from the border was refused before any write).
 
 ## Task 1: a column whose feed comes from the border of the drawing
 
@@ -131,6 +134,37 @@ The code places where a liquid distillate is assumed:
 - `spec_loop/answers.py` (FIX-LOOP): 118, `CONDENSER_TYPES` ("total" or "partial": no condenser with a vapour product alone).
 - `spec_loop/d0_driver.py` (FIX-D0D): 1605 to 1616, `condenser_type` ("partial" for a column with an overhead vapour: the template's condenser with its liquid draw).
 - My files: none. `plan_build`, `check_arguments` and `create_column_specs` read no phase; P2 takes either top product.
+
+## The reflux raise (the advising session's task of 6 December, on Haochen's approval of 17:38 UTC)
+
+Built as item 3 of the task states it, tests first. Files (named by the task, not my files of amendment 205): `spec_loop/column_step.py`, `spec_loop/templates.py`, `spec_loop/defaults.csv`, `spec_loop/stage.py` (the two places only) and the tuple of one existing test.
+
+The rule as built (`column_step.run`, keyword `reflux_raise`; `reflux_raise_goal`):
+
+1. At the stop where today's call ends (`if not later or not _goes_on(ramp) or "order_ended" in ramp`), raise k is made only where all of this holds: the call asks (`reflux_raise`), takes the order (`in_order`) and is of half `both`; no pair is left, `_goes_on(ramp)`, no `order_ended`; the start pair holds the reflux ratio and the call's first purity pair is purity with the reflux ratio; that pair's first ramp went up (target above `from`) and the last ramp on it has `reached` not None; k is at most the row `COLUMN-REFLUX-RAISES`; the goal, the start goal of the reflux ratio times the row `COLUMN-REFLUX-RAISE` to the power k, is finite and inside the range of the slot `start_reflux_ratio` (the door's own bounds, read from the slot). Else today's stop, unchanged.
+2. Then the time left must hold two writes and two runs (`2 * clock_write_run_s(door)`); else `out_of_time` before `reflux raise k of n` on the last ramp and today's stop, with no write.
+3. One write: `switch_pair` on the start pair, as the set back does, and the goal on the slot `start_reflux_ratio` (`goal_proposal(case, "reflux_ratio", goal, which="start", source="rule", ref="reflux raise k of n")`). Nothing is read from the column for it; the distillate rate's goal is not written. A write not taken, or a run that does not converge: today's stop with `case_changed`.
+4. One run; then the ramp is planned again from the purity the column reads, on the call's first purity pair, and today's loop runs it unchanged (switch, steps, halvings, set back). The other pair is not tried again. A ramp that reaches the sheet's purity passes the call; one that stops comes back to point 1 for raise k+1.
+5. The result: `reflux_raises`, one entry per raise (`k`, `of`, `value`, `took`, `converged`, `why` where it did not take, and `ramp`: `from`, `target`, `steps`, `done`, `position`, `reached` of the ramp that followed, None where none was planned); the entry of `pairs_tried` after whose stop the raise was made carries the same entry (without the ramp) under `reflux_raise`; `pairs_text` names each raise ("reflux raise k of n: the start pair on again with the reflux ratio's goal at ..., and run: converged ...").
+
+The rows: `COLUMN-REFLUX-RAISE` (1.5, no unit) and `COLUMN-REFLUX-RAISES` (4, unit `raises`), label DEFAULT, quantity other, rule value, source `operational limit`, directly after `COLUMN-PURITY-HALVINGS` (the file's last rows). Both are in `RUN_ROWS` as its last items, so no prompt shows them. Readers `templates.reflux_raise_factor` (a number above 1) and `templates.reflux_raise_count` (a whole number of at least 0), each a `ValueError` otherwise or with no row; the stage reads both where it reads `purity_steps` and `purity_halvings`, before its session. The stage gives `reflux_raise=by_rule and half == "both" and part == "column"` at its one call of the step.
+
+Tests (`tests/optim/test_fix_col_reflux_raise.py`; every number made up; no value of a set):
+
+- T1 one raise passes; T2 a second raise follows where the first ramp stops; T3 four raises, then today's stop, its words naming each raise, no `case_changed`; T4 a raise whose start run does not converge stops with `case_changed`; T5 through the stage: the column part's rule call raises once and the stage ends solved, no free round; T6 the rows and their readers, and a bad row ends the stage before HYSYS (five cases).
+- Guards, each: no raise, and the write log equals today's line by line: G1 the count row at 0; G2 no keyword, and `reflux_raise=False`; G3 a call without `in_order`, and a final half; G4 a first ramp that goes down; G5 a switch to purity with the reflux ratio that did not converge; G6 a time left that does not hold the raise (its `out_of_time` names the raise); G7 a raised goal above the slot's range; G8 the second pair passes (the path of the development cases); G8b a call whose first purity pair holds the distillate rate; G9 the long order's rule calls ask for no raise.
+- At the base (commit 1, `6d6ddfd`): 20 failed, for this fault alone (no keyword, no rows, no readers), 1 passed (G9, a pin). At `bf999e9`: 21 passed; with the four files of the task, one process: 345 passed.
+
+What differs from the task's text (the code wins where a line or name did not fit; none did):
+
+1. `run` makes a raise only with `in_order` and in half `both` too, beside the keyword. The stage's keyword gives exactly that; a direct call that asks without `in_order` (the builder's form), or a final half (which writes no start goal), makes none (G3).
+2. Condition (c)'s "the ramp holds no `order_ended`" is kept as written; the code marks `order_ended` only while a pair is left, so once no pair is left it never holds. I added no other condition: under (b) to (d) every ramp of the call starts from a read on the start pair, so a stopped ramp leaves the purity goal off the sheet's.
+3. The lines after the step's `except` blocks that list the pair being tried when an error (not a stop) ends the call: after a converged raise the same pair, begun again, is listed too; without a raise these lines give what they gave. `stop_here` is annotated `NoReturn` (no behaviour).
+4. The test G8b is beyond the task's list (item 3 (b): the first purity pair holds the distillate rate).
+
+Existing tests touched: one, by its tuple only: `tests/optim/test_spec_loop_call_limit.py::test_the_fills_prompt_shows_every_row_but_the_one_that_sets_the_run` (`run_rows` gets `tpl.REFLUX_RAISE`, `tpl.REFLUX_RAISES` as its last items). No other existing test failed or changed.
+
+Not shown here: what HYSYS does. A raise comes only where today's rule call in part `column` stops after both pairs; where the second pair passes no raise is made (G8). That Oracle 3 and whole cs4 stay as they are, and that the separation section is the one approved change, is the task's premise from the runs it has read; I read no run folder for it. The advising session's quick tests show it.
 
 ## Requests
 

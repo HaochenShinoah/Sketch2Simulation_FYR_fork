@@ -1,7 +1,13 @@
 # FIX-AGENTS progress (amendment 205, 205.3; branch `sprint/fix-agents`, cut from the ruled commit `9a0297f`)
 
-## RESUME (Sun 6 Dec, about 17:45 UTC; rewritten at every step)
+## RESUME (Sun 6 Dec, about 18:15 UTC; rewritten at every step)
 
+- DONE (about 18:15 UTC): task 4, the free rounds' own end when the builder's calls of the column stop the same way again and again (section "Task 4" at the end).
+  - `SAME_STOP_LIMIT = 8` in `free_rounds.py`, the one code file. Commits `e3c0836f` (stand-in tests) and `93d2893b` (the change), both pushed.
+  - The new reason comes out as the call limit does: unsolved, exit 12, class `limit_reached`. Nothing outside `free_rounds.py` changed.
+  - No existing test meets the new end; none was touched.
+  - Another action between two such calls leaves the count, as the advising session proposed.
+  - Tests at `93d2893b`, one process: 327 passed in 162 s, 0 failed. These are the new file and `test_spec_loop_free_rounds.py`, `test_spec_loop_call_limit.py`, `test_spec_loop_stage.py`, plus the two other files whose builders call steps (`test_spec_loop_free_rounds_history.py`, `test_spec_loop_long_order.py`).
 - DONE (about 16:45 UTC): the advising session's three facts are answered (section "The advising session's three facts" at the end). In short:
   - One or two variables: no stop while A1 answers from the model.
   - A condenser near the cooling water's limit: rows can go unsized, with exit 8 at more than one row in ten, or at an unsized base row.
@@ -10,20 +16,21 @@
   No mend is built.
 
 - DONE: task 1, a request timeout of the transport waits as a connection error does (A1, A2, A3). Commits `c4035d5a` (stand-in tests) and `39db9875` (the change), both pushed.
-- DONE: task 2, the report on a second start of the same command on a finished folder whose A3 took its fallback (section "Task 2" below). No code; a change waits for the advising session's word.
+- PARKED: task 2, the report on a second start of the same command on a finished folder whose A3 took its fallback (section "Task 2" below). The advising session's word: build nothing for it.
 - DONE: task 3, the eight sets walked through the agents' side (section "Task 3" below). No place in my files refuses or errs for any of the eight. No mend is committed. Three points are reported: a stage-range risk for NT1, an origin label, and the input files.
 - DONE: the whole of `tests/optim`, once, at `d0afb6bd` (no code changed since `39db9875`), in one process. It ran from about 16:31 to 17:38 UTC: 25 failed, 12396 passed, 5 skipped, no error.
   - 24 of the 25 are the known `test_m2_*`, in the same five files: `deferred_run3` 3, `first_e1_attempt3` 1, `first_e1_attestation` 5, `first_e1_driver` 7, `run6_evidence` 8.
   - The 25th is `tests/optim/test_scenario_observation.py::test_physical_claim_requires_the_measured_saved_state[Peng-Robinson-reporting-component_order]`. Its file is outside my area and imports none of the changed code: no agent and no `_harness.py`. It runs on `tmp_path` with the fake HYSYS and the observation's own `threading` deadlines. The run printed no reason (`--tb=no`).
   - I did not run it again, because it is not a test file of my area (205.3, item 4). The advising session's run of the merged tree shows whether it repeats. The machine ran other sessions' suites and quick tests beside mine. Amendment 61.2 records a 25th failure on machine A that did not repeat.
   - The totals against amendment 204.2 (24 failed, 12663 passed, 6 skipped at `9a0297f`): this branch adds 17 tests and drops 1 row, so `tests/optim` at `9a0297f` held about 12410 tests. 204.2's count of 12693 then most probably also covers the 283 tests outside `tests/optim`, with their one skip. That is my reading of the counts.
-- NEXT: the advising session's word on task 2, and its quick tests with HYSYS on the sets, if it names me a run folder to read.
-- Commits: `c4035d5a`, `39db9875`, and the commits of this note (`c403beee` and this one).
+- NEXT: the advising session's quick tests with HYSYS on the sets, if it names me a run folder to read. Its run of the merged tree shows whether the failure in `test_scenario_observation.py` repeats.
+- Commits: `c4035d5a`, `39db9875`, `e3c0836f`, `93d2893b`, and the commits of this note (`c403beee` to this one).
 - Test counts (machine A, one process, `PYTHONPATH` = this worktree):
   - `c4035d5a` on the harness of `9a0297f`: 9 failed (the new tests, for the fault alone), 46 passed (`test_fix_agents_timeout_waits.py` with `test_agents_waits.py`).
   - `39db9875`: 120 passed (`test_fix_agents_timeout_waits.py`, `test_agents_waits.py`, `test_agents_harness.py`).
   - The area at `39db9875` (every `test_agents_*.py`, `test_fix_agents_*.py` and `test_run_search*.py`): 1030 passed, 0 failed, in 367 s.
   - The whole of `tests/optim` at `d0afb6bd`: 25 failed (the 24 known `test_m2_*` and one in `test_scenario_observation.py`, outside my area), 12396 passed, 5 skipped. See the DONE line above.
+  - Task 4: `e3c0836f` on the free rounds of `9a0297f`: 5 failed (the new end's tests), 9 passed (the guards). `93d2893b`: 14 passed; the files of the task, see section "Task 4", item 5. The whole of `tests/optim` not run again (the task's word).
 - No HYSYS started, no live model call, nothing installed. No set's label or value is in the code, a test or this note.
 
 ## Task 1: a request timeout of the transport gets the waits of a connection error
@@ -184,3 +191,45 @@ These answers come from reading the code (no HYSYS, no live call). No mend is bu
    - A1 offers the pump's outlet pressure and the column's top pressure as two independent slots. No rule links two slots.
    - The costing sizes and prices a pump by the magnitude of its power (`screening_sizing.py`, 1541-1545). OpEx, energy and CO2e count a negative duty or power by its magnitude, with a flag (`opex.py`, its point 5; `energy_co2e.py`).
    - If HYSYS solves a pump whose outlet lies below its inlet, the row is priced as if the pump did that work. That is a risk to the front's meaning, not a stop. If HYSYS does not solve it, the row fails its gate and the search goes on.
+
+## Task 4: the free rounds end at the same stop again and again (`SAME_STOP_LIMIT`)
+
+The advising session's task of about 17:45 UTC, on Haochen's approval of 17:38 UTC: one code file, tests first.
+
+1. WHAT STOOD. In `free_rounds.py`, `run`, the loop `while not ok:` ended only at `self.limit()` (the wall deadline less the end reserve, or the call limit of 110), at the builder's `stop`, or at the fixed menu's end. A builder whose calls of the column stopped the same way again and again went on to the call limit or the deadline.
+2. THE MEND (`sketch2sim/optim/spec_loop/free_rounds.py` only; commit `93d2893b`).
+   - `SAME_STOP_LIMIT = 8` (line 103), a module constant after `CALL_LIMIT` and `CALL_LIMIT_ENV`, with its docstring and a sentence in the module's head text. No row of `defaults.csv`.
+   - In mode `on`, after the round's line of the builder's action, `count_same_stop` (722) counts a call of step `column` whose step record fails under an error code. It counts one more if the builder's previous call of step `column` in the part failed under the same code, else it starts at 1.
+   - `stop_code` (1724) reads the code as `last_result` shows it to the builder: the record's own error, else R-S1's under its `result`.
+   - The count empties at a pass, at a call of step `column` with another code or none (a call that raised; a call whose record passes while the part does not), and at each part's start (the field `same_stop`, emptied at 1303).
+   - MY CHOICE ON OTHER ACTIONS: the advising session's proposal, taken; the code made it easy. A write, a reset (the builder's, or code's reset for `case_changed`), a change of the cap, or a call of another step between two such calls leaves the count as it is.
+   - At the limit, the round's line is written as today, then `raise Stop("the same stop 8 times in a row on part <part>: step column, <code>")` (1407). The `except Stop` logs `free_rounds_stop` and gives the unsolved result.
+   - Modes `off` and `switched_back` count nothing: there every call is code's.
+   - Unchanged: the prompt (`instructions/builder.md`, the payload of `ask` and `remember`), `CALL_LIMIT`, `CALLS_PER_PART`, the end reserve and the fixed menu.
+3. HOW THE STAGE READS IT. No change outside `free_rounds.py` is needed.
+   - `stage.run_loop_stage` returns `"unsolved"` for every unsolved result of the free rounds, whatever its reason. It writes `loop_result.json` with `stop_reason` and logs `loop_unsolved` (`stage.py`, 4927-4937).
+   - The command maps `"unsolved"` to exit 12 (`spec_loop/__main__.py`: `EXIT`, 157; `return EXIT[outcome]`, 1216).
+   - The launcher maps exit 12 of stage `loop` to the class `limit_reached` (`tools/sprint/run_case.py`: `SPEC_LOOP_EXITS`, 899; `error_class_and_code`, 1777 and 1807). It does so where it finds no Python traceback in the child's error output or in the run's `spec_loop_log.jsonl` (3786). The `except Stop` logs no traceback, as for the call limit.
+   - No file under `sketch2sim` or `tools` reads the words of a stop reason.
+4. THE TESTS (`tests/optim/test_fix_agents_same_stop.py`, commit `e3c0836f`; 14 tests).
+   - T1, on two codes (`purity_ramp_stopped`, and one made up, since the rule names none): 8 calls of the column by the builder, each stopping under the same code, end the build unsolved with the new reason. `free_rounds_stop` is logged, 8 model calls of the 110 are made, and the 8th round's line is written.
+   - T2: the neutral case of `test_spec_loop_general_case.py` through the command, stage `loop`, agents on. `column_step.run` is a stand-in that stops every call, and the builder repeats the rule's parameters in its flat form. Shown: exit 12, the reason in `loop_result.json`, and the launcher's class `limit_reached` (`run_case.error_class_and_code` on the run's log).
+   - T3: a write, a reset and a call of step `reaction` between two such calls leave the count; the stop comes after 11 model calls.
+   - The guards, each giving the record of today:
+     - G1: seven such calls, then a pass: solved.
+     - G2: two codes in turn (16 stops); and seven stops, one call between, seven stops, where the call between has another code, raised, or has a record that passes: solved.
+     - G3: mode `off` (a fixed menu of nine resets and runs, every call stopping the same way) and mode `switched_back` (seven builder calls, then its fallback, then the menu's two calls): the fixed menu's end.
+     - G4: nine calls of step `reaction`, each stopping under the ramp's code, then the column: solved.
+     - G5: seven such calls and a write that passes a first part, then seven more and a pass in the next part: solved.
+   - At `e3c0836f` (before the change): 5 failed and 9 passed (the guards). The 5 were T1 twice, T2, T3 and the constant's test. T1 and T3 ended at the fixed menu's end; T2 at "call limit: 110 of 110 model calls used", exit 12 already.
+   - At `93d2893b`: 14 passed.
+5. THE EXISTING TESTS: none meets the new end (item 6 of the task), so no test was touched.
+   - Four test files have a stand-in builder that calls a step: `test_spec_loop_free_rounds.py`, `test_spec_loop_free_rounds_history.py`, `test_spec_loop_long_order.py` and `test_spec_loop_stage.py`.
+   - A read-only probe ran these four and `test_spec_loop_call_limit.py` at the old code. It was a pytest plugin in my scratchpad that wraps `apply` and `remember`, counts as the rule does, and changes no behaviour.
+   - Result: 313 passed. 15 tests have a builder's call of the column. The longest run of same-code stops in one part is 1 (`test_a_builders_start_call_that_did_not_converge_drives_no_rules_call`, code `made_up_stop` in part `recycle:RCY-1`).
+   - At `93d2893b`, in one process: the new file and the five files of the probe. That is the three files the task names, plus `test_spec_loop_free_rounds_history.py` and `test_spec_loop_long_order.py`. Result: 327 passed in 162 s (14 new and the same 313), 0 failed. The whole of `tests/optim` was not run again.
+6. WHAT COULD CHANGE FOR cs4 AND THE ORACLES. Only a run in which the builder's calls of the column stop 8 times in a row under one code in one part changes.
+   - Today such a run goes on, to a 9th call or more, up to the call limit or the wall deadline.
+   - With the mend it ends at the 8th: unsolved, exit 12, class `limit_reached`, earlier and with the new reason.
+   - Every other run gets the same slots, writes and results.
+   - I read no run folder, so I cannot say whether a run of cs4 or the Oracles ever reached 8 such stops in a row. Under the rule of 16:38 this is the one point to weigh: a 9th call that would have converged is now not made. The task asked for the end as it stands.
