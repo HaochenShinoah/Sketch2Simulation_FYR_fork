@@ -1,0 +1,70 @@
+{
+  "d0_record": "C:\\work\\wt_c_runs\\runs\\c_int3_oracle3_1\\d0\\20261206T194810Z-3ed504\\d0_record.json",
+  "slots": [
+    "1:composition",
+    "1:molar_flow",
+    "1:pressure",
+    "1:temperature",
+    "E-101:duty",
+    "E-101:outlet_temperature",
+    "E-101:pressure_drop",
+    "E-104:duty",
+    "E-104:outlet_temperature",
+    "E-104:pressure_drop",
+    "E-105:duty",
+    "E-105:outlet_temperature",
+    "E-105:pressure_drop",
+    "P-101:efficiency",
+    "P-101:outlet_pressure",
+    "P-103:efficiency",
+    "P-103:outlet_pressure",
+    "T-101:bottom_pressure",
+    "T-101:condenser_pressure_drop",
+    "T-101:final_purity",
+    "T-101:reboiler_pressure_drop",
+    "T-101:top_pressure"
+  ],
+  "by_slot": {
+    "1:composition": "a08",
+    "1:molar_flow": "a07",
+    "1:pressure": "a10",
+    "1:temperature": "a09",
+    "E-101:outlet_temperature": "a12",
+    "E-101:pressure_drop": "a13",
+    "E-104:outlet_temperature": "a18",
+    "E-104:pressure_drop": "a19",
+    "E-105:outlet_temperature": "a20",
+    "E-105:pressure_drop": "a21",
+    "P-101:outlet_pressure": "a11",
+    "P-103:outlet_pressure": "a17",
+    "T-101:bottom_pressure": "a15",
+    "T-101:condenser_pressure_drop": "a14-a16",
+    "T-101:final_purity": "a06",
+    "T-101:top_pressure": "a14"
+  },
+  "derived": {
+    "a14-a16": {
+      "value": 9.999999999999943,
+      "unit": "kPa",
+      "derived": "a14 (the top of T-101) minus a16 (the condenser of T-101)"
+    }
+  },
+  "converted": {
+    "a10": {
+      "value": 201.325,
+      "unit": "kPa",
+      "converted": "case_basis.to_kpa_abs(1.0, 'bar', 'gauge')"
+    },
+    "a11": {
+      "value": 351.325,
+      "unit": "kPa",
+      "converted": "case_basis.to_kpa_abs(2.5, 'bar', 'gauge')"
+    },
+    "a17": {
+      "value": 401.325,
+      "unit": "kPa",
+      "converted": "case_basis.to_kpa_abs(3.0, 'bar', 'gauge')"
+    }
+  },
+  "unmapped": []
+}
