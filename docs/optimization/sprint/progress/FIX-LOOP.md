@@ -1,8 +1,8 @@
 # FIX-LOOP progress (machine A, branch `sprint/fix-loop`)
 
-## RESUME HERE (Sun 6 Dec 2026, written 18:04 UTC)
+## RESUME HERE (Sun 6 Dec 2026, written 18:08 UTC)
 
-**WHERE FIX-LOOP STANDS.** Build session FIX-LOOP of amendment 205 (205.3), started by the advising session at about 16:08 UTC. Worktree `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\fix-loop-39c742`, branch `sprint/fix-loop`, cut from the ruled commit `9a0297f` (head of `sprint/b-s2-limit23`). Read: `RULES.md` whole; amendments 199 to 205 at the tip of `sprint/dec7` (205 at c3189b9b; nothing newer at 18:04 UTC). My files: `sketch2sim/optim/spec_loop/case.py`, `answers.py`, `stage.py` and `sketch2sim/optim/gate.py` (gate.py unchanged). No HYSYS started, no model call made.
+**WHERE FIX-LOOP STANDS.** Build session FIX-LOOP of amendment 205 (205.3), started by the advising session at about 16:08 UTC. Worktree `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\fix-loop-39c742`, branch `sprint/fix-loop`, cut from the ruled commit `9a0297f` (head of `sprint/b-s2-limit23`). Read: `RULES.md` whole; amendments 199 to 205 at the tip of `sprint/dec7` (205 at c3189b9b; nothing newer at 18:08 UTC). My files: `sketch2sim/optim/spec_loop/case.py`, `answers.py`, `stage.py` and `sketch2sim/optim/gate.py` (gate.py unchanged). No HYSYS started, no model call made.
 
 **THE ORDERS (the advising session's message of about 17:00 UTC, over 205.3).** Three tasks, in the order 1, 3, 2, each pushed and its turn ended with `PUSHED: <commit>`. A rule for every mend: it changes nothing for a case that runs today; it acts only where today's code raises, stops or drops an answer; cs4, Oracle 2 and Oracle 3 get the same slots, writes and results; the existing tests of my area stay green unchanged; a mend that would change a development case is reported, not built.
 
@@ -13,13 +13,18 @@
 - `stage.overhead_draw` stays as it is on this branch: FIX-D0D changes one statement there.
 - The loop's column step that comes after task 3 is not built here.
 
+**ITS MESSAGE AFTER THE COLUMN'S PUSH (about 18:05 UTC).** Two builders now work beside FIX-LOOP, on Haochen's approval of 17:38 UTC. My tasks do not change.
+- FIX-D0E builds a reflux raise in the rule's call of the column step (`column_step.py`, `templates.py`, `defaults.csv`). In `stage.py` it touches two places only: the read of the defaults rows before the session, and one keyword at the call of `column_step.run`. Both are left as they are here. My hunks in `stage.py` (the purity's read, and the claim's gate inputs before round 0) are about 130 lines after the first place and far before the second.
+- FIX-AGENTS builds an end of its own for the builder's free rounds (`free_rounds.py` only).
+- Task 3 stays the urgent one.
+
 **DONE (each pushed):**
 1. Task 1, first form: `c51cae67` (tests), `2974dd2f` (change). Superseded by the sharpened form below.
 2. Task 2, the gate's product check before the first round: `a89d3cc8` (the stand-in test, failing at 9a0297f for the fault alone), `8fb6c981` (the change). No cure (the order: the one set it stopped is mended in its own files).
 3. Task 1, sharpened form: `293a659e` (the stand-in tests in the ordered form, failing at 9a0297f for the fault alone: 29 of 29), `fbcbfe95` (the change; the section "Task 1").
-4. Task 3, the column: `ead67df9` (the stand-in tests, failing at 9a0297f for the fault alone: 2 of 2), then the change (the commit after it; the section "Task 3").
+4. Task 3, the column: `ead67df9` (the stand-in tests, failing at 9a0297f for the fault alone: 2 of 2), `332e4b4e` (the change; the section "Task 3").
 
-**NEXT.** Task 3's feed fall-back, once the advising session rules on its conflict with an existing test (the section "Task 3"). Then the whole of `tests/optim` at the last commit. The tee in `derive_drops` is reported (it changes nothing for the development cases), not built.
+**NEXT.** The whole of `tests/optim`, once, at the commit of this note (the code as at `332e4b4e`), with the worktree left alone. Task 3's feed fall-back waits until the advising session rules on its conflict with an existing test (the section "Task 3"). It is not needed by the three sets that waited for task 3: on their kept runs, every feed answer's label meets a stream of the build by its key. The tee in `derive_drops` is reported (it changes nothing for the development cases), not built.
 
 **TEST COUNTS.** At task 1's change: `tests/optim/test_fix_loop_default_rows.py` 31 passed (29 fail at 9a0297f; the 2 guard cases pass there too); my area, one process (every `tests/optim/test_spec_loop_*.py`, `test_run_case`, `test_agents_basis`, `test_gate`, `test_acceptance` and my two files): 2268 passed, 1 skipped, none failed. At task 3's column change: `tests/optim/test_fix_loop_sheet_names.py` 10 passed (its 2 fault tests fail at 9a0297f; its 8 guard cases pass there too); my area, one process, as above plus `test_fix_loop_gate_early.py` and this file: 2278 passed, 1 skipped, none failed.
 
@@ -92,6 +97,8 @@ The guards pass at 9a0297f and after:
 The kept runs of NT1 and NT4 stopped in D0, so they hold no D0 record for the reader.
 
 **The feed (not built): a conflict, put to the advising session.** The feed fall-back is ordered as: a value at a stream of role `feed` whose label meets no stream takes the case's feed, where the case has one feed and every entry of role `feed` carries this label. It turns one existing test of my area red: `test_spec_loop_case.py::test_a_feed_answer_that_meets_no_feed_still_fills_nothing` (amendment 70, 70.7, item 1 (c)). It relabels every feed answer of the Oracle 2 crop's sheet to a label that meets no stream and pins that they then fill nothing, which is the very case the fall-back takes. No development case changes. Either that test changes (one feed answer relabelled, so that the fall-back's condition fails and the pin keeps its meaning) or the feed fall-back is left out.
+
+**Who needs the feed fall-back.** None of the three sets that waited for task 3. A pure reader checked each feed answer's label of T2, NT1 and NT4 against the fork's build of its kept run (`q_T2_base_int1`, `q_NT1_base`, `q_NT4_base`, read only) by `match_stream`. Every label meets a stream of the build by its key. On T2's real case (with its D0 record) every feed answer fills its slot today. The fall-back acts only where a label meets no stream, so it would change nothing for them. The other opened sets' kept runs were not named to me, so they were not read.
 
 ## A tee in derive_drops (not ordered; report only, not built)
 
