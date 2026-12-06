@@ -436,6 +436,58 @@ def test_no_default_row_of_any_class_fills_a_slot_or_is_listed(tmp_path):
         _takes_its_own_row(out, slot, ident)
 
 
+AS_GIVEN = {
+    "1:composition": "a08",
+    "1:molar_flow": "a07",
+    "1:pressure": "a10",
+    "1:temperature": "a09",
+    "E-101:outlet_temperature": "a12",
+    "E-101:pressure_drop": "a13",
+    "E-104:outlet_temperature": "a18",
+    "E-104:pressure_drop": "a19",
+    "E-105:outlet_temperature": "a20",
+    "E-105:pressure_drop": "a21",
+    "P-101:outlet_pressure": "a11",
+    "P-103:outlet_pressure": "a17",
+    f"{COLUMN}:bottom_pressure": "a15",
+    f"{COLUMN}:final_purity": "a06",
+}
+"""The slots that Oracle 3's own sheet fills on the stand-in, by the id of each answer,
+besides the top and the condenser's drop (the guard below)."""
+
+
+@pytest.mark.parametrize(
+    "change, top, condenser, derived",
+    [
+        pytest.param(
+            lambda d: None, "a14", "a14-a16", ["a14-a16"], id="the sheet as given"
+        ),
+        pytest.param(
+            lambda d: _drop(d["values"], "a14"),
+            "a16+CONDENSER-DP",
+            None,
+            ["a16+CONDENSER-DP"],
+            id="no top answered",
+        ),
+    ],
+)
+def test_a_sheet_whose_rows_all_carry_values_maps_as_before(
+    tmp_path, change, top, condenser, derived
+):
+    """Oracle 3's own sheet holds no DEFAULT row: the mend changes nothing there. The
+    same slots, derivations, conversions and listed answers as at the ruled commit
+    9a0297f (this test passes there too)."""
+    record = mapped(load(tmp_path, change)).record()
+    expected = {**AS_GIVEN, f"{COLUMN}:top_pressure": top}
+    if condenser is not None:
+        expected[f"{COLUMN}:condenser_pressure_drop"] = condenser
+    assert record["by_slot"] == expected
+    assert sorted(record["derived"]) == derived
+    assert sorted(record["converted"]) == ["a10", "a11", "a17"]  # the gauge pressures
+    assert record["unmapped"] == []
+    assert set(record) == {"by_slot", "derived", "converted", "unmapped"}
+
+
 # -- answers.AnswerSheet --------------------------------------------------------------------
 
 
