@@ -162,25 +162,39 @@ WHAT THE SCRIPTS REFUSE (among other things)
 THE SECOND TRY OF LINE A (amendment 203, 6 Dec)
   The first try, new_whole_search_rec_20261206T0259Z, ended with exit 11 at 10:05:48 UTC: not of record, because the
   model's host did not answer the last agent's call. It is kept as a step. For it type nothing: neither step 5b nor step 6.
-  Nobody changes, moves or deletes a file of its run folder (203.2, item 1).
-  Line A is started again as a second try of record, by Haochen's hand, at an hour of his choice: the same line, unchanged,
-  at the tag, in a fresh run folder, with its dry run first. The chain is not run again: the dry run names the chain of
-  step 2, new_cs4_rec_20261206T0147Z. No code changes and no flag is added. Nothing is set in the window that the first
-  try did not have (203.2, items 2 and 3).
+  Nobody changes, moves or deletes a file of its run folder or of its logs folder
+  new_whole_search_rec_20261206T0259Z_logs (203.2, item 1). Never give a script of one try a run folder of the other:
+  steps 4, 5 and 5b refuse it, but they write the refusal into that run's logs folder.
+  Line A is started again as a second try of record, by Haochen's hand, at an hour of his choice: the same line,
+  unchanged, at the tag, in a fresh run folder, with its dry run first. The chain is not run again: the dry run names
+  the chain of step 2, new_cs4_rec_20261206T0147Z. No code changes and no flag is added. Nothing is set in the window
+  that the first try did not have (203.2, items 2 and 3).
   The second try has its own scripts of steps 4, 5, 5b and 6: 3_lineA_dry_try2.ps1, 4_lineA_start_try2.ps1,
   6_lineA_resume_try2.ps1 and 5_record_check_try2.ps1. Each is a copy of its first script and differs from it in two
-  names alone (203.3, item 1): the run folder new_whole_search_rec2_<stamp> in place of new_whole_search_rec_<stamp>, so
-  that its log files lie in new_whole_search_rec2_<stamp>_logs, and the second try's script names where a script names
-  itself or prints the line of the next step. Every rule above holds for them as for the first scripts. The first
-  scripts stay as they are.
-  Keep machine B awake, on power and on its network for about 7 hours (203.4, item 2).
-  The first try's window held OPENAI_API_KEY: steps 4 and 5 each printed the fact line "the window holds
-  OPENAI_API_KEY". Type the second try in a window that holds it as well (the first try's window, if it is still open).
-  If step 4 of the second try prints no such fact line, type nothing more and tell B-S1.
+  names alone, each replaced wherever it stands in the script: the run folder new_whole_search_rec2_<stamp> in place of
+  new_whole_search_rec_<stamp>, so that its log files lie in new_whole_search_rec2_<stamp>_logs (203.3, item 1); and the
+  four scripts' names, each replaced by its second try's name, in the lines of the next step that the scripts print (3
+  lines) and in comments (7 lines), so that each copy prints the line of the next copy (beyond the letter of 203.3, item
+  1). The copies' comments are the first scripts' comments with these two renames. Every rule above holds for the copies
+  as for the first scripts. The first scripts stay as they are.
+  In the second try type only this section's lines and the lines that the _try2 scripts print. Never type
+  3_lineA_dry.ps1 or 4_lineA_start.ps1 again, and do not bring back earlier lines with the arrow keys. Where a rule
+  above says start step 4 again, that is 3_lineA_dry_try2.ps1.
+  Steps 4 and 5 of both tries are the scripts of the first fill (step 4 with its fix of 6 Dec, 02:47 UTC). They check
+  the window's S2S_ names and its model and effort names, the gate, and in step 4 that the key file exists and names no
+  S2S_ variable; they print the fact line on OPENAI_API_KEY. They do not check the window's git and Python names, print
+  no line on the account's names, and do not stop where no OPENAI_API_KEY is named: where the sections above say so of
+  steps 4 and 5, it holds for step 5b alone.
+  Keep machine B awake, on power and on its network until step 5 prints its last line: about 7 hours, maybe longer
+  (203.4, item 2).
+  OPENAI_API_KEY is set for the Windows account (its user scope): the first try's window held it (steps 4 and 5 each
+  printed the fact line "the window holds OPENAI_API_KEY"), and a new PowerShell window holds it as well. Type the
+  second try in a new PowerShell window, or in the first try's window if it is still open. Never type the key, or a line
+  that sets it. If step 4 of the second try prints no such fact line, type nothing more and tell B-S1.
   4. powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\3_lineA_dry_try2.ps1 -Which whole -Chain new_cs4_rec_20261206T0147Z
      The dry run is the check before the start (203.2, item 4). Go on only where its lines show "dry run: ... UTC, exit
-     0", the launcher's sentence "dry run: every check passed; no HYSYS started", no line that says "this folder is not
-     started", and as the last line the line of step 5. Otherwise type nothing more and tell B-S1.
+     0", the launcher's sentence "dry run: every check passed; no HYSYS started", no line above the last one that says
+     "this folder is not started", and as the last line the line of step 5. Otherwise type nothing more and tell B-S1.
   5. In the same window, the line that step 4 printed as its last line:
      powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\4_lineA_start_try2.ps1 -RunName new_whole_search_rec2_<stamp> -Folder C:\work\s2s_run_cs4
      <stamp> is the one that step 4 printed. The search of record; the window waits for the launcher, about 7 hours.
