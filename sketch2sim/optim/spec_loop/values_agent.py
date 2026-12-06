@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -553,6 +553,22 @@ def entered(pairs: Sequence[tuple[str, str]]) -> str | list[str] | None:
     return labels[0] if len(labels) == 1 else labels
 
 
+def entered_part(
+    pairs: Sequence[tuple[str, str]], operations: Mapping[str, Collection[str]]
+) -> str | list[str] | None:
+    """What ``enters_part`` shows at one slot (Haochen's word of 6 December, relayed by
+    the advising session at 23:18 UTC): where the slot's pairs name one limited unit and
+    that unit is built of more than one operation (``operations``: a limited unit's label
+    to its operations, ``stage.limited_operations``), the operation that the slot's
+    stream feeds, or the sorted list of them where it feeds more than one; None for a
+    unit of one operation, without a pair and where the pairs name more than one unit."""
+    labels = {label for label, _ in pairs}
+    if len(labels) != 1 or len(operations.get(next(iter(labels)), ())) < 2:
+        return None
+    names = sorted({name for _, name in pairs})
+    return names[0] if len(names) == 1 else names
+
+
 def filler_prompt(
     instances: Sequence[SlotInstance],
     answers: Sequence[Mapping[str, Any]],
@@ -563,6 +579,7 @@ def filler_prompt(
     composition_order: Sequence[str] = (),
     limits: Sequence[Any] = (),
     enters: Mapping[str, Sequence[tuple[str, str]]] | None = None,
+    operations: Mapping[str, Collection[str]] | None = None,
 ) -> str:
     """The filler's user prompt: only its inputs, as JSON (no image, no fork record). A
     composition slot names the case's component order (``components``), the order of its
@@ -573,14 +590,18 @@ def filler_prompt(
     the order it assumed, and the tee's first product was the other one).
 
     ``limits``: the limit rows of the case's reactions file (R-S1's ``read_reactions``);
-    ``enters``: the stage's map, a slot's id to its pairs (``stage.enters_by_slot``).
-    With at least one limit the request gains three things and nothing else (amendment
-    210, 210.3, item 1, as the advising session corrected it), with a ``report`` or
-    without one: ``limits`` (:func:`limit_rows`), ``enters`` (:func:`entered`) in the
-    object of each slot that has a pair, and ``limits_note`` (:data:`LIMITS_NOTE`).
-    Without a limit it is the request of ``1f0c308``, byte for byte, whatever ``enters``
-    holds (210.3, item 2)."""
+    ``enters``: the stage's map, a slot's id to its pairs (``stage.enters_by_slot``);
+    ``operations``: each limited unit's label to its operations
+    (``stage.limited_operations``). With at least one limit the request gains these
+    keys and nothing else (amendment 210, 210.3, item 1, as the advising session
+    corrected it; ``enters_part`` by Haochen's word of 6 December), with a ``report`` or
+    without one: ``limits`` (:func:`limit_rows`) and ``limits_note``
+    (:data:`LIMITS_NOTE`), and in the object of each slot that has a pair ``enters``
+    (:func:`entered`), right after it ``enters_part`` where :func:`entered_part` gives
+    one. Without a limit it is the request of ``1f0c308``, byte for byte, whatever
+    ``enters`` and ``operations`` hold (210.3, item 2)."""
     to_unit = (enters or {}) if limits else {}
+    parts = (operations or {}) if limits else {}
     slots: list[dict[str, Any]] = []
     for i in instances:
         shown: dict[str, Any] = {
@@ -596,9 +617,13 @@ def filler_prompt(
             shown["components"] = list(composition_order)
         if i.slot.name == "splits" and i.products:
             shown["products"] = list(i.products)
-        label = entered(to_unit.get(i.id, ()))
+        pairs = to_unit.get(i.id, ())
+        label = entered(pairs)
         if label is not None:
             shown["enters"] = label
+            part = entered_part(pairs, parts)
+            if part is not None:
+                shown["enters_part"] = part
         slots.append(shown)
     payload: dict[str, Any] = {
         "slots": slots,
@@ -928,13 +953,15 @@ def fill(
     drawing_to_builder: bool = False,
     limits: Sequence[Any] = (),
     enters: Mapping[str, Sequence[tuple[str, str]]] | None = None,
+    operations: Mapping[str, Collection[str]] | None = None,
 ) -> FillResult:
     """The reader call (when an image is given), the filter, then the filler call; the
     filler's fallback is :func:`fallback_fill`. ``extra_answers`` are entries derived by
     arithmetic on answers (``case.answers_by_slot``), shown and citable like answers.
     ``drawing_to_builder``: an open-book run (``STRUCTURE.md`` section 9; ``RULES.md``
-    rule 23): the filler's call, a ``builder`` call, carries the drawing too. ``limits``
-    and ``enters`` go to :func:`filler_prompt` as they are (amendment 210, 210.3)."""
+    rule 23): the filler's call, a ``builder`` call, carries the drawing too. ``limits``,
+    ``enters`` and ``operations`` go to :func:`filler_prompt` as they are (amendment
+    210, 210.3)."""
     kept: list[dict] = []
     reader_call_id: str | None = None
     if image_b64 is not None:
@@ -974,6 +1001,7 @@ def fill(
         composition_order=composition_order,
         limits=limits,
         enters=enters,
+        operations=operations,
     )
     fallback = fallback_fill(
         instances, answers_by_slot, defaults, composition_order=composition_order

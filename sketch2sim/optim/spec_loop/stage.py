@@ -1264,8 +1264,9 @@ def enters_by_slot(
     is a feed of such an operation and its unit is not one of that unit's operations; a
     feed's slot (``SlotInstance.unit`` is the stream itself) where its own stream is such
     a feed. Only a direct product counts. Empty without a limit, and for a label that D0's
-    handle table does not hold. The request shows the labels alone
-    (``values_agent.entered``); the operations stay in the map."""
+    handle table does not hold. The request shows the labels (``values_agent.entered``)
+    and, at a slot of one limited unit of more than one operation, the operations
+    (``values_agent.entered_part``)."""
     operations = limited_operations(record, limits)
     into: dict[str, set[tuple[str, str]]] = {}  # a stream to the operations it feeds
     for unit in units:
@@ -3161,6 +3162,8 @@ def run_loop_stage(
                 # 1f0c308 (amendment 210, 210.3)
                 limits=plan.limits,
                 enters=enters_by_slot(instances, case.units, record, plan.limits),
+                # each limited unit's operations, for enters_part (Haochen's word)
+                operations=limited_operations(record, plan.limits),
             )
         else:
             first = fallback_fill(
