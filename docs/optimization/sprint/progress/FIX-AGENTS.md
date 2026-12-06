@@ -1,12 +1,13 @@
 # FIX-AGENTS progress (amendment 205, 205.3; branch `sprint/fix-agents`, cut from the ruled commit `9a0297f`)
 
-## RESUME (Sun 6 Dec, about 16:25 UTC; rewritten at every step)
+## RESUME (Sun 6 Dec, about 17:10 UTC; rewritten at every step)
 
 - DONE: task 1, a request timeout of the transport waits as a connection error does (A1, A2, A3). Commits `c4035d5a` (stand-in tests) and `39db9875` (the change), both pushed.
 - DONE: task 2, the report on a second start of the same command on a finished folder whose A3 took its fallback (section "Task 2" below). No code; a change waits for the advising session's word.
-- NOW: task 3, the eight sets walked through the agents' side (section "Task 3" below; reading, no mend committed yet).
-- NEXT: the mends of task 3 that are small and general (tests first), then the whole of `tests/optim` once at the last commit.
-- Commits: `c4035d5a`, `39db9875`, and the commits of this note.
+- DONE: task 3, the eight sets walked through the agents' side (section "Task 3" below). No place in my files refuses or errs for any of the eight. No mend is committed. Three points are reported: a stage-range risk for NT1, an origin label, and the input files.
+- NOW: the whole of `tests/optim`, once, at this commit (no code changed since `39db9875`).
+- NEXT: the advising session's word on task 2, and its quick tests with HYSYS on the sets, if it names me a run folder to read.
+- Commits: `c4035d5a`, `39db9875`, and the commits of this note (`c403beee` and this one).
 - Test counts (machine A, one process, `PYTHONPATH` = this worktree):
   - `c4035d5a` on the harness of `9a0297f`: 9 failed (the new tests, for the fault alone), 46 passed (`test_fix_agents_timeout_waits.py` with `test_agents_waits.py`).
   - `39db9875`: 120 passed (`test_fix_agents_timeout_waits.py`, `test_agents_waits.py`, `test_agents_harness.py`).
@@ -79,4 +80,65 @@ The question: what does a second start of the same command (line A: `--agents on
 
 ## Task 3: the eight sets, walked through the agents' side
 
-Read only so far; the findings follow when the walk is done. Each set is named by its folder and by features of its drawing, never by a value.
+Read only: no live call, no HYSYS. Each set is named by its folder and by features of its drawing, never by a value. Lines are those of `9a0297f`; task 1 changed `_harness.py` alone.
+
+THE RESULT. On reading the code, no place in the agents or the launcher refuses or errs for any of the eight sheets as they stand in the opened folder (NT1 to NT6, T2, ES22). So no mend is committed for task 3. Three points follow at the end (a risk for NT1, an origin label, and the input files).
+
+1. THE BASIS AGENT (`sketch2sim/optim/agents/basis_agent.py`).
+   - THE SHEET LOADS (`load_sheet`, 600-634). Each sheet has the format `s2s-answers-1`, a component list with a name in every entry, and `columns` and `values` as lists.
+   - THE PACKAGE. Every sheet gives "not given", which is a text and not an entry. `given()` (915-930) then returns nothing, and the agent is asked; nothing is resolved against the package list.
+   - THE COLUMN.
+     - Each sheet holds one column entry. It is the column's entry even where its label differs from the fork's (`sheet_column`, 845-857).
+     - The fork record must hold one column (2401-2402); each drawing has one.
+   - A GIVEN STAGE COUNT (ES22). Its stages and its feed stage are both given, both entries state the theoretical basis, and the count lies above the agent's own range. What happens to it:
+     - It is copied as given (amendment 199; 946-1013): no `stage_range` stop, since its tray section holds far more than 2 trays.
+     - The feed stage lies below the count, and both counts share one basis.
+     - The prompt names no range for it (1162-1168).
+     - A1 holds it with `1 <= lower < base < upper` and no upper cap (`a1_variables.py`, 1231-1235).
+   - COUNTS NOT GIVEN (the other seven sets). The agent is asked, and its own count must lie in the range of `spec_loop/defaults.csv`, rows `COLUMN-STAGES-MIN` and `COLUMN-STAGES-MAX` (2076-2082). See point (a) below.
+   - A PARTIAL CONDENSER (NT3, given in its sheet).
+     - `partial` comes from the seam's `condenser_type` (2512; `spec_loop/d0_driver.py`, 1605-1616, FIX-D0D's). It is used only in the conversion to trays (876-895, 2088).
+     - T2's condenser type is "not given". The seam then reads it from the fork's build: an overhead vapour product means partial.
+   - ROWS OF SOURCE DEFAULT WITH NO VALUE (T2, ES22).
+     - No basis code reads the value of a `values` row, except a composition held as a mapping (`sheet_species`, 671-676).
+     - `sheet_for_prompt` (550-579) passes such a row into the prompt with its null value. No refusal.
+   - PRESSURES AT THE FEED AND AT THE COLUMN TOP (every set; gauge pressures in two sets). The basis agent reads no pressure. They reach the model only inside the sheet's JSON.
+   - UNIT TYPES (the named stop `unit_type`, 2374-2399). The chain builds the types of the templates (`spec_loop/templates.py`, 195-302): heater, cooler, pump, compressor, valve, flash drum, tank, mixer, tee and column.
+     - Every kind in the case table is among them, as long as the fork reads each unit as one of these types.
+     - A unit read as an air cooler, an exchanger or an expander would stop the stage by name. That is the fork's reading, not the agents'.
+2. A1 (`a1_slots.py`, `a1_variables.py`).
+   - THE SLOT RULES (`slots_for`, 268-348).
+     - A heater or a cooler gets its outlet temperature (C); a pump or a compressor its outlet pressure (kPa). Each slot sits on the unit's one product stream.
+     - A tee gets its split.
+     - A column gets its top pressure, its specs of recovery or reflux type, and its stage count (held).
+     - A valve, a flash drum and a mixer have no slot rule. They are listed in `no_slot`, which is not an error.
+   - THE ONLY TWO REFUSALS.
+     - No candidate slot at all (`a1_slots.py`, 347).
+     - No candidate offered (`candidate_list`, 1029-1034).
+
+     Neither is met: every set has a column, and the column's template always writes the top pressure in kPa, so each set has at least that slot. The physical rules (982-992) never leave a positive pressure out.
+   - WITH THE HAND-OVER NOTE, a slot is offered only on a value that the note logs in the slot's own unit (`base_of`, 183-191). That is kPa or C, as the templates write them.
+   - THE REGISTRY (`REGISTRY_USE`, 225-237; `registry_problems`, 686-696). The stream handles map to `material_stream` `Pressure.SetValue` and `Temperature.SetValue`. Both stand in `hysys/hysys_com_facts.json`.
+   - THE HANDBOOK (`handbook_heuristics.csv`).
+     - It holds no row for a pump.
+     - The compressor's one row is in C, not kPa. It is shown with the slot but cannot be cited (`fits`, 276-278).
+
+     A1 then gives "guess" bounds there, and in a fallback such a variable is held at its base (K8). No refusal.
+3. A2 (`a2_strategy.py`). It works from variable ids, bounds and the screening's numbers alone, and never raises in a run (`choose_e4`, 293). With 6 or fewer searched variables, as in a column-only case, every variable stays active.
+4. A3 (`a3_tradeoff.py`). Its refusals concern its own files: the front missing or without a verified point, or a stored answer (223-229, 874-877). Its tables come from the front's metrics, not from unit kinds.
+5. THE REVIEWER (`reviewer.py`). It refuses only on its own files: the acceptance, the hashes, or a second review (235-306). The stage's exit is the checker's. Its origin counts take any source label (`origin_counts`, 219).
+6. THE LAUNCHER (`run_search.py`). Beds and the sheet's limits are read only where a reactor and `reactions.json` exist (1593-1610, 2390-2570). No set has either, just as the separation section of cs4 has neither.
+
+THREE POINTS (reported; nothing for me to mend in my files):
+
+- (a) A RISK FOR NT1: a close-boiling split whose stage count the agent picks.
+  - The agent's own count is held to the range of `spec_loop/defaults.csv`, rows 14 and 15 (B-S1's file; the check is at `basis_agent.py`, 2081-2082).
+  - The instruction asks for about twice Fenske's minimum (`instructions/basis.md`, line 31).
+  - For a pair whose relative volatility is close to 1, at the purity its sheet gives, twice the minimum can lie above the range's top. The agent must then answer at the top or below (at worst after one feedback try), and the loop may need a high reflux, or miss the purity, at that count.
+  - ES22 is the same pair of components, and its drawing gives a count above the range.
+  - The row's own book text names "more than 100 equilibrium stages" for difficult separations.
+  - A change of the row is a change of a declared default, in a file that is not mine.
+- (b) AN ORIGIN LABEL. `copy_from_sheet` labels every entry that it copies from the sheet "answer" (917-922) and does not carry the entry's own `source` (ES22's two counts say "drawing"). This is not a refusal; the reviewer's and the record check's counts of origins see "answer".
+- (c) INPUT FILES (for the advising session).
+  - ES22's folder holds two settings workbooks (`_v2` and `_v3`), so a command must name one of them.
+  - T2 and ES22 hold no `drawing.json` (amendment 205.6, item 3).
