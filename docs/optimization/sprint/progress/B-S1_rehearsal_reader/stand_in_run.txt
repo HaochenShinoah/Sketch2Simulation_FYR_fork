@@ -1,0 +1,954 @@
+stand-in folders: m1_l4_ok, m2_stop_search, m3_no_end, m4_interrupt, m5_exit6, m6_refused, m7_line_differs, m8_front_not_verified, m9_prompt_hits
+===== m1_l4_ok: as meant (exit 0; a stand-in value in the output: none)
+the path: a stand-in folder under the system's temporary folder
+the run folder's name: a stand-in (read as b_rehearsal_oracle3_1)
+its entries: 18 (audit, level.json, prompt_audit.txt, run_case_command.json, run_case_log.jsonl, search, stage_accept.out.txt, stage_audit.out.txt, stage_basis.out.txt, stage_checks.out.txt, stage_d0.out.txt, stage_dry_run.out.txt, stage_export.out.txt, stage_fork.out.txt, stage_loop.out.txt, stage_search.out.txt, status.jsonl, use_beside_limits.json)
+== the command (run_case_command.json)
+kind: development
+case: oracle3
+book: closed
+agents: on
+live_llm: true
+free_rounds: on
+drawing_to_builder: false
+web: false
+stop_after: search
+search_only: false
+deadline_min: 2160
+fake: false
+cards: [basis, reviewer]; stages: [checks, fork, basis, d0, loop, accept, export, dry_run, search, audit]
+remark: none; account: none; fork_from: none; web_block: none
+inputs: answers, image, source_sheet, workbook (their paths and SHA-256 not shown)
+commit: 8145 0c55 (the tag's commit; test-freeze, test-freeze-2)
+git status at the start: 1 line(s): ?? .hsc
+the record's machine is this machine: yes (the name not shown)
+the package file lies in the clean copy: yes (the path not shown)
+started: 2026-12-06 10:00:01 UTC
+the line: as 191.4, item 5 gives it, token for token (33 tokens)
+== the stages (status.jsonl)
+checks: exit 0, run, 10:00:00 to 10:00:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+fork: exit 0, run, 10:01:00 to 10:04:50 (3.8 min), deadline 40.0 min, timed out false, child started true, interrupted false, run id given
+basis: exit 0, run, 10:05:00 to 10:07:50 (2.8 min), deadline 30.0 min, timed out false, child started true, interrupted false, run id given
+d0: exit 0, run, 10:08:00 to 10:09:50 (1.8 min), deadline 20.0 min, timed out false, child started true, interrupted false, run id given
+loop: exit 0, run, 10:10:00 to 10:12:50 (2.8 min), deadline 30.0 min, timed out false, child started true, interrupted false, run id given
+accept: exit 0, run, 10:13:00 to 10:18:50 (5.8 min), deadline 60.0 min, timed out false, child started true, interrupted false, run id given; reviewer_exit 0
+export: exit 0, run, 10:19:00 to 10:19:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+dry_run: exit 0, run, 10:20:00 to 10:20:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+search: exit 0, run, 10:21:00 to 10:58:50 (37.8 min), deadline 380.0 min, timed out false, child started true, interrupted false, run id given; the cold verification's wait 30.0 min
+audit: exit 0, run, 10:59:00 to 10:59:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+== the chain's log (run_case_log.jsonl)
+start at 10:00:01: kind development, case oracle3, search_only false
+the deadline of checks: 10.0 min
+the deadline of fork: 10.0 min
+census before fork at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after fork at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of basis: 10.0 min
+the deadline of d0: 10.0 min
+census before d0 at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after d0 at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of loop: 10.0 min
+census before loop at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after loop at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of accept: 10.0 min
+census before accept at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after accept at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of export: 10.0 min
+the deadline of dry_run: 10.0 min
+the deadline of search: 10.0 min
+census before search at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after search at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the search's wait: deadline 500.0 min, grace 10.0 min, whole 530.0 min
+the deadline of audit: 10.0 min
+END at 10:59:30: exit 0 (done); the attempt counts true; HYSYS stages [fork, d0, loop, accept, search]
+== the level (level.json)
+level: L4
+prompt_audit_result: result: no hit that is not printed on the drawing or in an error's cause
+attempt: counts true, exit 0, interrupted null, HYSYS stages [fork, d0, loop, accept, search]
+run ids given for: basis, d0, loop, accept, export, dry_run, search (the ids not shown)
+L1: fork .hsc files 1 (names not shown), D0's read-back matches the basis block true, exits {basis=0, d0=0, fork=0}
+L2: accepted true, searchable true, base true, exits {accept=0, dry_run=0, export=0, loop=0}
+L3: phases with rows [backbone, morris, nsga], converged rows with three objectives 61, stop rule solve_budget, exit 0 (the search folder not shown)
+L4: front_verification verified_front, verified points 64, pareto_front.json true, A3's source llm
+== the stop record
+stop_record_public.json: none (no stop record)
+stop_record.json: missing
+== the prompt audit (prompt_audit.txt: its count lines and its result line)
+hits: 3
+hits in a prompt: 1
+hits inside a card block, listed apart: 0
+hits in the drawing reader's answer or the fork's script, reported apart: 2
+hits in the errors' causes, which are no prompt, listed apart and not counted: 1
+hits in the vector cache, which is no prompt, listed apart and not counted: 0
+hits not also a value of the sheet: 3
+hits not also a value of the sheet and not printed on the drawing: 0
+result: no hit that is not printed on the drawing or in an error's cause
+== the audit of the test case's names (audit/no_<CASE>_audit.json)
+hits 0 (import 0, string 0); the code commit is the tag's: yes; untracked code files: 0
+== the minutes beside their caps (use_beside_limits.json)
+checks: 0.50 of 10 (given 10) min
+fork: 0.50 of 10 (given 10) min
+basis: 0.50 of 10 (given 10) min
+d0: 0.50 of 10 (given 10) min
+loop: 0.50 of 10 (given 10) min
+accept: 0.50 of 10 (given 10) min
+export: 0.50 of 10 (given 10) min
+dry_run: 0.50 of 10 (given 10) min
+search: 0.50 of 10 (given 10) min
+audit: 0.50 of 10 (given 10) min
+chain: 59.48 of 2160 (given 2160) min
+== the search (paper_summary.json of the search folder that level.json names)
+rows 65, checks 3, budget 65, stop_rule solve_budget, exit 0, restarts 0, front_size 12, feasible 52, sizing_failed 1
+front: verification verified_front, verified points 64, counts {gate_ok=159}
+A4: calls 0, not_asked 0, not_decided 0, restarts_by_a4 0, restarts_by_g1 0, triggers 0, withheld 0; decisions_by_action {}, decisions_by_source {}, errors_by_kind {}, fallbacks_by_kind_and_reason {}
+the light gate: marker removed true, protected files changed 0; the crash drill none; the code commit is the tag's: yes, code dirty false
+== AspenHysys.exe now (the process list)
+AspenHysys.exe processes at 01:20:14 UTC: 0
+== 191.4, item 6, by the run folder's records and the process list
+holds: the chain's exit 0 (its end line) (exit 0)
+holds: level.json: level L4 (L4)
+holds: front_verification verified_front (verified_front)
+holds: no AspenHysys.exe now (0 at 01:20:14 UTC)
+holds: the chain's log keeps no marker (no line marker_kept) (kept after none; removed by the chain after none)
+holds: the line as 191.4, item 5 gives it (yes)
+holds: the tag's commit (yes)
+not read here (191.4, item 7), Haochen's checks by hand: no marker in the copy's logs/notes_B; the copy's git status --porcelain prints the one line (step 9 of the clean copy)
+VERDICT: ENDED AS 191.4, ITEM 6 SAYS, by the run folder's records and the process list (with Haochen's two checks by hand)
+== a draft of machine B's row of REHEARSALS.md (191.4, item 8); <B-S1> marks a cell B-S1 writes
+| 2026-12-06 10:00 to 10:59 | Oracle 3 (`oracle3`), clean rendering | B | 81450c5 (the tag's commit, `test-freeze` and `test-freeze-2`); `git status`: <B-S1> | 191.4, item 5: the rehearsal line, every stage from `checks` to `search` (`--stop-after search`): `--agents on --live-llm --cards basis,reviewer --free-rounds on --solve-budget 65 --morris-r 4 --backbone-evals 6 --deadline-min 2160`, in a PowerShell window of its own | closed | development run | every stage with exit 0 (`checks`, `fork`, `basis`, `d0`, `loop`, `accept`, `export`, `dry_run`, `search`, `audit`) | L4 | none (no stop record): the search stopped by its rule `solve_budget` at 65 rows, the front `verified_front` at 64 points, A3 from llm; the no-<CASE> audit 0 hits; HYSYS in `fork`, `d0`, `loop`, `accept`, `search`; AspenHysys.exe now 0. The prompt audit: no hit that is not printed on the drawing or in an error's cause | none by B-S1 in code | `runs\b_rehearsal_oracle3_1` |
+===== m2_stop_search: as meant (exit 0; a stand-in value in the output: none)
+the path: a stand-in folder under the system's temporary folder
+the run folder's name: a stand-in (read as b_rehearsal_oracle3_1)
+its entries: 19 (audit, level.json, prompt_audit.txt, run_case_command.json, run_case_log.jsonl, stage_accept.out.txt, stage_audit.out.txt, stage_basis.out.txt, stage_checks.out.txt, stage_d0.out.txt, stage_dry_run.out.txt, stage_export.out.txt, stage_fork.out.txt, stage_loop.out.txt, stage_search.out.txt, status.jsonl, stop_record.json, stop_record_public.json, use_beside_limits.json)
+== the command (run_case_command.json)
+kind: development
+case: oracle3
+book: closed
+agents: on
+live_llm: true
+free_rounds: on
+drawing_to_builder: false
+web: false
+stop_after: search
+search_only: false
+deadline_min: 2160
+fake: false
+cards: [basis, reviewer]; stages: [checks, fork, basis, d0, loop, accept, export, dry_run, search, audit]
+remark: none; account: none; fork_from: none; web_block: none
+inputs: answers, image, source_sheet, workbook (their paths and SHA-256 not shown)
+commit: 8145 0c55 (the tag's commit; test-freeze, test-freeze-2)
+git status at the start: 1 line(s): ?? .hsc
+the record's machine is this machine: yes (the name not shown)
+the package file lies in the clean copy: yes (the path not shown)
+started: 2026-12-06 10:00:01 UTC
+the line: as 191.4, item 5 gives it, token for token (33 tokens)
+== the stages (status.jsonl)
+checks: exit 0, run, 10:00:00 to 10:00:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+fork: exit 0, run, 10:01:00 to 10:04:50 (3.8 min), deadline 40.0 min, timed out false, child started true, interrupted false, run id given
+basis: exit 0, run, 10:05:00 to 10:07:50 (2.8 min), deadline 30.0 min, timed out false, child started true, interrupted false, run id given
+d0: exit 0, run, 10:08:00 to 10:09:50 (1.8 min), deadline 20.0 min, timed out false, child started true, interrupted false, run id given
+loop: exit 0, run, 10:10:00 to 10:12:50 (2.8 min), deadline 30.0 min, timed out false, child started true, interrupted false, run id given
+accept: exit 0, run, 10:13:00 to 10:18:50 (5.8 min), deadline 60.0 min, timed out false, child started true, interrupted false, run id given; reviewer_exit 0
+export: exit 0, run, 10:19:00 to 10:19:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+dry_run: exit 0, run, 10:20:00 to 10:20:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+search: exit null, run, 10:21:00 to 10:58:50 (37.8 min), deadline 380.0 min, timed out true, child started true, interrupted false, run id given; the cold verification's wait 30.0 min
+audit: exit 0, run, 10:59:00 to 10:59:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+== the chain's log (run_case_log.jsonl)
+start at 10:00:01: kind development, case oracle3, search_only false
+the deadline of checks: 10.0 min
+the deadline of fork: 10.0 min
+census before fork at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after fork at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of basis: 10.0 min
+the deadline of d0: 10.0 min
+census before d0 at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after d0 at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of loop: 10.0 min
+census before loop at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after loop at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of accept: 10.0 min
+census before accept at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after accept at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of export: 10.0 min
+the deadline of dry_run: 10.0 min
+the deadline of search: 10.0 min
+census before search at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after search at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the search's wait: deadline 500.0 min, grace 10.0 min, whole 530.0 min
+the deadline of audit: 10.0 min
+not_ended after search at 10:58:00: a process (its id and the reason not shown)
+THE MARKER KEPT after search at 10:58:00 (the reason not shown)
+END at 10:59:30: exit 4 (a stage stopped); the attempt counts true; HYSYS stages [fork, d0, loop, accept, search]
+== the level (level.json)
+level: L2
+prompt_audit_result: result: no hit that is not printed on the drawing or in an error's cause
+attempt: counts true, exit 4, interrupted null, HYSYS stages [fork, d0, loop, accept, search]
+run ids given for: basis, d0, loop, accept, export, dry_run, search (the ids not shown)
+L1: fork .hsc files 1 (names not shown), D0's read-back matches the basis block true, exits {basis=0, d0=0, fork=0}
+L2: accepted true, searchable true, base true, exits {accept=0, dry_run=0, export=0, loop=0}
+== the stop record
+stop_record_public.json: stage search, error class timed_out, code file tools/sprint/run_case.py, line null
+stop_record.json: stands and parses as an object (its text not read out)
+== the prompt audit (prompt_audit.txt: its count lines and its result line)
+hits: 3
+hits in a prompt: 1
+hits inside a card block, listed apart: 0
+hits in the drawing reader's answer or the fork's script, reported apart: 2
+hits in the errors' causes, which are no prompt, listed apart and not counted: 1
+hits in the vector cache, which is no prompt, listed apart and not counted: 0
+hits not also a value of the sheet: 3
+hits not also a value of the sheet and not printed on the drawing: 0
+result: no hit that is not printed on the drawing or in an error's cause
+== the audit of the test case's names (audit/no_<CASE>_audit.json)
+hits 0 (import 0, string 0); the code commit is the tag's: yes; untracked code files: 0
+== the minutes beside their caps (use_beside_limits.json)
+checks: 0.50 of 10 (given 10) min
+fork: 0.50 of 10 (given 10) min
+basis: 0.50 of 10 (given 10) min
+d0: 0.50 of 10 (given 10) min
+loop: 0.50 of 10 (given 10) min
+accept: 0.50 of 10 (given 10) min
+export: 0.50 of 10 (given 10) min
+dry_run: 0.50 of 10 (given 10) min
+search: 0.50 of 10 (given 10) min
+audit: 0.50 of 10 (given 10) min
+chain: 59.48 of 2160 (given 2160) min
+== the search (paper_summary.json of the search folder that level.json names)
+paper_summary.json: no search folder named
+== AspenHysys.exe now (the process list)
+AspenHysys.exe processes at 01:20:14 UTC: 0
+== 191.4, item 6, by the run folder's records and the process list
+FAILS: the chain's exit 0 (its end line) (exit 4)
+FAILS: level.json: level L4 (L2)
+FAILS: front_verification verified_front (null)
+holds: no AspenHysys.exe now (0 at 01:20:14 UTC)
+FAILS: the chain's log keeps no marker (no line marker_kept) (kept after search; removed by the chain after none)
+holds: the line as 191.4, item 5 gives it (yes)
+holds: the tag's commit (yes)
+not read here (191.4, item 7), Haochen's checks by hand: no marker in the copy's logs/notes_B; the copy's git status --porcelain prints the one line (step 9 of the clean copy)
+VERDICT: ENDED OTHERWISE (191.4, item 7): no test starts on machine B before B-S1 has read the folder and said so in its note
+== a draft of machine B's row of REHEARSALS.md (191.4, item 8); <B-S1> marks a cell B-S1 writes
+| 2026-12-06 10:00 to 10:59 | Oracle 3 (`oracle3`), clean rendering | B | 81450c5 (the tag's commit, `test-freeze` and `test-freeze-2`); `git status`: <B-S1> | 191.4, item 5: the rehearsal line, every stage from `checks` to `search` (`--stop-after search`): `--agents on --live-llm --cards basis,reviewer --free-rounds on --solve-budget 65 --morris-r 4 --backbone-evals 6 --deadline-min 2160`, in a PowerShell window of its own | closed | development run | `checks` exit 0; `fork` exit 0; `basis` exit 0; `d0` exit 0; `loop` exit 0; `accept` exit 0; `export` exit 0; `dry_run` exit 0; `search` exit null (timed out); `audit` exit 0 | L2 | `search`, `timed_out`, `tools/sprint/run_case.py` line null; the chain's exit 4 | none by B-S1 in code | `runs\b_rehearsal_oracle3_1` |
+===== m3_no_end: as meant (exit 0; a stand-in value in the output: none)
+the path: a stand-in folder under the system's temporary folder
+the run folder's name: a stand-in (read as b_rehearsal_oracle3_1)
+its entries: 2 (run_case_command.json, run_case_log.jsonl)
+== the command (run_case_command.json)
+kind: development
+case: oracle3
+book: closed
+agents: on
+live_llm: true
+free_rounds: on
+drawing_to_builder: false
+web: false
+stop_after: search
+search_only: false
+deadline_min: 2160
+fake: false
+cards: [basis, reviewer]; stages: [checks, fork, basis, d0, loop, accept, export, dry_run, search, audit]
+remark: none; account: none; fork_from: none; web_block: none
+inputs: answers, image, source_sheet, workbook (their paths and SHA-256 not shown)
+commit: 8145 0c55 (the tag's commit; test-freeze, test-freeze-2)
+git status at the start: 1 line(s): ?? .hsc
+the record's machine is this machine: yes (the name not shown)
+the package file lies in the clean copy: yes (the path not shown)
+started: 2026-12-06 10:00:01 UTC
+the line: as 191.4, item 5 gives it, token for token (33 tokens)
+== the stages (status.jsonl)
+status.jsonl: missing
+== the chain's log (run_case_log.jsonl)
+start at 10:00:01: kind development, case oracle3, search_only false
+A START LINE WITH NO END LINE AFTER IT: the command still runs, or it ended without its records (an exit 1, or ended from outside)
+== the level (level.json)
+level.json: <missing>
+== the stop record
+stop_record_public.json: none (no stop record)
+stop_record.json: missing
+== the prompt audit (prompt_audit.txt: its count lines and its result line)
+prompt_audit.txt: missing
+== the audit of the test case's names (audit/no_<CASE>_audit.json)
+no audit file
+== the minutes beside their caps (use_beside_limits.json)
+use_beside_limits.json: <missing>
+== the search (paper_summary.json of the search folder that level.json names)
+paper_summary.json: no search folder named
+== AspenHysys.exe now (the process list)
+AspenHysys.exe processes at 01:20:15 UTC: 0
+== 191.4, item 6, by the run folder's records and the process list
+FAILS: the chain's exit 0 (its end line) (exit null)
+FAILS: level.json: level L4 (null)
+FAILS: front_verification verified_front (null)
+holds: no AspenHysys.exe now (0 at 01:20:15 UTC)
+holds: the chain's log keeps no marker (no line marker_kept) (kept after none; removed by the chain after none)
+holds: the line as 191.4, item 5 gives it (yes)
+holds: the tag's commit (yes)
+not read here (191.4, item 7), Haochen's checks by hand: no marker in the copy's logs/notes_B; the copy's git status --porcelain prints the one line (step 9 of the clean copy)
+VERDICT: ENDED OTHERWISE (191.4, item 7): no test starts on machine B before B-S1 has read the folder and said so in its note
+== a draft of machine B's row of REHEARSALS.md (191.4, item 8); <B-S1> marks a cell B-S1 writes
+| <B-S1> | Oracle 3 (`oracle3`), clean rendering | B | 81450c5 (the tag's commit, `test-freeze` and `test-freeze-2`); `git status`: <B-S1> | 191.4, item 5: the rehearsal line, every stage from `checks` to `search` (`--stop-after search`): `--agents on --live-llm --cards basis,reviewer --free-rounds on --solve-budget 65 --morris-r 4 --backbone-evals 6 --deadline-min 2160`, in a PowerShell window of its own | closed | development run | no stage line | null | no end line: the command still runs, or it ended without its records (an exit 1, or ended from outside); no stop record | none by B-S1 in code | `runs\b_rehearsal_oracle3_1` |
+===== m4_interrupt: as meant (exit 0; a stand-in value in the output: none)
+the path: a stand-in folder under the system's temporary folder
+the run folder's name: a stand-in (read as b_rehearsal_oracle3_1)
+its entries: 16 (audit, level.json, prompt_audit.txt, run_case_command.json, run_case_log.jsonl, stage_accept.out.txt, stage_basis.out.txt, stage_checks.out.txt, stage_d0.out.txt, stage_dry_run.out.txt, stage_export.out.txt, stage_fork.out.txt, stage_loop.out.txt, stage_search.out.txt, status.jsonl, use_beside_limits.json)
+== the command (run_case_command.json)
+kind: development
+case: oracle3
+book: closed
+agents: on
+live_llm: true
+free_rounds: on
+drawing_to_builder: false
+web: false
+stop_after: search
+search_only: false
+deadline_min: 2160
+fake: false
+cards: [basis, reviewer]; stages: [checks, fork, basis, d0, loop, accept, export, dry_run, search, audit]
+remark: none; account: none; fork_from: none; web_block: none
+inputs: answers, image, source_sheet, workbook (their paths and SHA-256 not shown)
+commit: 8145 0c55 (the tag's commit; test-freeze, test-freeze-2)
+git status at the start: 1 line(s): ?? .hsc
+the record's machine is this machine: yes (the name not shown)
+the package file lies in the clean copy: yes (the path not shown)
+started: 2026-12-06 10:00:01 UTC
+the line: as 191.4, item 5 gives it, token for token (33 tokens)
+== the stages (status.jsonl)
+checks: exit 0, run, 10:00:00 to 10:00:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+fork: exit 0, run, 10:01:00 to 10:04:50 (3.8 min), deadline 40.0 min, timed out false, child started true, interrupted false, run id given
+basis: exit 0, run, 10:05:00 to 10:07:50 (2.8 min), deadline 30.0 min, timed out false, child started true, interrupted false, run id given
+d0: exit 0, run, 10:08:00 to 10:09:50 (1.8 min), deadline 20.0 min, timed out false, child started true, interrupted false, run id given
+loop: exit 0, run, 10:10:00 to 10:12:50 (2.8 min), deadline 30.0 min, timed out false, child started true, interrupted false, run id given
+accept: exit 0, run, 10:13:00 to 10:18:50 (5.8 min), deadline 60.0 min, timed out false, child started true, interrupted false, run id given; reviewer_exit 0
+export: exit 0, run, 10:19:00 to 10:19:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+dry_run: exit 0, run, 10:20:00 to 10:20:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+search: exit null, run, 10:21:00 to 10:58:50 (37.8 min), deadline 380.0 min, timed out false, child started null, interrupted true, run id given; the cold verification's wait 30.0 min
+== the chain's log (run_case_log.jsonl)
+start at 10:00:01: kind development, case oracle3, search_only false
+the deadline of checks: 10.0 min
+the deadline of fork: 10.0 min
+census before fork at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after fork at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of basis: 10.0 min
+the deadline of d0: 10.0 min
+census before d0 at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after d0 at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of loop: 10.0 min
+census before loop at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after loop at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of accept: 10.0 min
+census before accept at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after accept at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of export: 10.0 min
+the deadline of dry_run: 10.0 min
+the deadline of search: 10.0 min
+census before search at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after search at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the search's wait: deadline 500.0 min, grace 10.0 min, whole 530.0 min
+the deadline of audit: 10.0 min
+interrupted at search, 10:40:00
+END at 10:40:00: exit null; interrupted at search; the attempt counts true; HYSYS stages [fork, d0, loop, accept, search]
+== the level (level.json)
+level: L2
+prompt_audit_result: result: no hit that is not printed on the drawing or in an error's cause
+attempt: counts true, exit null, interrupted search, HYSYS stages [fork, d0, loop, accept, search]
+run ids given for: basis, d0, loop, accept, export, dry_run, search (the ids not shown)
+L1: fork .hsc files 1 (names not shown), D0's read-back matches the basis block true, exits {basis=0, d0=0, fork=0}
+L2: accepted true, searchable true, base true, exits {accept=0, dry_run=0, export=0, loop=0}
+== the stop record
+stop_record_public.json: none (no stop record)
+stop_record.json: missing
+== the prompt audit (prompt_audit.txt: its count lines and its result line)
+hits: 3
+hits in a prompt: 1
+hits inside a card block, listed apart: 0
+hits in the drawing reader's answer or the fork's script, reported apart: 2
+hits in the errors' causes, which are no prompt, listed apart and not counted: 1
+hits in the vector cache, which is no prompt, listed apart and not counted: 0
+hits not also a value of the sheet: 3
+hits not also a value of the sheet and not printed on the drawing: 0
+result: no hit that is not printed on the drawing or in an error's cause
+== the audit of the test case's names (audit/no_<CASE>_audit.json)
+hits 0 (import 0, string 0); the code commit is the tag's: yes; untracked code files: 0
+== the minutes beside their caps (use_beside_limits.json)
+checks: 0.50 of 10 (given 10) min
+fork: 0.50 of 10 (given 10) min
+basis: 0.50 of 10 (given 10) min
+d0: 0.50 of 10 (given 10) min
+loop: 0.50 of 10 (given 10) min
+accept: 0.50 of 10 (given 10) min
+export: 0.50 of 10 (given 10) min
+dry_run: 0.50 of 10 (given 10) min
+search: 0.50 of 10 (given 10) min
+audit: 0.50 of 10 (given 10) min
+chain: 59.48 of 2160 (given 2160) min
+== the search (paper_summary.json of the search folder that level.json names)
+paper_summary.json: no search folder named
+== AspenHysys.exe now (the process list)
+AspenHysys.exe processes at 01:20:15 UTC: 0
+== 191.4, item 6, by the run folder's records and the process list
+FAILS: the chain's exit 0 (its end line) (exit null)
+FAILS: level.json: level L4 (L2)
+FAILS: front_verification verified_front (null)
+holds: no AspenHysys.exe now (0 at 01:20:15 UTC)
+holds: the chain's log keeps no marker (no line marker_kept) (kept after none; removed by the chain after none)
+holds: the line as 191.4, item 5 gives it (yes)
+holds: the tag's commit (yes)
+not read here (191.4, item 7), Haochen's checks by hand: no marker in the copy's logs/notes_B; the copy's git status --porcelain prints the one line (step 9 of the clean copy)
+VERDICT: ENDED OTHERWISE (191.4, item 7): no test starts on machine B before B-S1 has read the folder and said so in its note
+== a draft of machine B's row of REHEARSALS.md (191.4, item 8); <B-S1> marks a cell B-S1 writes
+| 2026-12-06 10:00 to 10:40 | Oracle 3 (`oracle3`), clean rendering | B | 81450c5 (the tag's commit, `test-freeze` and `test-freeze-2`); `git status`: <B-S1> | 191.4, item 5: the rehearsal line, every stage from `checks` to `search` (`--stop-after search`): `--agents on --live-llm --cards basis,reviewer --free-rounds on --solve-budget 65 --morris-r 4 --backbone-evals 6 --deadline-min 2160`, in a PowerShell window of its own | closed | development run | `checks` exit 0; `fork` exit 0; `basis` exit 0; `d0` exit 0; `loop` exit 0; `accept` exit 0; `export` exit 0; `dry_run` exit 0; `search` exit null (interrupted) | L2 | no stop record; the chain's exit null; interrupted at `search`; the marker kept by the chain after none | none by B-S1 in code | `runs\b_rehearsal_oracle3_1` |
+===== m5_exit6: as meant (exit 0; a stand-in value in the output: none)
+the path: a stand-in folder under the system's temporary folder
+the run folder's name: a stand-in (read as b_rehearsal_oracle3_1)
+its entries: 18 (audit, level.json, prompt_audit.txt, run_case_command.json, run_case_log.jsonl, search, stage_accept.out.txt, stage_audit.out.txt, stage_basis.out.txt, stage_checks.out.txt, stage_d0.out.txt, stage_dry_run.out.txt, stage_export.out.txt, stage_fork.out.txt, stage_loop.out.txt, stage_search.out.txt, status.jsonl, use_beside_limits.json)
+== the command (run_case_command.json)
+kind: development
+case: oracle3
+book: closed
+agents: on
+live_llm: true
+free_rounds: on
+drawing_to_builder: false
+web: false
+stop_after: search
+search_only: false
+deadline_min: 2160
+fake: false
+cards: [basis, reviewer]; stages: [checks, fork, basis, d0, loop, accept, export, dry_run, search, audit]
+remark: none; account: none; fork_from: none; web_block: none
+inputs: answers, image, source_sheet, workbook (their paths and SHA-256 not shown)
+commit: 8145 0c55 (the tag's commit; test-freeze, test-freeze-2)
+git status at the start: 1 line(s): ?? .hsc
+the record's machine is this machine: yes (the name not shown)
+the package file lies in the clean copy: yes (the path not shown)
+started: 2026-12-06 10:00:01 UTC
+the line: as 191.4, item 5 gives it, token for token (33 tokens)
+== the stages (status.jsonl)
+checks: exit 0, run, 10:00:00 to 10:00:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+fork: exit 0, run, 10:01:00 to 10:04:50 (3.8 min), deadline 40.0 min, timed out false, child started true, interrupted false, run id given
+basis: exit 0, run, 10:05:00 to 10:07:50 (2.8 min), deadline 30.0 min, timed out false, child started true, interrupted false, run id given
+d0: exit 0, run, 10:08:00 to 10:09:50 (1.8 min), deadline 20.0 min, timed out false, child started true, interrupted false, run id given
+loop: exit 0, run, 10:10:00 to 10:12:50 (2.8 min), deadline 30.0 min, timed out false, child started true, interrupted false, run id given
+accept: exit 0, run, 10:13:00 to 10:18:50 (5.8 min), deadline 60.0 min, timed out false, child started true, interrupted false, run id given; reviewer_exit 0
+export: exit 0, run, 10:19:00 to 10:19:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+dry_run: exit 0, run, 10:20:00 to 10:20:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+search: exit 0, run, 10:21:00 to 10:58:50 (37.8 min), deadline 380.0 min, timed out false, child started true, interrupted false, run id given; the cold verification's wait 30.0 min
+audit: exit 0, run, 10:59:00 to 10:59:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+== the chain's log (run_case_log.jsonl)
+start at 10:00:01: kind development, case oracle3, search_only false
+the deadline of checks: 10.0 min
+the deadline of fork: 10.0 min
+census before fork at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after fork at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of basis: 10.0 min
+the deadline of d0: 10.0 min
+census before d0 at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after d0 at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of loop: 10.0 min
+census before loop at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after loop at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of accept: 10.0 min
+census before accept at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after accept at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of export: 10.0 min
+the deadline of dry_run: 10.0 min
+the deadline of search: 10.0 min
+census before search at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after search at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the search's wait: deadline 500.0 min, grace 10.0 min, whole 530.0 min
+the deadline of audit: 10.0 min
+not_ended after search at 10:58:00: a process (its id and the reason not shown)
+THE MARKER KEPT after search at 10:58:00 (the reason not shown)
+END at 10:59:30: exit 6 (a new AspenHysys.exe not ended); the attempt counts true; HYSYS stages [fork, d0, loop, accept, search]
+== the level (level.json)
+level: L4
+prompt_audit_result: result: no hit that is not printed on the drawing or in an error's cause
+attempt: counts true, exit 6, interrupted null, HYSYS stages [fork, d0, loop, accept, search]
+run ids given for: basis, d0, loop, accept, export, dry_run, search (the ids not shown)
+L1: fork .hsc files 1 (names not shown), D0's read-back matches the basis block true, exits {basis=0, d0=0, fork=0}
+L2: accepted true, searchable true, base true, exits {accept=0, dry_run=0, export=0, loop=0}
+L3: phases with rows [backbone, morris, nsga], converged rows with three objectives 61, stop rule solve_budget, exit 0 (the search folder not shown)
+L4: front_verification verified_front, verified points 64, pareto_front.json true, A3's source llm
+== the stop record
+stop_record_public.json: none (no stop record)
+stop_record.json: missing
+== the prompt audit (prompt_audit.txt: its count lines and its result line)
+hits: 3
+hits in a prompt: 1
+hits inside a card block, listed apart: 0
+hits in the drawing reader's answer or the fork's script, reported apart: 2
+hits in the errors' causes, which are no prompt, listed apart and not counted: 1
+hits in the vector cache, which is no prompt, listed apart and not counted: 0
+hits not also a value of the sheet: 3
+hits not also a value of the sheet and not printed on the drawing: 0
+result: no hit that is not printed on the drawing or in an error's cause
+== the audit of the test case's names (audit/no_<CASE>_audit.json)
+hits 0 (import 0, string 0); the code commit is the tag's: yes; untracked code files: 0
+== the minutes beside their caps (use_beside_limits.json)
+checks: 0.50 of 10 (given 10) min
+fork: 0.50 of 10 (given 10) min
+basis: 0.50 of 10 (given 10) min
+d0: 0.50 of 10 (given 10) min
+loop: 0.50 of 10 (given 10) min
+accept: 0.50 of 10 (given 10) min
+export: 0.50 of 10 (given 10) min
+dry_run: 0.50 of 10 (given 10) min
+search: 0.50 of 10 (given 10) min
+audit: 0.50 of 10 (given 10) min
+chain: 59.48 of 2160 (given 2160) min
+== the search (paper_summary.json of the search folder that level.json names)
+rows 65, checks 3, budget 65, stop_rule solve_budget, exit 0, restarts 0, front_size 12, feasible 52, sizing_failed 1
+front: verification verified_front, verified points 64, counts {gate_ok=159}
+A4: calls 0, not_asked 0, not_decided 0, restarts_by_a4 0, restarts_by_g1 0, triggers 0, withheld 0; decisions_by_action {}, decisions_by_source {}, errors_by_kind {}, fallbacks_by_kind_and_reason {}
+the light gate: marker removed true, protected files changed 0; the crash drill none; the code commit is the tag's: yes, code dirty false
+== AspenHysys.exe now (the process list)
+AspenHysys.exe processes at 01:20:16 UTC: 0
+== 191.4, item 6, by the run folder's records and the process list
+FAILS: the chain's exit 0 (its end line) (exit 6)
+holds: level.json: level L4 (L4)
+holds: front_verification verified_front (verified_front)
+holds: no AspenHysys.exe now (0 at 01:20:16 UTC)
+FAILS: the chain's log keeps no marker (no line marker_kept) (kept after search; removed by the chain after none)
+holds: the line as 191.4, item 5 gives it (yes)
+holds: the tag's commit (yes)
+not read here (191.4, item 7), Haochen's checks by hand: no marker in the copy's logs/notes_B; the copy's git status --porcelain prints the one line (step 9 of the clean copy)
+VERDICT: ENDED OTHERWISE (191.4, item 7): no test starts on machine B before B-S1 has read the folder and said so in its note
+== a draft of machine B's row of REHEARSALS.md (191.4, item 8); <B-S1> marks a cell B-S1 writes
+| 2026-12-06 10:00 to 10:59 | Oracle 3 (`oracle3`), clean rendering | B | 81450c5 (the tag's commit, `test-freeze` and `test-freeze-2`); `git status`: <B-S1> | 191.4, item 5: the rehearsal line, every stage from `checks` to `search` (`--stop-after search`): `--agents on --live-llm --cards basis,reviewer --free-rounds on --solve-budget 65 --morris-r 4 --backbone-evals 6 --deadline-min 2160`, in a PowerShell window of its own | closed | development run | every stage with exit 0 (`checks`, `fork`, `basis`, `d0`, `loop`, `accept`, `export`, `dry_run`, `search`, `audit`) | L4 | no stop record; the chain's exit 6 (a new AspenHysys.exe not ended); the marker kept by the chain after `search` | none by B-S1 in code | `runs\b_rehearsal_oracle3_1` |
+===== m6_refused: as meant (exit 0; a stand-in value in the output: none)
+the path: a stand-in folder under the system's temporary folder
+the run folder's name: a stand-in (read as b_rehearsal_oracle3_1)
+its entries: 5 (level.json, run_case_command.json, run_case_log.jsonl, status.jsonl, use_beside_limits.json)
+== the command (run_case_command.json)
+kind: development
+case: oracle3
+book: closed
+agents: on
+live_llm: true
+free_rounds: on
+drawing_to_builder: false
+web: false
+stop_after: search
+search_only: false
+deadline_min: 2160
+fake: false
+cards: [basis, reviewer]; stages: [checks, fork, basis, d0, loop, accept, export, dry_run, search, audit]
+remark: none; account: none; fork_from: none; web_block: none
+inputs: answers, image, source_sheet, workbook (their paths and SHA-256 not shown)
+commit: 8145 0c55 (the tag's commit; test-freeze, test-freeze-2)
+git status at the start: 1 line(s): ?? .hsc
+the record's machine is this machine: yes (the name not shown)
+the package file lies in the clean copy: yes (the path not shown)
+started: 2026-12-06 10:00:01 UTC
+the line: as 191.4, item 5 gives it, token for token (33 tokens)
+== the stages (status.jsonl)
+== the chain's log (run_case_log.jsonl)
+start at 10:00:01: kind development, case oracle3, search_only false
+refused at 10:00:02 (the text not shown)
+END at 10:00:03: exit 2 (refused); the attempt counts false; HYSYS stages []
+== the level (level.json)
+level: null
+prompt_audit_result: <not shown>
+attempt: counts false, exit 2, interrupted null, HYSYS stages []
+run ids given for:  (the ids not shown)
+== the stop record
+stop_record_public.json: none (no stop record)
+stop_record.json: missing
+== the prompt audit (prompt_audit.txt: its count lines and its result line)
+prompt_audit.txt: missing
+== the audit of the test case's names (audit/no_<CASE>_audit.json)
+no audit file
+== the minutes beside their caps (use_beside_limits.json)
+checks: 0.50 of 10 (given 10) min
+fork: 0.50 of 10 (given 10) min
+basis: 0.50 of 10 (given 10) min
+d0: 0.50 of 10 (given 10) min
+loop: 0.50 of 10 (given 10) min
+accept: 0.50 of 10 (given 10) min
+export: 0.50 of 10 (given 10) min
+dry_run: 0.50 of 10 (given 10) min
+search: 0.50 of 10 (given 10) min
+audit: 0.50 of 10 (given 10) min
+chain: 59.48 of 2160 (given 2160) min
+== the search (paper_summary.json of the search folder that level.json names)
+paper_summary.json: no search folder named
+== AspenHysys.exe now (the process list)
+AspenHysys.exe processes at 01:20:17 UTC: 0
+== 191.4, item 6, by the run folder's records and the process list
+FAILS: the chain's exit 0 (its end line) (exit 2)
+FAILS: level.json: level L4 (null)
+FAILS: front_verification verified_front (null)
+holds: no AspenHysys.exe now (0 at 01:20:17 UTC)
+holds: the chain's log keeps no marker (no line marker_kept) (kept after none; removed by the chain after none)
+holds: the line as 191.4, item 5 gives it (yes)
+holds: the tag's commit (yes)
+not read here (191.4, item 7), Haochen's checks by hand: no marker in the copy's logs/notes_B; the copy's git status --porcelain prints the one line (step 9 of the clean copy)
+VERDICT: ENDED OTHERWISE (191.4, item 7): no test starts on machine B before B-S1 has read the folder and said so in its note
+== a draft of machine B's row of REHEARSALS.md (191.4, item 8); <B-S1> marks a cell B-S1 writes
+| 2026-12-06 10:00 to 10:00 | Oracle 3 (`oracle3`), clean rendering | B | 81450c5 (the tag's commit, `test-freeze` and `test-freeze-2`); `git status`: <B-S1> | 191.4, item 5: the rehearsal line, every stage from `checks` to `search` (`--stop-after search`): `--agents on --live-llm --cards basis,reviewer --free-rounds on --solve-budget 65 --morris-r 4 --backbone-evals 6 --deadline-min 2160`, in a PowerShell window of its own | closed | development run | no stage line | null | no stop record; the chain's exit 2 (refused); the marker kept by the chain after none | none by B-S1 in code | `runs\b_rehearsal_oracle3_1` |
+===== m7_line_differs: as meant (exit 0; a stand-in value in the output: none)
+the path: a stand-in folder under the system's temporary folder
+the run folder's name: a stand-in (read as b_rehearsal_oracle3_1)
+its entries: 18 (audit, level.json, prompt_audit.txt, run_case_command.json, run_case_log.jsonl, search, stage_accept.out.txt, stage_audit.out.txt, stage_basis.out.txt, stage_checks.out.txt, stage_d0.out.txt, stage_dry_run.out.txt, stage_export.out.txt, stage_fork.out.txt, stage_loop.out.txt, stage_search.out.txt, status.jsonl, use_beside_limits.json)
+== the command (run_case_command.json)
+kind: development
+case: oracle3
+book: closed
+agents: on
+live_llm: true
+free_rounds: on
+drawing_to_builder: false
+web: false
+stop_after: search
+search_only: false
+deadline_min: 2160
+fake: false
+cards: [basis, reviewer]; stages: [checks, fork, basis, d0, loop, accept, export, dry_run, search, audit]
+remark: none; account: none; fork_from: none; web_block: none
+inputs: answers, image, source_sheet, workbook (their paths and SHA-256 not shown)
+commit: 0123 4567 (NOT the tag's commit)
+git status at the start: 2 line(s): ?? .hsc;  M .py
+the record's machine is this machine: yes (the name not shown)
+the package file lies in the clean copy: yes (the path not shown)
+started: 2026-12-06 10:00:01 UTC
+the line: NOT as 191.4, item 5 gives it: 33 tokens, 191.4's 33
+  token 16: typed logs\notes_A\HYSYS_IN_USE_rehearsal.md; 191.4 gives logs\notes_B\HYSYS_IN_USE_rehearsal.md
+  token 29: typed 70; 191.4 gives 65
+== the stages (status.jsonl)
+checks: exit 0, run, 10:00:00 to 10:00:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+fork: exit 0, run, 10:01:00 to 10:04:50 (3.8 min), deadline 40.0 min, timed out false, child started true, interrupted false, run id given
+basis: exit 0, run, 10:05:00 to 10:07:50 (2.8 min), deadline 30.0 min, timed out false, child started true, interrupted false, run id given
+d0: exit 0, run, 10:08:00 to 10:09:50 (1.8 min), deadline 20.0 min, timed out false, child started true, interrupted false, run id given
+loop: exit 0, run, 10:10:00 to 10:12:50 (2.8 min), deadline 30.0 min, timed out false, child started true, interrupted false, run id given
+accept: exit 0, run, 10:13:00 to 10:18:50 (5.8 min), deadline 60.0 min, timed out false, child started true, interrupted false, run id given; reviewer_exit 0
+export: exit 0, run, 10:19:00 to 10:19:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+dry_run: exit 0, run, 10:20:00 to 10:20:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+search: exit 0, run, 10:21:00 to 10:58:50 (37.8 min), deadline 380.0 min, timed out false, child started true, interrupted false, run id given; the cold verification's wait 30.0 min
+audit: exit 0, run, 10:59:00 to 10:59:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+== the chain's log (run_case_log.jsonl)
+start at 10:00:01: kind development, case oracle3, search_only false
+the deadline of checks: 10.0 min
+the deadline of fork: 10.0 min
+census before fork at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after fork at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of basis: 10.0 min
+the deadline of d0: 10.0 min
+census before d0 at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after d0 at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of loop: 10.0 min
+census before loop at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after loop at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of accept: 10.0 min
+census before accept at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after accept at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of export: 10.0 min
+the deadline of dry_run: 10.0 min
+the deadline of search: 10.0 min
+census before search at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after search at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the search's wait: deadline 500.0 min, grace 10.0 min, whole 530.0 min
+the deadline of audit: 10.0 min
+END at 10:59:30: exit 0 (done); the attempt counts true; HYSYS stages [fork, d0, loop, accept, search]
+== the level (level.json)
+level: L4
+prompt_audit_result: result: no hit that is not printed on the drawing or in an error's cause
+attempt: counts true, exit 0, interrupted null, HYSYS stages [fork, d0, loop, accept, search]
+run ids given for: basis, d0, loop, accept, export, dry_run, search (the ids not shown)
+L1: fork .hsc files 1 (names not shown), D0's read-back matches the basis block true, exits {basis=0, d0=0, fork=0}
+L2: accepted true, searchable true, base true, exits {accept=0, dry_run=0, export=0, loop=0}
+L3: phases with rows [backbone, morris, nsga], converged rows with three objectives 61, stop rule solve_budget, exit 0 (the search folder not shown)
+L4: front_verification verified_front, verified points 64, pareto_front.json true, A3's source llm
+== the stop record
+stop_record_public.json: none (no stop record)
+stop_record.json: missing
+== the prompt audit (prompt_audit.txt: its count lines and its result line)
+hits: 3
+hits in a prompt: 1
+hits inside a card block, listed apart: 0
+hits in the drawing reader's answer or the fork's script, reported apart: 2
+hits in the errors' causes, which are no prompt, listed apart and not counted: 1
+hits in the vector cache, which is no prompt, listed apart and not counted: 0
+hits not also a value of the sheet: 3
+hits not also a value of the sheet and not printed on the drawing: 0
+result: no hit that is not printed on the drawing or in an error's cause
+== the audit of the test case's names (audit/no_<CASE>_audit.json)
+hits 0 (import 0, string 0); the code commit is the tag's: yes; untracked code files: 0
+== the minutes beside their caps (use_beside_limits.json)
+checks: 0.50 of 10 (given 10) min
+fork: 0.50 of 10 (given 10) min
+basis: 0.50 of 10 (given 10) min
+d0: 0.50 of 10 (given 10) min
+loop: 0.50 of 10 (given 10) min
+accept: 0.50 of 10 (given 10) min
+export: 0.50 of 10 (given 10) min
+dry_run: 0.50 of 10 (given 10) min
+search: 0.50 of 10 (given 10) min
+audit: 0.50 of 10 (given 10) min
+chain: 59.48 of 2160 (given 2160) min
+== the search (paper_summary.json of the search folder that level.json names)
+rows 65, checks 3, budget 65, stop_rule solve_budget, exit 0, restarts 0, front_size 12, feasible 52, sizing_failed 1
+front: verification verified_front, verified points 64, counts {gate_ok=159}
+A4: calls 0, not_asked 0, not_decided 0, restarts_by_a4 0, restarts_by_g1 0, triggers 0, withheld 0; decisions_by_action {}, decisions_by_source {}, errors_by_kind {}, fallbacks_by_kind_and_reason {}
+the light gate: marker removed true, protected files changed 0; the crash drill none; the code commit is the tag's: yes, code dirty false
+== AspenHysys.exe now (the process list)
+AspenHysys.exe processes at 01:20:17 UTC: 0
+== 191.4, item 6, by the run folder's records and the process list
+holds: the chain's exit 0 (its end line) (exit 0)
+holds: level.json: level L4 (L4)
+holds: front_verification verified_front (verified_front)
+holds: no AspenHysys.exe now (0 at 01:20:17 UTC)
+holds: the chain's log keeps no marker (no line marker_kept) (kept after none; removed by the chain after none)
+FAILS: the line as 191.4, item 5 gives it (no)
+FAILS: the tag's commit (no)
+not read here (191.4, item 7), Haochen's checks by hand: no marker in the copy's logs/notes_B; the copy's git status --porcelain prints the one line (step 9 of the clean copy)
+VERDICT: ENDED OTHERWISE (191.4, item 7): no test starts on machine B before B-S1 has read the folder and said so in its note
+== a draft of machine B's row of REHEARSALS.md (191.4, item 8); <B-S1> marks a cell B-S1 writes
+| 2026-12-06 10:00 to 10:59 | Oracle 3 (`oracle3`), clean rendering | B | <B-S1>: NOT the tag's commit | <B-S1>: the line is not 191.4, item 5's | closed | development run | every stage with exit 0 (`checks`, `fork`, `basis`, `d0`, `loop`, `accept`, `export`, `dry_run`, `search`, `audit`) | L4 | none (no stop record): the search stopped by its rule `solve_budget` at 65 rows, the front `verified_front` at 64 points, A3 from llm; the no-<CASE> audit 0 hits; HYSYS in `fork`, `d0`, `loop`, `accept`, `search`; AspenHysys.exe now 0. The prompt audit: no hit that is not printed on the drawing or in an error's cause | none by B-S1 in code | `runs\b_rehearsal_oracle3_1` |
+===== m8_front_not_verified: as meant (exit 0; a stand-in value in the output: none)
+the path: a stand-in folder under the system's temporary folder
+the run folder's name: a stand-in (read as b_rehearsal_oracle3_1)
+its entries: 18 (audit, level.json, prompt_audit.txt, run_case_command.json, run_case_log.jsonl, search, stage_accept.out.txt, stage_audit.out.txt, stage_basis.out.txt, stage_checks.out.txt, stage_d0.out.txt, stage_dry_run.out.txt, stage_export.out.txt, stage_fork.out.txt, stage_loop.out.txt, stage_search.out.txt, status.jsonl, use_beside_limits.json)
+== the command (run_case_command.json)
+kind: development
+case: oracle3
+book: closed
+agents: on
+live_llm: true
+free_rounds: on
+drawing_to_builder: false
+web: false
+stop_after: search
+search_only: false
+deadline_min: 2160
+fake: false
+cards: [basis, reviewer]; stages: [checks, fork, basis, d0, loop, accept, export, dry_run, search, audit]
+remark: none; account: none; fork_from: none; web_block: none
+inputs: answers, image, source_sheet, workbook (their paths and SHA-256 not shown)
+commit: 8145 0c55 (the tag's commit; test-freeze, test-freeze-2)
+git status at the start: 1 line(s): ?? .hsc
+the record's machine is this machine: yes (the name not shown)
+the package file lies in the clean copy: yes (the path not shown)
+started: 2026-12-06 10:00:01 UTC
+the line: as 191.4, item 5 gives it, token for token (33 tokens)
+== the stages (status.jsonl)
+checks: exit 0, run, 10:00:00 to 10:00:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+fork: exit 0, run, 10:01:00 to 10:04:50 (3.8 min), deadline 40.0 min, timed out false, child started true, interrupted false, run id given
+basis: exit 0, run, 10:05:00 to 10:07:50 (2.8 min), deadline 30.0 min, timed out false, child started true, interrupted false, run id given
+d0: exit 0, run, 10:08:00 to 10:09:50 (1.8 min), deadline 20.0 min, timed out false, child started true, interrupted false, run id given
+loop: exit 0, run, 10:10:00 to 10:12:50 (2.8 min), deadline 30.0 min, timed out false, child started true, interrupted false, run id given
+accept: exit 0, run, 10:13:00 to 10:18:50 (5.8 min), deadline 60.0 min, timed out false, child started true, interrupted false, run id given; reviewer_exit 0
+export: exit 0, run, 10:19:00 to 10:19:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+dry_run: exit 0, run, 10:20:00 to 10:20:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+search: exit 0, run, 10:21:00 to 10:58:50 (37.8 min), deadline 380.0 min, timed out false, child started true, interrupted false, run id given; the cold verification's wait 30.0 min
+audit: exit 0, run, 10:59:00 to 10:59:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+== the chain's log (run_case_log.jsonl)
+start at 10:00:01: kind development, case oracle3, search_only false
+the deadline of checks: 10.0 min
+the deadline of fork: 10.0 min
+census before fork at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after fork at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of basis: 10.0 min
+the deadline of d0: 10.0 min
+census before d0 at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after d0 at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of loop: 10.0 min
+census before loop at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after loop at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of accept: 10.0 min
+census before accept at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after accept at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of export: 10.0 min
+the deadline of dry_run: 10.0 min
+the deadline of search: 10.0 min
+census before search at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after search at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the search's wait: deadline 500.0 min, grace 10.0 min, whole 530.0 min
+the deadline of audit: 10.0 min
+END at 10:59:30: exit 0 (done); the attempt counts true; HYSYS stages [fork, d0, loop, accept, search]
+== the level (level.json)
+level: L3
+prompt_audit_result: result: no hit that is not printed on the drawing or in an error's cause
+attempt: counts true, exit 0, interrupted null, HYSYS stages [fork, d0, loop, accept, search]
+run ids given for: basis, d0, loop, accept, export, dry_run, search (the ids not shown)
+L1: fork .hsc files 1 (names not shown), D0's read-back matches the basis block true, exits {basis=0, d0=0, fork=0}
+L2: accepted true, searchable true, base true, exits {accept=0, dry_run=0, export=0, loop=0}
+L3: phases with rows [backbone, morris, nsga], converged rows with three objectives 61, stop rule solve_budget, exit 0 (the search folder not shown)
+L4: front_verification not_verified, verified points 64, pareto_front.json true, A3's source llm
+== the stop record
+stop_record_public.json: none (no stop record)
+stop_record.json: missing
+== the prompt audit (prompt_audit.txt: its count lines and its result line)
+hits: 3
+hits in a prompt: 1
+hits inside a card block, listed apart: 0
+hits in the drawing reader's answer or the fork's script, reported apart: 2
+hits in the errors' causes, which are no prompt, listed apart and not counted: 1
+hits in the vector cache, which is no prompt, listed apart and not counted: 0
+hits not also a value of the sheet: 3
+hits not also a value of the sheet and not printed on the drawing: 0
+result: no hit that is not printed on the drawing or in an error's cause
+== the audit of the test case's names (audit/no_<CASE>_audit.json)
+hits 0 (import 0, string 0); the code commit is the tag's: yes; untracked code files: 0
+== the minutes beside their caps (use_beside_limits.json)
+checks: 0.50 of 10 (given 10) min
+fork: 0.50 of 10 (given 10) min
+basis: 0.50 of 10 (given 10) min
+d0: 0.50 of 10 (given 10) min
+loop: 0.50 of 10 (given 10) min
+accept: 0.50 of 10 (given 10) min
+export: 0.50 of 10 (given 10) min
+dry_run: 0.50 of 10 (given 10) min
+search: 0.50 of 10 (given 10) min
+audit: 0.50 of 10 (given 10) min
+chain: 59.48 of 2160 (given 2160) min
+== the search (paper_summary.json of the search folder that level.json names)
+rows 65, checks 3, budget 65, stop_rule solve_budget, exit 0, restarts 0, front_size 12, feasible 52, sizing_failed 1
+front: verification not_verified, verified points 64, counts {gate_ok=159}
+A4: calls 0, not_asked 0, not_decided 0, restarts_by_a4 0, restarts_by_g1 0, triggers 0, withheld 0; decisions_by_action {}, decisions_by_source {}, errors_by_kind {}, fallbacks_by_kind_and_reason {}
+the light gate: marker removed true, protected files changed 0; the crash drill none; the code commit is the tag's: yes, code dirty false
+== AspenHysys.exe now (the process list)
+AspenHysys.exe processes at 01:20:18 UTC: 0
+== 191.4, item 6, by the run folder's records and the process list
+holds: the chain's exit 0 (its end line) (exit 0)
+FAILS: level.json: level L4 (L3)
+FAILS: front_verification verified_front (not_verified)
+holds: no AspenHysys.exe now (0 at 01:20:18 UTC)
+holds: the chain's log keeps no marker (no line marker_kept) (kept after none; removed by the chain after none)
+holds: the line as 191.4, item 5 gives it (yes)
+holds: the tag's commit (yes)
+not read here (191.4, item 7), Haochen's checks by hand: no marker in the copy's logs/notes_B; the copy's git status --porcelain prints the one line (step 9 of the clean copy)
+VERDICT: ENDED OTHERWISE (191.4, item 7): no test starts on machine B before B-S1 has read the folder and said so in its note
+== a draft of machine B's row of REHEARSALS.md (191.4, item 8); <B-S1> marks a cell B-S1 writes
+| 2026-12-06 10:00 to 10:59 | Oracle 3 (`oracle3`), clean rendering | B | 81450c5 (the tag's commit, `test-freeze` and `test-freeze-2`); `git status`: <B-S1> | 191.4, item 5: the rehearsal line, every stage from `checks` to `search` (`--stop-after search`): `--agents on --live-llm --cards basis,reviewer --free-rounds on --solve-budget 65 --morris-r 4 --backbone-evals 6 --deadline-min 2160`, in a PowerShell window of its own | closed | development run | every stage with exit 0 (`checks`, `fork`, `basis`, `d0`, `loop`, `accept`, `export`, `dry_run`, `search`, `audit`) | L3 | none (no stop record): the search stopped by its rule `solve_budget` at 65 rows, the front `not_verified` at 64 points, A3 from llm; the no-<CASE> audit 0 hits; HYSYS in `fork`, `d0`, `loop`, `accept`, `search`; AspenHysys.exe now 0. The prompt audit: no hit that is not printed on the drawing or in an error's cause | none by B-S1 in code | `runs\b_rehearsal_oracle3_1` |
+===== m9_prompt_hits: as meant (exit 0; a stand-in value in the output: none)
+the path: a stand-in folder under the system's temporary folder
+the run folder's name: a stand-in (read as b_rehearsal_oracle3_1)
+its entries: 18 (audit, level.json, prompt_audit.txt, run_case_command.json, run_case_log.jsonl, search, stage_accept.out.txt, stage_audit.out.txt, stage_basis.out.txt, stage_checks.out.txt, stage_d0.out.txt, stage_dry_run.out.txt, stage_export.out.txt, stage_fork.out.txt, stage_loop.out.txt, stage_search.out.txt, status.jsonl, use_beside_limits.json)
+== the command (run_case_command.json)
+kind: development
+case: oracle3
+book: closed
+agents: on
+live_llm: true
+free_rounds: on
+drawing_to_builder: false
+web: false
+stop_after: search
+search_only: false
+deadline_min: 2160
+fake: false
+cards: [basis, reviewer]; stages: [checks, fork, basis, d0, loop, accept, export, dry_run, search, audit]
+remark: none; account: none; fork_from: none; web_block: none
+inputs: answers, image, source_sheet, workbook (their paths and SHA-256 not shown)
+commit: 8145 0c55 (the tag's commit; test-freeze, test-freeze-2)
+git status at the start: 1 line(s): ?? .hsc
+the record's machine is this machine: yes (the name not shown)
+the package file lies in the clean copy: yes (the path not shown)
+started: 2026-12-06 10:00:01 UTC
+the line: as 191.4, item 5 gives it, token for token (33 tokens)
+== the stages (status.jsonl)
+checks: exit 0, run, 10:00:00 to 10:00:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+fork: exit 0, run, 10:01:00 to 10:04:50 (3.8 min), deadline 40.0 min, timed out false, child started true, interrupted false, run id given
+basis: exit 0, run, 10:05:00 to 10:07:50 (2.8 min), deadline 30.0 min, timed out false, child started true, interrupted false, run id given
+d0: exit 0, run, 10:08:00 to 10:09:50 (1.8 min), deadline 20.0 min, timed out false, child started true, interrupted false, run id given
+loop: exit 0, run, 10:10:00 to 10:12:50 (2.8 min), deadline 30.0 min, timed out false, child started true, interrupted false, run id given
+accept: exit 0, run, 10:13:00 to 10:18:50 (5.8 min), deadline 60.0 min, timed out false, child started true, interrupted false, run id given; reviewer_exit 0
+export: exit 0, run, 10:19:00 to 10:19:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+dry_run: exit 0, run, 10:20:00 to 10:20:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+search: exit 0, run, 10:21:00 to 10:58:50 (37.8 min), deadline 380.0 min, timed out false, child started true, interrupted false, run id given; the cold verification's wait 30.0 min
+audit: exit 1, run, 10:59:00 to 10:59:50 (0.8 min), deadline 10.0 min, timed out false, child started true, interrupted false, run id given
+== the chain's log (run_case_log.jsonl)
+start at 10:00:01: kind development, case oracle3, search_only false
+the deadline of checks: 10.0 min
+the deadline of fork: 10.0 min
+census before fork at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after fork at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of basis: 10.0 min
+the deadline of d0: 10.0 min
+census before d0 at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after d0 at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of loop: 10.0 min
+census before loop at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after loop at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of accept: 10.0 min
+census before accept at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after accept at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the deadline of export: 10.0 min
+the deadline of dry_run: 10.0 min
+the deadline of search: 10.0 min
+census before search at 10:02:00: listed 0, running 0, ended 0, unreadable 0, may start true, error none
+census after search at 10:02:00: listed 1, running 0, ended 1, unreadable 0, may start true, error none
+the search's wait: deadline 500.0 min, grace 10.0 min, whole 530.0 min
+the deadline of audit: 10.0 min
+END at 10:59:30: exit 7 (the audit did not end with 0); the attempt counts true; HYSYS stages [fork, d0, loop, accept, search]
+== the level (level.json)
+level: L4
+prompt_audit_result: result: HITS, listed above
+attempt: counts true, exit 0, interrupted null, HYSYS stages [fork, d0, loop, accept, search]
+run ids given for: basis, d0, loop, accept, export, dry_run, search (the ids not shown)
+L1: fork .hsc files 1 (names not shown), D0's read-back matches the basis block true, exits {basis=0, d0=0, fork=0}
+L2: accepted true, searchable true, base true, exits {accept=0, dry_run=0, export=0, loop=0}
+L3: phases with rows [backbone, morris, nsga], converged rows with three objectives 61, stop rule solve_budget, exit 0 (the search folder not shown)
+L4: front_verification verified_front, verified points 64, pareto_front.json true, A3's source llm
+== the stop record
+stop_record_public.json: none (no stop record)
+stop_record.json: missing
+== the prompt audit (prompt_audit.txt: its count lines and its result line)
+hits: 3
+hits in a prompt: 1
+hits inside a card block, listed apart: 0
+hits in the drawing reader's answer or the fork's script, reported apart: 2
+hits in the errors' causes, which are no prompt, listed apart and not counted: 1
+hits in the vector cache, which is no prompt, listed apart and not counted: 0
+hits not also a value of the sheet: 3
+hits not also a value of the sheet and not printed on the drawing: 1
+result: HITS, listed above
+== the audit of the test case's names (audit/no_<CASE>_audit.json)
+hits 2 (import 0, string 2); the code commit is the tag's: yes; untracked code files: 0
+== the minutes beside their caps (use_beside_limits.json)
+checks: 0.50 of 10 (given 10) min
+fork: 0.50 of 10 (given 10) min
+basis: 0.50 of 10 (given 10) min
+d0: 0.50 of 10 (given 10) min
+loop: 0.50 of 10 (given 10) min
+accept: 0.50 of 10 (given 10) min
+export: 0.50 of 10 (given 10) min
+dry_run: 0.50 of 10 (given 10) min
+search: 0.50 of 10 (given 10) min
+audit: 0.50 of 10 (given 10) min
+chain: 59.48 of 2160 (given 2160) min
+== the search (paper_summary.json of the search folder that level.json names)
+rows 65, checks 3, budget 65, stop_rule solve_budget, exit 0, restarts 0, front_size 12, feasible 52, sizing_failed 1
+front: verification verified_front, verified points 64, counts {gate_ok=159}
+A4: calls 0, not_asked 0, not_decided 0, restarts_by_a4 0, restarts_by_g1 0, triggers 0, withheld 0; decisions_by_action {}, decisions_by_source {}, errors_by_kind {}, fallbacks_by_kind_and_reason {}
+the light gate: marker removed true, protected files changed 0; the crash drill none; the code commit is the tag's: yes, code dirty false
+== AspenHysys.exe now (the process list)
+AspenHysys.exe processes at 01:20:18 UTC: 0
+== 191.4, item 6, by the run folder's records and the process list
+FAILS: the chain's exit 0 (its end line) (exit 7)
+holds: level.json: level L4 (L4)
+holds: front_verification verified_front (verified_front)
+holds: no AspenHysys.exe now (0 at 01:20:18 UTC)
+holds: the chain's log keeps no marker (no line marker_kept) (kept after none; removed by the chain after none)
+holds: the line as 191.4, item 5 gives it (yes)
+holds: the tag's commit (yes)
+not read here (191.4, item 7), Haochen's checks by hand: no marker in the copy's logs/notes_B; the copy's git status --porcelain prints the one line (step 9 of the clean copy)
+VERDICT: ENDED OTHERWISE (191.4, item 7): no test starts on machine B before B-S1 has read the folder and said so in its note
+== a draft of machine B's row of REHEARSALS.md (191.4, item 8); <B-S1> marks a cell B-S1 writes
+| 2026-12-06 10:00 to 10:59 | Oracle 3 (`oracle3`), clean rendering | B | 81450c5 (the tag's commit, `test-freeze` and `test-freeze-2`); `git status`: <B-S1> | 191.4, item 5: the rehearsal line, every stage from `checks` to `search` (`--stop-after search`): `--agents on --live-llm --cards basis,reviewer --free-rounds on --solve-budget 65 --morris-r 4 --backbone-evals 6 --deadline-min 2160`, in a PowerShell window of its own | closed | development run | `checks` exit 0; `fork` exit 0; `basis` exit 0; `d0` exit 0; `loop` exit 0; `accept` exit 0; `export` exit 0; `dry_run` exit 0; `search` exit 0; `audit` exit 1 | L4 | no stop record; the chain's exit 7 (the audit did not end with 0); the marker kept by the chain after none | none by B-S1 in code | `runs\b_rehearsal_oracle3_1` |
+===== the path check, on the text of each path alone
+as meant: C:\work\s2s_run\runs\b_rehearsal_oracle3_1 --check-path-only -> exit 0: the path: the rehearsal's run folder of machine B (191.4, items 5 and 7)
+as meant: C:/work/s2s_run/runs/b_rehearsal_oracle3_2 --check-path-only -> exit 0: the path: the rehearsal's run folder of machine B (191.4, items 5 and 7)
+as meant: c:\WORK\S2S_RUN\RUNS\B_REHEARSAL_ORACLE3_1 --check-path-only -> exit 0: the path: the rehearsal's run folder of machine B (191.4, items 5 and 7)
+as meant: C:\work\s2s_run\runs\a_rehearsal_oracle3_1 --check-path-only -> exit 2: the path: a path of the clean copy that is not the rehearsal's run folder of machine B, or a stand-in there: not read (191.4, item 7; 186.2, item 7)
+as meant: C:\work\s2s_run\runs\b_rehearsal_oracle3_1x --check-path-only -> exit 2: the path: a path of the clean copy that is not the rehearsal's run folder of machine B, or a stand-in there: not read (191.4, item 7; 186.2, item 7)
+as meant: C:\work\s2s_run\runs\b_rehearsal_oracle3_ --check-path-only -> exit 2: the path: a path of the clean copy that is not the rehearsal's run folder of machine B, or a stand-in there: not read (191.4, item 7; 186.2, item 7)
+as meant: C:\work\s2s_run\runs\b_rehearsal_oracle3_1\..\c_test_1 --check-path-only -> exit 2: the path: a path of the clean copy that is not the rehearsal's run folder of machine B, or a stand-in there: not read (191.4, item 7; 186.2, item 7)
+as meant: C:\work\s2s_run\runs\b_rehearsal_oracle3_1 --stand-in --check-path-only -> exit 2: the path: a path of the clean copy that is not the rehearsal's run folder of machine B, or a stand-in there: not read (191.4, item 7; 186.2, item 7)
+as meant: C:\work\s2s_run --check-path-only -> exit 2: the path: a path of the clean copy that is not the rehearsal's run folder of machine B, or a stand-in there: not read (191.4, item 7; 186.2, item 7)
+as meant: C:\work\s2s_run\logs\notes_B --check-path-only -> exit 2: the path: a path of the clean copy that is not the rehearsal's run folder of machine B, or a stand-in there: not read (191.4, item 7; 186.2, item 7)
+as meant: <mocks>\m1_l4_ok -> exit 2: the path: not the rehearsal's run folder of machine B; a stand-in needs --stand-in
+as meant: C:\work\elsewhere --stand-in --check-path-only -> exit 2: the path: a stand-in lies under the system's temporary folder alone
+as meant: <mocks>\m1_l4_ok --stand-in --check-path-only -> exit 0: the path: a stand-in folder under the system's temporary folder
+the stand-in folders unchanged by the reader: yes
+cases not as meant: 0
