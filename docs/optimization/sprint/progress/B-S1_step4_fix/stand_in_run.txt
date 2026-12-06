@@ -1,0 +1,56 @@
+S1_record_order_fork_inside / old: as meant
+    block: lines 251 to 270 of the script
+    STOP: InvokeMethodOnNull
+S1_record_order_fork_inside / fixed: as meant
+    block: lines 254 to 273 of the script
+    check 4: the reactions sheet <code>\rx.xlsx (recorded input, tracked), SHA-256 3909 fd8a bce5 7673 4136 9ef3 686a 69e4 6129 1274 ebef ffba f21f d30c d628 d769 = the hand-over note's
+    PASS: --reactions <code>\rx.xlsx
+S2_fork_first / old: as meant
+    block: lines 251 to 270 of the script
+    STOP: InvokeMethodOnNull
+S2_fork_first / fixed: as meant
+    block: lines 254 to 273 of the script
+    check 4: the reactions sheet <code>\rx.xlsx (recorded input, tracked), SHA-256 1b83 d3d9 830e 2771 ff92 4ae1 7cf9 445f 7984 1900 c7a0 1ba3 f7fd 2270 5c79 7f65 = the hand-over note's
+    PASS: --reactions <code>\rx.xlsx
+S3_fork_outside / old: as meant
+    block: lines 251 to 270 of the script
+    check 4: the reactions sheet <code>\rx.xlsx (recorded input, tracked), SHA-256 1d40 7bef fcbf 8c56 bfdc 4010 e673 a361 c025 b384 52ff 2c55 97e0 9329 9a26 03ea = the hand-over note's
+    PASS: --reactions <code>\rx.xlsx
+S3_fork_outside / fixed: as meant
+    block: lines 254 to 273 of the script
+    check 4: the reactions sheet <code>\rx.xlsx (recorded input, tracked), SHA-256 1d40 7bef fcbf 8c56 bfdc 4010 e673 a361 c025 b384 52ff 2c55 97e0 9329 9a26 03ea = the hand-over note's
+    PASS: --reactions <code>\rx.xlsx
+S4_no_input_with_the_sha / old: as meant
+    block: lines 251 to 270 of the script
+    STOP: InvokeMethodOnNull
+S4_no_input_with_the_sha / fixed: as meant
+    block: lines 254 to 273 of the script
+    STOP: thrown: reactions: no recorded input with the note's SHA-256
+S5_reactions_untracked / old: as meant
+    block: lines 251 to 270 of the script
+    STOP: InvokeMethodOnNull
+S5_reactions_untracked / fixed: as meant
+    block: lines 254 to 273 of the script
+    STOP: thrown: reactions sheet not tracked
+    (stderr: 2 lines)
+S6_null_and_empty_paths / old: as meant
+    block: lines 251 to 270 of the script
+    STOP: InvokeMethodOnNull
+S6_null_and_empty_paths / fixed: as meant
+    block: lines 254 to 273 of the script
+    check 4: the reactions sheet <code>\rx.xlsx (recorded input, tracked), SHA-256 4dc0 14f7 b9fe e021 0acd 5421 8550 fe07 dabd 8c26 6fdb fd06 3703 091a d0e7 1017 = the hand-over note's
+    PASS: --reactions <code>\rx.xlsx
+S7_reactions_path_relative / old: as meant
+    block: lines 251 to 270 of the script
+    STOP: InvokeMethodOnNull
+S7_reactions_path_relative / fixed: as meant
+    block: lines 254 to 273 of the script
+    check 4: the reactions sheet <code>\rx.xlsx (recorded input, tracked), SHA-256 6072 c259 55e1 17ff 44da 01db eb2d bac0 c560 7b3d 5d2e d7d2 30af 3362 aef1 c50e = the hand-over note's
+    PASS: --reactions <code>\rx.xlsx
+S8_note_names_no_reactions / old: as meant
+    block: lines 251 to 270 of the script
+    STOP: thrown: whole case: the note names no reactions sheet
+S8_note_names_no_reactions / fixed: as meant
+    block: lines 254 to 273 of the script
+    STOP: thrown: whole case: the note names no reactions sheet
+16 runs, 0 not as meant

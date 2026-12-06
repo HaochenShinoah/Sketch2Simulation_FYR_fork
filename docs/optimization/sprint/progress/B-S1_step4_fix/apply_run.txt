@@ -1,0 +1,14 @@
+tests of apply198.py at 02:17:16 UTC, in scratch alone (--copy, --folder)
+== T1 the first fill's script and the fix's copy: written: exit 0, as meant
+   processes: scripts of the person's folder running: 1_worktree.ps1 0, 2_chain.ps1 0, 3_lineA_dry.ps1 0, 4_lineA_start.ps1 0, 5_record_check.ps1 0, 6_lineA_resume.ps1 0; AspenHysys.exe: 0; python.exe processes in all: 4
+   3_lineA_dry.ps1 written from the copy <fix>\3_lineA_dry.ps1 at 02:17:17 UTC; SHA-256 f122 634b 0359 473e 8eaf 8e5f c221 a1e9 1dc2 1a74 ed18 bb01 bd71 8fde d301 32ed; before: 7ca8 2a36 b85b d453 a7d6 1654 0db3 63fb 70aa 9c8d 310f bb07 3bce f6b6 a338 617c; the old bytes kept in <scratch>\k1\3_lineA_dry.ps1.first_fill
+== T2 the same folder again: refused, no longer the first fill's: exit 1, as meant
+   REFUSED: the folder's 3_lineA_dry.ps1 is not the first fill's (SHA-256 f122 634b 0359 473e 8eaf 8e5f c221 a1e9 1dc2 1a74 ed18 bb01 bd71 8fde d301 32ed)
+== T3 a copy that is not the fix: refused: exit 1, as meant
+   REFUSED: the fixed script of the copy <person>\3_lineA_dry.ps1 has not the SHA-256 of the fix
+== T4 one byte changed in the folder's script: refused: exit 1, as meant
+   REFUSED: the folder's 3_lineA_dry.ps1 is not the first fill's (SHA-256 0ca5 5530 f376 58ac 7819 c3e3 a661 fc1b c324 4c59 94fb 4ed6 9592 27a7 ddea 8aad)
+== T5 the keep folder holds a copy: refused: exit 1, as meant
+   REFUSED: the keep folder holds a copy already
+afterwards, the first eight hex digits of each folder's script: f1 f122634b, f3 7ca82a36, f4 0ca55530, f5 7ca82a36
+5 cases, 0 not as meant
