@@ -11,6 +11,8 @@ stop.
 Changed by B-S1 for amendment 193, 193.2 (6 Dec): step 6 reads the launcher's last exit and stops unless it is 0; step 5's
 checks before its first line; the texts after an exit 9; steps 5, 5b and 6 in short sentences; the rules for a marker or a
 HYSYS that stays, for the word of step 5b, for a launcher line that says run the same command, and for the stamp.
+Changed by B-S1 for amendment 194, 194.5, item 7 (6 Dec): the advising session's word in steps 5b and 6 (and in step 5
+after any other exit, 194.5, item 5), the first words of the line on a refusal, and one number for the search's length.
 
 WHAT LIES HERE
   tpl\            the six scripts' templates, their places marked @@...@@. A template is never started.
@@ -43,8 +45,8 @@ HOW EACH SCRIPT IS STARTED, AND WHAT FOLLOWS A STOP (amendment 189, 189.2, item 
     .\script.ps1, with & or with a dot: started in another way, the names that a script sets (PYTHONPATH, S2S_LLM_TIMEOUT
     and others) stay in the window, and the start helper refuses the next test there. No right click with "Run with
     PowerShell": it closes the window at the end, and the messages are lost (192.3, item 7). Open a new window for a test.
-  - After any refusal or a failed dry run, type nothing more and tell B-S1 the message. Copy the last screen lines of step 2
-    into B-S1's chat: the chain's screen output is kept in no file.
+  - Unless a line below says otherwise, after any refusal or a failed dry run, type nothing more and tell B-S1 the message.
+    Copy the last screen lines of step 2 into B-S1's chat: the chain's screen output is kept in no file.
   - After a stop that prints lines Remove-Item Env:NAME, each on a line of its own: tell B-S1 the whole message first; type
     those lines only when B-S1 says so; then start the same step again (192.3, items 5 and 7).
   - After a stop of the gate that names a process: wait two minutes and start the same step again; if it stops again, tell
@@ -82,14 +84,15 @@ fails, and reports after its line)
      Type the line that B-S1's GO gives (192.2, item 3). Line A's dry run, no search: it stores the line once and prints the
      line of step 5 with the search's name.
   5. The line that step 4 printed: ...\4_lineA_start.ps1 -RunName new_whole_search_rec_<stamp> -Folder C:\work\s2s_run_cs4
-     The search of record; the window waits for the launcher. The rehearsals took about 6 to 8 hours; the outer limit is
-     about 34 hours (1190 and 836 minutes; 188.5, item 1). Do not press Ctrl+C. Do not close the window. Keep the machine
-     awake (70.3, item 3). If the window closes or a Ctrl+C happens: type nothing and tell B-S1. The checks of the two
-     protected cases, the stored line and the key file come before the first line of start.txt (193.2, item 2). A second
-     start of the same folder is refused: this folder was started once; step 5 does not start it again (193.2, item 5).
+     The search of record; the window waits for the launcher: about 8 to 8.5 hours with a healthy F1 (186.2, item 3). Do
+     not press Ctrl+C. Do not close the window. Keep the machine awake (70.3, item 3). If the window closes or a Ctrl+C
+     happens: type nothing and tell B-S1. The checks of the two protected cases, the stored line and the key file come
+     before the first line of start.txt (193.2, item 2). A second start of the same folder is refused: this folder was
+     started once; step 5 does not start it again (193.2, item 5).
      Read the last line (193.2, item 4). EXIT 0: tell B-S1, then type the step 6 line that the script printed. EXIT 9:
      stop. Tell B-S1. Type nothing. Wait for the advising session's word. It tells you what to type next. Any other exit:
-     stop. Tell B-S1. Type nothing. Leave the marker and any HYSYS.
+     stop. Tell B-S1. Type nothing. Leave the marker and any HYSYS. Wait for the advising session's word. It tells you
+     what to type next (194.5, item 5).
   5b. Only after EXIT 9, and only when the advising session's word says step 5b (188.9, item 3; A-S1's parts (8) and (12);
      193.2, item 4). In the same window. The word for step 5b gives the full line:
      powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\work\s2s_start\6_lineA_resume.ps1 -RunName new_whole_search_rec_<stamp> -Word '<the word: its amendment and item, or its message and hour>'
@@ -103,7 +106,8 @@ fails, and reports after its line)
      You can use step 5b one time. A resume that ends at once also uses it. Do not press Ctrl+C. Do not close the window.
      Keep the machine awake. If the window closes or a Ctrl+C happens: type nothing and tell B-S1; the one resume is used.
      When it ends: EXIT 0: tell B-S1, then type the step 6 line that it printed. Any other exit, also EXIT 9: stop. Tell
-     B-S1. Type nothing. Leave the marker and any HYSYS.
+     B-S1. Type nothing. Leave the marker and any HYSYS. Wait for the advising session's word. It tells you what to type
+     next (194.5, item 7).
   6. Type step 6 only when the last line of step 5 or of step 5b says EXIT 0. Type the line that the script printed. Never
      type step 6 after EXIT 9 (193.2, item 4). The line, with the chain's own run folder taken from the stored line's --base:
      powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\5_record_check.ps1 -RunName new_whole_search_rec_<stamp> -Chain new_cs4_rec_<stamp> -Folder C:\work\s2s_run_cs4
@@ -111,10 +115,11 @@ fails, and reports after its line)
      new_cs4_rec_<stamp> the chain of step 2; the word for step 5b and the last line of step 5 or 5b give the full line
      (193.2, item 5).
      Before its gate and its fetch the script reads the last launcher exit: the one line "launcher exit" in start.txt, or
-     after a resume (resume.out.txt in the run's logs folder) the one line in resume.txt. It stops unless that exit is 0:
-     then type nothing, tell B-S1, and wait for the advising session's word (193.2, item 1). Then it fetches in the copy
-     (git fetch -q origin --tags) and runs the record check: no HYSYS, no model call. Its item 1 says TAG PENDING until a
-     tag sprint-freeze holds the commit: that is no fault, the tag of the nine runs is test-freeze.
+     after a resume (resume.out.txt in the run's logs folder) the one line in resume.txt. It stops unless that exit is 0
+     (193.2, item 1). After that stop type nothing and tell B-S1. Wait for the advising session's word. It tells you what
+     to type next (194.5, item 7). Where the exit is 0, the script fetches in the copy (git fetch -q origin --tags) and runs
+     the record check: no HYSYS, no model call. Its item 1 says TAG PENDING until a tag sprint-freeze holds the commit:
+     that is no fault, the tag of the nine runs is test-freeze.
 
 WHAT THE SCRIPTS REFUSE (among other things)
   a marker in the copy's, the worktree's or the main checkout's logs\notes_*; a HYSYS, or a pytest, chain or launcher
