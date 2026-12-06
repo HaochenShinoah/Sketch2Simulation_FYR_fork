@@ -1356,7 +1356,7 @@ def overhead_draw(
     draw = d0_driver._column_draw(build, column, key, label)
     roles = {
         build.streams.get(stream, stream): role
-        for role, stream in build.column_products.get(column, {}).items()
+        for stream, role in build.products_of(column).items()
     }
     role = roles[draw]
     if role in d0_driver.TOP_PRODUCT_ROLES or role in BOTTOM_PRODUCT_ROLES:
