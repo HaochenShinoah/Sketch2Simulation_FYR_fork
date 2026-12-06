@@ -5,7 +5,9 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
 1. The inputs: D0's newest record whose completed case exists, the fork's build and its
    IR, the case (:mod:`.case`), the slots the filler fills (without those this stage
    owns: :data:`LOOP_OWNED`) and the answers by slot, kept in ``slots.json`` (a gauge
-   pressure made absolute by ``case_basis.to_kpa_abs``, else listed with why). Checked
+   pressure made absolute by ``case_basis.to_kpa_abs``, else listed with why; a DEFAULT
+   row of a drop gives its slot the row of ``defaults.csv`` it names, where the slot
+   takes it: :func:`named_defaults`; amendment 205, 205.3, item 2). Checked
    before HYSYS, each a named stop: ``case_basis``, the component read, the workbook's
    utilities (review 3, should-fix 6). Before them, the fork's build, read through the
    fold as stage ``d0`` read it (:func:`fork_record`), passes the stops of the fork's
@@ -134,10 +136,11 @@ from .accept import (
     physical_for,
     read_streams,
 )
-from .answers import AnswerSheet
+from .answers import AnswerSheet, carries_value
 from .case import (
     CONDENSER_TEMPERATURE,
     CaseObjects,
+    SlotAnswers,
     answers_by_slot,
     case_from_d0,
     ids_of,
@@ -368,6 +371,70 @@ def answers_unused(
         for u in unmapped
         if str(u["id"]) not in cited
     ]
+
+
+def named_defaults(
+    instances: Sequence[SlotInstance], mapped: SlotAnswers
+) -> list[SlotInstance]:
+    """The slots, each that a DEFAULT row of a drop names (``mapped.defaults``) with the
+    row of ``defaults.csv`` that the row's rule names as its ``default``, where the slot
+    may cite that row (:attr:`templates.Slot.default_rows`; its other rows stay
+    citable): the user gives no value, and the rule named applies (amendment 205, 205.3,
+    item 2). A row the slot may not cite gives it nothing: it leaves ``mapped.defaults``
+    for ``mapped.unmapped`` with why, and the slot keeps its own row. The fill and the
+    fallback then take the slot's row as for any slot without an answer."""
+    out: list[SlotInstance] = []
+    for inst in instances:
+        entry = mapped.defaults.get(inst.id)
+        rows = inst.slot.default_rows
+        if entry is not None and entry["row"] in rows:
+            if entry["row"] != inst.slot.default:
+                inst = replace(
+                    inst,
+                    slot=replace(
+                        inst.slot,
+                        default=entry["row"],
+                        service_defaults=tuple(r for r in rows if r != entry["row"]),
+                    ),
+                )
+        elif entry is not None:
+            del mapped.defaults[inst.id]
+            mapped.unmapped.append(
+                {
+                    "id": str(entry.get("id")),
+                    "quantity": str(entry.get("quantity")),
+                    "location": str(entry.get("location")),
+                    "reason": f"a DEFAULT row (rule {entry.get('rule')!r}) carries no"
+                    f" value, so it fills no slot: the slot {inst.id} takes"
+                    f" {', '.join(rows) or 'no row'} of defaults.csv, not"
+                    f" {entry['row']}, and keeps {inst.slot.default or 'no row'}",
+                }
+            )
+        out.append(inst)
+    return out
+
+
+def sheet_purity(product: Mapping[str, Any]) -> float:
+    """The product's purity on the sheet. A DEFAULT row carries none, and no row of
+    ``defaults.csv`` gives a purity: the stage asks for it by D0's named stop
+    ``stage_inputs_missing``, before HYSYS (no new stop: amendment 205, 205.3, item 3)."""
+    entry = product.get("purity")
+    if carries_value(entry):
+        return float(entry["value"])
+    rule = entry.get("rule") if isinstance(entry, Mapping) else None
+    raise d0_driver.StageInputsMissing(
+        f"the answer sheet's product {product.get('stream')!r} gives no purity (a"
+        f" DEFAULT row, rule {rule!r}, carries no value, and no row of defaults.csv"
+        " gives a purity)",
+        [
+            {
+                "id": "q_product_purity",
+                "about": str(product.get("stream")),
+                "asked": "the product's purity as a mole fraction (answers.json,"
+                " product.purity)",
+            }
+        ],
+    )
 
 
 @dataclass
@@ -2825,6 +2892,7 @@ def run_loop_stage(
             condenser_tolerance=(tolerance.id, float(tolerance.value or 0.0)),
             to_kpa_abs=getattr(case_basis, "to_kpa_abs", None),
         )
+        instances = named_defaults(instances, mapped)
         _dump(
             out / "slots.json",
             {
@@ -2838,6 +2906,7 @@ def run_loop_stage(
             {
                 "slots": len(instances),
                 "answered": len(mapped.by_slot),
+                "defaults": {k: v["row"] for k, v in sorted(mapped.defaults.items())},
                 "unmapped": [u["id"] for u in mapped.unmapped],
             },
         )
@@ -2876,7 +2945,7 @@ def run_loop_stage(
             )
         product = sheet.product
         component = str(product["component"])
-        purity = float(product["purity"]["value"])
+        purity = sheet_purity(product)
         product_key = d0_driver.match_stream(build, str(product["stream"]))
         product_stream = build.streams.get(product_key or "", None)
         if product_stream is None:

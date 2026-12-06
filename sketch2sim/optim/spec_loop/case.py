@@ -50,6 +50,14 @@ What D0 takes (stage count, feed stage, condenser type, package, components) fil
 slot. An answer that fills no slot of the case and enters no derivation is listed in
 :attr:`SlotAnswers.unmapped`, never dropped silently. A stop of the mapping is a
 :class:`SlotStop`, raised before HYSYS.
+
+A DEFAULT row of the sheet carries no value (``answers.carries_value``): the user gives
+none, and the rule it names applies (amendment 205, 205.3, item 2). It fills no slot and
+enters no derivation above. One of a pressure drop that names the drop's slot as above,
+where no answer and no derivation fills that slot, is kept in
+:attr:`SlotAnswers.defaults` with the row of ``defaults.csv`` its rule names, for the
+stage to give the slot that row as its DEFAULT (``stage.named_defaults``); every other
+such row is listed in ``unmapped`` with why.
 """
 
 from __future__ import annotations
@@ -59,7 +67,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from .answers import AnswerSheet
+from .answers import AnswerSheet, carries_value
 from .d0_driver import (
     D0DriverStop,
     ForkBuild,
@@ -89,6 +97,8 @@ D0_QUANTITIES = frozenset(
 )
 """What D0 takes from the sheet; it fills no slot of the loop."""
 PRESSURE_TO_KPA = {"kPa": 1.0, "bar": 100.0, "MPa": 1000.0}
+DEFAULTS_ROW = re.compile(r"defaults\.csv row (\S+)")
+"""A DEFAULT row's rule that names a row of ``defaults.csv`` (``run_case.rule_exists``)."""
 ZERO_KPA = 1e-9
 """A difference of two pressures this small is zero: the noise of a unit's conversion."""
 
@@ -141,6 +151,11 @@ class SlotAnswers:
     unmapped: list[dict[str, str]] = field(default_factory=list)
     converted: dict[str, dict] = field(default_factory=dict)
     """Answers made absolute or molar by ``case_basis``, by their own ids."""
+    defaults: dict[str, dict] = field(default_factory=dict)
+    """Slot id to the DEFAULT row of a pressure drop that names it, where no answer and
+    no derivation fills the slot: the row's entry with ``row``, the id of the row of
+    ``defaults.csv`` that its rule names (``stage.named_defaults`` gives the slot that
+    row)."""
 
     def converted_entries(self) -> dict[str, dict]:
         """Every converted answer by its id: the gauge pressures made absolute, and an
@@ -162,6 +177,10 @@ class SlotAnswers:
             "converted": {
                 k: {"value": v["value"], "unit": v["unit"], "converted": v["converted"]}
                 for k, v in sorted(self.converted_entries().items())
+            },
+            "defaults": {
+                k: {"id": v.get("id"), "row": v.get("row")}
+                for k, v in sorted(self.defaults.items())
             },
             "unmapped": list(self.unmapped),
         }
@@ -292,8 +311,9 @@ ToKpaAbs = Callable[[float, str, str], float]
 
 def _kpa(entry: Mapping[str, Any]) -> float | None:
     """An answered pressure (absolute) or pressure drop in kPa; None otherwise (a gauge
-    pressure is converted before, by :func:`absolute_pressures`)."""
-    if entry.get("unit") not in PRESSURE_TO_KPA:
+    pressure is converted before, by :func:`absolute_pressures`; a DEFAULT row carries
+    no value)."""
+    if entry.get("unit") not in PRESSURE_TO_KPA or not carries_value(entry):
         return None
     if (
         entry.get("quantity") == "pressure"
@@ -308,13 +328,15 @@ def absolute_pressures(
 ) -> tuple[dict[str, dict[str, Any]], list[dict[str, str]]]:
     """Each gauge pressure of the sheet as an absolute one in kPa, by
     ``case_basis.to_kpa_abs`` (review 3, should-fix 9): ``{id: the converted entry}``, and
-    the gauge pressures left unconverted (no converter, or one that refused) with why."""
+    the gauge pressures left unconverted (no converter, or one that refused) with why. A
+    DEFAULT row carries no value to convert: it is neither."""
     converted: dict[str, dict[str, Any]] = {}
     left: list[dict[str, str]] = []
     for _, entry in sheet.entries():
         if (
             entry.get("quantity") != "pressure"
             or entry.get("pressure_basis", "absolute") == "absolute"
+            or not carries_value(entry)
         ):
             continue
         ident = str(entry.get("id"))
@@ -390,7 +412,10 @@ def answers_by_slot(
     (``case_basis.to_kpa_abs``); one left gauge is listed in ``unmapped`` with why, and
     neither fills a slot nor enters a derivation. ``condenser_tolerance`` is the row
     ``CONDENSER-P-TOL``'s id and value in kPa (:func:`relate_condenser`). A condenser's
-    drop below zero, or answers that disagree, raise :class:`SlotStop`."""
+    drop below zero, or answers that disagree, raise :class:`SlotStop`. A DEFAULT row
+    (no value) fills no slot and enters no derivation: one of a pressure drop is kept in
+    :attr:`SlotAnswers.defaults` where its slot is left open (the module's text), any
+    other is listed in ``unmapped`` with why."""
     out = SlotAnswers()
     converted, left = absolute_pressures(sheet, to_kpa_abs)
     out.converted = {k: dict(v) for k, v in converted.items()}
@@ -427,6 +452,10 @@ def answers_by_slot(
     condenser_t: dict | None = None
     agreed: dict[str, str] = {}
     used: set[str] = set()
+    # amendment 205, 205.3, item 2: the DEFAULT rows of a pressure drop by the slot each
+    # names, and why each other DEFAULT row fills nothing
+    named: dict[str, list[dict]] = {}
+    no_value: dict[str, str] = {}
     for _, entry in sheet.entries():
         quantity, loc = entry.get("quantity"), entry.get("location") or {}
         label = str(loc.get("label", ""))
@@ -435,6 +464,11 @@ def answers_by_slot(
         if quantity in D0_QUANTITIES:
             used.add(entry.get("id", ""))
             continue
+        if not carries_value(entry):
+            slot = _drop_slot(case, build, loc) if quantity == "pressure_drop" else None
+            if slot is not None:
+                named.setdefault(slot, []).append(dict(entry))
+            continue  # it fills no slot as an answer and enters no derivation
         if loc.get("kind") == "stream":
             key = match_stream(build, label)
             feed = label if label in feed_labels else feed_by_key.get(key or "")
@@ -492,7 +526,7 @@ def answers_by_slot(
         ):
             by_slot.setdefault(f"{unit}:outlet_{quantity}", dict(entry))
     purity = (sheet.product or {}).get("purity")
-    if column and isinstance(purity, Mapping) and purity.get("id"):
+    if column and carries_value(purity) and purity.get("id"):
         by_slot[f"{column}:final_purity"] = dict(purity)
     if top is None and column and "top" in by_part:
         top = by_slot[f"{column}:top_pressure"] = by_part["top"]
@@ -588,6 +622,25 @@ def answers_by_slot(
             entry = by_slot.pop(slot)
             if entry.get("derived"):
                 derived.pop(entry["id"], None)
+    for slot, rows in sorted(named.items()):
+        for entry in rows:
+            ident, row = str(entry.get("id")), named_row(entry)
+            held = by_slot.get(slot)
+            if held is not None:
+                no_value[ident] = (
+                    f"the slot {slot} holds {held.get('id')}, so the rule does not act"
+                )
+            elif slot_ids is not None and slot not in slot_ids:
+                no_value[ident] = f"the case has no slot {slot}"
+            elif row is None:
+                no_value[ident] = "the rule names no row of defaults.csv"
+            elif slot in out.defaults:
+                no_value[ident] = (
+                    f"the slot {slot} takes the row named by {out.defaults[slot]['id']}"
+                )
+            else:
+                out.defaults[slot] = {**entry, "row": row}
+                used.add(ident)
     for entry in by_slot.values():
         used.update(ids_of(str(entry.get("id", ""))))
     for ident in derived:
@@ -595,21 +648,61 @@ def answers_by_slot(
     for _, entry in sheet.entries():
         ident = entry.get("id")
         if ident and ident not in used:
+            if not carries_value(entry):
+                reason = (
+                    f"a DEFAULT row (rule {entry.get('rule')!r}) carries no value, so"
+                    " it fills no slot: "
+                    + no_value.get(
+                        str(ident),
+                        "only a pressure drop's slot takes a row of defaults.csv, and"
+                        " a slot that an answer here would fill stays open",
+                    )
+                )
+            else:
+                reason = gauge_left.get(
+                    str(ident),
+                    agreed.get(
+                        str(ident),
+                        "fills no slot of the case and enters no derivation",
+                    ),
+                )
             out.unmapped.append(
                 {
                     "id": ident,
                     "quantity": str(entry.get("quantity")),
                     "location": str(entry.get("location")),
-                    "reason": gauge_left.get(
-                        str(ident),
-                        agreed.get(
-                            str(ident),
-                            "fills no slot of the case and enters no derivation",
-                        ),
-                    ),
+                    "reason": reason,
                 }
             )
     return out
+
+
+def named_row(entry: Mapping[str, Any]) -> str | None:
+    """The id of the row of ``defaults.csv`` that a DEFAULT row's rule names; None for
+    any other rule (``step_defaults.csv``, a function)."""
+    m = DEFAULTS_ROW.fullmatch(str(entry.get("rule") or "").strip())
+    return m.group(1) if m else None
+
+
+def _drop_slot(case: CaseObjects, build: ForkBuild, loc: Mapping[str, Any]) -> str | None:
+    """The slot that an answered pressure drop at ``loc`` fills in
+    :func:`answers_by_slot`; None where it fills none of its own (a stream, the reflux
+    drum, the column's drop as a whole)."""
+    kind, label = loc.get("kind"), str(loc.get("label", ""))
+    if kind not in ("unit", "column"):
+        return None
+    if case.drum and label == case.drum and kind == "unit":
+        return None
+    unit = match_unit(build, label)
+    if unit is None:
+        return None
+    column = case.column_label
+    part = loc.get("part") if kind == "column" and unit == column else None
+    if part in ("condenser", "reboiler"):
+        return f"{column}:{part}_pressure_drop"
+    if unit == column:
+        return None
+    return f"{unit}:pressure_drop"
 
 
 def relate_condenser(
@@ -631,7 +724,9 @@ def relate_condenser(
     derived entry ``<top id>-<other id>``. Every other difference must agree with the one
     in the slot within ``tolerance`` (the row ``CONDENSER-P-TOL``: its id and its kPa),
     else the named stop ``answers_disagree`` names the ids; an answer that agrees is noted
-    in ``agreed`` with why, for :attr:`SlotAnswers.unmapped`."""
+    in ``agreed`` with why, for :attr:`SlotAnswers.unmapped`. A vessel's DEFAULT row (no
+    value) gives no drop."""
+    vessels = [(v, what) for v, what in vessels if _kpa(v) is not None]
     top_kpa = _kpa(top)
     if top_kpa is None or not vessels:
         return

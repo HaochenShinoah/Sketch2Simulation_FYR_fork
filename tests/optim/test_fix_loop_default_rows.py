@@ -498,6 +498,19 @@ def test_a_default_drop_naming_a_row_that_its_slot_does_not_take_is_listed(tmp_p
     assert "HX-DP" in reason and "VESSEL-DP" in reason
 
 
+def test_a_sheet_without_a_default_row_maps_as_before(tmp_path):
+    """Oracle 3's own sheet holds no DEFAULT row: no slot takes a named row, no listed
+    answer is a DEFAULT row, and the slots keep their own rows."""
+    out = mapped(load(tmp_path, lambda d: None))
+    assert out.defaults == {} and out.record()["defaults"] == {}
+    assert all("DEFAULT row" not in u["reason"] for u in out.unmapped)
+    assert out.by_slot[f"{COLUMN}:final_purity"]["id"] == "a06"
+    _, case = stand_in()
+    slots = instances(case)
+    assert stg.named_defaults(slots, out) == slots
+    assert out.defaults == {}
+
+
 # -- the loop stage on the Oracle 2 crop (the stage's own stand-in) ---------------------------
 
 
