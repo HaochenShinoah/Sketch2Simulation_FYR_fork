@@ -1,17 +1,23 @@
-"""B-S1, amendment 191, 191.4, items 6 to 8 (191.6, item 1): the reader of machine B's rehearsal of Oracle 3.
+"""B-S1, amendment 191, 191.4, items 6 to 8 (191.6, item 1), with amendment 194, 194.2, items 6 and 9, and amendment
+195, 195.2, items 2 to 5, and 195.3, item 3: the reader of machine B's rehearsal of Oracle 3.
 It reads the rehearsal's own run folder alone (C:/work/s2s_run/runs/b_rehearsal_oracle3_1, or _2 where a second
 rehearsal is ruled) and no other path of the copy (191.4, item 7; 186.2, item 7); it writes nothing. It prints labels,
 exit codes, times, minutes, counts and the level; never a point's value, an error's text, a prompt, a path of an input,
-a process id or a hash but the commit's.
+a process id, a variable's name or a hash but the commit's.
 What it reads, each under the run folder: run_case_command.json, status.jsonl, run_case_log.jsonl, level.json,
 stop_record_public.json (of stop_record.json only whether it stands and parses), the count lines and the result line
 of prompt_audit.txt, the counts of the audit of the test case's names (audit/no_<CASE>_audit.json),
-use_beside_limits.json, and the counts and labels of the search's paper_summary.json (its folder as level.json names
-it). It also counts the AspenHysys.exe processes now (the process list, no path of the copy). The copy's
-logs/notes_B is not read: whether a marker stands there, and the copy's git status after the run, are Haochen's
-checks by hand (191.4, item 6); the chain's log says where the chain removed or kept its marker.
-Last: the checks of 191.4, item 6, and a draft of machine B's row of REHEARSALS.md (191.4, item 8), its cells from
-the records; B-S1 writes the cells marked <B-S1>.
+use_beside_limits.json, and, in the search folder that level.json names: paper_summary.json (its counts and labels; its
+key use_beside_limits, the rows by phase; its key agents, each agent's calls, tries and fallbacks by reason and each
+one's outcome), search.json (the count of E4's active variables, A2's kept ones, and each backbone run's reason and
+calls), and the search's run_manifest.json two folders above it (the launcher's initial design: A1's count of searched
+variables). It also counts the AspenHysys.exe processes now (the process list, no path of the copy). The copy's
+logs/notes_B is not read: whether a marker stands there, the copy's git status after the run, and the chain's last line
+and $LASTEXITCODE in the window are Haochen's checks by hand (194.2, item 6); the chain's log says where the chain
+removed or kept its marker.
+Last: the end conditions of 194.2, item 6, as 195.2, items 2 and 3, sharpen them, and a draft of machine B's row of
+REHEARSALS.md (191.4, item 8; 195.4, item 1: in B-S1's note), its cells from the records; B-S1 writes the cells marked
+<B-S1>.
 Usage: python -I rehearsal_read.py <run folder> [--stand-in] [--check-path-only]
 --stand-in: a stand-in folder for a test, under the system's temporary folder alone.
 --check-path-only: the verdict on the path's text alone; nothing is read."""
@@ -343,10 +349,8 @@ def main():
             print("L2: accepted " + lab(e2.get("accepted")) + ", searchable " + lab(e2.get("searchable")) + ", base "
                   + lab(e2.get("base")) + ", exits " + int_dict(e2.get("exit")))
         ev3 = evd.get("L3") if isinstance(evd.get("L3"), dict) else {}
-        if ev3:
-            print("L3: phases with rows " + labs(ev3.get("phases_with_rows")) + ", converged rows with three objectives "
-                  + lab(ev3.get("converged_rows_with_three_objectives")) + ", stop rule " + lab(ev3.get("stop_rule"))
-                  + ", exit " + lab(ev3.get("exit")) + " (the search folder not shown)")
+        if ev3:  # 195.2, item 4: evidence.L3 whole
+            print("L3, whole: " + "; ".join(lab(k) + " " + ("named (not shown)" if k == "search" else labs(v)) for k, v in sorted(ev3.items())))
         ev4 = evd.get("L4") if isinstance(evd.get("L4"), dict) else {}
         if ev4:
             fv = ev4.get("front_verification")
@@ -441,6 +445,100 @@ def main():
               + str(len(lgt.get("changed") or [])) + "; the crash drill " + ("none" if ps.get("crash_drill") is None else "given")
               + "; the code commit is the tag's: " + ("yes" if ps.get("code_commit") == TAG else "no") + ", code dirty "
               + lab(ps.get("code_dirty")))
+    # 194.2, item 9: the rows by phase, and every use beside its limit, from the summary's key use_beside_limits
+    phases, restarts_used = [], None
+    ubl = ps.get("use_beside_limits")
+    if isinstance(ubl, list):
+        for u in ubl:
+            if isinstance(u, dict):
+                w = u.get("what")
+                if isinstance(w, str) and w.startswith("search rows: "):
+                    phases.append((w[len("search rows: "):], u.get("use")))
+                if w == "HYSYS restarts of this invocation":
+                    restarts_used = u.get("use")
+                print("the summary's use beside its limit: " + lab(w) + ": " + lab(u.get("use")) + " of " + lab(u.get("limit"))
+                      + " " + lab(u.get("unit")))
+    else:
+        print("the summary's use_beside_limits: " + ("missing" if ubl is None else "not a list"))
+    print("rows by phase (194.2, item 9): " + (", ".join(lab(k) + " " + lab(v) for k, v in phases) or "none"))
+    # 195.2, items 3 and 4: each agent's calls and outcome, and every fallback by reason (the key agents)
+    fallback_lines, outcome_src, per, tot = [], {}, {}, {}
+    ag = ps.get("agents") if isinstance(ps.get("agents"), dict) else None
+    if ag is None:
+        print("agents: no key agents in the summary")
+    else:
+        sm = ag.get("summary") if isinstance(ag.get("summary"), dict) else {}
+        per = sm.get("agents") if isinstance(sm.get("agents"), dict) else {}
+        for name in sorted(per):
+            a = per[name] if isinstance(per[name], dict) else {}
+            fb = a.get("fallbacks") if isinstance(a.get("fallbacks"), dict) else {}
+            for reason, n in sorted(fb.items()):
+                if isinstance(n, int) and not isinstance(n, bool) and n:
+                    fallback_lines.append(lab(name) + ": " + lab(reason) + " " + str(n))
+            print("agent " + lab(name) + ": calls " + lab(a.get("calls")) + ", tries " + lab(a.get("tries")) + ", live tries "
+                  + lab(a.get("live_tries")) + ", accepted on try " + int_dict(a.get("accepted_on_try")) + ", try outcomes "
+                  + int_dict(a.get("outcomes")) + ", records from the model " + lab(a.get("source_llm")) + ", fallbacks "
+                  + int_dict(fb))
+        tot = sm.get("totals") if isinstance(sm.get("totals"), dict) else {}
+        print("the agents in all: calls " + lab(tot.get("calls")) + ", tries " + lab(tot.get("tries")) + ", fallbacks "
+              + lab(tot.get("fallbacks")) + "; unreadable lines " + lab(sm.get("unreadable_lines"))
+              + ("; the summary's error: given (not shown)" if "error" in sm else ""))
+        oc = ag.get("outcomes") if isinstance(ag.get("outcomes"), dict) else {}
+        for name in ("A1", "A2", "A3"):
+            o = oc.get(name)
+            if not isinstance(o, dict):
+                print(name + "'s outcome: none")
+                continue
+            outcome_src[name] = o.get("source")
+            extra = ""
+            if name == "A2":
+                rules = o.get("rules") if isinstance(o.get("rules"), dict) else {}
+                extra = ("; a2_fallback " + lab(rules.get("a2_fallback")) + ", a2_not_called "
+                         + ("given (not shown)" if rules.get("a2_not_called") else "none") + ", stored " + lab(o.get("stored")))
+            if "not_run" in o:
+                extra += "; not run (the text not shown)"
+            if "error" in o:
+                extra += "; an error (the text not shown)"
+            print(name + "'s outcome: source " + lab(o.get("source")) + ", fallback_reason " + lab(o.get("fallback_reason"))
+                  + ", tries " + lab(o.get("tries")) + extra)
+    print("fallbacks of an agent, by reason: " + ("; ".join(fallback_lines) if fallback_lines else "none"))
+    # 195.2, item 4: A1's count of searched variables (the launcher's initial design in the search's run manifest) and
+    # A2's count of kept variables (E4's active variables in search.json); each backbone run's reason (backbone_runs)
+    sd_ok = isinstance(sd, str) and sd and ".." not in sd.split("/") and not sd.startswith("/") and ":" not in sd
+    parts = sd.split("/") if sd_ok else []
+    searched, a2_kept, bruns = None, None, []
+    mf = read_json(F, "/".join(parts[:-2]) + "/run_manifest.json") if len(parts) >= 3 and parts[-2] == "search" else None
+    if isinstance(mf, dict) and isinstance(mf.get("invocations"), list):
+        invs = [i for i in mf["invocations"] if isinstance(i, dict)]
+        nd = [i for i in invs if not (isinstance(i.get("launcher"), dict) and i["launcher"].get("dry_run") is True)]
+        la = nd[-1].get("launcher") if nd and isinstance(nd[-1].get("launcher"), dict) else {}
+        des = la.get("initial_design") if isinstance(la.get("initial_design"), dict) else {}
+        searched = des.get("searched")
+        print("the search's run manifest: invocations " + str(len(invs)) + " (no dry run " + str(len(nd))
+              + "); the last one's initial design: searched variables " + lab(searched) + " (A1's count), sobol_factor "
+              + lab(des.get("value")) + ", start " + lab(des.get("start")) + ", by " + lab(des.get("by")))
+    else:
+        print("the search's run manifest: " + ("none: the search folder's path is not of the form <run>/search/<id>" if mf is None
+                                                else "missing" if mf == MISSING else mf if isinstance(mf, str)
+                                                else "no list of invocations"))
+    sj = read_json(F, sd + "/search.json") if sd_ok else None
+    if isinstance(sj, dict):
+        e4 = sj.get("e4") if isinstance(sj.get("e4"), dict) else {}
+        if isinstance(e4.get("active_variables"), list):
+            a2_kept = len(e4["active_variables"])
+        print("the search's search.json: E4 (A2's choice): source " + lab(e4.get("source")) + ", active variables "
+              + lab(a2_kept) + " (A2's count; their names not shown)")
+        br = sj.get("backbone_runs")
+        if isinstance(br, list):
+            bruns = [b for b in br if isinstance(b, dict)]
+            for b in bruns:
+                print("backbone run " + lab(b.get("backbone_run")) + ": reason " + lab(b.get("reason")) + ", calls "
+                      + lab(b.get("objective_calls")) + ", n " + lab(b.get("n")) + ", model steps " + lab(b.get("model_steps")))
+            print("backbone runs: " + str(len(bruns)))
+        else:
+            print("backbone_runs: " + ("none" if br is None else "not a list"))
+    else:
+        print("search.json: " + ("no search folder named" if sj is None else sj if isinstance(sj, str) else "not an object"))
 
     # 10. AspenHysys now
     print("== AspenHysys.exe now (the process list)")
@@ -449,13 +547,42 @@ def main():
     now = dt.datetime.now(dt.timezone.utc).strftime("%H:%M:%S")
     print("AspenHysys.exe processes at " + now + " UTC: " + str(hy))
 
-    # 11. 191.4, item 6
-    print("== 191.4, item 6, by the run folder's records and the process list")
+    # 11. 194.2, item 6, with 195.2, items 2 and 3
+    print("== 194.2, item 6, with 195.2, items 2 and 3, by the run folder's records and the process list")
     x = end.get("exit") if end else None
+    status_ok = bool(st) and all(s.get("exit_code") == 0 for s in st) and st[0].get("stage") == "checks" and st[-1].get("stage") == "audit"
+    ph = ev3.get("phases_with_rows") if isinstance(ev3.get("phases_with_rows"), list) else None
+    conv = ev3.get("converged_rows_with_three_objectives")
+    conv_ok = isinstance(conv, int) and not isinstance(conv, bool) and conv >= 10
+    l2_end = level == "L2" and ev3.get("stop_rule") == "solve_budget" and ph is not None and sorted(ph) == ["backbone", "init", "screening"] and conv_ok
+    tot_fb = tot.get("fallbacks")
+
+    def fb_sum(n):  # an agent's fallbacks in the summary, all reasons; None where the summary has no such count
+        a = per.get(n) if isinstance(per.get(n), dict) else {}
+        fb = a.get("fallbacks")
+        if not isinstance(fb, dict) or not all(isinstance(v, int) and not isinstance(v, bool) for v in fb.values()):
+            return None
+        return sum(fb.values())
+    a13 = {n: fb_sum(n) for n in ("A1", "A2", "A3")}
+    no_fallback = all(a13[n] == 0 and outcome_src.get(n) == "llm" for n in ("A1", "A2", "A3"))
     checks = [
-        ("the chain's exit 0 (its end line)", x == 0, "exit " + lab(x)),
-        ("level.json: level L4", level == "L4", lab(level)),
-        ("front_verification verified_front", fv == "verified_front", lab(fv)),
+        ("the chain's end line: exit 0", x == 0, "exit " + lab(x)),
+        ("every line of status.jsonl holds exit_code 0, from checks to audit", status_ok,
+         str(len(st)) + " lines, " + str(sum(1 for s in st if s.get("exit_code") == 0)) + " with exit_code 0, from "
+         + (lab(st[0].get("stage")) + " to " + lab(st[-1].get("stage")) if st else "none")),
+        ("level.json: evidence.L3.exit 0", ev3.get("exit") == 0, lab(ev3.get("exit"))),
+        ("evidence.L4.front_verification verified_front", fv == "verified_front", lab(fv)),
+        ("evidence.L4's key pareto_front.json true", (ev4 or {}).get("pareto_front.json") is True, lab((ev4 or {}).get("pareto_front.json"))),
+        ("evidence.L4.a3_source llm (195.2, item 3)", (ev4 or {}).get("a3_source") == "llm", lab((ev4 or {}).get("a3_source"))),
+        ("level L4, or L2 with the stop rule solve_budget, the phases with rows backbone, init and screening and nothing else, "
+         "and at least 10 converged rows with three objectives (195.2, item 2)", level == "L4" or l2_end,
+         "level " + lab(level) + "; stop rule " + lab(ev3.get("stop_rule")) + "; phases with rows " + labs(ph)
+         + "; converged rows with three objectives " + lab(conv)),
+        ("no fallback of A1, A2 or A3: each one's fallbacks in the summary 0 and each one's outcome from the model, source llm "
+         "(195.2, item 3)", no_fallback,
+         "fallbacks A1 " + lab(a13["A1"]) + ", A2 " + lab(a13["A2"]) + ", A3 " + lab(a13["A3"]) + ", of every agent in all (totals) "
+         + lab(tot_fb) + "; sources A1 " + lab(outcome_src.get("A1")) + ", A2 " + lab(outcome_src.get("A2")) + ", A3 "
+         + lab(outcome_src.get("A3")) + ("; " + "; ".join(fallback_lines) if fallback_lines else "")),
         ("no AspenHysys.exe now", hy == 0, str(hy) + " at " + now + " UTC"),
         ("the chain's log keeps no marker (no line marker_kept)", not kept,
          "kept after " + (", ".join(kept) or "none") + "; removed by the chain after " + (", ".join(removed) or "none")),
@@ -464,11 +591,24 @@ def main():
     ]
     for what, good, val in checks:
         print(("holds: " if good else "FAILS: ") + what + " (" + val + ")")
-    print("not read here (191.4, item 7), Haochen's checks by hand: no marker in the copy's logs/notes_B; the copy's git status --porcelain prints the one line (step 9 of the clean copy)")
+    print("not read here (191.4, item 7), Haochen's checks by hand (194.2, item 6): the chain's last line and $LASTEXITCODE in "
+          "the window say exit 0; no marker in the copy's logs/notes_B; the copy's git status --porcelain prints the one line "
+          "(step 9 of the clean copy)")
     if all(g for _, g, _ in checks):
-        print("VERDICT: ENDED AS 191.4, ITEM 6 SAYS, by the run folder's records and the process list (with Haochen's two checks by hand)")
+        print("VERDICT: ENDED AS 194.2, ITEM 6, WITH 195.2, ITEMS 2 AND 3, SAYS, by the run folder's records and the process "
+              "list (with Haochen's three checks by hand)")
     else:
-        print("VERDICT: ENDED OTHERWISE (191.4, item 7): no test starts on machine B before B-S1 has read the folder and said so in its note")
+        print("VERDICT: ENDED OTHERWISE (194.2, item 7; 195.2, item 5): no test starts on machine B before B-S1 has read the "
+              "folder and said so in its note; the advising session rules from the row")
+        print("where the end is otherwise (195.2, item 4): the stop rule as it stands: level.json's " + lab(ev3.get("stop_rule"))
+              + ", the summary's " + lab(ps.get("stop_rule")) + "; each backbone run's reason: "
+              + (", ".join("run " + lab(b.get("backbone_run")) + " " + lab(b.get("reason")) for b in bruns) or "none"))
+        if fallback_lines:
+            print("a labelled fallback goes to the advising session (195.2, item 3), the agent and the reason code: " + "; ".join(fallback_lines))
+    beside = [f for f in fallback_lines if f.split(":")[0] not in ("A1", "A2", "A3")]
+    if beside:
+        print("BESIDE THE VERDICT, for the advising session: a fallback of an agent other than A1, A2 and A3 (195.2, item 3, "
+              "names those three): " + "; ".join(beside))
 
     # 12. the row
     print("== a draft of machine B's row of REHEARSALS.md (191.4, item 8); <B-S1> marks a cell B-S1 writes")
@@ -497,14 +637,35 @@ def main():
                      + ("; interrupted at `" + lab(end.get("interrupted")) + "`" if end.get("interrupted") else "")
                      + "; the marker kept by the chain after " + (", ".join("`" + k + "`" for k in kept) or "none"))
     elif stop is None:
-        fail_cell = ("none (no stop record): the search stopped by its rule `" + lab(ps.get("stop_rule")) + "` at " + lab(ps.get("rows"))
-                     + " rows, the front `" + lab(fv) + "` at " + lab(ev4.get("verified_points") if ev4 else None) + " points, A3 from "
-                     + lab(ev4.get("a3_source") if ev4 else None) + "; the no-<CASE> audit " + lab(hits) + " hits; HYSYS in "
+        def agent_text(n):
+            a = per.get(n) if isinstance(per.get(n), dict) else {}
+            acc = a.get("accepted_on_try") if isinstance(a.get("accepted_on_try"), dict) else {}
+            first = next((k for k in sorted(acc) if isinstance(acc[k], int) and acc[k]), None)
+            fb = a.get("fallbacks") if isinstance(a.get("fallbacks"), dict) else {}
+            used = [lab(k) + " " + str(v) for k, v in sorted(fb.items()) if isinstance(v, int) and not isinstance(v, bool) and v]
+            return (n + " " + lab(a.get("calls")) + " call(s), accepted " + ("at try " + lab(first) if first else "at no try")
+                    + ", fallbacks " + lab(a13.get(n)) + (" (" + ", ".join(used) + ")" if used else ""))
+        rule = ps.get("stop_rule")
+        fail_cell = ("none (no stop record). The level is " + lab(level) + ": the search "
+                     + ("stopped by its rule `" + lab(rule) + "`" if rule is not None else "ended with the stop rule null")
+                     + " at " + lab(ps.get("rows")) + " rows (" + (", ".join(lab(k) + " " + lab(v) for k, v in phases) or "<B-S1>")
+                     + "); the phases with rows " + labs(ph) + ", " + lab(conv) + " converged rows with three objectives; the front `"
+                     + lab(fv) + "` (" + lab(ev4.get("verified_points") if ev4 else None) + " points), A3 from "
+                     + lab(ev4.get("a3_source") if ev4 else None) + "; A1 marks " + lab(searched) + " variables as searched and A2 keeps "
+                     + lab(a2_kept) + "; " + "; ".join(agent_text(n) for n in ("A1", "A2", "A3")) + "; A4 "
+                     + lab((ps.get("a4") or {}).get("calls") if isinstance(ps.get("a4"), dict) else None) + " call(s); HYSYS restarts "
+                     + lab(restarts_used) + "; the no-<CASE> audit " + lab(hits) + " hits; HYSYS in "
                      + (", ".join("`" + lab(h) + "`" for h in att.get("hysys_stages")) if isinstance(att.get("hysys_stages"), list) else "<B-S1>")
                      + "; AspenHysys.exe now " + str(hy) + ". The prompt audit: "
                      + (text_ok(result[8:]) if result else "no result line"))
     else:
         fail_cell = "`" + stop[0] + "`, `" + stop[1] + "`, `" + stop[2] + "` line " + stop[3] + "; the chain's exit " + lab(x)
+    if not all(g for _, g, _ in checks):  # 195.2, item 4: where the end is otherwise
+        fail_cell = fail_cell.rstrip(".") + (". ENDED OTHERWISE (194.2, item 7): it fails: " + "; ".join(w for w, g, _ in checks if not g)
+                      + ". The stop rule as it stands: `" + lab(ev3.get("stop_rule")) + "`; each backbone run's reason: "
+                      + (", ".join("run " + lab(b.get("backbone_run")) + " `" + lab(b.get("reason")) + "`" for b in bruns) or "none") + ".")
+    if beside:
+        fail_cell = fail_cell.rstrip(".") + ". Beside the verdict: a fallback of " + "; ".join(beside) + "."
     folder_cell = "`runs" + BS + run + "`"
     print("| " + " | ".join([date_cell, case_cell, "B", commit_cell, kind_cell, book_cell, label_cell, stage_cell, lab(level),
                              fail_cell, "none by B-S1 in code", folder_cell]) + " |")

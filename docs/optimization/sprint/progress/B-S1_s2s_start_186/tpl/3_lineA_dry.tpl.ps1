@@ -14,6 +14,9 @@
 # key file sets a name of another form (item 6); it prints which of the model account's names beside the key the window holds
 # and which a line of the key file sets (item 2: a fact, no stop); each line that clears a name stands on a line of its own,
 # before a short stop text (item 5).
+# Changed by B-S1 on 6 Dec after step 4 stopped at 02:05 UTC in check 4 (Windows PowerShell's InvokeMethodOnNull): the search
+# for the reactions sheet among the chain's recorded inputs hashes files alone (Test-Path -PathType Leaf); a recorded input
+# that is a folder inside the code folder (the chain's fork_from) gave Get-FileHash no file, so Sha called a method on null.
 # Changed for amendment 189, 189.2 (B-S1, 5 Dec): the script stops where the window holds an S2S_ name other than
 # S2S_LOOP_CALL_LIMIT and the stored line's two, or a line of the key file names an S2S_ variable, by names alone (item 3), and
 # prints a fact line where the window holds OPENAI_API_KEY; the gate names each check that fails (item 4); the trap writes
@@ -289,7 +292,7 @@ try {
             if (-not $rp) { continue }
             $rr = $rp
             if ([System.IO.Path]::IsPathRooted($rp)) { if (-not $rp.StartsWith("$code\", [System.StringComparison]::OrdinalIgnoreCase)) { continue }; $rr = $rp.Substring($code.Length + 1) }
-            if ((Test-Path -LiteralPath "$code\$rr") -and ((Sha "$code\$rr") -eq $rxSha)) { $rx = $rr }
+            if ((Test-Path -LiteralPath "$code\$rr" -PathType Leaf) -and ((Sha "$code\$rr") -eq $rxSha)) { $rx = $rr }
         }
         if (-not $rx) { throw 'reactions: no recorded input with the note''s SHA-256' }
         if (@(git -C $code ls-files --error-unmatch -- $rx).Count -ne 1) { throw 'reactions sheet not tracked' }
