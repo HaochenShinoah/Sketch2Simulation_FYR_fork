@@ -1120,7 +1120,9 @@ def stage_d0(
                     log=log,
                 )
             except CompletionError as error:
-                log("d0_error", {"error": str(error)})
+                # the class and the place of the raise beside the whole text, so that the
+                # chain's public stop record names the file and the line (FIX-D0D, task 1)
+                log("d0_error", {**error_record(error), "error": str(error)})
                 code = EXIT["error"]
             except SessionError as error:
                 log("d0_session_error", error_record(error))

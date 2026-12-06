@@ -658,15 +658,18 @@ class PlannedSpec:
 class PlannedColumn:
     """A column's resize, feed re-creation and specifications (points 2 and 4).
     ``feed`` is its one feed stream and ``feeder`` the operation whose product it is,
-    through ``feeder_port``; ``tray_section`` the column operation that holds its
+    through ``feeder_port``; both are None for a feed of the flowsheet, which no unit
+    produces (a column fed from the border of the drawing): D0 re-creates it and it
+    stays a feed of the flowsheet (FIX-D0E, 6 December 2026; probe 8,
+    ``feed_stage.move``). ``tray_section`` is the column operation that holds its
     stages."""
 
     unit_id: str
     hysys_name: str
     tray_section: str
     feed: str
-    feeder: str
-    feeder_port: str
+    feeder: str | None
+    feeder_port: str | None
     stages: int
     feed_stage: int
     specs: tuple[PlannedSpec, ...]
@@ -721,6 +724,12 @@ def plan_build(
 
     Names are compared without case against every name the case reads back (removed
     ones included, as for an added outlet) and every name planned before.
+
+    A column's one feed is the product of a unit that stays, on a single port, or a
+    feed of the flowsheet that no unit produces (the border of the drawing): D0
+    re-creates it and puts it back on its source's port, or leaves it a feed of the
+    flowsheet. A tear, a feed of a unit that D0 removes and a feed on a collection
+    port (a tee's ``Products``) are refused.
     """
     removed = {u for p in plan.substitutions for u in p.remove_units}
     replaced = {p.unit_id: p for p in plan.substitutions}
@@ -852,21 +861,23 @@ def plan_build(
             )
             continue
         (feed,) = feeds
-        feeder = built.source_of(feed)
+        feeder = built.source_of(feed)  # None: a feed of the flowsheet
         feeder_port = (
             None if feeder is None else _holding_port(built.units[feeder], feed)
         )
-        if (
-            feed in tear_names
-            or feeder is None
-            or feeder in removed
-            or feeder_port is None
-            or feeder_port in COLLECTION_PORTS
+        if feed in tear_names or (
+            feeder is not None
+            and (
+                feeder in removed
+                or feeder_port is None
+                or feeder_port in COLLECTION_PORTS
+            )
         ):
             problems.append(
-                f"{unit_id!r}'s feed {feed!r} is not the single product of a unit that"
-                " stays, or is a tear: D0 re-creates the feed and puts it back on its"
-                " source's port"
+                f"{unit_id!r}'s feed {feed!r} is neither a feed of the flowsheet nor"
+                " the single product of a unit that stays, or is a tear: D0 re-creates"
+                " the feed and puts it back on its source's port, or leaves it a feed"
+                " of the flowsheet"
             )
             continue
         held = {n.casefold() for n in column_specs.get(unit_id, ())}
@@ -889,7 +900,7 @@ def plan_build(
                 unit.name,
                 TRAY_SECTIONS.get(unit.type, TRAY_SECTION),
                 feed,
-                built.units[feeder].name,
+                None if feeder is None else built.units[feeder].name,
                 feeder_port,
                 int(columns[unit_id]["stages"]),
                 int(columns[unit_id]["feed_stage"]),
@@ -1763,8 +1774,8 @@ def resize_column(
     stages: int,
     feed: str,
     feed_stage: int,
-    feeder: str,
-    feeder_port: str,
+    feeder: str | None,
+    feeder_port: str | None,
     timeout_s: float,
     log: Log | None,
 ) -> dict[str, Any]:
@@ -1778,10 +1789,22 @@ def resize_column(
     after its write, before the feed is deleted. Returns ``d0_record.json``'s ``columns``
     entry; a stage pressure that reads unknown (or not a finite number) is null.
 
+    A feed of the flowsheet, which no unit produces, has ``feeder`` and
+    ``feeder_port`` None: nothing is put back, and the stream that ``AddFeedStream``
+    makes under the same name stays a feed of the flowsheet (probe 8,
+    ``feed_stage.move``: the delete removed the feed's main-flowsheet stream and the
+    add made it again under its name, with no suffix). A source given without its port,
+    or a port without its source, is refused before any write.
+
     For a later caller (D1 or G3): it neither holds the solver nor waits for quiescence
     after the stage count's write (plan section 7.1 re-creates the feed under the hold,
     which this function refuses); a caller that needs either adds it around the call."""
     _positive_seconds("timeout_s", timeout_s)
+    if (feeder is None) != (feeder_port is None):
+        raise CompletionError(
+            f"{column!r}: the feed's source {feeder!r} and its port {feeder_port!r} are"
+            " given together, or both None for a feed of the flowsheet"
+        )
     case = _open_case(session)
     if session.held:
         raise CompletionError(
@@ -1828,9 +1851,10 @@ def resize_column(
             f"AddFeedStream({feed!r}, {feed_stage}, False)",
             lambda: tray.AddFeedStream(feed, feed_stage, False),
         )
-        source = call(f"Operations.Item({feeder!r})", lambda: ops.Item(feeder))
-        new = call(f"MaterialStreams.Item({feed!r})", lambda: streams.Item(feed))
-        call(f"{feeder}.{feeder_port}", lambda: setattr(source, feeder_port, new))
+        if feeder is not None:  # a feed of the flowsheet stays one: nothing put back
+            source = call(f"Operations.Item({feeder!r})", lambda: ops.Item(feeder))
+            new = call(f"MaterialStreams.Item({feed!r})", lambda: streams.Item(feed))
+            call(f"{feeder}.{feeder_port}", lambda: setattr(source, feeder_port, new))
         record["feed"], record["feed_stage"] = feed, feed_stage
         record["trays"] = read("NumberOfTrays", lambda: int(tray.NumberOfTrays))
         record["feed_stages"] = read("FeedStages", lambda: _names(tray.FeedStages))
@@ -2002,7 +2026,8 @@ def planned_inventory(
     HYSYS lists names is not recorded); the material and energy streams sorted;
     ``package``, the one D0 wrote; ``components``, the package's components as the basis
     change read them back. A column's feed keeps its name: D0 deletes it and adds it
-    again under that name, and puts it back on its source's port."""
+    again under that name, and puts it back on its source's port; a feed of the
+    flowsheet stays one."""
     operations = _inventory_operations(reading)
     for sub in plan.substitutions:
         for name in sub.remove_operations:

@@ -1,0 +1,182 @@
+# FIX-AGENTS progress (amendment 205, 205.3; branch `sprint/fix-agents`, cut from the ruled commit `9a0297f`)
+
+## RESUME (Sun 6 Dec, about 16:45 UTC; rewritten at every step)
+
+- DONE (about 16:45 UTC): the advising session's three facts are answered (section "The advising session's three facts" at the end). In short:
+  - One or two variables: no stop while A1 answers from the model.
+  - A condenser near the cooling water's limit: rows can go unsized, with exit 8 at more than one row in ten, or at an unsized base row.
+  - A pump below zero head: no stop in our code; HYSYS's behaviour needs the quick test.
+
+  No mend is built.
+
+- DONE: task 1, a request timeout of the transport waits as a connection error does (A1, A2, A3). Commits `c4035d5a` (stand-in tests) and `39db9875` (the change), both pushed.
+- DONE: task 2, the report on a second start of the same command on a finished folder whose A3 took its fallback (section "Task 2" below). No code; a change waits for the advising session's word.
+- DONE: task 3, the eight sets walked through the agents' side (section "Task 3" below). No place in my files refuses or errs for any of the eight. No mend is committed. Three points are reported: a stage-range risk for NT1, an origin label, and the input files.
+- NOW: the whole of `tests/optim`, once, at `d0afb6bd` (no code changed since `39db9875`), started at about 16:31 UTC in one process; its counts follow here when it ends.
+- NEXT: the advising session's word on task 2, and its quick tests with HYSYS on the sets, if it names me a run folder to read.
+- Commits: `c4035d5a`, `39db9875`, and the commits of this note (`c403beee` and this one).
+- Test counts (machine A, one process, `PYTHONPATH` = this worktree):
+  - `c4035d5a` on the harness of `9a0297f`: 9 failed (the new tests, for the fault alone), 46 passed (`test_fix_agents_timeout_waits.py` with `test_agents_waits.py`).
+  - `39db9875`: 120 passed (`test_fix_agents_timeout_waits.py`, `test_agents_waits.py`, `test_agents_harness.py`).
+  - The area at `39db9875` (every `test_agents_*.py`, `test_fix_agents_*.py` and `test_run_search*.py`): 1030 passed, 0 failed, in 367 s.
+  - The whole of `tests/optim`: not run yet (once, at the last commit).
+- No HYSYS started, no live model call, nothing installed. No set's label or value is in the code, a test or this note.
+
+## Task 1: a request timeout of the transport gets the waits of a connection error
+
+1. THE FAULT (amendment 203). On a search of about 7 hours, A3 got three request timeouts of about 87 s in a row (the SDK's `APITimeoutError`), took its fallback, and the try of record ended with exit 11. The harness waited 120 s and 240 s only after a try whose recorded class was `APIConnectionError`, matched by name. In the SDK, `APITimeoutError` is a subclass of `APIConnectionError` with a name of its own, so it got no wait.
+2. THE MEND (`sketch2sim/optim/agents/_harness.py`).
+   - It adds `TIMEOUT_ERROR_CLASS = "APITimeoutError"` and `WAIT_ERROR_CLASSES = (CONNECTION_ERROR_CLASS, TIMEOUT_ERROR_CLASS)`.
+   - After a try that ended `llm_error` with a class of `WAIT_ERROR_CLASSES`, an agent of `CONNECTION_WAITS_S` (A1, A2 and A3) waits by its schedule, and its next try sends the same message again.
+   - Unchanged:
+     - `CONNECTION_ERROR_CLASS` and the table `CONNECTION_WAITS_S`;
+     - the deadline per try, `MAX_TRIES` and the record's fields;
+     - `HARNESS_VERSION` (`b-s2-1`), so the pin of an existing run folder still holds;
+     - every other outcome's path: an `LLMError` that only carries a timeout as its cause, the harness's own deadline, a builtin `TimeoutError`, and the basis agent, the reviewer, A4, the builder and the reader, which have no schedule.
+3. THE TESTS. The new file is `tests/optim/test_fix_agents_timeout_waits.py`. It covers:
+   - A1, A2 and A3 waiting 120 s, then 240 s, after a timeout, with the same message each time;
+   - three timeouts ending in the fallback as before, with A3's deadline per try;
+   - a timeout and a connection error sharing one schedule, in either order;
+   - the wait being counted in a budget;
+   - an agent without a schedule never waiting;
+   - an empty schedule;
+   - an `LLMError` caused by a timeout, and a builtin `TimeoutError`, getting no wait.
+
+   Every value is made up.
+4. AN EXISTING TEST CHANGED, FOR THE FAULT ITSELF. In `tests/optim/test_agents_waits.py`, `test_every_other_outcome_keeps_its_path` loses its row `APITimeoutError`, and the file loses that row's helper `timeout_error()`. Both pinned the fault (no wait after a timeout). The row now lives in the new file as a timeout that waits. No other existing pin moved. `fake_hysys.py`, `conftest.py` and `fixtures/` are unchanged.
+5. WHAT COULD CHANGE FOR CS4, ITS SEPARATION SECTION AND ORACLE 3. Only a call of A1, A2 or A3 that ends with `APITimeoutError` changes. It now waits 120 s, then 240 s (at most about 6 more minutes per call) and resends the same message, where before it retried at once.
+   - A3 runs after the launcher's watchdog is cancelled, so its waits are not cut.
+   - The chain's search-stage cap is the outer net.
+   - A run with no timeout is unchanged byte for byte in its records.
+6. A GAP THAT STAYS (reported, not mended):
+   - An outage that starts while a background response is being polled ends in the fork's model layer as `LLMError` with the transport error as its cause (`sketch2sim/llm.py`, after 30 failed polls). It gets no wait, as before.
+   - The harness's own deadline per try gets no wait, as before.
+
+## Task 2: a finished search whose last agent step (A3) failed
+
+The question: what does a second start of the same command (line A: `--agents on --live-llm --try-of-record --verify-front`, and the rest as before) do today on a finished run folder whose A3 took its fallback?
+
+1. WHAT IT DOES TODAY, IN ORDER (`sketch2sim/optim/run_search.py` at `9a0297f`):
+   1. The checks of the arguments and of the gate pass.
+   2. A1's stored answer is read back with the hash of `variables.json` and is not asked again (3427-3470).
+   3. C0 begins a new invocation with a new run id in `run_manifest.json` (`begin_invocation`, 3623). It copies the workbook again and freezes the same settings, with no comparison of commits. `base.hsc` is copied into `work/<new run id>`, and the engine is built.
+   4. The search pins match, and A2's stored `e4` is read back (3784-3797).
+   5. The marker is written and HYSYS starts for the search session. The engine finds the stopped search and does not enter it again; the backbone's runs are read back.
+   6. With `--verify-front`, a second HYSYS session starts for F1. F1 reads its stored checks and solves nothing. F2's chain report is written again. The gate closes.
+   7. `a3_step` (4079-4119) finds `a3_tradeoff.json` and reads `source: fallback` back as stored. It does not ask A3. Under `--try-of-record` it writes the invocation's `ended` as "stop: try of record: A3 took its fallback (llm_error; stored); the run is a step" and returns exit 11 (`EXIT_NOT_OF_RECORD`).
+   8. The audit, the paper summary (exit 11) and the agents' counts follow.
+
+   The net result: two HYSYS starts, no solve, no model call, and exit 11 again. Without `--try-of-record` the same start ends 0, with the stored fallback in the record (a step). This is what amendment 203.2, item 1 says, and the launcher's own tests pin it (`tests/optim/test_run_search.py`: a second start of the same command ends 0 and solves nothing, and `test_a_resumed_try_of_record_judges_each_stored_answer`).
+2. THE SMALLEST GENERAL CHANGE (proposed, not built). It touches only `a3_step` in `run_search.py`, with stand-in tests first.
+   - WHEN A3 IS ASKED AGAIN. Only where the stored `a3_tradeoff.json` says `source: fallback` AND every try of its call ended with no answer of the model. "No answer" means the outcome `deadline`, or `llm_error` with an `error_class` of `WAIT_ERROR_CLASSES`, read from `agents/llm_calls.jsonl` by the file's `call_id`.
+   - HOW. The stored pair is set aside and kept: it is renamed `a3_tradeoff.fallback_<call_id>.json` and `.md`. A3 is then asked again through the same `hooks.write_tradeoff`, with the same harness, the same pin and the same tables (from the stored ledger and the stored front, with no HYSYS).
+   - THE RECORD SAYS SO. `state["agents"]["A3"]` gains `"again": {"earlier_call_id", "earlier_fallback_reason", "kept_as"}`. That reaches `paper_summary.json` and the invocation's `ended`.
+   - NEVER ASKED AGAIN:
+     - a stored fallback in which the model did answer (`rejected_3`, `pin_not_kept`);
+     - `llm_disabled`, `agent_error` or an unreadable file;
+     - a stored answer of the model.
+   - COST. The same two HYSYS starts with no solve as today, plus one A3 call. A form that also skips both HYSYS starts (F1 as a read with no solve) is more code and is not proposed.
+   - TWO FORMS:
+     - automatic on the same command, so Haochen's line stays unchanged (my recommendation);
+     - an explicit flag.
+3. WHAT LIES OUTSIDE MY FILES.
+   - `sketch2sim/optim/record_check.py` (A-S1's), item 5 (1003-1027), asks for exactly one A3 record of source llm (`f.records_of("A3")` equal to `["llm"]`, and that record's `call_id` equal to the file's). After a second call the folder holds two A3 records (`fallback`, then `llm`), so item 5 would fail.
+     - It would have to accept an earlier A3 record of source fallback where `state`'s `again` names it as set aside and its tries ended with no answer.
+     - That change is outside my files and is reported here, not built.
+   - Counting such a run as of record is a ruled change after the tag (amendment 203.2, item 6), on Haochen's word. Today 203.2, item 1 says a resume ends with exit 11.
+
+## Task 3: the eight sets, walked through the agents' side
+
+Read only: no live call, no HYSYS. Each set is named by its folder and by features of its drawing, never by a value. Lines are those of `9a0297f`; task 1 changed `_harness.py` alone.
+
+THE RESULT. On reading the code, no place in the agents or the launcher refuses or errs for any of the eight sheets as they stand in the opened folder (NT1 to NT6, T2, ES22). So no mend is committed for task 3. Three points follow at the end (a risk for NT1, an origin label, and the input files).
+
+1. THE BASIS AGENT (`sketch2sim/optim/agents/basis_agent.py`).
+   - THE SHEET LOADS (`load_sheet`, 600-634). Each sheet has the format `s2s-answers-1`, a component list with a name in every entry, and `columns` and `values` as lists.
+   - THE PACKAGE. Every sheet gives "not given", which is a text and not an entry. `given()` (915-930) then returns nothing, and the agent is asked; nothing is resolved against the package list.
+   - THE COLUMN.
+     - Each sheet holds one column entry. It is the column's entry even where its label differs from the fork's (`sheet_column`, 845-857).
+     - The fork record must hold one column (2401-2402); each drawing has one.
+   - A GIVEN STAGE COUNT (ES22). Its stages and its feed stage are both given, both entries state the theoretical basis, and the count lies above the agent's own range. What happens to it:
+     - It is copied as given (amendment 199; 946-1013): no `stage_range` stop, since its tray section holds far more than 2 trays.
+     - The feed stage lies below the count, and both counts share one basis.
+     - The prompt names no range for it (1162-1168).
+     - A1 holds it with `1 <= lower < base < upper` and no upper cap (`a1_variables.py`, 1231-1235).
+   - COUNTS NOT GIVEN (the other seven sets). The agent is asked, and its own count must lie in the range of `spec_loop/defaults.csv`, rows `COLUMN-STAGES-MIN` and `COLUMN-STAGES-MAX` (2076-2082). See point (a) below.
+   - A PARTIAL CONDENSER (NT3, given in its sheet).
+     - `partial` comes from the seam's `condenser_type` (2512; `spec_loop/d0_driver.py`, 1605-1616, FIX-D0D's). It is used only in the conversion to trays (876-895, 2088).
+     - T2's condenser type is "not given". The seam then reads it from the fork's build: an overhead vapour product means partial.
+   - ROWS OF SOURCE DEFAULT WITH NO VALUE (T2, ES22).
+     - No basis code reads the value of a `values` row, except a composition held as a mapping (`sheet_species`, 671-676).
+     - `sheet_for_prompt` (550-579) passes such a row into the prompt with its null value. No refusal.
+   - PRESSURES AT THE FEED AND AT THE COLUMN TOP (every set; gauge pressures in two sets). The basis agent reads no pressure. They reach the model only inside the sheet's JSON.
+   - UNIT TYPES (the named stop `unit_type`, 2374-2399). The chain builds the types of the templates (`spec_loop/templates.py`, 195-302): heater, cooler, pump, compressor, valve, flash drum, tank, mixer, tee and column.
+     - Every kind in the case table is among them, as long as the fork reads each unit as one of these types.
+     - A unit read as an air cooler, an exchanger or an expander would stop the stage by name. That is the fork's reading, not the agents'.
+2. A1 (`a1_slots.py`, `a1_variables.py`).
+   - THE SLOT RULES (`slots_for`, 268-348).
+     - A heater or a cooler gets its outlet temperature (C); a pump or a compressor its outlet pressure (kPa). Each slot sits on the unit's one product stream.
+     - A tee gets its split.
+     - A column gets its top pressure, its specs of recovery or reflux type, and its stage count (held).
+     - A valve, a flash drum and a mixer have no slot rule. They are listed in `no_slot`, which is not an error.
+   - THE ONLY TWO REFUSALS.
+     - No candidate slot at all (`a1_slots.py`, 347).
+     - No candidate offered (`candidate_list`, 1029-1034).
+
+     Neither is met: every set has a column, and the column's template always writes the top pressure in kPa, so each set has at least that slot. The physical rules (982-992) never leave a positive pressure out.
+   - WITH THE HAND-OVER NOTE, a slot is offered only on a value that the note logs in the slot's own unit (`base_of`, 183-191). That is kPa or C, as the templates write them.
+   - THE REGISTRY (`REGISTRY_USE`, 225-237; `registry_problems`, 686-696). The stream handles map to `material_stream` `Pressure.SetValue` and `Temperature.SetValue`. Both stand in `hysys/hysys_com_facts.json`.
+   - THE HANDBOOK (`handbook_heuristics.csv`).
+     - It holds no row for a pump.
+     - The compressor's one row is in C, not kPa. It is shown with the slot but cannot be cited (`fits`, 276-278).
+
+     A1 then gives "guess" bounds there, and in a fallback such a variable is held at its base (K8). No refusal.
+3. A2 (`a2_strategy.py`). It works from variable ids, bounds and the screening's numbers alone, and never raises in a run (`choose_e4`, 293). With 6 or fewer searched variables, as in a column-only case, every variable stays active.
+4. A3 (`a3_tradeoff.py`). Its refusals concern its own files: the front missing or without a verified point, or a stored answer (223-229, 874-877). Its tables come from the front's metrics, not from unit kinds.
+5. THE REVIEWER (`reviewer.py`). It refuses only on its own files: the acceptance, the hashes, or a second review (235-306). The stage's exit is the checker's. Its origin counts take any source label (`origin_counts`, 219).
+6. THE LAUNCHER (`run_search.py`). Beds and the sheet's limits are read only where a reactor and `reactions.json` exist (1593-1610, 2390-2570). No set has either, just as the separation section of cs4 has neither.
+
+THREE POINTS (reported; nothing for me to mend in my files):
+
+- (a) A RISK FOR NT1: a close-boiling split whose stage count the agent picks.
+  - The agent's own count is held to the range of `spec_loop/defaults.csv`, rows 14 and 15 (B-S1's file; the check is at `basis_agent.py`, 2081-2082).
+  - The instruction asks for about twice Fenske's minimum (`instructions/basis.md`, line 31).
+  - For a pair whose relative volatility is close to 1, at the purity its sheet gives, twice the minimum can lie above the range's top. The agent must then answer at the top or below (at worst after one feedback try), and the loop may need a high reflux, or miss the purity, at that count.
+  - ES22 is the same pair of components, and its drawing gives a count above the range.
+  - The row's own book text names "more than 100 equilibrium stages" for difficult separations.
+  - A change of the row is a change of a declared default, in a file that is not mine.
+- (b) AN ORIGIN LABEL. `copy_from_sheet` labels every entry that it copies from the sheet "answer" (917-922) and does not carry the entry's own `source` (ES22's two counts say "drawing"). This is not a refusal; the reviewer's and the record check's counts of origins see "answer".
+- (c) INPUT FILES (for the advising session).
+  - ES22's folder holds two settings workbooks (`_v2` and `_v3`), so a command must name one of them.
+  - T2 and ES22 hold no `drawing.json` (amendment 205.6, item 3).
+
+## The advising session's three facts (its message of about 16:38 UTC): does the search take each without a stop?
+
+These answers come from reading the code (no HYSYS, no live call). No mend is built: under the rule of that message, none of the three would leave cs4, Oracle 2 and Oracle 3 unchanged inside my files.
+
+1. ONE OR TWO SEARCHED VARIABLES (a base of one column: the top pressure, plus the active spec of reflux or recovery type if there is one; the stage count is held). Taken without a stop while A1 answers from the model.
+   - A1. Its check asks for at least one kept variable (`a1_variables.py`, 1139). A model that holds the lone variable is told so, and its next try keeps it; this costs one try at worst.
+   - A2. With 6 or fewer searched variables, every variable stays active (`a2_strategy.py`; `KEEP_DEFAULT` = 6).
+   - The engine.
+     - The trust region takes d >= 1 (`engine/trust_region.py`, 118).
+     - The initial design rule gives `sobol_factor` 20 for d = 1 and 13 for d = 2, which gives the 42 pair subjects (`record_check.py`, 212-240).
+     - The budget's lines are warnings only (`run_search.py`, 707-755).
+   - IF A1 FALLS BACK, the search does not run, and this holds for every case, cs4 included.
+     - The fallback holds every variable that no handbook row of the variable's own quantity bounds (`fallback_file`, 1250-1275). No row of `handbook_heuristics.csv` has a slot's own quantity, so every variable is held.
+     - The file then has no searched variable, and `SearchSpec` refuses it ("no candidate is searched", `engine/space.py`, 205-206). The launcher ends with exit 2 before HYSYS (`run_search.py`, 3515-3524).
+     - Under `--try-of-record`, exit 11 comes first (3507-3511).
+2. A CONDENSER A FEW KELVIN ABOVE THE COOLING WATER'S LIMIT. The agents take it: no agent reads a temperature. A1 shows the handbook row TW-01 beside the top pressure, but does not check bounds against it. The search does not switch the utility, and can stop with exit 8 in two ways.
+   - THE UTILITY IS FIXED FOR THE WHOLE SEARCH. D0 chooses it once, at the base: cooling water when the outlet lies at least `dT_min` above the water's supply temperature, refrigeration otherwise (`spec_loop/d0_driver.py`, 997-1006, FIX-D0D's). The costing keeps that utility for every row (`metrics_engine.py`, the resolved utilities).
+   - A ROW WHOSE TOP TEMPERATURE FALLS TO OR BELOW THE WATER'S RETURN TEMPERATURE.
+     - Its condenser gets no area: a terminal difference at or below 0 (`screening_sizing.py`, 961-965). Its CapEx is then None (1980-1987).
+     - The launcher counts such a row as a failed row of class `sizing_failed` (`run_search.py`, 507-522): no stop for one row.
+     - An approach between 0 and `dT_min` gives a flag only (967-971).
+   - STOP 1. If more than one search row in ten is unsized, counted from ten search rows on, the search stops with exit 8 and asks Haochen (`TooManyUnsized`; `run_search.py`, 225-228, 258-260 and 4011-4016). A range of the top pressure that reaches well below the base can do this.
+   - STOP 2. There is a band between the water's supply temperature plus `dT_min` (where D0 already picks cooling water) and the water's return temperature (where the costing can first size the condenser). A base whose top temperature lies in that band is itself unsized, and the search stops at its base row with exit 8 (`BaseUnsized`, 262-265).
+     - Whether such a band exists depends on the settings workbook's cooling-water row.
+     - The quick test, or the workbook's cooling-water row beside the base's top temperature, shows it.
+   - Nothing for me to mend. The utility choice is D0's (FIX-D0D's file). The area rule is the costing's (A-S2's files). The two stops are Haochen's rule of 1 Dec.
+3. A PUMP WHOSE OUTLET PRESSURE EQUALS THE COLUMN'S PRESSURE, so that a searched top pressure can drive its head below zero. Our code takes it without a stop; HYSYS's own answer needs the quick test.
+   - A1 offers the pump's outlet pressure and the column's top pressure as two independent slots. No rule links two slots.
+   - The costing sizes and prices a pump by the magnitude of its power (`screening_sizing.py`, 1541-1545). OpEx, energy and CO2e count a negative duty or power by its magnitude, with a flag (`opex.py`, its point 5; `energy_co2e.py`).
+   - If HYSYS solves a pump whose outlet lies below its inlet, the row is priced as if the pump did that work. That is a risk to the front's meaning, not a stop. If HYSYS does not solve it, the row fails its gate and the search goes on.

@@ -204,6 +204,15 @@ ERRORS: Mapping[str, type[AnswerFormatError]] = {
 }
 
 
+def carries_value(entry: Any) -> bool:
+    """Whether an answer entry carries a value. A DEFAULT row carries none (``value``
+    null, or no key ``value``): the user gives no value and the rule the row names
+    applies (the answer entry above; ``USER_SHEET.md``, section 4, point 7). Every
+    reader of an entry's value reads such a row as no value (amendment 205, 205.3,
+    item 2)."""
+    return isinstance(entry, Mapping) and entry.get("value") is not None
+
+
 def _is_number(value: Any) -> bool:
     return (
         isinstance(value, (int, float))
@@ -683,14 +692,19 @@ class AnswerSheet:
 
     @property
     def package(self) -> str | None:
-        """The package entry's value; None when the sheet says "not given" (the basis
-        agent chooses it: USER_SHEET.md, section 3, F1)."""
+        """The package entry's value; None when the sheet says "not given" or the entry
+        is a DEFAULT row, which carries no value (the basis agent chooses it:
+        USER_SHEET.md, section 3, F1)."""
         entry = self.data["property_package"]
-        return entry["value"] if isinstance(entry, Mapping) else None
+        return entry["value"] if carries_value(entry) else None
 
     @property
     def components(self) -> tuple[str, ...]:
-        return tuple(entry["value"] for entry in self.data["components"])
+        """The components the sheet names; a DEFAULT row names none (it carries no
+        value) and is left out."""
+        return tuple(
+            entry["value"] for entry in self.data["components"] if carries_value(entry)
+        )
 
     @property
     def product(self) -> Mapping[str, Any]:
