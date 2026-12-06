@@ -1223,6 +1223,71 @@ def tee_products(case: CaseObjects) -> dict[str, tuple[str, ...]]:
     }
 
 
+def limited_operations(
+    record: Mapping[str, Any], limits: Sequence[Any]
+) -> dict[str, frozenset[str]]:
+    """Each label that a limit names (R-S1's ``Limit.unit_label``), with the HYSYS names
+    of that unit's operations from D0's handle table (``handle_table.units[<label>]``): its
+    ``hysys_name``, else every ``objects[*].hysys_name``. A unit built of several
+    operations (a reactor of beds with a mixer between them) keeps each operation's own
+    name in the case (``case.unit_labels``), so its label is met here. A label that the
+    table does not hold has no operation (amendment 210, 210.3, item 1 (b), as the
+    advising session corrected it)."""
+    handles = (record.get("handle_table") or {}).get("units") or {}
+    out: dict[str, frozenset[str]] = {}
+    for label in dict.fromkeys(str(x.unit_label) for x in limits):
+        handle = handles.get(label)
+        names: set[str] = set()
+        if isinstance(handle, Mapping) and handle.get("hysys_name"):
+            names.add(str(handle["hysys_name"]))
+        elif isinstance(handle, Mapping):
+            names.update(
+                str(o["hysys_name"])
+                for o in handle.get("objects") or ()
+                if isinstance(o, Mapping) and o.get("hysys_name")
+            )
+        out[label] = frozenset(names)
+    return out
+
+
+def enters_by_slot(
+    instances: Sequence[SlotInstance],
+    units: Sequence[Any],
+    record: Mapping[str, Any],
+    limits: Sequence[Any],
+) -> dict[str, tuple[tuple[str, str], ...]]:
+    """The map of the fill's request (amendment 210, 210.3, item 1 (b), as the advising
+    session corrected it): a slot's id to its pairs, sorted, each a limited unit's label
+    with the HYSYS name of that unit's operation (:func:`limited_operations`) that the
+    slot's stream feeds. A slot of a unit (``units``: the case's ``UnitObjects``, met by
+    ``SlotInstance.unit`` to ``UnitObjects.name``) has a pair where a product of its unit
+    is a feed of such an operation and its unit is not one of that unit's operations; a
+    feed's slot (``SlotInstance.unit`` is the stream itself) where its own stream is such
+    a feed. Only a direct product counts. Empty without a limit, and for a label that D0's
+    handle table does not hold. The request shows the labels alone
+    (``values_agent.entered``); the operations stay in the map."""
+    operations = limited_operations(record, limits)
+    into: dict[str, set[tuple[str, str]]] = {}  # a stream to the operations it feeds
+    for unit in units:
+        for label, names in operations.items():
+            if unit.name in names:
+                for stream in unit.feeds:
+                    into.setdefault(stream, set()).add((label, unit.name))
+    products = {unit.name: tuple(unit.products) for unit in units}
+    out: dict[str, tuple[tuple[str, str], ...]] = {}
+    for i in instances:
+        streams = (i.unit,) if i.hysys_type == "feed" else products.get(i.unit, ())
+        pairs = {
+            pair
+            for stream in streams
+            for pair in into.get(stream, ())
+            if i.unit not in operations[pair[0]]
+        }
+        if pairs:
+            out[i.id] = tuple(sorted(pairs))
+    return out
+
+
 def needs_conversion(case: CaseObjects, by_slot: Mapping[str, Any]) -> bool:
     """Whether a feed's answered flow is a mass flow or its composition is on a mass
     basis (:func:`molar_feeds` converts them)."""
@@ -3090,6 +3155,12 @@ def run_loop_stage(
                 extra_answers={**mapped.converted_entries(), **mapped.derived},
                 # an open-book run: the values call is a builder call too (section 9)
                 drawing_to_builder=bool(deps.drawing_to_builder),
+                # the limits of the case's reactions file, read only where D0's record
+                # holds plug-flow beds (long_order_plan), and the map of the slots whose
+                # streams feed a limited unit; without a limit the request is the one of
+                # 1f0c308 (amendment 210, 210.3)
+                limits=plan.limits,
+                enters=enters_by_slot(instances, case.units, record, plan.limits),
             )
         else:
             first = fallback_fill(
