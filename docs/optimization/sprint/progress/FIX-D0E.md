@@ -2,15 +2,17 @@
 
 ## RESUME (rewritten at every step)
 
-- Updated: Sunday 6 December 2026, 16:30 UTC (the version before said 17:05 by a slip: commit 2 is of 16:19 UTC).
+- Updated: Sunday 6 December 2026, 16:40 UTC (a version before said 17:05 by a slip: commit 2 is of 16:19 UTC).
+- RUNNING: the whole of `tests/optim`, once, at `dbb23ea` (the code of `46468be`), one process, started 16:35 UTC, in the background (about 7 % after 4 minutes); its counts go to the advising session when it ends.
+- Task 2 walked (section below): no other refusal in my files for the four sets; no mend beyond task 1. The advising session's two points on task 1 are checked (section below), and the new rule of every mend holds for task 1's change.
 - Branch `sprint/fix-d0e`, cut from the ruled commit `9a0297f` (`sprint/b-s2-limit23`); worktree `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\fix-d0e-a54842`.
 - My files: `sketch2sim/optim/completion.py`, `completion_exec.py`, `completion_run.py`, their tests `tests/optim/test_completion*.py` and new tests `tests/optim/test_fix_d0e_*.py` (amendment 205, 205.3).
 - Read: `RULES.md` whole; amendments 199 to 205 (none newer at 16:25 UTC).
 - DONE: task 1, commit 1 `48253a0` (stand-in tests, `tests/optim/test_fix_d0e_border_feed.py`); task 1, commit 2 `46468be` (the change in `completion_exec.py` alone).
 - The advising session's first quick test (`NT4` at `9a0297f` up to stage d0; run folder `C:\work\wt_b-s2_runs\runs\q_NT4_base`, read only) stopped at d0 with exit 8 on task 1's refusal, as expected: the fork built the column with its one feed from the border.
 - Offline replay of that run's D0 (a script in my scratchpad, not committed: it takes the run folder's logged d0 reading, specification names and `d0_driver_*.json`, and the fork's step 7 and step 9 files, and runs `run_d0` on the stand-in, guarded from the real HYSYS): with the code at `9a0297f` (exported by `git archive`) it stops at the plan with the run's own text; with the code at `46468be` it runs every step of D0 to the record (outcome completed). It shows the code's own checks only, not what HYSYS does (see "What I am unsure of on HYSYS").
-- WAITING: the advising session's quick test of `NT4` up to stage d0 at this branch (code of `46468be`).
-- NEXT: task 2 (walk D0 for `NT4`, `NT1`, `NT5`, `NT6`; list every other refusal; small general mends, tests first), with the replay on each run folder the advising session names; then the whole of `tests/optim` once at my last commit.
+- WAITING: the advising session's quick tests at this branch (code of `46468be`): `NT4` up to stage d0, then `NT1`, `NT5` and `NT6`.
+- NEXT: for a quick test that stops in my files, the replay on its run folder, then a small general mend with its tests first, and the whole suite once more after that mending commit.
 - Test counts. At `9a0297f` (commit 1): `test_fix_d0e_border_feed.py` 5 failed, 1 passed; the 5 fail for this fault alone (the plan's refusal "is not the single product of a unit that stays"; the resize's put-back, `ops.Item(None)` or a put with no port); the 1 that passes is a pin of what does not change (a feed that leaves a tee's `Products` stays refused). At commit 2: `test_fix_d0e_border_feed.py`, `test_completion.py`, `test_completion_exec.py`, `test_completion_run.py` in one process: 334 passed; the D0 driver's tests that call D0 (`test_spec_loop_d0_driver.py`, `test_spec_loop_general_case.py`, `test_spec_loop_fold_wiring.py`, `test_r_s1_package_write.py`): 126 passed. The whole suite has not run yet (once at my last commit).
 - Existing tests changed: none. `D0_VERSION` stays `m1-d0-stage2-2`: no input that D0 accepted before is written otherwise (a column fed from the border was refused before any write).
 
@@ -45,6 +47,41 @@ What I am unsure of on HYSYS (for the quick test):
 2. `cf.FeedStreams.Item(feed)` needs the column's internal copy of the feed to carry the feed's name. The fork's template renames that copy inside a `try` that passes on an error (`_swap_stream`); for cs4 the rename held. If it failed on a set's build, D0 stops with an error at that call (a COM error in `d0.column`), as it would for a heater-fed feed.
 3. After the add, D0 checks that the column's only feed reads back under the old name (`attached_feeds`). Probe 8 read the same name, with no suffix, because the delete had removed the main-flowsheet stream first.
 4. The feed's values: D0 writes none and the fork wrote none; the loop writes them later by the stream's name. If a later stage expected a value on the feed before the loop, it would show there, not in D0.
+
+## The advising session's two points on task 1 (its message after my report of 16:30 UTC)
+
+1. The use of `feeder` in `completion_run._complete` (lines 1548 to 1559): it hands `column.feeder` and `column.feeder_port` together to `resize_column`; both are None for a feed of the flowsheet, which `resize_column` now takes. There is no other use of `feeder` in the code (`grep`: `plan_build`, `PlannedColumn`, `resize_column`, `_complete` only). Test 5 above runs that path through `run_d0`, and so does the replay of the quick test.
+2. The feed that `AddFeedStream` makes again carries no values: the fork's script of the quick test's run writes no stream value (no `SetValue`, no temperature, pressure, flow or composition write; searched in `fork\logs\runtime_fixed_code.py`), and the template's functions write none; the loop's round 0 writes the feed's values by its name, which D0 keeps.
+
+The new rule of every mend (a mend changes nothing for a case that runs today): task 1's change acts only where `plan_build` raised; for a column fed by a unit, the calls, their order and the record are unchanged, and no existing test changed.
+
+A limit, not mended (no new gate): `plan_build` reads the feed's source from the build only. A connection that the fork's build lost before a column (step 7 draws a unit there, the build has none) would pass as a feed of the flowsheet. It does not reach D0: the fork's template re-checks every listed connection at the end of its script and ends the script with exit 2 on one that is not attached (`finish_connections` in `sketch2sim/instructions/hysys_template_base.py`, strict by default), and a stream that the fork's script skips on purpose is the driver's named stop `ForkSkipped`. `plan_build` does not see step 7; a check of it there would be a new argument and a new refusal.
+
+## Task 2: D0 walked for `NT4`, `NT1`, `NT5` and `NT6` without HYSYS
+
+What the four drawings share (read from the sets' drawings and answer sheets; no value or label of a set is written here): one column; its one feed enters from the border of the drawing, with no unit before the column; a condenser and a reboiler drawn beside it. `NT4` draws them as icons (the fork made both part of the column). `NT1`, `NT5` and `NT6` draw the condenser as an exchanger, then a reflux drum, a reflux pump and a split whose one branch returns to the top of the column and whose other branch leaves as the product; the reboiler as an exchanger with a vapour return. Each answer sheet leaves the stage count and the feed stage not given (the basis stage estimates them) and names the condenser total; each sheet's product component is one of its components.
+
+What I ran (scripts in my scratchpad, not committed, guarded from the real HYSYS):
+
+1. `NT4`: the replay of the quick test's D0 (RESUME above): at `9a0297f` it stops on task 1's refusal, at `46468be` it runs every step to the record.
+2. `NT1`, `NT5`, `NT6` (no fork of theirs yet): a made-up walk of `run_d0` on the stand-in for each shape that the fork and the driver's fold can leave of a drawn reflux pump. A column fed from the border; its distillate through, in turn, an optional cooler (the drawn condenser kept as a unit), an optional flash tank (the drawn drum), a pump, and an optional tee with one or two outlets, to the border; its bottoms to the border; the pump's (and the cooler's) energy stream in the block: five shapes, each run with empty ports read as None and as raising. Two more: the tee alone after the column, with one or two outlets (the fork's own coupling step can fold a drawn condenser, drum and pump into the column, `completion.MAX_LOOP_UNITS`). All complete at `46468be`; at `9a0297f` they stop on task 1's refusal (checked on two of them).
+
+The list: where D0 (my files) refuses these four.
+
+1. A column whose one feed comes from the border (all four): mended (task 1).
+2. Nothing else found in my files for the shapes above. In particular:
+   - the read of the column's top side when a pump follows: the top product is read by its get; an empty port that reads None or raises is placed by elimination (as on the quick test's reading);
+   - the specifications' draw: the driver's `_column_draw` traces the sheet's product back through units with one inlet (a tee, a pump) to the column's own distillate, which `check_arguments` requires; each sheet's product component is a required species;
+   - a drum's empty vapour outlet: P2 plans the added outlet, as for cs4's drum;
+   - the pump's (and a cooler's) energy stream: D0 adds and attaches it as for cs4, given the block's entry;
+   - the column's type: the six column types the fork can build are all in `COLUMN_TYPES`, with the column's ports.
+3. Where a stop may still come, outside my files or only on HYSYS (for the quick tests):
+   - the driver's fold and its checks (FIX-D0D's files): a returned reflux whose way holds a unit other than a pump, a valve or a mixer (the drawn drum or condenser kept as a unit), or a drawn boil-up return through the reboiler, is the driver's named stop before D0 (`drawn_reflux_return`, `drawn_boilup_return`, `two_column_feeds`);
+   - P1 (`check_column_units`, my file) is only a backstop: a loop of the column through at most three exchangers, vessels, pumps, tees or mixers that reached D0 is stop (b); the driver stops such returns first;
+   - the stage count of the basis stage: D0 takes a whole number of trays of at least 1 with the feed stage among them (`check_arguments`); the rule of amendment 199 (at least 2 trays, `basis_agent.MIN_TRAYS`) is the basis stage's, before D0;
+   - HYSYS: the column-internal copies of the feed and of the draw are found by name (`cf.FeedStreams.Item`, the specification's `SpecifiedDraw`); the fork's template names them in a rename that passes silently on an error (`_swap_stream`), as for cs4, whose names held on HYSYS.
+
+Mends from task 2: none. No other refusal in my files shows without the sets' forks; a quick test that stops in my files gets the replay and, where small and general, a mend with its tests first.
 
 ## Requests
 
