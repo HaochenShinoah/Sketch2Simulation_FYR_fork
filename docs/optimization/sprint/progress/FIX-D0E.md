@@ -2,14 +2,15 @@
 
 ## RESUME (rewritten at every step)
 
-- Updated: Sunday 6 December 2026, about 16:55 UTC.
+- Updated: Sunday 6 December 2026, about 17:05 UTC.
 - Branch `sprint/fix-d0e`, cut from the ruled commit `9a0297f` (`sprint/b-s2-limit23`); worktree `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\fix-d0e-a54842`.
 - My files: `sketch2sim/optim/completion.py`, `completion_exec.py`, `completion_run.py`, their tests `tests/optim/test_completion*.py` and new tests `tests/optim/test_fix_d0e_*.py` (amendment 205, 205.3).
 - Read: `RULES.md` whole; amendments 199 to 205.
-- DONE: task 1, commit 1 (stand-in tests, `tests/optim/test_fix_d0e_border_feed.py`).
-- NEXT: task 1, commit 2 (the change in `completion_exec.py`), the tests of my area, push, then `NEED: quick test` of `NT4` up to stage d0; then task 2 (walk D0 for `NT4`, `NT1`, `NT5`, `NT6`).
-- Commits: commit 1 (this note and the tests).
-- Test counts at `9a0297f` (commit 1): `test_fix_d0e_border_feed.py` 5 failed, 1 passed. The 5 fail for this fault alone: the plan's refusal ("is not the single product of a unit that stays") and the resize's put-back (`ops.Item(None)`, or a put with no port). The 1 that passes is a pin of what does not change (a feed that leaves a tee's `Products` stays refused).
+- DONE: task 1, commit 1 `48253a0` (stand-in tests, `tests/optim/test_fix_d0e_border_feed.py`); task 1, commit 2 (the change in `completion_exec.py` alone).
+- WAITING: the advising session's quick test of `NT4` up to stage d0 at commit 2 (asked in my turn's last message).
+- NEXT: task 2 (walk D0 for `NT4`, `NT1`, `NT5`, `NT6`; list every other refusal; small general mends, tests first); then the whole of `tests/optim` once at my last commit.
+- Test counts. At `9a0297f` (commit 1): `test_fix_d0e_border_feed.py` 5 failed, 1 passed; the 5 fail for this fault alone (the plan's refusal "is not the single product of a unit that stays"; the resize's put-back, `ops.Item(None)` or a put with no port); the 1 that passes is a pin of what does not change (a feed that leaves a tee's `Products` stays refused). At commit 2: `test_fix_d0e_border_feed.py`, `test_completion.py`, `test_completion_exec.py`, `test_completion_run.py` in one process: 334 passed; the D0 driver's tests that call D0 (`test_spec_loop_d0_driver.py`, `test_spec_loop_general_case.py`, `test_spec_loop_fold_wiring.py`, `test_r_s1_package_write.py`): 126 passed. The whole suite has not run yet (once at my last commit).
+- Existing tests changed: none. `D0_VERSION` stays `m1-d0-stage2-2`: no input that D0 accepted before is written otherwise (a column fed from the border was refused before any write).
 
 ## Task 1: a column whose feed comes from the border of the drawing
 
@@ -28,6 +29,20 @@ Stand-in tests (commit 1), each on a made-up column (no name, value or label of 
 3. `test_the_resize_leaves_a_feed_of_the_flowsheet_where_it_is`: `resize_column` with no source: the stage count, the delete and the add, and no put.
 4. `test_a_source_given_without_its_port_is_refused_before_any_write` (two cases): a source without its port, or a port without its source, is refused before any write.
 5. `test_d0_completes_a_column_alone_whose_feed_comes_from_the_border`: the whole of `run_d0` on the stand-in: completed, saved, the record's column entry, the feed a feed of the flowsheet, no put.
+
+The change (commit 2, `completion_exec.py` alone):
+
+- `PlannedColumn.feeder` and `feeder_port` may be None: a feed of the flowsheet.
+- `plan_build` accepts a column whose one feed no unit produces. Still refused, as before: a tear; a feed of a unit that D0 removes; a feed on a collection port (a tee's `Products`: its put-back would need `Products.Add` with the solver free, which no probe measured; no set of the four needs it). The refusal's text now begins as before with the column and the feed and keeps "or is a tear" (pinned by `test_completion_run.py`).
+- `resize_column` puts the feed back only where it has a source; with none, the three calls `Operations.Item`, `MaterialStreams.Item` and the port's put are not made. A source given without its port (or the reverse) is refused before any write. For a column fed by a unit, the calls and their order do not change (cs4's full run on the stand-in pins them).
+- Docstrings of `plan_build`, `PlannedColumn`, `resize_column` and `planned_inventory`.
+
+What I am unsure of on HYSYS (for the quick test):
+
+1. Probe 8 deleted and re-added a feed of the flowsheet with the solver held; D0 does it with the solver free, as it does for cs4's heater-fed feed (run 2, R2). I expect no difference: the delete and the add are the same calls, and nothing on the flowsheet holds a value at D0.
+2. `cf.FeedStreams.Item(feed)` needs the column's internal copy of the feed to carry the feed's name. The fork's template renames that copy inside a `try` that passes on an error (`_swap_stream`); for cs4 the rename held. If it failed on a set's build, D0 stops with an error at that call (a COM error in `d0.column`), as it would for a heater-fed feed.
+3. After the add, D0 checks that the column's only feed reads back under the old name (`attached_feeds`). Probe 8 read the same name, with no suffix, because the delete had removed the main-flowsheet stream first.
+4. The feed's values: D0 writes none and the fork wrote none; the loop writes them later by the stream's name. If a later stage expected a value on the feed before the loop, it would show there, not in D0.
 
 ## Requests
 
