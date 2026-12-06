@@ -1,0 +1,22 @@
+B-S1, 6 Dec, amendment 203, 203.3, items 1 and 3: the write into the person's folder, after the two readers (both GO WITH NOTES, no blocker).
+Before it: git fetch; origin/sprint/b-s1-spec-loop at 8d9237a5; make_try2.py and procs203.ps1 of the working tree equal to 52bbed9e and to HEAD, copy_readme203.py equal to HEAD.
+At 14:29:31 UTC, the listing's own check (cmdlines.ps1 in scratch, names and counts alone):
+processes in all: 318; with a command line that the listing reads: 117; this count's own command line read: 1
+
+1. python -I make_try2.py apply C:/work/Sketch2Simulation_FYR_fork 52bbed9e02a5a4bdfc8542c997fe8dfbe00d2eac   (no option); exit 0; its output whole:
+processes: scripts of the person's folder running: 1_worktree.ps1 0, 2_chain.ps1 0, 3_lineA_dry.ps1 0, 4_lineA_start.ps1 0, 5_record_check.ps1 0, 6_lineA_resume.ps1 0, 3_lineA_dry_try2.ps1 0, 4_lineA_start_try2.ps1 0, 6_lineA_resume_try2.ps1 0, 5_record_check_try2.ps1 0; AspenHysys.exe: 0; python.exe processes in all: 2
+3_lineA_dry_try2.ps1: from 3_lineA_dry.ps1 (SHA-256 f122 634b 0359 473e 8eaf 8e5f c221 a1e9 1dc2 1a74 ed18 bb01 bd71 8fde d301 32ed): 5 lines changed of 365 (lines 24, 34, 134, 140, 365); renames: _search_rec_ 4, 3_lineA_dry.ps1 1, 4_lineA_start.ps1 1; undoing them gives the first script byte for byte; SHA-256 of the copy a3d3 f246 7b13 5615 8780 43bb 9919 8355 9cd6 7487 274d dca8 a1bb cf2d 0f3c e3b3
+4_lineA_start_try2.ps1: from 4_lineA_start.ps1 (SHA-256 cf38 d232 2969 3c36 dcd8 fb3a a1cb 7fe3 5094 79f7 b0f4 7e2b 215f 0130 f4cc c708): 5 lines changed of 224 (lines 11, 25, 31, 104, 219); renames: _search_rec_ 3, 4_lineA_start.ps1 1, 6_lineA_resume.ps1 1, 5_record_check.ps1 1; undoing them gives the first script byte for byte; SHA-256 of the copy 56a4 9bd2 565d 5b84 92c2 d337 1fad 91aa 0e56 7b0f ff33 a26e c113 4e64 f2a2 a6b1
+6_lineA_resume_try2.ps1: from 6_lineA_resume.ps1 (SHA-256 7ee4 f9d2 5882 1c45 659b 6ee5 65ea fef4 4041 7471 e52b d050 dc4d d4ae 071e b068): 6 lines changed of 372 (lines 29, 56, 80, 86, 168, 367); renames: _search_rec_ 4, 4_lineA_start.ps1 1, 6_lineA_resume.ps1 2, 5_record_check.ps1 1; undoing them gives the first script byte for byte; SHA-256 of the copy 7413 1a68 3ec5 d831 7557 3fd5 21e2 c7e2 1b53 b4a1 e0e8 67bf b8b6 618f aee4 b4ca
+5_record_check_try2.ps1: from 5_record_check.ps1 (SHA-256 94e4 9677 45d3 22e8 b6a6 118f 862c 2e17 3721 621f 9c08 a206 471f 3fd3 ca85 4269): 3 lines changed of 115 (lines 18, 20, 68); renames: _search_rec_ 3, 5_record_check.ps1 1; undoing them gives the first script byte for byte; SHA-256 of the copy 18b6 ed78 bf8e dbcf 2fc0 2ebb aced e787 06d2 23b9 9f49 f40c 42f5 b223 abea 7026
+the four copies written into C:\work\s2s_start from commit 52bbed9e at 14:29:34 UTC
+
+2. python -I copy_readme203.py C:/work/Sketch2Simulation_FYR_fork 8d9237a5a61f6bdc9674f24702ff77fc361f70ca   (run only after exit 0 of 1); exit 0; its output whole:
+scripts of the person's folder running: 1_worktree.ps1 0, 2_chain.ps1 0, 3_lineA_dry.ps1 0, 4_lineA_start.ps1 0, 5_record_check.ps1 0, 6_lineA_resume.ps1 0, 3_lineA_dry_try2.ps1 0, 4_lineA_start_try2.ps1 0, 6_lineA_resume_try2.ps1 0, 5_record_check_try2.ps1 0; AspenHysys.exe: 0; python.exe processes in all: 2
+the four copies of the second try stand in the folder, each equal to its copy in 8d9237a5
+README.txt of 8d9237a5 copied at 14:29:36 UTC; SHA-256 d946 fa5d 2eec 94e1 89e0 6245 888b 3871 3742 fdf5 0cb9 7d22 8b43 196f 6deb a956; before: 61be 8ae3 23da 2774 4f51 786c 8bd4 96f9 c57f e24f b733 b235 10a8 42bb a4ef bf9b
+
+3. Afterwards, B-S1's check of the folder (sha256sum, cmp with git show):
+the four first scripts at their pinned SHA-256 (f122 634b ..., cf38 d232 ..., 7ee4 f9d2 ..., 94e4 9677 ...), their times of writing unchanged (02:47, 00:27, 01:48, 01:48 UTC);
+each copy equal byte for byte to git show 52bbed9e:<its path>; README.txt equal byte for byte to git show 8d9237a5:docs/optimization/sprint/progress/B-S1_s2s_start_186/README.txt (SHA-256 d946 fa5d ...);
+no file *.new203 or *.new203r; the folder holds the six first scripts, the four copies, README.txt, fill_person.py, tools and tpl.
