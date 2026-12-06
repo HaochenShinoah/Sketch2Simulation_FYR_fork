@@ -1,11 +1,11 @@
 # FIX-AGENTS progress (amendment 205, 205.3; branch `sprint/fix-agents`, cut from the ruled commit `9a0297f`)
 
-## RESUME (Sun 6 Dec, about 17:10 UTC; rewritten at every step)
+## RESUME (Sun 6 Dec, about 16:35 UTC; rewritten at every step)
 
 - DONE: task 1, a request timeout of the transport waits as a connection error does (A1, A2, A3). Commits `c4035d5a` (stand-in tests) and `39db9875` (the change), both pushed.
 - DONE: task 2, the report on a second start of the same command on a finished folder whose A3 took its fallback (section "Task 2" below). No code; a change waits for the advising session's word.
 - DONE: task 3, the eight sets walked through the agents' side (section "Task 3" below). No place in my files refuses or errs for any of the eight. No mend is committed. Three points are reported: a stage-range risk for NT1, an origin label, and the input files.
-- NOW: the whole of `tests/optim`, once, at this commit (no code changed since `39db9875`).
+- NOW: the whole of `tests/optim`, once, at `d0afb6bd` (no code changed since `39db9875`), started at about 16:31 UTC in one process; its counts follow here when it ends.
 - NEXT: the advising session's word on task 2, and its quick tests with HYSYS on the sets, if it names me a run folder to read.
 - Commits: `c4035d5a`, `39db9875`, and the commits of this note (`c403beee` and this one).
 - Test counts (machine A, one process, `PYTHONPATH` = this worktree):
