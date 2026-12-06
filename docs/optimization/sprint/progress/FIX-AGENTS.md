@@ -1,6 +1,12 @@
 # FIX-AGENTS progress (amendment 205, 205.3; branch `sprint/fix-agents`, cut from the ruled commit `9a0297f`)
 
-## RESUME (Sun 6 Dec, about 18:15 UTC; rewritten at every step)
+## RESUME (Sun 6 Dec, about 19:30 UTC; rewritten at every step)
+
+- IN WORK: task 5, the advising session's order of about 19:15 UTC: two commits, tests first (section "Task 5" at the end).
+  - BASE: this branch was brought to integration 3 by `git merge --ff-only 1f0c3088` (the advising session's order). That commit holds my `8f7a0dad`, FIX-D0E's reflux raise and the others' later mends.
+  - A: `SAME_STOP_LIMIT` goes from 8 to 18 (rule 24: three times the measured need of 6). The commit changes the constant, its docstring and its tests, nothing else. At the old 8 the changed tests gave 11 failed and 3 passed; at 18, 14 passed. Commit: the one that holds this line.
+  - B: the start rule runs again in part `column` or `column_start` after a builder's write that makes the column's feed known, where the part's fixed action stopped with `column_feed_unknown`. Haochen has not approved it: it stays on this branch, and the advising session merges it only into a trial integration. NEXT.
+  - FIX-D0E works at the same time in `column_step.py` and in other places of `stage.py` (`cap_range`, `column_raise_cap`, the calls of `check_params` and `flat_help`). I touch none of them.
 
 - DONE (about 18:15 UTC): task 4, the free rounds' own end when the builder's calls of the column stop the same way again and again (section "Task 4" at the end).
   - `SAME_STOP_LIMIT = 8` in `free_rounds.py`, the one code file. Commits `e3c0836f` (stand-in tests) and `93d2893b` (the change), both pushed.
@@ -23,14 +29,15 @@
   - The 25th is `tests/optim/test_scenario_observation.py::test_physical_claim_requires_the_measured_saved_state[Peng-Robinson-reporting-component_order]`. Its file is outside my area and imports none of the changed code: no agent and no `_harness.py`. It runs on `tmp_path` with the fake HYSYS and the observation's own `threading` deadlines. The run printed no reason (`--tb=no`).
   - I did not run it again, because it is not a test file of my area (205.3, item 4). The advising session's run of the merged tree shows whether it repeats. The machine ran other sessions' suites and quick tests beside mine. Amendment 61.2 records a 25th failure on machine A that did not repeat.
   - The totals against amendment 204.2 (24 failed, 12663 passed, 6 skipped at `9a0297f`): this branch adds 17 tests and drops 1 row, so `tests/optim` at `9a0297f` held about 12410 tests. 204.2's count of 12693 then most probably also covers the 283 tests outside `tests/optim`, with their one skip. That is my reading of the counts.
-- NEXT: the advising session's quick tests with HYSYS on the sets, if it names me a run folder to read. Its run of the merged tree shows whether the failure in `test_scenario_observation.py` repeats.
-- Commits: `c4035d5a`, `39db9875`, `e3c0836f`, `93d2893b`, and the commits of this note (`c403beee` to this one).
+- NEXT: task 5, commit B (tests first). After it, the advising session's quick tests with HYSYS, if it names me a run folder to read. Its run of the merged tree shows whether the failure in `test_scenario_observation.py` repeats.
+- Commits: `c4035d5a`, `39db9875`, `e3c0836f`, `93d2893b`, task 5's commit A (the one that holds this line), and the commits of this note (`c403beee` to `8f7a0dad`).
 - Test counts (machine A, one process, `PYTHONPATH` = this worktree):
   - `c4035d5a` on the harness of `9a0297f`: 9 failed (the new tests, for the fault alone), 46 passed (`test_fix_agents_timeout_waits.py` with `test_agents_waits.py`).
   - `39db9875`: 120 passed (`test_fix_agents_timeout_waits.py`, `test_agents_waits.py`, `test_agents_harness.py`).
   - The area at `39db9875` (every `test_agents_*.py`, `test_fix_agents_*.py` and `test_run_search*.py`): 1030 passed, 0 failed, in 367 s.
   - The whole of `tests/optim` at `d0afb6bd`: 25 failed (the 24 known `test_m2_*` and one in `test_scenario_observation.py`, outside my area), 12396 passed, 5 skipped. See the DONE line above.
   - Task 4: `e3c0836f` on the free rounds of `9a0297f`: 5 failed (the new end's tests), 9 passed (the guards). `93d2893b`: 14 passed; the files of the task, see section "Task 4", item 5. The whole of `tests/optim` not run again (the task's word).
+  - Task 5, commit A: the changed `test_fix_agents_same_stop.py` at the old limit of 8: 11 failed, 3 passed (`two_codes_in_turn`, the menu with the agents off, and step `reaction`). At 18: 14 passed. The files of my area: 327 passed, 0 failed (section "Task 5", item A.4).
 - No HYSYS started, no live model call, nothing installed. No set's label or value is in the code, a test or this note.
 
 ## Task 1: a request timeout of the transport gets the waits of a connection error
@@ -196,6 +203,8 @@ These answers come from reading the code (no HYSYS, no live call). No mend is bu
 
 The advising session's task of about 17:45 UTC, on Haochen's approval of 17:38 UTC: one code file, tests first.
 
+Since task 5's commit A the limit is 18 (section "Task 5"). The text below gives the build of `93d2893b`, with 8.
+
 1. WHAT STOOD. In `free_rounds.py`, `run`, the loop `while not ok:` ended only at `self.limit()` (the wall deadline less the end reserve, or the call limit of 110), at the builder's `stop`, or at the fixed menu's end. A builder whose calls of the column stopped the same way again and again went on to the call limit or the deadline.
 2. THE MEND (`sketch2sim/optim/spec_loop/free_rounds.py` only; commit `93d2893b`).
    - `SAME_STOP_LIMIT = 8` (line 103), a module constant after `CALL_LIMIT` and `CALL_LIMIT_ENV`, with its docstring and a sentence in the module's head text. No row of `defaults.csv`.
@@ -233,3 +242,13 @@ The advising session's task of about 17:45 UTC, on Haochen's approval of 17:38 U
    - With the mend it ends at the 8th: unsolved, exit 12, class `limit_reached`, earlier and with the new reason.
    - Every other run gets the same slots, writes and results.
    - I read no run folder, so I cannot say whether a run of cs4 or the Oracles ever reached 8 such stops in a row. Under the rule of 16:38 this is the one point to weigh: a 9th call that would have converged is now not made. The task asked for the end as it stands.
+
+## Task 5: the same stop's limit at 18 (A), and the start rule again after a write that makes the feed known (B)
+
+The advising session's order of about 19:15 UTC: two commits, each with its tests first. The base is integration 3 (`1f0c3088`), reached by `git merge --ff-only` on the advising session's word.
+
+A. THE LIMIT AT 18.
+1. THE GROUND. Rule 24 of `RULES.md`: a limit is at least three times the need measured on the development cases. The advising session's second review measured the need in the committed logs of solved development runs. The longest row of equal stops of the builder on a column is 2 at a build of today's family, and 6 in the seventh try of the whole case at an older build. Three times 6 is 18.
+2. THE CHANGE (`free_rounds.py`). `SAME_STOP_LIMIT = 18`. Its docstring gives the ground, and that it was 8 when first built. The head text names no number. Nothing else changed.
+3. THE TESTS (`test_fix_agents_same_stop.py`). Every number of the limit is now `LIMIT = 18`, or `BELOW = 17` for one fewer. T1: 18 calls, 18 model calls, the 18th round's line. T2: 18 builder calls, exit 12, `limit_reached`. T3: 21 model calls. G1: 17 stops, then a pass. G2: 36 stops in turn, or 17, one call between, and 17. G3: a menu of 19 resets and runs; 17 builder calls, then the fallback. G4: 19 calls of step `reaction`. G5: 17 and a write, then 17 and a pass. At the old 8: 11 failed, 3 passed. At 18: 14 passed.
+4. THE FILES OF MY AREA at commit A, in one process: the new file, `test_spec_loop_free_rounds.py`, `test_spec_loop_call_limit.py`, `test_spec_loop_stage.py`, `test_spec_loop_free_rounds_history.py` and `test_spec_loop_long_order.py`. Result: 327 passed in 124 s, 0 failed. A higher limit cannot bring the end to an existing test (the probe's longest row was 1).

@@ -100,7 +100,7 @@ only where the run folder's ``run_case_command.json`` names the kind ``developme
 for any other run, and for a test, the limit stays :func:`call_limit`'s and the record
 says that the override was refused (96.4, item 2). ``loop_result.json`` names it under
 ``call_limit`` (``override``, ``override_from``)."""
-SAME_STOP_LIMIT = 8
+SAME_STOP_LIMIT = 18
 """How many calls in a row of step ``column`` by the builder in one part, each failing
 under the same error code (the step record's error ``code``, as :func:`last_result`
 reads it), end the build: after the last one's round line, unsolved, with the reason
@@ -111,7 +111,13 @@ stop the same way again and again get an end of their own before the call limit)
 count starts again at a pass, at a call of step ``column`` with another code or none,
 and in the next part; another action between two such calls (a write, a reset, a change
 of the cap, a call of another step) leaves it as it is. Only mode ``on`` counts: the
-fixed menu's calls are code's. A rule that looks at no case."""
+fixed menu's calls are code's. A rule that looks at no case.
+
+The number is three times the measured need (``RULES.md``, rule 24; the advising
+session's order of the evening of 6 December): in the committed logs of the solved
+development runs, the longest row of equal stops of the builder on a column is 2 at a
+build of today's family and 6 in the seventh try of the whole case at an older build.
+Three times 6 is 18. It was 8 when first built."""
 HISTORY_SHOWN = 12
 """The free-round prompt's ``history`` shows at most this many of the part's actions
 (request 8, answered by amendment 62, 62.11, item 2): the first and the latest

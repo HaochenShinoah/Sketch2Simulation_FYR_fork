@@ -1,9 +1,10 @@
 """The free rounds' end for the same stop again and again (FIX-AGENTS; the advising
-session's task of 6 December, on Haochen's approval of 17:38 UTC).
+session's task of 6 December, on Haochen's approval of 17:38 UTC; the limit raised from
+8 to 18 by the advising session's order of the evening of 6 December, by rule 24).
 
 The rule: in mode ``on`` the engine counts the builder's calls of step ``column`` in one
 part whose step record fails with the same error code as the builder's previous call of
-step ``column``. At :data:`free_rounds.SAME_STOP_LIMIT` (8) such calls in a row, the
+step ``column``. At :data:`free_rounds.SAME_STOP_LIMIT` (18) such calls in a row, the
 round's line is written as before and the build ends unsolved with the reason "the same
 stop N times in a row on part P: step column, CODE", logged as ``free_rounds_stop``. The
 stage reads it as it reads the call limit: outcome ``unsolved``, the command's exit 12,
@@ -46,7 +47,11 @@ from .test_spec_loop_web_step import Harness as FillHarness
 RAMP = column_step.RAMP_STOPPED
 OTHER = "made_up_stop"
 """The code of another stop, made up here."""
-REASON = f"the same stop 8 times in a row on part column: step column, {RAMP}"
+LIMIT = 18
+"""The limit that these tests pin (:data:`free_rounds.SAME_STOP_LIMIT`)."""
+BELOW = LIMIT - 1
+"""One stop fewer than the limit."""
+REASON = f"the same stop {LIMIT} times in a row on part column: step column, {RAMP}"
 MENU_END = "the fixed menu ended on part column"
 
 
@@ -171,51 +176,53 @@ def _stops(world) -> list[dict]:
 # -- the new end ---------------------------------------------------------------------
 
 
-def test_the_limit_is_a_module_constant_of_8_and_the_call_limit_is_kept():
-    assert fr.SAME_STOP_LIMIT == 8
+def test_the_limit_is_a_module_constant_of_18_and_the_call_limit_is_kept():
+    assert fr.SAME_STOP_LIMIT == LIMIT == 18
     assert fr.CALL_LIMIT == 110
 
 
 @pytest.mark.parametrize("code", [RAMP, OTHER])
-def test_eight_calls_of_the_column_that_stop_the_same_way_end_the_build(tmp_path, code):
+def test_eighteen_calls_of_the_column_that_stop_the_same_way_end_the_build(
+    tmp_path, code
+):
     """T1: every call of step ``column`` by the builder stops under the same code (the
     ramp's stop, or a code made up here: the rule names none). The build ends unsolved
-    after the 8th such call, not at the call limit: 8 model calls of the 110 the run may
-    make. The 8th round's line is written, then ``free_rounds_stop`` is logged."""
-    world = _world(tmp_path, [COLUMN_CALL] * 20, [code])
+    after the 18th such call, not at the call limit: 18 model calls of the 110 the run
+    may make. The 18th round's line is written, then ``free_rounds_stop`` is logged."""
+    world = _world(tmp_path, [COLUMN_CALL] * 30, [code])
     result = world.engine.run([_column_part(world)])
-    reason = f"the same stop 8 times in a row on part column: step column, {code}"
+    reason = f"the same stop {LIMIT} times in a row on part column: step column, {code}"
     assert not result.solved and result.stop_reason == reason
     assert world.engine.call_limit == fr.CALL_LIMIT
-    assert result.calls_used == 8 and len(world.harness.made) == 8
-    assert len(world.ran) == 8 and result.rounds == 8 and result.last_part == "column"
-    assert result.free_rounds == "on"
+    assert result.calls_used == LIMIT and len(world.harness.made) == LIMIT
+    assert len(world.ran) == LIMIT and result.rounds == LIMIT
+    assert result.last_part == "column" and result.free_rounds == "on"
     assert _stops(world) == [{"reason": reason, "part": "column"}]
     rounds = _rounds(world)
     assert [(r["action"], r["by"]) for r in rounds] == [("fixed", "code")] + [
         ("call_step", "llm")
-    ] * 8
-    assert rounds[-1]["call_id"] == "builder-8"
-    assert len(list((world.out / "steps").glob("*_column.json"))) == 8
+    ] * LIMIT
+    assert rounds[-1]["call_id"] == f"builder-{LIMIT}"
+    assert len(list((world.out / "steps").glob("*_column.json"))) == LIMIT
 
 
 def test_another_action_between_two_such_calls_leaves_the_count(tmp_path):
     """T3 (the advising session's proposal, taken): a write, a reset and a call of step
     ``reaction`` (that stops under another code) between the builder's calls of the
-    column leave the count as it is. The 8th call of the column that stops the same way
-    ends the build, after 11 model calls."""
+    column leave the count as it is. The 18th call of the column that stops the same way
+    ends the build, after 21 model calls."""
     reaction_ran: list = []
     answers = [COLUMN_CALL, WRITE, COLUMN_CALL, RESET, COLUMN_CALL, REACTION_CALL]
-    answers += [COLUMN_CALL] * 10
+    answers += [COLUMN_CALL] * 20
     world = _world(tmp_path, answers, [RAMP], reaction=_reaction(OTHER, reaction_ran))
     result = world.engine.run([_column_part(world)])
     assert not result.solved and result.stop_reason == REASON
-    assert result.calls_used == 11 and len(world.ran) == 8 and len(reaction_ran) == 1
+    assert result.calls_used == LIMIT + 3 and len(world.ran) == LIMIT
+    assert len(reaction_ran) == 1
     actions = [r["action"] for r in _rounds(world)]
-    assert (
-        actions
-        == ["fixed", "call_step", "write", "call_step", "reset"] + ["call_step"] * 7
-    )
+    assert actions == ["fixed", "call_step", "write", "call_step", "reset"] + [
+        "call_step"
+    ] * (LIMIT - 1)
     assert _stops(world) == [{"reason": REASON, "part": "column"}]
 
 
@@ -317,7 +324,7 @@ def test_the_stage_reads_the_new_end_as_it_reads_the_call_limit(tmp_path, monkey
     """T2: the neutral case through the command, stage ``loop``, the agents on. Every
     call of the column step stops under the ramp's code (a stand-in of
     ``column_step.run``): the rule's call fails the part, and the builder calls the
-    column again with the rule's parameters. The 8th call of the builder ends the build:
+    column again with the rule's parameters. The 18th call of the builder ends the build:
     the stage's outcome is ``unsolved`` (``loop_result.json`` gives the reason), the
     command's exit 12, and the launcher reads the run's log as it reads a call limit
     reached: class ``limit_reached``, with the command's module (no traceback)."""
@@ -350,7 +357,7 @@ def test_the_stage_reads_the_new_end_as_it_reads_the_call_limit(tmp_path, monkey
     result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
     assert result["solved"] is False and result["stop_reason"] == REASON
     builder = [c for c in harness.calls if c["schema"] == "free_round_action"]
-    assert len(builder) == 8 and ran.count("builder") == 8
+    assert len(builder) == LIMIT and ran.count("builder") == LIMIT
     assert result["calls_used"] == len(harness.calls)
     (stop,) = [e for e in log if e["event"] == "free_rounds_stop"]
     assert (stop["reason"], stop["part"]) == (REASON, "column")
@@ -367,25 +374,26 @@ def test_the_stage_reads_the_new_end_as_it_reads_the_call_limit(tmp_path, monkey
 # -- the guards: the record as before ------------------------------------------------
 
 
-def test_seven_such_calls_then_a_pass_solve_as_before(tmp_path):
-    """G1: seven calls of the column stop the same way, the eighth converges: the build
-    solves, with no stop."""
-    world = _world(tmp_path, [COLUMN_CALL] * 8, [RAMP] * 7 + [PASS])
+def test_seventeen_such_calls_then_a_pass_solve_as_before(tmp_path):
+    """G1: seventeen calls of the column stop the same way, the eighteenth converges: the
+    build solves, with no stop."""
+    world = _world(tmp_path, [COLUMN_CALL] * LIMIT, [RAMP] * BELOW + [PASS])
     result = world.engine.run([_column_part(world)])
     assert result.solved and result.stop_reason is None
-    assert result.calls_used == 8 and len(world.ran) == 8 and _stops(world) == []
-    assert [r["action"] for r in _rounds(world)] == ["fixed"] + ["call_step"] * 8 + [
-        "passed"
-    ]
+    assert result.calls_used == LIMIT and len(world.ran) == LIMIT
+    assert _stops(world) == []
+    assert [r["action"] for r in _rounds(world)] == ["fixed"] + [
+        "call_step"
+    ] * LIMIT + ["passed"]
 
 
 @pytest.mark.parametrize(
     "codes",
     [
-        [RAMP, OTHER] * 8 + [PASS],
-        [RAMP] * 7 + [OTHER] + [RAMP] * 7 + [PASS],
-        [RAMP] * 7 + [RAISES] + [RAMP] * 7 + [PASS],
-        [RAMP] * 7 + [STEP_OK] + [RAMP] * 7 + [PASS],
+        [RAMP, OTHER] * LIMIT + [PASS],
+        [RAMP] * BELOW + [OTHER] + [RAMP] * BELOW + [PASS],
+        [RAMP] * BELOW + [RAISES] + [RAMP] * BELOW + [PASS],
+        [RAMP] * BELOW + [STEP_OK] + [RAMP] * BELOW + [PASS],
     ],
     ids=[
         "two_codes_in_turn",
@@ -397,9 +405,9 @@ def test_seven_such_calls_then_a_pass_solve_as_before(tmp_path):
 def test_a_column_call_that_does_not_stop_the_same_way_starts_the_count_again(
     tmp_path, codes
 ):
-    """G2: two codes in turn (16 stops, no two alike in a row), or seven stops of one
+    """G2: two codes in turn (36 stops, no two alike in a row), or seventeen stops of one
     code, one call that does not stop so (another code; a call that raised and has no
-    code; a call whose record passes while the part does not), and seven more: the
+    code; a call whose record passes while the part does not), and seventeen more: the
     build solves, with no stop."""
     world = _world(tmp_path, [COLUMN_CALL] * len(codes), codes)
     result = world.engine.run([_column_part(world)])
@@ -410,52 +418,53 @@ def test_a_column_call_that_does_not_stop_the_same_way_starts_the_count_again(
 
 def test_the_fixed_menu_with_the_agents_off_counts_nothing(tmp_path):
     """G3 (mode ``off``): the agents off; the fixed menu calls the column again and
-    again, here on a menu of nine resets and runs (the build's own menu has three
+    again, here on a menu of nineteen resets and runs (the build's own menu has three
     rounds), and each call stops the same way: the build ends at the menu's end, as
     before."""
     world = _world(tmp_path, [], [RAMP], agent=False)
-    world.engine.fixed_order = ("reset_and_run",) * 9 + ("stop",)
+    world.engine.fixed_order = ("reset_and_run",) * (LIMIT + 1) + ("stop",)
     result = world.engine.run([_column_part(world, rule=True)])
     assert result.free_rounds == "off"
     assert not result.solved and result.stop_reason == MENU_END
-    assert len(world.ran) == 10 and result.calls_used == 0
+    assert len(world.ran) == LIMIT + 2 and result.calls_used == 0
 
 
 def test_the_fixed_menu_after_a_switch_back_counts_nothing(tmp_path):
-    """G3 (mode ``switched_back``): seven calls of the builder stop the same way; its
-    eighth call ends in its fallback, the free rounds switch back, and the fixed menu's
-    two calls of the column stop the same way too: the build ends at the menu's end, as
-    before, with no same stop."""
-    world = _world(tmp_path, [COLUMN_CALL] * 7, [RAMP])
+    """G3 (mode ``switched_back``): seventeen calls of the builder stop the same way; its
+    eighteenth call ends in its fallback, the free rounds switch back, and the fixed
+    menu's two calls of the column stop the same way too: the build ends at the menu's
+    end, as before, with no same stop."""
+    world = _world(tmp_path, [COLUMN_CALL] * BELOW, [RAMP])
     result = world.engine.run([_column_part(world, rule=True)])
     assert result.free_rounds == "switched_back"
     assert not result.solved and result.stop_reason == MENU_END
-    # the rule's call, the builder's seven, the menu's reset and run and raise of the cap
-    assert len(world.ran) == 10 and result.calls_used == 8
+    # the rule's call, the builder's seventeen, the menu's reset and run and raise of
+    # the cap
+    assert len(world.ran) == LIMIT + 2 and result.calls_used == LIMIT
     assert _stops(world) == [{"reason": MENU_END, "part": "column"}]
 
 
 def test_another_step_that_stops_the_same_way_is_not_counted(tmp_path):
-    """G4: the builder calls step ``reaction`` nine times, each stopping under the ramp's
-    code, then the column once with that code and once converging: the build solves,
-    with no stop."""
+    """G4: the builder calls step ``reaction`` nineteen times, each stopping under the
+    ramp's code, then the column once with that code and once converging: the build
+    solves, with no stop."""
     reaction_ran: list = []
-    answers = [REACTION_CALL] * 9 + [COLUMN_CALL] * 2
+    answers = [REACTION_CALL] * (LIMIT + 1) + [COLUMN_CALL] * 2
     world = _world(
         tmp_path, answers, [RAMP, PASS], reaction=_reaction(RAMP, reaction_ran)
     )
     result = world.engine.run([_column_part(world)])
     assert result.solved and result.stop_reason is None
-    assert result.calls_used == 11 and len(reaction_ran) == 9 and len(world.ran) == 2
-    assert _stops(world) == []
+    assert result.calls_used == LIMIT + 3 and len(reaction_ran) == LIMIT + 1
+    assert len(world.ran) == 2 and _stops(world) == []
 
 
 def test_the_count_starts_again_in_the_next_part(tmp_path):
-    """G5: in a first part seven calls of the column stop the same way and a write passes
-    the part (a write leaves the count as it is); in the next part seven more such calls,
-    then one that converges: the build solves, with no stop."""
-    answers = [COLUMN_CALL] * 7 + [WRITE] + [COLUMN_CALL] * 8
-    world = _world(tmp_path, answers, [RAMP] * 14 + [PASS])
+    """G5: in a first part seventeen calls of the column stop the same way and a write
+    passes the part (a write leaves the count as it is); in the next part seventeen more
+    such calls, then one that converges: the build solves, with no stop."""
+    answers = [COLUMN_CALL] * BELOW + [WRITE] + [COLUMN_CALL] * LIMIT
+    world = _world(tmp_path, answers, [RAMP] * (2 * BELOW) + [PASS])
     first = fr.Part(
         "column_a",
         None,
@@ -463,5 +472,9 @@ def test_the_count_starts_again_in_the_next_part(tmp_path):
     )
     result = world.engine.run([first, _column_part(world, "column_b")])
     assert result.solved and result.stop_reason is None
-    assert result.calls_used == 16 and len(world.ran) == 15 and _stops(world) == []
-    assert sorted(result.checkpoints) == ["column_a", "column_b", "d0"]
+    assert result.calls_used == 2 * LIMIT and len(world.ran) == 2 * BELOW + 1
+    assert _stops(world) == [] and sorted(result.checkpoints) == [
+        "column_a",
+        "column_b",
+        "d0",
+    ]
