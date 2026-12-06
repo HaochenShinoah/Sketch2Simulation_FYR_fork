@@ -29,9 +29,9 @@
   - The advising session's quick tests at the integration commit `d0d3bf20`: NT4, NT1,
     NT5 and NT6 pass stage d0 from their kept forks; T2 passes fork, basis and d0
     (`q_T2_base_int1`); ES22's base run was going. In the kept builds of T2, NT1 and NT4
-    the column's key is `Distillation column` and the sheets' column label is `column`,
-    so the sheets' rows at the column's parts fill no slot (FIX-LOOP's task 3 carries
-    the fall-back).
+    the fork keys the column by a descriptive name and the sheets name it by a short
+    generic label, and the two differ, so the sheets' rows at the column's parts fill no
+    slot (FIX-LOOP's task 3 carries the fall-back).
 - Tests at `5cf42b6`: every `tests/optim/test_spec_loop_*.py`, `test_fix_d0d_*.py` and
   `test_agents_basis*.py` in one process: 1460 passed, 1 skipped;
   `tests/optim/test_hysys_b_s1_probe33.py` (at `278c042`): 64 passed.
@@ -45,7 +45,15 @@
   (13 in `test_fix_d0d_error_place.py`, 28 in `test_fix_d0d_product_trace.py`), all
   passing. No new failure. The run of 17:11 UTC at
   `95bf478` was stopped at 32 % (no failure until then) before correction B's edits.
-- NEXT: nothing open. Hand-over notes: `FIX-D0D_findings.md` in the shared notes folder.
+- FOURTH ROUND (the advising session's text check of this note at `b3b95be`): the lines
+  that held a set's stream labels or numbers, unit tags, the fork's names from a set's
+  build, a species or a printed product name now name the kind (the rule: a note holds
+  the sets' labels `NT1` to `NT6`, `T2`, `ES22` and kinds only). I rewrote every such
+  line that I found, beyond the places named. The old lines stay in the branch's
+  history. Also a proposal, no order: the public stop record names the last frame of
+  our own code when a traceback ends outside the repository (last section).
+- NEXT: the advising session's second run of its check. Hand-over notes:
+  `FIX-D0D_findings.md` in the shared notes folder.
 
 Second round (kept for the record):
 - DONE: task 1 (the place of a raise in stage d0): `898a0c1` (tests, failing at `9a0297f`
@@ -70,8 +78,10 @@ Second round (kept for the record):
   for either; a small general mend for each in the fork's `coupling_normalizer.py`, which
   is in no fix session's list.
 - The quick tests at `9a0297f` (read only, `C:\work\wt_b-s2_runs\runs\q_NT<n>_base`): NT2
-  passed D0. NT3 stopped at `untraced_product` (label `D`, on no stream), NT6 too (label
-  `Propane (C3)`, run at 17:02 UTC; its sheet now names `206a`, which matches `S206a`).
+  passed D0. NT3 stopped at `untraced_product` (its product label, a letter of the source's
+  table, is on no stream), NT6 too (run at 17:02 UTC: its product label was then the
+  product's printed name, which the fork's stream name does not equal; its sheet now names
+  the printed stream number, which matches the fork's key `S<number>`).
   NT1, NT4 and NT5 ended with exit 8 at `d0_error`: the border feed's refusal of
   `completion_exec.py` (raised at line 900, FIX-D0E's file). Their public record names
   `__main__.py` with no line; with `6c17360` it names that raise.
@@ -283,20 +293,21 @@ sheets in the test set folder.
 | cs4: the three fork records of `tests/optim/fixtures/fork_records/`, each with the sheets of `dev_cases/cs4` and `dev_cases/cs4_separation` | `15`; `1`, `3` or `9` | `S15` (the trace gives the column's distillate); `S1`, `S3`, `S9`; on `cs4_section`, `1` and `3` give none | never acts: `15` matches; `1` and `3` are no role key |
 | Oracle 2: the crop of `tests/optim/b_s1_helpers.py`, sheet `oracle2/answers.json` | `15`; `9`, `10`, `13`, `14` | `S15`, `S9`, `S10`; `13` and `14` none | never acts: no role key |
 | Oracle 3: its fork script is not on the tree; its run `progress/C-R_c_oracle3_9` passed D0 with this sheet | `10`; `1` | matched in that run (the trace gave `Reflux pump discharge`) | never acts: printed numbers are no role key |
-| NT1 quick test | `distillate`; `FEED` | the fork's own keys | not asked |
-| NT2 | `5`; `F1` | `S5`, `F1` | not asked |
-| NT3 | `D`; `F` | none (its stop) | nothing: no role key |
-| NT4 | `D1`; `Feed` | `D1`, `Feed` | not asked |
-| NT5 (sheet now `106a`) | `106a`; `101a` | `S106a`, `S101a` | not asked |
-| NT6 (sheet now `206a`; its run had `Propane (C3)`) | `206a`; `201a` | `S206a`, `S201a` | not asked |
+| NT1 quick test | a role word; the feed's printed label | by key: the fork keyed both streams with these words | not asked |
+| NT2 | a printed stream number; the feed's printed tag | by `S<number>`; by key | not asked |
+| NT3 | a letter of the source's table, for the product and for the feed | none (its stop) | nothing: no role key |
+| NT4 | a printed stream tag; the feed's name | by key | not asked |
+| NT5 (its sheet now names printed stream numbers) | a printed stream number, for the product and for the feed | by `S<number>` | not asked |
+| NT6 (as NT5; its run still had the product's printed name) | as NT5 | by `S<number>` | not asked |
 
-(d), probed with each role word of the one column on the quick-test builds: on NT3,
-`overhead_vapour` returns `overhead_product` (no unit takes it in), and `_column_draw`
-gives `Uncondensed overhead vapor product`, the role's own product; `bottoms` returns the
-bottoms pump's outlet, and the draw comes back to `Net column bottoms to pump`. On NT2,
-`bottoms` walks `B1` -> pump -> `S7` -> valve -> `S8`, and the draw comes back to `B1`. On
-NT5 and NT6 it returns the products themselves. On NT1, NT4 and NT2's `distillate`, today's
-rules already match (the fork's key, or a stream named `Distillate`).
+(d), probed with each role word of the one column on the quick-test builds: on NT3, the
+top role (`overhead_vapour`) returns the column's top vapour product itself (no unit takes
+it in), and `_column_draw` gives back that product, the role's own; the bottom role
+returns the bottoms pump's outlet, and the draw comes back to the column's bottoms. On NT2,
+the bottom role walks from the column's bottoms through a pump and a valve to the end of
+the product line, and the draw comes back to the bottoms. On NT5 and NT6 it returns the
+products themselves. On NT1, NT4 and NT2's top role, today's rules already match (the
+fork's key, or a stream named after the role).
 
 Why not built: the twin does not fit. `acceptance.sheet_stream_key(streams, label)`
 receives only the D0 record's `handle_table["streams"]`: per key, `hysys_name`, `type`
@@ -312,9 +323,9 @@ could compare them only on a stand-in. Without the twin, a role-word label passe
 the loop and then fails acceptance B4 ("the sheet's product stream ... has no handle in
 the D0 record").
 
-The helper alone would not make NT3 run either: its feed label `F` is not printed and is
-no column product, so FIX-LOOP's `case.py` (line 439) still leaves the feed's values
-without their slots (item 4 above).
+The helper alone would not make NT3 run either: its feed label (a letter of the source's
+table) is not printed and is no column product, so FIX-LOOP's `case.py` (line 439) still
+leaves the feed's values without their slots (item 4 above).
 
 Choices, the advising session's:
 
@@ -379,16 +390,18 @@ keeps its second outlet, which the configuration skips ("single-port unit, no fr
 
 ### The six drawings (and NT4)
 
-- NT1: no tags or names at all (the drawing prints only "FEED"). Overhead: condenser
-  (exchanger with CW), drum, pump, a junction to the reflux at the top and the product.
-  Reboiler: an exchanger with steam on the column's bottom. Everything hangs on the names
-  that the extraction invents. "Condenser", "reflux drum", "reflux pump" and "reboiler"
-  give form A, or B with the junction as a tee: it runs. Without them: E or F (condenser
-  as a cooler), H (with its CW drawn as streams), J; I only when the pump's invented
-  name and tags hold no hint word.
-- NT5, NT6: tags E-101/D-101/P-101/E-102 (E-201/... in NT6), no unit names, a junction
-  after the pump with "Reflux" on the return. Reboiler E-102 drawn with the bottoms in, a
-  return to the column and the product out. With the names as above: A or B, it runs.
+- NT1: no unit tags or names at all (the drawing prints one stream label, at the feed).
+  Overhead: condenser (exchanger with cooling water), drum, pump, a junction to the reflux
+  at the top and the product. Reboiler: an exchanger with steam on the column's bottom.
+  Everything hangs on the names that the extraction invents. Names that hold the
+  normaliser's words (condenser, reflux drum, reflux pump, reboiler) give form A, or B
+  with the junction as a tee: it runs. Without them: E or F (condenser as a cooler), H
+  (with its cooling water drawn as streams), J; I only when the pump's invented name and
+  tags hold no hint word.
+- NT5, NT6: letter-and-number tags for the condenser, the drum, the pump and the
+  reboiler, no unit names, a junction after the pump with the return labelled as the
+  reflux. The reboiler is drawn with the bottoms in, a return to the column and the
+  product out. With the names as above: A or B, it runs.
   With the tags alone as names: the condenser is not recognised, so nothing of the
   overhead is folded: E, F or H, or I when the pump keeps two outlets with no hint word.
   The reboiler is then H (two outlets), so `two_column_feeds`.
@@ -402,13 +415,13 @@ keeps its second outlet, which the configuration skips ("single-port unit, no fr
   the return was not in the build (form A, the extraction giving the reflux straight from
   the pump).
 - T2 (no image in the opened folder; read from its readings and places): feed pump and
-  heater, condenser E2, drum, reflux pump P2, a split to the reflux and product 2 (with a
-  cooler), reboiler E3 with its return, bottoms pump and cooler: the shape of Oracle 3.
+  heater, condenser, drum, reflux pump, a split to the reflux and the product (with a
+  cooler), reboiler with its return, bottoms pump and cooler: the shape of Oracle 3.
   It gives form B or C if the condenser and reboiler are recognised by name, as Oracle 3's
   legend makes them. With the tags alone: E, F or H, and J or H for the reboiler.
-- NT4 (not in the list, but it draws a loop): "Cond1" with a split to the reflux and the
-  product, and a kettle "Reb1" with its return. Neither tag holds the normaliser's word,
-  so the outcome hangs on the extraction's names as for NT5.
+- NT4 (not in the list, but it draws a loop): a tagged condenser with a split to the reflux
+  and the product, and a tagged kettle reboiler with its return. Neither tag holds the
+  normaliser's word, so the outcome hangs on the extraction's names as for NT5.
 
 ### Reported, not mended (task 3)
 
@@ -434,13 +447,13 @@ keeps its second outlet, which the configuration skips ("single-port unit, no fr
 What the six builds show (each quick test's `fork/logs/step3_extraction.json`,
 `step4B_coupled_structure.json` and `fork/outputs/hysys_combined_latest.py`, at `9a0297f`):
 
-- Names. The extraction named every drawn condenser and reboiler with the coupler's word
-  ("Overhead condenser", "Reboiler", "Bottoms reboiler"), whatever its printed tag. The
-  tags were E-201 and E-202 in NT6, E-101 and E-102 in NT5, Cond1 and Reb1 in NT4, 27.2
-  and 27.3 in NT1, and none in NT2 and NT3.
+- Names. The extraction gave every drawn condenser and reboiler a name that holds the
+  coupler's word (condenser, reboiler), whatever its printed tag. The printed tags were
+  letter-and-number tags in NT4, NT5 and NT6, plain numbers in NT1, and none in NT2 and
+  NT3; none of them holds the coupler's word.
 - Coupling. The coupler folded the whole overhead and the reboiler in all six. NT6's
-  column, for one, has `integrated_overhead_system` E-201, D-201, P-201 and
-  `integrated_reboiler` E-202.
+  column, for one, has an `integrated_overhead_system` of its condenser, drum and pump,
+  and an `integrated_reboiler`.
 - What is left. The builds hold the column alone (NT1, NT4, NT5, NT6), or the column with
   product-line units (NT2: pumps and valves; NT3: the bottoms pump). No build holds a drawn
   return, so the fold had nothing to take (form A).
@@ -479,7 +492,8 @@ What the six builds show (each quick test's `fork/logs/step3_extraction.json`,
    does not decide. `find_integrated_attachments` reads only the extraction's `name` of a
    unit that the column feeds (`unit_names`, line 328; the words at lines 359 and 363),
    never its id or its `tags`. In all six builds that name held the word. The stop comes
-   only when the name lacks the word too ("Overhead cooler", "E-201"). Then the exchanger
+   only when the name lacks the word too (an exchanger named as a cooler, or by its bare
+   tag). Then the exchanger
    stays in the build, and the fold meets form E, F or H (`drawn_reflux_return`, or
    `two_column_feeds`), or form J for a reboiler with its return.
 
@@ -518,7 +532,7 @@ itself:
 
 | Set | Product label | On the drawing | Expected match |
 |---|---|---|---|
-| NT1 | a role word | no (the drawing prints "FEED" only) | only if the fork names the stream with that exact word |
+| NT1 | a role word | no (the drawing prints one stream label only, at the feed) | only if the fork names the stream with that exact word |
 | NT2 | a stream number | yes | by key |
 | NT3 | one letter | no (controller tags only) | none: reason 1 |
 | NT4 | a stream tag | yes | by key |
@@ -534,7 +548,60 @@ format change shared by `answers.py`, FIX-LOOP's readers and mine; see task 2, i
 NT5 and NT6 the sheet could name the printed stream number in place of the printed name,
 an input change.
 
-Since then, the sheets of NT5 and NT6 name the printed stream numbers (`106a` and `206a`).
-Both match by key on the quick-test builds (`S106a`, `S206a`), and the trace reaches the
-distillate. NT6's quick test of 17:02 UTC still had `Propane (C3)`, which is not equal to
-the fork's name `Propane (C3) product`, so it stopped at `untraced_product`.
+Since then, the sheets of NT5 and NT6 name the printed stream numbers. Both match by key
+on the quick-test builds (`S<number>`), and the trace reaches the distillate. NT6's quick
+test of 17:02 UTC still had the product's printed name, which is not equal to the fork's
+stream name (the printed name with a word added), so it stopped at `untraced_product`.
+
+## Proposal (fourth round; no order, nothing built): the public record names the last frame of our own code
+
+The case (the advising session's quick test at the third integration): stage d0 ended with
+exit 8 because HYSYS failed while the case file was opened (a remote procedure call that
+failed). The traceback runs through our open of the case (`sketch2sim/optim/hysys/session.py`,
+`HysysSession.open`) into `win32com`'s dispatch code in the virtual environment's
+`site-packages`, and ends in the COM layer's generated stub, a frame whose "file" is a
+pseudo name in angle brackets, at line 2. `tools/sprint/run_case.py`,
+`error_class_and_code`, takes the last `File "...", line N` of the text, and `_relative`
+gives a path outside `REPO` as its bare name. So the record names the stub, with its line
+2, and no file of the repository.
+
+The rule, small and general (in `run_case.py`, which is not one of my files):
+
+1. Of the frames of the last traceback, take the last one that is our own code.
+2. A frame is our own code when its path resolves to an existing `.py` file under `REPO`,
+   and no part of its path relative to `REPO` is `site-packages` or begins with a dot.
+   The dot rule matters because `.venv` lies under `REPO` in the main checkout. The file
+   test leaves out pseudo files such as the stub or `<string>`.
+3. When no frame of that traceback is our own (an error wholly inside a library), keep
+   today's choice: the last frame.
+
+"The last traceback" is the last log line (or the last block of the child's error output)
+that holds frames, from its last `Traceback (most recent call last):` on. Frames of an
+earlier event never count: one of them might be ours while the final error is not. The
+helper is a few lines (`_own(path)`), used where `frames[-1]` is taken today. Every record
+whose last frame is already ours stays as it is: the raise of a `CompletionError`, the
+raise of `FoldFailed` in `make_fold`, and every stand-in test of
+`test_fix_d0d_error_place.py`.
+
+A limit: `error_record` and `traceback_text` keep the last 2000 characters of a traceback.
+If a long chain of library frames pushes our frame out of those characters, the rule finds
+no frame of ours, and today's choice stands.
+
+Not proposed: making stage d0 log one extra line that `run_case`'s pattern would take as
+the last frame. That would bend every event's form to one tool's regular expression, and
+the place is that tool's choice.
+
+The test idea (stand-ins, no HYSYS, no COM). Each test hands `error_class_and_code` a log
+text or an error output built in the test:
+
+- A traceback whose frames are an own file at a known line (a module of `sketch2sim`
+  that exists), then a file under a `site-packages` folder, then a stub frame
+  `<COMObject Open>` at line 2. The place is the own file and its line.
+- The same with the library frame under `REPO/.venv/Lib/site-packages`. Still the own
+  frame.
+- A traceback with no own frame. The last frame, as today.
+- Two logged tracebacks: an earlier event with an own frame, then a last event with no
+  own frame. The last event's last frame, not the earlier own frame.
+- A chained traceback (`During handling of the above exception ...`) whose last block
+  holds an own frame. That frame.
+- The tests of `test_fix_d0d_error_place.py` stay as they are, green.
