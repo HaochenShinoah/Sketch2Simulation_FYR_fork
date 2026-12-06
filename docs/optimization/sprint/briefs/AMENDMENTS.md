@@ -12417,3 +12417,24 @@ Written by the advising session on machine A. This commit changes this file alon
 
 1. The clean copy of machine A stands at `bf3497e` while the trial runs; it goes back to the tag after the trial (199.3, item 2). Haochen starts nothing on machine A until the advising session writes that the trial is over.
 2. B-S2's commit 2 holds the trial's sheets under `tests/optim/data/limit23_trial/` (for each count a copy of Oracle 3's `answers.json`, `source.json` and `drawing.json` with the case labels `oracle3_limit23_above` and `oracle3_limit23_below`).
+
+## 202. Sunday 6 December, 06:21: startup file 12 is rewritten for the switch of Sunday (a brand-new account, no restart of machine A, the reading start is the state's block of Sunday morning, no stream starts at once); the trial's first run has passed the basis stage with the user's stage count and has entered the search; records
+
+Written by the advising session on machine A. This commit changes `startup/12_RESTART_computer_A_new_account.md` and the row of that file in `startup/README.md`, and it adds this amendment. No rule changes.
+
+### 202.1 Startup file 12
+
+1. Haochen's word of Sunday 6 December, about 06:00 UTC: the account of the advising session is nearly used up; the next account may be one that was never used on this project and is treated as brand new; the hand-over comes first.
+2. The page is rewritten for that switch. Its box keeps the first paragraphs (prompt 1 of `2_PROMPTS_laptop_A.md`, section D0 of `START_PROMPTS.md`) word for word. The lines after "Added for this restart" are new: the reading start in the state file (the block of Sunday 6 December, 06:17 UTC), the amendments to read (194 and 199 to 202 and later ones), no stream started at once, and the first work in its order.
+3. What differs from Saturday's switch: machine A is not restarted; no stream writes a RESUME block first; a build session of machine A is started anew only where work is open for it.
+4. For the sessions on machines B and C nothing changes. They do not use this page.
+
+### 202.2 The trial of amendment 199: where it stands
+
+1. Run 1 (Oracle 3, a development case; the user's count above the agent's range) started at 05:55:37 UTC at `bf3497e`. Read at 06:17:54 UTC from its run folder: the basis stage gave exit 0 and took the user's stage count as given; d0 gave exit 0; the loop and the accept stage ended; the search started at 06:17:43 UTC.
+2. Run 2 follows at the head that B-S2 names for amendments 200 and 201. Machine A stays kept for the trial until the advising session writes "trial over" to Haochen.
+
+### 202.3 Records
+
+1. The hand-over of the advising session stands in its own state file (a block of Sunday 6 December, 06:17 UTC, and the entries after it). No part of it is a page of the repository.
+2. Startup file 16 (the guide for the runs of the paper) is still not in git; it follows with a later amendment.
