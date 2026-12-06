@@ -13,6 +13,11 @@ Two general defects of it, found by reading:
 
 The builds are small neutral scripts read by ``read_fork_build``; two tests run the
 crop-shaped stand-in of ``b_s1_helpers`` through ``d0_arguments``. No HYSYS, no model call.
+
+Correction A (the advising session's review of ``409ba76``): the loop stage's check before
+HYSYS, ``stage.overhead_draw``, read the draw's role from ``column_products`` alone, so a
+product from the first of two side draws, which D0 now traces, ended there with a
+``KeyError`` in place of the named stop ``product_not_overhead``.
 """
 
 from __future__ import annotations
@@ -20,6 +25,7 @@ from __future__ import annotations
 import pytest
 
 from sketch2sim.optim.spec_loop import d0_driver as drv
+from sketch2sim.optim.spec_loop import stage as stg
 
 from .test_spec_loop_d0_driver import (  # noqa: F401 - sheet and utilities are fixtures
     _basis,
@@ -157,6 +163,48 @@ def test_d0_takes_the_draw_of_the_first_of_two_side_draws(tmp_path, sheet, utili
     rows, dT_min = utilities
     args = drv.d0_arguments(build, sheet, basis=_basis(), utilities=rows, dT_min=dT_min)
     assert {s["draw"] for s in args.columns["T-101"]["specs"]} == {"Side Draw A"}
+
+
+# -- correction A: the loop stage's check before HYSYS on a column with two side draws ---------
+
+
+def _side_product(stream: str) -> dict:
+    return {"stream": stream, "component": "Beta", "purity": {"value": 0.99}}
+
+
+@pytest.mark.parametrize("label", ["N5", "N2"])
+def test_a_product_from_the_first_of_two_side_draws_is_the_loop_stages_named_stop(
+    tmp_path, label
+):
+    """``stage.overhead_draw`` takes the role of the draw that D0's trace gives. With (a)
+    a product from the first of two side draws is drawn from it; its role is
+    ``side_draw``, so the check before HYSYS ends with the named stop
+    ``product_not_overhead``, not with a ``KeyError``."""
+    build = _read(tmp_path, *SIDE_DRAWS)
+    with pytest.raises(stg.LoopStop) as stop:
+        stg.overhead_draw(build, "C1", _side_product(label))
+    assert stop.value.code == "product_not_overhead"
+    (question,) = stop.value.questions
+    assert (question["role"], question["draw"]) == ("side_draw", "Side one")
+
+
+@pytest.mark.parametrize(
+    ("label", "role"),
+    [("N1", "distillate"), ("N4", "bottoms")],
+)
+def test_the_top_and_the_bottom_of_a_column_with_two_side_draws_keep_their_roles(
+    tmp_path, label, role
+):
+    assert stg.overhead_draw(_read(tmp_path, *SIDE_DRAWS), "C1", _side_product(label)) == role
+
+
+@pytest.mark.parametrize("label", ["N6", "N3"])
+def test_a_product_from_the_second_side_draw_is_the_named_stop_as_before(tmp_path, label):
+    build = _read(tmp_path, *SIDE_DRAWS)
+    with pytest.raises(stg.LoopStop) as stop:
+        stg.overhead_draw(build, "C1", _side_product(label))
+    assert stop.value.code == "product_not_overhead"
+    assert stop.value.questions[0]["draw"] == "Side two"
 
 
 # -- (b) a unit with two sides on the way ------------------------------------------------------

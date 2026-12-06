@@ -855,19 +855,25 @@ def _error(error: BaseException) -> str:
 
 
 def _read(
-    line: dict[str, Any], key: str, read: Callable[[], list[str]]
+    line: dict[str, Any],
+    key: str,
+    read: Callable[[], list[str]],
+    *,
+    place: bool = True,
 ) -> list[str] | None:
     """One read-back into ``line``; a failed read is recorded with the place of its raise
-    (``traceback``), a session error raised."""
+    (``traceback``), a session error raised. ``place=False`` for a read whose failure
+    fails no check: its text alone, so that a tolerated read never gives the stage's
+    public record a code place."""
     try:
         value = read()
     except SessionError:
         raise
     except Exception as error:  # a COM error or a failed lookup: recorded
-        line["read_back"][key] = {
-            "error": _error(error),
-            "traceback": traceback_text(error),
-        }
+        entry = {"error": _error(error)}
+        if place:
+            entry["traceback"] = traceback_text(error)
+        line["read_back"][key] = entry
         return None
     line["read_back"][key] = value
     return value
@@ -915,10 +921,11 @@ def _apply(
             "attached_feeds",
             lambda: _listed(lookup("operation", column).AttachedFeeds),
         )
-        _read(
+        _read(  # read for the record; its failure fails no check
             line,
             "feed_stages",
             lambda: _listed(lookup("tray_section", str(call["object"])).FeedStages),
+            place=False,
         )
         line["ok"] = feeds is not None and expect.get("not_attached") not in feeds
         if not line["ok"]:
@@ -958,7 +965,8 @@ def apply_structure(
     ``case`` and read back after each; one line per call, logged as ``fold_structure``:
     ``call``, ``made``, ``ok``, ``read_back``, ``error`` (and ``note`` for a call not
     made; ``traceback`` beside the ``error`` of a call or of a read that raised, the place
-    of its raise). After the tray section's removal of the feed, the column's
+    of its raise, except for the read of ``FeedStages``, whose failure fails no check
+    and keeps its text alone). After the tray section's removal of the feed, the column's
     ``AttachedFeeds`` must not hold the returned stream. The stream's removal is made only when
     ``MaterialStreams.Names`` still holds it (else the line is not made and says why);
     after it the stream must be gone, and the tee's ``AttachedProducts`` must be the

@@ -14,6 +14,11 @@ whole text, ``fold_failed`` carries the class, the text and the traceback of the
 found the part that did not hold, and each error that the step catches keeps its traceback
 beside its text. The fork's build and the session are the neutral stand-ins of
 ``test_spec_loop_fold_wiring`` and ``test_spec_loop_reflux_fold``. No HYSYS, no model call.
+
+Correction B (the advising session's review of ``6c17360``): the one read whose failure the
+fold tolerates, the tray section's ``FeedStages``, keeps its text alone, as at the ruled
+commit. Else a stage that ends with an exit that logs no traceback of its own (``stop_b``)
+would take the place of that read as its code place.
 """
 
 from __future__ import annotations
@@ -103,6 +108,7 @@ def _public_place(folder, exit_code: int) -> str:
         child="d0", exit_code=exit_code, started="", ended="", deadline_s=60.0
     )
     klass, location = run_case.error_class_and_code("d0", result, log_text)
+    assert klass == "error_exit"
     return location
 
 
@@ -315,3 +321,60 @@ def test_a_read_after_the_release_that_raises_keeps_the_place_of_its_raise(tmp_p
     path, number = _last_frame(read["tee_outlets"]["traceback"])
     assert Path(path).resolve() == REFLUX_FOLD_TESTS
     assert "return tuple(self._read())" in _source_line(REFLUX_FOLD_TESTS, number)
+
+
+# -- a read whose failure the fold tolerates leaves no place (correction B) -------------------
+
+
+class _StagesUnreadable(FoldSession):
+    """``FoldSession`` whose case cannot read its tray section's ``FeedStages``: the one
+    read of the fold whose failure fails no check (``reflux_fold._apply`` in the structure
+    step, ``d0_driver.folded_form`` after the release)."""
+
+    def open(self, path):
+        case = super().open(path)
+        case.stages = {}  # FeedStages.Names raises a KeyError
+        return case
+
+
+def _stop_b(session, **kwargs):
+    return SimpleNamespace(outcome="stop_b", record=None, case=None, close="returned")
+
+
+def _unescaped(log_text: str) -> str:
+    """The log's text as ``run_case.error_class_and_code`` reads it (a traceback logged
+    inside JSON has its quotes and backslashes escaped)."""
+    return log_text.replace("\\\\", "\x00").replace('\\"', '"').replace("\x00", "\\")
+
+
+def test_a_fold_that_holds_with_a_failed_feed_stages_read_gives_stop_b_no_place(
+    tmp_path, monkeypatch
+):
+    folder, spec, build = fork_run(tmp_path)
+    code = _stage_d0(folder, monkeypatch, _StagesUnreadable(), _stop_b)
+    assert code == command.EXIT["stop_b"]
+    logged = events(folder)
+    (record,) = [e for e in logged if e["event"] == "fold_record"]
+    assert record["ok"] is True  # the failed read fails no check: the fold holds
+    # the failed read is kept as its text alone, in the structure step and after the
+    # release, as at the ruled commit
+    stages = [
+        e["read_back"]["feed_stages"]
+        for e in logged
+        if e["event"] == "fold_structure" and "feed_stages" in e["read_back"]
+    ]
+    (back,) = [e for e in logged if e["event"] == "fold_read_back"]
+    stages += [read["feed_stages"] for read in back["read_back"]]
+    assert len(stages) == 2
+    assert all(set(read) == {"error"} for read in stages), stages
+    assert all(read["error"].startswith("KeyError") for read in stages)
+    # so the stage's log holds no frame, and the public record of stop_b names the
+    # command's module without a line, not the place of the tolerated read
+    log_text = (Path(folder.path) / "spec_loop_log.jsonl").read_text(encoding="utf-8")
+    assert 'File "' not in _unescaped(log_text)
+    assert run_case._TRACE_FRAME.findall(_unescaped(log_text)) == []
+    result = run_case.ChildResult(
+        child="d0", exit_code=code, started="", ended="", deadline_s=60.0
+    )
+    klass, location = run_case.error_class_and_code("d0", result, log_text)
+    assert (klass, location) == ("stop_b", "sketch2sim/optim/spec_loop/__main__.py")

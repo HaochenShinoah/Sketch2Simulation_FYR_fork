@@ -5,9 +5,7 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
 1. The inputs: D0's newest record whose completed case exists, the fork's build and its
    IR, the case (:mod:`.case`), the slots the filler fills (without those this stage
    owns: :data:`LOOP_OWNED`) and the answers by slot, kept in ``slots.json`` (a gauge
-   pressure made absolute by ``case_basis.to_kpa_abs``, else listed with why; a DEFAULT
-   row of a drop gives its slot the row of ``defaults.csv`` it names, where the slot
-   takes it: :func:`named_defaults`; amendment 205, 205.3, item 2). Checked
+   pressure made absolute by ``case_basis.to_kpa_abs``, else listed with why). Checked
    before HYSYS, each a named stop: ``case_basis``, the component read, the workbook's
    utilities (review 3, should-fix 6). Before them, the fork's build, read through the
    fold as stage ``d0`` read it (:func:`fork_record`), passes the stops of the fork's
@@ -20,8 +18,11 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
    is open; any other is a named stop before HYSYS (review 3, should-fix 8 (b)).
 3. A copy of D0's completed case, ``loop/<run_id>/work.hsc``, opened in a session; the
    boiling points and molecular weights read (``properties``, through members a probe
-   has verified; a missing one is a named stop), and a feed given in mass units
-   converted to kmol/h and mole fractions with them (``case_basis.mass_to_molar_feed``).
+   has verified; a missing one is a named stop), the claim's gate inputs built and
+   checked once as the release builds them (:func:`gate_claim`: the named stop
+   ``gate_inputs_invalid`` before any write; amendment 205, 205.3, item 2), and a feed
+   given in mass units converted to kmol/h and mole fractions with them
+   (``case_basis.mass_to_molar_feed``).
 4. The column, with the solver free: a total condenser's type (``CondenserType``, never
    under the hold), the start cap from ``defaults.csv``, a partial condenser's
    temperature specification created when it is missing (as D1 does: ``Specifications.
@@ -140,7 +141,6 @@ from .answers import AnswerSheet, carries_value
 from .case import (
     CONDENSER_TEMPERATURE,
     CaseObjects,
-    SlotAnswers,
     answers_by_slot,
     case_from_d0,
     ids_of,
@@ -371,47 +371,6 @@ def answers_unused(
         for u in unmapped
         if str(u["id"]) not in cited
     ]
-
-
-def named_defaults(
-    instances: Sequence[SlotInstance], mapped: SlotAnswers
-) -> list[SlotInstance]:
-    """The slots, each that a DEFAULT row of a drop names (``mapped.defaults``) with the
-    row of ``defaults.csv`` that the row's rule names as its ``default``, where the slot
-    may cite that row (:attr:`templates.Slot.default_rows`; its other rows stay
-    citable): the user gives no value, and the rule named applies (amendment 205, 205.3,
-    item 2). A row the slot may not cite gives it nothing: it leaves ``mapped.defaults``
-    for ``mapped.unmapped`` with why, and the slot keeps its own row. The fill and the
-    fallback then take the slot's row as for any slot without an answer."""
-    out: list[SlotInstance] = []
-    for inst in instances:
-        entry = mapped.defaults.get(inst.id)
-        rows = inst.slot.default_rows
-        if entry is not None and entry["row"] in rows:
-            if entry["row"] != inst.slot.default:
-                inst = replace(
-                    inst,
-                    slot=replace(
-                        inst.slot,
-                        default=entry["row"],
-                        service_defaults=tuple(r for r in rows if r != entry["row"]),
-                    ),
-                )
-        elif entry is not None:
-            del mapped.defaults[inst.id]
-            mapped.unmapped.append(
-                {
-                    "id": str(entry.get("id")),
-                    "quantity": str(entry.get("quantity")),
-                    "location": str(entry.get("location")),
-                    "reason": f"a DEFAULT row (rule {entry.get('rule')!r}) carries no"
-                    f" value, so it fills no slot: the slot {inst.id} takes"
-                    f" {', '.join(rows) or 'no row'} of defaults.csv, not"
-                    f" {entry['row']}, and keeps {inst.slot.default or 'no row'}",
-                }
-            )
-        out.append(inst)
-    return out
 
 
 def sheet_purity(product: Mapping[str, Any]) -> float:
@@ -999,6 +958,46 @@ def _gate_inputs(model: Any, **fields: Any) -> Any:
         ) from error
 
 
+def gate_claim(
+    case: CaseObjects,
+    record: Mapping[str, Any],
+    *,
+    product_stream: str,
+    component: str,
+    purity: float,
+    weights: Mapping[str, float],
+) -> Any:
+    """The claim's gate inputs (``gate.GateInputs``) as ``gate_inputs.json`` gives them:
+    the column, the D0 record's Recycles and read terms, the case's feeds, products and
+    energy streams, the product and its pin, the component order and the molecular
+    weights read. Inputs that do not validate are the named stop
+    ``gate_inputs_invalid`` (:func:`_gate_inputs`). Built once before the first round,
+    so that such inputs stop the stage there and not at release after the whole loop
+    (amendment 205, 205.3, item 2), and again at release (:func:`export_parts`)."""
+    from ..gate import Column, GateInputs, Pin, Product, Recycle
+
+    column_unit = case.plan.unit(case.column)
+    return _gate_inputs(
+        GateInputs,
+        columns=[
+            Column(
+                name=case.column,
+                feeds=list(column_unit.feeds),
+                products=list(column_unit.products),
+            )
+        ],
+        recycles=[Recycle(**r) for r in recycles_of(record)],
+        feeds=list(case.plan.feeds),
+        products=list(case.plan.products),
+        energy_streams=[u.energy for u in case.units if u.energy],
+        product=Product(stream=product_stream, component=component),
+        pin=Pin(stream=product_stream, component=component, value=purity),
+        component_order=list(case.component_order),
+        molecular_weights=weights,
+        extra_reads=d0_read_terms(record),
+    )
+
+
 def _start_item(start: Proposal | DoorItem) -> DoorItem:
     """A start goal as the door takes it, with its template slot; one given as a
     :class:`DoorItem` keeps the caller that it names (``by``, ``call_id``)."""
@@ -1423,7 +1422,7 @@ def overhead_draw(
     draw = d0_driver._column_draw(build, column, key, label)
     roles = {
         build.streams.get(stream, stream): role
-        for role, stream in build.column_products.get(column, {}).items()
+        for stream, role in build.products_of(column).items()
     }
     role = roles[draw]
     if role in d0_driver.TOP_PRODUCT_ROLES or role in BOTTOM_PRODUCT_ROLES:
@@ -2892,7 +2891,6 @@ def run_loop_stage(
             condenser_tolerance=(tolerance.id, float(tolerance.value or 0.0)),
             to_kpa_abs=getattr(case_basis, "to_kpa_abs", None),
         )
-        instances = named_defaults(instances, mapped)
         _dump(
             out / "slots.json",
             {
@@ -2906,7 +2904,6 @@ def run_loop_stage(
             {
                 "slots": len(instances),
                 "answered": len(mapped.by_slot),
-                "defaults": {k: v["row"] for k, v in sorted(mapped.defaults.items())},
                 "unmapped": [u["id"] for u in mapped.unmapped],
             },
         )
@@ -3036,6 +3033,18 @@ def run_loop_stage(
                 "boiling_points",
                 f"a normal boiling point is not read: {type(error).__name__}: {error}",
             ) from error
+        # the claim's gate inputs, built and checked as the release builds them, once
+        # before the first round: inputs that cannot validate (a product the drawing
+        # sends on to another unit) are the named stop gate_inputs_invalid here, not
+        # after the whole loop (amendment 205, 205.3, item 2)
+        gate_claim(
+            case,
+            record,
+            product_stream=product_stream,
+            component=component,
+            purity=purity,
+            weights=weights,
+        )
         if case_basis is None and needs_conversion(case, mapped.by_slot):
             raise LoopStop(
                 "case_basis_missing",
@@ -5618,31 +5627,18 @@ def export_parts(
     compares it with the D0 record and the user sheet before it uses it. Its
     ``extra_reads`` are the D0 record's read terms (:func:`d0_read_terms`; amendment
     25, 25.1, item 9): the gate tests their sentinels at every point."""
-    from ..gate import Column, GateInputs, Pin, Product, Recycle
-
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
     recycles = recycles_of(record)
     column_unit = case.plan.unit(case.column)
     energy = [u.energy for u in case.units if u.energy]
-    gate_inputs = _gate_inputs(
-        GateInputs,
-        columns=[
-            Column(
-                name=case.column,
-                feeds=list(column_unit.feeds),
-                products=list(column_unit.products),
-            )
-        ],
-        recycles=[Recycle(**r) for r in recycles],
-        feeds=list(case.plan.feeds),
-        products=list(case.plan.products),
-        energy_streams=energy,
-        product=Product(stream=product_stream, component=component),
-        pin=Pin(stream=product_stream, component=component, value=purity),
-        component_order=list(case.component_order),
-        molecular_weights=weights,
-        extra_reads=d0_read_terms(record),
+    gate_inputs = gate_claim(
+        case,
+        record,
+        product_stream=product_stream,
+        component=component,
+        purity=purity,
+        weights=weights,
     )
     lookup_json = lookup_for(
         case.plan,

@@ -6,22 +6,120 @@
   advising session. Folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\fix-d0d-974ee2`
   (a worktree), branch `sprint/fix-d0d`, cut from the ruled commit `9a0297f`.
 - Files: `sketch2sim/optim/spec_loop/d0_driver.py`, `reflux_fold.py`, `__main__.py`, and
-  their tests (`tests/optim/test_fix_d0d_*.py` new).
+  their tests (`tests/optim/test_fix_d0d_*.py` new). By the advising session's narrow
+  leave (third round): one statement of FIX-LOOP's `stage.py`, in `overhead_draw` alone.
+- The binding rule of the advising session's message (Sunday, after my first report): a
+  mend changes nothing for a case that runs today; it acts only where today's code raises,
+  stops or drops an answer. The commits of code below keep it: each acts only where the
+  code of `9a0297f` raised or stopped, or (corrections A and B) where my own mends gave a
+  wrong end; no existing pin moved.
+- THIRD ROUND (the advising session's decisions and its reviews of `409ba76` and
+  `6c17360`, both neutral for the development cases, both to be merged with one
+  correction):
+  - DONE: correction B (`6c17360`: a tolerated failed read of `FeedStages` kept a
+    traceback that gave `stop_b` a wrong public place): `00d3352` (test, failing at
+    `95bf478` for that fault alone: 1 failed, 12 passed), `278c042` (the change).
+  - DONE: correction A (`409ba76`: `stage.overhead_draw` ended with a `KeyError` on the
+    first of two side draws): `61fe75b` (tests, failing at `278c042` for that fault
+    alone: 2 failed, 26 passed), `5cf42b6` (the change, one statement of `stage.py`).
+  - Decided: task 2's corrected form, choice 1: nothing built (no helper, no twin; NT3
+    goes its own way; a rule for a drawing without labels is a question of the format
+    for Haochen). Task 3: no change to the fork's coupler (a file of the frozen engine);
+    the two findings stay as known limits for the paper.
+  - The advising session's quick tests at the integration commit `d0d3bf20`: NT4, NT1,
+    NT5 and NT6 pass stage d0 from their kept forks; T2 passes fork, basis and d0
+    (`q_T2_base_int1`); ES22's base run was going. In the kept builds of T2, NT1 and NT4
+    the column's key is `Distillation column` and the sheets' column label is `column`,
+    so the sheets' rows at the column's parts fill no slot (FIX-LOOP's task 3 carries
+    the fall-back).
+- Tests at `5cf42b6`: every `tests/optim/test_spec_loop_*.py`, `test_fix_d0d_*.py` and
+  `test_agents_basis*.py` in one process: 1460 passed, 1 skipped;
+  `tests/optim/test_hysys_b_s1_probe33.py` (at `278c042`): 64 passed.
+- RUNNING: the whole of `tests/optim`, once, at this note's commit (the code of `5cf42b6`),
+  one process, in the background; its counts follow here. The run of 17:11 UTC at
+  `95bf478` was stopped at 32 % (no failure until then) before correction B's edits.
+- NEXT: the counts of that run. Hand-over notes: `FIX-D0D_findings.md` in the shared notes
+  folder.
+
+Second round (kept for the record):
 - DONE: task 1 (the place of a raise in stage d0): `898a0c1` (tests, failing at `9a0297f`
-  for the fault alone: 11 failed, 1 passed), `6c17360` (the change).
-- DONE: task 2 (the product trace behind the named stop `untraced_product`): `66690ee`
-  (tests, failing at `9a0297f` for its two faults alone: 16 failed, 5 passed), `409ba76`
-  (the change). Not mended, reported below: the NT3 stop's assumed reason (reason 1, a
-  label that the drawing does not print), the question `q_draw_<column>`, one line of
-  FIX-LOOP's `stage.overhead_draw`, the feed labels of FIX-LOOP's `case.py`.
-- DONE: task 3 (the forms of a drawn reflux return that the fold takes or stops), by
-  reading; no code changed: the forms A to J with their places, the six drawings (and
-  NT4), and the sets' product labels (a gap between the format and `match_stream` for a
-  drawing that prints no label: NT3, NT1).
-- NEXT: the whole of `tests/optim` once at the last commit; then wait for the advising
-  session's quick-test folders (NT3's fork build confirms or refutes reason 1).
+  for the fault alone: 11 failed, 1 passed), `6c17360` (the change). The advising
+  session's addition (the exit 8 of `_fold_on_hysys` when the fold's structure step reads
+  back not ok) was already covered by `6c17360`; no new commit (task 1, last section).
+- DONE: task 2, first round (the product trace behind the named stop `untraced_product`):
+  `66690ee` (tests, failing at `9a0297f` for its two faults alone: 16 failed, 5 passed),
+  `409ba76` (the change: every product of the column, a unit with two sides). Not mended,
+  reported below: the question `q_draw_<column>`, one line of FIX-LOOP's
+  `stage.overhead_draw`, the feed labels of FIX-LOOP's `case.py`.
+- NOT BUILT: task 2's role-word form ("a role word returns that product's own stream"),
+  stopped by the advising session before I wrote any of it; nothing of it was committed.
+- CHECKED, NOT BUILT: task 2's corrected form (a role word followed downstream, with its
+  twin in `acceptance.sheet_stream_key`). On the builds it never acts for cs4, Oracle 2 or
+  Oracle 3, and (d) holds on every quick-test build; but the twin does not fit:
+  `sheet_stream_key` gets only the D0 record's table of streams (no column, no role, no
+  connection). The checks and the choices: task 2, last section. The advising session
+  decides.
+- DONE: task 3: the forms A to J (by reading), and the two forms that the readers named,
+  judged with the six quick-test builds (task 3, last section): no small mend in my files
+  for either; a small general mend for each in the fork's `coupling_normalizer.py`, which
+  is in no fix session's list.
+- The quick tests at `9a0297f` (read only, `C:\work\wt_b-s2_runs\runs\q_NT<n>_base`): NT2
+  passed D0. NT3 stopped at `untraced_product` (label `D`, on no stream), NT6 too (label
+  `Propane (C3)`, run at 17:02 UTC; its sheet now names `206a`, which matches `S206a`).
+  NT1, NT4 and NT5 ended with exit 8 at `d0_error`: the border feed's refusal of
+  `completion_exec.py` (raised at line 900, FIX-D0E's file). Their public record names
+  `__main__.py` with no line; with `6c17360` it names that raise.
 - Tests at `409ba76`: every `tests/optim/test_spec_loop_*.py`, `test_fix_d0d_*.py` and
   `test_agents_basis*.py` in one process: 1453 passed, 1 skipped.
+
+## Third round: corrections A and B of the reviews
+
+### Correction B: a read whose failure the fold tolerates keeps its text alone
+
+The fault (found by the advising session's reviewer in `6c17360`): a failed read of the
+tray section's `FeedStages` fails no check of the fold (`reflux_fold._apply`,
+`d0_driver.folded_form`), but since `6c17360` it kept a `traceback` in the events
+`fold_structure` and `fold_read_back`. When stage d0 then ended with an exit that logs no
+traceback of its own (`stop_b`, exit 7), `run_case.error_class_and_code` took the last
+frame of that tolerated read as the public record's code place.
+
+What changed (`278c042`): `reflux_fold._read` takes a keyword `place` (default True); with
+`place=False` a failed read is recorded as `{"error": ...}` alone, as at the ruled commit.
+The structure step's read of `FeedStages` passes `place=False`. `d0_driver.folded_form`'s
+`get` takes the same keyword, and its read of `FeedStages` passes `place=False`. Every
+other read and call keeps its traceback: each of their failures fails a check, so the fold
+fails and `fold_failed` (the raise in `make_fold`) is the stage's last frame.
+
+Tests (`00d3352`, `tests/optim/test_fix_d0d_error_place.py`): a fold that holds with a
+failed `FeedStages` read, then D0 returns `stop_b`. The read is kept as its text alone in
+both events, the stage's log holds no frame, and `error_class_and_code` gives
+`("stop_b", "sketch2sim/optim/spec_loop/__main__.py")`. At `95bf478`: 1 failed (at the
+read's traceback), 12 passed. The helper `_public_place` of the same file (this branch's
+own) now asserts the class `error_exit` before it returns, the advising session's line;
+both of its callers end with exit 8.
+
+### Correction A: the loop stage's check reads the role of every product of the column
+
+The fault (named in my note as task 2, "Reported, not mended", item 3, and confirmed by the
+review of `409ba76`): `stage.overhead_draw` built its table of roles from
+`build.column_products` alone, which holds only the last of two side draws. Since mend (a)
+D0 traces a product from the first side draw, so stage loop ended there with an unnamed
+`KeyError`, where the ruled commit gave the named stop `untraced_product`.
+
+What changed (`5cf42b6`), by the advising session's narrow leave for one statement of
+FIX-LOOP's file: in `stage.overhead_draw` alone, the roles are
+`{build.streams.get(stream, stream): role for stream, role in build.products_of(column).items()}`.
+A product from the first side draw now gets the role `side_draw` and meets the named stop
+`product_not_overhead`. No other line of `stage.py` changed. For a column whose roles are
+each given once (every development case, every set), `products_of` gives the same pairs as
+`column_products`, so the check returns the same role as before.
+
+Tests (`61fe75b`, `tests/optim/test_fix_d0d_product_trace.py`, the neutral build
+`SIDE_DRAWS`): a product from the first of two side draws, through its cooler or the draw
+itself, is `LoopStop` `product_not_overhead` with the role `side_draw` and the draw `Side
+one`; guards: the distillate and the bottoms keep their roles, and a product from the
+second side draw is the named stop as before. At `278c042`: 2 failed (`KeyError: 'Side
+one'`, `stage.py` line 1361), 26 passed.
 
 ## Task 1: the place of a raise in stage d0
 
@@ -54,6 +152,21 @@ from the exit code's name (`error_exit`), since the log's JSON lines hold no lin
 begins with a class name.
 
 No existing test changed.
+
+### The exit 8 of `_fold_on_hysys` (the advising session's addition)
+
+`__main__._fold_on_hysys` (lines 969 to 1003) returns exit 8 with no traceback of its own
+when `make_fold` returns a structure that reads back not ok. Since `6c17360` every not-ok
+return of `make_fold` goes through its `failed()`, which logs the event `fold_failed` before
+the return: the class `FoldFailed`, the text, and the traceback of the line of `make_fold`
+that found the fault (`raise_record`). The two exception paths of `_fold_on_hysys` log
+`error_record` with the traceback already (`fold_session_error`, `fold_unexpected_error`).
+So that path's log names its place, `d0_driver.py:<the line of the raise>`, and
+`error_class_and_code` takes it for the public record. The test
+`test_a_fold_that_reads_back_wrong_logs_the_line_that_found_it`
+(`tests/optim/test_fix_d0d_error_place.py`) pins this through `stage_d0`. I add no second
+line in `_fold_on_hysys`: a traceback taken there would end in `__main__.py` and hide the
+more precise line, and a line without one names no place. No new stop and no new exit code.
 
 ## Task 2: the product trace behind the named stop `untraced_product`
 
@@ -138,14 +251,88 @@ holds and my mends do not move NT3's stop.
    so the column draw that carries the specs can differ in composition from the sheet's
    product when a drum or a flash lies between them.
 
+### The corrected form (a) to (d): checked on the builds, not built
+
+The advising session's form: one helper in `d0_driver.py`, the last rule of
+`match_stream`, with its twin in `acceptance.sheet_stream_key`. (a) It acts only when the
+three rules give nothing, the build holds one column, and the label, normalized, equals a
+role key of that column's products. (b) It follows the role's stream downstream while a
+unit takes the stream in and has one material outlet, and returns the stream that no unit
+takes in. (c) It returns nothing when a unit on the way has more outlets, when the way
+comes back, or when it ends in the column. (d) The draw that `_column_draw` traces from
+the returned stream is the role's own product.
+
+The call sites fit. `stage.py` reads the product (line 2880, `product_key`) and the
+overhead draw (line 1355) through `d0_driver.match_stream`, on the same folded build as
+stage d0 (`stage.fork_record` -> `d0_driver.fork_fold`). So do `case.py` (lines 439, 724)
+and `reflux_fold.py` (lines 367, 596, 610).
+
+The check: a scratch script outside the repository, with (a) to (c) as written, on the
+build as stage d0 folds it (`read_fork_build`, `fork_fold` with the fork's step 7 and step
+9); nothing written. The quick-test builds were read in `C:\work\wt_b-s2_runs\runs`, the
+sheets in the test set folder.
+
+| Build | Labels that `match_stream` gets (product; streams of values) | Today | The helper |
+|---|---|---|---|
+| cs4: the three fork records of `tests/optim/fixtures/fork_records/`, each with the sheets of `dev_cases/cs4` and `dev_cases/cs4_separation` | `15`; `1`, `3` or `9` | `S15` (the trace gives the column's distillate); `S1`, `S3`, `S9`; on `cs4_section`, `1` and `3` give none | never acts: `15` matches; `1` and `3` are no role key |
+| Oracle 2: the crop of `tests/optim/b_s1_helpers.py`, sheet `oracle2/answers.json` | `15`; `9`, `10`, `13`, `14` | `S15`, `S9`, `S10`; `13` and `14` none | never acts: no role key |
+| Oracle 3: its fork script is not on the tree; its run `progress/C-R_c_oracle3_9` passed D0 with this sheet | `10`; `1` | matched in that run (the trace gave `Reflux pump discharge`) | never acts: printed numbers are no role key |
+| NT1 quick test | `distillate`; `FEED` | the fork's own keys | not asked |
+| NT2 | `5`; `F1` | `S5`, `F1` | not asked |
+| NT3 | `D`; `F` | none (its stop) | nothing: no role key |
+| NT4 | `D1`; `Feed` | `D1`, `Feed` | not asked |
+| NT5 (sheet now `106a`) | `106a`; `101a` | `S106a`, `S101a` | not asked |
+| NT6 (sheet now `206a`; its run had `Propane (C3)`) | `206a`; `201a` | `S206a`, `S201a` | not asked |
+
+(d), probed with each role word of the one column on the quick-test builds: on NT3,
+`overhead_vapour` returns `overhead_product` (no unit takes it in), and `_column_draw`
+gives `Uncondensed overhead vapor product`, the role's own product; `bottoms` returns the
+bottoms pump's outlet, and the draw comes back to `Net column bottoms to pump`. On NT2,
+`bottoms` walks `B1` -> pump -> `S7` -> valve -> `S8`, and the draw comes back to `B1`. On
+NT5 and NT6 it returns the products themselves. On NT1, NT4 and NT2's `distillate`, today's
+rules already match (the fork's key, or a stream named `Distillate`).
+
+Why not built: the twin does not fit. `acceptance.sheet_stream_key(streams, label)`
+receives only the D0 record's `handle_table["streams"]`: per key, `hysys_name`, `type`
+(`material_stream`) and `rule` (`exact`), as NT2's D0 record shows. It has no column, no
+product role and no connection. Its one caller, `places_from` (`acceptance.py` line 621),
+would have to pass the D0 record's `structure_operations` (feeds, products and the
+column's ports). The twin would need a map from HYSYS's port names (`TopLiquidProduct`,
+`TopVapourProduct`, `BtmLiquidProduct`, `SideDraws`) to the fork's role words
+(`distillate`, `overhead_vapour`, `bottoms`, `side_draw`). That is outside the one
+function. The two would then read different sources (the fork's script, D0's reading), so
+the test that keeps them equal (`test_the_checker_resolves_a_sheet_label_exactly_as_the_builder_does`)
+could compare them only on a stand-in. Without the twin, a role-word label passes D0 and
+the loop and then fails acceptance B4 ("the sheet's product stream ... has no handle in
+the D0 record").
+
+The helper alone would not make NT3 run either: its feed label `F` is not printed and is
+no column product, so FIX-LOOP's `case.py` (line 439) still leaves the feed's values
+without their slots (item 4 above).
+
+Choices, the advising session's:
+
+1. Leave it. NT3 waits for its own way.
+2. Give me the one call in `places_from` and the map of ports to role words. I build the
+   helper and the twin, tests first, with a stand-in test that compares the two on one
+   small build and its D0 reading. NT3 still needs its feed label.
+
+The advising session's decision (third round): choice 1. No role-word helper and no twin;
+no rule of the acceptance checker changes for the sets. NT3 goes its own way (a probe copy
+of its sheet carries the kept fork's names). A rule for a drawing without labels is a
+question of the format, which the advising session brings to Haochen.
+
 ## Task 3: the forms of a drawn reflux return, for NT1, NT5, NT6, NT2, NT3 and T2
 
 By reading, at `409ba76`; the fork's builds of the sets were not in my hands. Places are
 in `sketch2sim/optim/spec_loop/reflux_fold.py` unless named otherwise. No code changed for
 task 3: every refusal below comes from the fold's rule (amendment 20, 20.2.2; amendment 24,
 24.2, item 4) or from the fork's normaliser, and no small mend of my files changes one
-without changing that rule. The fold's existing tests pin every form of the list
-(`tests/optim/test_spec_loop_reflux_fold.py`).
+without changing that rule. The fold's existing tests pin each outcome of the list
+(`tests/optim/test_spec_loop_reflux_fold.py`: a tee straight after the distillate, a pump
+or a valve or a mixer before the tee, every stop of `STOPS` with the case of no stage, a
+top way without a tee, a mixer with two inlets on the way, a skipped connection of the
+return, the boilup stops).
 
 ### What reaches the fold
 
@@ -236,6 +423,85 @@ keeps its second outlet, which the configuration skips ("single-port unit, no fr
    `two_column_feeds` into `drawn_reflux_return` (`unit_on_the_way`), a stop either way, and
    `record_check._return_of` mirrors `_trace` and would have to change with it. Not done.
 
+### The two forms that the readers named, judged with the six quick-test builds
+
+What the six builds show (each quick test's `fork/logs/step3_extraction.json`,
+`step4B_coupled_structure.json` and `fork/outputs/hysys_combined_latest.py`, at `9a0297f`):
+
+- Names. The extraction named every drawn condenser and reboiler with the coupler's word
+  ("Overhead condenser", "Reboiler", "Bottoms reboiler"), whatever its printed tag. The
+  tags were E-201 and E-202 in NT6, E-101 and E-102 in NT5, Cond1 and Reb1 in NT4, 27.2
+  and 27.3 in NT1, and none in NT2 and NT3.
+- Coupling. The coupler folded the whole overhead and the reboiler in all six. NT6's
+  column, for one, has `integrated_overhead_system` E-201, D-201, P-201 and
+  `integrated_reboiler` E-202.
+- What is left. The builds hold the column alone (NT1, NT4, NT5, NT6), or the column with
+  product-line units (NT2: pumps and valves; NT3: the bottoms pump). No build holds a drawn
+  return, so the fold had nothing to take (form A).
+- NT3's extraction left out the drawing's control valves. Its units are the column,
+  condenser, reflux drum, reflux pump, reboiler and bottoms pump.
+
+1. A valve between the reflux pump and the column. Today the outcome depends on where the
+   valve sits:
+   - Between the pump and the split (pump -> valve -> tee -> column): folded, form C
+     (`valveop` is in `WAY_TYPES`).
+   - On the reflux leg after the split (tee -> valve -> column): `drawn_reflux_return`,
+     `unit_after_tee`, form D.
+   - No split (the reflux leaves through the valve, the product leaves elsewhere): form G.
+     The coupler never folds the valve. `_find_overhead_system` takes a pump by its name
+     or by a return straight to the column (`returns_to_column`). So the build keeps the
+     valve (and an unnamed pump) between a column product and a second column feed. The
+     fold finds no tee on that way (line 312), and `check_column_feeds` stops with
+     `two_column_feeds`.
+
+   No small mend exists in my files. D0 would have to remove the valve beside the return
+   stream, in four places: the HYSYS structure step, the folded step 7, the folded step 9
+   and `record_check._return_of`. The fold's preferred form excludes that (amendment 20,
+   20.2.2, point 4).
+
+   A small general mend exists in the fork's `coupling_normalizer._find_overhead_system`.
+   A return that reaches the column through units with one inlet and one outlet (valves),
+   fed only from the overhead system, would count as a return, and those units would be
+   folded with the system. The reflux then becomes the internal loop that `apply_coupling`
+   drops (form A). The mend acts only where the build keeps two column feeds today, which
+   is a stop. A pump that returns straight to the column must still come before one that
+   returns through a valve. cs4 (its overhead folded whole), Oracle 2 (no return) and
+   Oracle 3 (pump -> junction -> tee -> column, no valve) would keep their builds. This is
+   fork code, in no fix session's list.
+
+2. A condenser or reboiler whose printed tag holds no word of the coupler. The printed tag
+   does not decide. `find_integrated_attachments` reads only the extraction's `name` of a
+   unit that the column feeds (`unit_names`, line 328; the words at lines 359 and 363),
+   never its id or its `tags`. In all six builds that name held the word. The stop comes
+   only when the name lacks the word too ("Overhead cooler", "E-201"). Then the exchanger
+   stays in the build, and the fold meets form E, F or H (`drawn_reflux_return`, or
+   `two_column_feeds`), or form J for a reboiler with its return.
+
+   No small mend exists in my files: D0 would have to remove the exchanger, the drum and
+   the pump.
+
+   Two general mends exist in the fork's coupler:
+   - (i) Small: a second pass that reads the words in the unit's `tags`, run only when no
+     unit that the column feeds has the word in its name. The extraction put "condenser"
+     and "reboiler" in the tags of NT1, NT4 and NT5. In NT2, NT3 and NT6 the tags hold
+     the printed tag or nothing, so this pass would not help there.
+   - (ii) Larger: recognise the two units by place and utility. The condenser is the
+     exchanger on the column's top vapour line whose liquid comes back to the column; the
+     reboiler is the one fed from the column's bottom that sends vapour back.
+
+   Either mend acts only where today no unit has the word in its name. Oracle 3's
+   extraction names its condenser "Condenser" (`progress/R-S1_oracle3_model_1_graph.json`).
+   For cs4 I found no extraction on the tree to check. This is fork code, in no fix
+   session's list.
+
+I built none of these: the advising session's order was to build nothing without its word.
+
+The advising session's decision (third round): no change now. `coupling_normalizer.py` is a
+file of the frozen engine (it changes only on Haochen's word), and in all six quick-test
+builds the coupler folded the whole overhead and the reboiler, so no set needs it today.
+The two findings (a valve on the reflux leg; a condenser or reboiler whose extracted name
+lacks the coupler's word) stay as known limits for the paper.
+
 ### The sets' product labels (task 2, reason 1, for all eight)
 
 `match_stream` (the product, and the feeds in FIX-LOOP's `case.py`) takes the sheet's label
@@ -261,3 +527,8 @@ labels for the product and the feeds, which leaves NT1 and NT3 without a runnabl
 format change shared by `answers.py`, FIX-LOOP's readers and mine; see task 2, item 1). For
 NT5 and NT6 the sheet could name the printed stream number in place of the printed name,
 an input change.
+
+Since then, the sheets of NT5 and NT6 name the printed stream numbers (`106a` and `206a`).
+Both match by key on the quick-test builds (`S106a`, `S206a`), and the trace reaches the
+distillate. NT6's quick test of 17:02 UTC still had `Propane (C3)`, which is not equal to
+the fork's name `Propane (C3) product`, so it stopped at `untraced_product`.
