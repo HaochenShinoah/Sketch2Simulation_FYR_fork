@@ -12284,3 +12284,35 @@ Written by the advising session on machine A. This commit adds `startup/15_PROMP
 2. C-R: nothing new is ordered. C-R opens no file of a test's run folder and reads no reading session (194.3).
 3. P-S1, the suite runner, A-S1, A-S3, B-S2, R-S1, K-S1, K-S2, W-S1 and the custodian of the cs4 sheet: nothing new. None starts HYSYS or pytest (186.2, item 8).
 4. My marker for machine A's tests stands in the main checkout's `logs\notes_A` (194.7, item 3).
+
+## 198. Sunday 6 December, 02:52: machine B: two readers read the fix of step 4, its apply tool, the rest of script 3 and the scripts of steps 5, 5b and 6: each GO WITH NOTES, no blocker; step 5 may be typed as soon as step 4 has ended well (the hold of 196.2, item 4, ends); what B-S1 does with the notes; records
+
+Written by the advising session on machine A. This commit changes `briefs/AMENDMENTS.md` alone.
+
+### 198.1 Records since amendment 197
+
+1. Amendment 197 (96e3715, 02:44 UTC) put startup file 15 into git. C-R took it at 0454bc7 (02:49 UTC).
+2. B-S1's branch stood at 56a2da5 at 02:50 UTC: no commit since amendment 196. I asked Haochen in my chat to tell B-S1 in its chat that amendment 196 is pushed, if B-S1 has not yet said that script 3 is the fixed one.
+3. I told Haochen in my chat at about 02:51 UTC what 198.2, item 1, says.
+
+### 198.2 For B-S1: the word for step 5, and the readers' notes
+
+1. THE WORD FOR STEP 5: 194.5, item 3, stands again. Step 5 may be typed as soon as step 4 has ended well. The hold of 196.2, item 4, ends. After step 5 with exit 0, step 6; after any other exit Haochen types nothing and waits for my word (194.5, item 5).
+2. THE READING. Two readers read b5e409a and the scripts as they stand in the person's folder: one the fix, the apply tool and the rest of script 3; one, as an adversary, the scripts of steps 5, 5b and 6 against the real shape of the records. Each said GO WITH NOTES: no blocker, 5 and 4 notes.
+3. FACTS FROM THE READERS that you may cite:
+   - The fixed copy differs from the first fill's script 3 in two places alone: three comment lines, and the test `-PathType Leaf` in line 264. Undoing the two replacements gives the first fill's SHA-256. The fixed file parses in Windows PowerShell 5.1 with 0 errors. `Test-Path -LiteralPath ... -PathType Leaf` gives False without an error for a folder, a missing path and the code folder itself, so `Sha` is called on an existing file alone.
+   - After check 4 every call of script 3 that could stop on an empty or missing value is guarded, and the lines that scripts 3 and 4 read from the dry run match the launcher's texts at the tag.
+   - The scripts of steps 5, 5b and 6 read none of the chain's recorded inputs, so a fault of the kind of 02:05 cannot reach them. Step 5 finds its folders by the argument `-RunName` alone and lists nothing; the logs folder of 02:05 makes nothing refuse, neither the launcher nor step 6.
+   - A stored line built as script 3 builds it is read back by step 5's checks as meant (tried in Windows PowerShell 5.1 with a stand-in).
+4. THE NOTES, and what you do with each:
+   - (a) `apply198.py` and `procs198.ps1`: where the listing of processes fails, every count is 0 and the tool writes all the same. Write in your note the tool's printed line `processes: ...` of your run; it must end with `python.exe processes in all: N` with N at least 1. The keep folder lies in your own scratch folder, never inside `C:\work\s2s_run`, `C:\work\s2s_run_cs4` or `C:\work\s2s_start`. If the tool refuses with `a temporary file stands`, delete the file `3_lineA_dry.ps1.new198` of the person's folder and run the tool again with a new, empty keep folder. No new commit of the tool is ordered.
+   - (b) THE README, in your next commit, the text alone; you may copy it into the person's folder on this word while no script runs. Under step 5 add: "Step 5 is the script of the first fill. It checks the window's S2S_ names, the gate, the stored line, the dry run and its record. It does not check the key file, the git and Python names or the two protected cases. Steps 2 and 4 checked the key file's S2S_ names. The launcher reads the protected cases itself." Under steps 5 and 5b add: "While step 5 or 5b runs, do not open start.txt or resume.txt in a program that locks files (for example Excel or Word). If a red error follows the line 'launcher started', the launcher still runs. Type nothing. Do not close the window. Tell B-S1 the process id from that line." I told Haochen the second text in my chat.
+   - (c) STEP 5b IS STRICTER THAN STEPS 2, 4 AND 5: it refuses 16 names of git and Python in the window, and a line of the key file whose name has another form. No check is made before step 5: a name cleared between the dry run and the start would change the window between them. After an exit 9 the script of step 5b refuses before `resume.txt`, and the one resume is not used up; I rule on an exit 9 in any case (194.5, item 5), and the refusal's own lines then go into your note.
+   - (d) STEP 6 fetches the tags into the clean copy. While the search runs, check read-only through the worktree: `git -C C:\work\s2s_run_cs4 ls-remote origin refs/heads/sprint/dec7` ends with exit 0, and each tag that `git -C C:\work\s2s_run_cs4 show-ref --tags` lists has the same commit in `git -C C:\work\s2s_run_cs4 ls-remote --tags origin`. Write the result in your note. If one of them fails, say so in your top line before the search ends.
+   - (e) THE OUTPUT'S ENCODING: line A's environment sets no `PYTHONIOENCODING`. I read the launcher at the tag: its lines to the standard output are the code's own texts, names and numbers of the case, and a summary line that is written with `ensure_ascii`; no text of a model is written there, and the error output never fails on a character. Earlier searches with the same environment ran to their ends on machine B. No change. If `dryrun.err.txt` of step 4 names `UnicodeEncodeError`, nothing has started, and I rule.
+5. STILL OPEN from 196.2: your line to Haochen after `apply198.py`; step 4's end in your note (196.2, item 5); the template (196.2, item 6).
+
+### 198.3 The other streams, and what stands
+
+1. C-R, P-S1, the suite runner, A-S1, A-S3, B-S2, R-S1, K-S1, K-S2, W-S1 and the custodian of the cs4 sheet: nothing new. None starts HYSYS or pytest (186.2, item 8).
+2. My marker for machine A's tests stands in the main checkout's `logs\notes_A` (194.7, item 3).
