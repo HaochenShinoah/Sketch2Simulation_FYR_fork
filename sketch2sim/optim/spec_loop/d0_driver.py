@@ -1909,32 +1909,37 @@ def folded_form(
 ) -> tuple[dict[str, Any], dict[str, bool]]:
     """Read one fold's form back after the release (probe 33, part 2) and judge it: the
     returned stream is no feed of the column or of its flowsheet and no stream of the main
-    flowsheet, and the tee's outlets are its onward streams. A failed read is recorded and
-    fails its check; a session error is raised."""
+    flowsheet, and the tee's outlets are its onward streams. A failed read is recorded with
+    the place of its raise and fails its check; the read of ``FeedStages``, which no check
+    reads, keeps its text alone (``place=False``), so that it never gives the stage's
+    public record a code place. A session error is raised."""
     from ..hysys import SessionError
 
     names = fold.hysys
     column, tee, returned = names["column"], names["tee"], names["returned"]
     read: dict[str, Any] = {"column": column, "tee": tee, "returned": returned}
 
-    def get(key: str, fn: Callable[[], Any]) -> list[str] | None:
+    def get(
+        key: str, fn: Callable[[], Any], *, place: bool = True
+    ) -> list[str] | None:
         try:
             value = _names_of(fn())
         except SessionError:
             raise
         except Exception as error:  # noqa: BLE001 - a COM error: recorded, the check fails
-            read[key] = {
-                "error": f"{type(error).__name__}: {error}"[:300],
-                "traceback": traceback_text(error),
-            }
+            entry = {"error": f"{type(error).__name__}: {error}"[:300]}
+            if place:
+                entry["traceback"] = traceback_text(error)
+            read[key] = entry
             return None
         read[key] = value
         return value
 
     feeds = get("attached_feeds", lambda: lookup("operation", column).AttachedFeeds)
-    get(
+    get(  # read for the record; its failure fails no check
         "feed_stages",
         lambda: lookup("tray_section", f"{column}/{names['tray_section']}").FeedStages,
+        place=False,
     )
     inner = get("column_feeds", lambda: lookup("column_flowsheet", column).FeedStreams)
     streams = get("material_streams", lambda: session.case.Flowsheet.MaterialStreams)
