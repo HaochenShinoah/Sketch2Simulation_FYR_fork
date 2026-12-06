@@ -1,0 +1,68 @@
+B-S1's tests of second_fill.py on copies of C:/work/s2s_start in scratch, at 01:05:15 UTC on 6 Dec; the commit 8d14ddc808a82909c9dba9a037b8ba601a0d99e2
+== test 1: case a on a copy (--no-process-check)
+case a; the commit 8d14ddc808a82909c9dba9a037b8ba601a0d99e2; the folder <scratch>\b193\t\a\s2s_start
+the folder as the first fill left it: thirteen files equal to cb4ff3ad's copies, six scripts at the first fill's SHA-256; other entries: none
+process check: not made (--no-process-check, a test on a copy)
+of the thirteen files the commit changes: README.txt, tpl/2_chain.tpl.ps1, tpl/3_lineA_dry.tpl.ps1, tpl/4_lineA_start.tpl.ps1, tpl/5_record_check.tpl.ps1, tpl/6_lineA_resume.tpl.ps1
+the fill in the work folder: six scripts, each parses with 0 errors
+the folder's thirteen files and six scripts copied to <scratch>\b193\t\a\work\backup
+filled 6 scripts in <scratch>\b193\t\a\s2s_start for 81450c5552cd148f37bfb8d2e71cdc7b955daeab (amendment 191, RECORD_DEADLINE_MIN 1190, the pins e53fc107678c and 9d5ee289261a)
+written; SHA-256 in groups of four, so that no chance run of digits reads as a name of P-S1's list:
+README.txt                   c435 7675 49b7 5da3 37bf 0ce2 48c9 7a4a 1f93 2d8b e3c5 af42 2658 3aa7 d6c4 dd88
+fill_person.py               31b2 1e6d ce45 3b9b 702a 2959 21d4 565f a06c 7a38 8012 82a1 c995 2c13 47e4 ad09
+tools/beds_read.py           6d09 0826 1714 91cd ba7b 72b5 9a9f 5a90 cb24 b7f9 4b51 f03c bd52 538e da44 bb96
+tools/check_f62.py           4073 bcd0 6813 1262 459e f621 4c65 379a 0fe1 b8b6 f04e 51ff b928 7f7c 434a e178
+tools/least_deadline.py      861d e1db 4238 a0cc d4a9 9160 7231 8d74 6af0 5eb9 0460 c558 35aa 643a a129 8797
+tools/r_s1_fork62_list.json  cac3 c7d6 89cf 2dc0 9c82 9581 2e65 a0ec 6410 9074 5362 c99d 0e77 96d6 f031 99bd
+tools/read_table.py          ef3f 9ce4 9e91 f184 5c17 c263 b41b c141 0448 2f5d 8e6d 5c1d e581 6187 db79 ab16
+tpl/1_worktree.tpl.ps1       f2fd 9734 aeed cb48 55f3 cf3c 6b91 3567 415c c941 2816 fddd 042d 85b8 0b30 f091
+tpl/2_chain.tpl.ps1          cbbf 3a90 bcda 47d9 53cc b69f 44f6 d637 1da1 e088 8b66 2d6c b90b 7cd0 409e c04e
+tpl/3_lineA_dry.tpl.ps1      5bc6 b284 e714 fa7d 3bd6 321a e281 10ca 7cd1 162c 638c fdae cfdc bafd ecc8 4c8a
+tpl/4_lineA_start.tpl.ps1    7e70 b00e 3577 5202 e5cb 4c46 5085 a78c 7840 6a39 9196 014c c342 f04e 7461 f983
+tpl/5_record_check.tpl.ps1   d81d 62de 083f cb50 afa7 2f1c 58a9 f66c 2ea1 97e1 ae03 3ab4 5ebc 0e44 fc3c b197
+tpl/6_lineA_resume.tpl.ps1   a00e d0c5 1f71 baae 0ae4 8cf0 6f92 2572 e294 dae8 468a db03 01b1 f9ab 1f1b db87
+1_worktree.ps1               b715 626e bf82 ce3b 0698 1f27 b321 2bd2 d6d7 80a8 6933 f438 7db8 0b38 73e7 86b5  (second fill)
+2_chain.ps1                  8fec ab59 6d4c c4b9 e8ed 2ad0 1e7d 9f13 2b8c c79a 03bb a8c9 faa1 2160 8f21 cb88  (second fill)
+3_lineA_dry.ps1              7497 9e59 17bc 0115 10d0 1d82 464b 47e8 63d9 c14d d480 8840 741e 2f57 8a0f 4423  (second fill)
+4_lineA_start.ps1            c548 4752 36cf bf68 46a4 c76b 459e 0fa6 59e6 10dd 1ccf bfbb e814 510f 5351 6d12  (second fill)
+5_record_check.ps1           94e4 9677 45d3 22e8 b6a6 118f 862c 2e17 3721 621f 9c08 a206 471f 3fd3 ca85 4269  (second fill)
+6_lineA_resume.ps1           7ee4 f9d2 5882 1c45 659b 6ee5 65ea fef4 4041 7471 e52b d050 dc4d d4ae 071e b068  (second fill)
+exit 0
+== test 2: case b on a copy (--no-process-check)
+case b; the commit 8d14ddc808a82909c9dba9a037b8ba601a0d99e2; the folder <scratch>\b193\t\b\s2s_start
+the folder as the first fill left it: thirteen files equal to cb4ff3ad's copies, six scripts at the first fill's SHA-256; other entries: none
+process check: not made (--no-process-check, a test on a copy)
+of the thirteen files the commit changes: README.txt, tpl/2_chain.tpl.ps1, tpl/3_lineA_dry.tpl.ps1, tpl/4_lineA_start.tpl.ps1, tpl/5_record_check.tpl.ps1, tpl/6_lineA_resume.tpl.ps1
+the fill in the work folder: six scripts, each parses with 0 errors
+the folder's thirteen files and six scripts copied to <scratch>\b193\t\b\work\backup
+written; SHA-256 in groups of four, so that no chance run of digits reads as a name of P-S1's list:
+README.txt                   c435 7675 49b7 5da3 37bf 0ce2 48c9 7a4a 1f93 2d8b e3c5 af42 2658 3aa7 d6c4 dd88
+fill_person.py               31b2 1e6d ce45 3b9b 702a 2959 21d4 565f a06c 7a38 8012 82a1 c995 2c13 47e4 ad09
+tools/beds_read.py           6d09 0826 1714 91cd ba7b 72b5 9a9f 5a90 cb24 b7f9 4b51 f03c bd52 538e da44 bb96
+tools/check_f62.py           4073 bcd0 6813 1262 459e f621 4c65 379a 0fe1 b8b6 f04e 51ff b928 7f7c 434a e178
+tools/least_deadline.py      861d e1db 4238 a0cc d4a9 9160 7231 8d74 6af0 5eb9 0460 c558 35aa 643a a129 8797
+tools/r_s1_fork62_list.json  cac3 c7d6 89cf 2dc0 9c82 9581 2e65 a0ec 6410 9074 5362 c99d 0e77 96d6 f031 99bd
+tools/read_table.py          ef3f 9ce4 9e91 f184 5c17 c263 b41b c141 0448 2f5d 8e6d 5c1d e581 6187 db79 ab16
+tpl/1_worktree.tpl.ps1       f2fd 9734 aeed cb48 55f3 cf3c 6b91 3567 415c c941 2816 fddd 042d 85b8 0b30 f091
+tpl/2_chain.tpl.ps1          cbbf 3a90 bcda 47d9 53cc b69f 44f6 d637 1da1 e088 8b66 2d6c b90b 7cd0 409e c04e
+tpl/3_lineA_dry.tpl.ps1      5bc6 b284 e714 fa7d 3bd6 321a e281 10ca 7cd1 162c 638c fdae cfdc bafd ecc8 4c8a
+tpl/4_lineA_start.tpl.ps1    7e70 b00e 3577 5202 e5cb 4c46 5085 a78c 7840 6a39 9196 014c c342 f04e 7461 f983
+tpl/5_record_check.tpl.ps1   d81d 62de 083f cb50 afa7 2f1c 58a9 f66c 2ea1 97e1 ae03 3ab4 5ebc 0e44 fc3c b197
+tpl/6_lineA_resume.tpl.ps1   a00e d0c5 1f71 baae 0ae4 8cf0 6f92 2572 e294 dae8 468a db03 01b1 f9ab 1f1b db87
+1_worktree.ps1               b715 626e bf82 ce3b 0698 1f27 b321 2bd2 d6d7 80a8 6933 f438 7db8 0b38 73e7 86b5  (first fill, unchanged)
+2_chain.ps1                  28a5 a105 ac38 14fa 18cd be30 ddb1 7ac7 2733 4288 b984 671f 7e7b d617 9cbb 38c6  (first fill, unchanged)
+3_lineA_dry.ps1              7ca8 2a36 b85b d453 a7d6 1654 0db3 63fb 70aa 9c8d 310f bb07 3bce f6b6 a338 617c  (first fill, unchanged)
+4_lineA_start.ps1            cf38 d232 2969 3c36 dcd8 fb3a a1cb 7fe3 5094 79f7 b0f4 7e2b 215f 0130 f4cc c708  (first fill, unchanged)
+5_record_check.ps1           94e4 9677 45d3 22e8 b6a6 118f 862c 2e17 3721 621f 9c08 a206 471f 3fd3 ca85 4269  (second fill)
+6_lineA_resume.ps1           7ee4 f9d2 5882 1c45 659b 6ee5 65ea fef4 4041 7471 e52b d050 dc4d d4ae 071e b068  (second fill)
+exit 0
+== test 3: case a again on the copy of test 1: refused
+case a; the commit 8d14ddc808a82909c9dba9a037b8ba601a0d99e2; the folder <scratch>\b193\t\a\s2s_start
+the folder's README.txt differs from its copy at cb4ff3ad: no second fill here
+exit 1
+== test 4: case b with the process check, on a copy
+case b; the commit 8d14ddc808a82909c9dba9a037b8ba601a0d99e2; the folder <scratch>\b193\t\p\s2s_start
+the folder as the first fill left it: thirteen files equal to cb4ff3ad's copies, six scripts at the first fill's SHA-256; other entries: none
+process check: no person's script of the folder runs but step 5's
+of the thirteen files the commit changes: README.txt, tpl/2_chain.tpl.ps1, tpl/3_lineA_dry.tpl.ps1, tpl/4_lineA_start.tpl.ps1, tpl/5_record_check.tpl.ps1, tpl/6_lineA_resume.tpl.ps1
+exit 0
