@@ -55,6 +55,15 @@ A DEFAULT row of the sheet carries no value (``answers.carries_value``): the use
 none, and the rule applies (amendment 205, 205.3, item 2). It fills no slot, enters no
 derivation and counts as used, so the slot it names takes its own DEFAULT row, as a slot
 without an answer does.
+
+A label of the sheet is the one the drawing prints, or a name the source sheet gives where
+the drawing prints none (``ANSWERS_FORMAT.md``, the location). The fork names a column
+that the drawing does not label by words of its own, which such a label may not meet
+(:func:`match_unit`). A value at a column whose label meets no unit is then at the case's
+column, where the fork's build holds one column and the sheet one column entry, with this
+label (as D0 takes that entry: ``d0_driver._column_answer``, amendment 70, 70.7, item 1
+(d)); with two columns, or no such entry, it is listed as before (FIX-LOOP's task 3,
+amendment 205, 205.3, item 2).
 """
 
 from __future__ import annotations
@@ -66,6 +75,7 @@ from typing import Any
 
 from .answers import AnswerSheet, carries_value
 from .d0_driver import (
+    COLUMN_TYPES,
     D0DriverStop,
     ForkBuild,
     condenser_type,
@@ -425,6 +435,18 @@ def answers_by_slot(
     overhead_key = (build.column_products.get(column or "", {}) or {}).get(
         "overhead_vapour"
     )
+    # FIX-LOOP's task 3: the label of the sheet's one column entry, where the fork's
+    # build holds one column; a value at a column under this label that meets no unit is
+    # at the case's column (the module's text)
+    one_column_label: str | None = None
+    columns_given = [c for c in sheet.data.get("columns") or () if isinstance(c, Mapping)]
+    column_keys = {k for k, u in build.units.items() if u.type in COLUMN_TYPES}
+    if (
+        column
+        and len(columns_given) == 1
+        and column_keys | set(build.column_products) == {column}
+    ):
+        one_column_label = str(columns_given[0].get("label") or "") or None
     top: dict | None = None
     column_drop: dict | None = None
     drum_pressure: dict | None = None
@@ -480,6 +502,8 @@ def answers_by_slot(
         unit = (
             match_unit(build, label) if loc.get("kind") in ("unit", "column") else None
         )
+        if unit is None and loc.get("kind") == "column" and label == one_column_label:
+            unit = column  # task 3: the one column, under a label the fork does not give
         if unit is None:
             continue
         part = (
