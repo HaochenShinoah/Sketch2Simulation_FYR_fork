@@ -1,6 +1,6 @@
 # FIX-AGENTS progress (amendment 205, 205.3; branch `sprint/fix-agents`, cut from the ruled commit `9a0297f`)
 
-## RESUME (Sun 6 Dec, about 16:45 UTC; rewritten at every step)
+## RESUME (Sun 6 Dec, about 17:45 UTC; rewritten at every step)
 
 - DONE (about 16:45 UTC): the advising session's three facts are answered (section "The advising session's three facts" at the end). In short:
   - One or two variables: no stop while A1 answers from the model.
@@ -12,14 +12,18 @@
 - DONE: task 1, a request timeout of the transport waits as a connection error does (A1, A2, A3). Commits `c4035d5a` (stand-in tests) and `39db9875` (the change), both pushed.
 - DONE: task 2, the report on a second start of the same command on a finished folder whose A3 took its fallback (section "Task 2" below). No code; a change waits for the advising session's word.
 - DONE: task 3, the eight sets walked through the agents' side (section "Task 3" below). No place in my files refuses or errs for any of the eight. No mend is committed. Three points are reported: a stage-range risk for NT1, an origin label, and the input files.
-- NOW: the whole of `tests/optim`, once, at `d0afb6bd` (no code changed since `39db9875`), started at about 16:31 UTC in one process; its counts follow here when it ends.
+- DONE: the whole of `tests/optim`, once, at `d0afb6bd` (no code changed since `39db9875`), in one process. It ran from about 16:31 to 17:38 UTC: 25 failed, 12396 passed, 5 skipped, no error.
+  - 24 of the 25 are the known `test_m2_*`, in the same five files: `deferred_run3` 3, `first_e1_attempt3` 1, `first_e1_attestation` 5, `first_e1_driver` 7, `run6_evidence` 8.
+  - The 25th is `tests/optim/test_scenario_observation.py::test_physical_claim_requires_the_measured_saved_state[Peng-Robinson-reporting-component_order]`. Its file is outside my area and imports none of the changed code: no agent and no `_harness.py`. It runs on `tmp_path` with the fake HYSYS and the observation's own `threading` deadlines. The run printed no reason (`--tb=no`).
+  - I did not run it again, because it is not a test file of my area (205.3, item 4). The advising session's run of the merged tree shows whether it repeats. The machine ran other sessions' suites and quick tests beside mine. Amendment 61.2 records a 25th failure on machine A that did not repeat.
+  - The totals against amendment 204.2 (24 failed, 12663 passed, 6 skipped at `9a0297f`): this branch adds 17 tests and drops 1 row, so `tests/optim` at `9a0297f` held about 12410 tests. 204.2's count of 12693 then most probably also covers the 283 tests outside `tests/optim`, with their one skip. That is my reading of the counts.
 - NEXT: the advising session's word on task 2, and its quick tests with HYSYS on the sets, if it names me a run folder to read.
 - Commits: `c4035d5a`, `39db9875`, and the commits of this note (`c403beee` and this one).
 - Test counts (machine A, one process, `PYTHONPATH` = this worktree):
   - `c4035d5a` on the harness of `9a0297f`: 9 failed (the new tests, for the fault alone), 46 passed (`test_fix_agents_timeout_waits.py` with `test_agents_waits.py`).
   - `39db9875`: 120 passed (`test_fix_agents_timeout_waits.py`, `test_agents_waits.py`, `test_agents_harness.py`).
   - The area at `39db9875` (every `test_agents_*.py`, `test_fix_agents_*.py` and `test_run_search*.py`): 1030 passed, 0 failed, in 367 s.
-  - The whole of `tests/optim`: not run yet (once, at the last commit).
+  - The whole of `tests/optim` at `d0afb6bd`: 25 failed (the 24 known `test_m2_*` and one in `test_scenario_observation.py`, outside my area), 12396 passed, 5 skipped. See the DONE line above.
 - No HYSYS started, no live model call, nothing installed. No set's label or value is in the code, a test or this note.
 
 ## Task 1: a request timeout of the transport gets the waits of a connection error
