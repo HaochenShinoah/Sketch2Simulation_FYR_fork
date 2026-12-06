@@ -18,8 +18,12 @@
   reading; no code changed: the forms A to J with their places, the six drawings (and
   NT4), and the sets' product labels (a gap between the format and `match_stream` for a
   drawing that prints no label: NT3, NT1).
-- NEXT: the whole of `tests/optim` once at the last commit; then wait for the advising
-  session's quick-test folders (NT3's fork build confirms or refutes reason 1).
+- RUNNING: the whole of `tests/optim`, once, at `23c7e16` (the code of `409ba76`; the
+  commits after it change this note only), one process, started about 16:50 UTC in the
+  background beside two other sessions' whole runs; its counts follow here when it ends.
+- NEXT: wait for the advising session's quick-test folders (NT3's fork build confirms or
+  refutes reason 1) and its decisions on the reported items. Hand-over for the advising
+  session and FIX-LOOP: `FIX-D0D_findings.md` in the shared notes folder.
 - Tests at `409ba76`: every `tests/optim/test_spec_loop_*.py`, `test_fix_d0d_*.py` and
   `test_agents_basis*.py` in one process: 1453 passed, 1 skipped.
 
@@ -144,8 +148,11 @@ By reading, at `409ba76`; the fork's builds of the sets were not in my hands. Pl
 in `sketch2sim/optim/spec_loop/reflux_fold.py` unless named otherwise. No code changed for
 task 3: every refusal below comes from the fold's rule (amendment 20, 20.2.2; amendment 24,
 24.2, item 4) or from the fork's normaliser, and no small mend of my files changes one
-without changing that rule. The fold's existing tests pin every form of the list
-(`tests/optim/test_spec_loop_reflux_fold.py`).
+without changing that rule. The fold's existing tests pin each outcome of the list
+(`tests/optim/test_spec_loop_reflux_fold.py`: a tee straight after the distillate, a pump
+or a valve or a mixer before the tee, every stop of `STOPS` with the case of no stage, a
+top way without a tee, a mixer with two inlets on the way, a skipped connection of the
+return, the boilup stops).
 
 ### What reaches the fold
 
