@@ -52,6 +52,7 @@ import hashlib
 import json
 import os
 import re
+import traceback
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -1864,7 +1865,10 @@ def folded_form(
         except SessionError:
             raise
         except Exception as error:  # noqa: BLE001 - a COM error: recorded, the check fails
-            read[key] = {"error": f"{type(error).__name__}: {error}"[:300]}
+            read[key] = {
+                "error": f"{type(error).__name__}: {error}"[:300],
+                "traceback": traceback_text(error),
+            }
             return None
         read[key] = value
         return value
@@ -1933,6 +1937,31 @@ each (:func:`make_fold`): the open, the structure, its release, the read, the sa
 the wait for the saved file and the close."""
 
 
+class FoldFailed(RuntimeError):
+    """A part of the fold's structure step that did not hold (:func:`make_fold`): raised
+    at the line that found it and caught there, so that the event ``fold_failed`` carries
+    that line as its traceback (:func:`raise_record`; the chain's public stop record reads
+    the file and the line from it). The step then closes the case without a save and
+    returns its block, as before."""
+
+
+def traceback_text(error: BaseException) -> str:
+    """The traceback of a raised ``error``, its last 2000 characters (the form of the spec
+    loop's ``error_record``): its last ``File "...", line N`` is the place of the raise."""
+    return "".join(
+        traceback.format_exception(type(error), error, error.__traceback__)
+    )[-2000:]
+
+
+def raise_record(error: BaseException) -> dict[str, Any]:
+    """``error``'s class, its whole text and its traceback (:func:`traceback_text`)."""
+    return {
+        "class": type(error).__name__,
+        "error": str(error),
+        "traceback": traceback_text(error),
+    }
+
+
 def fold_floor_s(timeouts: Any) -> float:
     """The sum of the fold's deadlines (:data:`FOLD_DEADLINES`) in ``timeouts``: what a
     case with a fold adds to stage d0's floor (amendment 24, 24.8, item 2; 960 s with
@@ -1964,7 +1993,12 @@ def make_fold(
     fails ends the step there, and the case is closed without a save. A member that the
     registry does not verify, of the reads here or of ``apply_structure``'s calls and
     reads, refuses the step before any call (the open included). An error (a deadline, a
-    COM error) is raised again with the block so far as its ``fold_structure``."""
+    COM error) is raised again with the block so far as its ``fold_structure``.
+
+    A part that fails raises :class:`FoldFailed` at the line that found it, caught here:
+    the event ``fold_failed`` carries its class, its text (the block's ``error``) and its
+    traceback (:func:`raise_record`), so that the chain's public stop record names that
+    line (FIX-D0D, task 1)."""
     import time
 
     from ..hysys import SessionError
@@ -1992,9 +2026,12 @@ def make_fold(
         "error": None,
     }
 
-    def close(why: str) -> dict[str, Any]:
-        structure["error"] = why
-        log("fold_failed", {"error": why})
+    def failed(error: FoldFailed) -> None:
+        structure["error"] = str(error)
+        log("fold_failed", raise_record(error))
+
+    def close(error: FoldFailed) -> dict[str, Any]:
+        failed(error)
         if session.case is not None:
             with session.deadline(timeouts.close_s):
                 session.close()  # Close(False): nothing is saved
@@ -2003,65 +2040,74 @@ def make_fold(
 
     refused = [*registry.check(FOLD_READS), *reflux_fold.refusals(calls, registry)]
     if refused:
-        structure["error"] = "refused before any call: " + "; ".join(refused)
-        log("fold_failed", {"error": structure["error"]})
+        try:
+            raise FoldFailed("refused before any call: " + "; ".join(refused))
+        except FoldFailed as error:
+            failed(error)
         return structure
     lookup = make_lookup(session) if lookup is None else lookup
     try:
-        with session.deadline(timeouts.open_s):
-            session.open(plan.source)
-        structure["opened"] = True
-        log("fold_open", {"path": str(plan.source)})
-        with session.deadline(timeouts.structure_s):
-            session.hold()
-            structure["held"] = True
-            try:
-                structure["lines"] = reflux_fold.apply_structure(
-                    session.case, calls, lookup=lookup, log=log, registry=registry
+        try:
+            with session.deadline(timeouts.open_s):
+                session.open(plan.source)
+            structure["opened"] = True
+            log("fold_open", {"path": str(plan.source)})
+            with session.deadline(timeouts.structure_s):
+                session.hold()
+                structure["held"] = True
+                try:
+                    structure["lines"] = reflux_fold.apply_structure(
+                        session.case, calls, lookup=lookup, log=log, registry=registry
+                    )
+                except SessionError as error:
+                    structure["lines"] = list(getattr(error, "fold_structure", []))
+                    raise
+            lines = structure["lines"]
+            if len(lines) != len(calls) or not all(line["ok"] for line in lines):
+                raise FoldFailed(
+                    "a call of the structure step failed or read back wrong"
                 )
-            except SessionError as error:
-                structure["lines"] = list(getattr(error, "fold_structure", []))
-                raise
-        lines = structure["lines"]
-        if len(lines) != len(calls) or not all(line["ok"] for line in lines):
-            return close("a call of the structure step failed or read back wrong")
-        with session.deadline(timeouts.structure_release_s):
-            session.release()
-            structure["released"] = True
-            structure["settle"] = _settle(
-                session, timeouts.structure_release_s, clock, sleep
+            with session.deadline(timeouts.structure_release_s):
+                session.release()
+                structure["released"] = True
+                structure["settle"] = _settle(
+                    session, timeouts.structure_release_s, clock, sleep
+                )
+            if not structure["settle"]["idle"]:
+                raise FoldFailed(
+                    f"Solver.IsSolving still read True {timeouts.structure_release_s} s"
+                    " after the release"
+                )
+            with session.deadline(timeouts.read_s):
+                for item in plan.fold.folds:
+                    read, checks = folded_form(session, lookup, item)
+                    structure["read_back"].append(read)
+                    structure["checks"].append(checks)
+            log(
+                "fold_read_back",
+                {"read_back": structure["read_back"], "checks": structure["checks"]},
             )
-        if not structure["settle"]["idle"]:
-            return close(
-                f"Solver.IsSolving still read True {timeouts.structure_release_s} s"
-                " after the release"
-            )
-        with session.deadline(timeouts.read_s):
-            for item in plan.fold.folds:
-                read, checks = folded_form(session, lookup, item)
-                structure["read_back"].append(read)
-                structure["checks"].append(checks)
-        log(
-            "fold_read_back",
-            {"read_back": structure["read_back"], "checks": structure["checks"]},
-        )
-        if not all(all(c.values()) for c in structure["checks"]):
-            return close(
-                "after the release the case does not read as the fold leaves it"
-            )
-        with session.deadline(timeouts.save_s):
-            session.save_as(plan.case)
-        waited = _wait_for_file(plan.case, timeouts.save_wait_s, clock, sleep)
-        if waited is None:
-            return close(
-                f"SaveAs returned and no file {plan.case.name} appeared within"
-                f" {timeouts.save_wait_s} s (registry simulation_case.SaveAs.call.4)"
-            )
-        structure["saved"] = True
-        log("fold_saved", {"path": str(plan.case), "waited_s": waited})
-        with session.deadline(timeouts.close_s):
-            session.close()
-        structure["closed"] = True
+            if not all(all(c.values()) for c in structure["checks"]):
+                raise FoldFailed(
+                    "after the release the case does not read as the fold leaves it"
+                )
+            with session.deadline(timeouts.save_s):
+                session.save_as(plan.case)
+            waited = _wait_for_file(plan.case, timeouts.save_wait_s, clock, sleep)
+            if waited is None:
+                raise FoldFailed(
+                    f"SaveAs returned and no file {plan.case.name} appeared within"
+                    f" {timeouts.save_wait_s} s (registry simulation_case.SaveAs.call.4)"
+                )
+            structure["saved"] = True
+            log("fold_saved", {"path": str(plan.case), "waited_s": waited})
+            with session.deadline(timeouts.close_s):
+                session.close()
+            structure["closed"] = True
+        except FoldFailed as error:
+            # the close stands inside the outer try, as before: an error of the close
+            # adds its text to the block's error and is raised again with the block
+            return close(error)
     except Exception as error:
         text = f"{type(error).__name__}: {error}"[:300]
         before = structure["error"]

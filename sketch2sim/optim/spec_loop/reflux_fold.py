@@ -58,6 +58,7 @@ from .d0_driver import (
     ForkBuild,
     match_stream,
     match_unit,
+    traceback_text,
 )
 
 RULE = {"id": "reflux_fold", "version": 2}
@@ -861,13 +862,17 @@ def _error(error: BaseException) -> str:
 def _read(
     line: dict[str, Any], key: str, read: Callable[[], list[str]]
 ) -> list[str] | None:
-    """One read-back into ``line``; a failed read is recorded, a session error raised."""
+    """One read-back into ``line``; a failed read is recorded with the place of its raise
+    (``traceback``), a session error raised."""
     try:
         value = read()
     except SessionError:
         raise
     except Exception as error:  # a COM error or a failed lookup: recorded
-        line["read_back"][key] = {"error": _error(error)}
+        line["read_back"][key] = {
+            "error": _error(error),
+            "traceback": traceback_text(error),
+        }
         return None
     line["read_back"][key] = value
     return value
@@ -905,6 +910,7 @@ def _apply(
             raise
         except Exception as error:  # a COM error or a failed lookup ends the step
             line["error"] = _error(error)
+            line["traceback"] = traceback_text(error)  # the place of the raise
             return
         line["made"] = True
     if call["member"] == DELETE_FEED:
@@ -956,8 +962,9 @@ def apply_structure(
     """Make the structure step's calls (:func:`structure_calls`) on the open work copy
     ``case`` and read back after each; one line per call, logged as ``fold_structure``:
     ``call``, ``made``, ``ok``, ``read_back``, ``error`` (and ``note`` for a call not
-    made). After the tray section's removal of the feed, the column's ``AttachedFeeds``
-    must not hold the returned stream. The stream's removal is made only when
+    made; ``traceback`` beside the ``error`` of a call or of a read that raised, the place
+    of its raise). After the tray section's removal of the feed, the column's
+    ``AttachedFeeds`` must not hold the returned stream. The stream's removal is made only when
     ``MaterialStreams.Names`` still holds it (else the line is not made and says why);
     after it the stream must be gone, and the tee's ``AttachedProducts`` must be the
     onward streams.
