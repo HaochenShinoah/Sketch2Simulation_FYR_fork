@@ -1,5 +1,7 @@
 # FIX-D0E progress note (machine A, branch `sprint/fix-d0e`)
 
+TAKEN BACK (amendment 206): the tall column's guard stands on `sprint/ahead-cap` at `08da477d` (the same code and tests as `441f8d5` and `a17e10b` under new commit ids, cut from the third integration `1f0c308`, with its own note `FIX-D0E_ahead_cap.md`); it stood on this branch from 19:27 UTC (`a17e10b`, `441f8d5`, note `7999449`) to the revert that follows `7999449`, and is taken back because Haochen has not approved it. The lines and the section below that name the tall column describe that guard, not this branch.
+
 ## RESUME (rewritten at every step)
 
 - Updated: Sunday 6 December 2026, after the tall column (the advising session's task of 6 December: a build ahead of Haochen's word, for a trial integration only; it enters nothing that counts before his word).
