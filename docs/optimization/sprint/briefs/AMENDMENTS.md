@@ -12438,3 +12438,43 @@ Written by the advising session on machine A. This commit changes `startup/12_RE
 
 1. The hand-over of the advising session stands in its own state file (a block of Sunday 6 December, 06:17 UTC, and the entries after it). No part of it is a page of the repository.
 2. Startup file 16 (the guide for the runs of the paper) is still not in git; it follows with a later amendment.
+
+## 203. Sunday 6 December, 13:38: machine B: step 5 (line A of whole cs4) ended with exit 11 and is not of record, because the model's host did not answer the last agent's call; the advising session's word: the run is kept as a step, and line A is started again as a second try of record in a fresh run folder, unchanged and at the tag, at Haochen's hour; B-S1 prepares the person's scripts; B-S1's request of 05:54; the trial of amendment 199 is over; records
+
+Written by the advising session on machine A. This commit adds this amendment alone.
+
+### 203.1 What happened (from B-S1's note of 10:32 UTC, `sprint/b-s1-spec-loop` at `9ea86fe`)
+
+1. Step 5 on machine B, the search of record of whole cs4 (line A of `FREEZE.md`, at the tag), ran from 03:22:59 to 10:05:48 UTC and ended with launcher exit 11: not of record.
+2. The search itself had ended well: it reached its stop rule `solve_budget` at 220 rows, and its front is verified (48 verified points). A1 and A2 answered from the model at the first try; A4's 15 calls were all accepted (the last ended at 09:13:03 UTC).
+3. The last agent, A3, was called at 10:01:08 UTC. Its three tries each ended with a request timeout after about 87 seconds (no answer from the model's host between 10:01 and 10:05 UTC, by B-S1's reading, which is not checked). A3 took its fallback, and by the code at the tag a try of record in which A1, A2 or A3 took its fallback cannot count: it ends at once with exit 11 and is kept as a step.
+4. Both protected cases are unchanged, the launcher removed its marker, the worktree is clean at `81450c5`, and no script of the person's folder runs.
+
+### 203.2 The word of the advising session (190.6, item 3)
+
+1. THE RUN OF 03:22:59 UTC IS NOT OF RECORD AND IS KEPT AS A STEP. Nobody changes, moves or deletes a file of its run folder. It is not resumed: a resume reads the stored fallback back and ends with exit 11 again. For it Haochen types neither step 5b nor step 6.
+2. LINE A IS STARTED AGAIN AS A SECOND TRY OF RECORD, by Haochen's hand, at an hour of his choice: the fixed line A of `FREEZE.md`, unchanged (the same base of the chain run, the same workbook and reactions file, the same seed, budget and sizes), at the tag, in a FRESH run folder, with its dry run first (the profile's rule that every search starts in a fresh run folder with its dry run). The chain is not run again.
+3. No code changes for it and no flag is added. Nothing is set in the window that the first try did not have.
+4. THE CHECK BEFORE THE START is the dry run itself. If it does not end with its sentence that every check passed, Haochen types nothing more and tells B-S1.
+5. WHAT IS WRITTEN OF THE FIRST TRY: this amendment and B-S1's note hold its record (203.1). The paper states it in one sentence: a first try of record of the search of whole cs4 ended not of record, because the model's host did not answer the last agent's call; the search had reached its stop rule with a verified front; the try was repeated from its start, unchanged.
+6. THE RISK THAT STAYS, stated: at the tag an agent's call takes three tries. If the model's host again gives no answer for some minutes while A1, A2 or A3 is called, the try ends not of record again. A break at A1 or A2 costs minutes; a break at A3 costs the whole search (about 6 hours 45 minutes). A general change that lets a finished search survive a call without an answer (for example a resume that asks the agent again where its stored fallback came from such a call) would be a ruled change after the tag, with its build, tests, trial and readers. It is not ordered here; Haochen may ask for it.
+
+### 203.3 For B-S1
+
+1. Prepare the person's folder for the second try, before Haochen's hour: copies of the scripts of the dry run, the start, the resume and the record check (steps 4, 5, 5b and 6 of the README) under names of your choice that show the second try. Each copy differs from its first script ONLY in the run folder's name and in the names of its own log files. Make them with a tool that prints the count of changed lines, as the apply tool of amendment 198 did. The first try's scripts and its run folder stay as they are.
+2. Have your two readers read the copies against the first scripts before Haochen types one (as in amendment 198). A blocker goes to the advising session in your note's top line.
+3. Add the sentences for the second try to the README of the person's folder, and write in your note's top line the exact lines that Haochen types, in their order: the dry run of the second try, then its start; after exit 0 what 194.5, item 5, says; after exit 9 what 194.6 says; after any other exit: report, and type nothing.
+4. You run no pytest and start no HYSYS. You read of the second try's run folder what 198.2 and 194.6 allowed you for the first.
+5. Your request of 05:54 UTC (how `sprint/b-s1-spec-loop` takes the change of amendments 200 and 201): not at all for now. Your two files change on your branch only with a merge that an amendment names after every test is closed, on Haochen's word. Until then `sprint/b-s2-limit23` alone holds the change.
+
+### 203.4 For Haochen (machine B)
+
+1. Type nothing for the first try: neither step 5b nor step 6.
+2. When B-S1's note names the lines of the second try: at your hour, type its dry run, then its start, as the README of the person's folder says. Keep machine B awake, on power and on its network for about 7 hours.
+3. If you know of a break of machine B's network or of the model's service between 10:01 and 10:05 UTC, tell the advising session: it then says whether a general change (203.2, item 6) is worth its cost before the second try.
+
+### 203.5 Records
+
+1. The trial of amendment 199 is over (08:34 UTC). Run 1 (a user-given count of 150 theoretical stages, at `bf3497e`): every stage gave exit 0 through the search; level L2. Run 2 (a count of 5, at `9a0297f`, with `--deadline-min 2250`): checks, fork, basis and d0 gave exit 0; the loop ended unsolved after 79 minutes with exit 12, inside its cap of 180 minutes, because the builder stopped (the short column does not reach its specification): the cause is the column itself (199.2, item 4); level L1. Machine A's clean copy stands at the tag's commit again.
+2. B-S2's full suite on machine A: at `bf3497e` 24 failed (the known `tests/optim/test_m2_*`), 12662 passed, 6 skipped; at `9a0297f` 24 failed (the same by name), 12663 passed, 6 skipped. Seven readers read the three commits of `sprint/b-s2-limit23`: each says GO WITH NOTES, none names a blocker.
+3. The ruled commit is not named yet. Amendment 199, 199.2, asks for Haochen's word after the readers and the trial, and `RULES.md`, section 6, item 8, asks for a row of `FREEZE.md` before an attempt at a fix commit; both wait for his word. The naming amendment is drafted.
