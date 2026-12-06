@@ -3175,6 +3175,11 @@ def run_loop_stage(
         # keeps the one of the part where the run ended, though it ended on another
         # (amendment 82, 82.4, item 8; the review of (p4) to (p7), should-fix 4, note 9)
         first_column_stops: dict[str, dict[str, Any]] = {}
+        # each column part whose fixed action (the start rule) stopped on a feed that is
+        # not known (COLUMN_FEED_UNKNOWN), with the feed's name: after a builder's write
+        # code reads the feed, and the rule runs once more where it is now known
+        # (column_again; FIX-AGENTS, task 5, B); the rule's start clears the entry
+        feed_stop: dict[str, Any] = {}
         # each reaction part's beds off their band at its last call of step reaction
         # that ran, with that call's round and n, for loop_result.json, so that the
         # report states them (amendment 85, 85.3, (r4); 99.3, item 3:
@@ -3314,6 +3319,7 @@ def run_loop_stage(
             return ok and seed_ok, detail
 
         def column_action(part: str = "column") -> Any:
+            feed_stop.pop(part, None)  # the rule starts: what it remembered is spent
             feed = case.plan.unit(case.column).feeds
 
             def cannot_start(
@@ -3337,6 +3343,8 @@ def run_loop_stage(
                     {"part": part, "code": code, "feed": result["feed"]},
                 )
                 note_column_stop({"class": "stop", "code": code}, part)
+                if code == COLUMN_FEED_UNKNOWN:
+                    feed_stop[part] = result["feed"]  # read again after a write
                 return rounds.note_step(
                     "column",
                     {},
@@ -3490,6 +3498,34 @@ def run_loop_stage(
             rule_refs.clear()
             rule_refs.update({k: str(v) for k, v in pair["rules"].items()})
             return rounds.call_step("column", params, part, by="rule", call_id=None)
+
+        def column_again(part: str) -> bool:
+            # free_rounds.Part's again, after a builder's write that did not pass the
+            # part (FIX-AGENTS, task 5, B): where the part's start rule stopped on a
+            # feed that was not known, the feed is read again, and the rule is to run
+            # once more only where its flow, the product's fraction and its fractions
+            # are now known (column_action's own test); nothing kept, no read
+            if part not in feed_stop:
+                return False
+            feed = case.plan.unit(case.column).feeds
+            if not feed:
+                return False
+            flow, z, feed_z = read_feed(
+                lookup, feed[0], component, case.component_order
+            )
+            known = flow is not None and z is not None and bool(feed_z)
+            log(
+                "column_feed_again",
+                {
+                    "part": part,
+                    "stream": feed[0],
+                    "flow_kgmole_h": flow,
+                    "z": z,
+                    "feed_z": feed_z,
+                    "known": known,
+                },
+            )
+            return known
 
         def goal_refs_of(params: Mapping[str, Any]) -> dict[str, str]:
             # the refs of the start goals that a rule's call writes: the start rule's
@@ -4704,7 +4740,11 @@ def run_loop_stage(
                 return Part(name, reaction_action(name), reaction_passed(name))
             if name == "column":
                 return Part(
-                    name, column_action, column_passed, raise_cap=column_raise_cap()
+                    name,
+                    column_action,
+                    column_passed,
+                    raise_cap=column_raise_cap(),
+                    again=lambda: column_again(name),
                 )
             if name == "column_start":
                 return Part(
@@ -4712,6 +4752,7 @@ def run_loop_stage(
                     lambda: column_action(name),
                     column_start_passed,
                     raise_cap=column_raise_cap(name),
+                    again=lambda: column_again(name),
                 )
             if name == "column_final":
                 return Part(

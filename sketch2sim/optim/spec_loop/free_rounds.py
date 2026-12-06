@@ -7,7 +7,10 @@ Each round is one model call (the harness name ``builder``; at most three tries 
 it): the answer is one action of the closed menu (:data:`MENU`), each with its ``reason``
 and ``expect``. A refused answer costs a try, not a round. Code checks the action, does
 it through the door (``writer.Door``) or a step, reads the status, runs the part's pass
-test again and writes a line of ``rounds.jsonl``. A checkpoint
+test again and writes a line of ``rounds.jsonl``. After a builder's ``write`` that does
+not pass a part whose fixed action may run again (:attr:`Part.again`), code runs that
+action once more in the same round, with no model call
+(:meth:`FreeRounds.start_again`). A checkpoint
 ``checkpoints/<part>.hsc`` is saved each time a part passes (``d0`` at the start; for a
 part ``recycle:<name>`` the file uses the Recycle's name: :func:`checkpoint_stem`).
 
@@ -258,13 +261,18 @@ class Part:
     raises every column's cap, and the part's last result stays as it was. ``repair``,
     where given, is the fixed menu's first action in place of "reset and run" (X4 of the
     panel of 4 Dec, part ``reaction_closed``: no case reset), unless the last step said
-    ``case_changed``: then the reset and the part's action come as before."""
+    ``case_changed``: then the reset and the part's action come as before. ``again``,
+    where given, says after a builder's ``write`` that does not pass the part whether
+    the part's fixed action is to run once more (the column's parts, where the start
+    rule stopped on a feed that the write may have made known: FIX-AGENTS, task 5, B;
+    :meth:`FreeRounds.start_again`)."""
 
     name: str
     action: Callable[[], Any] | None
     passed: Callable[[Any], tuple[bool, dict[str, Any]]]
     raise_cap: Callable[[], Any] | None = None
     repair: Callable[[], Any] | None = None
+    again: Callable[[], bool] | None = None
 
 
 StepFn = Callable[[Mapping[str, Any]], Sequence[Any]]
@@ -1287,6 +1295,31 @@ class FreeRounds:
                 f" fixed action ({need:g} s)"
             )
 
+    def start_again(self, part: Part) -> tuple[bool, dict[str, Any]] | None:
+        """The part's fixed action once more, after a builder's ``write`` that did not
+        pass the part (FIX-AGENTS, task 5, B: the advising session's order of the evening
+        of 6 December). It runs where the part says so (:attr:`Part.again`) and the time
+        left before :attr:`deadline_at` holds the action's HYSYS deadlines
+        (:attr:`round_hysys_s` of kind ``fixed``), in the same round and with no model
+        call: the action by code, the part's pass test, the part's record's entry
+        ``start`` and the line ``fixed`` by ``code``, as at the part's start. The call is
+        the rule's, no try of the builder: :meth:`count_same_stop` does not see it.
+        Returns the pass test's verdict and detail, or None where nothing ran; a short
+        time raises no stop (the round goes on as today)."""
+        if part.again is None or part.action is None or not part.again():
+            return None
+        left = self.deadline_at - self.clock()
+        if left <= 0.0 or left < self.round_hysys_s(part.name, "fixed"):
+            return None
+        self.last = self.acted = part.action()
+        ok, detail = part.passed(self.last)
+        by = self.last.get("by") if _is_step_record(self.last) else None
+        self.remember("start", str(by or "code"), ok)
+        self._round_line(
+            part.name, "fixed", "code", self.read_status(), passed=ok, detail=detail
+        )
+        return ok, detail
+
     def run(self, parts: Sequence[Part]) -> FreeResult:
         if "d0" not in self.checkpoints:
             self.checkpoint("d0")
@@ -1405,6 +1438,12 @@ class FreeRounds:
                         same = self.count_same_stop(answer, part.name, ok)
                         if same is not None:  # its round's line stands, then the end
                             raise Stop(same)
+                        if answer["action"] == "write" and not ok:
+                            # the builder's write is finished (its pass test, its entry,
+                            # its line); then the part's fixed action may run once more
+                            again = self.start_again(part)
+                            if again is not None:
+                                ok, detail = again
                     else:
                         if (
                             fixed_rounds >= len(self.fixed_order)
