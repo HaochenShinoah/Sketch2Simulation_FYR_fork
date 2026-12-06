@@ -2,8 +2,11 @@
 
 ## RESUME (rewritten at every step)
 
-- Updated: Sunday 6 December 2026, 16:40 UTC (a version before said 17:05 by a slip: commit 2 is of 16:19 UTC).
-- RUNNING: the whole of `tests/optim`, once, at `dbb23ea` (the code of `46468be`), one process, started 16:35 UTC, in the background (about 7 % after 4 minutes); its counts go to the advising session when it ends.
+- Updated: Sunday 6 December 2026 (a version before said 17:05 by a slip: commit 2 is of 16:19 UTC).
+- PROVEN ON HYSYS: the advising session's quick tests at the integration commit `d0d3bf20` (my `fee2088` merged with the three other branches on the ruled commit), each from its kept fork to stage d0: `NT4`, `NT1`, `NT5` and `NT6` all ended with exit 0 (run folders `q_NT4_d0_int1`, `q_NT1_d0_int1`, `q_NT5_d0_int1`, `q_NT6_d0_int1` under `C:\work\wt_b-s2_runs\runs`). The review: neutral for the development cases (`plan_build` gives the same build, field by field, on the logged D0 readings of Oracle 3, the section and whole cs4); may be merged with no correction.
+- DONE after the review (tests and note only, no code): test 6 below (a border feed named as a tear is still refused); the limit's sentence made exact.
+- RUNNING: the whole of `tests/optim`, once, at `dbb23ea` (the code of `46468be`), one process, started 16:35 UTC, in the background; its counts go to the advising session when it ends.
+- NOW: task 3 of the advising session, by reading only (build nothing before its word): `NT3`, a column whose only top product is a vapour (section "NT3" below).
 - Task 2 walked (section below): no other refusal in my files for the four sets; no mend beyond task 1. The advising session's two points on task 1 are checked (section below), and the new rule of every mend holds for task 1's change.
 - Branch `sprint/fix-d0e`, cut from the ruled commit `9a0297f` (`sprint/b-s2-limit23`); worktree `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\fix-d0e-a54842`.
 - My files: `sketch2sim/optim/completion.py`, `completion_exec.py`, `completion_run.py`, their tests `tests/optim/test_completion*.py` and new tests `tests/optim/test_fix_d0e_*.py` (amendment 205, 205.3).
@@ -11,9 +14,9 @@
 - DONE: task 1, commit 1 `48253a0` (stand-in tests, `tests/optim/test_fix_d0e_border_feed.py`); task 1, commit 2 `46468be` (the change in `completion_exec.py` alone).
 - The advising session's first quick test (`NT4` at `9a0297f` up to stage d0; run folder `C:\work\wt_b-s2_runs\runs\q_NT4_base`, read only) stopped at d0 with exit 8 on task 1's refusal, as expected: the fork built the column with its one feed from the border.
 - Offline replay of that run's D0 (a script in my scratchpad, not committed: it takes the run folder's logged d0 reading, specification names and `d0_driver_*.json`, and the fork's step 7 and step 9 files, and runs `run_d0` on the stand-in, guarded from the real HYSYS): with the code at `9a0297f` (exported by `git archive`) it stops at the plan with the run's own text; with the code at `46468be` it runs every step of D0 to the record (outcome completed). It shows the code's own checks only, not what HYSYS does (see "What I am unsure of on HYSYS").
-- WAITING: the advising session's quick tests at this branch (code of `46468be`): `NT4` up to stage d0, then `NT1`, `NT5` and `NT6`.
-- NEXT: for a quick test that stops in my files, the replay on its run folder, then a small general mend with its tests first, and the whole suite once more after that mending commit.
-- Test counts. At `9a0297f` (commit 1): `test_fix_d0e_border_feed.py` 5 failed, 1 passed; the 5 fail for this fault alone (the plan's refusal "is not the single product of a unit that stays"; the resize's put-back, `ops.Item(None)` or a put with no port); the 1 that passes is a pin of what does not change (a feed that leaves a tee's `Products` stays refused). At commit 2: `test_fix_d0e_border_feed.py`, `test_completion.py`, `test_completion_exec.py`, `test_completion_run.py` in one process: 334 passed; the D0 driver's tests that call D0 (`test_spec_loop_d0_driver.py`, `test_spec_loop_general_case.py`, `test_spec_loop_fold_wiring.py`, `test_r_s1_package_write.py`): 126 passed. The whole suite has not run yet (once at my last commit).
+- WAITING: the probe run of `NT3` (`q_NT3_probe_d0_int1`, to stage d0), which the advising session sends me when it has run; nothing is built for `NT3` before its word.
+- Test counts after test 6: `test_fix_d0e_border_feed.py` with the three `test_completion*.py` files, one process: 335 passed.
+- Test counts. At `9a0297f` (commit 1): `test_fix_d0e_border_feed.py` 5 failed, 1 passed; the 5 fail for this fault alone (the plan's refusal "is not the single product of a unit that stays"; the resize's put-back, `ops.Item(None)` or a put with no port); the 1 that passes is a pin of what does not change (a feed that leaves a tee's `Products` stays refused). At commit 2: `test_fix_d0e_border_feed.py`, `test_completion.py`, `test_completion_exec.py`, `test_completion_run.py` in one process: 334 passed; the D0 driver's tests that call D0 (`test_spec_loop_d0_driver.py`, `test_spec_loop_general_case.py`, `test_spec_loop_fold_wiring.py`, `test_r_s1_package_write.py`): 126 passed. The whole suite: running (above).
 - Existing tests changed: none. `D0_VERSION` stays `m1-d0-stage2-2`: no input that D0 accepted before is written otherwise (a column fed from the border was refused before any write).
 
 ## Task 1: a column whose feed comes from the border of the drawing
@@ -33,6 +36,7 @@ Stand-in tests (commit 1), each on a made-up column (no name, value or label of 
 3. `test_the_resize_leaves_a_feed_of_the_flowsheet_where_it_is`: `resize_column` with no source: the stage count, the delete and the add, and no put.
 4. `test_a_source_given_without_its_port_is_refused_before_any_write` (two cases): a source without its port, or a port without its source, is refused before any write.
 5. `test_d0_completes_a_column_alone_whose_feed_comes_from_the_border`: the whole of `run_d0` on the stand-in: completed, saved, the record's column entry, the feed a feed of the flowsheet, no put.
+6. `test_a_border_feed_named_as_a_tear_is_still_refused` (added after the review, tests and note only): a pin; a feed of the flowsheet that the block names as a tear is refused by `plan_build` with "or is a tear", as at `9a0297f`. The helper `planned` takes the tears as a keyword (empty by default, so the other tests are unchanged).
 
 The change (commit 2, `completion_exec.py` alone):
 
@@ -55,7 +59,7 @@ What I am unsure of on HYSYS (for the quick test):
 
 The new rule of every mend (a mend changes nothing for a case that runs today): task 1's change acts only where `plan_build` raised; for a column fed by a unit, the calls, their order and the record are unchanged, and no existing test changed.
 
-A limit, not mended (no new gate): `plan_build` reads the feed's source from the build only. A connection that the fork's build lost before a column (step 7 draws a unit there, the build has none) would pass as a feed of the flowsheet. It does not reach D0: the fork's template re-checks every listed connection at the end of its script and ends the script with exit 2 on one that is not attached (`finish_connections` in `sketch2sim/instructions/hysys_template_base.py`, strict by default), and a stream that the fork's script skips on purpose is the driver's named stop `ForkSkipped`. `plan_build` does not see step 7; a check of it there would be a new argument and a new refusal.
+The limit, made exact (the advising session's review, 6 December 2026): `plan_build` reads the feed's source from the build only, and it meets a column feed with no source only where step 7 itself draws no unit before the column. Where step 7 draws a unit before the column and the build lost that connection, `completion.name_map` stops D0 first with a `NameResolutionError` (each IR stream must be listed by its units in the fork's read-back, the check after the matching), before `plan_build`. Checked on the stand-in: a tee drawn before the made-up column, its connection to the column lost in the build and in step 9, gives "stream 'S1' reads back as 'Feed 1', which one of its units does not list". Before D0, the fork's template also re-checks every listed connection at the end of its script and ends with exit 2 on one that is not attached (`finish_connections` in `sketch2sim/instructions/hysys_template_base.py`, strict by default), and a stream that the fork's script skips on purpose is the driver's named stop `ForkSkipped`.
 
 ## Task 2: D0 walked for `NT4`, `NT1`, `NT5` and `NT6` without HYSYS
 

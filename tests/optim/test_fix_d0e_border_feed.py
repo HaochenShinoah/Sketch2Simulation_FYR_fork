@@ -191,8 +191,9 @@ def column_argument():
     return {"C-1": {"specs": specs, "stages": STAGES, "feed_stage": FEED_STAGE}}
 
 
-def planned(case):
-    """D0's plan of the write side on the stand-in, as ``_from_open`` makes it."""
+def planned(case, tears=()):
+    """D0's plan of the write side on the stand-in, as ``_from_open`` makes it;
+    ``tears`` goes to ``plan_build`` as the block's (stream id, Recycle) pairs."""
     inventory, columns, unit_view, topology = case
     session, world = standin_session(inventory, columns=columns)
     reading = read_case(session)
@@ -209,7 +210,7 @@ def planned(case):
         built,
         plan,
         energy_units=(),
-        tears=(),
+        tears=tears,
         energy_streams={},
         columns=column_argument(),
         column_specs={"C-1": list(TEMPLATE_SPECS)},
@@ -243,6 +244,19 @@ def test_a_feed_that_leaves_a_collection_port_is_still_refused():
     # solver free, which no probe measured, so D0 still refuses it before any write
     with pytest.raises(CompletionError, match="'C-1''s feed 'Feed 1'"):
         planned(behind_a_tee())
+
+
+def test_a_border_feed_named_as_a_tear_is_still_refused():
+    # a pin of what does not change (the advising session's review of 6 December
+    # 2026): a feed of the flowsheet that the block names as a tear is refused before
+    # any write, as before the fix; plan_build is given the tear directly, since P4
+    # stops a tear that cuts no cycle earlier on the way through run_d0
+    with pytest.raises(CompletionError) as error:
+        planned(alone(), tears=(("S1", "RCY-1"),))
+    assert "'C-1''s feed 'Feed 1' is neither a feed of the flowsheet" in str(
+        error.value
+    )
+    assert "or is a tear" in str(error.value)
 
 
 # -- the resize ------------------------------------------------------------------------
