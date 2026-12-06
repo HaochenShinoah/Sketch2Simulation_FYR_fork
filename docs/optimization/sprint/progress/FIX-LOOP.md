@@ -1,6 +1,28 @@
 # FIX-LOOP progress (machine A, branch `sprint/fix-loop`)
 
-## RESUME HERE (Sun 6 Dec 2026, written 19:06 UTC)
+## RESUME HERE (Sun 6 Dec 2026, written 20:27 UTC): the successor has read in
+
+**READ IN.** I am the successor of build session FIX-LOOP on machine A. The earlier session retired with its account (amendment 207, 207.4, item 2). The advising session of the new account started me at about 20:25 UTC.
+- Checked with git before anything else: the folder `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\fix-loop-39c742` holds `sprint/fix-loop` at `9d4d49e5`, equal to `origin/sprint/fix-loop` after a fetch, with no uncommitted file.
+- Read whole: `RULES.md` at the head of `sprint/dec7` (`61a7761f`); amendments 205, 206 and 207 at the same head; this note, the predecessor's RESUME block first.
+- Read for requests (`RULES.md`, section 7): the notes of FIX-D0E, FIX-D0D and FIX-AGENTS on their branches, the notes of the build-ahead branches `sprint/ahead-cap` and `sprint/ahead-rule-again`, the notes and `REHEARSALS.md` on `sprint/dec7` and `sprint/c-r-rehearsal`, B-S1's note and the suite runner's note. No request to FIX-LOOP is open. The shared notes folder of this group of sessions holds no note.
+- In the read-in I opened no set's folder and no quick test's run folder.
+
+**WHAT HOLDS FOR ME.**
+- 205.2 and 205.3 hold unchanged (207.4, item 2). My files: `sketch2sim/optim/spec_loop/case.py`, `answers.py`, `stage.py` and `sketch2sim/optim/gate.py`. My area, by the advising session's message: sheet rows without a value, the gate's inputs, the column fall-back.
+- A change that Haochen has not approved is never pushed onto `sprint/fix-loop`; it goes on a branch of its own that the order names (207.4, item 2).
+- No HYSYS and no live model call (205.3, item 5). Pytest only in this worktree, until Monday 7 December, 08:00 UTC (205.3, item 4), with the main checkout's `.venv` and `PYTHONPATH` set to this worktree in the same command line.
+- Every mend is small and general, with a stand-in test first that fails for the fault alone: no new gate, no code for one set, no existing test turned red, no change for a development case (206.5, item 1). No value or word of a set goes into a commit message, a note or a test: labels and kinds only.
+
+**WHERE THE BRANCH STANDS.**
+- Tasks 1, 2 and 3 are done and pushed (the predecessor's block below). Integrations 2 and 3 (`sprint/fix-int`, at `1f0c3088` on origin) hold my code as at `a24125f8` (the code of `332e4b4e`); my head `9d4d49e5` adds a note only.
+- In my four files integration 3 differs from this branch in `stage.py` alone: FIX-D0E's two places of the reflux raise (with their import) and FIX-D0D's one statement in `overhead_draw` (206.5, items 2 and 4).
+- Not built, as ruled: the feed fall-back (206.5, item 3; 207.2, item 3) and the tee in `derive_drops` (206.5, item 6 (d)).
+- Both build-ahead branches change other places of `run_loop_stage` in `stage.py` (FIX-AGENTS: `column_again` and its neighbours; FIX-D0E: the cap guard), on the advising session's leave; Haochen has not approved them (207.1, item 2 (c)). A change of mine at those places would meet them in a merge, so I keep clear of them unless an order names them.
+
+**NEXT.** Nothing is ordered. I wait for the advising session's order and start nothing by myself.
+
+## The predecessor's RESUME block (Sun 6 Dec 2026, written 19:06 UTC; kept as written)
 
 **WHERE FIX-LOOP STANDS.** Build session FIX-LOOP of amendment 205 (205.3), started by the advising session at about 16:08 UTC. Worktree `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\fix-loop-39c742`, branch `sprint/fix-loop`, cut from the ruled commit `9a0297f` (head of `sprint/b-s2-limit23`). Read: `RULES.md` whole; amendments 199 to 205 at the tip of `sprint/dec7` (205 at c3189b9b; nothing newer at 19:06 UTC). My files: `sketch2sim/optim/spec_loop/case.py`, `answers.py`, `stage.py` and `sketch2sim/optim/gate.py` (gate.py unchanged). No HYSYS started, no model call made.
 
