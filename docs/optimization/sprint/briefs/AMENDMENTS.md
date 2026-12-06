@@ -12396,3 +12396,24 @@ After an attempt whose public stop record says stage `loop` and class `limit_rea
 2. The look of 05:34 UTC: C-R, SUITES_C and B-S1 have read amendment 199 and ask nothing. B-S1 struck the README's sentence in its byte copy (199.5, item 1).
 3. `sprint/b-s2-limit23` held two commits at 05:33 UTC (`bd45c78`, `bf3497e`).
 4. Startup file 16 follows with a later amendment, not as amendment 200 (199.6, item 2).
+
+## 201. Sunday 6 December, 05:56: the loop's budget is doubled as one change: with the two limits of model calls (200.1) also the loop stage's cap of time, from 90 to 180 minutes; B-S2 builds it in the same further commit; the trial's first run started at B-S2's commit 2; records
+
+Written by the advising session on machine A. This commit changes this file alone.
+
+### 201.1 The change
+
+1. A FACT FROM HAOCHEN (6 December, about 05:52 UTC), by 200.3: after an attempt that stopped with stage `loop` and class `limit_reached`, the kind of the reason is `wall deadline`. So the limit of model calls did not end that loop; the stage's time did.
+2. THE CHANGE. The loop stage's cap is doubled, from 90 to 180 minutes (`tools/sprint/run_case.py`, the table of the stages' caps). Every value that is computed from this cap or pinned to it moves with it and by no more: the `--deadline-min` of a test's line 1 (`tools/sprint/start_test.py`, `TEST_CHAIN_DEADLINE_MIN`, from 370 to 460), the least deadline of a development command where it sums the caps, the texts and the tests that name 90 or 370. Nothing else changes: not the end reserve, not a round's deadlines, not the cap of another stage, not the search's deadline.
+3. ONE CHANGE WITH 200.1. With twice the time a loop can make up to twice the model calls, so the two limits of 200.1 stay doubled. Together: the loop's budget is doubled, in time and in calls. 200.1, items 3 and 4, hold for the whole of it (a general change after the tag, listed by rule 19; a run that solves inside the old budget is not changed).
+
+### 201.2 The build and the trial
+
+1. B-S2 builds it in the same further commit as 200.2 (tests that pin the old values first, changed so that they fail; then the values). The two files are C-R's and A-S3's: C-R sits on machine C beside tests and may run no pytest there, and one session on one branch is the shortest way. C-R and A-S3 change neither file until the ruled commit is named and take the change with their next merge.
+2. PYTEST: the hours of 199.2, item 3, also for the test files of `tools/sprint` that this commit touches; then the full suite once at the new head (200.2, item 3).
+3. THE TRIAL (199.2, item 4). Its first run, the count above the range, started at 05:55:37 UTC on machine A at B-S2's commit 2 (`bf3497e`), from the clean copy, beside B-S2's pytest. Its second run, the count below the range, runs at the new head, so that the loop's doubled budget has a development-case run at a commit that holds it. The candidate commit is the new head; it differs from the tag by the stage change of 199 and the loop's budget alone.
+
+### 201.3 Records
+
+1. The clean copy of machine A stands at `bf3497e` while the trial runs; it goes back to the tag after the trial (199.3, item 2). Haochen starts nothing on machine A until the advising session writes that the trial is over.
+2. B-S2's commit 2 holds the trial's sheets under `tests/optim/data/limit23_trial/` (for each count a copy of Oracle 3's `answers.json`, `source.json` and `drawing.json` with the case labels `oracle3_limit23_above` and `oracle3_limit23_below`).
