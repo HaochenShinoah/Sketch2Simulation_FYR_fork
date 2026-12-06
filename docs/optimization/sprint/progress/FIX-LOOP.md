@@ -1,6 +1,109 @@
 # FIX-LOOP progress (machine A, branch `sprint/fix-loop`)
 
-## RESUME HERE (Sun 6 Dec 2026, written 18:08 UTC)
+## RESUME HERE (Sun 6 Dec 2026, written 23:25 UTC): branch `sprint/fix-fill`, the fill's request shows the limits (amendment 210, 210.4, item 1, with the advising session's corrections)
+
+**WHERE.** I am FIX-LOOP's successor. I read in at 20:27 UTC; that read-in block stands on `sprint/fix-loop` at `ad75f80c`.
+- Branch `sprint/fix-fill`, cut in my worktree folder `fix-loop-39c742` from `origin/sprint/fix-int` at `1f0c308` (integration 3), after a fetch. `sprint/fix-loop` is left as it is (`ad75f80c`, equal to origin).
+- Files changed against `1f0c308`: `sketch2sim/optim/spec_loop/values_agent.py`, `sketch2sim/optim/spec_loop/stage.py` and one new test file.
+- Not changed: `run_case.py`, `reaction_step.py`, `instructions`, `defaults.csv`, `step_defaults.csv` and `free_rounds.py`.
+
+**THE ORDER.** It is amendment 210, 210.4, item 1, given on Haochen's approval of 210.1, item 2. I read it at `sprint/dec7` `25f9e70`.
+- The advising session's message of late evening on Sunday 6 December brings eleven corrections of 210.3 and 210.4, item 1. Amendment 211 is to carry them. Where that message and 210 differ, the message decides.
+- The corrections came after my first form was built. That form was never pushed, so I withdrew it and built the corrected form, tests first.
+
+**COMMITS** (on `sprint/fix-fill`, after `1f0c308`):
+1. `fdd7a361` and `d96b790a`: the first form, by 210 as written (its tests, then its change). Superseded.
+2. `d645156a`: the first form withdrawn. `values_agent.py` and `stage.py` are as at `1f0c308`, and the first form's test file is removed. The tree equals `1f0c308`'s (`git diff --stat 1f0c308 d645156a` is empty).
+3. `2ee824f0`: the stand-in tests of the corrected form. At that tree (equal to `1f0c308`), 20 of 21 fail for the fault alone: no `enters_by_slot`, `filler_prompt` takes no `limits`, and the stage passes none. The guard passes there.
+4. `93dec1df`: the change.
+
+**WHAT THE CHANGE DOES** (the branch's diff against `1f0c308`: `stage.py` +71, `values_agent.py` +58 and -2, the test file +529).
+- `values_agent.py`:
+  - `LIMIT_KEYS` holds the six fields of R-S1's `Limit` under their own names, in this order: `id`, `quantity`, `unit_label`, `bound`, `value`, `unit`. `limit_rows` shows each row with these keys alone. A `Limit` holds no provenance and no citation.
+  - `LIMITS_NOTE` holds the fixed text of 210.3 (c).
+  - `entered(pairs)` gives the shown value of `enters`: the label, or the sorted list of the labels where the slot's streams feed more than one limited unit.
+  - `filler_prompt` takes `limits` and `enters` (the stage's map). With at least one limit it adds `limits` and `limits_note` after `defaults`, beside `unsolved` and `repair_menu` when a report is given. It adds `enters` as the last key of each slot object that has a pair. Without a limit it adds nothing, whatever the map holds.
+  - `fill` passes both on as they are.
+  - `FILLER_SYSTEM`, `FILLER_SCHEMA`, the reader call's texts and `fallback_fill` are unchanged. No check, send-back, named stop, gate or default row is added.
+- `stage.py`:
+  - `limited_operations(record, limits)`: for each label that a limit names, the HYSYS names of that unit's operations, from D0's handle table (`handle_table.units[<label>]`). That is its `hysys_name`, else every `objects[*].hysys_name`. A label that the table does not hold gets no operation and raises nothing.
+  - `enters_by_slot(instances, units, record, limits)` returns, for each slot, its pairs, sorted: the limited unit's label and the HYSYS name of that unit's operation that the slot's stream feeds.
+    - A unit's slot is matched by `SlotInstance.unit` to `UnitObjects.name`. It has a pair where a product of its unit is a feed of such an operation and its unit is not one of that unit's operations.
+    - A feed's slot (its `SlotInstance.unit` is the stream itself) has a pair where its own stream is such a feed.
+    - Only a direct product counts.
+  - The map keeps the operation each stream feeds, so a later `enters_part` costs a few lines and one test (correction 5). It is not added.
+  - The stage's one fill call passes `limits=plan.limits` and `enters=enters_by_slot(instances, case.units, record, plan.limits)`. No new call of `fill`; `fallback_fill` is unchanged.
+
+**THE ELEVEN CORRECTIONS, ONE BY ONE.**
+1. Kept to the one call of `fill`. The report form is tested by calling `filler_prompt(..., report=...)` directly.
+2. The six fields of `Limit` under their own names. One test pins all six values of a made-up row.
+3. The operations come from the handle table that the stage already holds. A label that is not there gives `limits` without any `enters`.
+4. The slots that get `enters` follow this correction, feed slots included. Where a unit feeds more than one limited unit, `enters` is a sorted list.
+5. The map holds `(label, operation)` pairs. `enters_part` is not shown.
+6. The keys appear only when `plan.limits` is not empty. `long_order_plan` reads `plan.limits` only inside `if plan.beds:`, and that condition is not widened. A case with a reactions file but no plug-flow bed therefore shows no limit.
+7. The guard is a small case made by hand: two `SlotInstance`s, two answers, one kept value and one `DefaultRow`, with no `load_defaults`, no templates table and no file of the repository.
+   - Three SHA-256 literals were computed once from `1f0c308`'s code (at `d645156a`): the request without and with a report, and the texts of `fill`'s two calls (agent, system prompt, user prompt, schema and schema name of the reader call and of the fill call).
+   - `FILLER_SYSTEM`, `FILLER_SCHEMA` and the reader call's texts are pinned inside the guard, so that the guard stays the one new test that passes at `1f0c308`.
+   - The same request with empty limits and an empty map, and with a map given but no limit, keeps the hashes. That is a test of its own, which fails at `1f0c308` (no keyword `limits` there).
+8. Every test listed in this correction is there (the section TESTS). The one test through the stage that would show `enters` at a slot is left out; see LEFT OUT, item 4.
+9. `free_rounds.py` and the free rounds' requests are untouched.
+10. Only `sprint/fix-fill` is pushed. Nothing is merged into `sprint/fix-int` or pushed onto it.
+11. `tests/optim` runs once at `93dec1df` (COUNTS).
+
+**TESTS** (`tests/optim/test_spec_loop_fill_limits.py`, 21 tests, made-up labels and numbers only). The made-up flowsheet:
+- A cooler feeds a heater; the heater feeds the first bed of a reactor that the handle table gives as three operations: bed, mixer, bed.
+- Into the mixer between the beds go a cooler's product, a feed stream and one product of a tee. The tee's other product feeds a cooler with a limit of its own.
+- After the reactor stands one more cooler.
+
+The tests show:
+- The whole map as the rule gives it.
+- The heater that feeds the first bed is found.
+- The beds' and the mixer's own slots get none.
+- A unit whose product feeds the mixer gets `enters`.
+- A feed slot gets it where its own stream feeds the reactor, and not where it feeds the first cooler.
+- Only a direct product counts: the cooler before the heater and the cooler after the reactor get none.
+- The tee gets the sorted list of two labels, and the limited cooler itself gets none.
+- Two limits on one unit give two rows and one `enters`.
+- A row shows the six fields under their own names, and a `min` row passes unchanged.
+- A limit on a label that no unit has gives its row and no `enters`, as does a record without a handle table.
+- `limits_note` matches the fixed text character for character.
+- The request gains the three keys and nothing else.
+- The report form shows the keys beside `unsolved` and `repair_menu`.
+- The map keeps the operation each stream feeds, and the request holds no `enters_part`.
+- No provenance or citation of a made-up reactions file, read by the real `read_reactions`, reaches the request.
+- The guard and the empty-limits hash test (correction 7).
+- Three tests through the stage, with a recording `fill`:
+  - On the long order's chain, a stand-in `read_reactions` gives a `Limit`. The `Limit` reaches the one fill call; the map is empty there (the fixture's handle table holds no row of the bed's unit), and the request shows `limits` and `limits_note`.
+  - Without a reactions file (the crop's chain), the one fill call gets no limit and an empty map, and its request holds none of the keys.
+  - The same holds on the long order's chain with empty limits.
+
+**COUNTS.**
+- The new file at `93dec1df`: 21 passed. At `d645156a` (a tree equal to `1f0c308`): 20 failed, 1 passed (the guard).
+- The existing test files nearest the change, at `93dec1df`, one process (the new file with `test_spec_loop_values_agent.py`, `_stage.py`, `_long_order.py`, `_general_case.py`, `_web_values.py` and `_web_step.py`): 337 passed, none failed (1 min 55 s).
+- The whole of `tests/optim`, once at `93dec1df`: started after the push, in the background, with the worktree left alone; its count follows in this note by a later commit (the code stays as at `93dec1df`).
+
+**A CHECK ON THE DEVELOPMENT BENCH** (read only, no value used).
+- The input: the D0 record sample of cs4 in `tests/optim/fixtures/cs4/d0_record_sample.json`, with a made-up limit on the reactor that the record names (`R-101`).
+- The result: `enters_by_slot` marks the heater's three slots (`H-101:outlet_temperature`, `H-101:duty`, `H-101:pressure_drop`) with the pair (`R-101`, its first bed), and one tee's split (`TEE_FROM_C-101A/B:splits`) with the pair (`R-101`, its mixer between the beds). That is 4 of 28 unit slots; feed slots were not checked there.
+
+**THE PROMPT AUDIT (210.4, item 1 (d)).** I read `prompt_audit` of `tools/sprint/run_case.py` at `1f0c308`. Nothing there was changed, and the mend needs no change there. The answer: **yes, a limit's value in a request can count as a hit, by the match of its number alone.**
+- What it searches: every logged prompt, for the number texts of each line of the source sheet classed comparison only or production target (any quantity, any unit). It also searches for the provenance texts and citations of 6 characters or more in the sheet files: `answers.json`, `source.json` and, when given, `reactions.json`.
+- How a number matches: as a whole token, with or without final zeros. A temperature has no unit family in `_number_forms`, so only the number's own text is searched.
+- When a limit's `value` is a hit: when its text equals a searched form of such a line's number, even if that line holds another quantity.
+- When it is not counted: when the same text is also a form of a number of a specification line of the same source sheet. Then it is marked "also a value of the sheet".
+- The limit's texts (`id`, `quantity`, `unit_label`, `bound`, `unit`) are not searched. Its provenance and citation, which the audit does search, never enter the request.
+- I opened no sheet of a case, so I have not read whether a source sheet holds such a line.
+
+**LEFT OUT.**
+1. A unit that feeds the limited unit through another unit gets no `enters` (correction 4).
+2. A limit on a label that D0's handle table does not hold shows its row without `enters` (correction 3).
+3. `enters_part` is not added; it waits for Haochen's word (correction 5).
+4. Through the stage, no test shows `enters` at a slot. It would need a row of the bed's unit in the handle table of the long order's fixture, which that fixture does not give (correction 8). The map itself is tested by direct calls, and the fill's keywords through the stage by the recording `fill`.
+5. A case with a reactions file but no plug-flow bed shows no limit (correction 6).
+
+**NOTHING ELSE RUN.** No HYSYS was started and no model was called. No set folder and no run folder was opened. Pytest ran only in this worktree (205.3, item 4; 210.4, item 1 (e)).
+
+## The RESUME block of 18:08 UTC (kept as written)
 
 **WHERE FIX-LOOP STANDS.** Build session FIX-LOOP of amendment 205 (205.3), started by the advising session at about 16:08 UTC. Worktree `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\fix-loop-39c742`, branch `sprint/fix-loop`, cut from the ruled commit `9a0297f` (head of `sprint/b-s2-limit23`). Read: `RULES.md` whole; amendments 199 to 205 at the tip of `sprint/dec7` (205 at c3189b9b; nothing newer at 18:08 UTC). My files: `sketch2sim/optim/spec_loop/case.py`, `answers.py`, `stage.py` and `sketch2sim/optim/gate.py` (gate.py unchanged). No HYSYS started, no model call made.
 
