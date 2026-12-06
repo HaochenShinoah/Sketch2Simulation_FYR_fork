@@ -1,0 +1,39 @@
+== T1 make from the four first scripts into an empty folder: written: exit 0, as meant
+   3_lineA_dry_try2.ps1: from 3_lineA_dry.ps1 (SHA-256 f122 634b 0359 473e 8eaf 8e5f c221 a1e9 1dc2 1a74 ed18 bb01 bd71 8fde d301 32ed): 5 lines changed of 365 (lines 24, 34, 134, 140, 365); renames: _search_rec_ 4, 3_lineA_dry.ps1 1, 4_lineA_start.ps1 1; undoing them gives the first script byte for byte; SHA-256 of the copy a3d3 f246 7b13 5615 8780 43bb 9919 8355 9cd6 7487 274d dca8 a1bb cf2d 0f3c e3b3
+   4_lineA_start_try2.ps1: from 4_lineA_start.ps1 (SHA-256 cf38 d232 2969 3c36 dcd8 fb3a a1cb 7fe3 5094 79f7 b0f4 7e2b 215f 0130 f4cc c708): 5 lines changed of 224 (lines 11, 25, 31, 104, 219); renames: _search_rec_ 3, 4_lineA_start.ps1 1, 6_lineA_resume.ps1 1, 5_record_check.ps1 1; undoing them gives the first script byte for byte; SHA-256 of the copy 56a4 9bd2 565d 5b84 92c2 d337 1fad 91aa 0e56 7b0f ff33 a26e c113 4e64 f2a2 a6b1
+   6_lineA_resume_try2.ps1: from 6_lineA_resume.ps1 (SHA-256 7ee4 f9d2 5882 1c45 659b 6ee5 65ea fef4 4041 7471 e52b d050 dc4d d4ae 071e b068): 6 lines changed of 372 (lines 29, 56, 80, 86, 168, 367); renames: _search_rec_ 4, 4_lineA_start.ps1 1, 6_lineA_resume.ps1 2, 5_record_check.ps1 1; undoing them gives the first script byte for byte; SHA-256 of the copy 7413 1a68 3ec5 d831 7557 3fd5 21e2 c7e2 1b53 b4a1 e0e8 67bf b8b6 618f aee4 b4ca
+   5_record_check_try2.ps1: from 5_record_check.ps1 (SHA-256 94e4 9677 45d3 22e8 b6a6 118f 862c 2e17 3721 621f 9c08 a206 471f 3fd3 ca85 4269): 3 lines changed of 115 (lines 18, 20, 68); renames: _search_rec_ 3, 5_record_check.ps1 1; undoing them gives the first script byte for byte; SHA-256 of the copy 18b6 ed78 bf8e dbcf 2fc0 2ebb aced e787 06d2 23b9 9f49 f40c 42f5 b223 abea 7026
+   the four copies written into <work>\out1 at 13:57:16 UTC
+== T2 make again into the same folder: refused, a copy stands: exit 1, as meant
+   REFUSED: 3_lineA_dry_try2.ps1 stands already in <work>\out1
+== T3 make from a first script with one byte more: refused, not at its pinned SHA-256: exit 1, as meant
+   REFUSED: 4_lineA_start.ps1 is not at its pinned SHA-256 (374c b26d 6408 abca 8434 97fa 8432 b45b a9e4 1615 9a3d 19f7 726c f4ff 6f07 06ec)
+== T4 apply the copies of T1 into a stand-in person's folder: written: exit 0, as meant
+   processes: scripts of the person's folder running: 1_worktree.ps1 0, 2_chain.ps1 0, 3_lineA_dry.ps1 0, 4_lineA_start.ps1 0, 5_record_check.ps1 0, 6_lineA_resume.ps1 0, 3_lineA_dry_try2.ps1 0, 4_lineA_start_try2.ps1 0, 6_lineA_resume_try2.ps1 0, 5_record_check_try2.ps1 0; AspenHysys.exe: 0; python.exe processes in all: 2
+   3_lineA_dry_try2.ps1: from 3_lineA_dry.ps1 (SHA-256 f122 634b 0359 473e 8eaf 8e5f c221 a1e9 1dc2 1a74 ed18 bb01 bd71 8fde d301 32ed): 5 lines changed of 365 (lines 24, 34, 134, 140, 365); renames: _search_rec_ 4, 3_lineA_dry.ps1 1, 4_lineA_start.ps1 1; undoing them gives the first script byte for byte; SHA-256 of the copy a3d3 f246 7b13 5615 8780 43bb 9919 8355 9cd6 7487 274d dca8 a1bb cf2d 0f3c e3b3
+   4_lineA_start_try2.ps1: from 4_lineA_start.ps1 (SHA-256 cf38 d232 2969 3c36 dcd8 fb3a a1cb 7fe3 5094 79f7 b0f4 7e2b 215f 0130 f4cc c708): 5 lines changed of 224 (lines 11, 25, 31, 104, 219); renames: _search_rec_ 3, 4_lineA_start.ps1 1, 6_lineA_resume.ps1 1, 5_record_check.ps1 1; undoing them gives the first script byte for byte; SHA-256 of the copy 56a4 9bd2 565d 5b84 92c2 d337 1fad 91aa 0e56 7b0f ff33 a26e c113 4e64 f2a2 a6b1
+   6_lineA_resume_try2.ps1: from 6_lineA_resume.ps1 (SHA-256 7ee4 f9d2 5882 1c45 659b 6ee5 65ea fef4 4041 7471 e52b d050 dc4d d4ae 071e b068): 6 lines changed of 372 (lines 29, 56, 80, 86, 168, 367); renames: _search_rec_ 4, 4_lineA_start.ps1 1, 6_lineA_resume.ps1 2, 5_record_check.ps1 1; undoing them gives the first script byte for byte; SHA-256 of the copy 7413 1a68 3ec5 d831 7557 3fd5 21e2 c7e2 1b53 b4a1 e0e8 67bf b8b6 618f aee4 b4ca
+   5_record_check_try2.ps1: from 5_record_check.ps1 (SHA-256 94e4 9677 45d3 22e8 b6a6 118f 862c 2e17 3721 621f 9c08 a206 471f 3fd3 ca85 4269): 3 lines changed of 115 (lines 18, 20, 68); renames: _search_rec_ 3, 5_record_check.ps1 1; undoing them gives the first script byte for byte; SHA-256 of the copy 18b6 ed78 bf8e dbcf 2fc0 2ebb aced e787 06d2 23b9 9f49 f40c 42f5 b223 abea 7026
+   the four copies written into <work>\f4 from the copies in <work>\out1 at 13:57:20 UTC
+== T5 apply again into the same folder: refused, a copy stands: exit 1, as meant
+   REFUSED: 3_lineA_dry_try2.ps1 stands already in <work>\f4
+== T6 apply copies of which one differs by one byte: refused, not byte for byte: exit 1, as meant
+   REFUSED: 6_lineA_resume_try2.ps1 made from the folder's first script differs from the copies in <work>\out6
+== T7 apply where a temporary file stands: refused: exit 1, as meant
+   REFUSED: 4_lineA_start_try2.ps1.new203 stands already in <work>\f7
+== T8 apply while the count names a running copy of step 5: refused: exit 1, as meant
+   REFUSED: a script of the person's folder runs, or the listing found no python.exe: scripts of the person's folder running: 1_worktree.ps1 0, 2_chain.ps1 0, 3_lineA_dry.ps1 0, 4_lineA_start.ps1 0, 5_record_check.ps1 0, 6_lineA_resume.ps1 0, 3_lineA_dry_try2.ps1 0, 4_lineA_start_try2.ps1 1, 6_lineA_resume_try2.ps1 0, 5_record_check_try2.ps1 0; AspenHysys.exe: 0; python.exe processes in all: 2
+== T9 apply while the count finds no python.exe: refused: exit 1, as meant
+   REFUSED: a script of the person's folder runs, or the listing found no python.exe: scripts of the person's folder running: 1_worktree.ps1 0, 2_chain.ps1 0, 3_lineA_dry.ps1 0, 4_lineA_start.ps1 0, 5_record_check.ps1 0, 6_lineA_resume.ps1 0, 3_lineA_dry_try2.ps1 0, 4_lineA_start_try2.ps1 0, 6_lineA_resume_try2.ps1 0, 5_record_check_try2.ps1 0; AspenHysys.exe: 0; python.exe processes in all: 0
+== T10 apply with a folder outside the temporary folder (one that does not exist): refused before anything: exit 1, as meant
+   REFUSED: --folder must lie in the temporary folder, outside the person's folder
+== T11 3_lineA_dry_try2.ps1 parses in Windows PowerShell 5.1: errors 0, as meant
+== T11 4_lineA_start_try2.ps1 parses in Windows PowerShell 5.1: errors 0, as meant
+== T11 6_lineA_resume_try2.ps1 parses in Windows PowerShell 5.1: errors 0, as meant
+== T11 5_record_check_try2.ps1 parses in Windows PowerShell 5.1: errors 0, as meant
+== T12 3_lineA_dry_try2.ps1: diff against 3_lineA_dry.ps1, lines on either side 10; the copy written by T4 and the copy of T1: same, as meant
+== T12 4_lineA_start_try2.ps1: diff against 4_lineA_start.ps1, lines on either side 10; the copy written by T4 and the copy of T1: same, as meant
+== T12 6_lineA_resume_try2.ps1: diff against 6_lineA_resume.ps1, lines on either side 12; the copy written by T4 and the copy of T1: same, as meant
+== T12 5_record_check_try2.ps1: diff against 5_record_check.ps1, lines on either side 6; the copy written by T4 and the copy of T1: same, as meant
+afterwards, the stand-in folders: f4 8 files, f6 4, f7 5, f8 4
+18 cases, 0 not as meant

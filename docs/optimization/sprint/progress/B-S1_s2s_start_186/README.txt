@@ -17,6 +17,8 @@ Changed by B-S1 for amendment 198, 198.2, item 4 (b) (6 Dec): under step 5 what 
 under steps 5 and 5b what to do while they run, and after a red error that follows the line 'launcher started'.
 Changed by B-S1 for amendment 199, 199.5, item 1 (6 Dec): step 5's older sentence on the checks that come before the first
 line of start.txt (193.2, item 2) struck.
+Changed by B-S1 for amendment 203, 203.3, items 1 and 3 (6 Dec): the second try of line A, its four scripts and its lines
+(the section THE SECOND TRY OF LINE A at the end); the first try ended with exit 11 and is kept as a step.
 
 WHAT LIES HERE
   tpl\            the six scripts' templates, their places marked @@...@@. A template is never started.
@@ -27,6 +29,8 @@ WHAT LIES HERE
   tools\          the small readers that the scripts call: read_table.py (the fork's table and effort in the run's own
                   environment), least_deadline.py (the build's least --deadline-min for the chain's line), check_f62.py with
                   r_s1_fork62_list.json (the stored fork against R-S1's list), beds_read.py (the beds after the chain).
+  *_try2.ps1      the second try's copies of steps 4, 5, 5b and 6 (amendment 203), written by B-S1 with its make_try2.py;
+                  see THE SECOND TRY OF LINE A at the end.
   README.txt      this page.
 
 THE PLACES
@@ -154,3 +158,36 @@ WHAT THE SCRIPTS REFUSE (among other things)
   one such line, or a last launcher exit other than 0 (step 6; 190.6, item 3; 193.2, item 1).
   S2S_LOOP_CALL_LIMIT is not refused: steps 2, 4, 5 and 5b remove it from their own process (the build's default pool);
   steps 1 and 6 hold no such line (192.3, item 7).
+
+THE SECOND TRY OF LINE A (amendment 203, 6 Dec)
+  The first try, new_whole_search_rec_20261206T0259Z, ended with exit 11 at 10:05:48 UTC: not of record, because the
+  model's host did not answer the last agent's call. It is kept as a step. For it type nothing: neither step 5b nor step 6.
+  Nobody changes, moves or deletes a file of its run folder (203.2, item 1).
+  Line A is started again as a second try of record, by Haochen's hand, at an hour of his choice: the same line, unchanged,
+  at the tag, in a fresh run folder, with its dry run first. The chain is not run again: the dry run names the chain of
+  step 2, new_cs4_rec_20261206T0147Z. No code changes and no flag is added. Nothing is set in the window that the first
+  try did not have (203.2, items 2 and 3).
+  The second try has its own scripts of steps 4, 5, 5b and 6: 3_lineA_dry_try2.ps1, 4_lineA_start_try2.ps1,
+  6_lineA_resume_try2.ps1 and 5_record_check_try2.ps1. Each is a copy of its first script and differs from it in two
+  names alone (203.3, item 1): the run folder new_whole_search_rec2_<stamp> in place of new_whole_search_rec_<stamp>, so
+  that its log files lie in new_whole_search_rec2_<stamp>_logs, and the second try's script names where a script names
+  itself or prints the line of the next step. Every rule above holds for them as for the first scripts. The first
+  scripts stay as they are.
+  Keep machine B awake, on power and on its network for about 7 hours (203.4, item 2).
+  The first try's window held OPENAI_API_KEY: steps 4 and 5 each printed the fact line "the window holds
+  OPENAI_API_KEY". Type the second try in a window that holds it as well (the first try's window, if it is still open).
+  If step 4 of the second try prints no such fact line, type nothing more and tell B-S1.
+  4. powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\3_lineA_dry_try2.ps1 -Which whole -Chain new_cs4_rec_20261206T0147Z
+     The dry run is the check before the start (203.2, item 4). Go on only where its lines show "dry run: ... UTC, exit
+     0", the launcher's sentence "dry run: every check passed; no HYSYS started", no line that says "this folder is not
+     started", and as the last line the line of step 5. Otherwise type nothing more and tell B-S1.
+  5. In the same window, the line that step 4 printed as its last line:
+     powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\4_lineA_start_try2.ps1 -RunName new_whole_search_rec2_<stamp> -Folder C:\work\s2s_run_cs4
+     <stamp> is the one that step 4 printed. The search of record; the window waits for the launcher, about 7 hours.
+     All that step 5 above says holds. Read the last line (203.3, item 3). EXIT 0: tell B-S1, then type the step 6 line
+     that the script printed (194.5, item 5). EXIT 9: stop. Tell B-S1. Type nothing. Wait for the advising session's
+     word: it says step 5b, step 6 or line A again (194.5, item 6; 194.6). Any other exit: stop. Tell B-S1. Type nothing.
+  5b. Only after EXIT 9 and only on the advising session's word, which gives the full line with
+     C:\work\s2s_start\6_lineA_resume_try2.ps1 and the run folder new_whole_search_rec2_<stamp>.
+  6. Only after EXIT 0 of step 5 or 5b of the second try: the line that it printed, with
+     C:\work\s2s_start\5_record_check_try2.ps1.
