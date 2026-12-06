@@ -527,3 +527,143 @@ def test_with_empty_limits_the_stage_passes_no_limit_and_an_empty_map(
     payload = _fill_prompt(long_chain)
     assert not set(NEW_KEYS) & set(payload)
     assert not any(_enters(payload).values())
+
+
+# -- enters_part (Haochen's word of 6 December, as the advising session relayed it at
+# 23:18 UTC): at a slot whose enters names one limited unit built of more than one
+# operation, the operation that the slot's stream feeds, right after enters
+
+TWO_BEDS = [
+    va.UnitObjects("H-8 Heater", "heaterop", "H-8", ("Feed G",), ("Hot G",), "Q-H-8"),
+    va.UnitObjects("K-2 Bed 1", "pfreactorop", "K-2 Bed 1", ("Hot G",), ("Mid G",)),
+    va.UnitObjects(
+        "K-2 Mix", "mixerop", "K-2 Mix", ("Mid G", "Cold G", "Side 1"), ("Mixed G",)
+    ),
+    va.UnitObjects(
+        "K-2 Bed 2", "pfreactorop", "K-2 Bed 2", ("Mixed G", "Side 2"), ("K Out",)
+    ),
+    va.UnitObjects("C-8 Cooler", "coolerop", "C-8", ("Feed H",), ("Cold G",), "Q-C-8"),
+    va.UnitObjects("T-8 Tee", "teeop", "T-8", ("Feed J",), ("Side 1", "Side 2")),
+    va.UnitObjects("C-9 Cooler", "coolerop", "C-9", ("K Out",), ("Cold K",), "Q-C-9"),
+    va.UnitObjects("C-6 Cooler", "coolerop", "C-6", ("Cold K",), ("Out K",), "Q-C-6"),
+]
+"""A made-up unit of two beds with a mixer between them (K-2): a heater feeds its first
+bed, a cooler its mixer, a tee its mixer and its second bed; after it a cooler that feeds
+a cooler of one operation (C-6)."""
+TWO_BEDS_FEEDS = {"Feed G": "F-7", "Feed H": "F-8", "Feed J": "F-9"}
+TWO_BEDS_RECORD = {
+    "handle_table": {
+        "units": {
+            "H-8": {"hysys_name": "H-8 Heater"},
+            "K-2": {
+                "objects": [
+                    {"hysys_name": "K-2 Bed 1"},
+                    {"hysys_name": "K-2 Mix"},
+                    {"hysys_name": "K-2 Bed 2"},
+                ]
+            },
+            "C-8": {"hysys_name": "C-8 Cooler"},
+            "T-8": {"hysys_name": "T-8 Tee"},
+            "C-9": {"hysys_name": "C-9 Cooler"},
+            "C-6": {"hysys_name": "C-6 Cooler"},
+        }
+    }
+}
+K2_MAX = rs.Limit("lim-6", "temperature", "K-2", "max", 432.5, "C")
+C6_MAX = rs.Limit("lim-7", "temperature", "C-6", "max", 87.5, "C")
+
+
+def _with_parts(limits, *, units=UNITS, feeds=FEEDS, record=RECORD, extra=()):
+    """The request as the stage builds it: the map and each limited unit's operations."""
+    instances = [
+        *va.instances_for(units, feeds, partial_condenser=False, spec_names={}),
+        *extra,
+    ]
+    enters = stage.enters_by_slot(instances, units, record, limits)
+    operations = stage.limited_operations(record, limits)
+    prompt = va.filler_prompt(
+        instances, [], [], {}, limits=limits, enters=enters, operations=operations
+    )
+    return json.loads(prompt)
+
+
+def _two_beds(limits) -> dict:
+    return _with_parts(
+        limits, units=TWO_BEDS, feeds=TWO_BEDS_FEEDS, record=TWO_BEDS_RECORD
+    )
+
+
+def _slot(payload: dict, slot_id: str) -> dict:
+    [slot] = [s for s in payload["slots"] if s["slot_id"] == slot_id]
+    return slot
+
+
+def test_a_unit_that_feeds_the_first_bed_gets_enters_part_with_that_bed_s_name():
+    slot = _slot(_two_beds((K2_MAX,)), "H-8:outlet_temperature")
+    assert (slot["enters"], slot["enters_part"]) == ("K-2", "K-2 Bed 1")
+    assert list(slot)[-2:] == ["enters", "enters_part"]  # right after enters
+
+
+def test_a_unit_that_feeds_the_mixer_between_the_beds_gets_the_mixer_s_name():
+    slot = _slot(_two_beds((K2_MAX,)), "C-8:outlet_temperature")
+    assert (slot["enters"], slot["enters_part"]) == ("K-2", "K-2 Mix")
+
+
+def test_a_unit_that_feeds_two_operations_of_the_limited_unit_gets_the_sorted_list():
+    slot = _slot(_two_beds((K2_MAX,)), "T-8:splits")
+    assert (slot["enters"], slot["enters_part"]) == ("K-2", ["K-2 Bed 2", "K-2 Mix"])
+
+
+def test_a_limited_unit_of_one_operation_gives_enters_and_no_enters_part():
+    payload = _two_beds((K2_MAX, C6_MAX))
+    slot = _slot(payload, "C-9:outlet_temperature")
+    assert slot["enters"] == "C-6" and "enters_part" not in slot
+    shown = [s for s in payload["slots"] if "enters_part" in s]
+    assert {s["slot_id"].split(":")[0] for s in shown} == {"H-8", "C-8", "T-8"}
+
+
+def test_no_enters_part_without_enters_nor_where_enters_is_a_list():
+    payload = _with_parts((Q_TEMP, C5_MIN), extra=PART_INSTANCES)
+    tee = _slot(payload, "T-3:splits")
+    assert tee["enters"] == ["C-5", "Q-7"] and "enters_part" not in tee
+    assert not [s for s in payload["slots"] if "enters_part" in s and "enters" not in s]
+    # Q-7 of three operations: the heater feeds its first bed, a feed stream its mixer
+    assert _slot(payload, "H-9:outlet_temperature")["enters_part"] == "Q-7 Bed 1"
+    assert _slot(payload, "F-3:temperature")["enters_part"] == "Q-7 Mix"
+    assert not any("enters_part" in s for s in payload["slots"] if "C-5" in str(s))
+
+
+def test_the_request_gains_its_four_keys_and_nothing_else():
+    payload = _with_parts((Q_TEMP, C5_MIN), extra=PART_INSTANCES)
+    old = json.loads(va.filler_prompt(_instances(), [], [], {}))
+    assert [k for k in payload if k not in old] == list(NEW_KEYS)
+    for slot in payload["slots"]:
+        slot.pop("enters", None)
+        slot.pop("enters_part", None)
+    for key in NEW_KEYS:
+        payload.pop(key)
+    assert payload == old
+
+
+def test_without_a_limit_an_operations_map_changes_nothing():
+    operations = {"Q-7": frozenset({"Q-7 Bed 1", "Q-7 Mix"})}
+    some = {"H-9:outlet_temperature": (("Q-7", "Q-7 Bed 1"),)}
+    for report, old in ((None, OLD_SHA), (REPORT, OLD_REPAIR_SHA)):
+        given = va.filler_prompt(
+            *OLD_ARGS, report=report, limits=(), enters=some, operations=operations
+        )
+        assert _sha(given) == old
+
+
+def test_the_stage_passes_each_limited_unit_s_operations_to_the_fill(
+    long_chain, monkeypatch
+):
+    limit = rs.Limit("lim-9", "temperature", long_tests.BED_UNIT, "max", 512.5, "C")
+    long_chain.reaction_steps.read_reactions = lambda path: ((), (limit,))
+    recorder = FillRecorder()
+    monkeypatch.setattr(stage, "fill", recorder)
+    long_tests._run(long_chain)
+    [given] = recorder.given
+    # the fixture's handle table holds no row of the bed's unit: no operation of it
+    assert given["operations"] == {long_tests.BED_UNIT: frozenset()}
+    assert not any("enters_part" in s for s in _fill_prompt(long_chain)["slots"])
