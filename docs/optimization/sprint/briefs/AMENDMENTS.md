@@ -12524,3 +12524,55 @@ Written by the advising session on machine A. This commit adds this amendment an
 1. The pages that still state the tag's numbers as live rules change with a later amendment, with the readers' texts: `STRUCTURE.md` (limit 23; 4.3; 3.1, point 6; 6.4; section 12, points 4 and 15), `RULES.md` (rule 24; the row of stage caps; the row B-S2 of section 4), `START_PROMPTS.md`, `USER_SHEET.md`, `ANSWERS_FORMAT.md`; a row of `REHEARSALS.md` for the trial's two runs; the entries of rule 19. Records written before amendment 199 keep the tag's numbers.
 2. B-S2's pytest on machine A is over. The trial is over, and machine A's clean copy stands at the tag's commit again.
 3. The row of 204.3, item 2, was not read by readers; the readers of the pages' new texts read it with them.
+
+## 205. Sunday 6 December, 16:10: Haochen opens the eight test sets (a fallback): they are case studies from now on; small general mends only, no new gate and no code for one set; four fix sessions on machine A from the ruled commit; the hours for pytest and for quick tests with HYSYS on machine A; what stays closed; records
+
+Written by the advising session on machine A. This commit adds this amendment alone. The row of the freeze page's log and the pages follow.
+
+### 205.1 Haochen's words (Sunday 6 December, in chat, between about 15:45 and 16:00 UTC)
+
+1. THE FALLBACK. Because the time runs out, he hands all eight test sets to the advising session: the folder `C:\work\test sets\final_final_json` with the eight folders `NT1` to `NT6`, `T2` and `ES22`. The advising session and the sessions that it starts may read them and find why a run stops. The advising session may change the sets' own files; no custodian session is needed for that. The goal is that the system is mended as soon as possible and that all eight sets and cs4 run. He declares this in the paper.
+2. HIS PRINCIPLES. (a) No large change of the structure for these sets: no new gate and no code written for one set. A code change is a small general mend that holds for any drawing of the same kind. (b) He expects input faults in about two sets, a number or a format that is not accepted: these are mended in the set's files. (c) After a code change the advising session may run quick tests with the sets.
+3. BUILD SESSIONS. The advising session may open as many build sessions as it needs.
+
+### 205.2 What it means
+
+1. THE EIGHT SETS ARE CASE STUDIES FROM NOW ON (`RULES.md`, rule 17a, last sentence: a test that Haochen re-labels as a case study is a development case from that time on). The row of the freeze page's log follows on his word, with the hash of every file before any change. An untouched byte copy of the folder stands beside it (`final_final_json_ORIGINAL_2026-12-06`, 45 files, made at 15:59 UTC, before a session read a file of a set). Every change of a set's file is recorded with its hashes before and after.
+2. THE BLIND RECORD STAYS WHAT IT WAS. Every attempt that started before 15:59 UTC on Sunday 6 December is a blind attempt, also one that still runs (one attempt of one set runs on machine C at the ruled commit). No attempt that starts later is a blind attempt of a held-out test. The paper says so.
+3. WHAT STAYS CLOSED for every build session: every key file (`.env`); the clean copies and the result folders (`C:\work\s2s_run`, `C:\work\s2s_results`, `C:\work\attempts_clone`); every run folder of a test attempt; every other folder under `C:\work\test sets`; the custodian's folder; the freeze page beyond rule 15. 194.3 stays for the reading sessions. Haochen still starts every run of record by hand.
+4. The sentence of rule 15 that keeps the tests from build sessions no longer holds for the files of 205.1, item 1, for the four sessions of 205.3. The pages follow.
+
+### 205.3 The fix sessions (machine A)
+
+1. FOUR BUILD SESSIONS, started by the advising session at about 16:08 UTC, each in its own new worktree folder cut from `sprint/b-s2-limit23` at the ruled commit `9a0297f`, each on its own branch and on its own files:
+   - FIX-LOOP, branch `sprint/fix-loop`: `sketch2sim/optim/spec_loop/case.py`, `answers.py`, `stage.py` and `sketch2sim/optim/gate.py`.
+   - FIX-D0E, branch `sprint/fix-d0e`: `sketch2sim/optim/completion.py`, `completion_exec.py` and `completion_run.py`.
+   - FIX-D0D, branch `sprint/fix-d0d`: `sketch2sim/optim/spec_loop/d0_driver.py`, `reflux_fold.py` and `__main__.py`.
+   - FIX-AGENTS, branch `sprint/fix-agents`: `sketch2sim/optim/agents/` (not `handbook*.py`, not `a4_correction.py`) and `sketch2sim/optim/run_search.py`.
+   The owners of these files (B-S1, B-S2, A-S1) sit beside runs on another machine or belong to the retired account. They change none of these files until the next ruled commit is named, and they take the changes with their next merge (the precedent of 200.2, item 1).
+2. THE FIRST ORDERS (each session's start text holds its order in full).
+   - FIX-LOOP: a sheet row of source DEFAULT carries no value but may carry a unit, and `_kpa` of `case.py` reads its value, which is a KeyError in stage `loop`. Every reader of a sheet entry's value treats such a row as not given by the user. Then: the gate's product check is also made before the first round, with the same named stop.
+   - FIX-D0E: `plan_build` and `resize_column` of `completion_exec.py` accept a column whose feed comes straight from the border of the drawing, with no feeder unit. All three development cases feed their column from a heater.
+   - FIX-D0D: the event `d0_error` logs the place of the raise, so that the public stop record carries a line; the product trace behind the named stop `untraced_product`.
+   - FIX-AGENTS: a request timeout gets the same waits as a connection error for A1, A2 and A3 (203.2, item 6: Haochen has asked for it now); a report on how a finished search whose last agent step failed is completed without a new search.
+3. HOW. Tests first (rule 17): for each mend one commit of stand-in tests that fail at `9a0297f`, then the change. No label and no value of a set stands in the code or in a test. No new named stop and no new gate. A mend that would be more than small and general is reported and not built.
+4. PYTEST ON MACHINE A (186.2, item 8). From this amendment's push until Monday 7 December, 08:00 UTC, each of the four sessions may run pytest in its own folder: the test files of its area as often as it needs, and the whole of `tests/optim` once at its last commit, once more after a mending commit. My marker in the main checkout's `logs\notes_A` does not close these hours for them.
+5. A fix session starts no HYSYS and makes no live model call.
+
+### 205.4 The advising session's own work on machine A
+
+1. THE INPUTS. It reads the eight sets, has readers read each set against the code at `9a0297f` (a round of sixteen runs since about 16:03 UTC), and mends input faults in the sets' files.
+2. QUICK TESTS WITH HYSYS AND LIVE MODEL CALLS (205.1, item 2 (c)). From this amendment's push until Monday 7 December, 08:00 UTC, the advising session runs development lines of the chain on the opened sets on machine A: in the detached folder `C:\work\wt_b-s2_runs` (it holds a key file, and no session uses it now), each at a commit of a fix branch or of the integration branch, one at a time, with its own marker `logs\notes_A\HYSYS_IN_USE_ADV_quick.md` in the main checkout. It names a quick test's run folder to the fix session that needs it. Haochen starts no run on machine A in these hours unless he tells the advising session first.
+3. THE INTEGRATION. The advising session merges the four branches into `sprint/fix-int`, cut from `9a0297f`, in `C:\work\wt_int_gen`, runs the whole suite once on the merged tree in these hours, and has readers read the commits. Then Haochen's word names the next ruled commit, with a row of the freeze page's log, as in amendment 204.
+
+### 205.5 For B-S1, C-R and the suite runner
+
+1. Nothing changes for the runs that are under way: the second try of line A of whole cs4 on machine B, and the attempt on machine C. No session on machines B and C opens the sets or starts anything by this amendment.
+2. B-S1: your top lines of 14:50 to 15:48 UTC are read. Haochen changed the key of machine B by his own hand before the new dry run. That is no fault under 204.5, item 2 (b), and nothing is struck: the second try's start was typed in the window of a dry run that passed with the changed key.
+3. C-R and the suite runner: no request.
+
+### 205.6 Records
+
+1. A readers' round of nine on the d0 stops ended at about 15:39 UTC: general defects found by reading the code, with no file of a test. A readers' round of two groups on the pages after the ruled commit ended at about 15:49 UTC with 22 pairs of old and new text; they go out with a later amendment (204.6, item 1).
+2. The sets' folder holds 45 files. Their hashes before any change stand in the advising session's state folder and go into the freeze page's row.
+3. Two sets, `T2` and `ES22`, hold no image in the opened folder; Haochen is asked for the two images.
