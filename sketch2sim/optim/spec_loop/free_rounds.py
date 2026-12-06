@@ -76,12 +76,14 @@ the column's pass test reads the goal that stands. The prompt's ``slots`` leave 
 out."""
 STEPS = ("reaction", "column", "recycle")
 BUILDER = "builder"
-CALL_LIMIT = 55
+CALL_LIMIT = 110
 """At most this many model calls of ``reader`` and ``builder`` per run of the build
 stage, the cap of :func:`call_limit` (amendment 10, item 9.1; ``RULES.md``, section 9,
-which leaves its raise to the advising session): three times the largest count of calls
-among the solved loop stages of the whole case, rounded up to a multiple of 5 and at
-least 45 (amendment 137, 137.3, item 3). The measures, each ``calls_used`` of the run's
+which leaves its raise to the advising session): twice 55 (amendment 200, 200.1, item 2:
+the loop's budget doubled, in calls and, by amendment 201, in time; a rule that looks at
+no case). The 55 before it was three times the largest count of calls among the solved
+loop stages of the whole case, rounded up to a multiple of 5 and at least 45 (amendment
+137, 137.3, item 3). The measures, each ``calls_used`` of the run's
 ``loop_result.json``: loop 20261204T224808Z-77d15e, build b11c722, 15 calls (the
 seventh try); loop 20261205T002218Z-00557c, build 62b6ced, 18 calls (the whole chain in
 one line). Three times 18 is 54, rounded up to 55. The cap was 40 before (amendment

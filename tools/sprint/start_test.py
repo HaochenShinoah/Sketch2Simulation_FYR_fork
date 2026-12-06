@@ -253,10 +253,11 @@ RUN_CASE = Path("tools") / "sprint" / "run_case.py"
 """The chain command, from the repository's root (step 1)."""
 RECORD_CHECK = Path("sketch2sim") / "optim" / "record_check.py"
 """The record check, whose profile numbers the lines carry (step 6), read with ast."""
-TEST_CHAIN_DEADLINE_MIN = 370.0
-"""--deadline-min of line 1: the caps of the stages checks to dry_run (5, 95, 30, 50, 90,
-30, 10 and 10), the reviewer's 15, the audit's reserve of 15, and a grace of 5 for each of
-fork, d0, loop and accept, whose children keep their own deadline; the least deadline that
+TEST_CHAIN_DEADLINE_MIN = 460.0
+"""--deadline-min of line 1: the caps of the stages checks to dry_run (5, 95, 30, 50, 180,
+30, 10 and 10; the loop's 180 since amendment 201, 201.1, item 2, so 370 before it), the
+reviewer's 15, the audit's reserve of 15, and a grace of 5 for each of fork, d0, loop and
+accept, whose children keep their own deadline; the least deadline that
 run_case.py asks of a development command from checks to dry_run. A test pins it to that
 sum of run_case.py's own constants."""
 PROFILE_CARDS: tuple[str, ...] = ("basis", "reviewer")

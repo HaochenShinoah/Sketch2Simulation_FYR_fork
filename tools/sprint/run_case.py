@@ -211,7 +211,7 @@ path under this checkout and under the main checkout. The run folder, every file
 names and --fork-from must lie outside it; a page that cannot be read refuses the command.
 The chain reads the page, never a bench file.
 
-Deadlines (minutes): checks 5, fork 95, basis 30, d0 50, loop 90, accept 30 (the reviewer
+Deadlines (minutes): checks 5, fork 95, basis 30, d0 50, loop 180, accept 30 (the reviewer
 then gets up to 15 more), export 10, dry_run 10, search 1785; fork 95 and d0 50 for every
 case, the tests too (amendment 22, 22.4, items 1 and 3). No stage gets more than what
 is left of --deadline-min after a reserve of 15 for the audit (the log says which rule set
@@ -246,8 +246,9 @@ The least --deadline-min of a development command (amendment 22, 22.4, item 13):
 of checks, plus the caps of the stages it runs after checks, plus the reviewer's 15 when
 accept runs, plus the reserve of 15, plus the grace of 5 for each of those stages whose
 child keeps its own deadline; a fork copied with --fork-from counts nothing. A command
-below it is refused (exit 2): 370 from checks to dry_run, 270 with --fork-from, 120 with
---stop-after fork, 2160 through search. The search's wait for F1 (above) adds nothing: it
+below it is refused (exit 2): 460 from checks to dry_run, 360 with --fork-from, 120 with
+--stop-after fork, 2250 through search (the loop's 180 since amendment 201, 201.1, item 2;
+370, 270 and 2160 with its 90 before). The search's wait for F1 (above) adds nothing: it
 comes after the last stage before the audit and shortens no stage's cap. A test (its
 deadline is Haochen's word at the tag) and --search-only have no such least deadline; a
 test's --search-only line takes --deadline-min 1800 exactly (117.6, item 2 (c); 179.8, item
@@ -670,7 +671,7 @@ STAGE_CAP_MIN = {
     "fork": 95.0,  # amendment 22, 22.4, item 1 (Haochen's word of 2 December, point 6): every case
     "basis": 30.0,
     "d0": 50.0,  # amendment 22, 22.4, item 3: above D0's own bounds of about 45 min; every case
-    "loop": 90.0,
+    "loop": 180.0,  # amendment 201, 201.1, item 2: twice 90, the loop's budget doubled with its calls (200.1)
     "accept": 30.0,
     "export": 10.0,
     "dry_run": 10.0,

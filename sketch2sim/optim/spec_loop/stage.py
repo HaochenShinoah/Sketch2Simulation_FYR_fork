@@ -91,8 +91,8 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
    ``COLUMN-CAP-FINAL``; a Recycle's part: its close again from the last checkpoint at
    R-S1's RECYCLE-CAP-MAX), stop. A passed part saves ``checkpoints/<part>.hsc``
    (``recycle_<id>.hsc`` for a Recycle's part); a limit of 6.4 (the wall deadline less
-   the end reserve, the call limit (at most ``free_rounds.CALL_LIMIT``, 55 since
-   amendment 137, 137.3, item 3) or a development try's override (amendment 96, 96.4), a
+   the end reserve, the call limit (at most ``free_rounds.CALL_LIMIT``, 110 since
+   amendment 200, 200.1, item 2) or a development try's override (amendment 96, 96.4), a
    release past its own deadline) ends the build unsolved.
 7. When the build has solved: the export parts in ``loop/<run_id>/export/``
    (``gate_inputs.json``, ``lookup.json``, ``physical.json``, ``spec_manifest.json`` and
@@ -317,8 +317,9 @@ class RoundDeadlines:
     ``writer.READ_BACK_S`` at 60 s the cure may wait up to 240 s more than it counts, and
     its last call up to 120 s more than that margin (the review of b-s1-m114b,
     should-fix 3; counting them would change when a round starts, which waits for a
-    ruling). No line of the plan gives the loop stage less than the chain's 90 minutes
-    (amendment 129, 129.2, item 4; amendment 133, 133.6, item 2)."""
+    ruling). No line of the plan gives the loop stage less than the chain's cap, 180
+    minutes since amendment 201, 201.1, item 2, 90 before it (amendment 129, 129.2, item
+    4; amendment 133, 133.6, item 2)."""
 
     write_s: float
     io_s: float
@@ -3042,7 +3043,7 @@ def run_loop_stage(
             )
             accepted.extend(i.proposal for i in web_items)
         web_slots = {i.proposal.slot for i in web_items}
-        # the run's call limit (29.3, capped by 31.5 at CALL_LIMIT, 55 since 137.3, item 3): the calls made so far (the
+        # the run's call limit (29.3, capped by 31.5 at CALL_LIMIT, 110 since 200.1, item 2): the calls made so far (the
         # fill's and the web step's) and CALLS_PER_PART for each part of the order
         limit_terms = call_limit(
             len(calls_made), len(plan.parts), per_part, override=pool

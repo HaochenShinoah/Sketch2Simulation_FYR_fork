@@ -1,8 +1,9 @@
 """The call limit of one run of stage ``loop`` (amendment 29, 29.3; capped by amendment
 31, 31.5): the calls made before the first round plus ``CALLS_PER_PART`` (a row of
-``defaults.csv``, 48 since amendment 137, 137.3, item 3) times the parts of the run's
-order, one pool for the run, never above ``CALL_LIMIT`` (55 since 137.3, item 3; before
-it 40, ``RULES.md``, section 9). ``loop_result.json`` gives the limit
+``defaults.csv``, 96 since amendment 200, 200.1, item 2, twice the 48 of amendment 137,
+137.3, item 3) times the parts of the run's order, one pool for the run, never above
+``CALL_LIMIT`` (110 since 200.1, item 2, twice the 55 of 137.3, item 3; before that 40,
+``RULES.md``, section 9). ``loop_result.json`` gives the limit
 and its terms. A development try may set the run's limit by its own line (amendment 96,
 96.4: ``S2S_LOOP_CALL_LIMIT``); a test and a run of record keep their build's default. A
 made-up case; no HYSYS, no model call."""
@@ -33,8 +34,9 @@ from .test_spec_loop_web_step import (
 )
 
 ROW = "CALLS_PER_PART"
-PER_PART = 48  # the row since amendment 137, 137.3, item 3 (three times 16)
-CAP = 55  # CALL_LIMIT since 137.3, item 3 (three times 18, rounded up to 55)
+PER_PART = 96  # the row since amendment 200, 200.1, item 2: twice 48 (137.3, item 3)
+CAP = 110  # CALL_LIMIT since 200.1, item 2: twice 55 (137.3, item 3)
+OLD_PER_PART, OLD_CAP = 48, 55  # the two values before amendment 200
 FORM = 2 + PER_PART * 3  # the fill's 2 calls and the neutral chain's 3 parts
 REFUSED = "a whole number of at least 1"
 
@@ -61,11 +63,12 @@ def test_the_form_is_the_calls_before_the_first_round_and_calls_per_part_per_par
         assert fr.call_limit(2, parts, 13, cap=1000)["limit"] == 2 + 13 * parts
 
 
-def test_the_limit_is_never_above_the_cap_of_137_3():
-    """31.5, item 2, with the cap of amendment 137, 137.3, item 3: the form capped at
-    ``CALL_LIMIT``, 55 (three times the 18 calls of loop 20261205T002218Z-00557c at
-    62b6ced, the largest of the solved loop stages of the whole case, rounded up to a
-    multiple of 5); below the cap the form is the limit. The terms go with it."""
+def test_the_limit_is_never_above_the_cap_of_200_1():
+    """31.5, item 2, with the cap of amendment 200, 200.1, item 2: the form capped at
+    ``CALL_LIMIT``, 110 (twice the 55 of amendment 137, 137.3, item 3: three times the 18
+    calls of loop 20261205T002218Z-00557c at 62b6ced, the largest of the solved loop
+    stages of the whole case, rounded up to a multiple of 5); below the cap the form is
+    the limit. The terms go with it."""
     assert fr.CALL_LIMIT == CAP
     assert fr.call_limit(2, 3, PER_PART) == {
         "limit": CAP,
@@ -85,16 +88,44 @@ def test_the_limit_is_never_above_the_cap_of_137_3():
     )
 
 
+def test_the_loops_budget_of_calls_is_doubled_by_amendment_200():
+    """200.1, item 2 (with 201.1, item 3: the loop's budget doubled, in time and in
+    calls): ``CALL_LIMIT`` 110 and ``CALLS_PER_PART`` 96, twice 55 and twice 48, by a rule
+    that looks at no case. One part after the fill's 2 calls gives 2 + 96 = 98, below the
+    cap; two parts give 194, so the cap of 110 is the limit. The limit of the old values
+    is below the new limit for every order."""
+    assert (fr.CALL_LIMIT, tpl.calls_per_part(tpl.load_defaults())) == (110, 96)
+    assert (CAP, PER_PART) == (2 * OLD_CAP, 2 * OLD_PER_PART)
+    assert fr.call_limit(2, 1, PER_PART)["limit"] == 98
+    assert fr.call_limit(2, 2, PER_PART) == {
+        "limit": 110,
+        "form": 194,
+        "fill_calls": 2,
+        "parts": 2,
+        "calls_per_part": 96,
+        "cap": 110,
+    }
+    assert all(
+        fr.call_limit(calls, parts, OLD_PER_PART, cap=OLD_CAP)["limit"]
+        < fr.call_limit(calls, parts, PER_PART)["limit"]
+        for calls in range(5)
+        for parts in range(1, 12)
+    )
+
+
 # -- the row of defaults.csv -----------------------------------------------------------
 
 
-def test_defaults_csv_holds_calls_per_part_48_with_its_measure():
-    """29.3, item 2, as amendment 137, 137.3, item 3 replaces the working value 13 by
-    rule 24's measure: three times the largest count of calls of one part, 16 in part
-    ``reaction_closed`` of loop 20261205T002218Z-00557c at 62b6ced; the source names
-    that measure and the try's."""
+def test_defaults_csv_holds_calls_per_part_96_with_its_measure():
+    """29.3, item 2, as amendment 200, 200.1, item 2 doubles the 48 of amendment 137,
+    137.3, item 3, which replaced the working value 13 by rule 24's measure: three times
+    the largest count of calls of one part, 16 in part ``reaction_closed`` of loop
+    20261205T002218Z-00557c at 62b6ced; the source names the doubling with the old value,
+    that measure and the try's; the note names the cap of 110 and the 55 before it."""
     row = tpl.load_defaults()[ROW]
     assert (row.label, row.value, row.rule) == ("DEFAULT", float(PER_PART), "value")
+    assert "twice 48 (amendment 200, 200.1, item 2" in row.source
+    assert "110 since amendment 200, 200.1, item 2; 55 before it" in row.note
     assert "137.3" in row.source and "rule 24" in row.source
     assert "16 calls in part reaction_closed" in row.source
     assert "20261205T002218Z-00557c" in row.source and "62b6ced" in row.source
@@ -164,8 +195,8 @@ def test_the_order_that_ran_gets_the_cap_with_its_terms_in_loop_result(
     chain, tmp_path, monkeypatch
 ):
     """The short order without a bed (round 0, the column, the open loop) after the
-    fill's 2 calls: the form gives 2 + 48 x 3 = 146, the cap 55 (137.3, item 3). The
-    engine takes 55, and ``loop_result.json`` gives the limit with its terms."""
+    fill's 2 calls: the form gives 2 + 96 x 3 = 290, the cap 110 (200.1, item 2). The
+    engine takes 110, and ``loop_result.json`` gives the limit with its terms."""
     made = _limits(monkeypatch)
 
     code, out, _ = _web_run(chain, tmp_path, _harness(), web=False)
@@ -306,7 +337,7 @@ def test_the_override_is_the_limit_with_its_name_beside_the_terms():
     }
     assert fr.call_limit(2, 3, 13, override=7)["limit"] == 7
     assert fr.call_limit(2, 3, 13, override=None) == fr.call_limit(2, 3, 13)
-    assert fr.CALL_LIMIT == CAP  # the default (96.4, item 2; 137.3, item 3)
+    assert fr.CALL_LIMIT == CAP  # the default (96.4, item 2; 200.1, item 2)
 
 
 def _kind(chain, kind) -> None:

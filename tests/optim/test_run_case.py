@@ -54,7 +54,7 @@ class Setup:
             "--source-sheet", str(self.case["source"]),
             "--run-folder", str(self.run),
             "--marker", str(self.marker),
-            "--deadline-min", "2200",  # above 2160, the least deadline through search (22.4, item 13; 100.2, item 2; 181.2, item 11)
+            "--deadline-min", "2290",  # above 2250, the least deadline through search (22.4, item 13; 100.2, item 2; 181.2, item 11; 201.1, item 2)
         ]
         if "reactions" in self.case:
             argv += ["--reactions", str(self.case["reactions"])]
@@ -245,9 +245,9 @@ def test_a_test_runs_with_its_four_agents_on(tmp_path, capsys):
 # ---------------------------------------------------------------- task 1, point 2: deadlines and HYSYS stages
 
 
-def test_accept_is_a_hysys_stage_with_its_own_deadline_and_loop_has_90_minutes():
+def test_accept_is_a_hysys_stage_with_its_own_deadline_and_loop_has_180_minutes():
     assert "accept" in run_case.HYSYS_STAGES and "accept" in run_case.OWN_DEADLINE
-    assert run_case.STAGE_CAP_MIN["loop"] == 90.0
+    assert run_case.STAGE_CAP_MIN["loop"] == 180.0 == 2 * 90.0  # amendment 201, 201.1, item 2: twice 90
     assert set(run_case.STAGE_CAP_MIN) == set(run_case.STAGES)
 
 
@@ -335,14 +335,14 @@ def test_the_fork_has_95_minutes_and_d0_50_for_every_case(tmp_path):
 @pytest.mark.parametrize(
     ("extra", "least"),
     [
-        ((), 370.0),  # checks to dry_run: caps 320, the reviewer 15, the reserve 15, 4 graces of 5
-        (("--fork-from", "an_earlier_fork"), 270.0),  # a copied fork has no cap and no grace
+        ((), 460.0),  # checks to dry_run: caps 410 (the loop's 180: 201.1, item 2), the reviewer 15, the reserve 15, 4 graces of 5
+        (("--fork-from", "an_earlier_fork"), 360.0),  # a copied fork has no cap and no grace
         (("--stop-after", "checks"), 20.0),
         (("--stop-after", "fork"), 120.0),
         (("--stop-after", "basis"), 150.0),
         (("--stop-after", "d0"), 205.0),
-        (("--stop-after", "accept"), 350.0),  # the reviewer's 15 from here on
-        (("--stop-after", "search"), 2160.0),  # the search's cap of 1785 (amendment 100, 100.2, item 2; 181.2, item 11)
+        (("--stop-after", "accept"), 440.0),  # the reviewer's 15 from here on
+        (("--stop-after", "search"), 2250.0),  # the search's cap of 1785 (amendment 100, 100.2, item 2; 181.2, item 11)
     ],
 )
 def test_the_least_deadline_of_a_development_command_is_the_sum_of_item_13(tmp_path, extra, least):
@@ -360,12 +360,12 @@ def test_a_test_and_a_search_only_command_have_no_least_deadline(tmp_path):
 def test_a_development_command_below_its_least_deadline_is_refused_before_any_stage(tmp_path, capsys):
     setup = Setup(tmp_path)
     argv = setup.argv()
-    argv[argv.index("--deadline-min") + 1] = "369.5"
+    argv[argv.index("--deadline-min") + 1] = "459.5"
     assert run_case.main(argv, hooks=setup.hooks) == run_case.EXIT["refused"]
     err = capsys.readouterr().err
-    assert "refused: --deadline-min 369.5 is below 370," in err and "(amendment 22, 22.4, item 13)" in err
+    assert "refused: --deadline-min 459.5 is below 460," in err and "(amendment 22, 22.4, item 13)" in err
     assert not setup.run.exists()
-    argv[argv.index("--deadline-min") + 1] = "370"
+    argv[argv.index("--deadline-min") + 1] = "460"
     assert run_case.main(argv, hooks=setup.hooks) == 0
 
 
@@ -3619,7 +3619,7 @@ def test_the_record_holds_each_stage_s_minutes_beside_its_cap(tmp_path):
     assert setup.main() == 0
     uses = _uses(setup)
     assert [use["what"] for use in uses] == ["checks", "loader", *DEVELOPMENT[1:6], "reviewer", *DEVELOPMENT[6:], "chain"]
-    caps = {**run_case.STAGE_CAP_MIN, "loader": run_case.STAGE_CAP_MIN["checks"], "reviewer": run_case.REVIEWER_CAP_MIN, "chain": 2200.0}
+    caps = {**run_case.STAGE_CAP_MIN, "loader": run_case.STAGE_CAP_MIN["checks"], "reviewer": run_case.REVIEWER_CAP_MIN, "chain": 2290.0}
     for use in uses:
         assert list(use) == ["what", "use", "limit", "unit", "given"], use
         if use["what"] == "loader":  # what is left of the deadline of checks (amendment 26, 26.8, item 6)
@@ -3633,8 +3633,8 @@ def test_the_record_holds_each_stage_s_minutes_beside_its_cap(tmp_path):
 
 
 def test_the_use_is_the_child_s_minutes_from_its_start_to_its_end():
-    entry = run_case.use_entry("loop", "2026-12-03T03:00:00.000000Z", "2026-12-03T03:01:30.600000Z", 5400.0, 5100.0)
-    assert entry == {"what": "loop", "use": 1.51, "limit": 90.0, "unit": "min", "given": 85.0}
+    entry = run_case.use_entry("loop", "2026-12-03T03:00:00.000000Z", "2026-12-03T03:01:30.600000Z", 10800.0, 10500.0)
+    assert entry == {"what": "loop", "use": 1.51, "limit": 180.0, "unit": "min", "given": 175.0}
     assert run_case.use_entry("fork", "2026-12-03T03:00:00.000000Z", "2026-12-03T03:00:00.000000Z", None, None) == {
         "what": "fork", "use": 0.0, "limit": None, "unit": "min", "given": None}
 

@@ -269,7 +269,7 @@ def expected_lines(files: dict[str, Path], *, cards=(), account=None, attempt=1,
     ]
     search_deadline = run_case.TEST_SEARCH_DEADLINE_MIN
     assert float(search_deadline).is_integer()
-    line1 = [*head, "--deadline-min", "370", *agents, "--stop-after", "dry_run", *profile]
+    line1 = [*head, "--deadline-min", "460", *agents, "--stop-after", "dry_run", *profile]
     line2 = [*head, "--deadline-min", str(int(search_deadline)), *agents, "--search-only", *profile]
     return line1, line2
 
@@ -495,7 +495,8 @@ def test_both_lines_pass_the_chains_own_argument_checks(root, tmp_path, monkeypa
 
 
 def test_the_chains_deadline_is_the_sum_of_run_cases_own_constants():
-    """370: the caps of checks to dry_run, the reviewer's cap, the audit's reserve and a grace
+    """460: the caps of checks to dry_run (the loop's 180 since amendment 201, 201.1, item 2;
+    370 before it), the reviewer's cap, the audit's reserve and a grace
     for each of those stages whose child keeps its own deadline (fork, d0, loop and accept);
     the least deadline that run_case asks of a development command from checks to dry_run."""
     stages = run_case.STAGES[: run_case.STAGES.index("dry_run") + 1]
@@ -508,7 +509,7 @@ def test_the_chains_deadline_is_the_sum_of_run_cases_own_constants():
         + run_case.RESERVE_MIN
         + len(own) * run_case.GRACE_S / 60.0
     )
-    assert start_test.TEST_CHAIN_DEADLINE_MIN == total == 370.0
+    assert start_test.TEST_CHAIN_DEADLINE_MIN == total == 460.0
     development = run_case.parse([
         "--kind", "development", "--case", LABEL, "--image", "a.png", "--workbook", "b.xlsx", "--answers", "c.json",
         "--source-sheet", "d.json", "--run-folder", "r", "--marker", "HYSYS_IN_USE_x.md", "--deadline-min", "1",
@@ -518,13 +519,13 @@ def test_the_chains_deadline_is_the_sum_of_run_cases_own_constants():
 
 def test_the_search_lines_deadline_is_read_from_the_build(root, tmp_path, monkeypatch):
     """Line 2 takes run_case.TEST_SEARCH_DEADLINE_MIN as the build holds it, and line 1 keeps
-    its 370: a change of the search's deadline in run_case.py needs no change of the helper
+    its 460: a change of the search's deadline in run_case.py needs no change of the helper
     (the advising session's order of about 20:20 UTC, item 5 (b))."""
     inputs = make_inputs(tmp_path / "inputs")
     monkeypatch.setattr(run_case, "TEST_SEARCH_DEADLINE_MIN", 1234.0)
     line1, line2 = plan_of(root, inputs, "--print-only").lines
     assert line1.count("--deadline-min") == line2.count("--deadline-min") == 1
-    assert line1[line1.index("--deadline-min") + 1] == "370"
+    assert line1[line1.index("--deadline-min") + 1] == "460"
     assert line2[line2.index("--deadline-min") + 1] == "1234"
 
 
