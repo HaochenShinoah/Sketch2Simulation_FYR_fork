@@ -1223,6 +1223,48 @@ def tee_products(case: CaseObjects) -> dict[str, tuple[str, ...]]:
     }
 
 
+def enters_by_slot(
+    instances: Sequence[SlotInstance],
+    units: Sequence[Any],
+    record: Mapping[str, Any],
+    limits: Sequence[Any],
+) -> dict[str, str]:
+    """A slot's id to the label of the unit with a limit that the slot's unit feeds, for
+    the fill's request (amendment 210, 210.3, item 1 (b)): each slot of a unit (``units``:
+    the case's ``UnitObjects``) one of whose products is a feed of a unit that a limit
+    names (R-S1's ``Limit.unit_label``). A unit is known by its label; the objects of a
+    unit's substitution in D0's record (``completion.substitute_units``, as R-S1's
+    ``reactor_beds`` reads them: a reactor's beds and the mixers between them) count as
+    that unit, so a stream into any of its parts enters it. A slot of the limited unit
+    itself gets none, nor a feed stream's slot (no unit's). Where a unit feeds two such
+    units, the first of its products in their order decides. Empty without a limit."""
+    limited = {str(x.unit_label) for x in limits}
+    if not limited:
+        return {}
+    label = {unit.name: unit.label for unit in units}
+    for sub in (record.get("completion") or {}).get("substitute_units") or ():
+        for part in sub.get("objects") or ():
+            if part.get("hysys_name"):
+                label[str(part["hysys_name"])] = str(sub.get("unit_id"))
+    into: dict[str, str] = {}  # a stream to the limited unit it is a feed of
+    for unit in units:
+        if label[unit.name] in limited:
+            for stream in unit.feeds:
+                into.setdefault(stream, label[unit.name])
+    feeding: dict[str, str] = {}  # a unit's HYSYS name to the limited unit it feeds
+    for unit in units:
+        found = [
+            into[s] for s in unit.products if s in into and into[s] != label[unit.name]
+        ]
+        if found:
+            feeding[unit.name] = found[0]
+    return {
+        i.id: feeding[i.unit]
+        for i in instances
+        if i.hysys_type != "feed" and i.unit in feeding
+    }
+
+
 def needs_conversion(case: CaseObjects, by_slot: Mapping[str, Any]) -> bool:
     """Whether a feed's answered flow is a mass flow or its composition is on a mass
     basis (:func:`molar_feeds` converts them)."""
@@ -3090,6 +3132,11 @@ def run_loop_stage(
                 extra_answers={**mapped.converted_entries(), **mapped.derived},
                 # an open-book run: the values call is a builder call too (section 9)
                 drawing_to_builder=bool(deps.drawing_to_builder),
+                # the limits of the case's reactions file and the slots of each unit
+                # that feeds a limited unit; none without a reactions file, and then
+                # the request is the one of 1f0c308 (amendment 210, 210.3)
+                limits=plan.limits,
+                enters=enters_by_slot(instances, case.units, record, plan.limits),
             )
         else:
             first = fallback_fill(

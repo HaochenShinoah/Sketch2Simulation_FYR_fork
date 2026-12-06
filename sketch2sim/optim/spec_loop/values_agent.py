@@ -522,6 +522,35 @@ FILLER_SCHEMA = {
 }
 
 
+LIMITS_NOTE = (
+    "A unit with a stated limit must be able to work inside it. When you choose a value"
+    " for a stream that enters such a unit, leave room for the change that the unit"
+    " itself makes: a reaction that releases heat raises the temperature of its stream,"
+    " and a reaction that takes up heat lowers it."
+)
+"""The note of the fill's request where the case's reactions file gives limits, the same
+for every case (amendment 210, 210.3, item 1 (c))."""
+
+
+def limit_rows(limits: Sequence[Any]) -> list[dict[str, Any]]:
+    """Each limit row as the fill's request shows it (amendment 210, 210.3, item 1 (a)):
+    exactly ``id``, ``unit`` (the unit's label as the sheet gives it), ``quantity``,
+    ``bound``, ``value`` and ``value_unit``, each as R-S1's ``read_reactions`` returns it
+    (its ``Limit``: ``unit_label`` and ``unit``). No other key of the row: never its
+    provenance or a citation, which a ``Limit`` does not hold."""
+    return [
+        {
+            "id": x.id,
+            "unit": x.unit_label,
+            "quantity": x.quantity,
+            "bound": x.bound,
+            "value": x.value,
+            "value_unit": x.unit,
+        }
+        for x in limits
+    ]
+
+
 def filler_prompt(
     instances: Sequence[SlotInstance],
     answers: Sequence[Mapping[str, Any]],
@@ -530,6 +559,8 @@ def filler_prompt(
     *,
     report: Mapping[str, Any] | None = None,
     composition_order: Sequence[str] = (),
+    limits: Sequence[Any] = (),
+    enters: Mapping[str, str] | None = None,
 ) -> str:
     """The filler's user prompt: only its inputs, as JSON (no image, no fork record). A
     composition slot names the case's component order (``components``), the order of its
@@ -537,7 +568,16 @@ def filler_prompt(
     model wrote two feeds' fractions in the answers' own order, which was not the case's).
     So a tee's splits slot names the tee's products (``products``), the order of its
     ``values`` (the second try of the whole case, 4 Dec: the model wrote a tee's split in
-    the order it assumed, and the tee's first product was the other one)."""
+    the order it assumed, and the tee's first product was the other one).
+
+    ``limits``: the limit rows of the case's reactions file (R-S1's ``read_reactions``);
+    ``enters``: a slot's id to the label of the unit with a limit that the slot's unit
+    feeds (``stage.enters_by_slot``). With at least one limit the prompt gains three
+    things and nothing else (amendment 210, 210.3, item 1): ``limits``
+    (:func:`limit_rows`), ``enters`` in the object of each slot that ``enters`` names, and
+    ``limits_note`` (:data:`LIMITS_NOTE`). Without a limit it is the prompt of ``1f0c308``,
+    byte for byte (210.3, item 2), whatever ``enters`` holds."""
+    to_unit = dict(enters or {}) if limits else {}
     slots: list[dict[str, Any]] = []
     for i in instances:
         shown: dict[str, Any] = {
@@ -553,6 +593,8 @@ def filler_prompt(
             shown["components"] = list(composition_order)
         if i.slot.name == "splits" and i.products:
             shown["products"] = list(i.products)
+        if to_unit.get(i.id):
+            shown["enters"] = to_unit[i.id]
         slots.append(shown)
     payload: dict[str, Any] = {
         "slots": slots,
@@ -582,6 +624,9 @@ def filler_prompt(
             if r.id not in RUN_ROWS
         ],
     }
+    if limits:
+        payload["limits"] = limit_rows(limits)
+        payload["limits_note"] = LIMITS_NOTE
     if report is not None:
         payload["unsolved"] = dict(report)
         payload["repair_menu"] = list(REPAIR_MENU)
@@ -877,12 +922,16 @@ def fill(
     log: Callable[[str, dict], None] = lambda e, r: None,
     extra_answers: Mapping[str, Mapping[str, Any]] | None = None,
     drawing_to_builder: bool = False,
+    limits: Sequence[Any] = (),
+    enters: Mapping[str, str] | None = None,
 ) -> FillResult:
     """The reader call (when an image is given), the filter, then the filler call; the
     filler's fallback is :func:`fallback_fill`. ``extra_answers`` are entries derived by
     arithmetic on answers (``case.answers_by_slot``), shown and citable like answers.
     ``drawing_to_builder``: an open-book run (``STRUCTURE.md`` section 9; ``RULES.md``
-    rule 23): the filler's call, a ``builder`` call, carries the drawing too."""
+    rule 23): the filler's call, a ``builder`` call, carries the drawing too. ``limits``
+    and ``enters`` go to :func:`filler_prompt` as they are, with a ``report`` (the repair
+    fill) and without one (amendment 210, 210.3, item 2)."""
     kept: list[dict] = []
     reader_call_id: str | None = None
     if image_b64 is not None:
@@ -920,6 +969,8 @@ def fill(
         defaults,
         report=report,
         composition_order=composition_order,
+        limits=limits,
+        enters=enters,
     )
     fallback = fallback_fill(
         instances, answers_by_slot, defaults, composition_order=composition_order
