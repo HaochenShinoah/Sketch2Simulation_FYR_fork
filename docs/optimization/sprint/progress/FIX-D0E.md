@@ -2,8 +2,10 @@
 
 ## RESUME (rewritten at every step)
 
-- Updated: Sunday 6 December 2026, after the reflux raise (the advising session's task on Haochen's approval of 17:38 UTC).
-- DONE: the reflux raise (section below), tests first: commit 1 `6d6ddfd` (stand-in tests, `tests/optim/test_fix_col_reflux_raise.py`; at the base 20 failed for this fault alone, 1 passed, G9 a pin); `705fc69` (that file's lint only: noqa F811 on its three fixture parameters, ruff format; no assertion changed); commit 2 `bf999e9` (the change: `column_step.py`, `templates.py`, `defaults.csv`, `stage.py`'s two places, and the tuple of one existing test). Not yet on HYSYS: the advising session's quick test shows it.
+- Updated: Sunday 6 December 2026, after the tall column (the advising session's task of 6 December: a build ahead of Haochen's word, for a trial integration only; it enters nothing that counts before his word).
+- DONE: the branch brought to the third integration `1f0c308` by the one `git merge --ff-only` the advising session ordered (it holds my `533f8e0` and the other branches' mends); on it the tall column (section below), tests first: commit 1 `a17e10b` (stand-in tests, `tests/optim/test_fix_col_tall_cap.py`; at the base 7 failed for this fault alone, 2 passed as pins); commit 2 `441f8d5` (the change: `column_step.py` and six places of `stage.py`). Not yet on HYSYS.
+- Test counts at `441f8d5`: the new file with `test_fix_col_reflux_raise.py`, `test_spec_loop_column_step.py`, `test_spec_loop_stage.py`, `test_spec_loop_long_order.py`, `test_spec_loop_call_limit.py`, `test_spec_loop_free_rounds.py` and `test_spec_loop_general_case.py`, one process: 430 passed (the new file alone: 9 passed). Not the whole of `tests/optim` (the advising session runs it on the merged tree). Existing tests touched by the tall column: none.
+- DONE before: the reflux raise (section below), tests first: commit 1 `6d6ddfd` (stand-in tests, `tests/optim/test_fix_col_reflux_raise.py`; at the base 20 failed for this fault alone, 1 passed, G9 a pin); `705fc69` (that file's lint only: noqa F811 on its three fixture parameters, ruff format; no assertion changed); commit 2 `bf999e9` (the change: `column_step.py`, `templates.py`, `defaults.csv`, `stage.py`'s two places, and the tuple of one existing test); note `533f8e0`. The advising session's word: it ran on HYSYS as built in its quick test.
 - Test counts at `bf999e9`: the new file with `test_spec_loop_column_step.py`, `test_spec_loop_stage.py`, `test_spec_loop_long_order.py` and `test_spec_loop_call_limit.py`, one process: 345 passed (the new file alone: 21 passed). Also the two files that read every row of `defaults.csv`, `test_spec_loop_templates.py` and `test_spec_loop_values_agent.py`: 45 passed. Not the whole of `tests/optim` (the advising session runs it on the merged tree).
 - Existing tests touched by the reflux raise: one, by its tuple only, `test_spec_loop_call_limit.py::test_the_fills_prompt_shows_every_row_but_the_one_that_sets_the_run`.
 - PROVEN ON HYSYS: the advising session's quick tests at the integration commit `d0d3bf20` (my `fee2088` merged with the three other branches on the ruled commit), each from its kept fork to stage d0: `NT4`, `NT1`, `NT5` and `NT6` all ended with exit 0 (run folders `q_NT4_d0_int1`, `q_NT1_d0_int1`, `q_NT5_d0_int1`, `q_NT6_d0_int1` under `C:\work\wt_b-s2_runs\runs`). The review: neutral for the development cases (`plan_build` gives the same build, field by field, on the logged D0 readings of Oracle 3, the section and whole cs4); may be merged with no correction.
@@ -165,6 +167,40 @@ What differs from the task's text (the code wins where a line or name did not fi
 Existing tests touched: one, by its tuple only: `tests/optim/test_spec_loop_call_limit.py::test_the_fills_prompt_shows_every_row_but_the_one_that_sets_the_run` (`run_rows` gets `tpl.REFLUX_RAISE`, `tpl.REFLUX_RAISES` as its last items). No other existing test failed or changed.
 
 Not shown here: what HYSYS does. A raise comes only where today's rule call in part `column` stops after both pairs; where the second pair passes no raise is made (G8). That Oracle 3 and whole cs4 stay as they are, and that the separation section is the one approved change, is the task's premise from the runs it has read; I read no run folder for it. The advising session's quick tests show it.
+
+## The tall column (the advising session's task of 6 December; a build ahead of Haochen's word)
+
+The fault, as the task states it: on a column with very many stages one solve at a high iteration cap can outlast the deadline of one `Run` (`column_step.RUN_S`), whose timeout ends the HYSYS session and the stage. The rule's own start cap keeps a solve short; a builder's `iteration_cap` or the fixed menu's raise lifts it.
+
+Built on `1f0c308`, tests first, in form (i) of the two the task gave (the smaller: the rule lives in one function, and the stage passes a count it already reads; form (ii) needed the same three keywords and a door attribute beside them). Files: `spec_loop/column_step.py` and `spec_loop/stage.py`, six places, none in `column_action`, `cannot_start`, `part_of` or `column_again` (FIX-AGENTS's places).
+
+The rule as built:
+
+1. `column_step.cap_top(defaults, stages=None)`: the row `COLUMN-CAP-START` where `stages`, the tray count of the D0 record, is above the row `COLUMN-STAGES-MAX` (a tall column); else the row `COLUMN-CAP-MAX`, also where the count is not known (None).
+2. `check_params`, `flat_help` and `run` take a keyword `stages=None` and take the upper end of `iteration_cap` from `cap_top`. A builder's cap above it is refused by the check's own words for a parameter out of its range, with the range of the column at hand: a try, no write. The help shows the same range.
+3. The stage gives the record's `trays` (read already for the release deadline): at its one call of the step, in `column_check`, in the `flat_help` of `column_table` and of `column_after`, and as `cap_hi` of `cap_range`.
+4. `column_raise_cap` gives None where `cap_top` lies below the raise's own cap (`column_cap(defaults, final=True)`, the row `COLUMN-CAP-FINAL`); with the rows as they stand that is a tall column and only it. Else it gives today's raise.
+
+What holds: no new row, no changed value of a row, no new named stop; `RUN_S`, `clock_write_run_s` and `column_call_s` unchanged. At the row's own count and below, and with no count, every place gives what it gave. No existing stand-in has a tall column, so no existing test changed.
+
+Tests (`tests/optim/test_fix_col_tall_cap.py`; the tall count is the row's value plus 1; every other number made up; no value of a set):
+
+- the check refuses the start cap plus 1 on a tall column, naming the column's range, and takes the start cap; `run` refuses that cap with no write;
+- at the row's own count, and with no count, the top cap is taken as today;
+- the help shows the range of the column at hand;
+- the rule's call at the start cap writes the same on a tall column as with no count (write log and result);
+- through the stage, a builder's call above the start cap on a tall column: the range it is shown, the problem it gets, no cap above the start cap written;
+- the fixed menu on a tall column makes no raise of the step; at the row's own count, today's raise to the final cap (a pin);
+- the stage gives the step the record's tray count;
+- the task's one more test: a column that passes by the rule alone (no builder, no raise) gets the same caps and writes the same, line by line, tall or not (a pin: two stand-in chains, one of them tall).
+- At the base (commit 1, `a17e10b` on `1f0c308`): 7 failed, for this fault alone (no keyword `stages`; the help shows the top cap; the fixed menu raises to the final cap; the stage gives the step no count), 2 passed as pins. At `441f8d5`: 9 passed; with the area's files, one process: 430 passed.
+
+What differs from the task's text:
+
+1. With `column_raise_cap` None, the fixed menu does not call the step again, but its own branch for a part without a raise (`free_rounds.FreeRounds.fixed`, `raise_cap_once`) still runs: it writes the column's `MaximumIterations` at the top of `cap_range`, which on a tall column is the start cap, by `fallback`, and runs nothing; the part's last result stays. I left that branch as it is (`free_rounds.py` is FIX-AGENTS's file now); the test pins that write.
+2. The guard in `column_raise_cap` compares the caps, not the count; with the rows as they stand it selects the same columns.
+
+Not shown here: what HYSYS does with that write of the cap the column already has, and whether a tall column now ends within its deadlines. The advising session's check of Oracle 3 at a given tall count (amendment 199) stays open on its side.
 
 ## Requests
 
