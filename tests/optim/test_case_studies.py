@@ -27,8 +27,7 @@ DEV_CASE = "cs4"
 CASES = (DEV_CASE, *(f"Test{n}" for n in range(1, 7)))
 """The seven case folders (217.2, item 1)."""
 TOP_FILES = frozenset({"README.md", "run_case_study.ps1", "show_runs.ps1"})
-"""The files that the top level of the folder may hold, ``README.md`` always (217.2,
-items 5, 6 and 8)."""
+"""The files at the top level of the folder, exactly (217.2, items 5, 6 and 8)."""
 ORIGINALS = {
     "answers.json": "docs/optimization/sprint/dev_cases/cs4/answers.json",
     "source.json": "docs/optimization/sprint/dev_cases/cs4/source.json",
@@ -105,14 +104,13 @@ def _strings(data: Any) -> Iterable[str]:
 def test_the_folders_are_the_seven_cases_and_each_holds_its_files():
     """(a) The folders under ``case_studies`` are exactly cs4 and Test1 to Test6, and
     each holds exactly the files of 217.2, item 1. The files at the top level are
-    ``README.md`` and at most the two scripts beside it."""
+    exactly ``README.md`` and the two scripts."""
     top = {
         path.name
         for path in FOLDER.iterdir()
         if path.is_file() and not _ignored(path.name)
     }
-    assert "README.md" in top
-    assert top <= TOP_FILES, sorted(top - TOP_FILES)
+    assert top == TOP_FILES, sorted(top ^ TOP_FILES)
     folders = sorted(path.name for path in FOLDER.iterdir() if path.is_dir())
     assert folders == sorted(CASES)
     for case in CASES:
