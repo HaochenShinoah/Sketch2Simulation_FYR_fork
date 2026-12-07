@@ -48,25 +48,25 @@ From the root of the clone, in Windows PowerShell 5.1:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\case_studies\run_case_study.ps1 -Case Test1 -Machine B
 ```
 
-- `-Case` names a case folder: `cs4`, or `Test1` to `Test6`.
+- `-Case` names a case folder: `cs4`, or `Test1` to `Test6`. The script takes its case folders from its own folder, so a copy of it in another folder runs that folder's cases.
 - `-Machine` is a short label of the computer (letters and digits, at most 12; default `local`). `-Attempt` is a whole number from 1 (default 1).
 - The run is named after the case, the machine and the attempt, as in `Test1_B1`, unless `-RunName` gives another name. A name may hold letters, digits, `_` and `-` only. A name that begins with `_`, `a_test`, `new_test` or `c_test`, in capitals or not, is refused: these names mark closed run folders, which `show_runs.ps1` never opens.
-- `-PrintOnly` prints a line of facts (the commit, the Python, whether `.env` is there and whether it is empty, whether `OPENAI_API_KEY` is in the window, and how many lines `git status --porcelain` prints), the root, the two lines, and which of them would run. It starts nothing and writes nothing. Begin with it. It refuses only an unknown argument, a parameter out of its form, and a case folder that does not stand or lacks a file, so the script's other refusals, listed below, come only at the real start.
+- `-PrintOnly` prints a line of facts (the commit, the Python, whether `.env` is there and whether it is empty, whether `OPENAI_API_KEY` is in the window, and how many lines `git status --porcelain` prints), the root, the two lines, and which of them would run. It starts nothing and writes nothing. Begin with it. It refuses only an unknown argument, a parameter out of its form, and a case folder that does not stand, lacks a file or mixes the two forms ("The workbook form" below), so the script's other refusals, listed below, come only at the real start.
 - `-StopAfter STAGE`, with one stage from `checks` to `dry_run`, makes a check run that ends at that stage, with no search. Where a check run with `-StopAfter dry_run` ends with exit 0, the script prints `the search can follow:` and under it the line that starts the search with `-SearchOnly`.
 - `-SearchOnly` runs line 2 alone, into the run folder that line 1 made: give line 1's `-Case` and `-Machine`, and its `-Attempt` or `-RunName`.
 - `-Py` names the Python to use (default: the clone's `.venv\Scripts\python.exe`).
 
-The script runs line 1 (the chain, from the drawing to the dry run). Only where line 1 ends with exit 0 and no `-StopAfter` was given does it run line 2 (the search). It makes no retry of its own: "After a stop" below says what to do. The script never removes a marker and never ends a process. Its own exit code is that of the last command that ran.
+The script runs line 1 (the chain, from the drawing to the dry run). Only where line 1 ends with exit 0 and no `-StopAfter` was given does it run line 2 (the search). It makes no retry of its own: "After a stop" below says what to do. The script never removes a marker and never ends a process. Its own exit code is that of the last command that ran, and 2 where the conversion of the workbook form did not end with exit 0 or the script stopped while it ran.
 
 It refuses to start, with one line that begins with `refused:` and says why, exit code 2 and nothing written, where:
 - an argument is unknown, as a misspelt parameter (`unknown argument(s): ...`);
 - a parameter is out of its form, or `-StopAfter` and `-SearchOnly` are both given;
-- no case folder has that name, or the case folder lacks a file;
+- no case folder has that name, or the case folder lacks a file or mixes the two forms;
 - the Python is missing;
 - the window holds `PYTHONPATH` or a variable whose name begins with `S2S_`;
 - no key file and no `OPENAI_API_KEY` are there (a `.env` of 0 bytes counts as none);
-- without `-SearchOnly`, the run's folder or one of its console files exists already; with `-SearchOnly`, the run's folder does not exist;
-- a path of the two lines, of the Python or of a console file holds a double quote or a percent sign, or ends with a backslash;
+- without `-SearchOnly`, the run's folder or one of its console files exists already (in the workbook form also the folder `runs\RUNNAME.sheets` or its console file); with `-SearchOnly`, the run's folder does not exist (in the workbook form also where `runs\RUNNAME.sheets\sheet_conversion.json` does not stand);
+- a path of the two lines, of the converter's line, of the Python or of a console file holds a double quote or a percent sign, or ends with a backslash;
 - in a plain clone, the protected file `tools\hysys_probes\results\probe16_cs4_oracle.hsc` does not stand (in a git worktree the chain looks under the main checkout, and the script says so in one line);
 - a marker file `logs\notes_*\HYSYS_IN_USE_*.md` stands under the root;
 - git is missing, or the folder is not a git clone;
@@ -118,7 +118,7 @@ It writes nothing and starts nothing. `-Runs FOLDER` reads another runs folder. 
 
 ## Where the results go
 
-Each run writes its folder `runs\RUNNAME`, which git ignores. The console files stand beside that folder: `runs\RUNNAME.console.txt` for line 1, and `runs\RUNNAME.search.console.txt` for line 2. Where `-SearchOnly` starts again a search that stopped before it began, the chain first moves that search's records into `runs\RUNNAME\search_stopped_1` (then `_2`, and so on), and the new output follows in the same search console file.
+Each run writes its folder `runs\RUNNAME`, which git ignores. The console files stand beside that folder: `runs\RUNNAME.console.txt` for line 1, and `runs\RUNNAME.search.console.txt` for line 2. In the workbook form the converted files stand beside it too, in `runs\RUNNAME.sheets`, with the converter's console file `runs\RUNNAME.sheets.console.txt`. Where `-SearchOnly` starts again a search that stopped before it began, the chain first moves that search's records into `runs\RUNNAME\search_stopped_1` (then `_2`, and so on), and the new output follows in the same search console file.
 
 ## After a stop
 
@@ -164,6 +164,21 @@ Where the case folder holds `reactions.json`, both lines end with `--reactions c
 Line 2 is the same line with `--deadline-min 1800`, and with `--search-only` in place of `--stop-after dry_run`.
 
 Every case runs with `--kind development`. By `--search-nets test`, its search line carries the four numbers of a test's search line: A4's two caps (`TEST_A4_CAPS`) and the HYSYS session's restart pair (`SEARCH_RESTART`), both in `tools/sprint/run_case.py`.
+
+## The workbook form
+
+A case folder may give its inputs as workbooks in place of JSON files. The case folders here stay in the JSON form. The script tells the form by the files that stand, by their exact names:
+
+- the JSON form: `answers.json`, `source.json` and `drawing.json` (and `reactions.json` where the case has reactions), and neither `case_CASE.xlsx` nor `source_CASE.xlsx`;
+- the workbook form: `case_CASE.xlsx` in place of `answers.json` and `reactions.json`, and for the source either `source.json` with `drawing.json`, or `source_CASE.xlsx` in place of both. The settings workbook and the drawing stay as they are.
+
+Any other mix is refused, with one line that names the files. Where two refusals apply, the script gives the first: `answers.json` or `reactions.json` beside the case workbook, then the files of the source. A file whose name begins with `~$`, which Excel writes beside an open workbook, does not count.
+
+In the workbook form the script first starts the converter, `python -m sketch2sim.optim.case_sheet case-to-json`, which writes the JSON files into the folder `runs\RUNNAME.sheets`. Its output goes to its own console file, `runs\RUNNAME.sheets.console.txt`. The window shows `[sheets] Converting the workbooks into the JSON files...`, then `[sheets] done: exit 0 in 0m02s`. At another exit code the window shows `[sheets] FAILED: exit N ...` and the converter's lines, which name the place, never a value, then `run RUNNAME: converter exit N; no line started`, and the script ends with exit 2. After exit 0 the two lines take `--answers` from that folder, `--reactions` where the converter wrote `reactions.json`, and `--source-sheet` from that folder where the source came from `source_CASE.xlsx`. `-PrintOnly` prints the converter's line before line 1, the two lines without `--reactions`, and one line that says when they also take it.
+
+With `-SearchOnly` nothing is converted. Line 2 takes the files that the conversion wrote for line 1, so `runs\RUNNAME.sheets` and its record `sheet_conversion.json` must stand. Where a workbook has changed since, the script says so in one line, and line 2 still takes the files of that folder.
+
+A run in the workbook form is a development run, not a run of record, and its default name ends with `_xl`, as in `Test1_B1_xl`. `show_runs.ps1` shows it as any other run. The folder `runs\RUNNAME.sheets` holds no `run_case_log.jsonl`, so it is not listed.
 
 ## Sources
 

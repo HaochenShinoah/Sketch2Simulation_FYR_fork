@@ -1,5 +1,7 @@
 """The two PowerShell scripts of the folder ``case_studies`` (amendment 217, 217.2, items 5 to 7,
-with the advising session's points of 7 December).
+with the advising session's points of 7 December). The run script takes its cases' folder from
+its own place, so that a byte copy in ``case_studies_excel`` runs that folder's cases (amendment
+226, 226.5 item 8).
 
 ``run_case_study.ps1`` runs one case study by the two lines of the chain command and shows the
 progress in the window, stage by stage; ``show_runs.ps1`` shows where every run stands and
@@ -11,10 +13,19 @@ scripts are started as a user starts them: ``powershell.exe -NoProfile -NonInter
 -ExecutionPolicy Bypass -File SCRIPT ...`` in the made-up clone, with no PYTHONPATH, no S2S_ name
 and a dummy OPENAI_API_KEY in the window; one test sends a real Ctrl+C to a console made without
 a window. Windows only: the scripts are for Windows PowerShell 5.1.
+
+The workbook form (amendment 226, 226.6 item 5; amendment 227, 227.3 items 4 to 6; amendment
+228, 228.3 items 5 to 8): a made-up case folder with made-up bytes in place of the two
+workbooks, and a stand-in for the package's command ``case-to-json`` in the made-up clone,
+which writes its files and its record as its plan says (no real workbook is read or written).
+The stand-in is a regular package ``sketch2sim`` at the clone's root, which is the line's folder
+and its PYTHONPATH, so Python finds it before the editable install of the real package, whose
+finder comes last.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -257,10 +268,12 @@ def git(root: Path, *args: str) -> None:
 
 
 def make_tree(tmp_path: Path, *, reactions: bool = False, env_file: bool = False, plan: dict | None = None,
-              clone: bool = True) -> Path:
+              clone: bool = True, books: str = "") -> Path:
     """A made-up clone: the two scripts, one made-up case folder with the five files (and
     ``reactions.json`` where asked), the stand-in and its plan, and (with ``clone``) a git checkout
-    with one commit; runs, logs, .env and the plan are ignored by git, as in the clone."""
+    with one commit; runs, logs, .env and the plan are ignored by git, as in the clone. With
+    ``books`` (``case`` or ``both``) the case folder is in the workbook form, with the stand-in
+    converter (``put_books``)."""
     if clone and GIT is None:
         pytest.skip("git is missing: the made-up tree is a git checkout")
     root = tmp_path / "clone"
@@ -278,6 +291,8 @@ def make_tree(tmp_path: Path, *, reactions: bool = False, env_file: bool = False
     (root / ".gitignore").write_text("runs/\nlogs/\n.env\nstand_in.json\n", encoding="ascii", newline="\n")
     if env_file:
         (root / ".env").write_bytes(b"made-up\n")
+    if books:
+        put_books(root, books)
     if clone:
         git(root, "init", "-q")
         git(root, "add", "-A")
@@ -405,8 +420,10 @@ def test_print_only_prints_the_two_lines_exactly(tmp_path: Path, reactions: bool
         line1 += r" --reactions case_studies\Case9\reactions.json"
         line2 += r" --reactions case_studies\Case9\reactions.json"
     out = lines_of(result)
-    assert f"line 1: {line1}" in out
-    assert f"line 2: {line2}" in out
+    # exactly the lines of the JSON form, with no line of the converter (amendment 227, 227.3 item 5)
+    assert out[1].startswith("root: ")
+    assert out[2:] == [f"line 1: {line1}", f"line 2: {line2}", "line 2 runs only after line 1 has ended with exit 0",
+                       LAST_PRINT_ONLY]
     facts = [line for line in out if line.startswith("facts: ")]
     assert len(facts) == 1
     assert re.search(r"facts: \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC ; head [0-9a-f]{8} ; machine ", facts[0])
@@ -1185,3 +1202,433 @@ def test_show_runs_reads_the_clone_runs_folder_by_default(tmp_path: Path) -> Non
         out = lines_of(refused)
         assert refused.returncode == 2 and out[-1].startswith("a closed run folder"), out
         assert not any("Case9_A" in line for line in out)
+
+
+# ----------------------------------------------------------------------------- (j) the workbook form
+
+
+CONVERTER = r'''"""A stand-in for python -m sketch2sim.optim.case_sheet case-to-json: it writes the files of a
+conversion and its record into --out, as the plan file's key "convert" says, or prints the plan's
+lines and ends with the plan's exit code."""
+import hashlib
+import json
+import os
+import sys
+
+args = sys.argv[1:]
+print("stand-in converter argv", json.dumps(args))
+print("stand-in converter cwd", os.getcwd())
+for name in ("PYTHONPATH", "PYTHONIOENCODING", "PYTHONUNBUFFERED"):
+    print("stand-in converter", name, os.environ.get(name))
+sys.stdout.flush()
+with open("stand_in.json", encoding="utf-8") as handle:
+    plan = json.load(handle).get("convert", {})
+if plan.get("exit"):
+    for line in plan.get("lines", []):
+        print(json.dumps(line))
+    sys.exit(plan["exit"])
+
+
+def value(flag):
+    return args[args.index(flag) + 1]
+
+
+def sha256(path):
+    with open(path, "rb") as handle:
+        return hashlib.sha256(handle.read()).hexdigest()
+
+
+out = value("--out")
+os.makedirs(out)
+names = ["answers.json"] + (["reactions.json"] if plan.get("reactions") else [])
+book = value("--case-workbook")
+record = {"format": "s2s-sheet-conversion-1", "command": "case-to-json",
+          "workbook": {"file": os.path.basename(book), "sha256": sha256(book)}}
+if "--source-workbook" in args:
+    names = ["source.json"] + names + ["drawing.json"]
+    record["source_workbook"] = {"file": os.path.basename(value("--source-workbook")),
+                                 "sha256": sha256(value("--source-workbook"))}
+for name in names:
+    with open(os.path.join(out, name), "w", encoding="utf-8") as handle:
+        handle.write("{}\n")
+record["outputs"] = [{"file": name, "sha256": sha256(os.path.join(out, name))} for name in names]
+with open(os.path.join(out, "sheet_conversion.json"), "w", encoding="utf-8") as handle:
+    json.dump(record, handle)
+print("stand-in converter wrote", " ".join(names))
+'''
+
+BOOK = f"case_{CASE}.xlsx"
+SOURCE_BOOK = f"source_{CASE}.xlsx"
+MIXES = "mixes the two forms: {} (give the workbooks or the JSON files, not both)"
+# the one line of -PrintOnly on --reactions, without and with -SearchOnly (amendment 227, 227.3 item 5 (b))
+SHEETS_NOTE = ("lines 1 and 2 also take --reactions {0}\\reactions.json when the conversion writes that file;"
+               " the converter runs first, and line 1 only after its exit 0")
+SEARCH_ONLY_NOTE = ("with -SearchOnly the converter does not run: line 2 takes the files of {0}, which must stand"
+                    " with its record sheet_conversion.json, and also --reactions {0}\\reactions.json where that"
+                    " file stands")
+LAST_PRINT_ONLY = ("each line runs in the root with this Python, PYTHONPATH set to the root for the command alone;"
+                   " -PrintOnly started nothing")
+FLAGS = " --agents on --live-llm --cards basis,reviewer --free-rounds on"
+NETS = " --solve-budget 220 --morris-r 4 --backbone-evals 24 --seed 1 --search-nets test"
+
+
+def put_books(root: Path, books: str) -> None:
+    """The made-up case folder in the workbook form (amendment 226, 226.5 item 3; amendment 227,
+    227.3 item 4): ``case_Case9.xlsx`` in place of ``answers.json``, and with ``both`` also
+    ``source_Case9.xlsx`` in place of ``source.json`` and ``drawing.json``; the stand-in converter
+    as the package ``sketch2sim.optim.case_sheet`` of the made-up clone; and git ignores
+    ``__pycache__``, as the clone does."""
+    assert books in ("case", "both"), books
+    folder = root / "case_studies" / CASE
+    (folder / "answers.json").unlink()
+    (folder / BOOK).write_bytes(b"made-up case workbook\n")
+    if books == "both":
+        for name in ("source.json", "drawing.json"):
+            (folder / name).unlink()
+        (folder / SOURCE_BOOK).write_bytes(b"made-up source workbook\n")
+    package = root / "sketch2sim" / "optim" / "case_sheet"
+    package.mkdir(parents=True)
+    for init in (root / "sketch2sim", root / "sketch2sim" / "optim", package):
+        (init / "__init__.py").write_bytes(b"")
+    (package / "__main__.py").write_text(CONVERTER, encoding="utf-8", newline="\n")
+    with open(root / ".gitignore", "a", encoding="ascii", newline="\n") as handle:
+        handle.write("__pycache__/\n")
+
+
+def sha256_of(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def workbook_lines(books: str, run: str, machine: str) -> list[str]:
+    """The converter's line and the two lines that -PrintOnly prints in the workbook form, without
+    ``--reactions`` (amendment 227, 227.3 items 3 and 5)."""
+    sheets = rf"runs\{run}.sheets"
+    convert = (r"-m sketch2sim.optim.case_sheet case-to-json"
+               rf" --case-workbook case_studies\{CASE}\{BOOK} --out {sheets}")
+    if books == "both":
+        source = sheets + r"\source.json"
+        convert += (rf" --source-workbook case_studies\{CASE}\{SOURCE_BOOK}"
+                    rf" --image case_studies\{CASE}\downloads\{CASE}.png")
+    else:
+        source = rf"case_studies\{CASE}\source.json"
+        convert += f" --source-sheet {source}"
+    head = (rf"tools\sprint\run_case.py --kind development --case {CASE}"
+            rf" --image case_studies\{CASE}\downloads\{CASE}.png --workbook case_studies\{CASE}\setting_{CASE}.xlsx"
+            rf" --answers {sheets}\answers.json --source-sheet {source}"
+            rf" --run-folder runs\{run} --marker logs\notes_{machine}\HYSYS_IN_USE_CS-{machine}.md")
+    return [f"converter: {convert}", f"line 1: {head} --deadline-min 460{FLAGS} --stop-after dry_run{NETS}",
+            f"line 2: {head} --deadline-min 1800{FLAGS} --search-only{NETS}"]
+
+
+@pytest.mark.parametrize("books", ["both", "case"], ids=["source_workbook", "source_json"])
+def test_print_only_in_the_workbook_form_prints_the_converter_line_and_the_two_lines(tmp_path: Path,
+                                                                                    books: str) -> None:
+    root = make_tree(tmp_path, books=books)
+    before = snapshot(root)
+    result = run_script(root, ["-Case", CASE, "-Machine", "B", "-Attempt", "2", "-Py", sys.executable, "-PrintOnly"])
+    assert result.returncode == 0, result.stdout + result.stderr
+    out = lines_of(result)
+    assert out[0].startswith("facts: ") and out[1].startswith("root: ")
+    # the converter's line under its own name before line 1, the two lines without --reactions, and one line
+    # on that flag (amendment 227, 227.3 item 5 (b))
+    assert out[2:] == workbook_lines(books, "Case9_B2_xl", "B") + [
+        SHEETS_NOTE.format(r"runs\Case9_B2_xl.sheets"),
+        "line 2 runs only after line 1 has ended with exit 0",
+        LAST_PRINT_ONLY,
+    ]
+    assert snapshot(root) == before
+
+
+@pytest.mark.parametrize("books", ["both", "case"], ids=["source_workbook", "source_json"])
+def test_print_only_in_the_workbook_form_with_search_only(tmp_path: Path, books: str) -> None:
+    root = make_tree(tmp_path, books=books)
+    result = run_script(root, ["-Case", CASE, "-Py", sys.executable, "-SearchOnly", "-PrintOnly"])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert lines_of(result)[2:] == workbook_lines(books, "Case9_local1_xl", "local") + [
+        SEARCH_ONLY_NOTE.format(r"runs\Case9_local1_xl.sheets"),
+        "with -SearchOnly line 2 alone runs, into the run folder that line 1 made",
+        LAST_PRINT_ONLY,
+    ]
+    assert not (root / "runs").exists() and not (root / "logs").exists()
+
+
+def test_a_run_name_given_in_the_workbook_form_takes_no_suffix(tmp_path: Path) -> None:
+    # _xl is added to the default name alone
+    root = make_tree(tmp_path, books="both")
+    result = run_script(root, ["-Case", CASE, "-RunName", "Mine_1", "-Py", sys.executable, "-PrintOnly"])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert lines_of(result)[2:5] == workbook_lines("both", "Mine_1", "local")
+
+
+def test_the_case_folders_are_those_of_the_scripts_own_folder(tmp_path: Path) -> None:
+    root = make_tree(tmp_path)
+    copy = root / "case_studies_excel"
+    shutil.copytree(root / "case_studies" / CASE, copy / CASE)
+    shutil.copyfile(RUN_SCRIPT, copy / RUN_SCRIPT.name)
+    args = ["-Case", CASE, "-Machine", "B", "-Py", sys.executable, "-PrintOnly"]
+    here = run_script(root, args)
+    # the copy reads its own folder alone: the case folder of case_studies goes
+    shutil.rmtree(root / "case_studies" / CASE)
+    there = run_ps(copy / RUN_SCRIPT.name, args, cwd=root, env=child_env(tmp_path))
+    assert here.returncode == 0 and there.returncode == 0, there.stdout + there.stderr
+    lines = [line for line in lines_of(there) if not line.startswith("facts: ")]
+    assert lines == [line.replace("case_studies\\", "case_studies_excel\\") for line in lines_of(here)
+                     if not line.startswith("facts: ")]
+    assert any(r"--answers case_studies_excel\Case9\answers.json" in line for line in lines)
+    # its refusals name its own folder
+    missing = run_ps(copy / RUN_SCRIPT.name, ["-Case", "Case8", "-PrintOnly"], cwd=root, env=child_env(tmp_path))
+    assert missing.returncode == 2 and lines_of(missing) == ["refused: no case folder case_studies_excel\\Case8"]
+    (copy / CASE / "source.json").unlink()
+    lacking = run_ps(copy / RUN_SCRIPT.name, ["-Case", CASE, "-PrintOnly"], cwd=root, env=child_env(tmp_path))
+    assert lacking.returncode == 2
+    assert lines_of(lacking) == ["refused: the case folder case_studies_excel\\Case9 lacks source.json"]
+
+
+def test_a_check_run_from_the_copy_names_the_copy_in_the_line_of_the_search(tmp_path: Path) -> None:
+    # the copy, committed (the clone must be clean), runs line 1 from its own case folder, and the line that
+    # it gives for the search starts the copy (amendment 226, 226.5 item 8)
+    root = make_tree(tmp_path, plan={"1": {"level": "LA"}, "2": {}})
+    copy = root / "case_studies_excel"
+    shutil.copytree(root / "case_studies" / CASE, copy / CASE)
+    shutil.copyfile(RUN_SCRIPT, copy / RUN_SCRIPT.name)
+    git(root, "add", "case_studies_excel")
+    git(root, "commit", "-q", "-m", "the copy")
+    result = run_ps(copy / RUN_SCRIPT.name, ["-Case", CASE, "-Py", sys.executable, "-StopAfter", "dry_run"],
+                    cwd=root, env=child_env(tmp_path))
+    out = lines_of(result)
+    assert result.returncode == 0, "\n".join(out) + result.stderr
+    assert out[-4:] == ["the search can follow:",
+                        "    powershell -NoProfile -ExecutionPolicy Bypass -File case_studies_excel\\run_case_study.ps1"
+                        f" -Case Case9 -Machine local -RunName Case9_local1 -SearchOnly -Py '{sys.executable}'",
+                        "level: LA", "run Case9_local1: chain exit 0; search not run"]
+    argv = [row for row in console_text(root, "Case9_local1.console.txt").splitlines()
+            if row.startswith("stand-in argv ")]
+    assert len(argv) == 1
+    taken = json.loads(argv[0][len("stand-in argv "):])
+    assert taken[taken.index("--answers") + 1] == r"case_studies_excel\Case9\answers.json"
+
+
+def test_a_file_that_excel_writes_beside_an_open_workbook_does_not_count(tmp_path: Path) -> None:
+    root = make_tree(tmp_path)
+    args = ["-Case", CASE, "-Py", sys.executable, "-PrintOnly"]
+    plain = [line for line in lines_of(run_script(root, args)) if not line.startswith("facts: ")]
+    for name in (f"~${BOOK}", f"~${SOURCE_BOOK}"):
+        (root / "case_studies" / CASE / name).write_bytes(b"made-up\n")
+    result = run_script(root, args)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert [line for line in lines_of(result) if not line.startswith("facts: ")] == plain
+    # beside the case workbook too: the source stays JSON beside the file of an open source workbook, and no mix
+    books = make_tree(tmp_path / "books", books="case")
+    for name in (f"~${BOOK}", f"~${SOURCE_BOOK}"):
+        (books / "case_studies" / CASE / name).write_bytes(b"made-up\n")
+    result = run_script(books, args)
+    assert result.returncode == 0, result.stdout + result.stderr
+    converter = [line for line in lines_of(result) if line.startswith("converter: ")]
+    assert len(converter) == 1, converter
+    assert converter[0].endswith(r" --source-sheet case_studies\Case9\source.json"), converter
+
+
+@pytest.mark.parametrize(
+    "books, add, drop, words",
+    [
+        ("case", ["answers.json"], [], MIXES.format(f"{BOOK}, answers.json")),
+        ("case", ["reactions.json"], [], MIXES.format(f"{BOOK}, reactions.json")),
+        ("case", ["answers.json", "reactions.json"], [], MIXES.format(f"{BOOK}, answers.json, reactions.json")),
+        ("both", ["source.json"], [], MIXES.format(f"{SOURCE_BOOK}, source.json")),
+        ("both", ["drawing.json"], [], MIXES.format(f"{SOURCE_BOOK}, drawing.json")),
+        ("both", ["source.json", "drawing.json"], [], MIXES.format(f"{SOURCE_BOOK}, source.json, drawing.json")),
+        # where both apply, the first (amendment 228, 228.3 item 8): the JSON files beside the case
+        # workbook, and the source's files are not named
+        ("both", ["answers.json", "source.json", "drawing.json"], [], MIXES.format(f"{BOOK}, answers.json")),
+        ("both", [], [BOOK], f"holds {SOURCE_BOOK} without {BOOK}: give both workbooks, or the JSON files alone"),
+        ("case", [], ["source.json", "drawing.json"],
+         f"lacks its source: {SOURCE_BOOK}, or source.json with drawing.json"),
+        ("case", [], ["source.json"], "lacks source.json"),
+        ("case", [], ["drawing.json"], "lacks drawing.json"),
+        ("both", [], ["setting_Case9.xlsx"], "lacks setting_Case9.xlsx"),
+        ("both", [], ["downloads\\Case9.png"], "lacks downloads\\Case9.png"),
+    ],
+    ids=["case_answers", "case_reactions", "case_both_json", "source_source", "source_drawing", "source_both_json",
+         "first_of_two", "source_book_alone", "no_source", "no_source_json", "no_drawing", "no_setting", "no_image"],
+)
+def test_refused_for_a_case_folder_out_of_both_forms(tmp_path: Path, books: str, add: list[str], drop: list[str],
+                                                     words: str) -> None:
+    root = make_tree(tmp_path, books=books)
+    folder = root / "case_studies" / CASE
+    for name in add:
+        (folder / name).write_bytes(b"made-up\n")
+    for name in drop:
+        (folder / name).unlink()
+    before = snapshot(root)
+    assert_refused(run_script(root, ["-Case", CASE, "-Py", sys.executable]), root, before,
+                   f"refused: the case folder case_studies\\{CASE} {words}")
+
+
+def test_print_only_refuses_a_case_folder_that_mixes_the_two_forms(tmp_path: Path) -> None:
+    root = make_tree(tmp_path, books="both")
+    (root / "case_studies" / CASE / "answers.json").write_bytes(b"made-up\n")
+    result = run_script(root, ["-Case", CASE, "-PrintOnly"])
+    assert result.returncode == 2
+    mix = MIXES.format(f"{BOOK}, answers.json")
+    assert lines_of(result) == [f"refused: the case folder case_studies\\{CASE} {mix}"]
+    assert not (root / "runs").exists() and not (root / "logs").exists()
+
+
+@pytest.mark.parametrize("taken", ["runs\\Case9_local1_xl.sheets", "runs\\Case9_local1_xl.sheets.console.txt"])
+def test_refused_when_the_folder_of_the_conversion_or_its_console_file_stands(tmp_path: Path, taken: str) -> None:
+    root = make_tree(tmp_path, books="both")
+    path = root / taken
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if taken.endswith(".txt"):
+        path.write_bytes(b"")
+    else:
+        path.mkdir()
+    before = snapshot(root)
+    assert_refused(run_script(root, ["-Case", CASE, "-Py", sys.executable]), root, before,
+                   f"refused: {taken} stands already: a run name takes one line 1 and one line 2")
+
+
+@pytest.mark.parametrize("folder", [True, False], ids=["no_record", "no_folder"])
+def test_refused_with_search_only_in_the_workbook_form_without_the_conversion_record(tmp_path: Path,
+                                                                                    folder: bool) -> None:
+    # the folder of the conversion without its record, or no such folder (amendment 228, 228.3 item 6)
+    root = make_tree(tmp_path, books="both")
+    (root / "runs" / "Case9_local1_xl").mkdir(parents=True)
+    if folder:
+        (root / "runs" / "Case9_local1_xl.sheets").mkdir()
+    before = snapshot(root)
+    assert_refused(run_script(root, ["-Case", CASE, "-Py", sys.executable, "-SearchOnly"]), root, before,
+                   r"refused: with -SearchOnly the folder runs\Case9_local1_xl.sheets"
+                   " and its record sheet_conversion.json must stand")
+
+
+@pytest.mark.parametrize("which", ["git_status", "marker", "argument"])
+def test_the_refusals_before_a_start_come_before_the_conversion(tmp_path: Path, which: str) -> None:
+    # in the workbook form too: the refusal is one line, the converter does not start, and nothing is written
+    root = make_tree(tmp_path, books="both")
+    py = sys.executable
+    if which == "git_status":
+        (root / "made_up.txt").write_bytes(b"made-up\n")
+        words = ("refused: git status --porcelain shows 1 line(s) beside the protected file,"
+                 " the first: ?? made_up.txt (start from a clean clone)")
+    elif which == "marker":
+        marker = root / "logs" / "notes_Z" / "HYSYS_IN_USE_CS-Z.md"
+        marker.parent.mkdir(parents=True)
+        marker.write_bytes(b"made-up\n")
+        words = r"refused: a HYSYS marker stands: logs\notes_Z\HYSYS_IN_USE_CS-Z.md (a run is going in this clone"
+    else:
+        odd = tmp_path / "made%up" / "python.exe"
+        odd.parent.mkdir()
+        odd.write_bytes(b"")
+        py = str(odd)
+        words = "refused: an argument holds a double quote or a percent sign or ends with a backslash: " + py
+    before = snapshot(root)
+    assert_refused(run_script(root, ["-Case", CASE, "-Py", py]), root, before, words)
+    assert not (root / "runs").exists()
+
+
+@pytest.mark.parametrize("books, reactions", [("both", True), ("case", False)], ids=["source_workbook", "source_json"])
+def test_a_whole_run_in_the_workbook_form_converts_before_line_1(tmp_path: Path, books: str, reactions: bool) -> None:
+    root = make_tree(tmp_path, books=books, plan={"1": {}, "2": {}, "convert": {"reactions": reactions}})
+    result, out = run_lines(root, ["-Case", CASE, "-Machine", "B", "-Py", sys.executable])
+    assert result.returncode == 0, "\n".join(out) + result.stderr
+    # the converter's start and end in the form of the stage lines, then line 1 and line 2 as in the JSON form
+    assert out[0] == "[sheets] Converting the workbooks into the JSON files..."
+    assert re.fullmatch(re.escape("[sheets] done: exit 0 in ") + r"\dm\d\ds", out[1]), out[1]
+    assert out[2] == "line 1: the chain (stages 1 to 8, checks to dry_run)"
+    assert_in_order(out, chain_lines() + ["line 2: the search (stages 1 to 8 were line 1)",
+                                          f"[9/10 search] {WORDS['search']}...", "[10/10 audit] done: exit 0"])
+    assert out[-1] == "run Case9_B1_xl: chain exit 0; search exit 0"
+    # the chain got the lines that -PrintOnly prints, and --reactions last only where the converter wrote that file
+    printed = lines_of(run_script(root, ["-Case", CASE, "-Machine", "B", "-Py", sys.executable, "-PrintOnly"]))
+    more = ["--reactions", r"runs\Case9_B1_xl.sheets\reactions.json"] if reactions else []
+    for name, number in (("Case9_B1_xl.console.txt", "1"), ("Case9_B1_xl.search.console.txt", "2")):
+        argv = [row for row in console_text(root, name).splitlines() if row.startswith("stand-in argv ")]
+        given = [row for row in printed if row.startswith(f"line {number}: ")]
+        assert len(argv) == 1 and len(given) == 1
+        assert json.loads(argv[0][len("stand-in argv "):]) == given[0][len(f"line {number}: "):].split(" ") + more
+    # the converter's console file: its first line, all that it printed, its last line
+    convert = next(row for row in printed if row.startswith("converter: "))[len("converter: "):]
+    text = console_text(root, "Case9_B1_xl.sheets.console.txt")
+    rows = [row for row in text.splitlines() if row.strip()]
+    assert rows[0].startswith("start ") and rows[0].endswith(" ; args: " + convert)
+    argv = [row for row in rows if row.startswith("stand-in converter argv ")]
+    assert len(argv) == 1 and json.loads(argv[0][len("stand-in converter argv "):]) == convert.split(" ")[2:]
+    assert f"stand-in converter cwd {root}" in text and f"stand-in converter PYTHONPATH {root}" in text
+    assert "stand-in converter PYTHONIOENCODING utf-8" in text and "stand-in converter PYTHONUNBUFFERED 1" in text
+    assert re.fullmatch(r"end \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC ; exit 0", rows[-1])
+    wrote = ["answers.json", "sheet_conversion.json"] + (["reactions.json"] if reactions else [])
+    wrote += ["drawing.json", "source.json"] if books == "both" else []
+    assert sorted(path.name for path in (root / "runs" / "Case9_B1_xl.sheets").iterdir()) == sorted(wrote)
+    # show_runs.ps1 shows the run as any other; the folder of the conversion is no run folder
+    shown = run_ps(root / "case_studies" / SHOW_SCRIPT.name, [], cwd=root, env=child_env(tmp_path))
+    assert shown.returncode == 0, shown.stdout + shown.stderr
+    listed = [line for line in lines_of(shown) if line.startswith("Case9_")]
+    assert listed == ["Case9_B1_xl ; case Case9 ; search ; ended"]
+
+
+def test_a_conversion_that_fails_starts_no_line(tmp_path: Path) -> None:
+    problems = [{"code": "empty", "sheet": "case", "cell": "B2"}, {"code": "not_text", "sheet": "values", "cell": "C3"}]
+    root = make_tree(tmp_path, books="both", plan={"1": {}, "2": {}, "convert": {"exit": 3, "lines": problems}})
+    result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable])
+    assert result.returncode == 2, "\n".join(out) + result.stderr
+    assert out[0] == "[sheets] Converting the workbooks into the JSON files..."
+    assert re.fullmatch(re.escape("[sheets] FAILED: exit 3 in ") + r"\dm\d\ds", out[1]), out[1]
+    # the converter's lines, as it printed them, then the run's last line
+    assert [row for row in out if row.startswith("{")] == [json.dumps(problem) for problem in problems]
+    assert out[-1] == (r"run Case9_local1_xl: converter exit 3; no line started"
+                       r" (see the console file runs\Case9_local1_xl.sheets.console.txt)")
+    assert not any(row.startswith(("line 1", "line 2", "[1/10")) for row in out)
+    for name in ("Case9_local1_xl", "Case9_local1_xl.console.txt", "Case9_local1_xl.sheets"):
+        assert not (root / "runs" / name).exists()
+    assert console_text(root, "Case9_local1_xl.sheets.console.txt").rstrip().endswith("; exit 3")
+    # the same run name again: its console file stands, so the script refuses, as after a refused line
+    before = snapshot(root)
+    assert_refused(run_script(root, ["-Case", CASE, "-Py", sys.executable]), root, before,
+                   r"refused: runs\Case9_local1_xl.sheets.console.txt stands already")
+
+
+@pytest.mark.parametrize("books, reactions", [("both", True), ("case", False)], ids=["source_workbook", "source_json"])
+def test_search_only_in_the_workbook_form_takes_the_files_of_the_conversion(tmp_path: Path, books: str,
+                                                                            reactions: bool) -> None:
+    # the folder of the conversion holds the files that its form yields, with the record of the workbooks
+    root = make_tree(tmp_path, books=books)
+    folder = root / "case_studies" / CASE
+    sheets = root / "runs" / "Case9_local1_xl.sheets"
+    sheets.mkdir(parents=True)
+    names = ["answers.json"] + (["reactions.json"] if reactions else [])
+    record = {"workbook": {"file": BOOK, "sha256": sha256_of(folder / BOOK)}}
+    if books == "both":
+        names += ["source.json", "drawing.json"]
+        record["source_workbook"] = {"file": SOURCE_BOOK, "sha256": sha256_of(folder / SOURCE_BOOK)}
+    for name in names:
+        (sheets / name).write_bytes(b"{}\n")
+    (sheets / "sheet_conversion.json").write_text(json.dumps(record), encoding="utf-8")
+    (root / "runs" / "Case9_local1_xl").mkdir()
+    args = ["-Case", CASE, "-Py", sys.executable, "-SearchOnly"]
+    result, out = run_lines(root, args)
+    assert result.returncode == 0, "\n".join(out) + result.stderr
+    # nothing is converted, and no workbook has changed since the record: no note
+    assert out[0] == "line 2: the search (stages 1 to 8 were line 1)"
+    assert not any(line.startswith(("note: ", "[sheets]")) for line in out)
+    assert out[-1] == "run Case9_local1_xl: chain not run (-SearchOnly); search exit 0"
+    assert not (root / "runs" / "Case9_local1_xl.sheets.console.txt").exists()
+    # line 2 as -PrintOnly -SearchOnly prints it, with --reactions last where the folder holds that file
+    printed = [line for line in lines_of(run_script(root, [*args, "-PrintOnly"])) if line.startswith("line 2: ")]
+    more = ["--reactions", r"runs\Case9_local1_xl.sheets\reactions.json"] if reactions else []
+    argv = [row for row in console_text(root, "Case9_local1_xl.search.console.txt").splitlines()
+            if row.startswith("stand-in argv ")]
+    assert len(argv) == 1 and len(printed) == 1
+    assert json.loads(argv[0][len("stand-in argv "):]) == printed[0][len("line 2: "):].split(" ") + more
+    # every workbook changed since the conversion (and committed: the clone must be clean): one note line
+    # that names them, and line 2 still takes the files of the conversion
+    changed = [BOOK] + ([SOURCE_BOOK] if books == "both" else [])
+    for name in changed:
+        (folder / name).write_bytes(b"made-up workbook, changed\n")
+    git(root, "commit", "-q", "-am", "the workbooks changed")
+    again, out = run_lines(root, args)
+    assert again.returncode == 0, "\n".join(out) + again.stderr
+    assert out[0] == (rf"note: {', '.join(changed)} changed since runs\Case9_local1_xl.sheets was written;"
+                      " line 2 takes the files of that folder, as line 1 did")
+    assert out[1] == "line 2: the search (stages 1 to 8 were line 1)"
+    assert not (root / "runs" / "Case9_local1_xl.sheets.console.txt").exists()

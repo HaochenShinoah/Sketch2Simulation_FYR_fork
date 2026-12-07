@@ -12,16 +12,31 @@
 # (--search-only), into the run folder that line 1 made, and it runs only after line 1 ended with
 # exit 0 and no -StopAfter was given. Both lines carry the tests' profile and --search-nets test.
 #
-#   -Case NAME       needed: the name of a case folder of case_studies (cs4, Test1 to Test6)
+# The cases' folder is this script's own folder (case_studies, or case_studies_excel for its copy
+# there). A case folder gives its inputs in one of two forms (amendment 226, 226.5 item 3). The JSON
+# form: answers.json, source.json and drawing.json, and reactions.json where the case has reactions.
+# The workbook form: case_CASE.xlsx in place of answers.json and reactions.json, and for the source
+# either source.json and drawing.json or source_CASE.xlsx in place of both; every other mix is
+# refused, naming the files. In the workbook form the script first starts the converter (python -m
+# sketch2sim.optim.case_sheet case-to-json) into runs\RUNNAME.sheets, with its own console file
+# runs\RUNNAME.sheets.console.txt; lines 1 and 2 then take its answers.json, its reactions.json where
+# it wrote one, and its source.json where the source came from a workbook. A converter that does not
+# end with exit 0 starts no line: the script prints its lines and ends with exit 2.
+#
+#   -Case NAME       needed: the name of a case folder of the cases' folder (cs4, Test1 to Test6)
 #   -Machine LABEL   a short label of this computer, letters and digits, at most 12 (default local)
 #   -Attempt N       a whole number from 1 (default 1)
-#   -RunName NAME    default: the case, _, the machine, the attempt (as Test1_B1 or cs4_A1); letters,
-#                    digits, _ and - only; a name that begins with a_test, new_test, c_test or _ is refused
+#   -RunName NAME    default: the case, _, the machine, the attempt (as Test1_B1 or cs4_A1), and in the
+#                    workbook form then _xl (cs4_A1_xl); letters, digits, _ and - only; a name that
+#                    begins with a_test, new_test, c_test or _ is refused
 #   -StopAfter STAGE one stage from checks to dry_run: a check run, line 1 alone, no search
 #   -SearchOnly      line 2 alone, into the run folder that line 1 made (also to start again a search
-#                    that stopped before it began)
-#   -PrintOnly       prints the facts and the two lines and starts nothing; it refuses only a case
-#                    folder that lacks a file
+#                    that stopped before it began); in the workbook form it converts nothing: the
+#                    folder runs\RUNNAME.sheets and its record must stand, and the script says in one
+#                    line when a workbook has changed since
+#   -PrintOnly       prints the facts, the converter's line in the workbook form, and the two lines,
+#                    and starts nothing; it refuses only a case folder that lacks a file or mixes the
+#                    two forms
 #   -Py PATH         the Python to use (default: .venv\Scripts\python.exe of this clone)
 #   Switches are given bare (-PrintOnly, not -PrintOnly:$true).
 #
@@ -31,7 +46,8 @@
 # It never opens .env (it asks only whether the file stands and its length: a .env of 0 bytes counts
 # as none), never removes a marker, never ends a
 # process and makes no retry of its own. Its exit code is the exit code of the last command that
-# ran; a refusal says why in one line, writes nothing and ends with exit 2: an unknown argument (a
+# ran (2 where the conversion did not end with exit 0 or this script stopped while it ran); a
+# refusal says why in one line, writes nothing and ends with exit 2: an unknown argument (a
 # misspelt parameter), and before a real start (never with -PrintOnly) also a missing
 # tools\hysys_probes\results\probe16_cs4_oracle.hsc in a plain clone (every HYSYS stage of every case
 # needs it; in a worktree the chain looks under the main checkout, and the script says so in one line)
@@ -365,6 +381,10 @@ function Stop-Refused([string]$Why) {
 }
 
 $Root = Split-Path -Parent $PSScriptRoot
+$CasesDir = Split-Path -Leaf $PSScriptRoot
+# the folder's name as the root's listing spells it, not as the start of the script spelt it
+$casesListed = @(Get-ChildItem -LiteralPath $Root -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq $CasesDir })
+if ($casesListed.Count -eq 1) { $CasesDir = $casesListed[0].Name }
 $Utf8 = New-Object System.Text.UTF8Encoding $false
 $ProtectedLine = '?? tools/hysys_probes/results/probe16_cs4_oracle.hsc'
 $InterruptCode = -1073741510
@@ -375,7 +395,7 @@ if ($args.Count -gt 0) {
     Stop-Refused ('unknown argument(s): ' + ($args -join ' ') + ' (check the spelling of each parameter)')
 }
 if ($Case -notmatch '^[A-Za-z0-9_-]+$') {
-    Stop-Refused '-Case must name a case folder of case_studies (letters, digits, _ and -)'
+    Stop-Refused ('-Case must name a case folder of ' + $CasesDir + ' (letters, digits, _ and -)')
 }
 if ($Machine -notmatch '^[A-Za-z0-9]{1,12}$') {
     Stop-Refused ('-Machine must be letters and digits, at most 12 (given: ' + $Machine + ')')
@@ -383,13 +403,28 @@ if ($Machine -notmatch '^[A-Za-z0-9]{1,12}$') {
 if ($Attempt -notmatch '^[1-9][0-9]{0,5}$') {
     Stop-Refused ('-Attempt must be a whole number from 1 (given: ' + $Attempt + ')')
 }
-$caseFolders = @(Get-ChildItem -LiteralPath (Join-Path $Root 'case_studies') -Directory -ErrorAction SilentlyContinue |
+$caseFolders = @(Get-ChildItem -LiteralPath (Join-Path $Root $CasesDir) -Directory -ErrorAction SilentlyContinue |
     Where-Object { $_.Name -eq $Case })
 if ($caseFolders.Count -ne 1) {
-    Stop-Refused ('no case folder case_studies\' + $Case)
+    Stop-Refused ('no case folder ' + $CasesDir + '\' + $Case)
 }
 $Case = $caseFolders[0].Name
-if (-not $RunName) { $RunName = $Case + '_' + $Machine + $Attempt }
+$caseRel = $CasesDir + '\' + $Case
+$caseBook = 'case_' + $Case + '.xlsx'
+$sourceBook = 'source_' + $Case + '.xlsx'
+
+function Test-CaseFile([string]$Name) {
+    return (Test-Path -LiteralPath (Join-Path $Root ($caseRel + '\' + $Name)) -PathType Leaf)
+}
+
+# the form of the inputs by the files that stand (226.5 item 3): a workbook makes the workbook form
+$hasCaseBook = Test-CaseFile $caseBook
+$hasSourceBook = Test-CaseFile $sourceBook
+$Sheets = $hasCaseBook -or $hasSourceBook
+if (-not $RunName) {
+    $RunName = $Case + '_' + $Machine + $Attempt
+    if ($Sheets) { $RunName += '_xl' }
+}
 if ($RunName -notmatch '^[A-Za-z0-9_-]+$') {
     Stop-Refused ('-RunName takes letters, digits, _ and - only (given: ' + $RunName + ')')
 }
@@ -409,13 +444,44 @@ if ($StopAfter) {
 }
 
 # ---------------------------------------------------------------- the case folder and the two lines
-$caseRel = 'case_studies\' + $Case
-foreach ($name in @('answers.json', 'source.json', 'drawing.json', ('setting_' + $Case + '.xlsx'), ('downloads\' + $Case + '.png'))) {
-    if (-not (Test-Path -LiteralPath (Join-Path $Root ($caseRel + '\' + $name)) -PathType Leaf)) {
-        Stop-Refused ('the case folder ' + $caseRel + ' lacks ' + $name)
+$image = $caseRel + '\downloads\' + $Case + '.png'
+if (-not $Sheets) {
+    # the JSON form, as before the workbook form came
+    foreach ($name in @('answers.json', 'source.json', 'drawing.json', ('setting_' + $Case + '.xlsx'), ('downloads\' + $Case + '.png'))) {
+        if (-not (Test-CaseFile $name)) {
+            Stop-Refused ('the case folder ' + $caseRel + ' lacks ' + $name)
+        }
+    }
+} else {
+    # the workbook form, by exact names (amendment 227, 227.3 item 4; a name that begins with ~$, which
+    # Excel writes beside an open workbook, is another name): case_CASE.xlsx in place of answers.json and
+    # reactions.json, and for the source either source_CASE.xlsx alone or source.json with drawing.json
+    if (-not $hasCaseBook) {
+        Stop-Refused ('the case folder ' + $caseRel + ' holds ' + $sourceBook + ' without ' + $caseBook + ': give both workbooks, or the JSON files alone')
+    }
+    # where several refusals apply, the first in this order (amendment 228, 228.3 item 8): answers.json
+    # or reactions.json beside the case workbook; then the set of the source workbook, source.json and
+    # drawing.json
+    $beside = @(@('answers.json', 'reactions.json') | Where-Object { Test-CaseFile $_ })
+    if ($beside.Count -gt 0) {
+        Stop-Refused ('the case folder ' + $caseRel + ' mixes the two forms: ' + ((@($caseBook) + $beside) -join ', ') + ' (give the workbooks or the JSON files, not both)')
+    }
+    if ($hasSourceBook) {
+        $beside = @(@('source.json', 'drawing.json') | Where-Object { Test-CaseFile $_ })
+        if ($beside.Count -gt 0) {
+            Stop-Refused ('the case folder ' + $caseRel + ' mixes the two forms: ' + ((@($sourceBook) + $beside) -join ', ') + ' (give the workbooks or the JSON files, not both)')
+        }
+    } elseif (-not (Test-CaseFile 'source.json') -and -not (Test-CaseFile 'drawing.json')) {
+        Stop-Refused ('the case folder ' + $caseRel + ' lacks its source: ' + $sourceBook + ', or source.json with drawing.json')
+    }
+    $needed = @(('setting_' + $Case + '.xlsx'), ('downloads\' + $Case + '.png'))
+    if (-not $hasSourceBook) { $needed = @('source.json', 'drawing.json') + $needed }
+    foreach ($name in $needed) {
+        if (-not (Test-CaseFile $name)) {
+            Stop-Refused ('the case folder ' + $caseRel + ' lacks ' + $name)
+        }
     }
 }
-$hasReactions = Test-Path -LiteralPath (Join-Path $Root ($caseRel + '\reactions.json')) -PathType Leaf
 if (-not $Py) { $Py = Join-Path $Root '.venv\Scripts\python.exe' }
 $PyFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Py)
 
@@ -424,18 +490,48 @@ $runFull = Join-Path $Root $runRel
 $console1 = $runFull + '.console.txt'
 $console2 = $runFull + '.search.console.txt'
 $marker = 'logs\notes_' + $Machine + '\HYSYS_IN_USE_CS-' + $Machine + '.md'
+$answersArg = $caseRel + '\answers.json'
+$sourceArg = $caseRel + '\source.json'
+$reactionsArg = $caseRel + '\reactions.json'
+$hasReactions = $false
+if ($Sheets) {
+    # the converter's folder and console file beside the run folder: a folder runs\RUNNAME.sheets is
+    # not inside runs\RUNNAME, where the chain refuses an input
+    $sheetsRel = $runRel + '.sheets'
+    $sheetsFull = Join-Path $Root $sheetsRel
+    $console0 = $runFull + '.sheets.console.txt'
+    $recordFull = Join-Path $sheetsFull 'sheet_conversion.json'
+    $convert = @('-m', 'sketch2sim.optim.case_sheet', 'case-to-json',
+        '--case-workbook', ($caseRel + '\' + $caseBook), '--out', $sheetsRel)
+    if ($hasSourceBook) {
+        $convert += @('--source-workbook', ($caseRel + '\' + $sourceBook), '--image', $image)
+        $sourceArg = $sheetsRel + '\source.json'
+    } else {
+        $convert += @('--source-sheet', $sourceArg)
+    }
+    $answersArg = $sheetsRel + '\answers.json'
+    $reactionsArg = $sheetsRel + '\reactions.json'
+} else {
+    $hasReactions = Test-CaseFile 'reactions.json'
+}
 $lineHead = @('tools\sprint\run_case.py', '--kind', 'development', '--case', $Case,
-    '--image', ($caseRel + '\downloads\' + $Case + '.png'), '--workbook', ($caseRel + '\setting_' + $Case + '.xlsx'),
-    '--answers', ($caseRel + '\answers.json'), '--source-sheet', ($caseRel + '\source.json'),
+    '--image', $image, '--workbook', ($caseRel + '\setting_' + $Case + '.xlsx'),
+    '--answers', $answersArg, '--source-sheet', $sourceArg,
     '--run-folder', $runRel, '--marker', $marker)
 $lineMode = @('--agents', 'on', '--live-llm', '--cards', 'basis,reviewer', '--free-rounds', 'on')
 $lineProf = @('--solve-budget', [string]$SearchBudget, '--morris-r', '4', '--backbone-evals', '24', '--seed', '1', '--search-nets', 'test')
-$lineMore = @()
-if ($hasReactions) { $lineMore = @('--reactions', ($caseRel + '\reactions.json')) }
 $lastStage = 'dry_run'
 if ($StopAfter) { $lastStage = $StopAfter }
-$line1 = @($lineHead + @('--deadline-min', '460') + $lineMode + @('--stop-after', $lastStage) + $lineProf + $lineMore)
-$line2 = @($lineHead + @('--deadline-min', '1800') + $lineMode + @('--search-only') + $lineProf + $lineMore)
+
+function Set-Lines {
+    # line 1 and line 2; --reactions comes last, where the case has reactions (in the workbook form:
+    # where the converter wrote reactions.json)
+    $lineMore = @()
+    if ($hasReactions) { $lineMore = @('--reactions', $reactionsArg) }
+    $script:line1 = @($lineHead + @('--deadline-min', '460') + $lineMode + @('--stop-after', $lastStage) + $lineProf + $lineMore)
+    $script:line2 = @($lineHead + @('--deadline-min', '1800') + $lineMode + @('--search-only') + $lineProf + $lineMore)
+}
+Set-Lines
 
 function Invoke-Git([string[]]$GitArgs) {
     # git through one wrapper: its error stream goes to $null, so that a warning of git cannot end
@@ -487,8 +583,21 @@ function Get-Facts {
 if ($PrintOnly) {
     Say ('facts: ' + (Get-Facts))
     Say ('root: ' + $Root)
+    if ($Sheets) {
+        # the converter's line under a name of its own, the lines without --reactions and one line on
+        # that flag: -PrintOnly converts nothing, so it cannot know whether the case workbook holds a
+        # reaction (amendment 227, 227.3 item 5 (b))
+        Say ('converter: ' + ($convert -join ' '))
+    }
     Say ('line 1: ' + ($line1 -join ' '))
     Say ('line 2: ' + ($line2 -join ' '))
+    if ($Sheets) {
+        if ($SearchOnly) {
+            Say ('with -SearchOnly the converter does not run: line 2 takes the files of ' + $sheetsRel + ', which must stand with its record sheet_conversion.json, and also --reactions ' + $reactionsArg + ' where that file stands')
+        } else {
+            Say ('lines 1 and 2 also take --reactions ' + $reactionsArg + ' when the conversion writes that file; the converter runs first, and line 1 only after its exit 0')
+        }
+    }
     if ($SearchOnly) {
         Say 'with -SearchOnly line 2 alone runs, into the run folder that line 1 made'
     } elseif ($StopAfter) {
@@ -516,14 +625,24 @@ if ($SearchOnly) {
     if (-not (Test-Path -LiteralPath $runFull -PathType Container)) {
         Stop-Refused ('with -SearchOnly the run folder ' + $runRel + ' must stand: line 1 makes it')
     }
+    if ($Sheets -and -not [System.IO.File]::Exists($recordFull)) {
+        Stop-Refused ('with -SearchOnly the folder ' + $sheetsRel + ' and its record sheet_conversion.json must stand: the conversion before line 1 writes them')
+    }
 } else {
-    foreach ($taken in @($runRel, ($runRel + '.console.txt'), ($runRel + '.search.console.txt'))) {
+    $takenNames = @($runRel, ($runRel + '.console.txt'), ($runRel + '.search.console.txt'))
+    if ($Sheets) { $takenNames += @($sheetsRel, ($sheetsRel + '.console.txt')) }
+    foreach ($taken in $takenNames) {
         if (Test-Path -LiteralPath (Join-Path $Root $taken)) {
             Stop-Refused ($taken + ' stands already: a run name takes one line 1 and one line 2; give another -Attempt or -RunName')
         }
     }
 }
-foreach ($argument in @($PyFull, $console1, $console2) + $line1 + $line2) {
+$checked = @($PyFull, $console1, $console2) + $line1 + $line2
+if ($Sheets) {
+    # the converter's line and its console file, and the --reactions that a conversion may add (227.3 item 6)
+    $checked += @($console0) + $convert + @('--reactions', $reactionsArg)
+}
+foreach ($argument in $checked) {
     # each argument goes to cmd.exe in double quotes: a double quote, a percent sign (cmd expands
     # %NAME%) or a backslash at the end would change the command
     if ($argument.Contains('"') -or $argument.Contains('%') -or $argument.EndsWith('\')) {
@@ -571,11 +690,53 @@ if ($worktreeNote) {
     Say 'note: probe16_cs4_oracle.hsc does not stand at this worktree''s root; the chain looks under the main checkout'
 }
 
+function Get-Sha256([string]$Path) {
+    # the SHA-256 of a file in lowercase hex, read through a FileStream with sharing (Excel may hold a
+    # workbook open), or $null
+    $stream = $null
+    $hasher = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = Open-Shared $Path
+        return ([System.BitConverter]::ToString($hasher.ComputeHash($stream))).Replace('-', '').ToLowerInvariant()
+    } catch {
+        return $null
+    } finally {
+        if ($null -ne $stream) { $stream.Dispose() }
+        $hasher.Dispose()
+    }
+}
+
+function Get-ChangedBooks {
+    # the workbooks of the case folder whose SHA-256 is not the one that the record of the conversion holds;
+    # a workbook that cannot be read, or a record that cannot be read, counts as changed
+    $record = $null
+    try { $record = ConvertFrom-Json -InputObject (Read-SharedText $recordFull) } catch { $record = $null }
+    $books = @(@{ Name = $caseBook; Key = 'workbook' })
+    if ($hasSourceBook) { $books += @{ Name = $sourceBook; Key = 'source_workbook' } }
+    $changed = @()
+    foreach ($book in $books) {
+        $now = Get-Sha256 (Join-Path $Root ($caseRel + '\' + $book.Name))
+        $then = Get-Field (Get-Field $record $book.Key) 'sha256'
+        if ($null -eq $now -or [string]$then -ne $now) { $changed += $book.Name }
+    }
+    return $changed
+}
+
+if ($Sheets -and $SearchOnly) {
+    # -SearchOnly converts nothing: line 2 takes the files that the conversion wrote for line 1
+    $changed = @(Get-ChangedBooks)
+    if ($changed.Count -gt 0) {
+        Say ('note: ' + ($changed -join ', ') + ' changed since ' + $sheetsRel + ' was written; line 2 takes the files of that folder, as line 1 did')
+    }
+    $hasReactions = [System.IO.File]::Exists((Join-Path $sheetsFull 'reactions.json'))
+    Set-Lines
+}
+
 # ---------------------------------------------------------------- one line, with its progress
 $ComSpec = $env:ComSpec
 if (-not $ComSpec) { $ComSpec = Join-Path $env:SystemRoot 'System32\cmd.exe' }
 $HysysLeft = 'HYSYS and the marker may be left: check Task Manager and logs\notes_* before a new start; the script removes nothing'
-$RetryLine = 'powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\run_case_study.ps1 -Case ' + $Case + ' -Machine ' + $Machine + ' -RunName ' + $RunName + ' -SearchOnly'
+$RetryLine = 'powershell -NoProfile -ExecutionPolicy Bypass -File ' + $CasesDir + '\run_case_study.ps1 -Case ' + $Case + ' -Machine ' + $Machine + ' -RunName ' + $RunName + ' -SearchOnly'
 if ($PSBoundParameters.ContainsKey('Py')) { $RetryLine += ' -Py ''' + $PyFull.Replace("'", "''") + '''' }
 $script:ChainText = 'chain not run (-SearchOnly)'
 
@@ -997,6 +1158,54 @@ function Write-Closing([int]$Number, $Result) {
     }
 }
 
+function Invoke-Convert {
+    # the conversion before line 1 (amendment 226, 226.6 item 5 (c)): the converter runs as a child, as
+    # the two lines do, with its output in its own console file; a line at its start and one at its end,
+    # in the form of the stage lines; at an exit other than 0 the script prints the converter's lines,
+    # starts no line and ends with exit 2
+    Say '[sheets] Converting the workbooks into the JSON files...'
+    $first = 'start ' + (Get-Facts) + ' ; args: ' + ($convert -join ' ')
+    [System.IO.File]::WriteAllText($console0, $first + "`r`n", $Utf8)
+    $outputAt = Get-SharedLength $console0
+    $began = [DateTime]::UtcNow
+    $child = $null
+    $stopped = $true
+    try {
+        $child = Start-Line $convert $console0
+        $child.WaitForExit()
+        $stopped = $false
+    } finally {
+        if ($null -ne $child) {
+            # also after a Ctrl+C or a stop of this script: the converter's end is waited for, the
+            # console file gets its last line and the window the end line; then, as in Invoke-Line,
+            # the run ends here, inside the finally, and no line starts
+            $child.WaitForExit()
+            $code = $child.ExitCode
+            $text = Read-ConsoleTail $console0 $outputAt
+            Write-EndLine $console0 $code
+            $took = ' in ' + (Format-Span ([DateTime]::UtcNow - $began).TotalSeconds)
+            if ($code -eq 0) {
+                Say ('[sheets] done: exit 0' + $took)
+            } else {
+                Say ('[sheets] FAILED: exit ' + $code + $took)
+                if ($null -ne $text) {
+                    foreach ($line in @($text -split "`r?`n")) {
+                        if ($line.Trim()) { Say $line.TrimEnd() }
+                    }
+                }
+            }
+            if ($stopped) {
+                Say ('run ' + $RunName + ': this script stopped while the converter ran; converter exit ' + $code + '; no line started (see the console file ' + $sheetsRel + '.console.txt)')
+                exit 2
+            }
+            if ($code -ne 0) {
+                Say ('run ' + $RunName + ': converter exit ' + $code + '; no line started (see the console file ' + $sheetsRel + '.console.txt)')
+                exit 2
+            }
+        }
+    }
+}
+
 function Invoke-Line([int]$Number, [string[]]$LineArgs, [string]$Console) {
     if ($Number -eq 1) {
         $opening = 'line 1: the chain (stages 1 to ' + ([Array]::IndexOf($StageNames, $lastStage) + 1) + ', checks to ' + $lastStage + ')'
@@ -1084,6 +1293,12 @@ function Invoke-Line([int]$Number, [string[]]$LineArgs, [string]$Console) {
 [void](New-Item -ItemType Directory -Force -Path (Join-Path $Root 'runs'))
 [void](New-Item -ItemType Directory -Force -Path (Join-Path $Root ('logs\notes_' + $Machine)))
 if (-not $SearchOnly) {
+    if ($Sheets) {
+        Invoke-Convert
+        # --reactions only where the conversion wrote reactions.json
+        $hasReactions = [System.IO.File]::Exists((Join-Path $sheetsFull 'reactions.json'))
+        Set-Lines
+    }
     $result1 = Invoke-Line 1 $line1 $console1
     $script:ChainText = 'chain exit ' + $result1.Code
     if ($result1.Where -or $result1.Code -ne 0 -or $StopAfter) {
