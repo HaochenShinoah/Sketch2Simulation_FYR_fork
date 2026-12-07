@@ -124,7 +124,7 @@ Each run writes its folder `runs\RUNNAME`, which git ignores. The console files 
 
 Read the last lines of the console file. The chain's exit codes:
 - 0: done: every stage and the audit ended with 0;
-- 1: the chain broke off without its records (the window shows `ended without its record (chain exit 1)`);
+- 1: the chain broke off without its records (the window shows `[N/10 STAGE] ended without its record (chain exit 1)` for the stage that ran, or a line that says that the command wrote no record);
 - 2: refused before any stage;
 - 3: a check failed (`answer_check.txt` or `freeze_check.txt` in the run folder says which); only the audit ran after it;
 - 4: a stage stopped: `stop_record_public.json` in the run folder says why;
@@ -137,7 +137,7 @@ Check that no `AspenHysys` process runs and that no file `logs\notes_*\HYSYS_IN_
 
 A refusal by the chain itself shows as the chain's reason, `the chain says: refused: ...`, and under it `refused by the chain (exit 2); see the console file runs\RUNNAME.console.txt`. After exit 5 or 6, and after a Ctrl+C, the script prints `HYSYS and the marker may be left: check Task Manager and logs\notes_* before a new start; the script removes nothing`.
 
-Where line 2 does not end with exit 0, the script first prints the note of the chain's last line word for word, as `the chain's note: ...`. The note says whether a retry may follow. Then it prints one of these:
+Where line 2 does not end with exit 0 and the chain wrote its records (a refusal of the chain shows as above), the script first prints the note of the chain's last line, where there is one, word for word, as `the chain's note: ...`. The note says whether a retry may follow. Then it prints one of these:
 - `the search stopped before it began (exit N): ...`, and under it the line that starts the search again, as in `powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\run_case_study.ps1 -Case Test1 -Machine B -RunName Test1_B1 -SearchOnly`. It comes only where the search's child did not start and line 2 ended with an exit code. Run that line only once no `AspenHysys` process runs and no marker file is left;
 - `no search row was written (chain exit N); no retry in this run folder; see the chain's note`;
 - `the search ended with exit 0; the command ended with exit N (see the audit line above); no retry in this run folder`;
