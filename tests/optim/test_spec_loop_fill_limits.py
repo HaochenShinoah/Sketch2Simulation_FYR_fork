@@ -19,7 +19,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import asdict, dataclass
+from pathlib import Path
 
 from sketch2sim.optim import reaction_step as rs
 from sketch2sim.optim.spec_loop import stage
@@ -35,13 +37,28 @@ stage_chain = stage_tests.chain
 long_chain = long_tests.long_chain
 """The stage test's chain and the long order's chain, as fixtures of this module."""
 
+TOKENS = Path(__file__).resolve().parents[2] / "tools" / "paper" / "no_cs4_tokens.txt"
+"""The no-cs4 audit's token list (read by the note's test; no word of it is written
+here)."""
+
 NOTE = (
     "A unit with a stated limit must be able to work inside it. When you choose a value"
     " for a stream that enters such a unit, leave room for the change that the unit"
     " itself makes: a reaction that releases heat raises the temperature of its stream,"
     " and a reaction that takes up heat lowers it."
+    " Where the limit is a temperature limit on a reactor built of beds, and the"
+    " reaction moves a bed's outlet toward that limit, the loop changes the size of"
+    " each bed to bring the bed's outlet close to the limit, and where a larger bed no"
+    " longer changes the outlet, that bed ends short of the limit. So the change to"
+    " leave room for is the change in the one bed that the stream enters, not in the"
+    " whole reactor: with too much room that bed may grow very large and still end"
+    " short of the limit, and with very little room it may stay small and convert"
+    " little. Work out that change for the whole stream that enters the bed, with"
+    " everything that a recycle returns to it: it can be much smaller than for the"
+    " fresh feed alone."
 )
-"""The fixed text of ``limits_note`` (amendment 210, 210.3, item 1 (c))."""
+"""The fixed text of ``limits_note`` (amendment 210, 210.3, item 1 (c)), with the
+sentences that amendment 214 (part B) appends after its two sentences."""
 NEW_KEYS = ("limits", "limits_note")
 ROW_KEYS = ["id", "quantity", "unit_label", "bound", "value", "unit"]
 
@@ -222,6 +239,45 @@ def test_a_limit_on_a_label_that_no_unit_has_gives_its_row_and_no_enters():
 
 def test_limits_note_is_the_fixed_text_character_for_character():
     assert _payload((Q_TEMP,))["limits_note"] == NOTE
+
+
+def test_the_note_is_plain_ascii():
+    """Amendment 214, B1: the note, with the sentences that it appends, is plain ASCII."""
+    assert va.LIMITS_NOTE == NOTE
+    assert va.LIMITS_NOTE.isascii()
+
+
+def test_the_note_holds_no_digit():
+    """Amendment 214, B1: the note holds no digit, so the prompt audit's aid needs no row
+    for it."""
+    assert not re.search(r"[0-9]", va.LIMITS_NOTE)
+
+
+def test_the_note_holds_no_word_of_the_no_cs4_token_list():
+    """Amendment 214, B1: the note holds no word of ``tools/paper/no_cs4_tokens.txt``
+    (each token that is not a number, as a whole word, in any case). A token is named by
+    its line in the list, never by its text."""
+    lines = TOKENS.read_text(encoding="utf-8").splitlines()
+    words = []
+    for n, raw in enumerate(lines, start=1):
+        line = raw.strip()
+        if not line or line.startswith("#") or line.startswith("[class:"):
+            continue
+        kind, _, text = line.partition(" ")
+        text = text.split(" except ")[0].strip().replace("\\", "/").rstrip("/")
+        if kind != "number" and text:
+            words.append((n, text))
+    assert words
+    found = [
+        n
+        for n, text in words
+        if re.search(
+            r"(?<![A-Za-z0-9])" + re.escape(text) + r"(?![A-Za-z0-9])",
+            va.LIMITS_NOTE,
+            re.IGNORECASE,
+        )
+    ]
+    assert found == [], f"tokens on lines {found} of the list"
 
 
 def test_the_request_gains_the_three_keys_and_nothing_else():
