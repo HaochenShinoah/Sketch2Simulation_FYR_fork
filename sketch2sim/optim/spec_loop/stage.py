@@ -5790,8 +5790,10 @@ def export_parts(
             reboiler, why_r = d0_driver.utility_for(
                 "heating", max(temps, default=None), utilities, dT_min
             )
-            condenser, why_c = d0_driver.utility_for(
-                "cooling", min(temps, default=None), utilities, dT_min
+            # the condenser is isothermal: the plan's rule on both ends of its utility
+            # (d0_driver.condenser_utility_for; order FIX-COND)
+            condenser, why_c = d0_driver.condenser_utility_for(
+                min(temps, default=None), utilities, dT_min
             )
             entry["energy_streams"] = {
                 "condenser": {
