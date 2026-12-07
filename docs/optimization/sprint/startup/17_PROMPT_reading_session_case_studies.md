@@ -45,7 +45,7 @@ For `attempt_level.json` and `level.json` the keys are `level prompt_audit_resul
 (6) HYSYS AND THE MARKER (they count only when no run on this machine is `RUNNING`; while a run goes, both are normal):
   Get-Process AspenHysys -ErrorAction SilentlyContinue | Where-Object { $_.Threads.Count -ge 1 }
   Test-Path C:\work\s2s_final\logs\notes_*\HYSYS_IN_USE_*.md
-The first prints nothing when no HYSYS runs. It leaves out an entry without a thread: a HYSYS that has ended and that Windows still lists. The chain does not count such an entry either, and nobody can close it; machine A lists two of them. The second prints `True` when a marker is left.
+The first prints nothing when no HYSYS runs. It leaves out an entry without a thread: a HYSYS that has ended and that Windows still lists. The chain does not count such an entry either, and you leave it alone; machine A lists two of them. The second prints `True` when a marker is left.
 
 AFTER `ended: RUNNAME`
 First run (1). If the run does not show `ended`, or line 2 has not run, tell Haochen what you see and wait. Then read, in the run folder:
@@ -72,10 +72,10 @@ Report:
 - the last 20 lines of the console file of that line, with (5). The file's last line is the run script's `end TIME UTC ; exit N`. The chain's own last line is the last JSON line before it, with `exit` (and `note` where line 2 did not end with 0): quote it. After exit 1 there is no such line: say so. After a Ctrl+C, a Python traceback and `^C` may stand after it; if it is not among the 20 lines, say so and give the `end` row of `run_case_log.jsonl` with (2).
 - for a stop of line 2: `child_started` of the last `search` row of `status.jsonl`;
 - whether HYSYS runs and a marker stands, with (6).
-The chain's exits: 0 done; 1 the chain broke off without its records; 2 refused before any stage; 3 a check failed, and no stage started; 4 a stage stopped; 5 a HYSYS stage could not start (HYSYS ran, or a marker stood); 6 a HYSYS process was left after a stage; 7 the audit did not end with 0; 8 an error of the chain itself.
+The chain's exits: 0 done; 1 the chain broke off without its records; 2 refused before any stage; 3 a check failed, and no stage started; 4 a stage stopped; 5 a HYSYS stage could not start (HYSYS ran, the process check failed, or a marker stood); 6 a HYSYS process was left after a stage; 7 the audit did not end with 0; 8 an error of the chain itself.
 Then name the ONE rule of Haochen's guide that fits, and propose nothing else:
 - HYSYS runs or a marker stands, and no run is `RUNNING`: ask the advising session; nobody deletes the marker.
-- line 1 ended with exit 4 or 5: a new attempt with the next `-Attempt` (at most three for a case).
+- line 1 ended with exit 4 or 5: a new attempt with the next `-Attempt` (at most three for a case). If exit 5 comes a second time for the same case and (6) shows no HYSYS and no marker, ask the advising session before the next attempt.
 - an interrupt (Ctrl+C, a closed window, a restart): the attempt is used up; a new attempt, once no HYSYS and no marker is left. But if line 2 was interrupted and the last `search` row of `status.jsonl` has `exit_code` 0, ask the advising session before a new attempt.
 - line 2 stopped before it began, with exit 4 or 5 (the chain's `note` in the search console file says that a retry may follow; `child_started` False, and the end row's `exit` is 4 or 5): the same start line with `-SearchOnly`. If (1) already shows a folder `search_stopped_1`, the search has stopped before it began a second time: ask the advising session.
 - line 1 ended with another exit (exit 1 too), or line 2 ran and stopped, or line 2 ended with another exit (6, 7 or 8 also where the window offers `-SearchOnly`): ask the advising session.
