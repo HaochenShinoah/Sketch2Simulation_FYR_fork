@@ -4,13 +4,16 @@ the sets' form.
 
 These tests read the files' bytes and two keys of each ``drawing.json``. They open no
 workbook and put no content of a case's file into a message: a failure names the case
-and the file, never a value. Excel's lock files (``~$`` and a workbook's name), which git
-ignores there (217.2, item 4), are left out of the listing."""
+and the file, never a value. The files that git ignores there (217.2, item 4), Excel's
+lock files (``~$`` and a workbook's name) and the ``Thumbs.db`` and ``desktop.ini`` that
+Windows Explorer writes, are left out of every listing."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+import shutil
+import subprocess
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
@@ -22,6 +25,9 @@ FOLDER = ROOT / "case_studies"
 DEV_CASE = "cs4"
 CASES = (DEV_CASE, *(f"Test{n}" for n in range(1, 7)))
 """The seven case folders (217.2, item 1)."""
+TOP_FILES = frozenset({"README.md", "run_case_study.ps1", "show_runs.ps1"})
+"""The files that the top level of the folder may hold, ``README.md`` always (217.2,
+items 5, 6 and 8)."""
 ORIGINALS = {
     "answers.json": "docs/optimization/sprint/dev_cases/cs4/answers.json",
     "source.json": "docs/optimization/sprint/dev_cases/cs4/source.json",
@@ -35,7 +41,20 @@ RUN_FOLDERS = frozenset({"fork", "d0", "loop", "base", "search", "runs"})
 """Names of a run's folders, none of which the folder holds (217.2, item 7 (d))."""
 ATTRIBUTE = "case_studies/** -text"
 """The line of ``.gitattributes`` that keeps the folder byte for byte (217.2, item 4)."""
+ASKED = ("case_studies/cs4/answers.json", "case_studies/README.md")
+"""The files of the folder whose attribute ``text`` git is asked for (217.2, item 7 (e))."""
 LOCK = "~$"
+"""The start of the name of Excel's lock file."""
+EXPLORER = frozenset({"thumbs.db", "desktop.ini"})
+"""Names that Windows Explorer writes, in lower case, as ``_ignored`` compares them."""
+
+
+def _ignored(name: str) -> bool:
+    """A file that git ignores under the folder (217.2, item 4): Excel's lock file, or a
+    file that Windows Explorer writes. The names are compared in any case of letters, as
+    git compares them where ``core.ignorecase`` is set (Windows); elsewhere git ignores
+    only the exact names."""
+    return name.startswith(LOCK) or name.lower() in EXPLORER
 
 
 def files_of(case: str) -> set[str]:
@@ -56,7 +75,7 @@ def _listed(folder: Path) -> set[str]:
     return {
         path.relative_to(folder).as_posix()
         for path in folder.rglob("*")
-        if path.is_file() and not path.name.startswith(LOCK)
+        if path.is_file() and not _ignored(path.name)
     }
 
 
@@ -79,7 +98,15 @@ def _strings(data: Any) -> Iterable[str]:
 
 def test_the_folders_are_the_seven_cases_and_each_holds_its_files():
     """(a) The folders under ``case_studies`` are exactly cs4 and Test1 to Test6, and
-    each holds exactly the files of 217.2, item 1."""
+    each holds exactly the files of 217.2, item 1. The files at the top level are
+    ``README.md`` and at most the two scripts beside it."""
+    top = {
+        path.name
+        for path in FOLDER.iterdir()
+        if path.is_file() and not _ignored(path.name)
+    }
+    assert "README.md" in top
+    assert top <= TOP_FILES, sorted(top - TOP_FILES)
     folders = sorted(path.name for path in FOLDER.iterdir() if path.is_dir())
     assert folders == sorted(CASES)
     for case in CASES:
@@ -137,7 +164,7 @@ def test_cs4s_files_equal_their_originals_byte_for_byte():
 
 def test_no_stored_hysys_file_and_no_run_folder_under_the_folder():
     """(d) No file under ``case_studies`` ends with ``.hsc``, and no folder there is
-    named as a run's folder."""
+    named as a run's folder, both in any case of letters."""
     assert FOLDER.is_dir()
     for path in FOLDER.rglob("*"):
         where = path.relative_to(FOLDER).as_posix()
@@ -148,6 +175,19 @@ def test_no_stored_hysys_file_and_no_run_folder_under_the_folder():
 
 
 def test_gitattributes_keeps_the_folder_byte_for_byte():
-    """(e) ``.gitattributes`` holds the line of 217.2, item 4."""
-    lines = (ROOT / ".gitattributes").read_text(encoding="utf-8").splitlines()
-    assert ATTRIBUTE in lines
+    """(e) The line of 217.2, item 4 is the last line of ``.gitattributes``, since for
+    each attribute the last line that matches a path decides. Where the tree is a git
+    checkout and git is there, git itself finds the attribute ``text`` unset for files of
+    the folder."""
+    text = (ROOT / ".gitattributes").read_text(encoding="utf-8")
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    assert lines and lines[-1] == ATTRIBUTE
+    if (ROOT / ".git").exists() and shutil.which("git") is not None:
+        done = subprocess.run(
+            ["git", "-C", str(ROOT), "check-attr", "text", "--", *ASKED],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert done.returncode == 0, done.stderr.strip()
+        assert done.stdout.count("text: unset") == len(ASKED), done.stdout
