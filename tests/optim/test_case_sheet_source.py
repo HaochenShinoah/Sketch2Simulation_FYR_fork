@@ -10,6 +10,10 @@ from __future__ import annotations
 
 import io
 import json
+import math
+import re
+import xml.etree.ElementTree as ET
+import zipfile
 from typing import Any
 
 import openpyxl
@@ -18,12 +22,13 @@ from openpyxl.utils import get_column_letter
 
 from sketch2sim.optim.case_sheet import __main__ as cli
 from sketch2sim.optim.case_sheet import catalogue as cat
-from sketch2sim.optim.case_sheet import examples, selfcheck, source_convert
+from sketch2sim.optim.case_sheet import commands, examples, selfcheck, source_convert
 from sketch2sim.optim.case_sheet.convert import ABSENT
 from sketch2sim.optim.case_sheet.reader import read_workbook
 from sketch2sim.optim.case_sheet.writer import (
     TEXT_FORMAT,
     build_workbook,
+    note_height,
     workbook_bytes,
 )
 from sketch2sim.optim.spec_loop import answers as loader
@@ -101,8 +106,9 @@ def test_each_reading_word_is_the_loaders_word_for_the_users_reading(word):
 def test_the_self_check_runs_the_source_checks():
     names = [name for name, _ in selfcheck.CHECKS]
     for name in ("source_catalogue", "source_lists", "source_readings", "source_coverage", "source_template",
-                 "source_tables", "source_messages"):
+                 "source_tables", "source_messages", "source_handling", "source_takes"):
         assert name in names
+    assert selfcheck._source_handling() is True
     assert selfcheck.run() == (0, [])
 
 
@@ -118,7 +124,11 @@ def test_source_new_writes_the_empty_source_workbook(tmp_path, capsys):
         ws = wb[sheet.name]
         assert [c.value for c in ws[1]] == list(sheet.names)
         assert ws.max_row == 1
-        assert ws.freeze_panes == "A2"
+        # 231.10, items 1 and 2: sheet lines frozen right of its first four columns; a filter on
+        # the header row alone of an empty sheet of many rows
+        assert ws.freeze_panes == ("E2" if sheet.name == "lines" else "A2")
+        last = get_column_letter(len(sheet.columns))
+        assert ws.auto_filter.ref == (None if sheet.name == "source" else f"A1:{last}1")
         rules = {str(v.sqref): v.formula1 for v in ws.data_validations.dataValidation}
         for index, column in enumerate(sheet.columns, 1):
             letter = get_column_letter(index)
@@ -147,6 +157,92 @@ def test_the_case_workbook_is_unchanged_by_the_new_catalogue():
     tables, problems = read_workbook(workbook_bytes(wb))
     assert set(tables) == {s.name for s in cat.SHEETS}
     assert problems == []
+
+
+# -- the handling of the source workbook (amendment 231, 231.10: the one message on the layout, C) --
+
+_VML = "urn:schemas-microsoft-com:vml"
+_EXCEL = "urn:schemas-microsoft-com:office:excel"
+
+
+def _boxes(data: bytes) -> list[dict[tuple[int, int], tuple[str, str]]]:
+    """The note boxes of each sheet of a workbook, in the order of its drawings: the cell's
+    row and column (both from 0) to the box's width and height as the file gives them."""
+    found = []
+    with zipfile.ZipFile(io.BytesIO(data)) as book:
+        names = sorted((n for n in book.namelist() if n.endswith(".vml")), key=lambda n: int(re.sub(r"\D", "", n)))
+        for name in names:
+            boxes = {}
+            for shape in ET.fromstring(book.read(name)).iter(f"{{{_VML}}}shape"):
+                style = dict(part.strip().split(":", 1) for part in shape.get("style").split(";") if part.strip())
+                client = shape.find(f"{{{_EXCEL}}}ClientData")
+                cell = (int(client.find(f"{{{_EXCEL}}}Row").text), int(client.find(f"{{{_EXCEL}}}Column").text))
+                boxes[cell] = (style["width"], style["height"])
+            found.append(boxes)
+    return found
+
+
+def test_the_source_workbook_filters_its_tables_to_the_last_row_written(tmp_path, capsys):
+    source = examples.source_full()
+    src = tmp_path / "source.json"
+    src.write_bytes(commands.dump(source))
+    drw = tmp_path / "drawing.json"
+    drw.write_bytes(commands.dump(examples.drawing_example(source)))
+    book = tmp_path / "source_book.xlsx"
+    assert _run(capsys, "source-from-json", "--source", str(src), "--drawing", str(drw), str(book)) == (0, [])
+    wb = openpyxl.load_workbook(book)
+
+    def part_rows(value: Any) -> int:
+        if isinstance(value, list):
+            return len(value)
+        if isinstance(value, dict):
+            return sum(len(part) if isinstance(part, list) else 1 for part in value.values())
+        return 0
+
+    parts = sum(part_rows(line["value"]) for line in source["values"])
+    rows = {"lines": len(source["values"]), "parts": parts, "not_given": len(source["not_given"])}
+    assert rows == {"lines": 20, "parts": 10, "not_given": 3}
+    for name, count in rows.items():
+        letter = get_column_letter(len(cat.source_sheet(name).columns))
+        assert wb[name].auto_filter.ref == f"A1:{letter}{count + 1}"
+        assert wb[name].max_row == count + 1
+    assert wb["source"].auto_filter.ref is None
+    assert [wb[s.name].freeze_panes for s in cat.SOURCE_SHEETS] == ["A2", "E2", "A2", "A2"]
+    # the four frozen columns of sheet lines are the line's id, quantity, kind and label
+    assert cat.source_sheet("lines").names[:4] == ("id", "quantity", "kind", "label")
+
+
+def test_the_case_workbook_keeps_its_first_row_frozen_no_filter_and_its_note_boxes():
+    data = workbook_bytes(build_workbook())
+    wb = openpyxl.load_workbook(io.BytesIO(data))
+    for ws in wb.worksheets:
+        assert ws.freeze_panes == "A2"
+        assert ws.auto_filter.ref is None
+    boxes = _boxes(data)
+    assert len(boxes) == len(cat.SHEETS)
+    assert {box for sheet in boxes for box in sheet.values()} == {("320px", "60px")}
+    assert all(not sheet.growing_notes and not sheet.auto_filter and sheet.freeze == "A2" for sheet in cat.SHEETS)
+
+
+def test_a_long_notes_box_grows_with_its_note_and_keeps_its_width():
+    sheet = cat.source_sheet("lines")
+    boxes = _boxes(workbook_bytes(build_workbook(sheets=(sheet,))))[0]
+    assert len(boxes) == len(sheet.columns)
+    for index, column in enumerate(sheet.columns):
+        over = max(0, len(column.note) - 150)
+        assert boxes[(0, index)] == ("320px", f"{60 + 15 * math.ceil(over / 45)}px"), column.name
+    # the unit's note lists the units of each quantity: a long note, a higher box
+    unit = sheet.names.index("unit")
+    assert len(sheet.column("unit").note) > 195
+    assert int(boxes[(0, unit)][1][:-2]) > 75
+
+
+@pytest.mark.parametrize(
+    ("length", "height"), [(0, 60), (150, 60), (151, 75), (195, 75), (196, 90), (240, 90), (241, 105)]
+)
+def test_the_height_of_a_note_box(length, height):
+    assert note_height("x" * length, True) == height
+    assert note_height("x" * length, False) == 60
 
 
 # -- from a source file to the tables ----------------------------------------------------------
@@ -308,7 +404,12 @@ def test_to_tables_names_the_cell_of_a_cell_rule(change, expected):
         (lambda s, d: s["values"][1].__setitem__("id", ""), ("empty_text", "source", "values[1].id")),
         (lambda s, d: s["values"][1].__setitem__("id", s["values"][0]["id"]), ("duplicate", "source", "values[1].id")),
         (lambda s, d: d["images"].pop("file"), ("shape", "drawing", "images")),
+        # a line without its id: a number's line, and a line whose parts would name it
+        (lambda s, d: s["values"][2].pop("id"), ("shape", "source", "values[2].id")),
+        (lambda s, d: s["values"][1].pop("id"), ("shape", "source", "values[1].id")),
     ],
+    ids=["null_id", "empty_id", "id_twice", "image_without_its_file", "number_line_without_id",
+         "parts_line_without_id"],
 )
 def test_one_change_gives_exactly_one_problem(change, expected):
     assert _changed(change) == [expected]
@@ -325,7 +426,8 @@ def test_a_value_made_of_parts_needs_its_lines_id():
     source = examples.source_full()
     del source["values"][1]["id"]
     problems = source_convert.to_tables(source, ABSENT)[1]
-    assert ("shape", "source", "values[1].id") in _places(problems)
+    assert _places(problems) == [("shape", "source", "values[1].id")]
+    assert problems[0].rule == source_convert.RULE_LINE_ID
 
 
 def test_a_refusal_never_names_a_value():

@@ -86,9 +86,22 @@ def test_from_json_with_empty_pin_leaves_the_cell_empty_and_its_record_says_so(t
 def test_compare_leaves_the_pin_out_only_with_empty_pin(tmp_path, capsys):
     _, answers_path, _ = _case(tmp_path)
     book = _book(tmp_path, capsys, answers_path, "--empty-pin")
-    assert _run(capsys, "compare", "--workbook", str(book), "--answers", str(answers_path), "--empty-pin") == (0, [])
+    # one line names the key that is left out; it changes no exit code (amendment 228, 228.3 item 3)
+    not_compared = {"code": "not_compared", "file": "answers", "where": "source_sheet_sha256",
+                    "rule": commands.RULE_EMPTY_PIN}
+    assert _run(capsys, "compare", "--workbook", str(book), "--answers", str(answers_path), "--empty-pin") == (
+        0, [not_compared])
     assert _run(capsys, "compare", "--workbook", str(book), "--answers", str(answers_path)) == (
         4, [{"code": "absent", "file": "answers", "where": "source_sheet_sha256"}])
+
+
+def test_compare_with_empty_pin_refuses_a_workbook_whose_pin_is_typed(tmp_path, capsys):
+    _, answers_path, _ = _case(tmp_path)
+    book = _book(tmp_path, capsys, answers_path)
+    assert _run(capsys, "compare", "--workbook", str(book), "--answers", str(answers_path), "--empty-pin") == (
+        3, [{"code": "typed_pin", **PIN_CELL, "rule": commands.RULE_EMPTY_PIN}])
+    # without the flag the typed pin is compared as any key
+    assert _run(capsys, "compare", "--workbook", str(book), "--answers", str(answers_path)) == (0, [])
 
 
 # -- to-json and case-to-json with the source file -----------------------------------------

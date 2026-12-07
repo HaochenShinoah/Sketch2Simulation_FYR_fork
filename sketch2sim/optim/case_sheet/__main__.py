@@ -19,6 +19,9 @@ USAGE, INTERNAL, INTERRUPTED = 2, 5, 130
 
 
 class _Parser(argparse.ArgumentParser):
+    subcommands: dict[str, argparse.ArgumentParser]
+    """The parsers of the commands whose rule of flags the parser alone cannot state."""
+
     def error(self, message: str) -> NoReturn:  # noqa: ARG002 - the message may echo input
         try:
             sys.stderr.write(self.format_usage())
@@ -33,7 +36,7 @@ def _print(line: dict[str, Any]) -> None:
     sys.stdout.write(json.dumps(line, ensure_ascii=True) + "\n")
 
 
-def _parser() -> argparse.ArgumentParser:
+def _parser() -> _Parser:
     parser = _Parser(prog="python -m sketch2sim.optim.case_sheet",
                      description="The case workbook, the source workbook and their converter.")
     commands = parser.add_subparsers(dest="command", required=True, parser_class=_Parser)
@@ -64,11 +67,33 @@ def _parser() -> argparse.ArgumentParser:
     case_to_json = commands.add_parser("case-to-json", help="a whole case's JSON files from its workbooks")
     case_to_json.add_argument("--case-workbook", dest="case_workbook", required=True)
     case_to_json.add_argument("--out", required=True)
-    case_to_json.add_argument("--source-sheet", dest="source_sheet", required=True)
+    case_to_json.add_argument("--source-sheet", dest="source_sheet",
+                              help="the source stays JSON; not with --source-workbook")
+    case_to_json.add_argument("--source-workbook", dest="source_workbook",
+                              help="the source workbook; needs --image")
+    case_to_json.add_argument("--image", help="the drawing's image; only with --source-workbook")
     commands.add_parser("self-check", help="the converter's own check, in memory")
     source_new = commands.add_parser("source-new", help="write the empty source workbook")
     source_new.add_argument("dest")
+    source_from_json = commands.add_parser("source-from-json", help="write the source workbook that holds the files")
+    source_from_json.add_argument("--source", required=True)
+    source_from_json.add_argument("--drawing", required=True)
+    source_from_json.add_argument("--image-file", dest="image_file",
+                                  help="the text of the cell image_file, in place of the drawing record's")
+    source_from_json.add_argument("dest")
+    source_compare = commands.add_parser("source-compare", help="a source workbook's content against the files")
+    source_compare.add_argument("--workbook", required=True)
+    source_compare.add_argument("--source", required=True)
+    source_compare.add_argument("--drawing")
+    parser.subcommands = {"case-to-json": case_to_json}
     return parser
+
+
+def _one_way(args: argparse.Namespace) -> bool:
+    """``case-to-json`` takes either ``--source-sheet``, or ``--source-workbook`` with
+    ``--image`` (amendment 227, 227.3 item 3; amendment 228, 228.3 item 4)."""
+    sheet, book, image = (getattr(args, name) is not None for name in ("source_sheet", "source_workbook", "image"))
+    return (sheet and not book and not image) or (book and image and not sheet)
 
 
 def _run(args: argparse.Namespace) -> tuple[int, list[dict[str, str]]]:
@@ -84,7 +109,12 @@ def _run(args: argparse.Namespace) -> tuple[int, list[dict[str, str]]]:
     if args.command == "to-json":
         return commands.run_to_json(args.workbook, args.out, args.source_sheet)
     if args.command == "case-to-json":
-        return commands.run_case_to_json(args.case_workbook, args.out, args.source_sheet)
+        return commands.run_case_to_json(args.case_workbook, args.out, args.source_sheet, args.source_workbook,
+                                         args.image)
+    if args.command == "source-from-json":
+        return commands.run_source_from_json(args.source, args.drawing, args.dest, args.image_file)
+    if args.command == "source-compare":
+        return commands.run_source_compare(args.workbook, args.source, args.drawing)
     if args.command == "from-json":
         return commands.run_from_json(args.answers, args.reactions, args.dest, args.record, args.empty_pin)
     if args.command == "roundtrip":
@@ -111,7 +141,10 @@ def _silence_stdout() -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = _parser().parse_args(argv)
+    parser = _parser()
+    args = parser.parse_args(argv)
+    if args.command == "case-to-json" and not _one_way(args):
+        parser.subcommands["case-to-json"].error("")
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")

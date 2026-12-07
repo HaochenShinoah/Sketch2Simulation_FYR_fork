@@ -14,15 +14,25 @@ without a source file an empty pin stays a refusal of the loader; and a refusal 
 a value. The same for the source workbook (``source_*``): its catalogue's form, its lists
 against the loader's, the word of a line's reading against the loader's check 2, the
 made-up source's keys and shapes, its empty template read back, the made-up source in its
-tables and through the writer and the reader, and a refusal that never names a value.
+tables and through the writer and the reader, a refusal that never names a value, the
+made-up source and drawing record through the source workbook and back unchanged (as
+``source-from-json`` makes and reads it in memory), each fault of the source workbook's
+structure and cells refused by the strict reader at its cell, the source workbook's panes,
+filters and note boxes beside the case workbook's kept ones, and what the strict reader takes
+(a flag typed TRUE, a list's rows in another order with their positions, an empty sheet
+not_given).
 """
 
 from __future__ import annotations
 
+import io
 import json
 import typing
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
+
+import openpyxl
+from openpyxl.utils import get_column_letter
 
 from .. import design_basis as _basis
 from ..spec_loop import answers as _answers
@@ -31,8 +41,15 @@ from . import commands, examples, source_convert
 from .compare import compare_content
 from .convert import ABSENT, to_tables
 from .reader import read_workbook
-from .tables import Problem, check_cells, make_table
-from .writer import build_workbook, dropdown_rule, workbook_bytes
+from .tables import Problem, Table, check_cells, make_table
+from .writer import (
+    NOTE_HEIGHT,
+    NOTE_WIDTH,
+    build_workbook,
+    dropdown_rule,
+    note_height,
+    workbook_bytes,
+)
 
 __all__ = ["CHECKS", "run"]
 
@@ -413,6 +430,259 @@ def _source_messages() -> bool:
     return len(lines) >= 6 and len(found) >= 4 and _MARK not in text and "7731" not in text
 
 
+def _source_round_trip() -> bool:
+    """The fuller made-up source sheet and its drawing record through the source workbook,
+    made and read back in memory as ``source-from-json`` does: every key, every shape of a
+    value, both flags and the image's two cells come back exactly, in the format's order."""
+    source = examples.source_full()
+    drawing = examples.drawing_example(source)
+    data, out, kinds, code = commands.source_hold(source, drawing)
+    if data is None or code != commands.OK or out or kinds:
+        return False
+    built, problems = commands.read_source_back(data)
+    return (
+        built is not None
+        and not problems
+        and commands.dump(built.source) == commands.dump(source)
+        and built.image == drawing["images"]
+    )
+
+
+def _copy(tables: Mapping[str, Table]) -> dict[str, Table]:
+    return {name: Table(t.sheet, dict(t.letters), [(n, dict(row)) for n, row in t.rows]) for name, t in tables.items()}
+
+
+def _row(table: Table, text: str, column: str = "id") -> tuple[int, dict[str, Any]]:
+    """The first row of ``table`` whose cell ``column`` holds ``text``."""
+    return next((number, row) for number, row in table.rows if row.get(column) == text)
+
+
+def _faults() -> list[Callable[[dict[str, Table]], tuple[str, str, str]]]:
+    """Each fault of the source workbook's structure, made in a copy of the made-up source's
+    tables: the code, the sheet and the cell that the reader must name."""
+
+    def two_values(t: dict[str, Table]) -> tuple[str, str, str]:
+        number, row = _row(t["lines"], "p01")
+        row["value_text"] = _MARK
+        return "two_values", "lines", t["lines"].cell(number, "value_text")
+
+    def no_value(t: dict[str, Table]) -> tuple[str, str, str]:
+        number, row = _row(t["lines"], "p01")
+        del row["value"]
+        return "empty", "lines", t["lines"].cell(number, "value")
+
+    def parts_of_a_value(t: dict[str, Table]) -> tuple[str, str, str]:
+        number, row = _row(t["parts"], "p02", "line_id")
+        row["line_id"] = "p01"
+        return "two_values", "parts", t["parts"].cell(number, "line_id")
+
+    def parts_of_no_line(t: dict[str, Table]) -> tuple[str, str, str]:
+        number, row = _row(t["parts"], "p02", "line_id")
+        row["line_id"] = _MARK
+        return "reference", "parts", t["parts"].cell(number, "line_id")
+
+    def converted_from_no_line(t: dict[str, Table]) -> tuple[str, str, str]:
+        number, row = _row(t["lines"], "p14")
+        row["converted_from"] = _MARK
+        return "reference", "lines", t["lines"].cell(number, "converted_from")
+
+    def id_twice(t: dict[str, Table]) -> tuple[str, str, str]:
+        number, row = _row(t["lines"], "p03")
+        row["id"] = "p01"
+        return "duplicate", "lines", t["lines"].cell(number, "id")
+
+    def no_id(t: dict[str, Table]) -> tuple[str, str, str]:
+        number, row = _row(t["lines"], "p03")
+        del row["id"]
+        return "empty", "lines", t["lines"].cell(number, "id")
+
+    def position(t: dict[str, Table]) -> tuple[str, str, str]:
+        # a list of three elements has no position 4
+        number, row = [(n, r) for n, r in t["parts"].rows if r["line_id"] == "p17"][1]
+        row["position"] = 4
+        return "position", "parts", t["parts"].cell(number, "position")
+
+    def position_twice(t: dict[str, Table]) -> tuple[str, str, str]:
+        number, row = [(n, r) for n, r in t["parts"].rows if r["line_id"] == "p17"][1]
+        row["position"] = 1
+        return "duplicate", "parts", t["parts"].cell(number, "position")
+
+    def name_listed_and_not(t: dict[str, Table]) -> tuple[str, str, str]:
+        # the second element of a named list loses its position
+        number, row = [(n, r) for n, r in t["parts"].rows if r["line_id"] == "p16"][1]
+        del row["position"]
+        return "empty", "parts", t["parts"].cell(number, "position")
+
+    def part_without_value(t: dict[str, Table]) -> tuple[str, str, str]:
+        number, row = [(n, r) for n, r in t["parts"].rows if r["line_id"] == "p16"][2]
+        del row["value"]
+        return "empty", "parts", t["parts"].cell(number, "value")
+
+    def half_named(t: dict[str, Table]) -> tuple[str, str, str]:
+        number, row = _row(t["parts"], "p02", "line_id")
+        del row["key"]
+        return "empty", "parts", t["parts"].cell(number, "key")
+
+    def number_as_text(t: dict[str, Table]) -> tuple[str, str, str]:
+        number, row = _row(t["lines"], "p10")
+        row["value_text"] = "1e3"
+        return "number_like", "lines", t["lines"].cell(number, "value_text")
+
+    def unit_with_a_space(t: dict[str, Table]) -> tuple[str, str, str]:
+        number, row = _row(t["lines"], "p01")
+        row["unit"] += " "
+        return "spaces", "lines", t["lines"].cell(number, "unit")
+
+    def flag_number(t: dict[str, Table]) -> tuple[str, str, str]:
+        number, row = _row(t["lines"], "p15")
+        row["value_added_in_copy"] = 1
+        return "not_in_list", "lines", t["lines"].cell(number, "value_added_in_copy")
+
+    def flag_word(t: dict[str, Table]) -> tuple[str, str, str]:
+        number, row = _row(t["lines"], "p15")
+        row["value_added_in_copy"] = "yes"
+        return "not_in_list", "lines", t["lines"].cell(number, "value_added_in_copy")
+
+    def text_value(t: dict[str, Table]) -> tuple[str, str, str]:
+        number, row = _row(t["lines"], "p01")
+        row["value"] = _MARK
+        return "not_number", "lines", t["lines"].cell(number, "value")
+
+    def float_text(t: dict[str, Table]) -> tuple[str, str, str]:
+        # a text that only float reads as a number
+        number, row = _row(t["lines"], "p10")
+        row["value_text"] = "nan"
+        return "number_like", "lines", t["lines"].cell(number, "value_text")
+
+    def part_two_values(t: dict[str, Table]) -> tuple[str, str, str]:
+        number, row = next((n, r) for n, r in t["parts"].rows if "value" in r)
+        row["value_text"] = _MARK
+        return "two_values", "parts", t["parts"].cell(number, "value_text")
+
+    def key_twice(t: dict[str, Table]) -> tuple[str, str, str]:
+        # p02 is an object of three named values, none of them a list
+        rows = [(n, r) for n, r in t["parts"].rows if r["line_id"] == "p02"]
+        number, row = rows[1]
+        row["key"] = rows[0][1]["key"]
+        return "duplicate", "parts", t["parts"].cell(number, "key")
+
+    def two_targets(t: dict[str, Table]) -> tuple[str, str, str]:
+        # p09 is the production target; a later line of that class is named at its class cell
+        number, row = _row(t["lines"], "p12")
+        row["class"] = cat.TARGET_CLASS
+        return "duplicate", "lines", t["lines"].cell(number, "class")
+
+    def no_case(t: dict[str, Table]) -> tuple[str, str, str]:
+        number, row = t["source"].rows[0]
+        del row["case"]
+        return "empty", "source", t["source"].cell(number, "case")
+
+    def second_source_row(t: dict[str, Table]) -> tuple[str, str, str]:
+        t["source"].rows.append((3, {"case": _MARK}))
+        return "outside_table", "source", t["source"].cell(3, "case")
+
+    return [two_values, no_value, text_value, parts_of_a_value, parts_of_no_line, converted_from_no_line, id_twice,
+            no_id, two_targets, position, position_twice, name_listed_and_not, part_without_value,
+            part_two_values, half_named, key_twice, number_as_text, float_text, unit_with_a_space, flag_number,
+            flag_word, no_case, second_source_row]
+
+
+def _source_reader() -> bool:
+    """The strict reader names each fault of the structure at its cell, once, and no value."""
+    source = examples.source_full()
+    tables, problems = source_convert.to_tables(source, examples.drawing_example(source))
+    if problems or check_cells(tables) or source_convert.from_tables(tables).problems:
+        return False
+    lines = []
+    for fault in _faults():
+        copied = _copy(tables)
+        expected = fault(copied)
+        found = check_cells(copied) + source_convert.from_tables(copied).problems
+        # one fault, one problem, at its cell
+        if [(p.code, p.sheet, p.cell) for p in found] != [expected]:
+            return False
+        lines += [p.line() for p in found]
+    text = json.dumps(lines)
+    return _MARK not in text and "7731" not in text
+
+
+def _source_handling() -> bool:
+    """The handling of the source workbook (amendment 231, 231.10: the one message on the
+    layout, C): the panes of sheet lines frozen at E2 and of the others at A2; an auto filter on
+    lines, parts and not_given from A1 to the last column and the last row written (row 1 when
+    the sheet is empty), none on sheet source; note boxes of 320 px that grow with their notes
+    from 60 px. The case workbook keeps its panes at A2, no filter and note boxes of 60 px."""
+    source = examples.source_full()
+    tables, problems = source_convert.to_tables(source, examples.drawing_example(source))
+    if problems:
+        return False
+    for given in (tables, None):
+        book = openpyxl.load_workbook(io.BytesIO(workbook_bytes(build_workbook(given, cat.SOURCE_SHEETS))))
+        for sheet in cat.SOURCE_SHEETS:
+            ws = book[sheet.name]
+            last = max((number for number, _ in tables[sheet.name].rows), default=1) if given else 1
+            ref = f"A1:{get_column_letter(len(sheet.columns))}{last}"
+            if ws.freeze_panes != ("E2" if sheet.name == "lines" else "A2"):
+                return False
+            if ws.auto_filter.ref != (None if sheet.name == "source" else ref):
+                return False
+    case = openpyxl.load_workbook(io.BytesIO(workbook_bytes(build_workbook())))
+    if any(ws.freeze_panes != "A2" or ws.auto_filter.ref is not None for ws in case.worksheets):
+        return False
+    made = build_workbook(sheets=cat.SOURCE_SHEETS)
+    boxes = [
+        (made[sheet.name].cell(1, index).comment, column.note)
+        for sheet in cat.SOURCE_SHEETS
+        for index, column in enumerate(sheet.columns, 1)
+    ]
+    case_boxes = [cell.comment for ws in build_workbook().worksheets for cell in ws[1]]
+    return (
+        all(box.width == NOTE_WIDTH and box.height == note_height(note, True) >= NOTE_HEIGHT for box, note in boxes)
+        and any(box.height > NOTE_HEIGHT for box, _ in boxes)
+        and all(box.width == NOTE_WIDTH and box.height == NOTE_HEIGHT for box in case_boxes)
+        and [note_height("x" * n, True) for n in (150, 151, 195, 196)] == [60, 75, 75, 90]
+    )
+
+
+def _source_takes() -> bool:
+    """What the strict reader takes (amendment 231, 231.9, B): the flag typed as a real TRUE
+    or FALSE or as its word in any case of letters, read as the boolean; the rows of a list in
+    another order with their positions, and the rows of a named list apart, read as the same
+    value; an empty sheet not_given, read as an empty list."""
+    source = examples.source_full()
+    drawing = examples.drawing_example(source)
+    tables, problems = source_convert.to_tables(source, drawing)
+    if problems:
+        return False
+    expected = commands.dump(source)
+
+    def back(t: Mapping[str, Table]) -> bytes | None:
+        built = source_convert.from_tables(t)
+        return None if check_cells(t) or built.problems else commands.dump(built.source)
+
+    for true, false in ((True, False), ("TRUE", "FALSE"), ("True", "fAlSe")):
+        copied = _copy(tables)
+        _row(copied["lines"], "p15")[1]["value_added_in_copy"] = true
+        _row(copied["lines"], "p17")[1]["value_added_in_copy"] = false
+        if back(copied) != expected:
+            return False
+    copied = _copy(tables)
+    rows = copied["parts"].rows
+    # the rows of each list reversed and the rows of the named list set apart, each keeping its position
+    p16 = [row for _, row in rows if row["line_id"] == "p16"]
+    p17 = [row for _, row in rows if row["line_id"] == "p17"]
+    others = [row for _, row in rows if row["line_id"] not in ("p16", "p17")]
+    order = [p16[1], *p17[::-1], p16[2], p16[3], *others, p16[0]]
+    copied["parts"].rows = [(number, row) for number, row in enumerate(order, 2)]
+    if back(copied) != expected:
+        return False
+    empty = examples.source_full()
+    empty["not_given"] = []
+    tables_e, problems_e = source_convert.to_tables(empty, examples.drawing_example(empty))
+    built = source_convert.from_tables(tables_e)
+    return not problems_e and not tables_e["not_given"].rows and built.source["not_given"] == [] and not built.problems
+
+
 CHECKS: tuple[tuple[str, Callable[[], bool]], ...] = (
     ("catalogue", _catalogue),
     ("lists", _lists),
@@ -431,6 +701,10 @@ CHECKS: tuple[tuple[str, Callable[[], bool]], ...] = (
     ("source_template", _source_template),
     ("source_tables", _source_tables),
     ("source_messages", _source_messages),
+    ("source_round_trip", _source_round_trip),
+    ("source_reader", _source_reader),
+    ("source_handling", _source_handling),
+    ("source_takes", _source_takes),
 )
 
 

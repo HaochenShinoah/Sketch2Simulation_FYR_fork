@@ -35,6 +35,7 @@ __all__ = [
     "Problem",
     "Table",
     "check_cells",
+    "is_finite",
     "is_number",
     "is_whole",
     "make_table",
@@ -60,6 +61,7 @@ RULES: dict[str, str] = {
         "a text holds no control character, no carriage return, no character that XML cannot hold,"
         " no escape _xHHHH_, and at most 32767 characters"
     ),
+    "number_like": "a value given as a text is no text that reads as a number: a number goes into the column value",
     "key_order": "the workbook writes the keys of an object in the order of the formats",
     "absent_key": "the workbook writes the limits of a reactions file as a list, an empty one when there are none",
     "not_held": "a workbook is written only when it holds every value of the files",
@@ -113,6 +115,17 @@ def is_whole(value: Any) -> bool:
     return isinstance(value, int) or (math.isfinite(value) and float(value).is_integer())
 
 
+def is_finite(value: Any) -> bool:
+    """A number that a cell holds: a finite float, or an int that a float can hold. A file
+    made by hand can hold an int too large for a float."""
+    if not is_number(value):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def number_survives(value: Any) -> bool:
     """Whether a number comes back from a cell as the same number.
 
@@ -121,7 +134,7 @@ def number_survives(value: Any) -> bool:
     A float that needs 17 significant digits changes in value, and so does an int of more
     than 16 digits.
     """
-    if not is_number(value) or not math.isfinite(value):
+    if not is_finite(value):
         return False
     text = format(value, ".16g")
     back: int | float = float(text) if any(c in text for c in ".eE") else int(text)
@@ -152,6 +165,20 @@ _DATES = (datetime.datetime, datetime.date, datetime.time, datetime.timedelta)
 
 def _number_text(text: str) -> bool:
     return _NUMBER_TEXT.fullmatch(text.strip()) is not None
+
+
+def reads_as_number(text: str) -> bool:
+    """Whether a text reads as a number: the number text above (a sign, digits with commas, a
+    point, an exponent, a % sign at the end), or what Python's ``float`` reads after a strip
+    (also nan, inf, infinity and 1_000). A text that holds digits among other signs, such as
+    a name with a number or digits with a unit, does not."""
+    if _number_text(text):
+        return True
+    try:
+        float(text.strip())
+    except ValueError:
+        return False
+    return True
 
 
 @dataclass
@@ -197,10 +224,18 @@ def cell_problem(kind: str, column: cat.Column, value: Any) -> str | None:
     ``value`` is a value of Python as the cell holds it (str, int, float or bool); an
     empty cell is never passed. A text cell follows :func:`text_problem`, and a cell of a
     name or a reference (``Column.trimmed``) holds no space at either end (``spaces``):
-    such a space cannot be seen, and a reference with it names no row.
+    such a space cannot be seen, and a reference with it names no row. A value given as a
+    text (``Column.no_number_text``) is no text that reads as a number (``number_like``).
+    The one flag cell of the source workbook (``Column.flag``) takes a real TRUE or FALSE,
+    tested before any number, or a word of its list in any case of letters; every other
+    text and every number, 1 and 0 included, is ``not_in_list``.
     """
     if isinstance(value, _DATES):
         return "date"
+    if column.flag:
+        if isinstance(value, bool) or (isinstance(value, str) and value.lower() in column.choices):
+            return None
+        return "not_in_list"
     if kind == cat.COMPOSITION:
         return "composition_value"
     if kind in (cat.TEXT, cat.WORD):
@@ -211,13 +246,15 @@ def cell_problem(kind: str, column: cat.Column, value: Any) -> str | None:
         code = text_problem(value)
         if code:
             return code
+        if column.no_number_text and reads_as_number(value):
+            return "number_like"
         if column.trimmed and value != value.strip():
             return "spaces"
         return None
     # NUMBER or COUNT
     if isinstance(value, str):
         return "number_text" if _number_text(value) else "not_number"
-    if not is_number(value) or not math.isfinite(value):
+    if not is_finite(value):
         return "not_number"
     if kind == cat.COUNT and not is_whole(value):
         return "not_whole"
@@ -227,7 +264,8 @@ def cell_problem(kind: str, column: cat.Column, value: Any) -> str | None:
 def check_cells(tables: Mapping[str, Table]) -> list[Problem]:
     """The problems of the cells' contents: a text where a number belongs, number text, a
     word outside its list, a count that is not whole, a value on a composition's row, a
-    text that a cell cannot hold, a space at an end of a name or a reference."""
+    text that a cell cannot hold, a space at an end of a name or a reference, a value given
+    as a text that reads as a number, a flag that is not one of its words."""
     problems: list[Problem] = []
     for table in tables.values():
         for number, row in table.rows:

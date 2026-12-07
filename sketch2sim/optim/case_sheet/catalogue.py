@@ -9,7 +9,8 @@ sheets of single cells (``case`` and ``product``; ``source``) hold exactly one r
 cell means that the key is absent; in the source workbook an empty unit cell is the empty
 text. Rows keep their order: it gives the order of a list and the order of the keys of a
 mapping that rows build (a composition, a stoichiometry, the orders, the constants of a set,
-the parts of a source line's value).
+the named parts of a source line's value). In the source workbook's sheet ``parts`` the
+positions alone give the order of a list's elements, never the order of the rows.
 
 The closed lists are imported, never copied: from the loader of the answer sheet
 (:mod:`sketch2sim.optim.spec_loop.answers`), from the Literal types and the fields of the
@@ -51,6 +52,7 @@ __all__ = [
     "Sheet",
     "sheet",
     "source_sheet",
+    "unit_list",
     "value_kind",
 ]
 
@@ -285,7 +287,11 @@ AUDIT = "audit"
 @dataclass(frozen=True)
 class Column:
     """One column of a sheet: its header, its kind, its one-line note and its list.
-    ``trimmed``: a name or a reference, which holds no space at either end."""
+    ``trimmed``: a name or a reference, which holds no space at either end.
+    ``no_number_text``: a text column that refuses a text that reads as a number (a value
+    given as a text in the source workbook). ``flag``: the one flag cell of the source
+    workbook, which takes a real TRUE or FALSE of Excel, or a word of its list in any case of
+    letters (amendment 231, 231.9 item 4: the one message on the layout, B.4)."""
 
     name: str
     kind: str
@@ -294,16 +300,25 @@ class Column:
     audit: bool = False
     width: int = 16
     trimmed: bool = False
+    no_number_text: bool = False
+    flag: bool = False
 
 
 @dataclass(frozen=True)
 class Sheet:
-    """One sheet: a plain table; ``single`` when it holds exactly one row of cells."""
+    """One sheet: a plain table; ``single`` when it holds exactly one row of cells. The
+    handling of the source workbook's sheets (amendment 231, 231.10: the one message on the
+    layout, C): ``freeze``, the cell at which the panes are frozen; ``auto_filter``, a filter
+    over the table's header and rows; ``growing_notes``, a note box whose height grows with
+    its note. The case workbook keeps the defaults."""
 
     name: str
     columns: tuple[Column, ...]
     single: bool
     note: str
+    freeze: str = "A2"
+    auto_filter: bool = False
+    growing_notes: bool = False
 
     def column(self, name: str) -> Column:
         for column in self.columns:
@@ -675,6 +690,11 @@ SOURCE_FORMAT = _answers.SOURCE_FORMAT_ID
 QUANTITIES: tuple[str, ...] = tuple(_answers.QUANTITIES)
 """Every quantity class: those that may be a specification, then the comparison-only ones."""
 SOURCE_CLASSES: tuple[str, ...] = tuple(_answers.SOURCE_CLASSES)
+TARGET_CLASS = "production target"
+"""The class of the one line, at most, that prints the flow of the target product: the
+loader's ``check_source`` refuses a second one, and the reader names it at its cell."""
+if TARGET_CLASS not in SOURCE_CLASSES:  # pragma: no cover - a change of the loader
+    raise ImportError("the loader's classes no longer hold production target")
 READINGS = ("user",)
 """The word of a line's ``reading`` (``ANSWERS_FORMAT.md``). The loader names it inline, in
 ``check_against_source``, with no list to import; the self-check ``source_readings`` and a
@@ -711,123 +731,184 @@ if it is one of these; any other key is named by its position. The keys of a val
 are always named by their position."""
 
 
-def _place_columns(label_note: str) -> tuple[Column, ...]:
+_ROLE = "Required for a stream: feed, product or internal. Empty for the other kinds."
+
+
+def _place_columns(label_note: str, role_note: str = _ROLE) -> tuple[Column, ...]:
     return (
         Column("kind", WORD, "Where it is: a stream, a unit, a column, or the case.", PLACE_KINDS, width=10),
         Column("label", TEXT, label_note, trimmed=True),
-        Column("role", WORD, "Streams only: feed, product or internal.", ROLES, width=10),
+        Column("role", WORD, role_note, ROLES, width=10),
         Column("port", WORD, "Units only, optional: inlet or outlet.", PORTS, width=10),
         Column("part", WORD, "Columns only, optional: top, bottom, condenser or reboiler.", PARTS, width=11),
     )
 
 
+def _either(words: tuple[str, ...]) -> str:
+    """Words of a list in a sentence: ``a, b or c``."""
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " or " + words[-1]
+
+
+def unit_list() -> str:
+    """The units that an answer's quantity takes, from ``UNITS`` of the loader, each quantity
+    apart: ``QUANTITY unit, unit; QUANTITY unit; ...``, the empty unit written as the word
+    empty (the note of the column unit of sheet lines)."""
+    return "; ".join(
+        f"{quantity} " + ", ".join(unit if unit else "empty" for unit in units)
+        for quantity, units in _answers.UNITS.items()
+    )
+
+
 _SOURCE_LABEL = "The label as the drawing prints it, or the name the source gives where the drawing prints none."
+_CASE_LABEL = "For kind case: the case label, the same text as the cell case of sheet source (no code checks this)."
+# the answer check holds a cited line's place against the entry's location, and the package and the
+# components carry the location of kind case with the case workbook's case (the code wins)
+_LINE_CASE_LABEL = (
+    "For kind case: the case label, the same text as the cell case of sheet source (the answer check compares it"
+    " only on a line that an answer cites, as the package and the components do)."
+)
+_LINE_LABEL = (
+    f"{_SOURCE_LABEL} It is the same text as the label of the case workbook's entry that cites this line: the answer"
+    f" check compares the two places. {_LINE_CASE_LABEL}"
+)
+_NOT_GIVEN_LABEL = f"{_SOURCE_LABEL} {_CASE_LABEL}"
+_NOTES = {
+    "case": (
+        "The case's label: the name of the case folder, and the same text as the cell case of the case workbook. The"
+        " run stops when the three differ."
+    ),
+    "image_file": (
+        "The drawing's image in the case folder: downloads/CASE.png, where CASE is the case label. The converter"
+        " writes this text into drawing.json. No check reads the name: the run checks the image by its SHA-256 alone."
+    ),
+    "id": (
+        "The line's id, unique in the file. For a new case: type p01 in the first row and drag it down; Excel counts"
+        " p02, p03 and so on. Once an id is named elsewhere (source_ref of the case workbook, converted_from, sheet"
+        " parts), never change it: give a new line a new id, and never renumber by a second drag."
+    ),
+    "class": (
+        "specification, comparison only, or production target (one line at most: the printed flow of the target"
+        f" product). A line of quantity {_either(_answers.COMPARISON_QUANTITIES)} is never a specification: the check"
+        " refuses it. A printed value of F1 to F10 of USER_SHEET.md (for example an internal flow or a solved result)"
+        " is comparison only too; no code checks that."
+    ),
+    "value": (
+        "The value, when it is a number. Type the number alone: no unit, no % sign, no formula. Every line needs a"
+        " value: a number here, a text in value_text, or rows in sheet parts for a composition or a list (then both"
+        " value cells stay empty). A line that an answer cites holds the same number as the answer."
+    ),
+    "value_text": (
+        f"The value, when it is a text: a name, or {_either(_answers.CONDENSER_TYPES)} for a condenser_type. Never a"
+        " number."
+    ),
+    "unit": (
+        "The unit as printed; an empty cell is the empty unit. An answer may cite the line only if the unit fits its"
+        f" quantity: {unit_list()}. Else, for a specification line, add a converted line (see converted_from). The"
+        " code refuses no line for this."
+    ),
+    "basis": (
+        "A composition or a purity: mole or mass. An answer that cites the line carries the same basis. The product"
+        " purity of the case workbook is always mole: convert a mass purity in a second line (see converted_from)."
+    ),
+    "pressure_basis": (
+        "A pressure only, never a pressure_drop: absolute or gauge. An answer that cites the line carries the same"
+        " pressure basis."
+    ),
+    "converted_from": (
+        "Fill it only on a converted line: the id of the line in this sheet whose printed value was converted (a"
+        " unit, a percent, a mass basis, or component flows turned into fractions). A filled cell makes the line a"
+        " converted line: then arithmetic is required, and the id must stand in column id."
+    ),
+    "arithmetic": "Required on a converted line: the conversion written out, for example 12.5 / 100 = 0.125.",
+    "reading": (
+        "user, when the value is your own reading and not printed in the source (always for the HYSYS component"
+        " names and the package that you choose). Empty for a printed value. The answer check reads it: an answer"
+        " with source drawing may not point to such a line."
+    ),
+    "value_added_in_copy": (
+        "Optional: true when the source names the line without its value and this copy adds the value from the cited"
+        " source. Leave empty otherwise. The converter writes the JSON value true or false."
+    ),
+    "line_id": (
+        "The id of the line (sheet lines) whose value is made of these parts. Keep the rows of one line together. The"
+        " elements of a list are ordered by position; the names of a set of named values keep the order of their"
+        " rows."
+    ),
+    "key": (
+        "The name of the part in a set of named values (for example a component of a composition). When that named"
+        " value is a list, write the name on each element's row, with its position. Leave it empty only when the"
+        " whole value is a list."
+    ),
+    "position": "The element's place in a list: 1, 2, 3 and so on. Leave it empty for a single value under a key.",
+    "part_value": "The part's value, when it is a number; a zero is typed 0.",
+    "answer": (
+        "not given (a short reason in brackets may follow), or the name of a DEFAULT rule of the code in the form"
+        " defaults.csv row ID or step_defaults.csv row ID. No check of the run reads this sheet: it records what the"
+        " source does not give."
+    ),
+}
+"""The notes of the source workbook's header cells (amendment 231, 231.8: the one message on
+the layout, A), held against the code: the case labels (``answer_problems`` of the chain),
+the place check and ``check_source`` of the loader, and ``UNITS``."""
 
 SOURCE_SHEETS: tuple[Sheet, ...] = (
     Sheet(
         "source",
         (
-            Column("case", TEXT, "The case's label, the same as in the case workbook.", trimmed=True),
+            Column("case", TEXT, _NOTES["case"], trimmed=True),
             Column("citation", TEXT, "The source, as text: the book or the paper, and where in it.", width=40),
-            Column(
-                "image_file",
-                TEXT,
-                "The drawing's image as the drawing record names it (for example downloads/CASE.png).",
-                width=24,
-                trimmed=True,
-            ),
+            Column("image_file", TEXT, _NOTES["image_file"], width=24, trimmed=True),
             Column(
                 "image_sha256",
                 TEXT,
                 "The image's SHA-256 (64 lowercase hex digits); left empty, the converter fills it from the image.",
                 width=66,
+                trimmed=True,
             ),
         ),
         single=True,
         note="The source: the case, the citation, and the drawing's image with its SHA-256.",
+        growing_notes=True,
     ),
     Sheet(
         "lines",
         (
-            Column("id", TEXT, "The line's id, unique in the file (for example p01).", width=10, trimmed=True),
+            Column("id", TEXT, _NOTES["id"], width=10, trimmed=True),
             Column("quantity", WORD, "What the value is: one quantity class of ANSWERS_FORMAT.md.", QUANTITIES, width=18),
-            *_place_columns(_SOURCE_LABEL),
-            Column(
-                "class",
-                WORD,
-                "specification, comparison only, or production target (one line at most).",
-                SOURCE_CLASSES,
-                width=18,
-            ),
-            Column("value", NUMBER, "The value, when it is a number."),
-            Column(
-                "value_text",
-                TEXT,
-                "The value, when it is a text. When the value has parts (sheet parts), both value cells stay empty.",
-                width=18,
-            ),
-            Column("unit", TEXT, "The unit as the source prints it; an empty cell is no unit (a count, a name).", width=10),
-            Column("basis", WORD, "A composition or a purity: mole or mass.", BASES, width=10),
-            Column("pressure_basis", WORD, "A pressure: absolute or gauge.", PRESSURE_BASES, width=15),
-            Column(
-                "converted_from",
-                TEXT,
-                "Audit, on a converted line: the id of the printed line.",
-                audit=True,
-                width=15,
-                trimmed=True,
-            ),
-            Column("arithmetic", TEXT, "Audit, on a converted line: the conversion written out.", audit=True, width=30),
-            Column(
-                "reading",
-                WORD,
-                "Audit, optional: user, when the line is the user's own reading of the source.",
-                READINGS,
-                audit=True,
-                width=10,
-            ),
-            Column(
-                "value_added_in_copy",
-                WORD,
-                "Audit, optional: true when this copy adds the value from the cited source.",
-                FLAG_WORDS,
-                audit=True,
-                width=20,
-            ),
+            *_place_columns(_LINE_LABEL),
+            Column("class", WORD, _NOTES["class"], SOURCE_CLASSES, width=18),
+            Column("value", NUMBER, _NOTES["value"]),
+            Column("value_text", TEXT, _NOTES["value_text"], width=18, trimmed=True, no_number_text=True),
+            Column("unit", TEXT, _NOTES["unit"], width=10, trimmed=True),
+            Column("basis", WORD, _NOTES["basis"], BASES, width=10),
+            Column("pressure_basis", WORD, _NOTES["pressure_basis"], PRESSURE_BASES, width=15),
+            Column("converted_from", TEXT, _NOTES["converted_from"], audit=True, width=15, trimmed=True),
+            Column("arithmetic", TEXT, _NOTES["arithmetic"], audit=True, width=30),
+            Column("reading", WORD, _NOTES["reading"], READINGS, audit=True, width=10),
+            Column("value_added_in_copy", WORD, _NOTES["value_added_in_copy"], FLAG_WORDS, audit=True, width=20,
+                   flag=True),
             Column("note", TEXT, "Audit, optional: a note on the line.", audit=True, width=24),
         ),
         single=False,
         note="One line of the source per row, in the source's order: what it prints, where, and its class.",
+        freeze="E2",
+        auto_filter=True,
+        growing_notes=True,
     ),
     Sheet(
         "parts",
         (
-            Column(
-                "line_id",
-                TEXT,
-                "The id of the line (sheet lines) whose value is made of these parts.",
-                width=10,
-                trimmed=True,
-            ),
-            Column(
-                "key",
-                TEXT,
-                "In a set of named values (for example a composition): the part's name, such as a component. "
-                "Empty in a list.",
-                width=22,
-                trimmed=True,
-            ),
-            Column(
-                "position",
-                COUNT,
-                "In a list: the element's position, 1, 2, 3 ...; empty for a single value under a key.",
-                width=10,
-            ),
-            Column("value", NUMBER, "The part's value, when it is a number."),
-            Column("value_text", TEXT, "The part's value, when it is a text.", width=18),
+            Column("line_id", TEXT, _NOTES["line_id"], width=10, trimmed=True),
+            Column("key", TEXT, _NOTES["key"], width=22, trimmed=True),
+            Column("position", COUNT, _NOTES["position"], width=10),
+            Column("value", NUMBER, _NOTES["part_value"]),
+            Column("value_text", TEXT, "The part's value, when it is a text.", width=18, trimmed=True,
+                   no_number_text=True),
         ),
         single=False,
         note="The parts of a value that is a set of named values or a list: one row per part, in order.",
+        auto_filter=True,
+        growing_notes=True,
     ),
     Sheet(
         "not_given",
@@ -839,17 +920,15 @@ SOURCE_SHEETS: tuple[Sheet, ...] = (
                 QUANTITIES,
                 width=18,
             ),
-            *_place_columns(_SOURCE_LABEL),
-            Column(
-                "answer",
-                TEXT,
-                "'not given', or the name of a DEFAULT rule that exists before the tag.",
-                width=24,
-                trimmed=True,
-            ),
+            # no check of the run reads a row of not_given, so nothing requires its role: the role note
+            # says so in the words of the note of answer (the code wins)
+            *_place_columns(_NOT_GIVEN_LABEL, _ROLE + " No check of the run reads this sheet."),
+            Column("answer", TEXT, _NOTES["answer"], width=24, trimmed=True),
         ),
         single=False,
         note="The values that a run needs and the source does not give, one per row.",
+        auto_filter=True,
+        growing_notes=True,
     ),
 )
 """The sheets of the source workbook ``source_CASE.xlsx``, in the workbook's order."""
