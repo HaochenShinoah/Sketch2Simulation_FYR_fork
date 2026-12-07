@@ -37,7 +37,7 @@ Each case folder holds the inputs of one run in the sets' form, and nothing else
    ```
 
 4. The key file `.env` in the clone's top folder: one line `OPENAI_API_KEY=...` with your key, and no line that begins with `S2S_`. Git ignores this file. The two scripts here never open it; the Python code reads the key from it. A `.env` of 0 bytes counts as none, and the facts of `-PrintOnly` then say `.env at the root: empty`.
-5. The protected file `tools\hysys_probes\results\probe16_cs4_oracle.hsc`. Git does not hold it, and without it every HYSYS stage refuses: the light gate hashes it before and after each HYSYS stage, as a guard that it stays unchanged, and never opens it as a HYSYS case. Before the first run, copy it there by hand from the authors. When it is missing, the run script refuses to start in a plain clone. A chain run without it stops at once at the stage `fork`, the first HYSYS stage (chain exit 4), and the file `runs\RUNNAME\stage_fork.err.txt` holds the message `the protected case probe16_cs4_oracle.hsc is found 0 times`. Check it with `(Get-FileHash -Algorithm SHA256 tools\hysys_probes\results\probe16_cs4_oracle.hsc).Hash`. It must print `9D5EE289261ABE28EDBC5327F8CDDB3E477FE4BC6BD982B27445C8744636D048`. Nobody opens this file.
+5. The protected file `tools\hysys_probes\results\probe16_cs4_oracle.hsc`. Git does not hold it, and without it every HYSYS stage refuses: the light gate hashes it before and after each HYSYS stage, as a guard that it stays unchanged, and never opens it as a HYSYS case. Before the first run, copy it there by hand from the authors. When it is missing, the run script refuses to start in a plain clone, before any stage (`-PrintOnly` does not ask for it). Line 1 started by hand without it stops at once at the stage `fork`, the first HYSYS stage (chain exit 4), and the file `runs\RUNNAME\stage_fork.err.txt` holds the message `the protected case probe16_cs4_oracle.hsc is found 0 times`. Check it with `(Get-FileHash -Algorithm SHA256 tools\hysys_probes\results\probe16_cs4_oracle.hsc).Hash`. It must print `9D5EE289261ABE28EDBC5327F8CDDB3E477FE4BC6BD982B27445C8744636D048`. Nobody opens this file.
 6. `git status --porcelain` prints one line only: `?? tools/hysys_probes/results/probe16_cs4_oracle.hsc`. Nothing at all means that the protected file is missing.
 
 ## Running one case
@@ -51,7 +51,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\case_studies\run_case_stud
 - `-Case` names a case folder: `cs4`, or `Test1` to `Test6`.
 - `-Machine` is a short label of the computer (letters and digits, at most 12; default `local`). `-Attempt` is a whole number from 1 (default 1).
 - The run is named after the case, the machine and the attempt, as in `Test1_B1`, unless `-RunName` gives another name. A name may hold letters, digits, `_` and `-` only. A name that begins with `_`, `a_test`, `new_test` or `c_test`, in capitals or not, is refused: these names mark closed run folders, which `show_runs.ps1` never opens.
-- `-PrintOnly` prints a line of facts (the commit, the Python, whether `.env` is there and whether it is empty, whether `OPENAI_API_KEY` is in the window, and how many lines `git status --porcelain` prints), the root, the two lines, and which of them would run. It starts nothing and writes nothing. Begin with it. It refuses only an unknown argument, a parameter out of its form, and a case folder that does not stand or lacks a file, so the other refusals below come only at the real start.
+- `-PrintOnly` prints a line of facts (the commit, the Python, whether `.env` is there and whether it is empty, whether `OPENAI_API_KEY` is in the window, and how many lines `git status --porcelain` prints), the root, the two lines, and which of them would run. It starts nothing and writes nothing. Begin with it. It refuses only an unknown argument, a parameter out of its form, and a case folder that does not stand or lacks a file, so the script's other refusals, listed below, come only at the real start.
 - `-StopAfter STAGE`, with one stage from `checks` to `dry_run`, makes a check run that ends at that stage, with no search. Where a check run with `-StopAfter dry_run` ends with exit 0, the script prints `the search can follow:` and under it the line that starts the search with `-SearchOnly`.
 - `-SearchOnly` runs line 2 alone, into the run folder that line 1 made: give line 1's `-Case` and `-Machine`, and its `-Attempt` or `-RunName`.
 - `-Py` names the Python to use (default: the clone's `.venv\Scripts\python.exe`).
@@ -59,7 +59,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\case_studies\run_case_stud
 The script runs line 1 (the chain, from the drawing to the dry run). Only where line 1 ends with exit 0 and no `-StopAfter` was given does it run line 2 (the search). It makes no retry of its own: "After a stop" below says what to do. The script never removes a marker and never ends a process. Its own exit code is that of the last command that ran.
 
 It refuses to start, with one line that begins with `refused:` and says why, exit code 2 and nothing written, where:
-- an argument is unknown, as a misspelt parameter;
+- an argument is unknown, as a misspelt parameter (`unknown argument(s): ...`);
 - a parameter is out of its form, or `-StopAfter` and `-SearchOnly` are both given;
 - no case folder has that name, or the case folder lacks a file;
 - the Python is missing;
@@ -67,21 +67,21 @@ It refuses to start, with one line that begins with `refused:` and says why, exi
 - no key file and no `OPENAI_API_KEY` are there (a `.env` of 0 bytes counts as none);
 - without `-SearchOnly`, the run's folder or one of its console files exists already; with `-SearchOnly`, the run's folder does not exist;
 - a path of the two lines, of the Python or of a console file holds a double quote or a percent sign, or ends with a backslash;
-- in a plain clone, the protected file does not stand (in a git worktree the chain looks under the main checkout, and the script says so in one line);
+- in a plain clone, the protected file `tools\hysys_probes\results\probe16_cs4_oracle.hsc` does not stand (in a git worktree the chain looks under the main checkout, and the script says so in one line);
 - a marker file `logs\notes_*\HYSYS_IN_USE_*.md` stands under the root;
 - git is missing, or the folder is not a git clone;
 - the clone holds a change other than the protected file.
 
-A refusal of the script is not a stop of the chain: fix what its line names, then start again.
+A refusal of the script is not a stop of the chain: fix what its line names, then start again. A marker file is the one exception: never delete it. While `show_runs.ps1` shows a run of this clone as running, wait for its end; otherwise tell the authors.
 
 ## What the window shows
 
 The window shows the script's own lines only. The chain's output goes to the console file. While a command runs, the script reads the run folder's own records and prints:
 - a line when a stage starts, with its number of ten, its name and what it does, as in `[2/10 fork] Reading the drawing and building the first flowsheet...`;
-- a line when the stage ends, with its exit code and how long it took, as in `[2/10 fork] done: exit 0 in 41m09s`. A stage whose child did not start shows `not started`. The stage `checks` shows no time: its line is `[1/10 checks] passed`, or `[1/10 checks] FAILED: ...` with the chain's exit code. After a failed answer check or freeze check (chain exit 3), that line names `runs\RUNNAME\answer_check.txt` and `runs\RUNNAME\freeze_check.txt`. Where no stage follows it, the window shows `[1/10 checks] ended; its verdict follows after the audit`, and the verdict comes after the audit's line;
+- a line when the stage ends, with its exit code and how long it took, as in `[2/10 fork] done: exit 0 in 41m09s`. A stage whose child did not start shows `not started`. The stage `checks` shows no time: its line is `[1/10 checks] passed`, or `[1/10 checks] FAILED: ...` with the chain's exit code. After a failed answer check or freeze check (chain exit 3), that line names `runs\RUNNAME\answer_check.txt` and `runs\RUNNAME\freeze_check.txt`. Where only the audit follows it, the window shows `[1/10 checks] ended; its verdict follows after the audit`, and the verdict comes after the audit's line;
 - while a stage other than the search runs for more than two minutes, a line every two minutes with the time so far, as in `[4/10 d0] still running, 2m00s so far`. The loop adds its round and part;
 - while the search runs, a line at most every five minutes with the budgeted solves done so far of the 220, the phase and the time so far, as in `[9/10 search] 37 of 220 budgeted solves done, phase: backbone; 41 min so far`;
-- after one Ctrl+C, `interrupted at STAGE: the chain runs its audit and writes its records, then its last line; do not close this window`. The run then ends with `run RUNNAME: chain interrupted at STAGE (no exit code); search not run` (for line 2: `search interrupted at STAGE (no exit code)`), and with `HYSYS and the marker may be left: check Task Manager and logs\notes_* before a new start; the script removes nothing`. No line starts after it;
+- after one Ctrl+C, `interrupted at STAGE: the chain runs its audit and writes its records, then its last line; do not close this window`. The run then ends with `run RUNNAME: chain interrupted at STAGE (no exit code); search not run` (for line 2: `search interrupted at STAGE (no exit code)`), and with `HYSYS and the marker may be left: check Task Manager and logs\notes_* before a new start; the script removes nothing`. Line 2 does not start after it;
 - at the end, `level: LEVEL` from `level.json` and, after line 2, `line 1 level: LEVEL` from `attempt_level.json`, each where its file stands. Then `run RUNNAME: chain exit N; search exit N`, or `search not run` where line 2 did not run. With `-SearchOnly` that line begins `run RUNNAME: chain not run (-SearchOnly)`.
 
 The ten stages, in their order:
@@ -126,7 +126,7 @@ Read the last lines of the console file. The chain's exit codes:
 - 0: done: every stage and the audit ended with 0;
 - 1: the chain broke off without its records (the window shows `ended without its record (chain exit 1)`);
 - 2: refused before any stage;
-- 3: a check failed, and no stage started;
+- 3: a check failed (`answer_check.txt` or `freeze_check.txt` in the run folder says which); only the audit ran after it;
 - 4: a stage stopped: `stop_record_public.json` in the run folder says why;
 - 5: a HYSYS stage could not start: an `AspenHysys` process ran, the process check failed, or a marker file was there;
 - 6: a new `AspenHysys` process was left open after a stage;
@@ -141,11 +141,13 @@ Where line 2 does not end with exit 0, the script first prints the note of the c
 - `the search stopped before it began (exit N): ...`, and under it the line that starts the search again, as in `powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\run_case_study.ps1 -Case Test1 -Machine B -RunName Test1_B1 -SearchOnly`. It comes only where the search's child did not start and line 2 ended with an exit code. Run that line only once no `AspenHysys` process runs and no marker file is left;
 - `no search row was written (chain exit N); no retry in this run folder; see the chain's note`;
 - `the search ended with exit 0; the command ended with exit N (see the audit line above); no retry in this run folder`;
-- `the search ran and stopped; no retry in this run folder`. This also comes after a Ctrl+C in the search.
+- `the search ran and stopped; no retry in this run folder`.
+
+After a Ctrl+C in line 2, one of the last three comes, never the first.
 
 Where it stands, `stop record: runs\RUNNAME\stop_record_public.json stands` follows. That file says why the search stopped.
 
-After exit 2, 3, 6, 7 or 8 of the chain, start nothing more and tell the authors. After a search that stopped before it began, use `-SearchOnly` (above). In every other case, start the case again with the next attempt (`-Attempt 2`, or a new `-RunName` where one was given).
+After exit 2, 3, 6, 7 or 8 of line 1 or line 2 (`chain exit N` or `search exit N` in the window's last line), start nothing more and tell the authors, even where the window offers the `-SearchOnly` line. After a search that stopped before it began, use `-SearchOnly` (above). In every other case, start the case again with the next attempt (`-Attempt 2`, or a new `-RunName` where one was given).
 
 ## The two lines
 
