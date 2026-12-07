@@ -1,20 +1,24 @@
 # show_runs.ps1: shows where every run of this clone stands, read-only (amendment 217, 217.2,
-# item 6). For Windows PowerShell 5.1. Start it from any folder, at any time, also while a run goes:
+# item 6, with the advising session's points of 7 December). For Windows PowerShell 5.1. Start it
+# from the root of the clone, at any time, also while a run goes:
 #
-#   .\case_studies\show_runs.ps1                         every run folder of this clone's runs folder
-#   .\case_studies\show_runs.ps1 -Name 'Test1_*'         the run folders whose names fit the pattern
-#   .\case_studies\show_runs.ps1 -Runs D:\other\runs     another runs folder
+#   powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\show_runs.ps1
+#   powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\show_runs.ps1 -Name Test1_*
+#   powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\show_runs.ps1 -Runs D:\other\runs
 #
 #   -Runs FOLDER    default: the runs folder of this clone (the folder above this script's own folder)
 #   -Name PATTERN   default: every folder that holds run_case_log.jsonl and whose name does not begin
 #                   with _; with a pattern, the folders that fit it and hold run_case_log.jsonl
 #
 # For each run folder it prints: the name; the case; chain or search (the last start row's
-# search_only); RUNNING when the last start row has no end row after it and its process (a Python)
-# lives, "no end row and the process is gone" when it has none and no such process lives, ended
-# otherwise; the stage of the last stage_deadline row of that command and its time; the ended stages
-# with their exit codes; the exits of the end rows; the search's rows so far; whether a stop record
-# stands; and the level of level.json where that file exists. It writes nothing and starts nothing.
+# search_only); ended when the last start row has its end row after it, RUNNING when it has none and
+# the start row's process lives (a process named python whose start time is not later than 5 s after
+# the start row and not earlier than 5 min before it), "no end row and the process is gone"
+# otherwise; the last stage that command started, and its time; the stages that command ended
+# (the status rows whose end is not before its start row); the end rows; the search's budgeted
+# solves; whether stop_record_public.json stands; the level of level.json and, where it stands, the
+# level of line 1 (attempt_level.json). It opens every file for reading only, with sharing, and
+# writes nothing and starts nothing.
 param(
     [string]$Runs = '',
     [string]$Name = ''
@@ -24,33 +28,44 @@ $ProgressPreference = 'SilentlyContinue'
 
 # ---- shared reading of the run records: begin (the same text in run_case_study.ps1 and show_runs.ps1; tests\optim\test_case_study_scripts.py holds the two equal) ----
 # The chain command's own records in a run folder (tools\sprint\run_case.py, its usage text):
-#   run_case_log.jsonl  a row "event": "start" (with "search_only" and "pid") when a command has taken the
-#                       folder; a row "event": "stage_deadline" (with "stage") when a stage starts, also for
-#                       the inner steps loader (of checks) and reviewer (of accept); a row "event": "end"
-#                       (with "exit") when the command ends with its records;
-#   status.jsonl        one row (with "stage", "start", "end", "exit_code") when a stage has ended;
-#   search\...\evaluations.jsonl  the search's ledger, one row per line.
-# Every file is opened for reading only and with sharing, so that the chain's own writes and its lock
-# on run_case_log.jsonl (one byte at LOCK_AT, far beyond the end of the file) are not disturbed. A row
-# that is no JSON is skipped; a last row without its newline is left for the next read.
+#   run_case_log.jsonl  a row "event": "start" (with "search_only", "pid" and "utc") when a command has
+#                       taken the folder; a row "event": "stage_deadline" (with "stage") when a stage
+#                       starts, also for the inner steps loader (of checks) and reviewer (of accept);
+#                       a row "event": "interrupted" (with "at") after one Ctrl+C; a row "event": "end"
+#                       (with "exit", null after an interrupt, and "interrupted") when the command ends
+#                       with its records. A refused command writes no row.
+#   status.jsonl        one row (with "stage", "start", "end", "exit_code", "timed_out",
+#                       "child_started", and "interrupted" after one Ctrl+C) when a stage has ended;
+#                       the row of checks holds the workbook check's own code, not the stage's verdict.
+#   search\<chain run id>\search\<search id>\evaluations.jsonl  the search's ledger, one row per
+#                       solve; the budget counts the rows whose origin is base, screening, init,
+#                       backbone or densify.
+#   loop\<run id>\rounds.jsonl  one row per round action, with round and part.
+# Every file is opened for reading only, through a FileStream with sharing (ReadWrite and Delete),
+# so that the chain's own writes and its lock on run_case_log.jsonl (one byte at LOCK_AT, far beyond
+# the end of the file) are not disturbed; a .jsonl file is read from a kept byte place, in whole
+# lines only (a last row without its newline is left for the next read), and a row that is no JSON
+# is skipped.
 $StageNames = @('checks', 'fork', 'basis', 'd0', 'loop', 'accept', 'export', 'dry_run', 'search', 'audit')
 $StageWords = @{
-    'checks'  = 'Checking the drawing, the user sheet and the drawing record'
+    'checks'  = 'Checking the drawing, sheets and workbook'
     'fork'    = 'Reading the drawing and building the first flowsheet'
-    'basis'   = 'The basis agent sets the basis of the case'
-    'd0'      = 'Completing the flowsheet in HYSYS'
-    'loop'    = 'The builder agent writes the operating values, round by round'
-    'accept'  = 'Checking the built case; the reviewer agent comments'
-    'export'  = 'Writing the base folder'
-    'dry_run' = 'Checking the base folder'
-    'search'  = 'Searching the design space'
-    'audit'   = 'Auditing the run folder'
+    'basis'   = 'Writing the design basis from the user sheet'
+    'd0'      = 'Completing the flowsheet in HYSYS (D0)'
+    'loop'    = 'Building the case to meet the product claim'
+    'accept'  = 'Checking the built case; the reviewer comments'
+    'export'  = 'Writing the base folder for the search'
+    'dry_run' = 'Checking the base folder, no HYSYS'
+    'search'  = 'Searching designs, then the front and report'
+    'audit'   = 'Auditing the run folder and writing the level'
 }
 $InnerSteps = @{ 'loader' = 'checks'; 'reviewer' = 'accept' }
 $SearchBudget = 220
+$BudgetOrigins = @('base', 'screening', 'init', 'backbone', 'densify')
+$Invariant = [System.Globalization.CultureInfo]::InvariantCulture
 
 function Get-Stamp {
-    return (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')
+    return [DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss', $Invariant)
 }
 
 function Get-Field($Row, [string]$Name) {
@@ -65,53 +80,69 @@ function ConvertTo-Utc($Value) {
     if ($Value -is [DateTime]) { return $Value.ToUniversalTime() }
     $styles = [System.Globalization.DateTimeStyles]::AdjustToUniversal -bor [System.Globalization.DateTimeStyles]::AssumeUniversal
     $parsed = [DateTime]::MinValue
-    if ([DateTime]::TryParse([string]$Value, [System.Globalization.CultureInfo]::InvariantCulture, $styles, [ref]$parsed)) {
-        return $parsed
-    }
+    if ([DateTime]::TryParse([string]$Value, $Invariant, $styles, [ref]$parsed)) { return $parsed }
     return $null
 }
 
 function Format-Utc($Value) {
     $time = ConvertTo-Utc $Value
     if ($null -eq $time) { return 'an unknown time' }
-    return $time.ToString('yyyy-MM-dd HH:mm:ss') + ' UTC'
+    return $time.ToString('yyyy-MM-dd HH:mm:ss', $Invariant) + ' UTC'
 }
 
 function Format-Span([double]$Seconds) {
+    # 10m09s below an hour, 7h12m from an hour on
     if ($Seconds -lt 0) { $Seconds = 0 }
     $whole = [long][Math]::Floor($Seconds)
-    if ($whole -lt 60) { return "$whole s" }
-    if ($whole -lt 3600) { return ('{0} min {1:00} s' -f [long][Math]::Floor($whole / 60), ($whole % 60)) }
-    return ('{0} h {1:00} min' -f [long][Math]::Floor($whole / 3600), [long][Math]::Floor(($whole % 3600) / 60))
+    if ($whole -lt 3600) {
+        return ([long][Math]::Floor($whole / 60)).ToString($Invariant) + 'm' + ($whole % 60).ToString('00', $Invariant) + 's'
+    }
+    return ([long][Math]::Floor($whole / 3600)).ToString($Invariant) + 'h' + ([long][Math]::Floor(($whole % 3600) / 60)).ToString('00', $Invariant) + 'm'
+}
+
+function Format-Minutes([double]$Seconds) {
+    # 41 min below an hour, 7 h 12 min from an hour on
+    if ($Seconds -lt 0) { $Seconds = 0 }
+    $minutes = [long][Math]::Floor($Seconds / 60)
+    if ($minutes -lt 60) { return $minutes.ToString($Invariant) + ' min' }
+    return ([long][Math]::Floor($minutes / 60)).ToString($Invariant) + ' h ' + ($minutes % 60).ToString($Invariant) + ' min'
 }
 
 function Get-StageLabel([string]$Stage, [bool]$SearchLine) {
-    # [N/10 stage] in the parent project's form; the audit that ends line 1 has no number
+    # [N/10 stage]: a stage keeps its place among the ten in both lines; the audit that ends line 1 has no number
     $at = [Array]::IndexOf($StageNames, $Stage)
     if ($at -lt 0) { return '[' + $Stage + ']' }
     if ($Stage -eq 'audit' -and -not $SearchLine) { return '[audit]' }
     return '[' + ($at + 1) + '/10 ' + $Stage + ']'
 }
 
-function Read-SharedBytes([string]$Path, [long]$Offset) {
-    # the bytes of a file from $Offset to its end, read with sharing; $null when there are none
+function Open-Shared([string]$Path) {
+    $share = [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete
+    return New-Object System.IO.FileStream -ArgumentList $Path, ([System.IO.FileMode]::Open), ([System.IO.FileAccess]::Read), $share
+}
+
+function Get-SharedLength([string]$Path) {
+    # the length of a file as an open handle gives it (0 when the file does not stand)
+    if (-not [System.IO.File]::Exists($Path)) { return [long]0 }
+    $stream = $null
+    try {
+        $stream = Open-Shared $Path
+        return [long]$stream.Length
+    } catch {
+        return [long]0
+    } finally {
+        if ($null -ne $stream) { $stream.Dispose() }
+    }
+}
+
+function Read-SharedText([string]$Path) {
+    # the whole text of a small file (UTF-8), or $null
     if (-not [System.IO.File]::Exists($Path)) { return $null }
     $stream = $null
     try {
-        $share = [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete
-        $stream = New-Object System.IO.FileStream -ArgumentList $Path, ([System.IO.FileMode]::Open), ([System.IO.FileAccess]::Read), $share
-        $length = $stream.Length
-        if ($length -le $Offset) { return $null }
-        [void]$stream.Seek($Offset, [System.IO.SeekOrigin]::Begin)
-        $bytes = New-Object byte[] ([int]($length - $Offset))
-        $read = 0
-        while ($read -lt $bytes.Length) {
-            $got = $stream.Read($bytes, $read, $bytes.Length - $read)
-            if ($got -le 0) { break }
-            $read += $got
-        }
-        if ($read -lt $bytes.Length) { return $null }
-        return , $bytes
+        $stream = Open-Shared $Path
+        $reader = New-Object System.IO.StreamReader -ArgumentList $stream, ([System.Text.Encoding]::UTF8)
+        return $reader.ReadToEnd()
     } catch {
         return $null
     } finally {
@@ -120,19 +151,37 @@ function Read-SharedBytes([string]$Path, [long]$Offset) {
 }
 
 function Read-JsonRows([string]$Path, [long]$Offset) {
-    # the complete rows of a .jsonl file from byte $Offset on, and the offset after the last of them
+    # the complete rows of a .jsonl file from byte $Offset on, in the file's order, and the byte place
+    # after the last of them (as Read-NewLines of the readers' skeleton reads them)
     $result = @{ Rows = @(); Offset = $Offset }
-    $bytes = Read-SharedBytes $Path $Offset
-    if ($null -eq $bytes) { return $result }
-    $last = $bytes.Length - 1
-    while ($last -ge 0 -and $bytes[$last] -ne 10) { $last-- }
+    if (-not [System.IO.File]::Exists($Path)) { return $result }
+    $stream = $null
+    $buffer = $null
+    $count = 0
+    try {
+        $stream = Open-Shared $Path
+        if ($stream.Length -lt $Offset) { $Offset = [long]0 }
+        [void]$stream.Seek($Offset, [System.IO.SeekOrigin]::Begin)
+        $buffer = New-Object byte[] ([int]($stream.Length - $Offset))
+        while ($count -lt $buffer.Length) {
+            $got = $stream.Read($buffer, $count, $buffer.Length - $count)
+            if ($got -le 0) { break }
+            $count += $got
+        }
+    } catch {
+        return $result
+    } finally {
+        if ($null -ne $stream) { $stream.Dispose() }
+    }
+    $result.Offset = $Offset
+    if ($count -eq 0) { return $result }
+    $last = [Array]::LastIndexOf($buffer, [byte]10, $count - 1)
     if ($last -lt 0) { return $result }
     $rows = New-Object System.Collections.ArrayList
-    foreach ($line in [System.Text.Encoding]::UTF8.GetString($bytes, 0, $last + 1).Split([char]10)) {
-        $text = $line.Trim()
-        if ($text.Length -eq 0) { continue }
+    foreach ($line in ([System.Text.Encoding]::UTF8.GetString($buffer, 0, $last + 1) -split "`r?`n")) {
+        if ($line.Trim().Length -eq 0) { continue }
         $row = $null
-        try { $row = ConvertFrom-Json -InputObject $text } catch { continue }
+        try { $row = ConvertFrom-Json -InputObject $line } catch { continue }
         if ($row -is [System.Management.Automation.PSCustomObject]) { [void]$rows.Add($row) }
     }
     $result.Rows = $rows.ToArray()
@@ -140,42 +189,123 @@ function Read-JsonRows([string]$Path, [long]$Offset) {
     return $result
 }
 
-function Get-SearchRows([string]$RunFolder) {
-    # the rows written so far of the search's ledger, the newest evaluations.jsonl under the run
-    # folder's search folder; $null when the run folder holds no search folder
-    $folder = Join-Path $RunFolder 'search'
-    if (-not [System.IO.Directory]::Exists($folder)) { return $null }
-    $ledgers = @(Get-ChildItem -LiteralPath $folder -Recurse -File -Filter 'evaluations.jsonl' -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -eq 'evaluations.jsonl' } | Sort-Object LastWriteTimeUtc)
-    if ($ledgers.Count -eq 0) { return 0 }
-    return @((Read-JsonRows $ledgers[-1].FullName 0).Rows).Count
+function Get-Newest([string[]]$Paths) {
+    # the last of the paths by name (ordinal), or $null
+    if ($null -eq $Paths -or $Paths.Count -eq 0) { return $null }
+    $sorted = [string[]]@($Paths)
+    [Array]::Sort($sorted, [System.StringComparer]::Ordinal)
+    return $sorted[$sorted.Count - 1]
 }
 
-function Get-LoopRounds([string]$RunFolder) {
-    # the rows of the newest loop\<run id>\rounds.jsonl (cheap to read); $null when there is none
-    $folder = Join-Path $RunFolder 'loop'
-    if (-not [System.IO.Directory]::Exists($folder)) { return $null }
-    $files = @(Get-ChildItem -LiteralPath $folder -Directory -ErrorAction SilentlyContinue |
+function Get-SearchState([string]$RunFolder) {
+    # the search's ledger, the newest by name of search\*\search\*\evaluations.jsonl: the budgeted
+    # solves recorded so far and the phase (the origin of the newest row)
+    $state = @{ Ledger = $null; Budgeted = 0; Phase = $null }
+    $top = Join-Path $RunFolder 'search'
+    if (-not [System.IO.Directory]::Exists($top)) { return $state }
+    $found = New-Object System.Collections.ArrayList
+    foreach ($chainRun in @(Get-ChildItem -LiteralPath $top -Directory -ErrorAction SilentlyContinue)) {
+        $inner = Join-Path $chainRun.FullName 'search'
+        if (-not [System.IO.Directory]::Exists($inner)) { continue }
+        foreach ($searchRun in @(Get-ChildItem -LiteralPath $inner -Directory -ErrorAction SilentlyContinue)) {
+            $ledger = Join-Path $searchRun.FullName 'evaluations.jsonl'
+            if ([System.IO.File]::Exists($ledger)) { [void]$found.Add($ledger) }
+        }
+    }
+    $state.Ledger = Get-Newest ([string[]]$found.ToArray())
+    if ($null -eq $state.Ledger) { return $state }
+    foreach ($row in @((Read-JsonRows $state.Ledger 0).Rows)) {
+        $origin = [string](Get-Field $row 'origin')
+        if ($BudgetOrigins -contains $origin) { $state.Budgeted++ }
+        if ($origin) { $state.Phase = $origin }
+    }
+    return $state
+}
+
+function Format-SearchState($State) {
+    if ($null -eq $State.Ledger) { return 'no solve recorded yet (preparing)' }
+    $text = ([string]$State.Budgeted) + ' of ' + $SearchBudget + ' budgeted solves done'
+    if ($State.Phase) { $text += ', phase: ' + $State.Phase }
+    return $text
+}
+
+function Get-LoopState([string]$RunFolder) {
+    # the round and the part of the last row of the newest loop\*\rounds.jsonl by name, or $null
+    $top = Join-Path $RunFolder 'loop'
+    if (-not [System.IO.Directory]::Exists($top)) { return $null }
+    $files = @(Get-ChildItem -LiteralPath $top -Directory -ErrorAction SilentlyContinue |
         ForEach-Object { Join-Path $_.FullName 'rounds.jsonl' } |
-        Where-Object { [System.IO.File]::Exists($_) } |
-        Sort-Object { [System.IO.File]::GetLastWriteTimeUtc($_) })
-    if ($files.Count -eq 0) { return $null }
-    return @((Read-JsonRows $files[-1] 0).Rows).Count
+        Where-Object { [System.IO.File]::Exists($_) })
+    $newest = Get-Newest ([string[]]$files)
+    if ($null -eq $newest) { return $null }
+    $rows = @((Read-JsonRows $newest 0).Rows)
+    if ($rows.Count -eq 0) { return $null }
+    $lastRow = $rows[$rows.Count - 1]
+    $text = 'round ' + (Get-Field $lastRow 'round')
+    $part = Get-Field $lastRow 'part'
+    if ($null -ne $part) { $text += ', part ' + $part }
+    return $text
 }
 # ---- shared reading of the run records: end ----
 
-function Read-SharedText([string]$Path) {
-    $bytes = Read-SharedBytes $Path 0
-    if ($null -eq $bytes) { return $null }
-    return [System.Text.Encoding]::UTF8.GetString($bytes)
+function Get-ProcessState($ProcessId, $StartUtc) {
+    # running, unreadable (the process is a python but its start time cannot be read) or gone: a pid
+    # that Windows gave again to another process is not taken for the run
+    $id = 0
+    if ($null -eq $ProcessId -or -not [int]::TryParse([string]$ProcessId, [ref]$id)) { return 'gone' }
+    $process = Get-Process -Id $id -ErrorAction SilentlyContinue
+    if ($null -eq $process -or $process.ProcessName -ne 'python') { return 'gone' }
+    $began = $null
+    try {
+        $began = $process.StartTime.ToUniversalTime()
+    } catch {
+        return 'unreadable'
+    }
+    $at = ConvertTo-Utc $StartUtc
+    if ($null -eq $at) { return 'unreadable' }
+    if ($began -le $at.AddSeconds(5) -and $began -ge $at.AddMinutes(-5)) { return 'running' }
+    return 'gone'
 }
 
-function Test-Alive($ProcessId) {
-    $id = 0
-    if ($null -eq $ProcessId -or -not [int]::TryParse([string]$ProcessId, [ref]$id)) { return $false }
-    $process = Get-Process -Id $id -ErrorAction SilentlyContinue
-    if ($null -eq $process) { return $false }
-    return ($process.ProcessName -like 'python*')
+function Format-Ended($Row, [bool]$LaterStage, $EndRow) {
+    $stage = [string](Get-Field $Row 'stage')
+    if ((Get-Field $Row 'interrupted') -eq $true) { return $stage + ' interrupted' }
+    if ($stage -eq 'checks') {
+        # the row's code is the workbook check's own: the verdict comes from what follows it
+        if ($LaterStage) { return 'checks passed' }
+        if ($null -eq $EndRow) { return 'checks (no verdict yet)' }
+        $exitValue = Get-Field $EndRow 'exit'
+        if ($null -eq $exitValue) { return 'checks (the command was interrupted)' }
+        if ([string]$exitValue -eq '0') { return 'checks passed' }
+        if ([string]$exitValue -eq '3') { return 'checks FAILED (see answer_check.txt, freeze_check.txt)' }
+        return 'checks FAILED (chain exit ' + $exitValue + ')'
+    }
+    if ((Get-Field $Row 'child_started') -eq $false) { return $stage + ' not started' }
+    $code = Get-Field $Row 'exit_code'
+    $text = $stage + ' none'
+    if ($null -ne $code) { $text = $stage + ' ' + $code }
+    if ((Get-Field $Row 'timed_out') -eq $true) { $text += ' (timed out)' }
+    if ($stage -eq 'accept') {
+        $reviewer = Get-Field $Row 'reviewer_exit'
+        if ($null -ne $reviewer) { $text += ' (reviewer exit ' + $reviewer + ')' }
+    }
+    return $text
+}
+
+function Get-LevelText([string]$Path, [string]$Missing) {
+    if (-not [System.IO.File]::Exists($Path)) { return $Missing }
+    $leaf = [System.IO.Path]::GetFileName($Path)
+    $raw = Read-SharedText $Path
+    if ($null -eq $raw) { return $leaf + ' cannot be read' }
+    $parsed = $null
+    try {
+        $parsed = ConvertFrom-Json -InputObject $raw
+    } catch {
+        return $leaf + ' does not parse'
+    }
+    $level = Get-Field $parsed 'level'
+    if ($null -eq $level) { return 'null' }
+    return [string]$level
 }
 
 function Show-Run($Folder) {
@@ -191,87 +321,94 @@ function Show-Run($Folder) {
     $stateText = 'no start row'
     $searchLine = $false
     $stageRow = $null
-    $hasEnd = $false
+    $endRow = $null
+    $startUtc = $null
+    $laterStage = $false
     if ($lastStart -ge 0) {
         $startRow = $log[$lastStart]
         $caseText = [string](Get-Field $startRow 'case')
         $searchLine = ((Get-Field $startRow 'search_only') -eq $true)
         $lineText = 'chain'
         if ($searchLine) { $lineText = 'search' }
+        $startUtc = ConvertTo-Utc (Get-Field $startRow 'utc')
         for ($i = $lastStart + 1; $i -lt $log.Count; $i++) {
             $what = Get-Field $log[$i] 'event'
-            if ($what -eq 'end') { $hasEnd = $true }
-            if ($what -eq 'stage_deadline' -and -not $InnerSteps.ContainsKey([string](Get-Field $log[$i] 'stage'))) { $stageRow = $log[$i] }
+            if ($what -eq 'end') { $endRow = $log[$i] }
+            if ($what -eq 'stage_deadline') {
+                $stage = [string](Get-Field $log[$i] 'stage')
+                if (-not $InnerSteps.ContainsKey($stage)) {
+                    $stageRow = $log[$i]
+                    if ($stage -ne 'checks' -and $stage -ne 'audit') { $laterStage = $true }
+                }
+            }
         }
         $processId = Get-Field $startRow 'pid'
-        if ($hasEnd) {
+        if ($null -ne $endRow) {
             $stateText = 'ended'
-        } elseif (Test-Alive $processId) {
-            $stateText = 'RUNNING (process ' + $processId + ')'
         } else {
-            $stateText = 'no end row and the process is gone (process ' + $processId + ')'
+            $alive = Get-ProcessState $processId (Get-Field $startRow 'utc')
+            if ($alive -eq 'running') {
+                $stateText = 'RUNNING (process ' + $processId + ')'
+            } elseif ($alive -eq 'unreadable') {
+                $stateText = 'RUNNING (pid seen, start time unreadable)'
+            } else {
+                $stateText = 'no end row and the process is gone (process ' + $processId + ')'
+            }
         }
     }
-    Write-Output ($Folder.Name + ' ; case ' + $caseText + ' ; ' + $lineText + ' ; ' + $stateText)
+    Write-Host ($Folder.Name + ' ; case ' + $caseText + ' ; ' + $lineText + ' ; ' + $stateText)
     $stageText = 'none yet'
     if ($null -ne $stageRow) {
         $stage = [string](Get-Field $stageRow 'stage')
         $stageText = (Get-StageLabel $stage $searchLine) + ' since ' + (Format-Utc (Get-Field $stageRow 'utc'))
-        if ($stage -eq 'loop' -and -not $hasEnd) {
-            $rounds = Get-LoopRounds $path
-            if ($null -ne $rounds) { $stageText += ' ; rows in rounds.jsonl: ' + $rounds }
+        if ($stage -eq 'loop' -and $null -eq $endRow) {
+            $loopState = Get-LoopState $path
+            if ($loopState) { $stageText += ' ; ' + $loopState }
         }
     }
-    Write-Output ('    stage: ' + $stageText)
-    $ended = @($status | ForEach-Object {
-            $code = Get-Field $_ 'exit_code'
-            $codeText = 'none'
-            if ($null -ne $code) { $codeText = [string]$code }
-            ([string](Get-Field $_ 'stage')) + ' ' + $codeText
-        })
+    Write-Host ('    stage: ' + $stageText)
+    $ended = New-Object System.Collections.ArrayList
+    foreach ($row in $status) {
+        if ($null -ne $startUtc) {
+            $rowEnd = ConvertTo-Utc (Get-Field $row 'end')
+            if ($null -eq $rowEnd -or $rowEnd -lt $startUtc) { continue }
+        }
+        [void]$ended.Add((Format-Ended $row $laterStage $endRow))
+    }
     $endedText = 'none'
-    if ($ended.Count -gt 0) { $endedText = $ended -join ', ' }
-    Write-Output ('    ended stages: ' + $endedText)
-    $exits = @($log | Where-Object { (Get-Field $_ 'event') -eq 'end' } | ForEach-Object {
-            $value = Get-Field $_ 'exit'
-            if ($null -eq $value) { 'none (an interrupt at ' + (Get-Field $_ 'interrupted') + ')' } else { [string]$value }
-        })
-    $exitText = 'none'
-    if ($exits.Count -gt 0) { $exitText = 'exit ' + ($exits -join ', ') }
-    Write-Output ('    end rows: ' + $exitText)
-    $rows = Get-SearchRows $path
-    $rowsText = 'none'
-    if ($null -ne $rows) { $rowsText = [string]$rows + ' of the budget of ' + $SearchBudget }
-    Write-Output ('    search rows: ' + $rowsText)
-    $stopText = 'none'
-    if ([System.IO.File]::Exists((Join-Path $path 'stop_record_public.json')) -or [System.IO.File]::Exists((Join-Path $path 'stop_record.json'))) {
-        $stopText = 'stands'
-    }
-    Write-Output ('    stop record: ' + $stopText)
-    $levelText = 'no level.json'
-    $levelPath = Join-Path $path 'level.json'
-    if ([System.IO.File]::Exists($levelPath)) {
-        $levelText = 'level.json does not parse'
-        $raw = Read-SharedText $levelPath
-        if ($null -ne $raw) {
-            try {
-                $level = Get-Field (ConvertFrom-Json -InputObject $raw) 'level'
-                $levelText = 'null'
-                if ($null -ne $level) { $levelText = [string]$level }
-            } catch {
-                $levelText = 'level.json does not parse'
-            }
+    if ($ended.Count -gt 0) { $endedText = $ended.ToArray() -join ', ' }
+    Write-Host ('    ended stages: ' + $endedText)
+    $exits = New-Object System.Collections.ArrayList
+    foreach ($row in $log) {
+        if ((Get-Field $row 'event') -ne 'end') { continue }
+        $property = $row.PSObject.Properties['exit']
+        if ($null -ne $property -and $null -eq $property.Value) {
+            [void]$exits.Add('interrupted at ' + (Get-Field $row 'interrupted'))
+        } else {
+            [void]$exits.Add('exit ' + (Get-Field $row 'exit'))
         }
     }
-    Write-Output ('    level: ' + $levelText)
+    $exitText = 'none'
+    if ($exits.Count -gt 0) { $exitText = $exits.ToArray() -join ', ' }
+    Write-Host ('    end rows: ' + $exitText)
+    $searchText = 'no search folder'
+    if ([System.IO.Directory]::Exists((Join-Path $path 'search'))) { $searchText = Format-SearchState (Get-SearchState $path) }
+    Write-Host ('    search: ' + $searchText)
+    $stopText = 'none'
+    if ([System.IO.File]::Exists((Join-Path $path 'stop_record_public.json'))) { $stopText = 'stop_record_public.json stands' }
+    Write-Host ('    stop record: ' + $stopText)
+    Write-Host ('    level: ' + (Get-LevelText (Join-Path $path 'level.json') 'no level.json'))
+    if ([System.IO.File]::Exists((Join-Path $path 'attempt_level.json'))) {
+        Write-Host ('    line 1 level: ' + (Get-LevelText (Join-Path $path 'attempt_level.json') 'none'))
+    }
 }
 
 $Root = Split-Path -Parent $PSScriptRoot
 if (-not $Runs) { $Runs = Join-Path $Root 'runs' }
 $RunsFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Runs)
-Write-Output ('show_runs ' + (Get-Stamp) + ' UTC ; runs folder ' + $RunsFull)
+Write-Host ('show_runs ' + (Get-Stamp) + ' UTC ; runs folder ' + $RunsFull)
 if (-not [System.IO.Directory]::Exists($RunsFull)) {
-    Write-Output 'no such folder'
+    Write-Host 'no such folder'
     exit 2
 }
 $folders = @(Get-ChildItem -LiteralPath $RunsFull -Directory | Where-Object {
@@ -279,7 +416,7 @@ $folders = @(Get-ChildItem -LiteralPath $RunsFull -Directory | Where-Object {
         ((-not $Name -and -not $_.Name.StartsWith('_')) -or ($Name -and $_.Name -like $Name))
     } | Sort-Object Name)
 if ($folders.Count -eq 0) {
-    Write-Output 'no run folder'
+    Write-Host 'no run folder'
     exit 0
 }
 foreach ($folder in $folders) { Show-Run $folder }
