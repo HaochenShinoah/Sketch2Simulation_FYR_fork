@@ -532,9 +532,26 @@ LIMITS_NOTE = (
     " for a stream that enters such a unit, leave room for the change that the unit"
     " itself makes: a reaction that releases heat raises the temperature of its stream,"
     " and a reaction that takes up heat lowers it."
+    " Where the limit is a temperature limit on a reactor built of beds, and the"
+    " reaction moves a bed's outlet toward that limit, the loop changes the size of"
+    " each bed to bring the bed's outlet close to the limit, and where a larger bed no"
+    " longer changes the outlet, that bed ends short of the limit. So the change to"
+    " leave room for is the change in the one bed that the stream enters, not in the"
+    " whole reactor: with too much room that bed may grow very large and still end"
+    " short of the limit, and with very little room it may stay small and convert"
+    " little. Work out that change for the whole stream that enters the bed, with"
+    " everything that a recycle returns to it: it can be much smaller than for the"
+    " fresh feed alone."
 )
 """The note of the fill's request where the case's reactions file gives limits, the same
-for every case (amendment 210, 210.3, item 1 (c))."""
+for every case (amendment 210, 210.3, item 1 (c)). Amendment 214 (part B) appends the
+sentences from "Where the limit is a temperature limit" on, which describe
+``reaction_step``: the one limit that sizes the beds of a reactor is the temperature
+limit on its unit (``_target``); the sizing changes each bed's size until the bed's
+outlet stands inside its band, never past the limit and close to it (``_within``); and
+where a larger bed no longer moves the outlet, the search ends as ``exit_levelled`` with
+the bed inside the limit but short of its band (``_short``). The text holds no digit,
+so the prompt audit's aid needs no row for it."""
 
 
 def limit_rows(limits: Sequence[Any]) -> list[dict[str, Any]]:
