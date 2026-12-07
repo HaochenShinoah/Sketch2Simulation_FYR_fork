@@ -14,18 +14,33 @@ row, could not size the condenser in a row whose top drifted onto the return.
 export calls it for the condenser and keeps ``utility_for`` for the reboiler, and
 ``utility_for`` itself keeps its outlet rule for coolers and heaters. The utility rows
 are made up (cooling water from 30 to 40 C, a refrigeration row, a steam row; ``dT_min``
-10 K), and the column and its products have made-up names. No HYSYS, no model call.
+10 K), and the column and its products have made-up names. The readers' follow-up adds
+two tests: the same rule on the rows read from the settings template, and the screening
+path of a column's condenser on the refrigeration row, on the small plant of the
+engine's tests. No HYSYS, no model call.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from types import SimpleNamespace
 
 import pytest
 
+from sketch2sim.optim import cost_engine, metrics_engine
+from sketch2sim.optim import screening_sizing as ss
+from sketch2sim.optim.settings import loader
 from sketch2sim.optim.spec_loop import d0_driver as drv
 from sketch2sim.optim.spec_loop import stage as stg
+
+from . import a_s2_helpers as h
+from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
+from .test_screening_engine import (  # noqa: F401 - frozen is a fixture
+    frozen,
+    small_plan,
+    small_raw,
+)
 
 DT_MIN = 10.0
 UNIT = "made-up column"
@@ -58,10 +73,13 @@ def test_a_condenser_less_than_dT_min_above_the_return_takes_refrigeration(
 ):
     """(a) Below the cooling water's return plus dT_min, cooling water cannot serve the
     isothermal condenser by the approach rule: the refrigeration row, a fallback."""
-    name, rule = drv.condenser_utility_for(temperature_C, _rows(), DT_MIN)
+    rows = _rows()
+    name, rule = drv.condenser_utility_for(temperature_C, rows, DT_MIN)
     assert name == "Refrigeration"
     assert "utility_fallback" in rule
     assert str(temperature_C) in rule and str(DT_MIN) in rule
+    # the text names the end that failed: the return (the readers' item 3)
+    assert f"return {rows['Cooling Water'].return_C} C" in rule
 
 
 @pytest.mark.parametrize("temperature_C", [50.0, 59.998])
@@ -223,3 +241,83 @@ def test_at_the_export_the_condenser_takes_the_two_end_rule_and_the_reboiler_sta
             "utility": utility,
             "rule": rule,
         }
+
+
+# -- the readers' follow-up of e16846b ---------------------------------------------------
+
+
+def test_the_rows_read_from_the_workbook_carry_the_cooling_waters_return():
+    """1. The rows that the loop stage gives the export are read from the settings
+    workbook (``utilities_from_workbook``), not made by hand: the cooling-water row
+    carries its return, above its supply, so the condenser's rule tests both ends. Had
+    that read given no return, the rule would test the supply alone without a word. The
+    settings template's own rows and dT_min; no number of a case."""
+    rows, dT = drv.utilities_from_workbook(loader.read_workbook(loader.TEMPLATE_PATH))
+    cw = rows["Cooling Water"]
+    assert cw.supply_C is not None and cw.return_C is not None
+    assert cw.return_C > cw.supply_C
+    assert drv.condenser_utility_for(cw.return_C + dT / 2, rows, dT)[0] == (
+        "Refrigeration"
+    )
+    assert drv.condenser_utility_for(cw.return_C + dT, rows, dT)[0] == "Cooling Water"
+
+
+COND = "COLUMN/cond"  # the small plant's column condenser key (a_s2_helpers)
+
+
+def _same(cls, item, **changes):
+    """``item`` as an instance of ``cls``, a plan class of the same fields."""
+    names = [f.name for f in dataclasses.fields(cls)]
+    return cls(**{**{n: getattr(item, n) for n in names}, **changes})
+
+
+@pytest.mark.parametrize(
+    "engine_module",
+    [cost_engine, metrics_engine],
+    ids=["cost_engine", "metrics_engine"],
+)
+def test_a_column_condenser_on_the_refrigeration_row_is_sized_and_priced(
+    frozen,  # noqa: F811 - the engine tests' fixture
+    engine_module,
+):
+    """2. The screening path of a column's condenser on the refrigeration row (until
+    now only a cooler took it): the small plant of the engine's tests
+    (``test_screening_engine``) with the column's condenser key on the refrigeration row
+    and its top product at 45 C. The condenser is sized against that row, isothermal;
+    the CapEx, the condenser's OpEx and the CO2e are numbers; the key carries the flag
+    ``utility_fallback``. ``cost_engine`` builds the search's engine
+    (``run_search._default_engine``); ``metrics_engine`` is its twin of the same rules."""
+    base = small_plan()
+    streams = tuple(
+        _same(
+            engine_module.EnergyStreamPlan,
+            s,
+            **({"utility": "Refrigeration"} if s.key == COND else {}),
+        )
+        for s in base.energy_streams
+    )
+    feeds = tuple(_same(engine_module.StreamPlan, s) for s in base.feeds)
+    plan = _same(engine_module.EnginePlan, base, energy_streams=streams, feeds=feeds)
+    engine = engine_module.MetricsEngine(
+        settings=frozen,
+        plan=plan,
+        cost_table=ss.build_cost_table(ss.units_from_d0(h.small_plant_record())),
+        costing_scope="screening",
+    )
+    raw = small_raw(engine)
+    top = "Light"  # the small plant column's top product (a_s2_helpers)
+    for group in ("stream_T_C", "costing_stream_T_C"):
+        if top in raw.get(group, {}):
+            raw[group][top] = 45.0
+    out = engine(results=raw, utilities=None, settings=frozen)
+    sizes = out["e2_breakdown"]["sizes"]["COLUMN"]
+    assert sizes["cond_utility"] == "Refrigeration"
+    assert sizes["cond_process_in_C"] == sizes["cond_process_out_C"] == 45.0
+    assert sizes["cond_area_m2"] is not None and sizes["cond_area_m2"] > 0
+    assert out["metrics"]["capex_MUSD"] is not None
+    assert out["e2_breakdown"]["capex_by_unit_MUSD"]["COLUMN"]["bare_module"] > 0
+    assert out["metrics"]["opex_MUSD_y"] is not None
+    assert out["e2_breakdown"]["utility_cost_by_unit_MUSD_y"][COND] > 0
+    assert out["metrics"]["co2e_kg_t"] is not None
+    assert "screening_failed" not in out["e2_breakdown"]
+    assert any(f.startswith(f"utility_fallback: {COND}") for f in out["flags"][COND])
