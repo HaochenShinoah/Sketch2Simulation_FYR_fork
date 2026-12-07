@@ -5167,25 +5167,38 @@ def _search_line(setup: Setup, *extra: str, kind: str = "development") -> list[s
     return run_case.child_command(args, "search", 10.0, setup.run / "search" / "20261207T000000Z-madeup")
 
 
-def test_search_nets_test_gives_a_development_search_line_the_four_flags_of_a_tests_line(tmp_path):
-    """217.2, item 9 (b): with --search-nets test a development case's search line carries
-    TEST_A4_CAPS and SEARCH_RESTART exactly as a test's line does, at the same places: the two
-    lines are the same line. The case study's two lines: line 1 (--stop-after dry_run, the
-    default) runs no search and records the switch; line 2 (--search-only) gives its search
-    child the four flags and values, after the fixed flags, and its record holds the switch."""
-    setup = Setup(tmp_path)
-    switched = _search_line(setup, "--search-nets", "test")
-    assert switched == _search_line(setup, kind="test")
-    assert _a4_caps(switched) == list(run_case.TEST_A4_CAPS) and _restart_flags(switched) == list(run_case.SEARCH_RESTART)
-    assert setup.main("--search-nets", "test", agents=True) == 0
-    assert "search" not in {c["child"] for c in setup.children()}
-    assert setup.json("run_case_command.json")["search_nets"] == "test"
+def _case_study_line_2(setup: Setup, *extra: str) -> int:
+    """Line 2 of a case study (217.2, item 5 (e)) after its line 1 in the setup's folder: the
+    development attempt's --search-only line with ``extra``, the agents on and the live switch,
+    at --deadline-min 1800; git status read as STAND_IN_STATUS, as after an attempt."""
     real = run_case.git
     setup.hooks.git = lambda args: STAND_IN_STATUS if list(args)[:1] == ["status"] else real(args)
-    assert setup.main("--search-only", "--search-nets", "test", agents=True) == 0
+    argv = setup.argv("--search-only", *extra, agents=True)
+    argv[argv.index("--deadline-min") + 1] = "1800"
+    return run_case.main(argv, hooks=setup.hooks)
+
+
+def test_search_nets_test_gives_a_development_search_line_the_four_flags_of_a_tests_line(tmp_path):
+    """217.2, item 9 (b): with --search-nets test a development case's search line carries
+    TEST_A4_CAPS and SEARCH_RESTART exactly as a test's line does, at the same places (after the
+    fixed flags, before the profile's flags): the two lines are the same line. The case study's
+    two lines: line 1 (--stop-after dry_run) runs no search and records the switch; line 2
+    (--search-only) gives its search child the four flags and values at those places, and its
+    record holds the switch."""
+    setup = Setup(tmp_path)
+    profile = ("--solve-budget", "7", "--morris-r", "2")
+    switched = _search_line(setup, "--search-nets", "test", *profile)
+    assert switched == _search_line(setup, *profile, kind="test")
+    assert _a4_caps(switched) == list(run_case.TEST_A4_CAPS) and _restart_flags(switched) == list(run_case.SEARCH_RESTART)
+    assert switched.index("--restart-wait-step-s") < switched.index("--solve-budget")
+    assert setup.main("--stop-after", "dry_run", "--search-nets", "test", agents=True) == 0
+    assert "search" not in {c["child"] for c in setup.children()}
+    assert setup.json("run_case_command.json")["search_nets"] == "test"
+    assert _case_study_line_2(setup, "--search-nets", "test", "--solve-budget", "7") == 0
     s = setup.argv_of("search")
     assert _a4_caps(s) == list(run_case.TEST_A4_CAPS) and _restart_flags(s) == list(run_case.SEARCH_RESTART)
     assert s.index("--restart-limit") > s.index("--a4-wall-cap-s") > max(i for i, flag in enumerate(s) if flag == "--optimizer")
+    assert s.index("--restart-wait-step-s") < s.index("--solve-budget")
     record = setup.json(run_case.SEARCH_RECORD)
     assert record["search_nets"] == "test" and "--search-nets" in record["argv"]
 
@@ -5218,20 +5231,26 @@ def test_search_nets_kind_builds_every_search_line_as_at_4a2554f(tmp_path):
 def test_search_nets_on_a_line_that_never_reaches_the_search_is_recorded_and_changes_nothing(tmp_path):
     """217.2, item 9 (d) and (f): on line 1 (--stop-after dry_run) the switch changes no
     child's line, no stage and no least deadline; the command's record holds it (key
-    "search_nets" and the command line), and "kind" where it is left out."""
+    "search_nets" and the command line), and "kind" where it is left out. A line 2 without the
+    switch after a line 1 with it gives its search no net: only the search line's own switch
+    counts."""
     setup = Setup(tmp_path)
     s_run = setup.run / "search" / "20261207T000000Z-madeup"
-    plain = run_case.parse(setup.argv(agents=True))
-    switched = run_case.parse(setup.argv("--search-nets", "test", agents=True))
+    plain = run_case.parse(setup.argv("--stop-after", "dry_run", agents=True))
+    switched = run_case.parse(setup.argv("--stop-after", "dry_run", "--search-nets", "test", agents=True))
     for child in run_case.CHILD_MODULE:
         if child != "search":
             assert run_case.child_command(switched, child, 10.0, s_run) == run_case.child_command(plain, child, 10.0, s_run), child
     assert run_case.planned_stages(switched) == run_case.planned_stages(plain)
     assert run_case.least_deadline_min(switched) == run_case.least_deadline_min(plain) == 460.0
-    assert setup.main("--search-nets", "test", agents=True) == 0
+    assert setup.main("--stop-after", "dry_run", "--search-nets", "test", agents=True) == 0
     assert [line["stage"] for line in setup.status()] == DEVELOPMENT
     record = setup.json("run_case_command.json")
     assert record["search_nets"] == "test" and record["argv"][-2:] == ["--search-nets", "test"]
+    assert _case_study_line_2(setup) == 0
+    s = setup.argv_of("search")
+    assert not _a4_caps(s) and not _restart_flags(s)
+    assert setup.json(run_case.SEARCH_RECORD)["search_nets"] == "kind"
     other = Setup(tmp_path / "plain")
     assert other.main(agents=True) == 0
     assert other.json("run_case_command.json")["search_nets"] == "kind"
@@ -5260,7 +5279,8 @@ def test_search_nets_test_is_refused_with_a_test_and_without_the_agents_on_and_t
 def test_search_nets_test_waits_for_the_search_child_as_a_tests_line_does(tmp_path):
     """217.2, item 9 (b): with the switch search_restart gives the pair, so the chain asks the
     launcher's figures at it and waits for the search child as for a test's: the same figures,
-    the same source and the same wait for the cold verification."""
+    the same source and the same wait for the cold verification. So on the case study's line 2
+    (after its line 1) and on a development line through search, each with the switch."""
 
     def reader(asked: list):
         def figures(eval_timeout_s, timeout_s, restart=None):
@@ -5271,20 +5291,25 @@ def test_search_nets_test_waits_for_the_search_child_as_a_tests_line_does(tmp_pa
         return figures
 
     asked_test: list = []
-    asked_development: list = []
+    asked_study: list = []
+    asked_through: list = []
     test = _attempt(tmp_path / "test", verify_wait_s=None, launcher_reader=reader(asked_test))
     assert _search_only(test) == 0
-    development = Setup(tmp_path / "development", verify_wait_s=None, launcher_reader=reader(asked_development))
-    assert development.main("--stop-after", "search", "--search-nets", "test", agents=True) == 0
+    study = Setup(tmp_path / "study", verify_wait_s=None, launcher_reader=reader(asked_study))
+    assert study.main("--stop-after", "dry_run", "--search-nets", "test", agents=True) == 0
+    assert _case_study_line_2(study, "--search-nets", "test") == 0
+    through = Setup(tmp_path / "through", verify_wait_s=None, launcher_reader=reader(asked_through))
+    assert through.main("--stop-after", "search", "--search-nets", "test", agents=True) == 0
     pair = (run_case.SEARCH_RESTART_LIMIT, run_case.SEARCH_RESTART_WAIT_STEP_S)
-    assert asked_test == asked_development == [pair]
+    assert asked_test == asked_study == asked_through == [pair]
     keys = ("verify_s", "watch_f1_min", "overrun_min", "eval_timeout_s", "restart", "source")
-    waits = [[e for e in setup.log() if e["event"] == "search_wait"][-1] for setup in (test, development)]
-    assert {key: waits[1][key] for key in keys} == {key: waits[0][key] for key in keys}
+    waits = [[e for e in setup.log() if e["event"] == "search_wait"][-1] for setup in (test, study, through)]
+    for wait in waits[1:]:
+        assert {key: wait[key] for key in keys} == {key: waits[0][key] for key in keys}
     assert "SEARCH_RESTART" in waits[1]["source"] and waits[1]["verify_s"] == pytest.approx(6.0)
-    lines = [[line for line in setup.status() if line["stage"] == "search"][-1] for setup in (test, development)]
-    assert lines[1]["verify_wait_s"] == lines[0]["verify_wait_s"] == pytest.approx(6.0)
-    assert run_case.search_restart(run_case.parse(development.argv("--search-nets", "test", agents=True))) == pair
+    lines = [[line for line in setup.status() if line["stage"] == "search"][-1] for setup in (test, study, through)]
+    assert lines[1]["verify_wait_s"] == lines[2]["verify_wait_s"] == lines[0]["verify_wait_s"] == pytest.approx(6.0)
+    assert run_case.search_restart(run_case.parse(study.argv("--search-nets", "test", agents=True))) == pair
 
 
 @pytest.mark.parametrize("stopped, retry", [("test", "kind"), ("kind", "test")])
@@ -5295,7 +5320,7 @@ def test_search_nets_a_retry_with_another_value_of_the_switch_is_refused(tmp_pat
     gave test, is refused (exit 2) before anything is written; with the same value it runs."""
     setup = Setup(tmp_path)
     switch = ("--search-nets", stopped)
-    assert setup.main(*switch, agents=True) == 0
+    assert setup.main("--stop-after", "dry_run", *switch, agents=True) == 0
     real = run_case.git
     setup.hooks.git = lambda args: STAND_IN_STATUS if list(args)[:1] == ["status"] else real(args)
     other = setup.marker_dir / "HYSYS_IN_USE_other.md"
@@ -5327,7 +5352,7 @@ def test_search_nets_the_texts_of_the_module_say_what_the_switch_does():
     assert "--search-nets" in flat and "amendment 217, 217.2, item 9" in flat
     assert "never a run of record, on a line without --search-nets test" in flat
     assert "a development case's --search-only line with --search-nets test is the search line of a case study" in flat
-    wait = " ".join(doc.split("The search child's wait", 1)[1].split("The least --deadline-min", 1)[0].split())
+    wait = " ".join(doc.split("\nThe search child's wait (", 1)[1].split("\nThe least --deadline-min", 1)[0].split())  # the passage alone
     assert "--search-nets test" in wait and "217" in wait
     assert "--search-nets test" in run_case.search_restart.__doc__ and "217" in run_case.search_restart.__doc__
     text = helpers.RUN_CASE.read_text(encoding="utf-8")

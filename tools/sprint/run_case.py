@@ -7,7 +7,7 @@ accepted base folder (and, for a test, searches on from it).
         [--cards AGENTS] [--fork-from DIR] [--remark TEXT] [--account LABEL] [--free-rounds {on,off}]
         [--drawing-to-builder] [--web --web-block-case PATH]
         [--stop-after STAGE | --search-only] [--solve-budget N] [--morris-r N] [--backbone-evals N] [--seed N]
-        [--variables JSON]
+        [--variables JSON] [--search-nets {kind,test}]
 
 Stream C-R (BRIEF_C-R_chain.md, task 1; STRUCTURE.md, sections 2 and 3). Run it from the
 repository's root (the folder that holds the key file). Each stage is a child process with
@@ -39,7 +39,10 @@ this order:
            --kind KIND --image PNG --answers JSON --workbook XLSX [--reactions JSON]
   dry_run  python -m sketch2sim.optim.plain_base check <run folder>/base (the folder check)
   search   only with --kind test, or with --kind development --stop-after search (a
-           rehearsal, never a run of record): python -m sketch2sim.optim.run_search --base
+           rehearsal, never a run of record, on a line without --search-nets test), and
+           on a --search-only line (below); a development case's --search-only line with
+           --search-nets test is the search line of a case study (amendment 217, 217.2,
+           item 9): python -m sketch2sim.optim.run_search --base
            <run folder>/base --workbook XLSX [--reactions JSON]
            --run-folder <run folder>/search/<run_id>
            --arm engine --seed N --deadline-min M --verify-front --marker MD --stream S
@@ -51,8 +54,9 @@ this order:
            19.4, point 3; the second is the limit of one evaluation, 120 s, amendment 100,
            100.2, item 2; A4's caps, 30 calls and 1000 s of A4's time per run, and the
            restart pair, 42 HYSYS restarts in a row and a wait step of 30 s, are no fixed
-           flags: a test's search line alone has them, amendment 130, 130.3, item 2, and
-           amendment 180, 180.5, item 4); the chain's wait for it also covers the
+           flags: a test's search line has them, amendment 130, 130.3, item 2, and
+           amendment 180, 180.5, item 4, and so does a development line with --search-nets
+           test, at the same places, amendment 217, 217.2, item 9); the chain's wait for it also covers the
            launcher's cold verification (below, after "Deadlines")
   audit    always and last, also after a stop: python tools/paper/audit_no_cs4.py
            --run-folder DIR, and python tools/paper/audit_open_book.py --run-folder DIR
@@ -197,6 +201,19 @@ Flags:
   --search-only        the search of the finished base-case attempt in --run-folder, as
                        its own command (above); not with --stop-after or --fork-from, and
                        not with an open book
+  --search-nets        kind (the default) or test (amendment 217, 217.2, item 9). With kind
+                       every line is built as before the switch: a test's search line
+                       carries A4's caps and the restart pair (TEST_A4_CAPS, SEARCH_RESTART),
+                       a development case's line neither. With test a development case's
+                       search line carries both, exactly as a test's line does and at the
+                       same places, and the chain's wait for the search child is counted at
+                       the restart pair (below, "The search child's wait"). Refused (exit 2)
+                       before anything is written: test with --kind test (a test's line
+                       carries the nets by its kind), and test on a line without --agents on
+                       --live-llm (the launcher refuses A4's caps without A4's observer). On
+                       a line that never reaches the search (--stop-after dry_run) the
+                       switch is recorded and changes nothing; a retry's line carries the
+                       stopped search command's value (only --deadline-min is free)
   --solve-budget, --morris-r, --backbone-evals, --seed (default 1), --variables
                        passed to search (--variables: development only)
   --fake               stand-in children; accepted only when a test hands the chain its
@@ -228,13 +245,16 @@ search child its deadline, then WATCH_F1_MIN and that overrun, then the grace. T
 are the launcher's own, in sketch2sim/optim/run_search.py of this checkout: WATCH_F1_MIN,
 and overrun_s at the fixed flag's eval_timeout_s=120, at the restart limit and wait step
 that the search's line passes and at the HYSYS session's longest wait: a test's line
-passes the restart pair of SEARCH_RESTART (amendment 180, 180.5, item 4), a development
-line no restart flag, so that its overrun is counted at the session's restart defaults
+passes the restart pair of SEARCH_RESTART (amendment 180, 180.5, item 4), and so does a
+development line with --search-nets test (amendment 217, 217.2, item 9 (b)), whose wait
+is then counted as a test's; a development line without it passes no restart flag, so
+that its overrun is counted at the session's restart defaults
 (session_restart_defaults). They are read in a child process when the search stage
 begins, before its marker check and its census (the chain imports nothing of the
 pipeline); with WATCH_F1_MIN 375 (amendment 181, 181.2, item 11), 375 and 31 min for a
-development line, so the chain waits the search's deadline and 411 min; 375 and 461 min for
-a test's line, so 841 min (836 and the grace of 5). A figure that cannot be read stops the
+development line without --search-nets test, so the chain waits the search's deadline and
+411 min; 375 and 461 min for a test's line and a development line with --search-nets test,
+so 841 min (836 and the grace of 5). A figure that cannot be read stops the
 stage before its
 child (exit 4; after a --search-only command, a --search-only retry may follow). The launcher's own deadline and nets are unchanged and
 end the run; what the launcher does after F1 (its report, A3, its own audit) has only the
@@ -338,6 +358,8 @@ Files written into the run folder:
                            the sketch2sim package, "book", "remark", "account", "fork_from",
                            "cards" (the names of --cards in the switch's order basis, a1,
                            reviewer, builder, or null without it; 121.4, items 1 and 4),
+                           "search_nets" (the value of --search-nets, "kind" without it;
+                           amendment 217, 217.2, item 9 (d) and (e)),
                            "web_block" (with --web the SHA-256 of the general and of the
                            case part of the web block list, else null), the page of the
                            bench list, and under "inputs" the path and
@@ -639,6 +661,25 @@ def check_cards(args: argparse.Namespace) -> None:
         )
 
 
+def check_search_nets(args: argparse.Namespace) -> None:
+    """The switch --search-nets (amendment 217, 217.2, item 9 (c)), checked with the other flags,
+    before anything is written; kind, the default, has nothing to check. test is refused with
+    --kind test, whose search line carries the nets by its kind, and on a line without --agents
+    on --live-llm, since the launcher refuses A4's caps without A4's observer (TEST_A4_CAPS)."""
+    if getattr(args, "search_nets", SEARCH_NETS[0]) != "test":
+        return
+    if args.kind == "test":
+        raise Refused(
+            "--search-nets test is for a development case only: a test's search line carries A4's caps and the "
+            "restart pair by its kind (amendment 217, 217.2, item 9 (c))"
+        )
+    if args.agents != "on" or not args.live_llm:
+        raise Refused(
+            "--search-nets test needs --agents on --live-llm: the launcher refuses A4's caps without A4's observer "
+            "(amendment 217, 217.2, item 9 (c))"
+        )
+
+
 def card_flag(args: argparse.Namespace, child: str) -> list[str]:
     """--cards for one child (the page, section 4, item 1; amendment 121, 121.4, item 8): the
     names of the switch that CARDS_CHILD gives to ``child``, in the switch's order; nothing
@@ -762,7 +803,8 @@ LAUNCHER_SCRIPT = (
 """Run in a child process of its own (read_launcher_wait; amendment 117, 117.6, item 2 (a)):
 the launcher's own figures for the chain's wait for the search child, read from its code in
 this checkout: the overrun at the restart limit and wait step given after the limit of one
-evaluation (those that the search's line passes, SEARCH_RESTART on a test's line), else at
+evaluation (those that the search's line passes, SEARCH_RESTART on a test's line and on a
+development line with --search-nets test, amendment 217, 217.2, item 9 (b)), else at
 the session's restart defaults, with the session's longest wait in either case (amendment
 180, 180.5, item 4). The chain does not import the launcher: that loads the pipeline (about 500
 modules, numpy among them; measured at b19600a), which the chain's own process never loads."""
@@ -793,16 +835,30 @@ solve that times out ends its HYSYS, so k such points use 2k - 1 restarts; 180.3
 One pair: the line passes it, and the chain's wait for the search child counts the
 launcher's overrun at it (search_restart, Chain.search_wait). Its numbers are Haochen's
 answer to the stop time's page, point 6 (amendment 181, 181.2, item 6): 42 restarts in a row
-and a wait step of 30 s for every test's search. Only with --kind test: a development rehearsal's line carries neither flag, as with
+and a wait step of 30 s for every test's search. A test's line carries the pair, and so does
+a development case's line with --search-nets test (amendment 217, 217.2, item 9 (b):
+search_nets), exactly as a test's line does, so that the chain's wait is counted at it as for
+a test. Without the switch a development rehearsal's line carries neither flag, as with
 TEST_A4_CAPS, and its search runs at the session's defaults."""
 TEST_A4_CAPS: tuple[str, ...] = ("--a4-max-calls", "30", "--a4-wall-cap-s", "1000")
 """A4's caps on a test's search line (amendment 130, 130.3, item 2; Haochen's word of about
 21:11 UTC on 4 December; RULES.md section 9 and rule 24): the search of every held-out test
-takes 30 calls and 1000 s of A4's time per run. Only with --kind test: a development
+takes 30 calls and 1000 s of A4's time per run. A test's line carries them, and so does a
+development case's line with --search-nets test (amendment 217, 217.2, item 9 (b):
+search_nets), exactly as a test's line does, at the same place. Without the switch a development
 rehearsal's line carries neither flag, and A4 keeps its own cap of 6 calls per run (130.3,
-item 2). A test runs only with --agents on --live-llm (check_arguments), so A4's observer is
-there, which the launcher needs for these two flags: without it the launcher refuses them
-(exit 2)."""
+item 2). A test runs only with --agents on --live-llm (check_arguments), and the chain refuses
+--search-nets test without them (check_search_nets), so A4's observer is there, which the
+launcher needs for these two flags: without it the launcher refuses them (exit 2)."""
+SEARCH_NETS: tuple[str, ...] = ("kind", "test")
+"""The values of the switch --search-nets (amendment 217, 217.2, item 9; Haochen's word of about
+03:51 UTC on 7 December, choice C). kind, the default: every line is built as before the
+switch, so a test's search line carries TEST_A4_CAPS and SEARCH_RESTART and a development
+case's line neither. test: a development case's search line carries both, exactly as a test's
+line does (search_nets, search_restart), so that the searches of the case studies carry the
+tests' four numbers. Refused (exit 2) before anything is written: test with --kind test, and
+test without --agents on --live-llm (check_search_nets). On a line that never reaches the search
+the switch is recorded (run_case_command.json, key "search_nets") and changes nothing."""
 SEARCH_RECORD = "run_case_command_search.json"
 RETRY_FREE = ("deadline_min",)
 """The flags in which a retry's line may differ from the stopped search command's own
@@ -2875,6 +2931,7 @@ def parse(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--web-block-case", type=Path, default=None)
     parser.add_argument("--stop-after", choices=STOP_AFTER, default=None)
     parser.add_argument("--search-only", action="store_true")
+    parser.add_argument("--search-nets", choices=SEARCH_NETS, default=SEARCH_NETS[0])  # amendment 217, 217.2, item 9
     parser.add_argument("--solve-budget", type=int, default=None)
     parser.add_argument("--morris-r", type=int, default=None)
     parser.add_argument("--backbone-evals", type=int, default=None)
@@ -2945,6 +3002,7 @@ def check_arguments(args: argparse.Namespace, hooks: Hooks | None) -> None:
         # and d0; its other refusal, --web outside stage loop, cannot be met: --web goes to the
         # loop child only, which runs with --stage loop
         raise Refused("--web needs --agents on (the builder's plan and values calls)")
+    check_search_nets(args)  # the switch of the case studies' search line (amendment 217, 217.2, item 9 (c))
     check_cards(args)  # the handbook's switch, as the open-book switches (the page, section 4, item 1)
     for name in ("image", "workbook", "answers", "source_sheet", "reactions", "variables", "web_block_case"):
         path = getattr(args, name)
@@ -3288,8 +3346,8 @@ def child_command(args: argparse.Namespace, child: str, deadline_min: float, sea
             *live,
             *cards,
             *SEARCH_FIXED,
-            *(TEST_A4_CAPS if args.kind == "test" else ()),  # A4's caps, on a test's search line alone (130.3, item 2)
-            *(SEARCH_RESTART if search_restart(args) else ()),  # the restart pair, on a test's line alone (180.5, item 4; Haochen's answer, 181.2, item 6)
+            *(TEST_A4_CAPS if search_nets(args) else ()),  # A4's caps, on a test's search line (130.3, item 2) and with --search-nets test (217.2, item 9)
+            *(SEARCH_RESTART if search_restart(args) else ()),  # the restart pair, on the same lines (180.5, item 4; Haochen's answer, 181.2, item 6)
         ]
         for flag, value in (
             ("--solve-budget", args.solve_budget),
@@ -3436,11 +3494,21 @@ def fixed_eval_timeout_s() -> float:
     raise ChainError("the fixed flags of the search name no eval_timeout_s")
 
 
+def search_nets(args: argparse.Namespace) -> bool:
+    """Whether the search's line carries a test's two nets, TEST_A4_CAPS and SEARCH_RESTART: a
+    test's line by its kind (amendment 130, 130.3, item 2; 180.5, item 4), and a development
+    case's line with --search-nets test (amendment 217, 217.2, item 9 (b)); no other line."""
+    return args.kind == "test" or getattr(args, "search_nets", SEARCH_NETS[0]) == "test"
+
+
 def search_restart(args: argparse.Namespace) -> tuple[int, float] | None:
     """The restart limit and wait step that the search's line passes: SEARCH_RESTART's pair on
-    a test's line (amendment 180, 180.5, item 4), None on a development line, whose search
-    runs at the session's restart defaults."""
-    return (SEARCH_RESTART_LIMIT, SEARCH_RESTART_WAIT_STEP_S) if args.kind == "test" else None
+    a test's line (amendment 180, 180.5, item 4) and on a development line with
+    --search-nets test, which carries it as a test's line does (amendment 217, 217.2, item 9
+    (b): search_nets), so that the chain's wait for the search child is counted at it
+    (Chain.search_wait); None on a development line without the switch, whose search runs at
+    the session's restart defaults."""
+    return (SEARCH_RESTART_LIMIT, SEARCH_RESTART_WAIT_STEP_S) if search_nets(args) else None
 
 
 def launcher_minutes(figures: Any, key: str) -> float:
@@ -3458,8 +3526,9 @@ def read_launcher_wait(
     117.6, item 2 (a)), from sketch2sim/optim/run_search.py of the checkout at ``root``:
     WATCH_F1_MIN, the limit of its cold verification F1 from F1's start, and one
     evaluation's overrun of its wall deadline, overrun_s at ``eval_timeout_s``, at the
-    restart limit and wait step ``restart`` that the search's line passes (a test's line:
-    SEARCH_RESTART; amendment 180, 180.5, item 4), else at the restart limit and wait step of
+    restart limit and wait step ``restart`` that the search's line passes (a test's line, and a
+    development line with --search-nets test: SEARCH_RESTART; amendment 180, 180.5, item 4;
+    amendment 217, 217.2, item 9 (b)), else at the restart limit and wait step of
     session_restart_defaults() (the launcher's own defaults, which a search without the
     flags runs at), and at the session's longest wait in either case, in minutes
     ("watch_f1_min", "overrun_min"; "restart" the three numbers counted). Read by
@@ -4260,6 +4329,7 @@ def command_record(args: argparse.Namespace, argv: Sequence[str] | None, hooks: 
         "live_llm": bool(args.live_llm),
         # the switch, its names in its order; null when left out (the page, section 4, item 2; 121.4, items 1 and 4)
         "cards": list(args.cards) if args.cards is not None else None,
+        "search_nets": getattr(args, "search_nets", SEARCH_NETS[0]),  # recorded on every line (amendment 217, 217.2, item 9 (d) and (e))
         "free_rounds": args.free_rounds,
         "drawing_to_builder": bool(args.drawing_to_builder),
         "web": bool(args.web),
