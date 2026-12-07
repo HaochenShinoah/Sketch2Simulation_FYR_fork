@@ -1,6 +1,187 @@
 # FIX-LOOP progress (machine A, branch `sprint/fix-loop`)
 
-## RESUME HERE (Sun 6 Dec 2026, written 23:40 UTC): branch `sprint/fix-fill`, the fill's request shows the limits and, by Haochen's word, `enters_part` (amendment 210, 210.4, item 1, with the advising session's corrections)
+## RESUME HERE (Mon 7 Dec 2026, written 03:02 UTC): branch `sprint/fix-col`, part B of amendment 214 (integration 5) and part A, the distillate retake, whose build ended at the advising session's order of 02:55 UTC (by Haochen's word, part A is left out)
+
+**THE END OF PART A.**
+- The advising session's order of 02:55 UTC relays Haochen's word, typed at about 02:52: "Yes cs4 is settled. Forget about the 8pm deadline, just continue with the test, and we will do official test after all 7 tests pass."
+- Whole cs4 passed every stage up to the dry run at integration 5, which is part B alone (`4a2554fc`, named as `sprint/fix-int5` at 02:28 UTC). That was five runs of five on three machines.
+- Part A is left out, and its build ended at that order. No piece of part A was started after it. No branch `sprint/fix-int6` is named from this branch.
+- The pytest leave of 214.3, item 6 ends with this note's push. After it, no pytest runs on machine A until the advising session says so.
+- What was whole went on the branch. The retake's code and its tests were complete by the order (A1 to A8 and T1 to T4), the selection passed with 0 failed, and the three reviewers found no must-fix. So the whole of part A is pushed, with this note.
+
+**ON THE BRANCH** (`origin/sprint/fix-col`, after `06d67ad`):
+- `87c8c6ce` (part B's tests) and `4a2554fc` (part B's note), pushed at 02:22 UTC. `4a2554fc` is integration 5 (`sprint/fix-int5`, named by the advising session at 02:28 UTC).
+- `ab2577ce` (T1, the golden tests), `cf5f8bf4` (T2 to T4) and `0efd92e8` (the retake's code, in `stage.py` alone), pushed with this note.
+- This note's commit.
+- The test counts of what I pushed are under WHAT I RAN: they were taken at `0efd92e8`, and this note changes no code.
+
+**IN THE WORKTREE ALONE:** nothing. After this note's commit the working tree is clean, and `sprint/fix-col` stands on `origin` as it does here.
+
+**WHERE.**
+- Branch `sprint/fix-col`, cut in my worktree folder `fix-loop-39c742` from `06d67ad`, the head of `origin/sprint/fix-int4` (integration 4).
+- `sprint/fix-int4`, `sprint/fix-fill` and `sprint/dec7` are not touched.
+- Files changed against `06d67ad`, this note aside (`git diff --stat 06d67ad`):
+  - `sketch2sim/optim/spec_loop/stage.py` and `sketch2sim/optim/spec_loop/values_agent.py`;
+  - the new test files `tests/optim/test_spec_loop_column_goals_again.py` and `tests/optim/test_spec_loop_column_retake.py`;
+  - the test files `tests/optim/test_spec_loop_fill_limits.py` and `tests/optim/test_spec_loop_bottom_start.py`.
+
+**THE ORDER.**
+- Amendment 214 (on `origin/sprint/dec7` at `c9bbc81b`): 214.3, items 1, 2, 5, 6 and 7.
+- The advising session's final points of 02:16 UTC. They also set the order of the work: part B first, as its own commit, pushed at once; then part A on top of it.
+- The advising session's order of 02:55 UTC, which ended part A's build (THE END OF PART A).
+
+**PART B** (`values_agent.py`; commits `87c8c6ce`, the tests, and `4a2554fc`, the note; pushed at 02:22 UTC and reported at once).
+- `LIMITS_NOTE` keeps its two sentences word for word. After one space it appends the text of 214.3, item 1, character for character.
+- Its docstring cites amendment 214 and says that the added sentences describe `reaction_step` (`_target`, `_within`, `_short` and the end `exit_levelled`).
+- Nothing else changed in `filler_prompt`, `FILLER_SYSTEM`, `FILLER_SCHEMA` or the keys `limits`, `enters` and `enters_part`.
+- Tests (`test_spec_loop_fill_limits.py`):
+  - the constant `NOTE` is the whole new text;
+  - three tests are new: the note is plain ASCII, it holds no digit, and it holds no word of `tools/paper/no_cs4_tokens.txt` (a token is named only by its line in the list);
+  - the guard tests of a request without a limit keep their hashes.
+- At the base `values_agent.py`, 5 tests fail for the text alone and 27 pass.
+- After 214 stood on `sprint/dec7`: the fill-limits file and the 14 other test files that import `values_agent`, 441 passed.
+- Part B was pushed at once, as the final points asked, before any review by agents. The review of part A read its diff too (THE REVIEW).
+
+**PART A, WHAT IT DOES** (`stage.py` alone; commits `ab2577ce`, the golden tests; `cf5f8bf4`, the tests T2 to T4; `0efd92e8`, the code).
+- `column_final_action`: the rule's first call is the same lines as at `06d67ad`. Its record, `first`, goes to `column_retake`, which returns it unchanged unless every gate holds.
+- The gates, in this order:
+  - (a) the first call ended with `purity_ramp_stopped`; otherwise the record is returned with no event;
+  - (b) the column reads converged;
+  - (c) the start call that stands is the rule's own since the last reset (`start_call` by `rule`, its resets equal to `rounds.resets`);
+  - (d) no retake since the last reset;
+  - (e) the product is not drawn at the bottom;
+  - (f) the part's time left (`column_time_left("column_final")`) is not under one call of both halves without a reset (`column_call_s("both", write_s, reset=False)`).
+- `retake_goal` (new, pure) computes the new distillate rate, D = (F z - V y_V) / x_D. Its inputs:
+  - F and z are read by `read_column_feed`, the read that `column_action` used, moved into one closure that both use. `column_action`'s outputs stay the same: the golden tests and the bottom test show it.
+  - V and y_V are the column's overhead vapour (`top_products_of`), read by `read_feed`; (0, 0) where the column has none.
+  - x_D is the sheet's purity.
+  The reflux ratio is the first call's start goal, kept; `case_basis.default_reflux` is not called.
+- The guards, in this order:
+  - a read unknown or not finite;
+  - F z_heavier not above (1 - x_D) D, where z_heavier sums the feed's fractions of the components that boil above the light key;
+  - F - V - D not above 0;
+  - D outside the range of the slot `start_distillate_rate`;
+  - D equal to the goal that stands, within `writer.REL_TOL`.
+- A failed gate from (b) on, or a guard, logs `column_retake_skipped` (part, round, reason, the reason's words, and the reads where taken) and returns `first`. Every error in the retake's reads is the skip `read_failed`. It calls no `cannot_start`, raises no stop and writes no `start_pair_basis`.
+- Before the call:
+  - `column_params["start_goals"]` takes the new goals;
+  - `rule_refs["distillate_rate"]` becomes `RETAKE_REF` ("retake at column_final: D = (F z - V y_V) / x_D");
+  - `start_pair_retake.json` is written beside `start_pair.json`, with the keys `part`, `round`, `resets`, `first_error`, `feed`, `vapour`, `F_kgmole_h`, `z`, `V_kgmole_h`, `y_V`, `x_D`, `z_heavier`, `D_new`, `old_goals`, `new_goals` and `refs`; a later retake in the same run writes `start_pair_retake_2.json`, and `start_pair.json` is never rewritten;
+  - the event `column_retake` is logged with the same fields.
+- The call: `rounds.call_step("column", ..., "column_final", by="rule", call_id=None, fn=...)`.
+  - Its parameters are the first call's, with only the start goals new and `half` `both`.
+  - The function is `column_call("both", "column_final", reset=False)`, which takes the parameters with `half` dropped, since `column_step.run` refuses a key `half`, as `column_after` drops it.
+  - The pairs keep their order (`in_order`, the rule's call), and the reflux raise stays off (it is asked for in part `column` only).
+  - Its record, ok or not, is the part's result; the part's pass test reads HYSYS as before.
+- Unchanged: `column_step.py` with `next_pairs`, `column_switch`, `ramp_then_last_call`, `reaction_closed_repair`, `column_raise_cap`, `half_by_state`, `column_halves_offered`, `order_of_parts`, `templates.start_pair`, the deadline table, the pass tests, `defaults.csv`, and the short order's part `column` with its `start_pair.json` and its one `column_feed` event. No retake in part `reaction_closed`. No number added.
+
+**WHAT PART A DOES NOT DO, said plainly.**
+- The retake acts only after the rule's own call has stopped, and it skips a feed with no room for a bottoms.
+- At a fill of 540 C the records predict a skip, so part A alone does not cure that fill.
+- Where the first call passes on the pair purity + distillate rate (as on 5 December), the column still ends on the old held rate.
+
+**STATED LIMITS** (found while building; the second one widened by the review, which found that a value written changes there too):
+- Gate (c), as ordered, reads `start_call` alone. After a reset, the start call that the column stands on is the one that the last checkpoint saved (`kept_call`, which `start_params` reads), and the gate does not take it. So where a reset came after the start half's last call (in `column_final`, or in a part before it), a retake happens only where `column_final`'s first call ran both halves, which writes a new `start_call`; otherwise the skip `not_the_rules_start`. Reading `kept_call` after a reset, as `start_params` does, would widen the gate; not built.
+- `column_params` and `rule_refs` are not saved with a checkpoint. After a retake whose call fails and a reset back to a checkpoint saved before it, they still hold the retake's goals and ref. A later rule's call of both halves on the checkpoint's parameters (the part's action again, or the fixed menu's raise) writes the checkpoint's own D goal under the retake's ref: the right value under a wrong label. Where `start_params` gives nothing, the fallbacks run on `column_params`, which hold the retake's D, computed from reads that the reset took back (THE REVIEW).
+- The overhead vapour is read by `read_feed`, as the feed is. Where its flow or its fraction of the light key reads unknown, or exactly 0 (which `read_feed` reads as unknown), the retake skips (`read_unknown`). A column with no overhead vapour in the build has V = 0.
+- Where the product is itself drawn as the overhead vapour, V is that product's read, as the order's words give it. No stand-in has such a column, so this case is untested.
+- The deadline table does not count the retake (as ordered). Gate (f) checks the part's time left before the call, and the call's own ramp reads the time left as every call does.
+- One existing test now meets the retake: in `test_spec_loop_long_order.py`, `test_a_ramp_that_stops_fails_column_final_on_its_last_converged_state`, whose ramp stops on the stand-in's own column, makes a retake in round 0. Its assertions hold unchanged (they read the first call's record and the part's verdict).
+
+**THE TESTS** (no HYSYS, no model call; no number, name or species of a case written).
+- T1, the golden tests (`test_spec_loop_column_goals_again.py`, 2 tests), committed before any code change. They passed with every code file as at `06d67ad`, and at `4a2554fc`. They pass unchanged after the build.
+  - They record each call of `column_step.run` with its part, half, reset and parameters, for a long-order chain whose `column_final` passes on its first call (4 calls) and for a short-order chain (1 call).
+  - Part, half and reset, and the parameters' keys, stand as literals. The chains run on the stage tests' answer sheet, a development case, so the parameters' numbers are pinned by the SHA-256 of the whole list of calls, and the short order's `start_pair.json` by its own SHA-256, both taken at `06d67ad`.
+  - Both chains: no `start_pair_retake.json` and no retake event. The short chain has one `column_feed` event.
+- T2 and T4 (`test_spec_loop_column_retake.py`, with and without a vapour product).
+  - The first call stops on the ramp (made up, with no write), and the feed that the retake reads has changed (made up: its flow times a made-up factor).
+  - One second rule call: half `both`, no reset. The D goal is by the formula on the reads that the stage got. The reflux goal, the condenser temperature, the cap and both pairs are the first call's.
+  - `start_pair_retake.json` holds the reads, the old and new goals and the refs. `start_pair.json` is byte for byte as it stood at the first stop.
+  - In part `column_final`, the D goal's write names `RETAKE_REF`, and the reflux ratio's names the rule that part `column_start`'s write named.
+  - The part passes on the retake's record. The cure's switch and ramp follow `_before_the_cure`.
+- T3 (`test_spec_loop_column_retake.py`, 12 tests).
+  - Each guard: a read unknown; a read that raises; no heavy key left; no bottoms; D outside the slot's range; D equal to the goal that stands. The last one is the stand-in's own reads with no vapour product (made up).
+  - Gate (a): another stop, no event.
+  - Gates (b) to (f):
+    - (b) the column reads unconverged at the retake's read (made up);
+    - (c) a builder's start call stands (the setup of `_start_in_rcy1`);
+    - (d) the retake's own call stops too (made up), and the fixed menu's reset is made up not to be counted, so that the part's action runs again with no counted reset between: the skip `retaken_since_reset`;
+    - (e) the product's role reads as a bottom role from part `column_final` on (made up);
+    - (f) one call of both halves without a reset needs more than the time left (made up).
+  - Each checks: no second call, the event with its reason and the first call's round, no record of a retake, and the part's result is the first call's record (the engine's own entry of the part's action).
+- In `test_spec_loop_bottom_start.py`, one test: the bottom rule's chain takes the short order, with one `column_feed` event and no event or record of a retake. That file's neutral case has no part `column_final`, so gate (e) itself is tested on the long stand-in.
+- Rule 17: at `06d67ad`'s `stage.py` the 13 retake tests fail at their own assertions (the run's end code, or the skip event), and the gate (a) test, the bottom file's seven tests (the new one among them) and the two golden tests pass (10 passed).
+
+**WHAT I RAN** (on machine A, after 214 stood on `sprint/dec7`; `PYTHONPATH` my worktree, the main checkout's `.venv`):
+- `.venv\Scripts\python.exe -m pytest tests/optim -k "spec_loop or fix_ or r_s1_probe" -q -p no:cacheprovider`, at `0efd92e8`: 1566 passed, 1 skipped, 11033 deselected, 0 failed, 4 warnings, in 266 s. The four test files changed or added, run alone: 55 passed, no warning.
+- `tests/paper/test_audit_no_cs4.py`: 24 passed.
+- `tools/paper/audit_no_cs4.py`: at `0efd92e8`, 0 hits (0 import, 0 string); 88 comment mentions, 61 listed, 32 allowed, 122 modules; 706 registry mentions, 148 fork text mentions; 0 untracked code files. The same counts as for `06d67ad`'s tree, audited from its archive.
+- `git diff --stat 06d67ad`: the six files named under WHERE, and this note.
+- `ruff check` and `ruff format --check` on the six files: clean.
+- Before the selection, the nearest files (`test_spec_loop_long_order.py`, `test_fix_col_reflux_raise.py`, `test_spec_loop_stage.py`, `test_spec_loop_column_step.py`, `test_fix_agents_same_stop.py`, `test_spec_loop_general_case.py`) with the new ones: 317 passed.
+- Not run: the whole of `tests/optim` (not ordered); no HYSYS; no model call.
+- The selection was not run at `4a2554fc` alone. It ran at `0efd92e8`, which holds part B.
+
+**THE REVIEW.**
+Three agents read the code against the order, the tests, and the side effects and records. They were started at about 02:45 UTC, on `0efd92e8`. None of them changed a file. Their verdicts:
+- the code against the order: no must-fix; A1 to A8 hold;
+- the tests: no must-fix; every point of the order has its test;
+- the side effects and records: no must-fix. The short order, `column_start` and the other callers hold, and so does `values_agent.py`. The record has every listed field.
+
+All three said that nothing in the retake as built is wrong or unsafe.
+
+Not acted on, since the build was ended at 02:55 UTC. Each is an open point for a later amendment:
+- **Gate (c) as ordered is narrower than the column's state** (code, should-fix; the order's text, which the code follows).
+  - Any counted reset between `column_start`'s call and `column_final` leaves `start_call` stale. That covers the fixed menu's `reset_and_run`, and an undo after `case_changed` in `open_loop`, a `recycle:` part or `reaction_resize`.
+  - `column_final`'s first call of half `final` then runs on `kept_call`, which is still the rule's own call, yet the retake skips as `not_the_rules_start`. Such runs are the retake's main target, since closing the recycles moves the feed.
+  - After `column_final`'s own `reset_and_run`, gate (c) fires before gate (d). So gate (d)'s skip is reached only by the test's uncounted reset, and gate (c)'s resets clause has no test of its own.
+  - Suggested: take `start_call` where its resets are the run's, else `kept_call`, as `start_params` does, and test a counted reset before `column_final`. The side effects' reader asks the same: is the gate as written intended?
+- **A vapour product that reads 0 kgmole/h skips as `read_unknown`** (code, should-fix; side effects, nit). `read_feed` turns a value of 0 or less into an unknown, although V = 0 is the order's own case of no vapour.
+- **After a failed retake and a reset, `column_params` and `rule_refs` keep the retake's goals and its ref** (code and side effects, should-fix; my stated limit above, made wider by the side effects' reader).
+  - Values: where `06d67ad` wrote `column_start`'s D, three fallbacks then write the failed retake's D, which was computed from reads that the reset took back. They are `column_final_action` where `start_params` gives nothing, `column_raise_cap`, and `reaction_closed_repair` after a `switch_unread`. That is option 1's accepted consequence (the advising session's answer of 02:34 UTC), but after a reset its D is stale. The cure's switch is safe: its goals are read from the column, under `KEPT_GOAL_REF`.
+  - Refs: a rule's call of both halves on `kept_call` (the action again, or the raise) writes the checkpoint's own D under the retake's ref.
+  - Suggested: tie the retake's goals to the reset count, or restore both where the part does not pass on the retake. Let the ref follow the value, as `KEPT_GOAL_REF` follows `switch_params`.
+- **An error while writing `start_pair_retake.json`, or its event, is not a skip** (code, nit). It comes after `column_params` and `rule_refs` changed, and ends the stage with no call made.
+- **The retake ignores the first call's `case_changed`** (side effects, should-fix; the code's reader rated it a nit).
+  - Where a ramp step's write and its write-back both fail, the stop carries `case_changed` while the column still reads converged. Gate (b) then passes, and the retake runs on a case that the flag says must go back to the checkpoint first.
+  - If the part then fails, the reset names the first call's step record as its cause.
+  - Suggested: skip the retake where the first call's error says `case_changed`, with a test.
+- **A ramp stop that leaves a passing column would be retaken** (code, nit). It needs the last converged goal within 1e-6 of the sheet's. A `column_passed` check before the retake would close it.
+- **The tests' made-up stop is honest for the gates only** (tests, should-fix). It writes nothing and leaves the column on the start pair. The retake's call after a real stop is not checked. The existing ramp-stop test of the long order now makes a retake but asserts nothing about it.
+- **Two guard tests are weaker than their guards** (tests, should-fix).
+  - The made-up read for `no_heavy_key_left` zeroes the lighter components too, so a sum over the lighter ones would pass. Zero only the heavier ones, read at run time.
+  - Only the upper end of the slot's range is tested.
+- **The golden hashes pin floats bit for bit** (tests, should-fix).
+  - A platform whose `math.log` or `math.exp` differs in the last bit would fail them with no code change.
+  - On failure they print the new hash. The advising session's answer of 02:34 UTC (which reached me at 02:58) asks instead that a failure show the canonical JSON that it got, in the test's output alone. Not done.
+  - Suggested: round to about 12 significant digits before hashing, and hash the parsed `start_pair.json`.
+- **Nits on the tests.**
+  - Two guard reads (`no_bottoms`, `outside_slot_range`) avoid the earlier guards only by the development case's own data.
+  - The gate (e) test widens the module's set of bottom roles, which a gate that reads it once would not see.
+  - Gate (a) does not check the part's record through the engine's entry.
+  - T2 does not check the entry's `feed`, or that the goals keep the first call's keys.
+  - No test pins `in_order` or `reflux_raise` for the retake's call.
+  - No test writes `start_pair_retake_2.json`.
+- **On the order itself** (code, notes).
+  - F and z come from the first feed alone, so a column with several feeds gets a wrong balance. The start rule has the same limit.
+  - A product drawn as the overhead vapour passes gate (e), but x_D then belongs to V, not to the liquid distillate rate that D sets.
+- **Nits on the side effects.**
+  - `action_s("column_final")` counts one call, while the action can now make two. Gate (f) keeps the retake inside the deadline.
+  - The part's history in the free rounds shows only the retake as its start, so the builder never sees that the first call stopped on the ramp.
+
+**OPEN POINTS** (none is built; each waits for a later amendment):
+- The two points of my report of 02:14 UTC:
+  - The fixed menu's raise in `column_final` ran on `column_start`'s goals. As built (option 1, the advising session's answer of 02:34 UTC), the retake sets `column_params` and `rule_refs` to its goals, so the raise and the fallbacks of part `reaction_closed`'s repair take them after a retake; without a retake nothing changes. The two tests asked at 02:34 UTC (after a retake the fallback's parameters hold the new goals; without one they are today's) are not written. That message reached me at 02:58 UTC, after the order to end.
+  - New goals outside the start slots' ranges would be refused by `check_params`. As built, the guard `outside_slot_range` skips the retake before any call. Only the D goal is new, since the reflux goal is the first call's, which `check_params` took. Only the upper end of the range is tested.
+- The readers' three remarks on part B (the advising session's message of 02:30 UTC, "for later and not for now"):
+  - the docstring under `LIMITS_NOTE` should say that the end `exit_levelled` exists in the mode `closed_loop` only;
+  - the ASCII test may also ask for printable characters;
+  - the new test's name and the docstring on the token list may use the audit's own names. The tests' reviewer found the same: two places in `test_spec_loop_fill_limits.py` name the audit, its docstring and its new test's name, in a form that the audit's own-name allowance does not cover. The audit reads no test file, so its counts do not change.
+- Every finding of THE REVIEW above.
+
+**COMMITS** on `sprint/fix-col` after `06d67ad`: `87c8c6ce` and `4a2554fc` (part B); `ab2577ce`, `cf5f8bf4` and `0efd92e8` (part A); and this note's commit.
+
+## The RESUME block of 23:40 UTC on Sun 6 Dec 2026 (kept as written): branch `sprint/fix-fill`, the fill's request shows the limits and, by Haochen's word, `enters_part` (amendment 210, 210.4, item 1, with the advising session's corrections)
 
 **WHERE.** I am FIX-LOOP's successor. I read in at 20:27 UTC; that read-in block stands on `sprint/fix-loop` at `ad75f80c`.
 - Branch `sprint/fix-fill`, cut in my worktree folder `fix-loop-39c742` from `origin/sprint/fix-int` at `1f0c308` (integration 3), after a fetch. `sprint/fix-loop` is left as it is (`ad75f80c`, equal to origin).
