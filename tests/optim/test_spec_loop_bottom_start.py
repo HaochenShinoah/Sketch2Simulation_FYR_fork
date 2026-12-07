@@ -254,6 +254,25 @@ def test_the_bottom_rule_starts_a_product_drawn_at_the_bottom(tmp_path, monkeypa
     )
 
 
+def test_a_product_at_the_bottom_in_the_short_order_meets_no_retake(
+    tmp_path, monkeypatch
+):
+    """Amendment 214, part A, T3: the retake of the distillate rate belongs to part
+    ``column_final`` of the long order, and it is skipped for a product at the bottom
+    (gate (e), tested on the long stand-in in ``test_spec_loop_column_retake.py``). The
+    neutral case takes the short order: its column part starts the product at the
+    bottom by the bottom rule as before, with one read of the feed, no event of a
+    retake and no record of one."""
+    chain = bottom_chain(tmp_path, monkeypatch, general.THREE, general.Z_THREE, "Gamma")
+    code, out = _run_loop(chain)
+    assert code == command.EXIT["ok"]
+    names = [e["event"] for e in general._log(chain.folder)]
+    assert names.count("column_feed") == 1
+    assert not {"column_retake", "column_retake_skipped"} & set(names)
+    assert out is not None and not list(out.glob("start_pair_retake*.json"))
+    assert _json(out / "start_pair.json")["side"] == "bottom"
+
+
 # -- 3. the stops of the rule ---------------------------------------------------------------
 
 
