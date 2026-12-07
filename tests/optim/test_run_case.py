@@ -5231,9 +5231,7 @@ def test_search_nets_kind_builds_every_search_line_as_at_4a2554f(tmp_path):
 def test_search_nets_on_a_line_that_never_reaches_the_search_is_recorded_and_changes_nothing(tmp_path):
     """217.2, item 9 (d) and (f): on line 1 (--stop-after dry_run) the switch changes no
     child's line, no stage and no least deadline; the command's record holds it (key
-    "search_nets" and the command line), and "kind" where it is left out. A line 2 without the
-    switch after a line 1 with it gives its search no net: only the search line's own switch
-    counts."""
+    "search_nets" and the command line), and "kind" where it is left out."""
     setup = Setup(tmp_path)
     s_run = setup.run / "search" / "20261207T000000Z-madeup"
     plain = run_case.parse(setup.argv("--stop-after", "dry_run", agents=True))
@@ -5247,10 +5245,6 @@ def test_search_nets_on_a_line_that_never_reaches_the_search_is_recorded_and_cha
     assert [line["stage"] for line in setup.status()] == DEVELOPMENT
     record = setup.json("run_case_command.json")
     assert record["search_nets"] == "test" and record["argv"][-2:] == ["--search-nets", "test"]
-    assert _case_study_line_2(setup) == 0
-    s = setup.argv_of("search")
-    assert not _a4_caps(s) and not _restart_flags(s)
-    assert setup.json(run_case.SEARCH_RECORD)["search_nets"] == "kind"
     other = Setup(tmp_path / "plain")
     assert other.main(agents=True) == 0
     assert other.json("run_case_command.json")["search_nets"] == "kind"
@@ -5310,6 +5304,74 @@ def test_search_nets_test_waits_for_the_search_child_as_a_tests_line_does(tmp_pa
     lines = [[line for line in setup.status() if line["stage"] == "search"][-1] for setup in (test, study, through)]
     assert lines[1]["verify_wait_s"] == lines[2]["verify_wait_s"] == lines[0]["verify_wait_s"] == pytest.approx(6.0)
     assert run_case.search_restart(run_case.parse(study.argv("--search-nets", "test", agents=True))) == pair
+
+
+@pytest.mark.parametrize("first, second", [("test", "kind"), ("kind", "test")])
+def test_search_nets_line_2_with_another_value_than_its_line_1_is_refused(tmp_path, capsys, first, second):
+    """The advising session's order after amendment 218 (amendment 219), on 217.2, item 9 (d)
+    and (e): line 2 (--search-only) must carry the --search-nets of its attempt's line 1, as
+    that line's own record gives it. Line 1 at test and line 2 at kind (or without the flag)
+    is refused, and line 1 at kind and line 2 at test too (exit 2, nothing written); with the
+    same value line 2 runs, its search with the nets or without them as line 1 named."""
+    setup = Setup(tmp_path)
+    assert setup.main("--stop-after", "dry_run", "--search-nets", first, agents=True) == 0
+    before = _tree_bytes(setup.run)
+    capsys.readouterr()
+    refused = [("--search-nets", second)] + ([()] if first == "test" else [])
+    for extra in refused:
+        assert _case_study_line_2(setup, *extra) == run_case.EXIT["refused"]
+        err = capsys.readouterr().err
+        assert (
+            f"refused: --search-only: --search-nets {second} differs from the attempt's line (run_case_command.json: "
+            f"--search-nets {first}); give the same value"
+        ) in err
+    assert _tree_bytes(setup.run) == before
+    assert "search" not in {c["child"] for c in setup.children()}
+    assert _case_study_line_2(setup, "--search-nets", first) == 0
+    s = setup.argv_of("search")
+    assert bool(_a4_caps(s)) is bool(_restart_flags(s)) is (first == "test")
+
+
+def test_search_nets_line_2_is_refused_where_its_attempts_line_does_not_parse(tmp_path, capsys):
+    """Amendment 219 (the order after amendment 218): where the attempt's recorded command line
+    cannot be parsed, its --search-nets cannot be held against line 2's, so line 2 is refused
+    (exit 2) before anything is written."""
+    setup = Setup(tmp_path)
+    assert setup.main("--stop-after", "dry_run", agents=True) == 0
+    edit_json(setup.run / "run_case_command.json", lambda record: record.update(argv=["--kind"]))
+    before = _tree_bytes(setup.run)
+    capsys.readouterr()
+    assert _case_study_line_2(setup) == run_case.EXIT["refused"]
+    assert "refused: --search-only: the attempt's command line (run_case_command.json) does not parse" in capsys.readouterr().err
+    assert _tree_bytes(setup.run) == before
+
+
+def test_search_nets_the_launchers_parser_takes_a_development_search_line_with_the_switch(tmp_path):
+    """The seam of the reader's note (the order after amendment 218): the launcher's own argparse
+    parser, read from the text of its module (c_r_helpers.read_parser; nothing of it runs),
+    takes a development case's search line with --search-nets test in its fullest form, the
+    four added flags among it, as test_each_real_child_takes_the_command_line_that_the_chain_gives_it
+    shows for the other lines."""
+    relative = run_case.CHILD_MODULE["search"]
+    path = helpers.ROOT / relative
+    if not path.is_file():
+        pytest.skip(f"{relative} is not in this tree; each build's suite runs this seam")
+    parser = helpers.read_parser(path.read_text(encoding="utf-8"))
+    if not parser:
+        pytest.skip(f"no argparse parser can be read from the text of {relative}")
+    setup = Setup(tmp_path, reactions=True)
+    switched = run_case.parse(setup.argv(
+        "--solve-budget", "10", "--morris-r", "2", "--backbone-evals", "3", "--variables", str(tmp_path / "variables.json"),
+        "--cards", "a1", "--search-nets", "test", agents=True,
+    ))
+    lean_argv = setup.argv(kind="test", agents=False)
+    at = lean_argv.index("--reactions")
+    leanest = run_case.parse(lean_argv[:at] + lean_argv[at + 2:])
+    search_run = setup.run / "search" / "20261207T000000Z-madeup"
+    line = run_case.child_command(switched, "search", 10.0, search_run)
+    assert _a4_caps(line) == list(run_case.TEST_A4_CAPS) and _restart_flags(line) == list(run_case.SEARCH_RESTART)
+    problems = helpers.command_problems(parser, line, run_case.child_command(leanest, "search", 10.0, search_run))
+    assert not problems, f"{relative}: {'; '.join(problems)} (the chain's line: {' '.join(line[1:])})"
 
 
 @pytest.mark.parametrize("stopped, retry", [("test", "kind"), ("kind", "test")])

@@ -75,7 +75,8 @@ ruled by the advising session on 2 December, about 18:50): the attempt's line wi
 --search-only in place of --stop-after dry_run, the same --run-folder, and the search's
 own --deadline-min. It refuses (exit 2, before any stage) unless the run folder holds a
 finished base-case attempt of the same command: run_case_command.json with the same kind,
-case and commit, the same SHA-256 of every file a flag names, and dry_run as its last
+case and commit, the same --search-nets in its command line (amendment 217, 217.2, item 9;
+amendment 219), the same SHA-256 of every file a flag names, and dry_run as its last
 stage before audit; status.jsonl with dry_run exit 0 and no line of search; no stop
 record. The one exception is the retry (amendment 96, 96.6, item 2): a search that stopped
 before its child process started may be started again in the same folder, by a
@@ -212,8 +213,10 @@ Flags:
                        carries the nets by its kind), and test on a line without --agents on
                        --live-llm (the launcher refuses A4's caps without A4's observer). On
                        a line that never reaches the search (--stop-after dry_run) the
-                       switch is recorded and changes nothing; a retry's line carries the
-                       stopped search command's value (only --deadline-min is free)
+                       switch is recorded and changes nothing there; the attempt's
+                       --search-only line must carry the same value (refused otherwise,
+                       exit 2; amendment 219), and a retry's line the stopped search
+                       command's value (only --deadline-min is free)
   --solve-budget, --morris-r, --backbone-evals, --seed (default 1), --variables
                        passed to search (--variables: development only)
   --fake               stand-in children; accepted only when a test hands the chain its
@@ -858,7 +861,8 @@ case's line neither. test: a development case's search line carries both, exactl
 line does (search_nets, search_restart), so that the searches of the case studies carry the
 tests' four numbers. Refused (exit 2) before anything is written: test with --kind test, and
 test without --agents on --live-llm (check_search_nets). On a line that never reaches the search
-the switch is recorded (run_case_command.json, key "search_nets") and changes nothing."""
+the switch is recorded (run_case_command.json, key "search_nets") and changes nothing there; the
+attempt's --search-only line must carry the same value (check_search_only; amendment 219)."""
 SEARCH_RECORD = "run_case_command_search.json"
 RETRY_FREE = ("deadline_min",)
 """The flags in which a retry's line may differ from the stopped search command's own
@@ -3051,9 +3055,12 @@ def check_search_only(args: argparse.Namespace, hooks: Hooks | None) -> None:
     (amendment 18, K6; ruled by the advising session on 2 December, about 18:50), and no
     search command, unless its search stopped before its child started (the retry of
     amendment 96, 96.6, item 2: search_retry_refusal) and the retry's line is that command's
-    own (117.6, item 2 (b): retry_line_refusal). Before it reads the folder's records it
-    takes the folder's lock (hold_run_folder; 117.6, item 2 (d)). Its rules on --stop-after
-    and on a test's --deadline-min come first, in check_arguments."""
+    own (117.6, item 2 (b): retry_line_refusal). The line's --search-nets must be the
+    attempt's, as the attempt's own command line gives it (parse_quietly; a line that does not
+    parse is refused too): a case study's search line carries the nets that its line 1 named
+    (amendment 217, 217.2, item 9 (d) and (e); amendment 219). Before it reads the folder's
+    records it takes the folder's lock (hold_run_folder; 117.6, item 2 (d)). Its rules on
+    --stop-after and on a test's --deadline-min come first, in check_arguments."""
     if args.fork_from is not None:
         raise Refused("--search-only takes no --fork-from")
     if args.book == "open":
@@ -3079,6 +3086,20 @@ def check_search_only(args: argparse.Namespace, hooks: Hooks | None) -> None:
     for key in ("kind", "case"):
         if record.get(key) != getattr(args, key):
             raise Refused(f"--search-only: the attempt's {key} differs from --{key}")
+    # the attempt's --search-nets, as its own line gives it (amendment 217, 217.2, item 9 (d) and (e); amendment 219)
+    argv = record.get("argv")
+    first = parse_quietly(argv) if isinstance(argv, list) and all(isinstance(item, str) for item in argv) else None
+    if first is None:
+        raise Refused(
+            "--search-only: the attempt's command line (run_case_command.json) does not parse, so its --search-nets "
+            "cannot be held against this line's (amendment 217, 217.2, item 9; amendment 219)"
+        )
+    nets = (getattr(first, "search_nets", SEARCH_NETS[0]), getattr(args, "search_nets", SEARCH_NETS[0]))
+    if nets[0] != nets[1]:
+        raise Refused(
+            f"--search-only: --search-nets {nets[1]} differs from the attempt's line (run_case_command.json: "
+            f"--search-nets {nets[0]}); give the same value (amendment 217, 217.2, item 9; amendment 219)"
+        )
     stages = record.get("stages")
     if not (isinstance(stages, list) and len(stages) >= 2 and stages[-2] == "dry_run"):
         raise Refused("--search-only: the run folder holds no base-case attempt (its last stage before audit is not dry_run)")
