@@ -155,6 +155,7 @@ from .free_rounds import (
     WriteTally,
     call_limit,
     call_limit_override,
+    finite,
     pass_column,
     pass_column_start,
     pass_open_loop,
@@ -206,6 +207,46 @@ KEPT_GOAL_REF = "kept: the specification CurrentValue read at the switch"
 read from its specification and kept (the switch's own call, the repair's calls on the
 switch's parameters): no rule computed it, so the start rule's formulas are not its ref
 (amendment 128, 128.12, item 5)."""
+RETAKE_RULE = "D = (F z - V y_V) / x_D"
+"""The distillate rate of part ``column_final``'s retake (amendment 214, part A): the light
+key that the column's feed brings (its flow F and its fraction z of the product's
+component), less what the column's vapour product takes (its flow V and its fraction
+y_V; V is 0 where the column has none), at the sheet's purity x_D; the reflux ratio's
+start goal of the first call is kept (:func:`retake_goal`)."""
+RETAKE_REF = f"retake at column_final: {RETAKE_RULE}"
+"""The ref of the distillate rate's start goal that the retake writes: it names the
+retake, its part and its rule."""
+RETAKE_FILE = "start_pair_retake.json"
+"""The record of a retake, beside ``start_pair.json``, which the retake never rewrites; a
+later retake of the same run writes ``start_pair_retake_<n>.json``."""
+RETAKE_SKIPS = {
+    "column_not_converged": "the column does not read converged after the first call",
+    "not_the_rules_start": (
+        "the start call that stands is not the rule's own since the last reset"
+    ),
+    "retaken_since_reset": "a retake has been made since the last reset",
+    "bottom_product": "the product leaves at the bottom of the column",
+    "no_time": (
+        "the part's time left is under the seconds of one call of both halves without"
+        " a reset"
+    ),
+    "read_failed": "a read of the retake raised an error",
+    "read_unknown": "a read of the retake is unknown or not finite",
+    "no_heavy_key_left": (
+        "the feed's components that boil above the light key do not hold the"
+        " distillate's impurity at the sheet's purity: no heavy key is left for a bottoms"
+    ),
+    "no_bottoms": "the feed less the vapour product and the distillate leaves no bottoms",
+    "outside_slot_range": (
+        "the distillate rate lies outside the range of the slot start_distillate_rate"
+    ),
+    "same_goal": (
+        "the distillate rate equals the goal that stands, within the door's tolerance"
+    ),
+}
+"""Why part ``column_final``'s retake is skipped (the event ``column_retake_skipped``): a
+gate after the first, or a guard (amendment 214, part A, A2 and A4). Each skip returns
+the first call's record as the part's result; none stops the run."""
 FINAL_PAIR = ("purity", "reflux_ratio")
 LOOP_OWNED = frozenset(
     {
@@ -1540,6 +1581,61 @@ def keys_of(
             " has no heavy key",
         )
     return component, heavier[0][1]
+
+
+def retake_goal(
+    flow: float | None,
+    z: float | None,
+    feed_z: Mapping[str, Any],
+    vapour: tuple[float | None, float | None],
+    *,
+    purity: float | None,
+    component: str,
+    boiling: Mapping[str, float],
+    goal: Any,
+    lo: float | None,
+    hi: float | None,
+) -> tuple[str | None, dict[str, Any]]:
+    """The distillate rate of part ``column_final``'s retake (:data:`RETAKE_RULE`;
+    amendment 214, part A) with the reads it stands on, and the reason of a skip by
+    :data:`RETAKE_SKIPS` (None: the retake may run on ``reads["D_new"]``). ``flow``,
+    ``z`` and ``feed_z`` are the column feed's read (:func:`read_feed`); ``vapour`` the
+    flow and the product component's fraction of the column's vapour product, (0.0, 0.0)
+    where the column has none; ``goal`` the distillate rate's start goal that stands;
+    ``lo`` and ``hi`` the range of the slot ``start_distillate_rate``. ``z_heavier`` sums
+    the feed's fractions of the components that boil above the light key, the product's
+    component. The guards, in this order (A4): a read unknown or not finite; no heavy key
+    left for a bottoms (F z_heavier not above (1 - x_D) D); no bottoms (F - V - D not
+    above 0); D outside the slot's range; D equal to the goal that stands within
+    ``writer.REL_TOL``. It reads nothing and writes nothing; an error raised here is the
+    caller's skip ``read_failed``."""
+    v, y_v = vapour
+    reads: dict[str, Any] = {
+        "F_kgmole_h": flow,
+        "z": z,
+        "V_kgmole_h": v,
+        "y_V": y_v,
+        "x_D": purity,
+    }
+    tb = boiling[component]
+    fractions = [x for c, x in feed_z.items() if c in boiling and boiling[c] > tb]
+    numbers = (flow, z, v, y_v, purity, goal, *fractions)
+    if not feed_z or not all(finite(x) for x in numbers):
+        return "read_unknown", reads
+    z_heavier = math.fsum(fractions)
+    d_new = (flow * z - v * y_v) / purity
+    reads.update(z_heavier=z_heavier, D_new=d_new)
+    if not math.isfinite(d_new):
+        return "read_unknown", reads
+    if flow * z_heavier <= (1.0 - purity) * d_new:
+        return "no_heavy_key_left", reads
+    if flow - v - d_new <= 0.0:
+        return "no_bottoms", reads
+    if (lo is not None and d_new < lo) or (hi is not None and d_new > hi):
+        return "outside_slot_range", reads
+    if math.isclose(d_new, float(goal), rel_tol=REL_TOL):
+        return "same_goal", reads
+    return None, reads
 
 
 HALF_LEFT_OUT = (
@@ -3387,6 +3483,19 @@ def run_loop_stage(
             }
             return ok and seed_ok, detail
 
+        def read_column_feed(
+            feed: Sequence[str],
+        ) -> tuple[float | None, float | None, dict[str, float | None]]:
+            # the column feed's read (read_feed: its flow, the product component's
+            # fraction and the fractions by component; none where the column has no
+            # feed): the column part's action and part column_final's retake read it
+            # alike (amendment 214, part A, A3)
+            return (
+                read_feed(lookup, feed[0], component, case.component_order)
+                if feed
+                else (None, None, {})
+            )
+
         def column_action(part: str = "column") -> Any:
             feed = case.plan.unit(case.column).feeds
 
@@ -3421,11 +3530,7 @@ def run_loop_stage(
                     seconds=0.0,
                 )
 
-            flow, z, feed_z = (
-                read_feed(lookup, feed[0], component, case.component_order)
-                if feed
-                else (None, None, {})
-            )
+            flow, z, feed_z = read_column_feed(feed)
             log(
                 "column_feed",
                 {
@@ -3833,8 +3938,149 @@ def run_loop_stage(
             half = rule_half()
             given = start_params(rule_only=half == "both")
             params = {**(given or dict(column_params)), "half": half}
-            return rounds.call_step(
+            first = rounds.call_step(
                 "column", params, "column_final", by="rule", call_id=None
+            )
+            # where that call stopped on the ramp, the distillate retake (amendment
+            # 214, part A); else its record, unchanged
+            return column_retake(first)
+
+        # the resets before part column_final's last retake: one retake at most
+        # between two resets (amendment 214, part A, A2 (d))
+        retaken: dict[str, Any] = {}
+
+        def column_retake(first: dict[str, Any]) -> Any:
+            """Part ``column_final``'s distillate retake (amendment 214, part A): where
+            the rule's first call of the part (``first``, its step record) ended with
+            ``purity_ramp_stopped`` and every gate holds, one second call of the rule,
+            half ``both`` without a reset of the column's estimates, on the first call's
+            parameters with the distillate rate's start goal alone new
+            (:data:`RETAKE_RULE`, :func:`retake_goal`); its record is the part's result,
+            ok or not. Else ``first``, unchanged: with no event where it did not stop on
+            the ramp, and with the event ``column_retake_skipped`` and its reason
+            (:data:`RETAKE_SKIPS`) where a later gate or a guard fails. Every error of
+            the retake's own reads is a skip; it calls no ``cannot_start``, raises no
+            stop of its own and never rewrites ``start_pair.json``."""
+            error = first.get("error")
+            if not (
+                isinstance(error, Mapping)
+                and error.get("code") == column_step.RAMP_STOPPED
+            ):
+                return first
+
+            def skip(reason: str, **more: Any) -> Any:
+                log(
+                    "column_retake_skipped",
+                    {
+                        "part": "column_final",
+                        "round": rounds.round_,
+                        "reason": reason,
+                        "why": RETAKE_SKIPS[reason],
+                        **more,
+                    },
+                )
+                return first
+
+            def failed(exc: Exception) -> Any:
+                return skip("read_failed", error=f"{type(exc).__name__}: {exc}"[:300])
+
+            try:
+                converged = column_step.column_state(lookup, case).get("converged")
+            except Exception as exc:  # noqa: BLE001 - every error of a read skips
+                return failed(exc)
+            if converged is not True:
+                return skip("column_not_converged")
+            # the start call that stands is the rule's own since the last reset, not a
+            # builder's (A2 (c))
+            if not (
+                start_call.get("by") == "rule"
+                and start_call.get("resets") == rounds.resets
+            ):
+                return skip("not_the_rules_start")
+            if retaken.get("resets") == rounds.resets:
+                return skip("retaken_since_reset")
+            if product_role in BOTTOM_PRODUCT_ROLES:
+                return skip("bottom_product")
+            need = column_call_s("both", write_s, reset=False)
+            left = column_time_left("column_final")
+            if left < need:
+                return skip("no_time", time_left_s=left, call_s=need)
+            params = {
+                k: v for k, v in (first.get("params") or {}).items() if k != "half"
+            }
+            goals = params.get("start_goals")
+            old = dict(goals) if isinstance(goals, Mapping) else {}
+            try:
+                feed = case.plan.unit(case.column).feeds
+                vapour = top_products_of(build, str(case.column_label)).get(
+                    "overhead_vapour"
+                )
+                flow, z, feed_z = read_column_feed(feed)
+                v, y_v, _ = (
+                    read_feed(lookup, vapour, component, case.component_order)
+                    if vapour is not None
+                    else (0.0, 0.0, {})
+                )
+                tmpl = template_slot(
+                    "distillation", column_step.GOAL_SLOTS["start"]["distillate_rate"]
+                )
+                reason, reads = retake_goal(
+                    flow,
+                    z,
+                    feed_z,
+                    (v, y_v),
+                    purity=purity,
+                    component=component,
+                    boiling=boiling,
+                    goal=old.get("distillate_rate"),
+                    lo=tmpl.lo,
+                    hi=tmpl.hi,
+                )
+            except Exception as exc:  # noqa: BLE001 - every error of a read skips
+                return failed(exc)
+            if reason is not None:
+                return skip(reason, **reads)
+            # before the call (A6): the rule's parameters and refs follow the retake,
+            # so that the D goal's write names it; its own record beside the start
+            # pair's, which stays as part column_start wrote it
+            new = {**old, "distillate_rate": reads["D_new"]}
+            refs = {**rule_refs, "distillate_rate": RETAKE_REF}
+            if column_params:
+                column_params["start_goals"] = dict(new)
+            rule_refs.clear()
+            rule_refs.update(refs)
+            entry = {
+                "part": "column_final",
+                "round": rounds.round_,
+                "resets": rounds.resets,
+                "first_error": error.get("code"),
+                "feed": feed[0] if feed else None,
+                "vapour": vapour,
+                **reads,
+                "old_goals": old,
+                "new_goals": new,
+                "refs": refs,
+            }
+            path, n = out / RETAKE_FILE, 1
+            while path.exists():
+                n += 1
+                path = out / f"{Path(RETAKE_FILE).stem}_{n}.json"
+            _dump(path, entry)
+            log("column_retake", {**entry, "file": path.name})
+            retaken["resets"] = rounds.resets
+            # half both from the converged column, as the cure's switch starts
+            # (reset False); the rule's call keeps the pairs' order (in_order) and
+            # asks for no raise of the reflux ratio, which part column alone asks for
+            call = column_call("both", "column_final", reset=False)
+            return rounds.call_step(
+                "column",
+                {**params, "start_goals": new, "half": "both"},
+                "column_final",
+                by="rule",
+                call_id=None,
+                # the half is the call's own: column_step.run takes no half among
+                # its parameters (as column_after's calls drop it)
+                fn=lambda given: call({k: v for k, v in given.items() if k != "half"}),
             )
 
         def column_raise_cap(part: str = "column") -> Callable[[], Any]:
