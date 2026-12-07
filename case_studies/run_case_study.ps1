@@ -34,6 +34,10 @@
 # One Ctrl+C reaches the chain, which ends its stage, runs its audit and writes its records: the
 # script then waits for the chain's end, writes the console file's last line, says where the chain
 # was interrupted and ends with the chain's code; it starts no line after it.
+# Where line 2 does not end with exit 0, the script prints the note of the chain's last line word for
+# word (the chain says whether a retry may follow) and gives the -SearchOnly line only where the
+# search's row says its child did not start and the end row holds an exit code. Its last lines give
+# the level of level.json and of attempt_level.json (line 1's), where each stands.
 # The console files: runs\RUNNAME.console.txt (line 1) and runs\RUNNAME.search.console.txt (line 2),
 # UTF-8 without a byte order mark: a first line with the facts and the arguments, everything the
 # command printed (both of its output streams, in order), and a last line "end TIME UTC ; exit N".
@@ -65,6 +69,9 @@ $ProgressPreference = 'SilentlyContinue'
 #                       solve; the budget counts the rows whose origin is base, screening, init,
 #                       backbone or densify.
 #   loop\<run id>\rounds.jsonl  one row per round action, with round and part.
+#   level.json          the key level of the last command that ended; when line 2 starts, the chain
+#                       keeps line 1's level.json as attempt_level.json (line 1 level), and line 2
+#                       writes a new level.json at its end.
 # Every file is opened for reading only, through a FileStream with sharing (ReadWrite and Delete),
 # so that the chain's own writes and its lock on run_case_log.jsonl (one byte at LOCK_AT, far beyond
 # the end of the file) are not disturbed; a .jsonl file is read from a kept byte place, in whole
@@ -84,6 +91,7 @@ $StageWords = @{
     'audit'   = 'Auditing the run folder and writing the level'
 }
 $InnerSteps = @{ 'loader' = 'checks'; 'reviewer' = 'accept' }
+$ClosedPrefixes = @('_', 'a_test', 'new_test', 'c_test')
 $SearchBudget = 220
 $BudgetOrigins = @('base', 'screening', 'init', 'backbone', 'densify')
 $Invariant = [System.Globalization.CultureInfo]::InvariantCulture
@@ -140,6 +148,11 @@ function Get-StageLabel([string]$Stage, [bool]$SearchLine) {
     return '[' + ($at + 1) + '/10 ' + $Stage + ']'
 }
 
+function Test-NotStarted($Row) {
+    # a status row whose stage's child did not start: "child_started" false, or no exit code
+    return ((Get-Field $Row 'child_started') -eq $false -or $null -eq (Get-Field $Row 'exit_code'))
+}
+
 function Open-Shared([string]$Path) {
     $share = [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete
     return New-Object System.IO.FileStream -ArgumentList $Path, ([System.IO.FileMode]::Open), ([System.IO.FileAccess]::Read), $share
@@ -174,10 +187,10 @@ function Read-SharedText([string]$Path) {
     }
 }
 
-function Read-JsonRows([string]$Path, [long]$Offset) {
-    # the complete rows of a .jsonl file from byte $Offset on, in the file's order, and the byte place
-    # after the last of them (as Read-NewLines of the readers' skeleton reads them)
-    $result = @{ Rows = @(); Offset = $Offset }
+function Read-CompleteLines([string]$Path, [long]$Offset) {
+    # the complete lines of a file from byte $Offset on, in the file's order, and the byte place after
+    # the last of them (as Read-NewLines of the readers' skeleton reads them)
+    $result = @{ Lines = @(); Offset = $Offset }
     if (-not [System.IO.File]::Exists($Path)) { return $result }
     $stream = $null
     $buffer = $null
@@ -201,16 +214,23 @@ function Read-JsonRows([string]$Path, [long]$Offset) {
     if ($count -eq 0) { return $result }
     $last = [Array]::LastIndexOf($buffer, [byte]10, $count - 1)
     if ($last -lt 0) { return $result }
+    $result.Lines = @([System.Text.Encoding]::UTF8.GetString($buffer, 0, $last + 1) -split "`r?`n" |
+        Where-Object { $_.Trim().Length -gt 0 })
+    $result.Offset = $Offset + $last + 1
+    return $result
+}
+
+function Read-JsonRows([string]$Path, [long]$Offset) {
+    # the complete rows of a .jsonl file from byte $Offset on, and the byte place after the last of
+    # them; a row that is no JSON object is skipped
+    $got = Read-CompleteLines $Path $Offset
     $rows = New-Object System.Collections.ArrayList
-    foreach ($line in ([System.Text.Encoding]::UTF8.GetString($buffer, 0, $last + 1) -split "`r?`n")) {
-        if ($line.Trim().Length -eq 0) { continue }
+    foreach ($line in @($got.Lines)) {
         $row = $null
         try { $row = ConvertFrom-Json -InputObject $line } catch { continue }
         if ($row -is [System.Management.Automation.PSCustomObject]) { [void]$rows.Add($row) }
     }
-    $result.Rows = $rows.ToArray()
-    $result.Offset = $Offset + $last + 1
-    return $result
+    return @{ Rows = $rows.ToArray(); Offset = $got.Offset }
 }
 
 function Get-Newest([string[]]$Paths) {
@@ -221,27 +241,82 @@ function Get-Newest([string[]]$Paths) {
     return $sorted[$sorted.Count - 1]
 }
 
-function Get-SearchState([string]$RunFolder) {
-    # the search's ledger, the newest by name of search\*\search\*\evaluations.jsonl: the budgeted
-    # solves recorded so far and the phase (the origin of the newest row)
+function Test-ClosedName([string]$Name) {
+    # a run name that begins with _, a_test, new_test or c_test (in any case) belongs to a closed run
+    # folder: the run script refuses it and show_runs.ps1 never opens such a folder
+    foreach ($prefix in $ClosedPrefixes) {
+        if ($Name.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) { return $prefix }
+    }
+    return $null
+}
+
+function Get-LevelText([string]$Path) {
+    # the key level of a level file (level.json, attempt_level.json), or what keeps it from being read
+    $leaf = [System.IO.Path]::GetFileName($Path)
+    $raw = Read-SharedText $Path
+    if ($null -eq $raw) { return $leaf + ' cannot be read' }
+    $parsed = $null
+    try {
+        $parsed = ConvertFrom-Json -InputObject $raw
+    } catch {
+        return $leaf + ' does not parse'
+    }
+    $level = Get-Field $parsed 'level'
+    if ($null -eq $level) { return 'null' }
+    return [string]$level
+}
+
+function Get-SearchState([string]$RunFolder, $RunId) {
+    # the search's ledger RUN\search\<launcher>\search\<search id>\evaluations.jsonl: the launcher is
+    # the run_id of the last search row of status.jsonl where one stands, else the newest folder under
+    # RUN\search by name (the names begin with a UTC time stamp); the search id is the newest by name.
+    # The budgeted solves recorded so far and the phase (the origin of the newest budgeted row).
     $state = @{ Ledger = $null; Budgeted = 0; Phase = $null }
     $top = Join-Path $RunFolder 'search'
     if (-not [System.IO.Directory]::Exists($top)) { return $state }
-    $found = New-Object System.Collections.ArrayList
-    foreach ($chainRun in @(Get-ChildItem -LiteralPath $top -Directory -ErrorAction SilentlyContinue)) {
-        $inner = Join-Path $chainRun.FullName 'search'
-        if (-not [System.IO.Directory]::Exists($inner)) { continue }
-        foreach ($searchRun in @(Get-ChildItem -LiteralPath $inner -Directory -ErrorAction SilentlyContinue)) {
-            $ledger = Join-Path $searchRun.FullName 'evaluations.jsonl'
-            if ([System.IO.File]::Exists($ledger)) { [void]$found.Add($ledger) }
-        }
+    $launcher = $null
+    $named = [string]$RunId
+    if ($named -match '^[A-Za-z0-9_.-]+$' -and $named -notmatch '^\.+$' -and [System.IO.Directory]::Exists((Join-Path $top $named))) {
+        $launcher = Join-Path $top $named
+    } else {
+        $launcher = Get-Newest ([string[]]@(Get-ChildItem -LiteralPath $top -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }))
     }
-    $state.Ledger = Get-Newest ([string[]]$found.ToArray())
+    if ($null -eq $launcher) { return $state }
+    $inner = Join-Path $launcher 'search'
+    if (-not [System.IO.Directory]::Exists($inner)) { return $state }
+    $found = @(Get-ChildItem -LiteralPath $inner -Directory -ErrorAction SilentlyContinue |
+        ForEach-Object { Join-Path $_.FullName 'evaluations.jsonl' } |
+        Where-Object { [System.IO.File]::Exists($_) })
+    $state.Ledger = Get-Newest ([string[]]$found)
     if ($null -eq $state.Ledger) { return $state }
-    foreach ($row in @((Read-JsonRows $state.Ledger 0).Rows)) {
-        $origin = [string](Get-Field $row 'origin')
-        if ($BudgetOrigins -contains $origin) { $state.Budgeted++ }
-        if ($origin) { $state.Phase = $origin }
+    # each row is read whole as JSON into a dictionary that keeps keys that differ only in case:
+    # in PowerShell 5.1 by the serializer of .NET (its ConvertFrom-Json refuses such a row), from
+    # PowerShell 6 on by ConvertFrom-Json -AsHashtable; a line that is no JSON object is not counted,
+    # and the phase is the origin of the newest budgeted row (the check rows verify, eps_pair and
+    # drift_check name no phase)
+    $serializer = $null
+    if ($PSVersionTable.PSVersion.Major -lt 6) {
+        Add-Type -AssemblyName System.Web.Extensions
+        $serializer = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+        $serializer.MaxJsonLength = [int]::MaxValue
+    }
+    foreach ($line in @((Read-CompleteLines $state.Ledger 0).Lines)) {
+        $row = $null
+        try {
+            if ($null -ne $serializer) {
+                $row = $serializer.DeserializeObject($line)
+            } else {
+                $row = ConvertFrom-Json -InputObject $line -AsHashtable
+            }
+        } catch {
+            continue
+        }
+        if ($row -isnot [System.Collections.IDictionary] -or -not $row.ContainsKey('origin')) { continue }
+        $origin = [string]$row['origin']
+        if ($BudgetOrigins -contains $origin) {
+            $state.Budgeted++
+            $state.Phase = $origin
+        }
     }
     return $state
 }
@@ -306,10 +381,9 @@ if (-not $RunName) { $RunName = $Case + '_' + $Machine + $Attempt }
 if ($RunName -notmatch '^[A-Za-z0-9_-]+$') {
     Stop-Refused ('-RunName takes letters, digits, _ and - only (given: ' + $RunName + ')')
 }
-foreach ($prefix in @('a_test', 'new_test', 'c_test', '_')) {
-    if ($RunName.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-        Stop-Refused ('-RunName may not begin with ' + $prefix + ' (given: ' + $RunName + ')')
-    }
+$closed = Test-ClosedName $RunName
+if ($closed) {
+    Stop-Refused ('-RunName may not begin with ' + $closed + ' (given: ' + $RunName + ')')
 }
 if ($StopAfter) {
     $named = @($StageNames[0..7] | Where-Object { $_ -eq $StopAfter })
@@ -458,13 +532,14 @@ if ($PSBoundParameters.ContainsKey('Py')) { $RetryLine += ' -Py ''' + $PyFull.Re
 $script:ChainText = 'chain not run (-SearchOnly)'
 
 function Start-Line([string[]]$LineArgs, [string]$Console) {
-    # cmd.exe /d /s /c ""PY" "ARG" ... >> "CONSOLE" 2>&1" in this window's console: the window stays
-    # free for the progress, both output streams go in order into the one console file, Ctrl+C
-    # reaches the chain, and the exit code is the command's own
+    # cmd.exe /d /v:off /s /c ""PY" "ARG" ... >> "CONSOLE" 2>&1" in this window's console: the window
+    # stays free for the progress, both output streams go in order into the one console file, Ctrl+C
+    # reaches the chain, and the exit code is the command's own (/v:off: a ! in a path stays, also
+    # where the registry turns on cmd's delayed expansion)
     $quoted = (@($PyFull) + $LineArgs | ForEach-Object { '"' + $_ + '"' }) -join ' '
     $start = New-Object System.Diagnostics.ProcessStartInfo
     $start.FileName = $ComSpec
-    $start.Arguments = '/d /s /c "' + $quoted + ' >> "' + $Console + '" 2>&1"'
+    $start.Arguments = '/d /v:off /s /c "' + $quoted + ' >> "' + $Console + '" 2>&1"'
     $start.UseShellExecute = $false
     $start.WorkingDirectory = $Root
     $start.EnvironmentVariables['PYTHONPATH'] = $Root
@@ -475,10 +550,13 @@ function Start-Line([string[]]$LineArgs, [string]$Console) {
 
 function New-Watch([int]$Number) {
     # what the script has read of the run folder's records: only the rows written after this start
+    # (a row read is kept in LogRows or Held before its byte place moves on, and leaves them only
+    # once it is shown: a stop of this script between the two shows it again, rather than not at all)
     $watch = @{
         Line = $Number; SearchLine = ($Number -eq 2)
         Log = (Join-Path $runFull 'run_case_log.jsonl'); Status = (Join-Path $runFull 'status.jsonl')
         LogAt = [long]0; StatusAt = [long]0
+        LogRows = (New-Object System.Collections.ArrayList)
         Held = (New-Object System.Collections.ArrayList)
         Started = (New-Object System.Collections.ArrayList); Ended = @{}
         Stage = $null; Label = $null; Since = $null; NextBeat = $null; NextSearch = $null
@@ -530,10 +608,14 @@ function Write-StageEnd($Watch, $Row) {
     $code = Get-Field $Row 'exit_code'
     $codeText = 'none'
     if ($null -ne $code) { $codeText = [string]$code }
+    $notStarted = $false
     if ((Get-Field $Row 'interrupted') -eq $true) {
         $text = $label + ' interrupted (Ctrl+C): exit code ' + $codeText + (Get-Took $Row)
-    } elseif ((Get-Field $Row 'child_started') -eq $false) {
-        $text = $label + ' not started (exit code ' + $codeText + ')'
+    } elseif (Test-NotStarted $Row) {
+        # the row of checks holds the workbook check's own code, which is never shown (its verdict follows)
+        $text = $label + ' not started'
+        if ($stage -ne 'checks') { $text += ' (exit code ' + $codeText + ')' }
+        $notStarted = $true
     } elseif ($codeText -eq '0') {
         $text = $label + ' done: exit 0' + (Get-Took $Row)
     } else {
@@ -545,7 +627,9 @@ function Write-StageEnd($Watch, $Row) {
         if ($null -ne $reviewer) { $text += '; reviewer exit ' + $reviewer }
         if ((Get-Field $Row 'reviewer_interrupted') -eq $true) { $text += '; reviewer interrupted' }
     }
-    if ($stage -eq 'search') { $text += '; ' + (Format-SearchState (Get-SearchState $runFull)) }
+    if ($stage -eq 'search' -and -not $notStarted) {
+        $text += '; ' + (Format-SearchState (Get-SearchState $runFull (Get-Field $Row 'run_id')))
+    }
     Say $text
 }
 
@@ -553,26 +637,61 @@ function Write-StatusRow($Watch, $Row) {
     $stage = [string](Get-Field $Row 'stage')
     $Watch.Ended[$stage] = $true
     if ($Watch.Stage -eq $stage) { $Watch.Stage = $null }
-    if ($stage -eq 'checks' -and (Get-Field $Row 'interrupted') -ne $true) {
-        $Watch.ChecksRow = $Row
-        return
-    }
     if ($stage -eq 'search') { $Watch.SearchRow = $Row }
+    if ($stage -eq 'checks' -and (Get-Field $Row 'interrupted') -ne $true) {
+        # the verdict of checks waits for what follows; a row whose child did not start says so now
+        $Watch.ChecksRow = $Row
+        if (-not (Test-NotStarted $Row)) { return }
+    }
     Write-StageEnd $Watch $Row
 }
 
 function Write-HeldRows($Watch, [bool]$All) {
     # the status rows read so far whose stage has shown its start, in the file's order (with $All:
-    # every one of them, after the command's end)
-    $keep = New-Object System.Collections.ArrayList
-    foreach ($row in @($Watch.Held)) {
+    # every one of them, after the command's end); a row leaves Held once it is shown
+    $at = 0
+    while ($at -lt $Watch.Held.Count) {
+        $row = $Watch.Held[$at]
         if ($All -or $Watch.Started.Contains([string](Get-Field $row 'stage'))) {
             Write-StatusRow $Watch $row
+            $Watch.Held.RemoveAt($at)
         } else {
-            [void]$keep.Add($row)
+            $at++
         }
     }
-    $Watch.Held = $keep
+}
+
+function Show-LogRow($Watch, $Row) {
+    $what = [string](Get-Field $Row 'event')
+    if ($what -eq 'start') {
+        $Watch.StartRow = $Row
+        Say ('the chain command has taken ' + $runRel + ' (process ' + (Get-Field $Row 'pid') + ')')
+    } elseif ($what -eq 'stage_deadline') {
+        $stage = [string](Get-Field $Row 'stage')
+        if ($InnerSteps.ContainsKey($stage)) { return }
+        Write-HeldRows $Watch $false
+        if ($null -ne $Watch.ChecksRow -and $stage -ne 'audit') { Write-ChecksVerdict $Watch 'passed' }
+        $label = Get-StageLabel $stage $Watch.SearchLine
+        $words = $StageWords[$stage]
+        if (-not $words) { $words = 'Running' }
+        Say ($label + ' ' + $words + '...')
+        if (-not $Watch.Started.Contains($stage)) { [void]$Watch.Started.Add($stage) }
+        $since = ConvertTo-Utc (Get-Field $Row 'utc')
+        if ($null -eq $since) { $since = [DateTime]::UtcNow }
+        $Watch.Stage = $stage
+        $Watch.Label = $label
+        $Watch.Since = $since
+        $Watch.NextBeat = $since.AddSeconds(120)
+        $Watch.NextSearch = $since.AddSeconds(300)
+    } elseif ($what -eq 'interrupted') {
+        Write-HeldRows $Watch $false
+        $Watch.InterruptAt = [string](Get-Field $Row 'at')
+        Say ('interrupted at ' + $Watch.InterruptAt + ': the chain runs its audit and writes its records, then its last line; do not close this window')
+    } elseif ($what -eq 'end') {
+        Write-HeldRows $Watch $false
+        $Watch.EndRow = $Row
+        if ($null -ne $Watch.ChecksRow) { Write-ChecksVerdict $Watch 'end' }
+    }
 }
 
 function Show-Progress($Watch) {
@@ -581,42 +700,14 @@ function Show-Progress($Watch) {
     # before a start row read here has been read too; the rows of each file in the file's order,
     # and a status row waits until the start row of its stage has been shown
     $got = Read-JsonRows $Watch.Log $Watch.LogAt
+    foreach ($row in @($got.Rows)) { [void]$Watch.LogRows.Add($row) }
     $Watch.LogAt = $got.Offset
-    $logRows = @($got.Rows)
     $got = Read-JsonRows $Watch.Status $Watch.StatusAt
-    $Watch.StatusAt = $got.Offset
     foreach ($row in @($got.Rows)) { [void]$Watch.Held.Add($row) }
-    foreach ($row in $logRows) {
-        $what = [string](Get-Field $row 'event')
-        if ($what -eq 'start') {
-            $Watch.StartRow = $row
-            Say ('the chain command has taken ' + $runRel + ' (process ' + (Get-Field $row 'pid') + ')')
-        } elseif ($what -eq 'stage_deadline') {
-            $stage = [string](Get-Field $row 'stage')
-            if ($InnerSteps.ContainsKey($stage)) { continue }
-            Write-HeldRows $Watch $false
-            if ($null -ne $Watch.ChecksRow -and $stage -ne 'audit') { Write-ChecksVerdict $Watch 'passed' }
-            $label = Get-StageLabel $stage $Watch.SearchLine
-            $words = $StageWords[$stage]
-            if (-not $words) { $words = 'Running' }
-            Say ($label + ' ' + $words + '...')
-            [void]$Watch.Started.Add($stage)
-            $since = ConvertTo-Utc (Get-Field $row 'utc')
-            if ($null -eq $since) { $since = [DateTime]::UtcNow }
-            $Watch.Stage = $stage
-            $Watch.Label = $label
-            $Watch.Since = $since
-            $Watch.NextBeat = $since.AddSeconds(120)
-            $Watch.NextSearch = $since.AddSeconds(300)
-        } elseif ($what -eq 'interrupted') {
-            Write-HeldRows $Watch $false
-            $Watch.InterruptAt = [string](Get-Field $row 'at')
-            Say ('interrupted at ' + $Watch.InterruptAt + ': the chain runs its audit and writes its records, then its last line; do not close this window')
-        } elseif ($what -eq 'end') {
-            Write-HeldRows $Watch $false
-            $Watch.EndRow = $row
-            if ($null -ne $Watch.ChecksRow) { Write-ChecksVerdict $Watch 'end' }
-        }
+    $Watch.StatusAt = $got.Offset
+    while ($Watch.LogRows.Count -gt 0) {
+        Show-LogRow $Watch $Watch.LogRows[0]
+        $Watch.LogRows.RemoveAt(0)
     }
     Write-HeldRows $Watch $false
     if ($Watch.Stage) {
@@ -624,7 +715,8 @@ function Show-Progress($Watch) {
         $elapsed = ($now - $Watch.Since).TotalSeconds
         if ($Watch.Stage -eq 'search') {
             if ($now -ge $Watch.NextSearch) {
-                Say ($Watch.Label + ' ' + (Format-SearchState (Get-SearchState $runFull)) + '; ' + (Format-Minutes $elapsed) + ' so far')
+                # while the search runs no search row of this command stands: the newest ledger by name
+                Say ($Watch.Label + ' ' + (Format-SearchState (Get-SearchState $runFull $null)) + '; ' + (Format-Minutes $elapsed) + ' so far')
                 $Watch.NextSearch = $now.AddSeconds(300)
             }
         } elseif ($now -ge $Watch.NextBeat) {
@@ -687,72 +779,70 @@ function Say-Interrupted([int]$Number, [string]$Where) {
     Say $HysysLeft
 }
 
-function Invoke-Line([int]$Number, [string[]]$LineArgs, [string]$Console) {
-    if ($Number -eq 1) {
-        $opening = 'line 1: the chain (stages 1 to ' + ([Array]::IndexOf($StageNames, $lastStage) + 1) + ', checks to ' + $lastStage + ')'
-        if ($StopAfter) { $opening += ', a check run' }
-        Say $opening
-    } else {
-        Say 'line 2: the search (stages 1 to 8 were line 1)'
-    }
-    $first = 'start ' + (Get-Facts) + ' ; args: ' + ($LineArgs -join ' ')
-    if ([System.IO.File]::Exists($Console)) {
-        [System.IO.File]::AppendAllText($Console, $first + "`r`n", $Utf8)
-    } else {
-        [System.IO.File]::WriteAllText($Console, $first + "`r`n", $Utf8)
-    }
-    $consoleRel = $Console.Substring($Root.Length).TrimStart('\')
-    Say $first
-    Say ('the command''s output goes to ' + $consoleRel)
-    $watch = New-Watch $Number
-    $child = $null
-    $code = $null
-    $stopped = $true
+function Get-ChainLastLine([string]$Console, [long]$From) {
+    # the chain's last line: the last line of the console file, from this command's output on, that
+    # parses as JSON and holds the key exit (read before the script writes its own end line)
+    $stream = $null
+    $text = $null
     try {
-        $child = Start-Line $LineArgs $Console
-        while (-not $child.WaitForExit(3000)) { Show-Progress $watch }
-        $stopped = $false
-    } finally {
-        if ($null -ne $child) {
-            # after one Ctrl+C (or an error of this script) the chain may still write its records:
-            # wait for its end, then write the console file's last line with .NET calls alone
-            if (-not $child.HasExited) { Write-Host 'waiting for the chain to write its interrupt records' }
-            $child.WaitForExit()
-            $code = $child.ExitCode
-            $lead = ''
-            $tail = $null
-            try {
-                $tail = [System.IO.File]::Open($Console, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
-                if ($tail.Length -gt 0) {
-                    [void]$tail.Seek(-1, [System.IO.SeekOrigin]::End)
-                    if ($tail.ReadByte() -ne 10) { $lead = "`r`n" }
-                }
-            } catch {
-                $lead = ''
-            } finally {
-                if ($null -ne $tail) { $tail.Dispose() }
-            }
-            [System.IO.File]::AppendAllText($Console, $lead + 'end ' + [DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss', $Invariant) + ' UTC ; exit ' + $code + "`r`n", $Utf8)
-            if ($stopped) {
-                try {
-                    Show-Progress $watch
-                    Close-Line $watch $code
-                } catch {
-                    Write-Host ('the last rows could not be shown: ' + $_.Exception.Message)
-                }
-                $where = Get-Interrupt $watch $code
-                if ($where) {
-                    Say-Interrupted $Number $where
-                } else {
-                    Write-Host ('run ' + $RunName + ': this script stopped while line ' + $Number + ' ran; the command ended with exit ' + $code)
-                }
-                exit $code
-            }
+        $stream = Open-Shared $Console
+        $begin = [Math]::Max($From, $stream.Length - 1048576)
+        [void]$stream.Seek($begin, [System.IO.SeekOrigin]::Begin)
+        $buffer = New-Object byte[] ([int]($stream.Length - $begin))
+        $count = 0
+        while ($count -lt $buffer.Length) {
+            $got = $stream.Read($buffer, $count, $buffer.Length - $count)
+            if ($got -le 0) { break }
+            $count += $got
         }
+        $text = [System.Text.Encoding]::UTF8.GetString($buffer, 0, $count)
+    } catch {
+        return $null
+    } finally {
+        if ($null -ne $stream) { $stream.Dispose() }
     }
-    Show-Progress $watch
-    Close-Line $watch $code
-    return @{ Code = $code; Where = (Get-Interrupt $watch $code); NoStart = ($null -eq $watch.StartRow); SearchRow = $watch.SearchRow; ConsoleRel = $consoleRel }
+    $lines = @($text -split "`r?`n")
+    for ($i = $lines.Count - 1; $i -ge 0; $i--) {
+        $line = $lines[$i].Trim()
+        if (-not $line.StartsWith('{')) { continue }
+        $row = $null
+        try { $row = ConvertFrom-Json -InputObject $line } catch { continue }
+        if ($row -is [System.Management.Automation.PSCustomObject] -and $null -ne $row.PSObject.Properties['exit']) { return $row }
+    }
+    return $null
+}
+
+function Write-EndLine([string]$Console, $Code) {
+    # the console file's last line, with .NET calls alone, on a line of its own
+    $lead = ''
+    $tail = $null
+    try {
+        $tail = Open-Shared $Console
+        if ($tail.Length -gt 0) {
+            [void]$tail.Seek(-1, [System.IO.SeekOrigin]::End)
+            if ($tail.ReadByte() -ne 10) { $lead = "`r`n" }
+        }
+    } catch {
+        $lead = ''
+    } finally {
+        if ($null -ne $tail) { $tail.Dispose() }
+    }
+    try {
+        [System.IO.File]::AppendAllText($Console, $lead + 'end ' + [DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss', $Invariant) + ' UTC ; exit ' + $Code + "`r`n", $Utf8)
+    } catch {
+        Write-Host ('the console file''s last line could not be written: ' + $_.Exception.Message)
+    }
+}
+
+function Get-LineResult($Watch, $Code, $ExitLine, [string]$ConsoleRel) {
+    return @{
+        Code = $Code; Where = (Get-Interrupt $Watch $Code); NoStart = ($null -eq $Watch.StartRow)
+        SearchRow = $Watch.SearchRow; EndRow = $Watch.EndRow; ExitLine = $ExitLine; ConsoleRel = $ConsoleRel
+    }
+}
+
+function Test-Number($Value) {
+    return ($Value -is [int] -or $Value -is [long] -or $Value -is [double] -or $Value -is [decimal])
 }
 
 function Write-NoRecord($Result) {
@@ -770,58 +860,144 @@ function Write-StopRecord {
     }
 }
 
-function Write-SearchStop($Result) {
-    # after exit 4 or 5 of line 2: the search's own status row says whether its child had started;
-    # $true when the line says where the stop record stands
-    $row = $Result.SearchRow
-    if ($null -eq $row) { return $false }
-    if ((Get-Field $row 'child_started') -eq $false) {
+function Write-SearchEnd($Result) {
+    # line 2 ended with an exit other than 0, or by an interrupt: the note of the chain's last line,
+    # word for word (the chain says whether a retry may follow), then the -SearchOnly line only where
+    # the last search row says its child did not start and the end row's exit is a number: one
+    # Ctrl+C in the search stage spends the search even where its child had not started
+    $note = Get-Field $Result.ExitLine 'note'
+    if ($null -ne $note -and ([string]$note).Length -gt 0) { Say ('the chain''s note: ' + $note) }
+    if ((Get-Field $Result.SearchRow 'child_started') -eq $false -and (Test-Number (Get-Field $Result.EndRow 'exit'))) {
         Say ('the search stopped before it began (exit ' + $Result.Code + '): once no AspenHysys runs and no file logs\notes_*\HYSYS_IN_USE_*.md is left, start the same line with -SearchOnly; this script makes no retry, removes no marker and ends no process:')
         Say ('    ' + $RetryLine)
-        return $false
+    } else {
+        Say 'the search ran and stopped; no retry in this run folder'
     }
-    $codeText = 'none'
-    if ($null -ne (Get-Field $row 'exit_code')) { $codeText = [string](Get-Field $row 'exit_code') }
-    $timedText = ([string]((Get-Field $row 'timed_out') -eq $true)).ToLowerInvariant()
-    Say ('the search ran and stopped (exit_code ' + $codeText + ', timed_out ' + $timedText + '); see stop_record_public.json in ' + $runRel)
-    return $true
+    Write-StopRecord
+}
+
+function Write-Levels {
+    # the key level of level.json (the last command that ended) and of attempt_level.json (line 1's,
+    # which the chain keeps under that name when line 2 starts), where each stands
+    $levelFile = Join-Path $runFull 'level.json'
+    $attemptFile = Join-Path $runFull 'attempt_level.json'
+    if ([System.IO.File]::Exists($levelFile)) { Say ('level: ' + (Get-LevelText $levelFile)) }
+    if ([System.IO.File]::Exists($attemptFile)) { Say ('line 1 level: ' + (Get-LevelText $attemptFile)) }
+}
+
+function Write-Closing([int]$Number, $Result) {
+    # the run's last lines, after the line that ended it (an interrupt ends the run at once)
+    if ($Number -eq 1) {
+        if (-not $Result.Where) {
+            if ($Result.NoStart) { Write-NoRecord $Result } elseif ($Result.Code -ne 0) { Write-StopRecord }
+        }
+    } elseif ($Result.NoStart) {
+        Write-NoRecord $Result
+    } elseif ($Result.Code -ne 0 -or $Result.Where) {
+        Write-SearchEnd $Result
+    }
+    Write-Levels
+    if ($Result.Where) {
+        Say-Interrupted $Number $Result.Where
+    } elseif ($Number -eq 1) {
+        Say ('run ' + $RunName + ': ' + $script:ChainText + '; search not run')
+    } else {
+        Say ('run ' + $RunName + ': ' + $script:ChainText + '; search exit ' + $Result.Code)
+    }
+}
+
+function Invoke-Line([int]$Number, [string[]]$LineArgs, [string]$Console) {
+    if ($Number -eq 1) {
+        $opening = 'line 1: the chain (stages 1 to ' + ([Array]::IndexOf($StageNames, $lastStage) + 1) + ', checks to ' + $lastStage + ')'
+        if ($StopAfter) { $opening += ', a check run' }
+        Say $opening
+    } else {
+        Say 'line 2: the search (stages 1 to 8 were line 1)'
+    }
+    $first = 'start ' + (Get-Facts) + ' ; args: ' + ($LineArgs -join ' ')
+    if ([System.IO.File]::Exists($Console)) {
+        [System.IO.File]::AppendAllText($Console, $first + "`r`n", $Utf8)
+    } else {
+        [System.IO.File]::WriteAllText($Console, $first + "`r`n", $Utf8)
+    }
+    $outputAt = Get-SharedLength $Console
+    $consoleRel = $Console.Substring($Root.Length).TrimStart('\')
+    Say $first
+    Say ('the command''s output goes to ' + $consoleRel)
+    $watch = New-Watch $Number
+    $child = $null
+    $code = $null
+    $exitLine = $null
+    $failure = $null
+    $stopped = $true
+    try {
+        $child = Start-Line $LineArgs $Console
+        while (-not $child.WaitForExit(3000)) { Show-Progress $watch }
+        $stopped = $false
+    } catch [System.Management.Automation.PipelineStoppedException] {
+        throw
+    } catch {
+        $failure = $_.Exception.Message
+        throw
+    } finally {
+        if ($null -ne $child) {
+            # after one Ctrl+C (or an error of this script) the chain may still write its records:
+            # the window shows them while the script waits for the chain's end; then the script
+            # reads the chain's last line and writes the console file's last line
+            if (-not $child.HasExited) {
+                if ($failure) {
+                    Write-Host ('this script met an error (' + $failure + '); it waits for the chain''s end and does not stop the chain')
+                } else {
+                    Write-Host 'waiting for the chain to write its interrupt records'
+                }
+                $said = $false
+                while (-not $child.WaitForExit(3000)) {
+                    try {
+                        Show-Progress $watch
+                    } catch {
+                        if (-not $said) { Write-Host ('the rows could not be shown: ' + $_.Exception.Message) }
+                        $said = $true
+                    }
+                }
+            }
+            $code = $child.ExitCode
+            $exitLine = Get-ChainLastLine $Console $outputAt
+            Write-EndLine $Console $code
+            try {
+                Show-Progress $watch
+                Close-Line $watch $code
+            } catch {
+                Write-Host ('the last rows could not be shown: ' + $_.Exception.Message)
+            }
+            $result = Get-LineResult $watch $code $exitLine $consoleRel
+            if ($stopped -or $result.Where) {
+                # an interrupt, or a stop of this script, ends the run here, inside the finally,
+                # where a stop of the window that is still pending cannot cut the closing lines short
+                if ($result.Where) {
+                    Write-Closing $Number $result
+                } else {
+                    Write-Levels
+                    Write-Host ('run ' + $RunName + ': this script stopped while line ' + $Number + ' ran; the command ended with exit ' + $code)
+                }
+                exit $code
+            }
+        }
+    }
+    return $result
 }
 
 # ---------------------------------------------------------------- the run
 [void](New-Item -ItemType Directory -Force -Path (Join-Path $Root 'runs'))
 [void](New-Item -ItemType Directory -Force -Path (Join-Path $Root ('logs\notes_' + $Machine)))
-$lastCode = 0
-$result1 = $null
 if (-not $SearchOnly) {
     $result1 = Invoke-Line 1 $line1 $console1
-    $lastCode = $result1.Code
-    if ($result1.Where) {
-        Say-Interrupted 1 $result1.Where
-        exit $lastCode
-    }
-    if ($result1.NoStart) {
-        Write-NoRecord $result1
-    } elseif ($result1.Code -ne 0) {
-        Write-StopRecord
-    }
     $script:ChainText = 'chain exit ' + $result1.Code
-}
-if ($SearchOnly -or ($result1.Code -eq 0 -and -not $StopAfter)) {
-    $result2 = Invoke-Line 2 $line2 $console2
-    $lastCode = $result2.Code
-    if ($result2.Where) {
-        Say-Interrupted 2 $result2.Where
-        exit $lastCode
+    if ($result1.Where -or $result1.Code -ne 0 -or $StopAfter) {
+        # line 2 runs only after line 1 ended with exit 0 and no -StopAfter was given
+        Write-Closing 1 $result1
+        exit $result1.Code
     }
-    if ($result2.NoStart) {
-        Write-NoRecord $result2
-    } elseif ($result2.Code -ne 0) {
-        $said = $false
-        if ($result2.Code -eq 4 -or $result2.Code -eq 5) { $said = Write-SearchStop $result2 }
-        if (-not $said) { Write-StopRecord }
-    }
-    Say ('run ' + $RunName + ': ' + $script:ChainText + '; search exit ' + $result2.Code)
-} else {
-    Say ('run ' + $RunName + ': ' + $script:ChainText + '; search not run')
 }
-exit $lastCode
+$result2 = Invoke-Line 2 $line2 $console2
+Write-Closing 2 $result2
+exit $result2.Code
