@@ -28,9 +28,14 @@
 # The root is the folder above this script's own folder. Each line runs in the root through cmd.exe
 # in this window, with PYTHONPATH (the root), PYTHONIOENCODING (utf-8) and PYTHONUNBUFFERED (1) given
 # to the command alone: the script sets no variable of this window and does not change its folder.
-# It never opens .env (it asks only whether the file stands), never removes a marker, never ends a
+# It never opens .env (it asks only whether the file stands and its length: a .env of 0 bytes counts
+# as none), never removes a marker, never ends a
 # process and makes no retry of its own. Its exit code is the exit code of the last command that
-# ran; a refusal says why in one line, writes nothing and ends with exit 2.
+# ran; a refusal says why in one line, writes nothing and ends with exit 2: an unknown argument (a
+# misspelt parameter), and before a real start (never with -PrintOnly) also a missing
+# tools\hysys_probes\results\probe16_cs4_oracle.hsc in a plain clone (every HYSYS stage of every case
+# needs it; in a worktree the chain looks under the main checkout, and the script says so in one line)
+# and a HYSYS marker logs\notes_*\HYSYS_IN_USE_*.md that stands under the root.
 # One Ctrl+C reaches the chain, which ends its stage, runs its audit and writes its records: the
 # script then waits for the chain's end, writes the console file's last line, says where the chain
 # was interrupted and ends with the chain's code; it starts no line after it.
@@ -149,8 +154,11 @@ function Get-StageLabel([string]$Stage, [bool]$SearchLine) {
 }
 
 function Test-NotStarted($Row) {
-    # a status row whose stage's child did not start: "child_started" false, or no exit code
-    return ((Get-Field $Row 'child_started') -eq $false -or $null -eq (Get-Field $Row 'exit_code'))
+    # a status row whose stage's child did not start: "child_started" false, or no exit code where
+    # "child_started" is not true (a child that the chain ended at its deadline and that gave no code
+    # within the chain's wait ran: its row reads as failed by its deadline)
+    $started = Get-Field $Row 'child_started'
+    return ($started -eq $false -or ($null -eq (Get-Field $Row 'exit_code') -and $started -ne $true))
 }
 
 function Open-Shared([string]$Path) {
@@ -362,6 +370,10 @@ $ProtectedLine = '?? tools/hysys_probes/results/probe16_cs4_oracle.hsc'
 $InterruptCode = -1073741510
 
 # ---------------------------------------------------------------- the parameters
+# a plain param() block takes a misspelt parameter (-PrintOnyl, -StopAftr) into $args without a word
+if ($args.Count -gt 0) {
+    Stop-Refused ('unknown argument(s): ' + ($args -join ' ') + ' (check the spelling of each parameter)')
+}
 if ($Case -notmatch '^[A-Za-z0-9_-]+$') {
     Stop-Refused '-Case must name a case folder of case_studies (letters, digits, _ and -)'
 }
@@ -446,6 +458,14 @@ function Invoke-Git([string[]]$GitArgs) {
     return @{ Code = $code; Lines = $lines; Missing = $false }
 }
 
+function Get-EnvState {
+    # yes, empty (0 bytes) or no: the length of .env alone is read, never its content
+    $envFile = Join-Path $Root '.env'
+    if (-not [System.IO.File]::Exists($envFile)) { return 'no' }
+    if ((New-Object System.IO.FileInfo $envFile).Length -gt 0) { return 'yes' }
+    return 'empty'
+}
+
 function Get-Facts {
     # names only, never a value: the script never opens .env
     $headCommit = 'unknown'
@@ -456,8 +476,7 @@ function Get-Facts {
     if ($got.Code -eq 0) { $statusCount = [string]$got.Lines.Count }
     $pyText = $PyFull
     if (-not (Test-Path -LiteralPath $PyFull -PathType Leaf)) { $pyText = $PyFull + ' (missing)' }
-    $envText = 'no'
-    if (Test-Path -LiteralPath (Join-Path $Root '.env') -PathType Leaf) { $envText = 'yes' }
+    $envText = Get-EnvState
     $keyText = 'no'
     if (Test-Path -LiteralPath 'Env:OPENAI_API_KEY') { $keyText = 'yes' }
     return ((Get-Stamp) + ' UTC ; head ' + $headCommit + ' ; machine ' + $env:COMPUTERNAME + ' ; python ' + $pyText +
@@ -490,8 +509,8 @@ $held = @(Get-ChildItem -Path 'Env:' | Where-Object { $_.Name -eq 'PYTHONPATH' -
 if ($held.Count -gt 0) {
     Stop-Refused ('the window holds ' + ($held -join ', ') + ': remove each with Remove-Item Env:NAME, then start again')
 }
-if (-not (Test-Path -LiteralPath (Join-Path $Root '.env') -PathType Leaf) -and -not (Test-Path -LiteralPath 'Env:OPENAI_API_KEY')) {
-    Stop-Refused 'neither a file .env at the root nor the name OPENAI_API_KEY in the window: the agents need the key'
+if ((Get-EnvState) -ne 'yes' -and -not (Test-Path -LiteralPath 'Env:OPENAI_API_KEY')) {
+    Stop-Refused 'neither a file .env at the root (one of 0 bytes counts as none) nor the name OPENAI_API_KEY in the window: the agents need the key'
 }
 if ($SearchOnly) {
     if (-not (Test-Path -LiteralPath $runFull -PathType Container)) {
@@ -511,22 +530,51 @@ foreach ($argument in @($PyFull, $console1, $console2) + $line1 + $line2) {
         Stop-Refused ('an argument holds a double quote or a percent sign or ends with a backslash: ' + $argument)
     }
 }
+$protectedRel = 'tools\hysys_probes\results\probe16_cs4_oracle.hsc'
+$worktreeNote = $false
+if (-not (Test-Path -LiteralPath (Join-Path $Root $protectedRel) -PathType Leaf)) {
+    # every HYSYS stage of every case needs it; in a worktree (.git is a file) the chain looks under
+    # the main checkout
+    $gitEntry = Join-Path $Root '.git'
+    if (Test-Path -LiteralPath $gitEntry -PathType Container) {
+        Stop-Refused ($protectedRel + ' does not stand at the root: every HYSYS stage of every case needs it (case_studies\README.md, Before the first run)')
+    } elseif (Test-Path -LiteralPath $gitEntry -PathType Leaf) {
+        $worktreeNote = $true
+    }
+}
+$markersFound = New-Object System.Collections.Generic.List[string]
+$logsFull = Join-Path $Root 'logs'
+if ([System.IO.Directory]::Exists($logsFull)) {
+    foreach ($notes in [System.IO.Directory]::GetDirectories($logsFull, 'notes_*')) {
+        foreach ($file in [System.IO.Directory]::GetFiles($notes, 'HYSYS_IN_USE_*.md')) {
+            $markersFound.Add($file.Substring($Root.Length).TrimStart('\'))
+        }
+    }
+}
+if ($markersFound.Count -gt 0) {
+    $markersFound.Sort([System.StringComparer]::OrdinalIgnoreCase)
+    Stop-Refused ('a HYSYS marker stands: ' + $markersFound[0] + ' (a run is going in this clone, or one was killed; the script removes nothing)')
+}
 $gitStatus = Invoke-Git @('status', '--porcelain', '--untracked-files=all')
 if ($gitStatus.Missing) {
     Stop-Refused 'git is missing: the script runs only in a clone, with git on the PATH'
 }
 if ($gitStatus.Code -ne 0) {
-    Stop-Refused ('git status failed (exit ' + $gitStatus.Code + ') at the root ' + $Root + ': the script runs only in a clone')
+    Stop-Refused ('git status failed (exit ' + $gitStatus.Code + ') at the root ' + $Root + ': the script runs only in a clone; run git status there to see why')
 }
 $others = @($gitStatus.Lines | Where-Object { $_ -cne $ProtectedLine })
 if ($others.Count -gt 0) {
     Stop-Refused ('git status --porcelain shows ' + $others.Count + ' line(s) beside the protected file, the first: ' + $others[0] + ' (start from a clean clone)')
 }
+if ($worktreeNote) {
+    # said after the refusals, so that a refusal stays one line
+    Say 'note: probe16_cs4_oracle.hsc does not stand at this worktree''s root; the chain looks under the main checkout'
+}
 
 # ---------------------------------------------------------------- one line, with its progress
 $ComSpec = $env:ComSpec
 if (-not $ComSpec) { $ComSpec = Join-Path $env:SystemRoot 'System32\cmd.exe' }
-$HysysLeft = 'HYSYS and the marker may be left: check Task Manager and logs\notes_' + $Machine + ' before a new start; the script removes nothing'
+$HysysLeft = 'HYSYS and the marker may be left: check Task Manager and logs\notes_* before a new start; the script removes nothing'
 $RetryLine = 'powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\run_case_study.ps1 -Case ' + $Case + ' -Machine ' + $Machine + ' -RunName ' + $RunName + ' -SearchOnly'
 if ($PSBoundParameters.ContainsKey('Py')) { $RetryLine += ' -Py ''' + $PyFull.Replace("'", "''") + '''' }
 $script:ChainText = 'chain not run (-SearchOnly)'
@@ -591,10 +639,11 @@ function Write-ChecksVerdict($Watch, [string]$How) {
     $exitValue = Get-Field $Watch.EndRow 'exit'
     if ($null -eq $exitValue) {
         Say ($label + ' ended by the interrupt')
-    } elseif ([string]$exitValue -eq '0') {
+    } elseif ([string]$exitValue -eq '0' -or [string]$exitValue -eq '7') {
+        # exit 7 comes only from the audit, after checks that passed
         Say ($label + ' passed')
     } elseif ([string]$exitValue -eq '3') {
-        Say ($label + ' FAILED: the answer check or the freeze check (see answer_check.txt, freeze_check.txt); chain exit 3')
+        Say ($label + ' FAILED: the answer check or the freeze check (see ' + $runRel + '\answer_check.txt, ' + $runRel + '\freeze_check.txt); chain exit 3')
     } else {
         $text = $label + ' FAILED: chain exit ' + $exitValue
         if ((Get-Field $row 'timed_out') -eq $true) { $text += ' (timed out)' }
@@ -618,6 +667,10 @@ function Write-StageEnd($Watch, $Row) {
         $notStarted = $true
     } elseif ($codeText -eq '0') {
         $text = $label + ' done: exit 0' + (Get-Took $Row)
+    } elseif ($null -eq $code) {
+        # a child that ran and gave no exit code (the chain ended it at its deadline)
+        $text = $label + ' FAILED: no exit code'
+        if ((Get-Field $Row 'timed_out') -eq $true) { $text += ' (timed out)' }
     } else {
         $text = $label + ' FAILED: exit ' + $codeText + (Get-Took $Row)
         if ((Get-Field $Row 'timed_out') -eq $true) { $text += ' (timed out)' }
@@ -670,7 +723,13 @@ function Show-LogRow($Watch, $Row) {
         $stage = [string](Get-Field $Row 'stage')
         if ($InnerSteps.ContainsKey($stage)) { return }
         Write-HeldRows $Watch $false
-        if ($null -ne $Watch.ChecksRow -and $stage -ne 'audit') { Write-ChecksVerdict $Watch 'passed' }
+        if ($null -ne $Watch.ChecksRow) {
+            if ($stage -ne 'audit') {
+                Write-ChecksVerdict $Watch 'passed'
+            } else {
+                Say ((Get-StageLabel 'checks' $Watch.SearchLine) + ' ended; its verdict follows after the audit')
+            }
+        }
         $label = Get-StageLabel $stage $Watch.SearchLine
         $words = $StageWords[$stage]
         if (-not $words) { $words = 'Running' }
@@ -779,9 +838,8 @@ function Say-Interrupted([int]$Number, [string]$Where) {
     Say $HysysLeft
 }
 
-function Get-ChainLastLine([string]$Console, [long]$From) {
-    # the chain's last line: the last line of the console file, from this command's output on, that
-    # parses as JSON and holds the key exit (read before the script writes its own end line)
+function Read-ConsoleTail([string]$Console, [long]$From) {
+    # the console file's text from this command's output on (at most its last MiB), or $null
     $stream = $null
     $text = $null
     try {
@@ -801,6 +859,25 @@ function Get-ChainLastLine([string]$Console, [long]$From) {
     } finally {
         if ($null -ne $stream) { $stream.Dispose() }
     }
+    return $text
+}
+
+function Get-ChainRefusal([string]$Console, [long]$From) {
+    # the chain's own reason after its refusal: the last line of its output that begins with refused:
+    $text = Read-ConsoleTail $Console $From
+    if ($null -eq $text) { return $null }
+    $lines = @($text -split "`r?`n")
+    for ($i = $lines.Count - 1; $i -ge 0; $i--) {
+        if ($lines[$i].StartsWith('refused:')) { return $lines[$i].TrimEnd() }
+    }
+    return $null
+}
+
+function Get-ChainLastLine([string]$Console, [long]$From) {
+    # the chain's last line: the last line of the console file, from this command's output on, that
+    # parses as JSON and holds the key exit (read before the script writes its own end line)
+    $text = Read-ConsoleTail $Console $From
+    if ($null -eq $text) { return $null }
     $lines = @($text -split "`r?`n")
     for ($i = $lines.Count - 1; $i -ge 0; $i--) {
         $line = $lines[$i].Trim()
@@ -834,10 +911,11 @@ function Write-EndLine([string]$Console, $Code) {
     }
 }
 
-function Get-LineResult($Watch, $Code, $ExitLine, [string]$ConsoleRel) {
+function Get-LineResult($Watch, $Code, $ExitLine, [string]$ConsoleRel, $Refusal) {
     return @{
         Code = $Code; Where = (Get-Interrupt $Watch $Code); NoStart = ($null -eq $Watch.StartRow)
         SearchRow = $Watch.SearchRow; EndRow = $Watch.EndRow; ExitLine = $ExitLine; ConsoleRel = $ConsoleRel
+        Refusal = $Refusal
     }
 }
 
@@ -848,6 +926,7 @@ function Test-Number($Value) {
 function Write-NoRecord($Result) {
     # a command that wrote no row: the chain refused it (exit 2), or it ended before its start row
     if ($Result.Code -eq 2) {
+        if ($Result.Refusal) { Say ('the chain says: ' + $Result.Refusal) }
         Say ('refused by the chain (exit 2); see the console file ' + $Result.ConsoleRel)
     } else {
         Say ('the command wrote no record (exit ' + $Result.Code + '); see the console file ' + $Result.ConsoleRel)
@@ -870,6 +949,10 @@ function Write-SearchEnd($Result) {
     if ((Get-Field $Result.SearchRow 'child_started') -eq $false -and (Test-Number (Get-Field $Result.EndRow 'exit'))) {
         Say ('the search stopped before it began (exit ' + $Result.Code + '): once no AspenHysys runs and no file logs\notes_*\HYSYS_IN_USE_*.md is left, start the same line with -SearchOnly; this script makes no retry, removes no marker and ends no process:')
         Say ('    ' + $RetryLine)
+    } elseif ($null -eq $Result.SearchRow) {
+        Say ('no search row was written (chain exit ' + $Result.Code + '); no retry in this run folder; see the chain''s note')
+    } elseif ([string](Get-Field $Result.SearchRow 'exit_code') -eq '0' -and $Result.Code -ne 0) {
+        Say ('the search ended with exit 0; the command ended with exit ' + $Result.Code + ' (see the audit line above); no retry in this run folder')
     } else {
         Say 'the search ran and stopped; no retry in this run folder'
     }
@@ -895,6 +978,14 @@ function Write-Closing([int]$Number, $Result) {
         Write-NoRecord $Result
     } elseif ($Result.Code -ne 0 -or $Result.Where) {
         Write-SearchEnd $Result
+    }
+    if (-not $Result.Where -and ($Result.Code -eq 5 -or $Result.Code -eq 6)) {
+        # exit 5 or 6: HYSYS or the marker may be left
+        Say $HysysLeft
+    }
+    if ($Number -eq 1 -and -not $Result.Where -and $Result.Code -eq 0 -and $StopAfter -eq 'dry_run') {
+        Say 'the search can follow:'
+        Say ('    ' + $RetryLine)
     }
     Write-Levels
     if ($Result.Where) {
@@ -960,8 +1051,11 @@ function Invoke-Line([int]$Number, [string[]]$LineArgs, [string]$Console) {
                     }
                 }
             }
+            $child.WaitForExit()
             $code = $child.ExitCode
             $exitLine = Get-ChainLastLine $Console $outputAt
+            $refusal = $null
+            if ($code -eq 2) { $refusal = Get-ChainRefusal $Console $outputAt }
             Write-EndLine $Console $code
             try {
                 Show-Progress $watch
@@ -969,7 +1063,7 @@ function Invoke-Line([int]$Number, [string[]]$LineArgs, [string]$Console) {
             } catch {
                 Write-Host ('the last rows could not be shown: ' + $_.Exception.Message)
             }
-            $result = Get-LineResult $watch $code $exitLine $consoleRel
+            $result = Get-LineResult $watch $code $exitLine $consoleRel $refusal
             if ($stopped -or $result.Where) {
                 # an interrupt, or a stop of this script, ends the run here, inside the finally,
                 # where a stop of the window that is still pending cannot cut the closing lines short

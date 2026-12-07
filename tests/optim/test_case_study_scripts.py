@@ -44,8 +44,9 @@ SHARED_END = "# ---- shared reading of the run records: end"
 INTERRUPTED = 0xC000013A
 # six budgeted rows (base, screening, init, backbone, densify), check rows between and after them
 LEDGER = ["base", "screening", "screening", "init", "backbone", "verify", "eps_pair", "densify", "drift_check"]
-HYSYS_LEFT = ("HYSYS and the marker may be left: check Task Manager and logs\\notes_local before a new start;"
+HYSYS_LEFT = ("HYSYS and the marker may be left: check Task Manager and logs\\notes_* before a new start;"
               " the script removes nothing")
+PROTECTED = "tools/hysys_probes/results/probe16_cs4_oracle.hsc"
 
 STAND_IN = r'''"""A stand-in for tools/sprint/run_case.py: it writes the records of a run folder step by step."""
 import json
@@ -80,6 +81,7 @@ search_only = "--search-only" in args
 with open("stand_in.json", encoding="utf-8") as handle:
     plan = json.load(handle).get("2" if search_only else "1", {})
 print("stand-in line", "2" if search_only else "1")
+print("stand-in argv", json.dumps(sys.argv))
 print("stand-in cwd", os.getcwd())
 for name in ("PYTHONPATH", "PYTHONIOENCODING", "PYTHONUNBUFFERED"):
     print("stand-in", name, os.environ.get(name))
@@ -93,6 +95,13 @@ log = os.path.join(folder, "run_case_log.jsonl")
 status = os.path.join(folder, "status.jsonl")
 append(log, {"utc": utc(), "event": "start", "pid": os.getpid(), "kind": "development",
              "case": args[args.index("--case") + 1], "search_only": search_only})
+# as the chain's line 1: run_case_log.jsonl stays open for writing for the command's whole life, with
+# a lock on one byte at 1 << 30, far beyond the end of the file (while it is open for writing, a read
+# that does not share writing fails)
+import msvcrt
+lock_handle = open(log, "a+b")
+lock_handle.seek(1 << 30)
+msvcrt.locking(lock_handle.fileno(), msvcrt.LK_NBLCK, 1)
 if search_only:
     # as the chain: a retry first moves the stopped search command's records into search_stopped_N
     # (its level.json among them), then line 1's level.json is kept as attempt_level.json
@@ -268,11 +277,14 @@ def make_tree(tmp_path: Path, *, reactions: bool = False, env_file: bool = False
     set_plan(root, plan or {"1": {}, "2": {}})
     (root / ".gitignore").write_text("runs/\nlogs/\n.env\nstand_in.json\n", encoding="ascii", newline="\n")
     if env_file:
-        (root / ".env").write_bytes(b"")
+        (root / ".env").write_bytes(b"made-up\n")
     if clone:
         git(root, "init", "-q")
         git(root, "add", "-A")
         git(root, "commit", "-q", "-m", "made-up tree")
+    # the protected file stands at the root, untracked: the one line of git status that is allowed
+    (root / PROTECTED).parent.mkdir(parents=True, exist_ok=True)
+    (root / PROTECTED).write_bytes(b"made-up\n")
     return root
 
 
@@ -281,14 +293,14 @@ def set_plan(root: Path, plan: dict) -> None:
 
 
 def child_env(tmp_path: Path, *, key: bool = True, **extra: str) -> dict[str, str]:
-    """The window of a test: no PYTHONPATH, no S2S_ name, a dummy OPENAI_API_KEY (unless ``key`` is
+    """The window of a test: no name that begins with PYTHON, no S2S_ name, a dummy OPENAI_API_KEY (unless ``key`` is
     false); git reads no system or user config and no user ignore file (HOME and XDG_CONFIG_HOME
     point into the temporary folder), and stops its search for a repository at the temporary folder."""
     env = {
         name: value
         for name, value in os.environ.items()
-        if name.upper() not in ("PYTHONPATH", "OPENAI_API_KEY", "PSMODULEPATH", "HOME", "XDG_CONFIG_HOME")
-        and not name.upper().startswith(("S2S_", "GIT_"))
+        if name.upper() not in ("OPENAI_API_KEY", "PSMODULEPATH", "HOME", "XDG_CONFIG_HOME")
+        and not name.upper().startswith(("S2S_", "GIT_", "PYTHON"))
     }
     empty = tmp_path / "gitconfig_empty"
     if not empty.exists():
@@ -358,6 +370,8 @@ def test_both_scripts_are_ascii_and_share_one_reading_of_the_records() -> None:
         # no variable of the window is set, and the full stop record is never named
         assert not re.search(r"\$env:\w+\s*=", text)
         assert "stop_record.json" not in text
+        # every record is read through a FileStream with sharing, never by ReadAllLines
+        assert "ReadAllLines" not in text
     assert ("powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\\run_case_study.ps1 -Case cs4 -Machine A"
             " -PrintOnly") in run_text.decode("ascii")
 
@@ -398,7 +412,7 @@ def test_print_only_prints_the_two_lines_exactly(tmp_path: Path, reactions: bool
     assert re.search(r"facts: \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC ; head [0-9a-f]{8} ; machine ", facts[0])
     assert f"python {sys.executable} ;" in facts[0]
     assert ".env at the root: no" in facts[0] and "OPENAI_API_KEY in the window: yes" in facts[0]
-    assert facts[0].endswith("git status --porcelain lines: 0")
+    assert facts[0].endswith("git status --porcelain lines: 1")
     assert out[-1] == ("each line runs in the root with this Python, PYTHONPATH set to the root for the command alone;"
                        " -PrintOnly started nothing")
     assert snapshot(root) == before
@@ -478,8 +492,16 @@ def test_refused_without_a_key_file_or_the_key_name(tmp_path: Path) -> None:
     before = snapshot(root)
     assert_refused(run_script(root, ["-Case", CASE, "-Py", sys.executable], key=False), root, before, ".env",
                    "OPENAI_API_KEY")
-    # a file .env is enough (the script asks only whether it stands): the next check refuses, not this one
+    # a .env of 0 bytes counts as none (its length alone is read)
     (root / ".env").write_bytes(b"")
+    before = snapshot(root)
+    assert_refused(run_script(root, ["-Case", CASE, "-Py", sys.executable], key=False), root, before, ".env",
+                   "OPENAI_API_KEY")
+    facts = [line for line in lines_of(run_script(root, ["-Case", CASE, "-Py", sys.executable, "-PrintOnly"], key=False))
+             if line.startswith("facts: ")]
+    assert len(facts) == 1 and ".env at the root: empty ;" in facts[0]
+    # a file .env that is not empty is enough: the next check refuses, not this one
+    (root / ".env").write_bytes(b"made-up\n")
     (root / "runs" / "Case9_local1").mkdir(parents=True)
     result = run_script(root, ["-Case", CASE, "-Py", sys.executable], key=False)
     assert result.returncode == 2 and "runs\\Case9_local1" in result.stdout and "OPENAI_API_KEY" not in result.stdout
@@ -545,7 +567,53 @@ def test_refused_when_git_status_shows_more_than_the_protected_file(tmp_path: Pa
                    "git status --porcelain", "stray.txt")
 
 
+def test_refused_when_the_protected_file_is_tracked_and_changed(tmp_path: Path) -> None:
+    root = make_tree(tmp_path)
+    git(root, "add", PROTECTED)
+    git(root, "commit", "-q", "-m", "the protected file tracked")
+    (root / PROTECTED).write_bytes(b"changed\n")
+    before = snapshot(root)
+    assert_refused(run_script(root, ["-Case", CASE, "-Py", sys.executable]), root, before,
+                   "git status --porcelain", " M " + PROTECTED)
+
+
+def test_refused_when_the_protected_file_does_not_stand_in_a_clone(tmp_path: Path) -> None:
+    root = make_tree(tmp_path)
+    (root / PROTECTED).unlink()
+    before = snapshot(root)
+    result = run_script(root, ["-Case", CASE, "-Py", sys.executable])
+    assert_refused(result, root, before)
+    assert lines_of(result) == ["refused: tools\\hysys_probes\\results\\probe16_cs4_oracle.hsc does not stand at the root:"
+                                " every HYSYS stage of every case needs it (case_studies\\README.md, Before the first run)"]
+    # -PrintOnly does not ask for it
+    assert run_script(root, ["-Case", CASE, "-Py", sys.executable, "-PrintOnly"]).returncode == 0
+
+
+def test_refused_when_a_hysys_marker_stands(tmp_path: Path) -> None:
+    root = make_tree(tmp_path)
+    marker = root / "logs" / "notes_Z" / "HYSYS_IN_USE_CS-Z.md"
+    marker.parent.mkdir(parents=True)
+    marker.write_bytes(b"made-up\n")
+    before = snapshot(root)
+    result = run_script(root, ["-Case", CASE, "-Py", sys.executable])
+    assert_refused(result, root, before)
+    assert lines_of(result) == ["refused: a HYSYS marker stands: logs\\notes_Z\\HYSYS_IN_USE_CS-Z.md (a run is going in"
+                                " this clone, or one was killed; the script removes nothing)"]
+    assert marker.exists()
+
+
+@pytest.mark.parametrize("args", [["-PrintOnyl"], ["-StopAftr", "fork"]], ids=["PrintOnyl", "StopAftr"])
+def test_refused_for_an_unknown_argument(tmp_path: Path, args: list[str]) -> None:
+    root = make_tree(tmp_path)
+    before = snapshot(root)
+    result = run_script(root, ["-Case", CASE, "-Py", sys.executable, *args])
+    assert_refused(result, root, before, "unknown argument(s): " + args[0], "check the spelling")
+    assert not (root / "runs").exists()
+
+
 def test_refused_outside_a_clone(tmp_path: Path) -> None:
+    if GIT is None:
+        pytest.skip("git is missing")
     root = make_tree(tmp_path, clone=False)
     before = snapshot(root)
     assert_refused(run_script(root, ["-Case", CASE, "-Py", sys.executable]), root, before, "git status failed")
@@ -617,15 +685,12 @@ def chain_lines(last: str = "dry_run") -> list:
 
 
 def test_progress_of_a_whole_run_chain_then_search(tmp_path: Path) -> None:
-    # the loop and the search hold for 5 s with a start row back-dated by 130 s and 310 s, so
+    # the loop and the search hold for 8 s with a start row back-dated by 130 s and 310 s, so
     # that the two-minute line of the loop and the five-minute line of the search come at once
-    plan = {"1": {"rounds": True, "hold": {"loop": 5.0}, "backdate": {"loop": 130}, "level": "LA"},
-            "2": {"ledger": LEDGER, "hold": {"search": 5.0}, "backdate": {"search": 310}, "level": "LB"}}
+    plan = {"1": {"rounds": True, "hold": {"loop": 8.0}, "backdate": {"loop": 130}, "level": "LA"},
+            "2": {"ledger": LEDGER, "hold": {"search": 8.0}, "backdate": {"search": 310}, "level": "LB"}}
     root = make_tree(tmp_path, reactions=True, plan=plan)
-    # the protected file that git does not hold is the one line of git status that is allowed
-    protected = root / "tools" / "hysys_probes" / "results" / "probe16_cs4_oracle.hsc"
-    protected.parent.mkdir(parents=True)
-    protected.write_bytes(b"made-up")
+    # the protected file that git does not hold (make_tree writes it) is the one line of git status allowed
     result, out = run_lines(root, ["-Case", CASE, "-Machine", "B", "-Py", sys.executable])
     assert result.returncode == 0, "\n".join(out) + result.stderr
     expected = ["line 1: the chain (stages 1 to 8, checks to dry_run)", "start ",
@@ -650,6 +715,16 @@ def test_progress_of_a_whole_run_chain_then_search(tmp_path: Path) -> None:
     assert not any(line.startswith("[1/10 checks] done") for line in out)
     # a line that ends with exit 0 brings no note of the chain
     assert not any(line.startswith("the chain's note") for line in out)
+    # exactly one two-minute line of the loop and one five-minute line of the search
+    assert len([line for line in out if line.startswith("[5/10 loop] still running, ")]) == 1
+    assert len([line for line in out if line.startswith("[9/10 search] ") and line.endswith(" min so far")]) == 1
+    # the chain command got line 1 and line 2 as -PrintOnly prints them
+    printed = lines_of(run_script(root, ["-Case", CASE, "-Machine", "B", "-Py", sys.executable, "-PrintOnly"]))
+    for name, number in (("Case9_B1.console.txt", "1"), ("Case9_B1.search.console.txt", "2")):
+        argv = [row for row in console_text(root, name).splitlines() if row.startswith("stand-in argv ")]
+        given = [row for row in printed if row.startswith(f"line {number}: ")]
+        assert len(argv) == 1 and len(given) == 1
+        assert json.loads(argv[0][len("stand-in argv "):]) == given[0][len(f"line {number}: "):].split(" ")
     # the console files: the first line, everything the command printed, the last line
     for name, line in (("Case9_B1.console.txt", "1"), ("Case9_B1.search.console.txt", "2")):
         text = console_text(root, name)
@@ -678,6 +753,26 @@ def test_progress_when_a_stage_fails_no_search(tmp_path: Path) -> None:
     assert not (root / "runs" / "Case9_local1.search.console.txt").exists()
 
 
+def test_a_child_ended_at_its_deadline_without_an_exit_code_reads_failed_not_not_started(tmp_path: Path) -> None:
+    # the chain writes exit_code null with timed_out true where the child that it ended at the stage's
+    # deadline has not exited within its wait: the child ran (child_started true), so both scripts read
+    # the row as a stage that failed by its deadline, not as a stage whose child did not start
+    plan = {"1": {"stop_at": "loop", "stage_code": None, "timed_out": True, "child_started": True, "exit": 4}, "2": {}}
+    root = make_tree(tmp_path, plan=plan)
+    result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable])
+    assert result.returncode == 4, "\n".join(out) + result.stderr
+    assert_in_order(out, [f"[5/10 loop] {WORDS['loop']}...",
+                          "[5/10 loop] FAILED: no exit code (timed out)",
+                          "run Case9_local1: chain exit 4; search not run"])
+    assert not any("not started" in line for line in out)
+    shown = run_ps(root / "case_studies" / SHOW_SCRIPT.name, [], cwd=root, env=child_env(tmp_path))
+    assert shown.returncode == 0, shown.stdout + shown.stderr
+    block = block_of(lines_of(shown), "Case9_local1")
+    ended = [line for line in block if line.startswith("    ended stages: ")]
+    assert len(ended) == 1 and ", loop no exit code (timed out)" in ended[0], block
+    assert not any("not started" in line for line in block), block
+
+
 def test_a_check_run_stops_after_its_stage(tmp_path: Path) -> None:
     root = make_tree(tmp_path, plan={"1": {"level": "LA"}, "2": {}})
     result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable, "-StopAfter", "basis"])
@@ -688,21 +783,45 @@ def test_a_check_run_stops_after_its_stage(tmp_path: Path) -> None:
     assert out[-1] == "run Case9_local1: chain exit 0; search not run"
 
 
+def test_a_check_run_to_the_dry_run_names_the_search_that_can_follow(tmp_path: Path) -> None:
+    root = make_tree(tmp_path, plan={"1": {"level": "LA"}, "2": {}})
+    result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable, "-StopAfter", "dry_run"])
+    assert result.returncode == 0, "\n".join(out) + result.stderr
+    assert out[-4:] == ["the search can follow:",
+                        "    powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\\run_case_study.ps1 -Case Case9"
+                        f" -Machine local -RunName Case9_local1 -SearchOnly -Py '{sys.executable}'",
+                        "level: LA", "run Case9_local1: chain exit 0; search not run"]
+
+
 def test_checks_pass_by_the_end_row_when_no_stage_follows(tmp_path: Path) -> None:
     root = make_tree(tmp_path)
     result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable, "-StopAfter", "checks"])
     assert result.returncode == 0, "\n".join(out) + result.stderr
-    assert_in_order(out, [f"[1/10 checks] {WORDS['checks']}...", "[audit] ", "[audit] done: exit 0", "[1/10 checks] passed",
+    assert_in_order(out, [f"[1/10 checks] {WORDS['checks']}...", "[1/10 checks] ended; its verdict follows after the audit",
+                          "[audit] ", "[audit] done: exit 0", "[1/10 checks] passed",
                           "run Case9_local1: chain exit 0; search not run"])
+
+
+def test_checks_pass_where_the_audit_alone_ends_with_exit_7(tmp_path: Path) -> None:
+    root = make_tree(tmp_path, plan={"1": {"fail_after": "checks", "exit": 7}, "2": {}})
+    result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable, "-StopAfter", "checks"])
+    assert result.returncode == 7, "\n".join(out) + result.stderr
+    assert_in_order(out, ["[1/10 checks] ended; its verdict follows after the audit", "[audit] done: exit 0",
+                          "[1/10 checks] passed", "run Case9_local1: chain exit 7; search not run"])
+    assert not any("FAILED" in line for line in out)
+    shown = run_ps(root / "case_studies" / SHOW_SCRIPT.name, [], cwd=root, env=child_env(tmp_path))
+    ended = [line for line in block_of(lines_of(shown), "Case9_local1") if line.startswith("    ended stages: ")]
+    assert len(ended) == 1 and ended[0].startswith("    ended stages: checks passed"), ended
 
 
 def test_checks_that_fail_with_exit_3(tmp_path: Path) -> None:
     root = make_tree(tmp_path, plan={"1": {"fail_after": "checks", "exit": 3}, "2": {}})
     result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable])
     assert result.returncode == 3, "\n".join(out) + result.stderr
-    assert_in_order(out, [f"[1/10 checks] {WORDS['checks']}...", "[audit] done: exit 0",
-                          "[1/10 checks] FAILED: the answer check or the freeze check (see answer_check.txt,"
-                          " freeze_check.txt); chain exit 3",
+    assert_in_order(out, [f"[1/10 checks] {WORDS['checks']}...", "[1/10 checks] ended; its verdict follows after the audit",
+                          "[audit] done: exit 0",
+                          "[1/10 checks] FAILED: the answer check or the freeze check (see runs\\Case9_local1\\answer_check.txt,"
+                          " runs\\Case9_local1\\freeze_check.txt); chain exit 3",
                           "run Case9_local1: chain exit 3; search not run"])
     assert not any("passed" in line or line.startswith("[2/10 fork]") for line in out)
 
@@ -724,7 +843,7 @@ def test_search_only_after_a_search_that_stopped_before_it_began(tmp_path: Path)
     at = out.index(hint[0])
     assert out[at - 1] == "the chain's note: " + note
     assert out[at + 1] == retry
-    assert out[-3:] == ["level: LB", "line 1 level: LA", "run Case9_local1: chain exit 0; search exit 5"]
+    assert out[-4:] == [HYSYS_LEFT, "level: LB", "line 1 level: LA", "run Case9_local1: chain exit 0; search exit 5"]
     assert not any(line.startswith("the search ran and stopped") for line in out)
     # a -SearchOnly line that ends without the chain's last line: the note of the command before it,
     # in the same console file, is not taken
@@ -734,8 +853,8 @@ def test_search_only_after_a_search_that_stopped_before_it_began(tmp_path: Path)
     assert "[9/10 search] ended without its record (chain exit 1)" in out
     assert not any(line.startswith("the chain's note") or "stopped before it began" in line for line in out)
     # the stopped search's level.json went into search_stopped_1: line 1's level stands
-    assert out[-3:] == ["the search ran and stopped; no retry in this run folder", "line 1 level: LA",
-                        "run Case9_local1: chain not run (-SearchOnly); search exit 1"]
+    assert out[-3:] == ["no search row was written (chain exit 1); no retry in this run folder; see the chain's note",
+                        "line 1 level: LA", "run Case9_local1: chain not run (-SearchOnly); search exit 1"]
     # the same line with -SearchOnly: line 2 alone, into the run folder of line 1; the console file goes on
     set_plan(root, {"1": {}, "2": {"ledger": ["base", "screening", "init"]}})
     again, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable, "-SearchOnly"])
@@ -770,6 +889,14 @@ def test_a_search_that_ran_and_stopped_gets_no_retry_line(tmp_path: Path) -> Non
     assert not any("-SearchOnly" in line for line in out)
 
 
+def test_a_search_that_ended_with_0_in_a_command_that_did_not(tmp_path: Path) -> None:
+    root = make_tree(tmp_path, plan={"1": {}, "2": {"fail_after": "search", "exit": 7}})
+    result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable])
+    assert result.returncode == 7, "\n".join(out) + result.stderr
+    assert out[-2:] == ["the search ended with exit 0; the command ended with exit 7 (see the audit line above);"
+                        " no retry in this run folder", "run Case9_local1: chain exit 0; search exit 7"]
+
+
 def test_a_ctrl_c_in_the_search_spends_it_also_before_its_child_started(tmp_path: Path) -> None:
     # the search's row says child_started false, but the end row's exit is null: no -SearchOnly line
     note = "Interrupted (Ctrl+C); made-up words of the stand-in."
@@ -785,6 +912,9 @@ def test_a_ctrl_c_in_the_search_spends_it_also_before_its_child_started(tmp_path
                           "the search ran and stopped; no retry in this run folder"])
     assert out[-2:] == ["run Case9_local1: chain exit 0; search interrupted at search (no exit code)", HYSYS_LEFT]
     assert not any("-SearchOnly" in line or "stopped before it began" in line for line in out)
+    # no ledger: no solve recorded yet
+    assert any(line.startswith("[9/10 search] interrupted (Ctrl+C): exit code none in ")
+               and line.endswith("; no solve recorded yet (preparing)") for line in out), out
 
 
 def test_an_interrupt_of_the_chain(tmp_path: Path) -> None:
@@ -851,7 +981,8 @@ def test_a_refusal_of_the_chain(tmp_path: Path) -> None:
     root = make_tree(tmp_path, plan={"1": {"refuse": True}, "2": {}})
     result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable])
     assert result.returncode == 2, "\n".join(out) + result.stderr
-    assert out[-2:] == ["refused by the chain (exit 2); see the console file runs\\Case9_local1.console.txt",
+    assert out[-3:] == ["the chain says: refused: the stand-in refuses this line",
+                        "refused by the chain (exit 2); see the console file runs\\Case9_local1.console.txt",
                         "run Case9_local1: chain exit 2; search not run"]
     assert not any(line.startswith("[") for line in out)
     text = console_text(root, "Case9_local1.console.txt")
@@ -1031,6 +1162,11 @@ def test_show_runs_prints_the_state_the_stage_and_the_rows(tmp_path: Path) -> No
 
 def test_show_runs_reads_the_clone_runs_folder_by_default(tmp_path: Path) -> None:
     root = make_tree(tmp_path)
+    # no folder runs yet: said, exit 0; a misspelt parameter: refused, exit 2
+    none = run_ps(root / "case_studies" / SHOW_SCRIPT.name, [], cwd=root, env=child_env(tmp_path))
+    assert none.returncode == 0 and lines_of(none)[-1] == "no run yet: the folder runs does not exist", none.stdout
+    typo = run_ps(root / "case_studies" / SHOW_SCRIPT.name, ["-Nmae", "x"], cwd=root, env=child_env(tmp_path))
+    assert typo.returncode == 2 and lines_of(typo)[-1].startswith("unknown argument(s): -Nmae"), typo.stdout
     write_rows(root / "runs" / "Case9_A1" / "run_case_log.jsonl",
                [{"utc": "2026-12-07T04:00:00.000000Z", "event": "start", "pid": 999999996, "case": CASE, "search_only": False}])
     result = run_ps(root / "case_studies" / SHOW_SCRIPT.name, [], cwd=root, env=child_env(tmp_path))

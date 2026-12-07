@@ -19,8 +19,9 @@
 # the start row's process lives (a process named python whose start time is not later than 5 s after
 # the start row and not earlier than 5 min before it), "no end row and the process is gone"
 # otherwise; the last stage that command started, and its time; the stages that command ended
-# (the status rows whose end is not before its start row; "not started" where a row has no exit
-# code or "child_started" false); the end rows; the search's budgeted solves (in the ledger of that
+# (the status rows whose end is not before its start row; "not started" where a row has
+# "child_started" false, or no exit code and "child_started" not true; "no exit code" for a child
+# that ran and gave none); the end rows; the search's budgeted solves (in the ledger of that
 # command's search row, else the newest by name); whether stop_record_public.json stands, and the
 # names of the folders search_stopped_N; the level of level.json and the level of line 1
 # (attempt_level.json), where each stands. It opens every file for reading only, with sharing, and
@@ -127,8 +128,11 @@ function Get-StageLabel([string]$Stage, [bool]$SearchLine) {
 }
 
 function Test-NotStarted($Row) {
-    # a status row whose stage's child did not start: "child_started" false, or no exit code
-    return ((Get-Field $Row 'child_started') -eq $false -or $null -eq (Get-Field $Row 'exit_code'))
+    # a status row whose stage's child did not start: "child_started" false, or no exit code where
+    # "child_started" is not true (a child that the chain ended at its deadline and that gave no code
+    # within the chain's wait ran: its row reads as failed by its deadline)
+    $started = Get-Field $Row 'child_started'
+    return ($started -eq $false -or ($null -eq (Get-Field $Row 'exit_code') -and $started -ne $true))
 }
 
 function Open-Shared([string]$Path) {
@@ -354,11 +358,13 @@ function Format-Ended($Row, [bool]$LaterStage, $EndRow) {
         if ($null -eq $EndRow) { return 'checks (no verdict yet)' }
         $exitValue = Get-Field $EndRow 'exit'
         if ($null -eq $exitValue) { return 'checks (the command was interrupted)' }
-        if ([string]$exitValue -eq '0') { return 'checks passed' }
+        if ([string]$exitValue -eq '0' -or [string]$exitValue -eq '7') { return 'checks passed' }
         if ([string]$exitValue -eq '3') { return 'checks FAILED (see answer_check.txt, freeze_check.txt)' }
         return 'checks FAILED (chain exit ' + $exitValue + ')'
     }
-    $text = $stage + ' ' + (Get-Field $Row 'exit_code')
+    $code = Get-Field $Row 'exit_code'
+    if ($null -eq $code) { $code = 'no exit code' }
+    $text = $stage + ' ' + $code
     if ((Get-Field $Row 'timed_out') -eq $true) { $text += ' (timed out)' }
     if ($stage -eq 'accept') {
         $reviewer = Get-Field $Row 'reviewer_exit'
@@ -479,6 +485,12 @@ function Show-Run($Folder) {
 }
 
 $Root = Split-Path -Parent $PSScriptRoot
+# a plain param() block takes a misspelt parameter (-Nmae) into $args without a word
+if ($args.Count -gt 0) {
+    Write-Host ('unknown argument(s): ' + ($args -join ' ') + ' (check the spelling of each parameter)')
+    exit 2
+}
+$runsGiven = [bool]$Runs
 if (-not $Runs) { $Runs = Join-Path $Root 'runs' }
 $RunsFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Runs)
 Write-Host ('show_runs ' + (Get-Stamp) + ' UTC ; runs folder ' + $RunsFull)
@@ -497,6 +509,11 @@ if ($closedAt) {
     exit 2
 }
 if (-not [System.IO.Directory]::Exists($RunsFull)) {
+    if (-not $runsGiven) {
+        # the clone's own runs folder: no run has made it yet
+        Write-Host 'no run yet: the folder runs does not exist'
+        exit 0
+    }
     Write-Host 'no such folder'
     exit 2
 }
