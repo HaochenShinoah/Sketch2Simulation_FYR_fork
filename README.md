@@ -288,6 +288,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\run_case_study.
 
 Then start the run with the same line without `-PrintOnly`.
 
-Before the first run you need: Windows, Aspen HYSYS V11, Python 3.13, the clone's `.venv`, a key file `.env`, and the protected file `tools/hysys_probes/results/probe16_cs4_oracle.hsc`, which git does not hold and which you copy by hand. Use a git clone, not a zip.
+Before the first run you need: Windows, Aspen HYSYS V11, Python 3.13, the clone's `.venv`, a key file `.env`, and the protected file `tools/hysys_probes/results/probe16_cs4_oracle.hsc`, which git does not hold and which you copy by hand. Use a git clone, not a zip. Clone into a short folder, as in `C:\s2s`. A long path can break a run on Windows.
 
 See [case_studies/README.md](case_studies/README.md) for the steps, the files of a case, what the window shows and where the results go.

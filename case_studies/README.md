@@ -20,8 +20,8 @@ Each case folder holds the inputs of one run in the sets' form, and nothing else
 
 ## Before the first run
 
-1. Windows, Aspen HYSYS V11 (opened once by hand), and Python 3.13.
-2. A full clone made with git. A zip download does not run, because the commands need git.
+1. Windows, Aspen HYSYS V11 (opened once by hand), and Python 3.13 and Git on the PATH.
+2. A full clone made with git. A zip download does not run, because the commands need git. Clone into a short folder, as in `C:\s2s`. A long path can break a run on Windows.
 3. The environment, in the clone's top folder:
 
    ```powershell
@@ -30,8 +30,14 @@ Each case folder holds the inputs of one run in the sets' form, and nothing else
    .venv\Scripts\python.exe -m pip install --no-deps -e .
    ```
 
-4. The key file `.env` in the clone's top folder: one line `OPENAI_API_KEY=...` with your key, and no line that begins with `S2S_`. Git ignores this file, and the scripts never open it.
-5. The protected file `tools\hysys_probes\results\probe16_cs4_oracle.hsc`. Git does not hold it, and without it every HYSYS stage refuses: the light gate hashes it before and after each HYSYS stage, as a guard that it stays unchanged, and never opens it as a HYSYS case. Before the first run, copy it there by hand from the authors. When it is missing, the stage `fork`, the first HYSYS stage, stops at once (chain exit 4), and the file `runs\RUNNAME\stage_fork.err.txt` holds the message `the protected case probe16_cs4_oracle.hsc is found 0 times`. Check it with `Get-FileHash -Algorithm SHA256 tools\hysys_probes\results\probe16_cs4_oracle.hsc`. It must print `9D5EE289261ABE28EDBC5327F8CDDB3E477FE4BC6BD982B27445C8744636D048`. Nobody opens this file.
+   Then this line must print `ok`:
+
+   ```powershell
+   .venv\Scripts\python.exe -c "import sketch2sim, torch, botorch, scipy, SALib, win32com.client; print('ok')"
+   ```
+
+4. The key file `.env` in the clone's top folder: one line `OPENAI_API_KEY=...` with your key, and no line that begins with `S2S_`. Git ignores this file. The two scripts here never open it; the Python code reads the key from it.
+5. The protected file `tools\hysys_probes\results\probe16_cs4_oracle.hsc`. Git does not hold it, and without it every HYSYS stage refuses: the light gate hashes it before and after each HYSYS stage, as a guard that it stays unchanged, and never opens it as a HYSYS case. Before the first run, copy it there by hand from the authors. When it is missing, the stage `fork`, the first HYSYS stage, stops at once (chain exit 4), and the file `runs\RUNNAME\stage_fork.err.txt` holds the message `the protected case probe16_cs4_oracle.hsc is found 0 times`. Check it with `(Get-FileHash -Algorithm SHA256 tools\hysys_probes\results\probe16_cs4_oracle.hsc).Hash`. It must print `9D5EE289261ABE28EDBC5327F8CDDB3E477FE4BC6BD982B27445C8744636D048`. Nobody opens this file.
 6. `git status --porcelain` prints one line only: `?? tools/hysys_probes/results/probe16_cs4_oracle.hsc`. Nothing at all means that the protected file is missing.
 
 ## Running one case
@@ -59,6 +65,8 @@ It refuses to start, with one line that says why, exit code 2 and nothing writte
 - the window holds `PYTHONPATH` or a variable whose name begins with `S2S_`;
 - no key file and no `OPENAI_API_KEY` are there;
 - without `-SearchOnly`, the run's folder or one of its console files exists already; with `-SearchOnly`, the run's folder does not exist.
+
+A refusal of the script is not a stop of the chain: fix what its line names, then start again.
 
 ## What the window shows
 
@@ -121,7 +129,7 @@ Where line 2 ends with exit 4 or 5, the script says which of two things happened
 - the search stopped before it began: the same line with `-SearchOnly` starts it again;
 - the search ran and stopped: `stop_record_public.json` in the run folder says why, and the script prints no line to start it again.
 
-After exit 2, 3, 6 or 7, start nothing more and tell the authors. In every other case, including a search that ran and stopped, start the case again with the next attempt (`-Attempt 2`).
+After exit 2, 3, 6 or 7 of the chain, start nothing more and tell the authors. After a search that stopped before it began, use `-SearchOnly` (above). In every other case, start the case again with the next attempt (`-Attempt 2`).
 
 ## The two lines
 
