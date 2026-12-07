@@ -1,0 +1,158 @@
+{
+ "format": "s2s-answers-1",
+ "case": "Test4",
+ "version": 2,
+ "status": "confirmed",
+ "source_sheet_sha256": "abc734b3379c4c927c8cdf66734ee120cb2074174a2460afe08ee6cba7e2edcf",
+ "property_package": "not given",
+ "components": [
+  {
+   "id": "a01",
+   "quantity": "component_name",
+   "location": {
+    "kind": "case",
+    "label": "Test4"
+   },
+   "value": "Ethane",
+   "unit": "",
+   "source": "answer",
+   "source_ref": "p30"
+  },
+  {
+   "id": "a02",
+   "quantity": "component_name",
+   "location": {
+    "kind": "case",
+    "label": "Test4"
+   },
+   "value": "i-Butane",
+   "unit": "",
+   "source": "answer",
+   "source_ref": "p31"
+  },
+  {
+   "id": "a03",
+   "quantity": "component_name",
+   "location": {
+    "kind": "case",
+    "label": "Test4"
+   },
+   "value": "n-Butane",
+   "unit": "",
+   "source": "answer",
+   "source_ref": "p32"
+  }
+ ],
+ "product": {
+  "stream": "D1",
+  "component": "i-Butane",
+  "purity": {
+   "id": "a04",
+   "quantity": "purity",
+   "location": {
+    "kind": "stream",
+    "label": "D1",
+    "role": "product"
+   },
+   "value": 0.9127,
+   "unit": "fraction",
+   "basis": "mole",
+   "source": "answer",
+   "source_ref": "p11c"
+  }
+ },
+ "values": [
+  {
+   "id": "a05",
+   "quantity": "flow",
+   "location": {
+    "kind": "stream",
+    "label": "Feed",
+    "role": "feed"
+   },
+   "value": 500,
+   "unit": "kmol/h",
+   "source": "drawing",
+   "source_ref": "p01"
+  },
+  {
+   "id": "a06",
+   "quantity": "composition",
+   "location": {
+    "kind": "stream",
+    "label": "Feed",
+    "role": "feed"
+   },
+   "value": {
+    "Ethane": 0.02,
+    "i-Butane": 0.49,
+    "n-Butane": 0.49
+   },
+   "unit": "fraction",
+   "basis": "mole",
+   "source": "answer",
+   "source_ref": "p02c"
+  },
+  {
+   "id": "a07",
+   "quantity": "temperature",
+   "location": {
+    "kind": "stream",
+    "label": "Feed",
+    "role": "feed"
+   },
+   "value": 48.85,
+   "unit": "C",
+   "source": "drawing",
+   "source_ref": "p03c"
+  },
+  {
+   "id": "a08",
+   "quantity": "pressure",
+   "location": {
+    "kind": "column",
+    "label": "column",
+    "part": "top"
+   },
+   "value": 783.75,
+   "unit": "kPa",
+   "pressure_basis": "absolute",
+   "source": "answer",
+   "source_ref": "p06c"
+  },
+  {
+   "id": "a10",
+   "quantity": "pressure",
+   "location": {
+    "kind": "stream",
+    "label": "Feed",
+    "role": "feed"
+   },
+   "value": 824.38,
+   "unit": "kPa",
+   "pressure_basis": "absolute",
+   "source": "answer",
+   "source_ref": "f01"
+  }
+ ],
+ "columns": [
+  {
+   "label": "column",
+   "stages": "not given",
+   "feed_stage": "not given",
+   "condenser_type": {
+    "id": "a09",
+    "quantity": "condenser_type",
+    "location": {
+     "kind": "column",
+     "label": "Cond1",
+     "part": "condenser"
+    },
+    "value": "total",
+    "unit": "",
+    "source": "answer",
+    "source_ref": "p40"
+   }
+  }
+ ]
+}

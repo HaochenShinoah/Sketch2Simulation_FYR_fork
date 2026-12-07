@@ -275,3 +275,7 @@ pytest -q      # runs the whole pipeline on case study 1 with a fake model, and 
 ## Status
 
 Research/prototype workflow, ported to the OpenAI API. Steps 1–8 are exercised offline by the tests; Step 9 and the HYSYS COM type strings and member names were confirmed live on Aspen HYSYS V11 on 2026-10-22 (`docs/HYSYS_COM_FACTS.md`); re-run `tools/hysys_discover_com_api.py` before trusting them on another HYSYS version. The optimization layer is at milestone M1 ([Optimization layer](#optimization-layer-in-progress)).
+
+## Case studies
+
+Seven case studies of the optimization layer, cs4 and Test1 to Test6, with the script that runs one of them and the script that shows where the runs stand: [case_studies/README.md](case_studies/README.md).

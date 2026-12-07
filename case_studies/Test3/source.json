@@ -1,0 +1,1052 @@
+{
+ "format": "s2s-source-1",
+ "case": "Test3",
+ "citation": "Luyben, W. L. (2013), Distillation Design and Control Using Aspen Simulation, 2nd edition, John Wiley & Sons, Hoboken, New Jersey (with the American Institute of Chemical Engineers), ISBN 978-1-118-41143-8 (cloth). Chapter 3, 'Setting up a steady-state simulation', sections 3.1 to 3.8, printed pages 39 to 74 (the propane/isobutane column C1). Chapter 4, sections 4.1 to 4.4 (printed pages 81 to 88) continue the same column (its economic basis and comparison values). Drawing: Figure 3.13, 'Renamed flowsheet', printed page 46.",
+ "values": [
+  {
+   "id": "p01",
+   "quantity": "flow",
+   "place": {
+    "kind": "stream",
+    "label": "F1",
+    "role": "feed"
+   },
+   "class": "specification",
+   "value": 1,
+   "unit": "kmol/s"
+  },
+  {
+   "id": "p01c",
+   "quantity": "flow",
+   "place": {
+    "kind": "stream",
+    "label": "F1",
+    "role": "feed"
+   },
+   "class": "specification",
+   "value": 3600,
+   "unit": "kmol/h",
+   "converted_from": "p01",
+   "arithmetic": "1 kmol/s x 3600 s/h = 3600 kmol/h"
+  },
+  {
+   "id": "p02",
+   "quantity": "composition",
+   "place": {
+    "kind": "stream",
+    "label": "F1",
+    "role": "feed"
+   },
+   "class": "specification",
+   "value": {
+    "propane": 40,
+    "isobutane": 60
+   },
+   "unit": "mol%",
+   "basis": "mole"
+  },
+  {
+   "id": "p02c",
+   "quantity": "composition",
+   "place": {
+    "kind": "stream",
+    "label": "F1",
+    "role": "feed"
+   },
+   "class": "specification",
+   "value": {
+    "Propane": 0.4,
+    "i-Butane": 0.6
+   },
+   "unit": "fraction",
+   "basis": "mole",
+   "converted_from": "p02",
+   "reading": "user",
+   "arithmetic": "each mol% / 100: 0.40 and 0.60 (sum 1.00; Figure 3.24 prints Mole-Frac C3 0.4, IC4 0.6); the names are the HYSYS library names of p50 and p51 (the user's reading)"
+  },
+  {
+   "id": "p03",
+   "quantity": "temperature",
+   "place": {
+    "kind": "stream",
+    "label": "F1",
+    "role": "feed"
+   },
+   "class": "specification",
+   "value": 322,
+   "unit": "K"
+  },
+  {
+   "id": "p03c",
+   "quantity": "temperature",
+   "place": {
+    "kind": "stream",
+    "label": "F1",
+    "role": "feed"
+   },
+   "class": "specification",
+   "value": 48.85,
+   "unit": "C",
+   "converted_from": "p03",
+   "arithmetic": "322 - 273.15 = 48.85 C (the text adds '(120 F)'; the input form, Figure 3.24, prints 322 K)"
+  },
+  {
+   "id": "p04",
+   "quantity": "pressure",
+   "place": {
+    "kind": "stream",
+    "label": "F1",
+    "role": "feed"
+   },
+   "class": "specification",
+   "value": 20,
+   "unit": "atm",
+   "pressure_basis": "absolute"
+  },
+  {
+   "id": "p04c",
+   "quantity": "pressure",
+   "place": {
+    "kind": "stream",
+    "label": "F1",
+    "role": "feed"
+   },
+   "class": "specification",
+   "value": 2026.5,
+   "unit": "kPa",
+   "pressure_basis": "absolute",
+   "converted_from": "p04",
+   "arithmetic": "20 atm x 101.325 kPa/atm = 2026.5 kPa"
+  },
+  {
+   "id": "p05",
+   "quantity": "stage_count",
+   "place": {
+    "kind": "column",
+    "label": "C1"
+   },
+   "class": "specification",
+   "value": 32,
+   "unit": ""
+  },
+  {
+   "id": "p05t",
+   "quantity": "stage_count",
+   "place": {
+    "kind": "column",
+    "label": "C1"
+   },
+   "class": "specification",
+   "value": 30,
+   "unit": ""
+  },
+  {
+   "id": "p06",
+   "quantity": "feed_stage",
+   "place": {
+    "kind": "column",
+    "label": "C1"
+   },
+   "class": "specification",
+   "value": 16,
+   "unit": ""
+  },
+  {
+   "id": "p06r",
+   "quantity": "feed_stage",
+   "place": {
+    "kind": "column",
+    "label": "C1"
+   },
+   "class": "specification",
+   "value": 15,
+   "unit": "",
+   "converted_from": "p06",
+   "reading": "user",
+   "arithmetic": "stage 16 with the reflux drum as stage 1 and the top tray as stage 2 (section 3.4.1); counted from the top tray: 16 - 1 = 15"
+  },
+  {
+   "id": "p07",
+   "quantity": "feed_stage",
+   "place": {
+    "kind": "column",
+    "label": "C1"
+   },
+   "class": "specification",
+   "value": 14,
+   "unit": ""
+  },
+  {
+   "id": "p07r",
+   "quantity": "feed_stage",
+   "place": {
+    "kind": "column",
+    "label": "C1"
+   },
+   "class": "specification",
+   "value": 13,
+   "unit": "",
+   "converted_from": "p07",
+   "reading": "user",
+   "arithmetic": "stage 14 with the reflux drum as stage 1; counted from the top tray: 14 - 1 = 13"
+  },
+  {
+   "id": "p08",
+   "quantity": "condenser_type",
+   "place": {
+    "kind": "column",
+    "label": "C1",
+    "part": "condenser"
+   },
+   "class": "specification",
+   "value": "total",
+   "unit": ""
+  },
+  {
+   "id": "p09",
+   "quantity": "pressure",
+   "place": {
+    "kind": "column",
+    "label": "C1",
+    "part": "condenser"
+   },
+   "class": "specification",
+   "value": 14,
+   "unit": "atm",
+   "pressure_basis": "absolute"
+  },
+  {
+   "id": "p09c",
+   "quantity": "pressure",
+   "place": {
+    "kind": "column",
+    "label": "C1",
+    "part": "condenser"
+   },
+   "class": "specification",
+   "value": 1418.55,
+   "unit": "kPa",
+   "pressure_basis": "absolute",
+   "converted_from": "p09",
+   "arithmetic": "14 atm x 101.325 kPa/atm = 1418.55 kPa"
+  },
+  {
+   "id": "p10",
+   "quantity": "pressure",
+   "place": {
+    "kind": "column",
+    "label": "C1",
+    "part": "condenser"
+   },
+   "class": "specification",
+   "value": 16.8,
+   "unit": "atm",
+   "pressure_basis": "absolute"
+  },
+  {
+   "id": "p10c",
+   "quantity": "pressure",
+   "place": {
+    "kind": "column",
+    "label": "C1",
+    "part": "condenser"
+   },
+   "class": "specification",
+   "value": 1702.26,
+   "unit": "kPa",
+   "pressure_basis": "absolute",
+   "converted_from": "p10",
+   "arithmetic": "16.8 atm x 101.325 kPa/atm = 1702.26 kPa"
+  },
+  {
+   "id": "p11",
+   "quantity": "pressure_drop",
+   "place": {
+    "kind": "column",
+    "label": "C1"
+   },
+   "class": "specification",
+   "value": 0.0068,
+   "unit": "atm per tray"
+  },
+  {
+   "id": "p11c",
+   "quantity": "pressure_drop",
+   "place": {
+    "kind": "column",
+    "label": "C1"
+   },
+   "class": "specification",
+   "value": 20.6703,
+   "unit": "kPa",
+   "converted_from": "p11",
+   "reading": "user",
+   "arithmetic": "0.0068 atm per tray x 30 trays (p05t) = 0.204 atm over the tray section; 0.204 x 101.325 = 20.6703 kPa; the product with the tray count is the user's reading"
+  },
+  {
+   "id": "p12",
+   "quantity": "property_package",
+   "place": {
+    "kind": "case",
+    "label": "Test3"
+   },
+   "class": "specification",
+   "value": "Chao-Seader",
+   "unit": ""
+  },
+  {
+   "id": "p12r",
+   "quantity": "property_package",
+   "place": {
+    "kind": "case",
+    "label": "Test3"
+   },
+   "class": "specification",
+   "value": "Chao Seader",
+   "unit": "",
+   "converted_from": "p12",
+   "reading": "user",
+   "arithmetic": "the printed 'Chao-Seader correlation' (Aspen base method CHAO-SEA) is written as the HYSYS package list spells it; the user's reading"
+  },
+  {
+   "id": "p13",
+   "quantity": "purity",
+   "place": {
+    "kind": "stream",
+    "label": "D1",
+    "role": "product"
+   },
+   "class": "specification",
+   "value": 2,
+   "unit": "mol% isobutane (impurity)",
+   "basis": "mole"
+  },
+  {
+   "id": "p13c",
+   "quantity": "purity",
+   "place": {
+    "kind": "stream",
+    "label": "D1",
+    "role": "product"
+   },
+   "class": "specification",
+   "value": 0.98,
+   "unit": "fraction",
+   "basis": "mole",
+   "converted_from": "p13",
+   "reading": "user",
+   "arithmetic": "binary mixture: propane in D1 = 1 - 0.02 = 0.98 mole fraction (Design Spec 1 targets 0.02 mole purity of IC4 in D1, section 3.6)"
+  },
+  {
+   "id": "p13d",
+   "quantity": "purity",
+   "place": {
+    "kind": "stream",
+    "label": "5",
+    "role": "product"
+   },
+   "class": "specification",
+   "value": 0.98,
+   "unit": "fraction",
+   "basis": "mole",
+   "converted_from": "p13c",
+   "reading": "user",
+   "arithmetic": "stream 5 is D1 after the pump P12 and the valve V12 (Figure 3.13); a pump and a valve change no composition, so the propane fraction of 5 is that of D1: 0.98"
+  },
+  {
+   "id": "p14",
+   "quantity": "purity",
+   "place": {
+    "kind": "stream",
+    "label": "B1",
+    "role": "product"
+   },
+   "class": "specification",
+   "value": 1,
+   "unit": "mol% propane (impurity)",
+   "basis": "mole"
+  },
+  {
+   "id": "p14c",
+   "quantity": "purity",
+   "place": {
+    "kind": "stream",
+    "label": "B1",
+    "role": "product"
+   },
+   "class": "specification",
+   "value": 0.99,
+   "unit": "fraction",
+   "basis": "mole",
+   "converted_from": "p14",
+   "reading": "user",
+   "arithmetic": "binary mixture: isobutane in B1 = 1 - 0.01 = 0.99 mole fraction (Design Spec 2 targets 0.01 mole purity of C3 in B1)"
+  },
+  {
+   "id": "p15",
+   "quantity": "temperature",
+   "place": {
+    "kind": "column",
+    "label": "C1",
+    "part": "condenser"
+   },
+   "class": "specification",
+   "value": 325,
+   "unit": "K"
+  },
+  {
+   "id": "p15c",
+   "quantity": "temperature",
+   "place": {
+    "kind": "column",
+    "label": "C1",
+    "part": "condenser"
+   },
+   "class": "specification",
+   "value": 51.85,
+   "unit": "C",
+   "converted_from": "p15",
+   "arithmetic": "325 - 273.15 = 51.85 C (the design value 'reflux drum temperature will be about 325 K', section 3.3)"
+  },
+  {
+   "id": "p16",
+   "quantity": "temperature",
+   "place": {
+    "kind": "column",
+    "label": "C1",
+    "part": "condenser"
+   },
+   "class": "specification",
+   "value": 317.06,
+   "unit": "K"
+  },
+  {
+   "id": "p16c",
+   "quantity": "temperature",
+   "place": {
+    "kind": "column",
+    "label": "C1",
+    "part": "condenser"
+   },
+   "class": "specification",
+   "value": 43.91,
+   "unit": "C",
+   "converted_from": "p16",
+   "arithmetic": "317.06 - 273.15 = 43.91 C (result at 14 atm, Figure 3.45 and text)"
+  },
+  {
+   "id": "p17",
+   "quantity": "temperature",
+   "place": {
+    "kind": "column",
+    "label": "C1",
+    "part": "condenser"
+   },
+   "class": "specification",
+   "value": 325.06,
+   "unit": "K"
+  },
+  {
+   "id": "p17c",
+   "quantity": "temperature",
+   "place": {
+    "kind": "column",
+    "label": "C1",
+    "part": "condenser"
+   },
+   "class": "specification",
+   "value": 51.91,
+   "unit": "C",
+   "converted_from": "p17",
+   "arithmetic": "325.06 - 273.15 = 51.91 C (result at 16.8 atm)"
+  },
+  {
+   "id": "p18",
+   "quantity": "temperature",
+   "place": {
+    "kind": "column",
+    "label": "C1",
+    "part": "bottom"
+   },
+   "class": "specification",
+   "value": 366.11,
+   "unit": "K"
+  },
+  {
+   "id": "p18c",
+   "quantity": "temperature",
+   "place": {
+    "kind": "column",
+    "label": "C1",
+    "part": "bottom"
+   },
+   "class": "specification",
+   "value": 92.96,
+   "unit": "C",
+   "converted_from": "p18",
+   "arithmetic": "366.11 - 273.15 = 92.96 C (base temperature at 16.8 atm, Figure 3.47 and text)"
+  },
+  {
+   "id": "p19",
+   "quantity": "pressure",
+   "place": {
+    "kind": "unit",
+    "label": "V1",
+    "port": "outlet"
+   },
+   "class": "specification",
+   "value": 14.2,
+   "unit": "atm",
+   "pressure_basis": "absolute"
+  },
+  {
+   "id": "p19c",
+   "quantity": "pressure",
+   "place": {
+    "kind": "unit",
+    "label": "V1",
+    "port": "outlet"
+   },
+   "class": "specification",
+   "value": 1438.815,
+   "unit": "kPa",
+   "pressure_basis": "absolute",
+   "converted_from": "p19",
+   "arithmetic": "14.2 atm x 101.325 kPa/atm = 1438.815 kPa"
+  },
+  {
+   "id": "p20",
+   "quantity": "pressure_drop",
+   "place": {
+    "kind": "unit",
+    "label": "V11"
+   },
+   "class": "specification",
+   "value": 3,
+   "unit": "atm"
+  },
+  {
+   "id": "p20c",
+   "quantity": "pressure_drop",
+   "place": {
+    "kind": "unit",
+    "label": "V11"
+   },
+   "class": "specification",
+   "value": 303.975,
+   "unit": "kPa",
+   "converted_from": "p20",
+   "arithmetic": "3 atm x 101.325 kPa/atm = 303.975 kPa"
+  },
+  {
+   "id": "p21",
+   "quantity": "pressure_drop",
+   "place": {
+    "kind": "unit",
+    "label": "V12"
+   },
+   "class": "specification",
+   "value": 3,
+   "unit": "atm"
+  },
+  {
+   "id": "p21c",
+   "quantity": "pressure_drop",
+   "place": {
+    "kind": "unit",
+    "label": "V12"
+   },
+   "class": "specification",
+   "value": 303.975,
+   "unit": "kPa",
+   "converted_from": "p21",
+   "arithmetic": "3 atm x 101.325 kPa/atm = 303.975 kPa"
+  },
+  {
+   "id": "p22",
+   "quantity": "other",
+   "place": {
+    "kind": "unit",
+    "label": "P11"
+   },
+   "class": "comparison only",
+   "value": 6,
+   "unit": "atm pressure increase"
+  },
+  {
+   "id": "p23",
+   "quantity": "other",
+   "place": {
+    "kind": "unit",
+    "label": "P12"
+   },
+   "class": "comparison only",
+   "value": 6,
+   "unit": "atm pressure increase"
+  },
+  {
+   "id": "p24",
+   "quantity": "flow",
+   "place": {
+    "kind": "stream",
+    "label": "D1",
+    "role": "product"
+   },
+   "class": "production target",
+   "value": 0.4021,
+   "unit": "kmol/s"
+  },
+  {
+   "id": "p24c",
+   "quantity": "flow",
+   "place": {
+    "kind": "stream",
+    "label": "D1",
+    "role": "product"
+   },
+   "class": "comparison only",
+   "value": 1447.56,
+   "unit": "kmol/h",
+   "converted_from": "p24",
+   "arithmetic": "0.4021 kmol/s x 3600 s/h = 1447.56 kmol/h"
+  },
+  {
+   "id": "p25",
+   "quantity": "flow",
+   "place": {
+    "kind": "stream",
+    "label": "D1",
+    "role": "product"
+   },
+   "class": "comparison only",
+   "value": 0.4,
+   "unit": "kmol/s (initial operating specification, section 3.4.1)"
+  },
+  {
+   "id": "p26",
+   "quantity": "flow",
+   "place": {
+    "kind": "stream",
+    "label": "D1",
+    "role": "product"
+   },
+   "class": "comparison only",
+   "value": 0.39753743,
+   "unit": "kmol/s (after Design Spec 1 only, section 3.6)"
+  },
+  {
+   "id": "p27",
+   "quantity": "other",
+   "place": {
+    "kind": "stream",
+    "label": "D1",
+    "role": "product"
+   },
+   "class": "comparison only",
+   "value": {
+    "mole fraction IC4 after Design Spec 1": 0.01999713,
+    "mole fraction IC4 after both Design Specs": 0.0200027
+   },
+   "unit": "mole fraction (Figures 3.42 and 3.44, text)"
+  },
+  {
+   "id": "p28",
+   "quantity": "other",
+   "place": {
+    "kind": "stream",
+    "label": "B1",
+    "role": "product"
+   },
+   "class": "comparison only",
+   "value": 0.0100008,
+   "unit": "mole fraction C3 after both Design Specs (Figure 3.44, text)"
+  },
+  {
+   "id": "p29",
+   "quantity": "other",
+   "place": {
+    "kind": "case",
+    "label": "Test3"
+   },
+   "class": "comparison only",
+   "value": {
+    "RR 2: iC4 in D1 (mol%, about)": 12,
+    "RR 2: C3 in B1 (mol%, about)": 8,
+    "RR 3: iC4 in D1 (mol%, about)": 2,
+    "RR 3: C3 in B1 (mol%, about)": 1.5
+   },
+   "unit": "results of the first runs, section 3.5"
+  },
+  {
+   "id": "p30",
+   "quantity": "reflux",
+   "place": {
+    "kind": "column",
+    "label": "C1"
+   },
+   "class": "comparison only",
+   "value": {
+    "initial reflux ratio": 2,
+    "second run": 3,
+    "converged at 14 atm": 3.095,
+    "converged at 16.8 atm": 3.511,
+    "Vary 2 lower bound": 1,
+    "Vary 2 upper bound": 5
+   },
+   "unit": "reflux ratio"
+  },
+  {
+   "id": "p31",
+   "quantity": "other",
+   "place": {
+    "kind": "stream",
+    "label": "D1",
+    "role": "product"
+   },
+   "class": "comparison only",
+   "value": {
+    "Vary 1 lower bound": 0.2,
+    "Vary 1 upper bound": 0.6
+   },
+   "unit": "kmol/s (bounds of the distillate rate)"
+  },
+  {
+   "id": "p32",
+   "quantity": "duty",
+   "place": {
+    "kind": "column",
+    "label": "C1",
+    "part": "condenser"
+   },
+   "class": "comparison only",
+   "value": -22.29,
+   "unit": "MW (at 14 atm)"
+  },
+  {
+   "id": "p33",
+   "quantity": "duty",
+   "place": {
+    "kind": "column",
+    "label": "C1",
+    "part": "reboiler"
+   },
+   "class": "comparison only",
+   "value": 27.409,
+   "unit": "MW (at 16.8 atm)"
+  },
+  {
+   "id": "p34",
+   "quantity": "other",
+   "place": {
+    "kind": "column",
+    "label": "C1"
+   },
+   "class": "comparison only",
+   "value": {
+    "feed stage 12": [
+     27.94,
+     23.45,
+     3.616
+    ],
+    "feed stage 13": [
+     27.39,
+     22.9,
+     3.508
+    ],
+    "feed stage 14": [
+     27.17,
+     22.68,
+     3.463
+    ],
+    "feed stage 15": [
+     27.18,
+     22.64,
+     3.465
+    ],
+    "feed stage 16": [
+     27.41,
+     22.92,
+     "3511 (as printed)"
+    ]
+   },
+   "unit": "Table 3.1: reboiler heat input (MW), condenser heat removal (MW), reflux ratio"
+  },
+  {
+   "id": "p35",
+   "quantity": "other",
+   "place": {
+    "kind": "column",
+    "label": "C1"
+   },
+   "class": "comparison only",
+   "value": {
+    "32 stages, feed 14": 3.463,
+    "48 stages, feed 21": 2.959,
+    "64 stages, feed 28": 2.912,
+    "96 stages, feed 42": 2.908,
+    "minimum reflux ratio, about": 2.9
+   },
+   "unit": "Table 3.2 and section 3.7.2: reflux ratio"
+  },
+  {
+   "id": "p36",
+   "quantity": "other",
+   "place": {
+    "kind": "column",
+    "label": "C1"
+   },
+   "class": "comparison only",
+   "value": {
+    "32 stages, feed 14": 3.463,
+    "22 stages, feed 10": 6.021,
+    "20 stages, feed 9": 8.1,
+    "18 stages, feed 8": 13.56,
+    "17 stages, feed 8": 20.59,
+    "16 stages, feed 7": 21.35,
+    "15 stages, feed 7": 160.8,
+    "minimum number of stages": 15
+   },
+   "unit": "Table 3.3 and section 3.7.3: reflux ratio"
+  },
+  {
+   "id": "p37",
+   "quantity": "other",
+   "place": {
+    "kind": "column",
+    "label": "C1"
+   },
+   "class": "comparison only",
+   "value": {
+    "tray spacing (m)": 0.61,
+    "tray spacing (ft)": 2,
+    "height allowance factor": 1.2,
+    "sized stages": "2 to 31, sieve trays",
+    "diameter, single pass (m)": 7.75,
+    "diameter, single pass, second mention (m)": 7.73,
+    "diameter, two-pass (m)": 5.91
+   },
+   "unit": "section 3.8"
+  },
+  {
+   "id": "p38",
+   "quantity": "other",
+   "place": {
+    "kind": "column",
+    "label": "C1"
+   },
+   "class": "comparison only",
+   "value": {
+    "maximum vapour flow (ft3/s)": 9.23,
+    "on stage": 32,
+    "vapour density (lb/ft3)": 2.82,
+    "F factor": 1,
+    "maximum velocity (ft/s)": 0.595,
+    "area (ft2)": 155,
+    "diameter (ft)": 14.0,
+    "diameter (m)": 4.28
+   },
+   "unit": "section 3.8.2, F-factor check"
+  },
+  {
+   "id": "p39",
+   "quantity": "other",
+   "place": {
+    "kind": "case",
+    "label": "Test3"
+   },
+   "class": "comparison only",
+   "value": {
+    "cooling water available (K, about)": 305,
+    "condenser temperature difference (K)": 20,
+    "vapour pressure of propane at 325 K (atm, about)": 14,
+    "the same (psia)": 206,
+    "allowance for the feed valve pressure drop (atm)": 5,
+    "reboiler temperature difference (K)": 40,
+    "saturated steam (atm, about)": 3,
+    "saturated steam (K)": 406,
+    "plant steam (atm, about)": 6,
+    "steam valve pressure drop (atm)": 3
+   },
+   "unit": "design reasoning of sections 3.3 and 3.6 (not inputs of the flowsheet)"
+  },
+  {
+   "id": "p40",
+   "quantity": "other",
+   "place": {
+    "kind": "column",
+    "label": "C1"
+   },
+   "class": "comparison only",
+   "value": {
+    "stage 2 temperature at 16.8 atm (K)": 325.6,
+    "stage 32 temperature (K)": 366.1,
+    "propane x on stage 2": 0.96256322,
+    "propane x on stage 2, second print": 0.96356322,
+    "propane y on stage 2": 0.98,
+    "relative volatility, top": 1.8529,
+    "propane x in the reboiler": 0.01,
+    "propane y in the reboiler": 0.01715812,
+    "relative volatility, reboiler": 1.7633,
+    "relative volatility, geometric average": 1.8076,
+    "Fenske Nmin": 14.34,
+    "Nmin, second print": 13.43,
+    "Underwood root": 1.3662,
+    "Underwood RRmin": 2.959,
+    "heuristic RR (1.2 x 2.9)": 3.48,
+    "RR for 32 stages, as recalled in chapter 4": 3.49,
+    "vessel length (m)": 22,
+    "shell cost ($)": 1400000,
+    "heat exchanger cost ($)": 1790000,
+    "TAC ($/yr)": 5090000,
+    "energy ($/yr)": 4030000
+   },
+   "unit": "chapter 4, sections 4.1 and 4.3: the 32-stage column of chapter 3"
+  },
+  {
+   "id": "p41",
+   "quantity": "other",
+   "place": {
+    "kind": "column",
+    "label": "C1"
+   },
+   "class": "comparison only",
+   "value": {
+    "stages": [
+     24,
+     32,
+     36,
+     42,
+     44,
+     48
+    ],
+    "NF": [
+     10,
+     14,
+     16,
+     18,
+     19,
+     21
+    ],
+    "D (m)": [
+     6.82,
+     5.91,
+     5.77,
+     5.67,
+     5.65,
+     5.63
+    ],
+    "QC (MW)": [
+     39.0,
+     22.7,
+     21.4,
+     20.5,
+     20.3,
+     20.1
+    ],
+    "RR": [
+     5.1,
+     3.46,
+     3.21,
+     3.04,
+     3.0,
+     2.96
+    ],
+    "QR (MW)": [
+     35.5,
+     27.2,
+     25.9,
+     25.0,
+     24.8,
+     24.6
+    ],
+    "AC (m2)": [
+     3280,
+     1910,
+     1800,
+     1730,
+     1710,
+     1700
+    ],
+    "AR (m2)": [
+     1800,
+     1370,
+     1310,
+     1260,
+     1260,
+     1240
+    ],
+    "Shell (10^6 $)": [
+     1.27,
+     1.4,
+     1.5,
+     1.68,
+     1.74,
+     1.87
+    ],
+    "HX (10^6 $)": [
+     2.36,
+     1.79,
+     1.73,
+     1.69,
+     1.68,
+     1.67
+    ],
+    "Energy (10^6 $/yr)": [
+     5.26,
+     4.03,
+     3.84,
+     3.71,
+     3.68,
+     3.65
+    ],
+    "Capital (10^6 $)": [
+     3.62,
+     3.18,
+     3.23,
+     3.37,
+     3.42,
+     3.53
+    ],
+    "TAC (10^6 $/yr)": [
+     6.46,
+     5.09,
+     4.92,
+     4.83,
+     4.82,
+     4.83
+    ],
+    "optimum TAC ($/yr)": 4823000,
+    "optimum stages": 44,
+    "optimum RR": 3,
+    "TAC at half energy cost ($/yr)": 2980000,
+    "optimum stages at half energy cost": 42
+   },
+   "unit": "chapter 4, Table 4.3 and section 4.3 (economic optimization of the same column)"
+  },
+  {
+   "id": "p50",
+   "quantity": "component_name",
+   "place": {
+    "kind": "case",
+    "label": "Test3"
+   },
+   "class": "specification",
+   "value": "Propane",
+   "unit": "",
+   "reading": "user"
+  },
+  {
+   "id": "p51",
+   "quantity": "component_name",
+   "place": {
+    "kind": "case",
+    "label": "Test3"
+   },
+   "class": "specification",
+   "value": "i-Butane",
+   "unit": "",
+   "reading": "user"
+  }
+ ],
+ "not_given": []
+}

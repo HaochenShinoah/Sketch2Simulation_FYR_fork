@@ -1,0 +1,185 @@
+{
+ "format": "s2s-answers-1",
+ "case": "Test5",
+ "version": 3,
+ "status": "confirmed",
+ "source_sheet_sha256": "58e9d2db2e377be6425c26a706beb2758007afc3e509c72b65a7bf6e3b345fb4",
+ "property_package": "not given",
+ "components": [
+  {
+   "id": "a01",
+   "quantity": "component_name",
+   "location": {
+    "kind": "case",
+    "label": "Test5"
+   },
+   "value": "Propane",
+   "unit": "",
+   "source": "answer",
+   "source_ref": "p50"
+  },
+  {
+   "id": "a02",
+   "quantity": "component_name",
+   "location": {
+    "kind": "case",
+    "label": "Test5"
+   },
+   "value": "Propene",
+   "unit": "",
+   "source": "answer",
+   "source_ref": "p51"
+  },
+  {
+   "id": "a03",
+   "quantity": "component_name",
+   "location": {
+    "kind": "case",
+    "label": "Test5"
+   },
+   "value": "i-Butane",
+   "unit": "",
+   "source": "answer",
+   "source_ref": "p52"
+  },
+  {
+   "id": "a04",
+   "quantity": "component_name",
+   "location": {
+    "kind": "case",
+    "label": "Test5"
+   },
+   "value": "n-Butane",
+   "unit": "",
+   "source": "answer",
+   "source_ref": "p53"
+  }
+ ],
+ "product": {
+  "stream": "106a",
+  "component": "i-Butane",
+  "purity": {
+   "id": "a05",
+   "quantity": "purity",
+   "location": {
+    "kind": "stream",
+    "label": "106a",
+    "role": "product"
+   },
+   "value": 0.9273,
+   "unit": "fraction",
+   "basis": "mole",
+   "source": "answer",
+   "source_ref": "p07c"
+  }
+ },
+ "values": [
+  {
+   "id": "a06",
+   "quantity": "flow",
+   "location": {
+    "kind": "stream",
+    "label": "101a",
+    "role": "feed"
+   },
+   "value": 214,
+   "unit": "t/h",
+   "source": "answer",
+   "source_ref": "p01c"
+  },
+  {
+   "id": "a07",
+   "quantity": "composition",
+   "location": {
+    "kind": "stream",
+    "label": "101a",
+    "role": "feed"
+   },
+   "value": {
+    "Propane": 0.0089,
+    "Propene": 0.0006,
+    "i-Butane": 0.7648,
+    "n-Butane": 0.2257
+   },
+   "unit": "fraction",
+   "basis": "mass",
+   "source": "answer",
+   "source_ref": "p02c"
+  },
+  {
+   "id": "a08",
+   "quantity": "temperature",
+   "location": {
+    "kind": "stream",
+    "label": "101a",
+    "role": "feed"
+   },
+   "value": 55,
+   "unit": "C",
+   "source": "answer",
+   "source_ref": "p03"
+  },
+  {
+   "id": "a09",
+   "quantity": "pressure",
+   "location": {
+    "kind": "stream",
+    "label": "101a",
+    "role": "feed"
+   },
+   "value": 0.7,
+   "unit": "MPa",
+   "pressure_basis": "gauge",
+   "source": "answer",
+   "source_ref": "p04c"
+  },
+  {
+   "id": "a10",
+   "quantity": "pressure",
+   "location": {
+    "kind": "column",
+    "label": "T-101",
+    "part": "top"
+   },
+   "value": 0.6,
+   "unit": "MPa",
+   "pressure_basis": "gauge",
+   "source": "answer",
+   "source_ref": "p05c"
+  },
+  {
+   "id": "a11",
+   "quantity": "pressure",
+   "location": {
+    "kind": "column",
+    "label": "T-101",
+    "part": "bottom"
+   },
+   "value": 0.66,
+   "unit": "MPa",
+   "pressure_basis": "gauge",
+   "source": "answer",
+   "source_ref": "p06c"
+  }
+ ],
+ "columns": [
+  {
+   "label": "T-101",
+   "stages": "not given",
+   "feed_stage": "not given",
+   "condenser_type": {
+    "id": "a12",
+    "quantity": "condenser_type",
+    "location": {
+     "kind": "column",
+     "label": "T-101",
+     "part": "condenser"
+    },
+    "value": "total",
+    "unit": "",
+    "source": "answer",
+    "source_ref": "p09"
+   }
+  }
+ ]
+}

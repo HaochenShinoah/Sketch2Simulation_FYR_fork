@@ -1,0 +1,720 @@
+{
+ "format": "s2s-source-1",
+ "case": "Test6",
+ "citation": "Lee, J., Son, Y., Lee, K. S. and Won, W. (2019), Economic Analysis and Environmental Impact Assessment of Heat Pump-Assisted Distillation in a Gas Fractionation Unit, Energies 12(5), 852, doi 10.3390/en12050852, with its Supplementary Materials (energies-12-00852-s001.pdf). The conventional de-propanizer: Figure 2(a), p. 5; Table 1, p. 2; sections 2.2.1, 3.1, 4.1, 5.2 and 6.1; supplementary Tables A3, B1, B3, B4, B6, C2, D1, D2.",
+ "values": [
+  {
+   "id": "p01",
+   "quantity": "flow",
+   "place": {
+    "kind": "stream",
+    "label": "201a",
+    "role": "feed"
+   },
+   "class": "specification",
+   "value": 7,
+   "unit": "ton/h"
+  },
+  {
+   "id": "p01c",
+   "quantity": "flow",
+   "place": {
+    "kind": "stream",
+    "label": "201a",
+    "role": "feed"
+   },
+   "class": "specification",
+   "value": 7,
+   "unit": "t/h",
+   "converted_from": "p01",
+   "arithmetic": "7 ton/h = 7 t/h; the printed ton is read as the metric tonne (the paper works in SI units)"
+  },
+  {
+   "id": "p02",
+   "quantity": "composition",
+   "place": {
+    "kind": "stream",
+    "label": "201a",
+    "role": "feed"
+   },
+   "class": "specification",
+   "value": {
+    "Propane (C3)": 27.23,
+    "i-butane (iC4)": 23.7,
+    "n-butane (nC4)": 40.96,
+    "i-pentane (iC5)": 3.47,
+    "n-pentane (nC5)": 4.64
+   },
+   "unit": "wt%",
+   "basis": "mass"
+  },
+  {
+   "id": "p02c",
+   "quantity": "composition",
+   "place": {
+    "kind": "stream",
+    "label": "201a",
+    "role": "feed"
+   },
+   "class": "specification",
+   "value": {
+    "Propane": 0.2723,
+    "i-Butane": 0.237,
+    "n-Butane": 0.4096,
+    "i-Pentane": 0.0347,
+    "n-Pentane": 0.0464
+   },
+   "unit": "fraction",
+   "basis": "mass",
+   "converted_from": "p02",
+   "reading": "user",
+   "arithmetic": "each wt% / 100: 0.2723, 0.2370, 0.4096, 0.0347, 0.0464 (sum 1.0000); the names are the HYSYS library names of p50 to p54 (the user's reading)"
+  },
+  {
+   "id": "p03",
+   "quantity": "temperature",
+   "place": {
+    "kind": "stream",
+    "label": "201a",
+    "role": "feed"
+   },
+   "class": "specification",
+   "value": 109,
+   "unit": "C"
+  },
+  {
+   "id": "p04",
+   "quantity": "pressure",
+   "place": {
+    "kind": "stream",
+    "label": "201a",
+    "role": "feed"
+   },
+   "class": "specification",
+   "value": 2.67,
+   "unit": "Mpag",
+   "pressure_basis": "gauge"
+  },
+  {
+   "id": "p04c",
+   "quantity": "pressure",
+   "place": {
+    "kind": "stream",
+    "label": "201a",
+    "role": "feed"
+   },
+   "class": "specification",
+   "value": 2.67,
+   "unit": "MPa",
+   "pressure_basis": "gauge",
+   "converted_from": "p04",
+   "arithmetic": "2.67 Mpag = 2.67 MPa gauge"
+  },
+  {
+   "id": "p05",
+   "quantity": "pressure",
+   "place": {
+    "kind": "column",
+    "label": "T-201",
+    "part": "top"
+   },
+   "class": "specification",
+   "value": 1.31,
+   "unit": "Mpag",
+   "pressure_basis": "gauge"
+  },
+  {
+   "id": "p05c",
+   "quantity": "pressure",
+   "place": {
+    "kind": "column",
+    "label": "T-201",
+    "part": "top"
+   },
+   "class": "specification",
+   "value": 1.31,
+   "unit": "MPa",
+   "pressure_basis": "gauge",
+   "converted_from": "p05",
+   "arithmetic": "1.31 Mpag = 1.31 MPa gauge"
+  },
+  {
+   "id": "p06",
+   "quantity": "pressure",
+   "place": {
+    "kind": "column",
+    "label": "T-201",
+    "part": "bottom"
+   },
+   "class": "specification",
+   "value": 1.42,
+   "unit": "Mpag",
+   "pressure_basis": "gauge"
+  },
+  {
+   "id": "p06c",
+   "quantity": "pressure",
+   "place": {
+    "kind": "column",
+    "label": "T-201",
+    "part": "bottom"
+   },
+   "class": "specification",
+   "value": 1.42,
+   "unit": "MPa",
+   "pressure_basis": "gauge",
+   "converted_from": "p06",
+   "arithmetic": "1.42 Mpag = 1.42 MPa gauge"
+  },
+  {
+   "id": "p07",
+   "quantity": "purity",
+   "place": {
+    "kind": "stream",
+    "label": "206a",
+    "role": "product"
+   },
+   "class": "specification",
+   "value": 96,
+   "unit": "wt% C3",
+   "basis": "mass"
+  },
+  {
+   "id": "p07c",
+   "quantity": "purity",
+   "place": {
+    "kind": "stream",
+    "label": "206a",
+    "role": "product"
+   },
+   "class": "specification",
+   "value": 0.9727,
+   "unit": "fraction",
+   "basis": "mole",
+   "converted_from": "p07",
+   "arithmetic": "decided by Haochen on 3 December 2026 (\"(ii) From stream table\"): the mole fraction is taken from the component mass flows of the product stream in the supplementary stream table (line p22a, comparison only), with molar masses in kg/kmol: propane 1.89/44.097 = 0.042860; i-butane 0.07/58.123 = 0.001204; n-butane 0.0/58.123 = 0.000000; i-pentane 0.0/72.15 = 0.000000; n-pentane 0.0/72.15 = 0.000000; sum 0.044064; 0.042860 / 0.044064 = 0.9727",
+   "reading": "user"
+  },
+  {
+   "id": "p08",
+   "quantity": "purity",
+   "place": {
+    "kind": "stream",
+    "label": "209a",
+    "role": "product"
+   },
+   "class": "specification",
+   "value": 0.56,
+   "unit": "wt% C3",
+   "basis": "mass"
+  },
+  {
+   "id": "p09",
+   "quantity": "condenser_type",
+   "place": {
+    "kind": "column",
+    "label": "T-201",
+    "part": "condenser"
+   },
+   "class": "specification",
+   "value": "total",
+   "unit": ""
+  },
+  {
+   "id": "p10",
+   "quantity": "property_package",
+   "place": {
+    "kind": "case",
+    "label": "Test6"
+   },
+   "class": "specification",
+   "value": "Peng-Robins equation",
+   "unit": ""
+  },
+  {
+   "id": "p10r",
+   "quantity": "property_package",
+   "place": {
+    "kind": "case",
+    "label": "Test6"
+   },
+   "class": "specification",
+   "value": "Peng-Robinson",
+   "unit": "",
+   "converted_from": "p10",
+   "reading": "user",
+   "arithmetic": "the printed 'Peng-Robins equation' is read as the Peng-Robinson equation of state, written as the HYSYS package list spells it; the user's reading"
+  },
+  {
+   "id": "p11",
+   "quantity": "stage_count",
+   "place": {
+    "kind": "column",
+    "label": "T-201"
+   },
+   "class": "specification",
+   "value": 48,
+   "unit": ""
+  },
+  {
+   "id": "p20a",
+   "quantity": "composition",
+   "place": {
+    "kind": "stream",
+    "label": "201a",
+    "role": "feed"
+   },
+   "class": "comparison only",
+   "value": {
+    "Propane (C3)": 1.92,
+    "i-butane (iC4)": 1.67,
+    "n-butane (nC4)": 2.89,
+    "i-pentane (iC5)": 0.24,
+    "n-pentane (nC5)": 0.33
+   },
+   "unit": "ton/h by component",
+   "basis": "mass"
+  },
+  {
+   "id": "p20b",
+   "quantity": "flow",
+   "place": {
+    "kind": "stream",
+    "label": "201a",
+    "role": "feed"
+   },
+   "class": "comparison only",
+   "value": 7.06,
+   "unit": "ton/h"
+  },
+  {
+   "id": "p20c",
+   "quantity": "other",
+   "place": {
+    "kind": "stream",
+    "label": "201a",
+    "role": "feed"
+   },
+   "class": "comparison only",
+   "value": 109.2,
+   "unit": "C (stream table)"
+  },
+  {
+   "id": "p20d",
+   "quantity": "other",
+   "place": {
+    "kind": "stream",
+    "label": "201a",
+    "role": "feed"
+   },
+   "class": "comparison only",
+   "value": 2.7,
+   "unit": "Mpag (stream table)"
+  },
+  {
+   "id": "p21a",
+   "quantity": "composition",
+   "place": {
+    "kind": "stream",
+    "label": "205a",
+    "role": "internal"
+   },
+   "class": "comparison only",
+   "value": {
+    "Propane (C3)": 7.84,
+    "i-butane (iC4)": 0.3,
+    "n-butane (nC4)": 0.01,
+    "i-pentane (iC5)": 0.0,
+    "n-pentane (nC5)": 0.0
+   },
+   "unit": "ton/h by component",
+   "basis": "mass"
+  },
+  {
+   "id": "p21b",
+   "quantity": "flow",
+   "place": {
+    "kind": "stream",
+    "label": "205a",
+    "role": "internal"
+   },
+   "class": "comparison only",
+   "value": 8.15,
+   "unit": "ton/h"
+  },
+  {
+   "id": "p21c",
+   "quantity": "other",
+   "place": {
+    "kind": "stream",
+    "label": "205a",
+    "role": "internal"
+   },
+   "class": "comparison only",
+   "value": 40.3,
+   "unit": "C (stream table)"
+  },
+  {
+   "id": "p21d",
+   "quantity": "other",
+   "place": {
+    "kind": "stream",
+    "label": "205a",
+    "role": "internal"
+   },
+   "class": "comparison only",
+   "value": 1.6,
+   "unit": "Mpag (stream table)"
+  },
+  {
+   "id": "p22a",
+   "quantity": "composition",
+   "place": {
+    "kind": "stream",
+    "label": "206a",
+    "role": "product"
+   },
+   "class": "comparison only",
+   "value": {
+    "Propane (C3)": 1.89,
+    "i-butane (iC4)": 0.07,
+    "n-butane (nC4)": 0.0,
+    "i-pentane (iC5)": 0.0,
+    "n-pentane (nC5)": 0.0
+   },
+   "unit": "ton/h by component",
+   "basis": "mass"
+  },
+  {
+   "id": "p22b",
+   "quantity": "flow",
+   "place": {
+    "kind": "stream",
+    "label": "206a",
+    "role": "product"
+   },
+   "class": "production target",
+   "value": 1.97,
+   "unit": "ton/h"
+  },
+  {
+   "id": "p22c",
+   "quantity": "other",
+   "place": {
+    "kind": "stream",
+    "label": "206a",
+    "role": "product"
+   },
+   "class": "comparison only",
+   "value": 40.3,
+   "unit": "C (stream table)"
+  },
+  {
+   "id": "p22d",
+   "quantity": "other",
+   "place": {
+    "kind": "stream",
+    "label": "206a",
+    "role": "product"
+   },
+   "class": "comparison only",
+   "value": 1.6,
+   "unit": "Mpag (stream table)"
+  },
+  {
+   "id": "p22e",
+   "quantity": "flow",
+   "place": {
+    "kind": "stream",
+    "label": "206a",
+    "role": "product"
+   },
+   "class": "comparison only",
+   "value": 1.97,
+   "unit": "t/h",
+   "converted_from": "p22b",
+   "arithmetic": "1.97 ton/h = 1.97 t/h (metric tonne, as p01c)"
+  },
+  {
+   "id": "p23a",
+   "quantity": "composition",
+   "place": {
+    "kind": "stream",
+    "label": "209a",
+    "role": "product"
+   },
+   "class": "comparison only",
+   "value": {
+    "Propane (C3)": 0.03,
+    "i-butane (iC4)": 1.6,
+    "n-butane (nC4)": 2.89,
+    "i-pentane (iC5)": 0.24,
+    "n-pentane (nC5)": 0.33
+   },
+   "unit": "ton/h by component",
+   "basis": "mass"
+  },
+  {
+   "id": "p23b",
+   "quantity": "flow",
+   "place": {
+    "kind": "stream",
+    "label": "209a",
+    "role": "product"
+   },
+   "class": "comparison only",
+   "value": 5.09,
+   "unit": "ton/h"
+  },
+  {
+   "id": "p23c",
+   "quantity": "other",
+   "place": {
+    "kind": "stream",
+    "label": "209a",
+    "role": "product"
+   },
+   "class": "comparison only",
+   "value": 97.3,
+   "unit": "C (stream table)"
+  },
+  {
+   "id": "p23d",
+   "quantity": "other",
+   "place": {
+    "kind": "stream",
+    "label": "209a",
+    "role": "product"
+   },
+   "class": "comparison only",
+   "value": 1.4,
+   "unit": "Mpag (stream table)"
+  },
+  {
+   "id": "p30",
+   "quantity": "other",
+   "place": {
+    "kind": "column",
+    "label": "T-201"
+   },
+   "class": "comparison only",
+   "value": {
+    "ID (ft)": 3.6,
+    "Height (ft)": 110
+   },
+   "unit": "Table B1, conventional"
+  },
+  {
+   "id": "p31",
+   "quantity": "other",
+   "place": {
+    "kind": "column",
+    "label": "T-201"
+   },
+   "class": "comparison only",
+   "value": {
+    "tray spacing (ft)": 2,
+    "flooding (%)": 80,
+    "overall column efficiency": 0.8
+   },
+   "unit": "sections B.1 and B.2"
+  },
+  {
+   "id": "p32",
+   "quantity": "other",
+   "place": {
+    "kind": "unit",
+    "label": "E-201"
+   },
+   "class": "comparison only",
+   "value": 1600,
+   "unit": "ft2 (Table B3, conventional)"
+  },
+  {
+   "id": "p33",
+   "quantity": "other",
+   "place": {
+    "kind": "unit",
+    "label": "E-202"
+   },
+   "class": "comparison only",
+   "value": 173,
+   "unit": "ft2 (Table B3, conventional)"
+  },
+  {
+   "id": "p34",
+   "quantity": "other",
+   "place": {
+    "kind": "unit",
+    "label": "D-201"
+   },
+   "class": "comparison only",
+   "value": "4 x 6",
+   "unit": "ID ft x TT ft (Table B4, conventional)"
+  },
+  {
+   "id": "p35",
+   "quantity": "other",
+   "place": {
+    "kind": "unit",
+    "label": "P-201"
+   },
+   "class": "comparison only",
+   "value": {
+    "capacity (gal/min)": 95,
+    "efficiency (%)": 80
+   },
+   "unit": "Table B6 and section B.5"
+  },
+  {
+   "id": "p36",
+   "quantity": "other",
+   "place": {
+    "kind": "case",
+    "label": "Test6"
+   },
+   "class": "comparison only",
+   "value": {
+    "column": [
+     195.27,
+     263.13,
+     552.57
+    ],
+    "heat exchanger": [
+     30.76,
+     41.46,
+     91.2
+    ],
+    "drum": [
+     16.82,
+     22.67,
+     63.48
+    ],
+    "pump": [
+     5.81,
+     7.83,
+     21.93
+    ],
+    "capital cost": 729.0
+   },
+   "unit": "10^3 $ (Table C2: base cost, purchased cost in 2016, installed cost in 2016)"
+  },
+  {
+   "id": "p37",
+   "quantity": "other",
+   "place": {
+    "kind": "case",
+    "label": "Test6"
+   },
+   "class": "comparison only",
+   "value": {
+    "cooling water (m3/s)": 0.0352,
+    "steam (kg/s)": 0.325,
+    "electricity (kW)": 2
+   },
+   "unit": "Table D2, total utility consumption"
+  },
+  {
+   "id": "p38",
+   "quantity": "other",
+   "place": {
+    "kind": "case",
+    "label": "Test6"
+   },
+   "class": "comparison only",
+   "value": {
+    "cooling water": 67.26,
+    "steam": 230.68,
+    "electricity": 2.13,
+    "annual operating cost": 300.08
+   },
+   "unit": "10^3 $/yr (Table D2)"
+  },
+  {
+   "id": "p39",
+   "quantity": "other",
+   "place": {
+    "kind": "case",
+    "label": "Test6"
+   },
+   "class": "comparison only",
+   "value": {
+    "annual operating cost": 300,
+    "operating share (%)": 76,
+    "annualized capital cost": 95,
+    "capital share (%)": 24
+   },
+   "unit": "10^3 $/yr and % (Figure 3c)"
+  },
+  {
+   "id": "p50",
+   "quantity": "component_name",
+   "place": {
+    "kind": "case",
+    "label": "Test6"
+   },
+   "class": "specification",
+   "value": "Propane",
+   "unit": "",
+   "reading": "user"
+  },
+  {
+   "id": "p51",
+   "quantity": "component_name",
+   "place": {
+    "kind": "case",
+    "label": "Test6"
+   },
+   "class": "specification",
+   "value": "i-Butane",
+   "unit": "",
+   "reading": "user"
+  },
+  {
+   "id": "p52",
+   "quantity": "component_name",
+   "place": {
+    "kind": "case",
+    "label": "Test6"
+   },
+   "class": "specification",
+   "value": "n-Butane",
+   "unit": "",
+   "reading": "user"
+  },
+  {
+   "id": "p53",
+   "quantity": "component_name",
+   "place": {
+    "kind": "case",
+    "label": "Test6"
+   },
+   "class": "specification",
+   "value": "i-Pentane",
+   "unit": "",
+   "reading": "user"
+  },
+  {
+   "id": "p54",
+   "quantity": "component_name",
+   "place": {
+    "kind": "case",
+    "label": "Test6"
+   },
+   "class": "specification",
+   "value": "n-Pentane",
+   "unit": "",
+   "reading": "user"
+  }
+ ],
+ "not_given": [
+  {
+   "quantity": "feed_stage",
+   "place": {
+    "kind": "column",
+    "label": "T-201"
+   },
+   "answer": "not given"
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+  "case": "Test5",
+  "source_sheet": {
+    "file": "source.json",
+    "sha256": "58e9d2db2e377be6425c26a706beb2758007afc3e509c72b65a7bf6e3b345fb4"
+  },
+  "images": {
+    "file": "downloads/Test5.png",
+    "sha256": "050a85073d0f2e36d18af986f93409dba630084e527edfda8b73d070916dcba2"
+  }
+}

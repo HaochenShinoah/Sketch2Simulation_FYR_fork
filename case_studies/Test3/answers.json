@@ -1,0 +1,145 @@
+{
+ "format": "s2s-answers-1",
+ "case": "Test3",
+ "version": 2,
+ "status": "confirmed",
+ "source_sheet_sha256": "9c3cfe26ffe8025e2adc8742309accd85e24493d4d73958276fc28937b9a13b2",
+ "property_package": "not given",
+ "components": [
+  {
+   "id": "a01",
+   "quantity": "component_name",
+   "location": {
+    "kind": "case",
+    "label": "Test3"
+   },
+   "value": "Propane",
+   "unit": "",
+   "source": "answer",
+   "source_ref": "p50"
+  },
+  {
+   "id": "a02",
+   "quantity": "component_name",
+   "location": {
+    "kind": "case",
+    "label": "Test3"
+   },
+   "value": "i-Butane",
+   "unit": "",
+   "source": "answer",
+   "source_ref": "p51"
+  }
+ ],
+ "product": {
+  "stream": "5",
+  "component": "Propane",
+  "purity": {
+   "id": "a03",
+   "quantity": "purity",
+   "location": {
+    "kind": "stream",
+    "label": "5",
+    "role": "product"
+   },
+   "value": 0.98,
+   "unit": "fraction",
+   "basis": "mole",
+   "source": "answer",
+   "source_ref": "p13d"
+  }
+ },
+ "values": [
+  {
+   "id": "a04",
+   "quantity": "flow",
+   "location": {
+    "kind": "stream",
+    "label": "F1",
+    "role": "feed"
+   },
+   "value": 3600,
+   "unit": "kmol/h",
+   "source": "answer",
+   "source_ref": "p01c"
+  },
+  {
+   "id": "a05",
+   "quantity": "composition",
+   "location": {
+    "kind": "stream",
+    "label": "F1",
+    "role": "feed"
+   },
+   "value": {
+    "Propane": 0.4,
+    "i-Butane": 0.6
+   },
+   "unit": "fraction",
+   "basis": "mole",
+   "source": "answer",
+   "source_ref": "p02c"
+  },
+  {
+   "id": "a06",
+   "quantity": "temperature",
+   "location": {
+    "kind": "stream",
+    "label": "F1",
+    "role": "feed"
+   },
+   "value": 48.85,
+   "unit": "C",
+   "source": "answer",
+   "source_ref": "p03c"
+  },
+  {
+   "id": "a07",
+   "quantity": "pressure",
+   "location": {
+    "kind": "stream",
+    "label": "F1",
+    "role": "feed"
+   },
+   "value": 2026.5,
+   "unit": "kPa",
+   "pressure_basis": "absolute",
+   "source": "answer",
+   "source_ref": "p04c"
+  },
+  {
+   "id": "a08",
+   "quantity": "pressure",
+   "location": {
+    "kind": "column",
+    "label": "C1",
+    "part": "condenser"
+   },
+   "value": 1702.26,
+   "unit": "kPa",
+   "pressure_basis": "absolute",
+   "source": "answer",
+   "source_ref": "p10c"
+  }
+ ],
+ "columns": [
+  {
+   "label": "C1",
+   "stages": "not given",
+   "feed_stage": "not given",
+   "condenser_type": {
+    "id": "a09",
+    "quantity": "condenser_type",
+    "location": {
+     "kind": "column",
+     "label": "C1",
+     "part": "condenser"
+    },
+    "value": "total",
+    "unit": "",
+    "source": "answer",
+    "source_ref": "p08"
+   }
+  }
+ ]
+}
