@@ -30,3 +30,4 @@ dist/
 .ipynb_checkpoints/
 # books provided locally to check citations (e.g. Turton 4th ed.); copyrighted, never committed
 docs/optimization/*.pdf
+case_studies/**/~$*
