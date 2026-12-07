@@ -8,7 +8,10 @@ the loaders' lists; its key lists against the loaders' keys; the made-up example
 key; the empty workbook passes ``check``; the examples go through the workbook and back
 unchanged; what comes back passes the loaders' checks that run in memory; an empty
 source-line cell is filled as ``to-json --source-sheet`` fills it; and a refusal never
-names a value.
+names a value. The same for the source workbook (``source_*``): its catalogue's form, its
+lists against the loader's, the word of a line's reading against the loader's check 2, the
+made-up source's keys and shapes, its empty template read back, the made-up source in its
+tables and through the writer and the reader, and a refusal that never names a value.
 """
 
 from __future__ import annotations
@@ -21,10 +24,11 @@ from typing import Any
 from .. import design_basis as _basis
 from ..spec_loop import answers as _answers
 from . import catalogue as cat
-from . import commands, examples
+from . import commands, examples, source_convert
 from .compare import compare_content
 from .convert import ABSENT, to_tables
-from .tables import Problem
+from .reader import read_workbook
+from .tables import Problem, check_cells
 from .writer import build_workbook, dropdown_rule, workbook_bytes
 
 __all__ = ["CHECKS", "run"]
@@ -211,6 +215,163 @@ def _messages() -> bool:
     return len(lines) >= 3 and _MARK not in text and "7731" not in text
 
 
+# -- the source workbook --------------------------------------------------------------------
+
+_SOURCE_SHEET_NAMES = ("source", "lines", "parts", "not_given")
+
+
+def _source_catalogue() -> bool:
+    if tuple(s.name for s in cat.SOURCE_SHEETS) != _SOURCE_SHEET_NAMES:
+        return False
+    for sheet in cat.SOURCE_SHEETS:
+        if len(sheet.names) != len(set(sheet.names)):
+            return False
+        flags = [column.audit for column in sheet.columns]
+        if flags != sorted(flags):
+            # an audit column stands at the right of its table
+            return False
+        for column in sheet.columns:
+            if column.kind not in (cat.TEXT, cat.WORD, cat.NUMBER, cat.COUNT):
+                return False
+            if (column.kind == cat.WORD) != bool(column.choices):
+                return False
+            if column.choices:
+                dropdown_rule(column.choices)
+    return cat.source_sheet("source").single and not any(
+        cat.source_sheet(name).single for name in _SOURCE_SHEET_NAMES[1:]
+    )
+
+
+def _source_lists() -> bool:
+    place = {"kind": _answers.PLACE_KINDS, "role": _answers.ROLES, "port": _answers.PORTS, "part": _answers.PARTS}
+    pairs = [((sheet, column), expected) for sheet in ("lines", "not_given") for column, expected in place.items()]
+    pairs += [
+        (("lines", "quantity"), _answers.QUANTITIES),
+        (("not_given", "quantity"), _answers.QUANTITIES),
+        (("lines", "class"), _answers.SOURCE_CLASSES),
+        (("lines", "basis"), _answers.BASES),
+        (("lines", "pressure_basis"), _answers.PRESSURE_BASES),
+        (("lines", "reading"), cat.READINGS),
+        (("lines", "value_added_in_copy"), (cat.TRUE_WORD, cat.FALSE_WORD)),
+    ]
+    return cat.SOURCE_FORMAT == _answers.SOURCE_FORMAT_ID and all(
+        tuple(cat.source_sheet(sheet).column(column).choices) == tuple(expected)
+        for (sheet, column), expected in pairs
+    )
+
+
+def _source_readings() -> bool:
+    """Each word of the reading list is the loader's word for the user's reading: a drawing
+    entry that names a line marked with it fails the loader's check 2, and passes it when the
+    line has no reading."""
+    answers = examples.answers_example()
+    sha = answers["source_sheet_sha256"]
+    drawn = [entry for _, entry in _answers.iter_entries(answers) if entry.get("source") == "drawing"]
+    if not drawn:
+        return False
+    ref = drawn[0]["source_ref"]
+
+    def flagged(word: Any) -> bool:
+        source = examples.source_sheet()
+        for line in source["values"]:
+            if line.get("id") == ref and word is not ABSENT:
+                line["reading"] = word
+        return any(
+            text.startswith("check 2: ") and "the user's reading" in text
+            for text in _answers.check_against_source(answers, source, sha)
+        )
+
+    return bool(cat.READINGS) and not flagged(ABSENT) and all(flagged(word) for word in cat.READINGS)
+
+
+def _shapes(value: Any) -> set[str]:
+    """The shapes of a line's value that the source workbook holds, as names."""
+    if isinstance(value, Mapping):
+        found = {"object"}
+        for part in value.values():
+            found |= {"object_list"} if isinstance(part, list) else set()
+            found |= {"text_part"} if isinstance(part, str) else set()
+        return found
+    if isinstance(value, list):
+        return {"list"} | ({"text_part"} if any(isinstance(x, str) for x in value) else set())
+    return {"text"} if isinstance(value, str) else {"number"}
+
+
+def _source_coverage() -> bool:
+    source = examples.source_full()
+    drawing = examples.drawing_example(source)
+    lines = source["values"]
+    places = [line["place"] for line in lines] + [item["place"] for item in source["not_given"]]
+    found = {
+        cat.SOURCE_KEYS: set(source),
+        cat.LINE_KEYS: _union(lines),
+        cat.PLACE_KEYS: _union(places),
+        cat.NOT_GIVEN_KEYS: _union(source["not_given"]),
+        cat.DRAWING_KEYS: set(drawing),
+        cat.FILE_KEYS: set(drawing["images"]) | set(drawing["source_sheet"]),
+    }
+    shapes = set().union(*(_shapes(line["value"]) for line in lines))
+    flags = {line["value_added_in_copy"] for line in lines if "value_added_in_copy" in line}
+    return (
+        all(set(keys) == used for keys, used in found.items())
+        and shapes == {"number", "text", "object", "object_list", "list", "text_part"}
+        and flags == {True, False}
+        and not _answers.check_source(source)
+    )
+
+
+def _source_template() -> bool:
+    tables, problems = read_workbook(workbook_bytes(build_workbook(sheets=cat.SOURCE_SHEETS)), cat.SOURCE_SHEETS)
+    return set(tables) == set(_SOURCE_SHEET_NAMES) and not problems and not check_cells(tables)
+
+
+def _source_tables() -> bool:
+    source = examples.source_full()
+    tables, problems = source_convert.to_tables(source, examples.drawing_example(source))
+    parts = 0
+    for line in source["values"]:
+        value = line["value"]
+        if isinstance(value, list):
+            parts += len(value)
+        elif isinstance(value, Mapping):
+            parts += sum(len(part) if isinstance(part, list) else 1 for part in value.values())
+    written, read = read_workbook(workbook_bytes(build_workbook(tables, cat.SOURCE_SHEETS)), cat.SOURCE_SHEETS)
+    return (
+        not problems
+        and not read
+        and len(tables["source"].rows) == 1
+        and len(tables["lines"].rows) == len(source["values"])
+        and len(tables["parts"].rows) == parts
+        and len(tables["not_given"].rows) == len(source["not_given"])
+        and all(
+            [row for _, row in written[name].rows] == [row for _, row in tables[name].rows]
+            for name in _SOURCE_SHEET_NAMES
+        )
+    )
+
+
+def _source_messages() -> bool:
+    source = examples.source_full()
+    source[_MARK] = _MARK
+    source["values"][0]["value"] = None
+    source["values"][1]["value"] = {_MARK: {"7731": 7731.5}}
+    source["values"][3][_MARK] = _MARK
+    source["values"][4]["value"] = "_x7731_"
+    drawing = examples.drawing_example()
+    drawing["case"] = _MARK
+    lines = [p.line() for p in source_convert.to_tables(source, drawing)[1]]
+    # the cells' own rules, which run only where the structure holds: a number in a text
+    # cell, a word outside its list, a name with a space at its end
+    cells = examples.source_full()
+    cells["values"][0]["quantity"] = 7731.5
+    cells["values"][0]["class"] = _MARK
+    cells["values"][2]["unit"] = 7731.25
+    cells["values"][3]["id"] = _MARK + " "
+    found = [p.line() for p in source_convert.to_tables(cells, examples.drawing_example(cells))[1]]
+    text = json.dumps(lines + found)
+    return len(lines) >= 6 and len(found) >= 4 and _MARK not in text and "7731" not in text
+
+
 CHECKS: tuple[tuple[str, Callable[[], bool]], ...] = (
     ("catalogue", _catalogue),
     ("lists", _lists),
@@ -221,6 +382,13 @@ CHECKS: tuple[tuple[str, Callable[[], bool]], ...] = (
     ("loaders", _loaders),
     ("fill", _fill),
     ("messages", _messages),
+    ("source_catalogue", _source_catalogue),
+    ("source_lists", _source_lists),
+    ("source_readings", _source_readings),
+    ("source_coverage", _source_coverage),
+    ("source_template", _source_template),
+    ("source_tables", _source_tables),
+    ("source_messages", _source_messages),
 )
 
 

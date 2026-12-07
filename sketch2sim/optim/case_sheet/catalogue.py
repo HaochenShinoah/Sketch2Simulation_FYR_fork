@@ -1,18 +1,25 @@
-"""The catalogue of the case workbook: its sheets, their columns and their closed lists.
+"""The catalogue of the two workbooks: their sheets, their columns and their closed lists.
 
-Every sheet is one plain table: its header row is row 1, its rows start at row 2. The two
-sheets of single cells (``case`` and ``product``) hold exactly one row. An empty cell means
-that the key is absent. Rows keep their order: it gives the order of a list and the order
-of the keys of a mapping that rows build (a composition, a stoichiometry, the orders, the
-constants of a set).
+The case workbook ``case_CASE.xlsx`` holds ``answers.json`` and ``reactions.json``
+(:data:`SHEETS`); the source workbook ``source_CASE.xlsx`` holds ``source.json`` and the
+image's part of ``drawing.json`` (:data:`SOURCE_SHEETS`).
+
+Every sheet is one plain table: its header row is row 1, its rows start at row 2. The
+sheets of single cells (``case`` and ``product``; ``source``) hold exactly one row. An empty
+cell means that the key is absent; in the source workbook an empty unit cell is the empty
+text. Rows keep their order: it gives the order of a list and the order of the keys of a
+mapping that rows build (a composition, a stoichiometry, the orders, the constants of a set,
+the parts of a source line's value).
 
 The closed lists are imported, never copied: from the loader of the answer sheet
 (:mod:`sketch2sim.optim.spec_loop.answers`), from the Literal types and the fields of the
 models of :mod:`sketch2sim.optim.design_basis`, and from :mod:`sketch2sim.optim.reaction_step`.
-Two lists of the limits are the one exception: the reader ``read_reactions`` holds them
-inside its function, with no module-level name to import, so they stand here
+Three lists are the exceptions. Two lists of the limits: the reader ``read_reactions``
+holds them inside its function, with no module-level name to import, so they stand here
 (:data:`LIMIT_QUANTITIES`, :data:`LIMIT_BOUNDS`), and a stand-in test holds them against
-what the reader accepts and refuses.
+what the reader accepts and refuses. And the word of a source line's ``reading``
+(:data:`READINGS`), which the loader names inline in ``check_against_source``: the
+self-check and a stand-in test hold it against that check 2.
 
 The key orders of the two JSON formats are those of ``ANSWERS_FORMAT.md`` and of
 ``USER_SHEET.md`` 2.2 (the answer sheet, the limits), and the field orders of the models of
@@ -35,12 +42,15 @@ __all__ = [
     "NUMBER",
     "REACTIONS_FORMAT",
     "SHEETS",
+    "SOURCE_FORMAT",
+    "SOURCE_SHEETS",
     "TEXT",
     "VALUE",
     "WORD",
     "Column",
     "Sheet",
     "sheet",
+    "source_sheet",
     "value_kind",
 ]
 
@@ -657,3 +667,196 @@ _BY_NAME = {s.name: s for s in SHEETS}
 def sheet(name: str) -> Sheet:
     """The sheet of that name."""
     return _BY_NAME[name]
+
+
+# -- the source workbook ------------------------------------------------------------------
+
+SOURCE_FORMAT = _answers.SOURCE_FORMAT_ID
+QUANTITIES: tuple[str, ...] = tuple(_answers.QUANTITIES)
+"""Every quantity class: those that may be a specification, then the comparison-only ones."""
+SOURCE_CLASSES: tuple[str, ...] = tuple(_answers.SOURCE_CLASSES)
+READINGS = ("user",)
+"""The word of a line's ``reading`` (``ANSWERS_FORMAT.md``). The loader names it inline, in
+``check_against_source``, with no list to import; the self-check ``source_readings`` and a
+stand-in test hold it against that check."""
+FLAG_WORDS = (TRUE_WORD, FALSE_WORD)
+"""A line's ``value_added_in_copy``: true or false, written as true or false."""
+
+SOURCE_KEYS = ("format", "case", "citation", "values", "not_given")
+LINE_KEYS = (
+    "id",
+    "quantity",
+    "place",
+    "class",
+    "value",
+    "unit",
+    "basis",
+    "pressure_basis",
+    "converted_from",
+    "arithmetic",
+    "reading",
+    "value_added_in_copy",
+    "note",
+)
+"""The keys of a line of ``values``, in the order of ``ANSWERS_FORMAT.md``; ``note`` last, a
+key that the page does not name and a source may carry."""
+PLACE_KEYS = LOCATION_KEYS
+NOT_GIVEN_KEYS = ("quantity", "place", "answer")
+DRAWING_KEYS = ("case", "source_sheet", "images")
+FILE_KEYS = ("file", "sha256")
+"""The keys of ``source_sheet`` and of ``images`` in the drawing record ``drawing.json``."""
+SOURCE_FORMAT_KEYS = frozenset(SOURCE_KEYS + LINE_KEYS + PLACE_KEYS + NOT_GIVEN_KEYS + DRAWING_KEYS + FILE_KEYS)
+"""Every key name of the source format and of the drawing record. A message names a key only
+if it is one of these; any other key is named by its position. The keys of a value's parts
+are always named by their position."""
+
+
+def _place_columns(label_note: str) -> tuple[Column, ...]:
+    return (
+        Column("kind", WORD, "Where it is: a stream, a unit, a column, or the case.", PLACE_KINDS, width=10),
+        Column("label", TEXT, label_note, trimmed=True),
+        Column("role", WORD, "Streams only: feed, product or internal.", ROLES, width=10),
+        Column("port", WORD, "Units only, optional: inlet or outlet.", PORTS, width=10),
+        Column("part", WORD, "Columns only, optional: top, bottom, condenser or reboiler.", PARTS, width=11),
+    )
+
+
+_SOURCE_LABEL = "The label as the drawing prints it, or the name the source gives where the drawing prints none."
+
+SOURCE_SHEETS: tuple[Sheet, ...] = (
+    Sheet(
+        "source",
+        (
+            Column("case", TEXT, "The case's label, the same as in the case workbook.", trimmed=True),
+            Column("citation", TEXT, "The source, as text: the book or the paper, and where in it.", width=40),
+            Column(
+                "image_file",
+                TEXT,
+                "The drawing's image as the drawing record names it (for example downloads/CASE.png).",
+                width=24,
+                trimmed=True,
+            ),
+            Column(
+                "image_sha256",
+                TEXT,
+                "The image's SHA-256 (64 lowercase hex digits); left empty, the converter fills it from the image.",
+                width=66,
+            ),
+        ),
+        single=True,
+        note="The source: the case, the citation, and the drawing's image with its SHA-256.",
+    ),
+    Sheet(
+        "lines",
+        (
+            Column("id", TEXT, "The line's id, unique in the file (for example p01).", width=10, trimmed=True),
+            Column("quantity", WORD, "What the value is: one quantity class of ANSWERS_FORMAT.md.", QUANTITIES, width=18),
+            *_place_columns(_SOURCE_LABEL),
+            Column(
+                "class",
+                WORD,
+                "specification, comparison only, or production target (one line at most).",
+                SOURCE_CLASSES,
+                width=18,
+            ),
+            Column("value", NUMBER, "The value, when it is a number."),
+            Column(
+                "value_text",
+                TEXT,
+                "The value, when it is a text. When the value has parts (sheet parts), both value cells stay empty.",
+                width=18,
+            ),
+            Column("unit", TEXT, "The unit as the source prints it; an empty cell is no unit (a count, a name).", width=10),
+            Column("basis", WORD, "A composition or a purity: mole or mass.", BASES, width=10),
+            Column("pressure_basis", WORD, "A pressure: absolute or gauge.", PRESSURE_BASES, width=15),
+            Column(
+                "converted_from",
+                TEXT,
+                "Audit, on a converted line: the id of the printed line.",
+                audit=True,
+                width=15,
+                trimmed=True,
+            ),
+            Column("arithmetic", TEXT, "Audit, on a converted line: the conversion written out.", audit=True, width=30),
+            Column(
+                "reading",
+                WORD,
+                "Audit, optional: user, when the line is the user's own reading of the source.",
+                READINGS,
+                audit=True,
+                width=10,
+            ),
+            Column(
+                "value_added_in_copy",
+                WORD,
+                "Audit, optional: true when this copy adds the value from the cited source.",
+                FLAG_WORDS,
+                audit=True,
+                width=20,
+            ),
+            Column("note", TEXT, "Audit, optional: a note on the line.", audit=True, width=24),
+        ),
+        single=False,
+        note="One line of the source per row, in the source's order: what it prints, where, and its class.",
+    ),
+    Sheet(
+        "parts",
+        (
+            Column(
+                "line_id",
+                TEXT,
+                "The id of the line (sheet lines) whose value is made of these parts.",
+                width=10,
+                trimmed=True,
+            ),
+            Column(
+                "key",
+                TEXT,
+                "In a set of named values (for example a composition): the part's name, such as a component. "
+                "Empty in a list.",
+                width=22,
+                trimmed=True,
+            ),
+            Column(
+                "position",
+                COUNT,
+                "In a list: the element's position, 1, 2, 3 ...; empty for a single value under a key.",
+                width=10,
+            ),
+            Column("value", NUMBER, "The part's value, when it is a number."),
+            Column("value_text", TEXT, "The part's value, when it is a text.", width=18),
+        ),
+        single=False,
+        note="The parts of a value that is a set of named values or a list: one row per part, in order.",
+    ),
+    Sheet(
+        "not_given",
+        (
+            Column(
+                "quantity",
+                WORD,
+                "A value that a run needs and the source does not give: its quantity class.",
+                QUANTITIES,
+                width=18,
+            ),
+            *_place_columns(_SOURCE_LABEL),
+            Column(
+                "answer",
+                TEXT,
+                "'not given', or the name of a DEFAULT rule that exists before the tag.",
+                width=24,
+                trimmed=True,
+            ),
+        ),
+        single=False,
+        note="The values that a run needs and the source does not give, one per row.",
+    ),
+)
+"""The sheets of the source workbook ``source_CASE.xlsx``, in the workbook's order."""
+
+_SOURCE_BY_NAME = {s.name: s for s in SOURCE_SHEETS}
+
+
+def source_sheet(name: str) -> Sheet:
+    """The sheet of the source workbook of that name."""
+    return _SOURCE_BY_NAME[name]

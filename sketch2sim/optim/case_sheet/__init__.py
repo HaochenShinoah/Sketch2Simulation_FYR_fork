@@ -1,5 +1,9 @@
 """The case workbook: the user's form of ``answers.json`` and ``reactions.json``, and its
-converter.
+converter; and the source workbook ``source_{case}.xlsx``, the user's form of ``source.json``
+with the image's part of ``drawing.json`` (its four sheets: ``source``, one row with the case,
+the citation and the image's file name and SHA-256; ``lines``, one row per line of the
+values; ``parts``, the parts of a value that is an object or a list; ``not_given``, the rows
+that the source does not give).
 
 A person fills one Excel workbook, ``case_{case}.xlsx``, in place of writing the two JSON
 files by hand. The JSON files stay the files of record; a workbook is their twin, and the
@@ -10,6 +14,7 @@ only: after ``to-json`` the real loaders (``spec_loop.answers.load_answers`` and
 Commands (``python -m sketch2sim.optim.case_sheet COMMAND``)::
 
     new DEST                                        the empty workbook
+    source-new DEST                                 the empty source workbook
     check WORKBOOK                                  read and check it; write nothing
     to-json WORKBOOK --out FOLDER [--source-sheet FILE]
                                                     answers.json, reactions.json (when the

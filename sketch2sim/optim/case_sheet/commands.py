@@ -312,11 +312,12 @@ def hold(answers: Any, reactions: Any) -> tuple[bytes | None, Lines, Lines, int]
 # -- the commands --------------------------------------------------------------------------
 
 
-def run_new(dest: str | Path) -> tuple[int, Lines]:
-    """``new DEST``: write the empty workbook."""
+def run_new(dest: str | Path, sheets: tuple[cat.Sheet, ...] = cat.SHEETS) -> tuple[int, Lines]:
+    """``new DEST``: write the empty case workbook; with the source workbook's catalogue
+    (``source-new DEST``), the empty source workbook."""
     written: list[Path] = []
     try:
-        problem = _create(Path(dest), workbook_bytes(build_workbook()), "dest", written)
+        problem = _create(Path(dest), workbook_bytes(build_workbook(sheets=sheets)), "dest", written)
     except BaseException:
         _remove(written)
         raise

@@ -35,7 +35,7 @@ def _print(line: dict[str, Any]) -> None:
 
 def _parser() -> argparse.ArgumentParser:
     parser = _Parser(prog="python -m sketch2sim.optim.case_sheet",
-                     description="The case workbook and its converter.")
+                     description="The case workbook, the source workbook and their converter.")
     commands = parser.add_subparsers(dest="command", required=True, parser_class=_Parser)
     new = commands.add_parser("new", help="write the empty workbook")
     new.add_argument("dest")
@@ -58,14 +58,19 @@ def _parser() -> argparse.ArgumentParser:
     compare.add_argument("--answers", required=True)
     compare.add_argument("--reactions")
     commands.add_parser("self-check", help="the converter's own check, in memory")
+    source_new = commands.add_parser("source-new", help="write the empty source workbook")
+    source_new.add_argument("dest")
     return parser
 
 
 def _run(args: argparse.Namespace) -> tuple[int, list[dict[str, str]]]:
+    from . import catalogue as cat
     from . import commands
 
     if args.command == "new":
         return commands.run_new(args.dest)
+    if args.command == "source-new":
+        return commands.run_new(args.dest, cat.SOURCE_SHEETS)
     if args.command == "check":
         return commands.run_check(args.workbook)
     if args.command == "to-json":

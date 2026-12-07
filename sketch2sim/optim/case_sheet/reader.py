@@ -1,4 +1,5 @@
-"""The strict reader of the case workbook, on openpyxl and the standard library.
+"""The strict reader of the two workbooks (the case workbook and the source workbook, each
+by its catalogue's sheets), on openpyxl and the standard library.
 
 It reads with ``data_only=False`` and refuses, naming the sheet and the cell and never a
 value: a formula or an error value; a number format that shows a number other than it is
@@ -159,10 +160,12 @@ def _read_sheet(ws: Worksheet, sheet: cat.Sheet) -> tuple[Table, list[Problem]]:
     return table, problems
 
 
-def read_workbook(source: str | Path | bytes) -> tuple[dict[str, Table], list[Problem]]:
-    """The tables of a workbook (a path, or the bytes of an .xlsx file) and the problems
-    of its form. A file that cannot be read, or that is not a workbook that openpyxl
-    reads, gives no table and one problem."""
+def read_workbook(source: str | Path | bytes,
+                  sheets: tuple[cat.Sheet, ...] = cat.SHEETS) -> tuple[dict[str, Table], list[Problem]]:
+    """The tables of a workbook (a path, or the bytes of an .xlsx file) of the catalogue
+    ``sheets`` (the case workbook's by default) and the problems of its form. A file that
+    cannot be read, or that is not a workbook that openpyxl reads, gives no table and one
+    problem."""
     try:
         data = source if isinstance(source, bytes) else Path(source).read_bytes()
     except OSError:
@@ -177,11 +180,11 @@ def read_workbook(source: str | Path | bytes) -> tuple[dict[str, Table], list[Pr
     problems: list[Problem] = []
     tables: dict[str, Table] = {}
     names = wb.sheetnames
-    known = {s.name for s in cat.SHEETS}
+    known = {s.name for s in sheets}
     for position, sheet_name in enumerate(names, 1):
         if sheet_name not in known:
             problems.append(Problem("unknown_sheet", sheet=f"#{position}"))
-    for sheet in cat.SHEETS:
+    for sheet in sheets:
         if sheet.name not in names:
             problems.append(Problem("missing_sheet", sheet=sheet.name))
             continue
@@ -192,7 +195,7 @@ def read_workbook(source: str | Path | bytes) -> tuple[dict[str, Table], list[Pr
         table, sheet_problems = _read_sheet(ws, sheet)
         tables[sheet.name] = table
         problems += sheet_problems
-    for sheet in cat.SHEETS:
+    for sheet in sheets:
         if sheet.name not in tables:
             letters = {c.name: get_column_letter(i) for i, c in enumerate(sheet.columns, 1)}
             tables[sheet.name] = Table(sheet, letters)

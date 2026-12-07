@@ -6,18 +6,30 @@ names would go). A fuller made-up answer sheet and a made-up reactions file use 
 of their formats: an answer at a unit's port, a stage count with its basis, a column's
 ``not given``, answers to questions, a fitted range with bounds and other ranges, two
 parameter sets, a catalyst flag ``unknown``, a conversion reaction, and a limit with a
-pressure basis. Each function returns a new object, so that a caller may change it.
+pressure basis. A fuller made-up source sheet and a made-up drawing record use every key
+and shape that the source workbook holds. Each function returns a new object, so that a
+caller may change it.
 """
 
 from __future__ import annotations
 
 import copy
 import hashlib
+import json
 from typing import Any
 
 from .commands import dump
 
-__all__ = ["answers_example", "answers_full", "reactions_full", "source_sheet", "source_sheet_bytes"]
+__all__ = [
+    "MADE_UP_IMAGE",
+    "answers_example",
+    "answers_full",
+    "drawing_example",
+    "reactions_full",
+    "source_full",
+    "source_sheet",
+    "source_sheet_bytes",
+]
 
 _CASE = {"kind": "case", "label": "example"}
 _FEED = {"kind": "stream", "label": "F-1", "role": "feed"}
@@ -71,6 +83,58 @@ def source_sheet() -> dict[str, Any]:
 def source_sheet_bytes() -> bytes:
     """The bytes of the made-up source sheet, in the layout of the converter."""
     return dump(_SOURCE)
+
+
+_FULL_LINES: list[dict[str, Any]] = [
+    {"id": "p14", "quantity": "pressure", "place": _FEED, "class": "specification", "value": 6.013, "unit": "bar",
+     "pressure_basis": "absolute", "converted_from": "p04", "arithmetic": "5 + 1.013 = 6.013 bar"},
+    {"id": "p15", "quantity": "temperature", "place": {"kind": "unit", "label": "H-1", "port": "outlet"},
+     "class": "comparison only", "value": 85.5, "unit": "C", "value_added_in_copy": True,
+     "note": "an invented line note"},
+    {"id": "p16", "quantity": "other", "place": {"kind": "unit", "label": "R-1", "port": "inlet"},
+     "class": "comparison only", "value": {"Comp-A": [0.125, 0.25], "Comp-B": 3, "Part-X": "an invented text part"},
+     "unit": "an invented unit"},
+    {"id": "p17", "quantity": "other", "place": {"kind": "column", "label": "COL-1", "part": "bottom"},
+     "class": "comparison only", "value": [1.5, 2.5, "n/a"], "unit": "", "value_added_in_copy": False},
+    {"id": "p18", "quantity": "boil_up", "place": {"kind": "column", "label": "COL-1", "part": "reboiler"},
+     "class": "comparison only", "value": 1.25, "unit": "", "reading": "user"},
+    {"id": "p19", "quantity": "power", "place": {"kind": "stream", "label": "S-3", "role": "internal"},
+     "class": "comparison only", "value": 12, "unit": "kW"},
+    {"id": "p20", "quantity": "purity", "place": _PRODUCT, "class": "comparison only", "value": 0.9,
+     "unit": "fraction", "basis": "mole", "converted_from": "p05", "arithmetic": "an invented conversion",
+     "reading": "user"},
+]
+
+
+def source_full() -> dict[str, Any]:
+    """A made-up source sheet that uses every key and every shape of a value that the source
+    workbook holds: a number, a text, an object of numbers, an object with a list and a text
+    among its parts, a list with a text in it, a converted line, a reading, both flags of
+    ``value_added_in_copy``, a note, each place's optional key, and a DEFAULT rule's name
+    among the rows not given."""
+    source = copy.deepcopy(_SOURCE)
+    source["values"] += copy.deepcopy(_FULL_LINES)
+    source["not_given"].append(
+        {"quantity": "pressure_drop", "place": {"kind": "unit", "label": "H-1"}, "answer": "defaults.csv row <row_id>"}
+    )
+    # every object its own, so that a caller may change one place without the others
+    return json.loads(json.dumps(source))
+
+
+MADE_UP_IMAGE = b"an invented image, not a picture"
+"""The bytes that stand for a drawing's image in the made-up drawing record."""
+
+
+def drawing_example(source: dict[str, Any] | None = None) -> dict[str, Any]:
+    """A made-up drawing record for ``source`` (by default :func:`source_full`), as the
+    converter writes it: the source file's name and SHA-256 in the converter's layout, and
+    the made-up image's name and SHA-256."""
+    source = source_full() if source is None else source
+    return {
+        "case": source["case"],
+        "source_sheet": {"file": "source.json", "sha256": hashlib.sha256(dump(source)).hexdigest()},
+        "images": {"file": "downloads/example.png", "sha256": hashlib.sha256(MADE_UP_IMAGE).hexdigest()},
+    }
 
 
 def _entry(entry_id: str, quantity: str, location: dict[str, Any], value: Any, unit: str,

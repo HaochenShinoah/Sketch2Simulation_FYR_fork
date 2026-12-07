@@ -1,5 +1,7 @@
-"""The writer of the case workbook: the empty template (``new``) and the workbook that
-holds two JSON files (``from-json``), both from the catalogue in code.
+"""The writer of the two workbooks, the case workbook and the source workbook: the empty
+templates (``new``, ``source-new``) and the case workbook that holds the JSON files
+(``from-json``), all from the catalogue in code; for the source workbook the writer takes
+the tables that :func:`source_convert.to_tables` builds.
 
 Each sheet gets its header row with a one-line note on every header cell, the text
 format '@' on every text column (so that a label stays a text and never turns into a
@@ -92,11 +94,14 @@ def _sheet(wb: Workbook, sheet: cat.Sheet, table: Table | None) -> None:
                     cell.number_format = TEXT_FORMAT
 
 
-def build_workbook(tables: Mapping[str, Table] | None = None) -> Workbook:
-    """The case workbook: empty, or holding the rows of ``tables``."""
+def build_workbook(tables: Mapping[str, Table] | None = None,
+                   sheets: tuple[cat.Sheet, ...] = cat.SHEETS) -> Workbook:
+    """A workbook of the catalogue ``sheets`` (the case workbook's by default; the source
+    workbook's with :data:`.catalogue.SOURCE_SHEETS`): empty, or holding the rows of
+    ``tables``."""
     wb = Workbook()
     wb.remove(wb.active)
-    for sheet in cat.SHEETS:
+    for sheet in sheets:
         _sheet(wb, sheet, (tables or {}).get(sheet.name))
     wb.active = 0
     return wb
