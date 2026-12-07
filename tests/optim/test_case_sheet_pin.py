@@ -148,6 +148,24 @@ def test_a_typed_pin_of_another_file_is_refused_at_its_cell_and_nothing_is_writt
 
 
 @pytest.mark.parametrize("command", ["to-json", "case-to-json"])
+def test_a_typed_pin_in_upper_case_letters_is_refused_at_its_cell(tmp_path, capsys, command):
+    # the compare stays exact, as the chain's is: a hash is written in lower-case letters (amendment
+    # 234, 234.4 item 6 (d))
+    source, answers_path, answers = _case(tmp_path)
+    book = _book(tmp_path, capsys, answers_path)
+    wb = openpyxl.load_workbook(book)
+    ws = wb["case"]
+    header = [cell.value for cell in ws[1]]
+    ws.cell(2, header.index("source_sheet_sha256") + 1).value = answers["source_sheet_sha256"].upper()
+    wb.save(book)
+    out = tmp_path / "out"
+    argv = [str(book)] if command == "to-json" else ["--case-workbook", str(book)]
+    assert _run(capsys, command, *argv, "--out", str(out), "--source-sheet", str(source)) == (
+        3, [{"code": "source_sheet", **PIN_CELL}])
+    assert not out.exists()
+
+
+@pytest.mark.parametrize("command", ["to-json", "case-to-json"])
 @pytest.mark.parametrize(
     "kind, line",
     [

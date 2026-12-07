@@ -123,7 +123,10 @@ SOURCE_WORKBOOK = "source_workbook"
 IMAGE = "image"
 IMAGE_CELL = "image_sha256_cell"
 """The record's key for the way of the cell of the image's SHA-256: ``typed`` or ``filled``."""
-RULE_IMAGE = "a typed cell image_sha256 is the SHA-256 of the image of --image; left empty, the converter fills it"
+RULE_IMAGE = (
+    "a typed cell image_sha256 is the SHA-256 of the image of --image, written in lower-case letters; left empty,"
+    " the converter fills it"
+)
 RULE_IMAGE_FILE = "the cell image_file names the drawing's image, which drawing.json names under images.file"
 RULE_SAME_CASE = "the source workbook names the case of the case workbook"
 RULE_DRAWING_PIN = "the drawing record's source_sheet.sha256 is the SHA-256 of the source file"

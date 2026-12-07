@@ -420,10 +420,8 @@ def test_print_only_prints_the_two_lines_exactly(tmp_path: Path, reactions: bool
         line1 += r" --reactions case_studies\Case9\reactions.json"
         line2 += r" --reactions case_studies\Case9\reactions.json"
     out = lines_of(result)
-    # exactly the lines of the JSON form, with no line of the converter (amendment 227, 227.3 item 5)
-    assert out[1].startswith("root: ")
-    assert out[2:] == [f"line 1: {line1}", f"line 2: {line2}", "line 2 runs only after line 1 has ended with exit 0",
-                       LAST_PRINT_ONLY]
+    assert f"line 1: {line1}" in out
+    assert f"line 2: {line2}" in out
     facts = [line for line in out if line.startswith("facts: ")]
     assert len(facts) == 1
     assert re.search(r"facts: \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC ; head [0-9a-f]{8} ; machine ", facts[0])
@@ -432,6 +430,27 @@ def test_print_only_prints_the_two_lines_exactly(tmp_path: Path, reactions: bool
     assert facts[0].endswith("git status --porcelain lines: 1")
     assert out[-1] == ("each line runs in the root with this Python, PYTHONPATH set to the root for the command alone;"
                        " -PrintOnly started nothing")
+    assert snapshot(root) == before
+
+
+@pytest.mark.parametrize("reactions", [True, False], ids=["with_reactions", "without_reactions"])
+def test_print_only_in_the_json_form_prints_exactly_its_lines(tmp_path: Path, reactions: bool) -> None:
+    # exactly the lines of the JSON form, with no line of the converter (amendment 227, 227.3 item 5); the test
+    # above keeps its two assertions as they stood at 9f6b2e6e (amendment 234, 234.4 item 6 (b))
+    root = make_tree(tmp_path, reactions=reactions)
+    before = snapshot(root)
+    result = run_script(root, ["-Case", CASE, "-Machine", "B", "-Attempt", "2", "-Py", sys.executable, "-PrintOnly"])
+    assert result.returncode == 0, result.stdout + result.stderr
+    head = (r"tools\sprint\run_case.py --kind development --case Case9 --image case_studies\Case9\downloads\Case9.png"
+            r" --workbook case_studies\Case9\setting_Case9.xlsx --answers case_studies\Case9\answers.json"
+            r" --source-sheet case_studies\Case9\source.json --run-folder runs\Case9_B2"
+            r" --marker logs\notes_B\HYSYS_IN_USE_CS-B.md")
+    more = r" --reactions case_studies\Case9\reactions.json" if reactions else ""
+    out = lines_of(result)
+    assert out[0].startswith("facts: ") and out[1].startswith("root: ")
+    assert out[2:] == [f"line 1: {head} --deadline-min 460{FLAGS} --stop-after dry_run{NETS}{more}",
+                       f"line 2: {head} --deadline-min 1800{FLAGS} --search-only{NETS}{more}",
+                       "line 2 runs only after line 1 has ended with exit 0", LAST_PRINT_ONLY]
     assert snapshot(root) == before
 
 
@@ -1209,11 +1228,13 @@ def test_show_runs_reads_the_clone_runs_folder_by_default(tmp_path: Path) -> Non
 
 CONVERTER = r'''"""A stand-in for python -m sketch2sim.optim.case_sheet case-to-json: it writes the files of a
 conversion and its record into --out, as the plan file's key "convert" says, or prints the plan's
-lines and ends with the plan's exit code."""
+lines and ends with the plan's exit code, or (with the key "wait", the file that it writes when it
+waits) waits for a Ctrl+C of its console and then ends with exit 130, as the package does."""
 import hashlib
 import json
 import os
 import sys
+import time
 
 args = sys.argv[1:]
 print("stand-in converter argv", json.dumps(args))
@@ -1223,6 +1244,17 @@ for name in ("PYTHONPATH", "PYTHONIOENCODING", "PYTHONUNBUFFERED"):
 sys.stdout.flush()
 with open("stand_in.json", encoding="utf-8") as handle:
     plan = json.load(handle).get("convert", {})
+if plan.get("wait"):
+    # a real Ctrl+C of the console comes while the converter waits, before it has written anything
+    try:
+        with open(plan["wait"], "w", encoding="utf-8") as handle:
+            handle.write(str(os.getpid()))
+        time.sleep(90)
+    except KeyboardInterrupt:
+        print("stand-in converter interrupted", flush=True)
+        sys.exit(130)
+    print("stand-in converter: no Ctrl+C came", flush=True)
+    sys.exit(9)
 if plan.get("exit"):
     for line in plan.get("lines", []):
         print(json.dumps(line))
@@ -1586,6 +1618,50 @@ def test_a_conversion_that_fails_starts_no_line(tmp_path: Path) -> None:
     before = snapshot(root)
     assert_refused(run_script(root, ["-Case", CASE, "-Py", sys.executable]), root, before,
                    r"refused: runs\Case9_local1_xl.sheets.console.txt stands already")
+
+
+def test_one_real_ctrl_c_in_the_conversion_starts_no_line(tmp_path: Path) -> None:
+    # as the test of one real Ctrl+C in the chain: the script runs in a console of its own (made without a
+    # window), and one Ctrl+C goes to every process of that console while the stand-in converter waits. The
+    # converter ends with exit 130, as the package does; the script waits for its end (its wait for the
+    # converter is one call, which the Ctrl+C does not cut short), writes the console file's last line and the
+    # window's end line with the converter's lines, starts no line and ends with exit 2, as after any other
+    # exit of the converter (amendment 234, 234.4 item 6 (c))
+    ready = tmp_path / "convert_ready.txt"
+    root = make_tree(tmp_path, books="both", plan={"1": {}, "2": {}, "convert": {"wait": str(ready)}})
+    spec = {
+        "command": [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
+                    str(root / "case_studies" / RUN_SCRIPT.name), "-Case", CASE, "-Py", sys.executable],
+        "cwd": str(root), "env": child_env(tmp_path), "ready": str(ready),
+        "window": str(tmp_path / "window.txt"), "result": str(tmp_path / "result.json"),
+    }
+    (tmp_path / "driver.py").write_text(DRIVER, encoding="utf-8")
+    (tmp_path / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
+    subprocess.run([sys.executable, str(tmp_path / "driver.py"), str(tmp_path / "spec.json")], cwd=tmp_path,
+                   creationflags=subprocess.CREATE_NO_WINDOW, timeout=300)
+    for _ in range(300):
+        if (tmp_path / "result.json").exists():
+            break
+        time.sleep(0.1)
+    seen = json.loads((tmp_path / "result.json").read_text(encoding="utf-8"))
+    if seen.get("abort"):
+        pytest.skip(seen["abort"])
+    window = (tmp_path / "window.txt").read_bytes().decode("utf-8", "replace")
+    out = [line.rstrip() for line in window.splitlines() if line.strip()]
+    assert seen.get("ready") and seen.get("sent") and not seen.get("killed"), (seen, out)
+    assert seen["exit"] == 2, (seen, out)
+    last = (r"run Case9_local1_xl: converter exit 130; no line started"
+            r" (see the console file runs\Case9_local1_xl.sheets.console.txt)")
+    assert_in_order(out, ["[sheets] Converting the workbooks into the JSON files...",
+                          re.compile(re.escape("[sheets] FAILED: exit 130 in ") + r"\dm\d\ds"),
+                          "stand-in converter argv ", "stand-in converter interrupted", last])
+    assert out[-1] == last, out
+    assert not any(row.startswith(("line 1", "line 2", "[1/10")) for row in out)
+    for name in ("Case9_local1_xl", "Case9_local1_xl.console.txt", "Case9_local1_xl.sheets"):
+        assert not (root / "runs" / name).exists()
+    rows = console_text(root, "Case9_local1_xl.sheets.console.txt").rstrip().splitlines()
+    assert "stand-in converter interrupted" in rows
+    assert re.fullmatch(r"end \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC ; exit 130", rows[-1]), rows
 
 
 @pytest.mark.parametrize("books, reactions", [("both", True), ("case", False)], ids=["source_workbook", "source_json"])

@@ -4,16 +4,25 @@ The seven case studies of `case_studies`, `cs4` and `Test1` to `Test6`, in the w
 
 Before the first run, set up the clone as the section "Before the first run" of `case_studies\README.md` says. That section stands in `case_studies\README.md` alone, and a refusal of the copied run script names it there.
 
+## Words used here
+
+- A run: one start of the run script for one case. The script starts two commands, one after the other. Line 1 is the chain: the stages from the drawing to the dry run (`checks`, `fork`, `basis`, `d0`, `loop`, `accept`, `export`, `dry_run`). Line 2 is the search, the optimization itself; it starts only after line 1 has ended with exit 0.
+- A run of record: one of the project's own runs whose results are reported, started from the JSON folders of `case_studies` at one fixed commit.
+- `record_check`: the project's check that every input of a run of record is the file that git holds at the run's commit.
+- The sets: the six test cases `Test1` to `Test6`. `cs4` is the development case.
+- The loaders: the code that reads a JSON file of a case (`answers.json`, `source.json`, `reactions.json`) and checks it against its format before a stage uses it.
+- `-Machine B`: `B` is only a short label of the computer, as in the run name `Test1_B1_xl`. Any label of letters and digits does.
+
 ## The files of one case
 
 | File | What it is |
 | --- | --- |
 | `downloads/CASE.png`, the drawing | a byte copy of `case_studies\CASE\downloads\CASE.png` |
-| `setting_CASE.xlsx`, the settings workbook | a byte copy of `case_studies\CASE\setting_CASE.xlsx`. Do not save it in Excel: each run records its SHA-256, line 2 refuses a workbook that differs from line 1's, and a test holds it equal to its original. |
+| `setting_CASE.xlsx`, the settings workbook | a byte copy of `case_studies\CASE\setting_CASE.xlsx`. Do not save it in Excel: these words hold for the seven copied workbooks of this folder, which a test holds equal to their originals, and each run records the workbook's SHA-256, so line 2 refuses a workbook that differs from line 1's. A new case makes its own settings workbook ("A new case", step 3). |
 | `case_CASE.xlsx`, the case workbook | the answer sheet (`answers.json`), and the reactions (`reactions.json`) where the case has them (`cs4` alone) |
 | `source_CASE.xlsx`, the source workbook | the source sheet (`source.json`), with the case label, the image's file name and the image's SHA-256 of the drawing record (`drawing.json`) |
 
-A case folder here holds no JSON file. The package's own commands wrote the two workbooks of each case from the JSON files of `case_studies` (`from-json --empty-pin` and `source-from-json`), never by hand. The cell `source_sheet_sha256` of each case workbook is empty: the conversion fills it with the SHA-256 of the source file that it writes. The cell `image_sha256` of each source workbook here is typed, and the conversion checks it against the image.
+A case folder here holds no JSON file. The package's own commands wrote the two workbooks of each case from the JSON files of `case_studies`, never by hand ("From JSON files to workbooks" below). The cell `source_sheet_sha256` of each case workbook is empty: the conversion fills it with the SHA-256 of the source file that it writes. The cell `image_sha256` of each source workbook here is typed, and the conversion checks it against the image. A SHA-256 in either cell is written as 64 hexadecimal digits in lower-case letters, as the cell's note says. The conversion compares a typed hash exactly, so it refuses the same digits in upper-case letters (exit 3).
 
 At the top of this folder stand `run_case_study.ps1` and `show_runs.ps1`, byte copies of the two scripts of `case_studies` (a test holds them equal).
 
@@ -27,9 +36,16 @@ At the top of this folder stand `run_case_study.ps1` and `show_runs.ps1`, byte c
    .venv\Scripts\python.exe -m sketch2sim.optim.case_sheet source-new case_studies_excel\CASE\source_CASE.xlsx
    ```
 
-3. Put the drawing as `downloads\CASE.png` and the settings workbook as `setting_CASE.xlsx` into the case folder.
-4. Fill the source workbook first. Each header cell has a note: point at the cell to read it. In sheet `source`, type the case label into the cell `case`, the source into `citation`, and `downloads/CASE.png` into `image_file`. Leave `image_sha256` empty: the conversion fills it with the image's SHA-256. In sheet `lines`, one line of the source per row, each with an id of its own: type `p01` in the first row and drag it down, and Excel counts on. A value made of parts (a composition or a list) goes into sheet `parts`, one row per part. Sheet `not_given` records what the source does not give.
-5. Fill the case workbook. Its cell `case` holds the same case label: the conversion refuses two workbooks that name different cases. Leave its cell `source_sheet_sha256` empty. In an entry whose source is `drawing` or `answer`, the cell `source_ref` names the id of the source's line (for the package and the purity, the cells `package_source_ref` and `purity_source_ref`). Left empty, such a cell is filled by the conversion with the id of the one line that has the entry's quantity, value, unit, bases and place, and the conversion stops where no line or more than one line has them.
+3. Put the drawing as `downloads\CASE.png` into the case folder. Make the settings workbook `setting_CASE.xlsx` from the template that the repository ships, fill its sheet `run` (`run_name` first, then `production_target`, `product_name` and, where the case sets one, `purity_min`), save it, and check it:
+
+   ```powershell
+   .venv\Scripts\python.exe -m sketch2sim.optim.settings new case_studies_excel\CASE\setting_CASE.xlsx
+   .venv\Scripts\python.exe -m sketch2sim.optim.settings check case_studies_excel\CASE\setting_CASE.xlsx
+   ```
+
+   `new` copies the template and refuses a file that stands already; `check` says `accepted` when the workbook loads. The paragraph "Settings workbook and the loader C0" of the top `README.md` of the repository, and section 1 of `docs/optimization/sprint/USER_SHEET.md`, say what this workbook holds. It is yours: save it in Excel while you fill it. Once a run has started, leave it as it is, since line 2 refuses a workbook that differs from line 1's.
+4. Fill the source workbook first. Each header cell has a note: point at the cell to read it. In sheet `source`, type the case label into the cell `case`, the source into `citation`, and `downloads/CASE.png` into `image_file`. Leave `image_sha256` empty: the conversion fills it with the image's SHA-256 (a typed one is 64 hexadecimal digits in lower-case letters). In sheet `lines`, one line of the source per row, each with an id of its own: type `p01` in the first row and drag it down, and Excel counts on. A value made of parts (a composition or a list) goes into sheet `parts`, one row per part. Sheet `not_given` records what the source does not give.
+5. Fill the case workbook. Its sheets, in their order: `case`, one row: the case label in `case` (the same as in the source workbook: the conversion refuses two workbooks that name different cases), `answers_version` 1, `status` `draft` (or `confirmed`, once the user has confirmed each value), and `package`, `not given` or the property package's name as HYSYS lists it; `reactions_version` only where the case has reactions; leave `source_sheet_sha256` empty. `components`: one component per row, by its HYSYS library name. `product`: the product stream's label on the drawing, its component, and its purity as a mole fraction. `values`: one answer entry per row, the feed values and the values that a row of `columns` names. `compositions`: the fractions of each composition, one row per component. `columns`: one distillation column per row, where the drawing has one. `answers_to_questions`: assisted answers only, after a failed run, from version 2; leave it empty at first. The seven sheets from `reactions` to `limits` hold the reactions and the limits on a unit, only where the drawing has a reactor (of the seven cases here, `cs4` alone). Each header cell has a note, and `docs/optimization/sprint/USER_SHEET.md` says what a case may hold and where each value must come from. In an entry whose source is `drawing` or `answer`, the cell `source_ref` names the id of the source's line (for the package and the purity, the cells `package_source_ref` and `purity_source_ref`). Left empty, such a cell is filled by the conversion with the id of the one line that has the entry's quantity, value, unit, bases and place, and the conversion stops where no line or more than one line has them.
 6. Check the case workbook alone, then both workbooks together by the conversion into a new folder of your own. The command makes the folder, and it refuses a file of its names that stands there already, so give each check a new folder, or delete the old one first:
 
    ```powershell
@@ -37,8 +53,49 @@ At the top of this folder stand `run_case_study.ps1` and `show_runs.ps1`, byte c
    .venv\Scripts\python.exe -m sketch2sim.optim.case_sheet case-to-json --case-workbook case_studies_excel\CASE\case_CASE.xlsx --source-workbook case_studies_excel\CASE\source_CASE.xlsx --image case_studies_excel\CASE\downloads\CASE.png --out runs\CASE_check
    ```
 
-   Exit 0 means that the two workbooks convert and that the loaders accept the JSON files written. The chain's own answer check comes later, at the first stage of a run (`checks`). At any other exit the command prints lines that name the place (the sheet and the cell where it has one), never a value.
+   Exit 0 means that the two workbooks convert and that the loaders accept the JSON files written. The chain's own answer check comes later, at the first stage of a run (`checks`). At any other exit the command prints one line for each problem ("Exit codes and output lines" below).
 7. Commit the files of the case folder, added by name, before the first run ("Limits" below).
+
+## Exit codes and output lines
+
+Each command of the package, `python -m sketch2sim.optim.case_sheet COMMAND`, ends with one of these exit codes:
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | done |
+| 2 | a usage error: the command or a flag is missing, unknown, or not allowed with another; the command prints its usage and the line `{"code": "usage"}` |
+| 3 | refused: a problem of an input file, of a path, of a workbook or of a loader, one line for each; the command leaves no file written |
+| 4 | the contents differ (`roundtrip`, `compare` and `source-compare`) |
+| 5 | an error of the converter itself: the line `{"code": "internal"}` |
+| 6 | equal in every value, but the keys of an object stand in another order than in the file compared (lines `key_order`) |
+| 7 | equal in every value that the code reads, but the empty list of limits of a reactions file is written in the other form (a line `absent_key`) |
+| 130 | stopped by Ctrl+C; the command removes what it had written |
+
+Each line of the output is one JSON object. It names the problem by a code word and its place, never a value. For example, `check` prints this line for a made-up case workbook whose cell `status` holds a word that is not in its list:
+
+```text
+{"code": "not_in_list", "sheet": "case", "cell": "D2", "rule": "a cell with a list holds one of the words of its list, which are the formats' words"}
+```
+
+`code` names the kind of problem. `sheet` and `cell` give its place in a workbook. Any other place is given by `file`, the role of a file (as `source_workbook` or `image`), and by `where`: a key path inside the file, the word `file` for the whole file, or the role of a path of the command line (as `dest`, the workbook to write). `rule` gives the rule that the place breaks, where the line has one.
+
+## From JSON files to workbooks
+
+The two workbooks of each case here were written from the JSON files of `case_studies` by these commands, from the root of the clone (`CASE` is the case label):
+
+```powershell
+.venv\Scripts\python.exe -m sketch2sim.optim.case_sheet from-json --answers case_studies\CASE\answers.json --empty-pin case_studies_excel\CASE\case_CASE.xlsx
+.venv\Scripts\python.exe -m sketch2sim.optim.case_sheet source-from-json --source case_studies\CASE\source.json --drawing case_studies\CASE\drawing.json case_studies_excel\CASE\source_CASE.xlsx
+```
+
+For `cs4`, the first command also takes `--reactions case_studies\cs4\reactions.json` (before `--empty-pin`), and the second also takes `--image-file downloads/cs4.png` (before the workbook's name), since cs4's drawing record names the image's original place ("Limits" below). `--empty-pin` leaves the cell `source_sheet_sha256` empty, so that the conversion fills it; `--image-file` gives the text of the cell `image_file` in place of the drawing record's. Each command refuses a workbook that stands already (exit 3). Each workbook was then compared with the files that it came from:
+
+```powershell
+.venv\Scripts\python.exe -m sketch2sim.optim.case_sheet compare --workbook case_studies_excel\CASE\case_CASE.xlsx --answers case_studies\CASE\answers.json --empty-pin
+.venv\Scripts\python.exe -m sketch2sim.optim.case_sheet source-compare --workbook case_studies_excel\CASE\source_CASE.xlsx --source case_studies\CASE\source.json --drawing case_studies\CASE\drawing.json
+```
+
+For `cs4`, `compare` also takes `--reactions case_studies\cs4\reactions.json`. With `--empty-pin`, `compare` leaves the pin out and says so in one line (`not_compared`). `compare` ends with exit 0 for all seven cases; for `source-compare`, see "Limits".
 
 ## Filter, do not sort
 
@@ -69,7 +126,7 @@ At the real start, before line 1, the script converts the two workbooks with `ca
 - `drawing.json`, with the case, the source file and its SHA-256, and the image's file name and its SHA-256;
 - the record `sheet_conversion.json`, with the SHA-256 of each workbook, of the image and of each file written.
 
-The converter's output goes to `runs\RUNNAME.sheets.console.txt`. The two lines then take `--answers` and `--source-sheet` from that folder, and `--reactions` where the conversion wrote that file. `case_studies\README.md`, "The workbook form", says the rest: what the window shows, a failed conversion, and `-SearchOnly`.
+The converter's output goes to `runs\RUNNAME.sheets.console.txt`. The two lines then take `--answers` and `--source-sheet` from that folder, and `--reactions` where the conversion wrote that file. A Ctrl+C during the conversion stops the converter (exit 130): the window then shows `run RUNNAME: converter exit 130; no line started`, and the script ends with exit 2. `case_studies\README.md`, "The workbook form", says the rest: what the window shows, a failed conversion, and `-SearchOnly`.
 
 ## Limits
 

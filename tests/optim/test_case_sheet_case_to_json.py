@@ -154,6 +154,29 @@ def test_a_typed_pin_of_other_bytes_is_refused_at_its_cell_and_nothing_is_writte
     assert not out.exists()
 
 
+def test_a_typed_pin_in_upper_case_letters_is_refused_at_its_cell(tmp_path, capsys):
+    # the compare of a typed hash stays exact, as the chain's is: a hash is written in lower-case
+    # letters (amendment 234, 234.4 item 6 (d))
+    case_book, source_book, image = _case(tmp_path, capsys, empty_pin=False)
+    _set(case_book, "case", "source_sheet_sha256", 2, examples.answers_example()["source_sheet_sha256"].upper())
+    out = tmp_path / "out"
+    assert _convert(capsys, case_book, source_book, image, out) == (
+        3, [{"code": "source_sheet", "sheet": "case", "cell": "E2"}])
+    assert not out.exists()
+
+
+def test_a_typed_image_hash_in_upper_case_letters_is_refused_at_its_cell(tmp_path, capsys):
+    # the same for the cell image_sha256, whose rule says how a hash is written (amendment 234, 234.4
+    # item 6 (d))
+    case_book, source_book, image = _case(tmp_path, capsys)
+    _set(source_book, "source", "image_sha256", 2, IMAGE_SHA.upper())
+    out = tmp_path / "out"
+    assert _convert(capsys, case_book, source_book, image, out) == (3, [
+        {"code": "image", "sheet": "source", "cell": "D2", "file": "source_workbook", "rule": commands.RULE_IMAGE}])
+    assert not out.exists()
+    assert "lower-case letters" in commands.RULE_IMAGE
+
+
 def test_the_second_way_writes_the_reactions_file_between_the_answers_and_the_drawing_record(tmp_path, capsys):
     answers = examples.answers_full()
     answers["source_sheet_sha256"] = hashlib.sha256(commands.dump(examples.source_sheet())).hexdigest()
