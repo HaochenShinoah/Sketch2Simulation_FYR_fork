@@ -32,7 +32,7 @@ ORIGINALS = {
 }
 """Where each of cs4's files stands in the repository (217.2, item 2)."""
 RUN_FOLDERS = frozenset({"fork", "d0", "loop", "base", "search", "runs"})
-"""Names of a run's folders, none of which the folder holds (217.2, item 1)."""
+"""Names of a run's folders, none of which the folder holds (217.2, item 7 (d))."""
 ATTRIBUTE = "case_studies/** -text"
 """The line of ``.gitattributes`` that keeps the folder byte for byte (217.2, item 4)."""
 LOCK = "~$"
@@ -86,23 +86,41 @@ def test_the_folders_are_the_seven_cases_and_each_holds_its_files():
         assert _listed(FOLDER / case) == files_of(case), case
 
 
+def _drawing_holds(case: str) -> tuple[bool, bool, bool]:
+    """What the stage ``checks`` of a development case finds in the case's
+    ``drawing.json`` (``tools/sprint/run_case.py``, its development branch): whether
+    the file reads as a JSON object; whether its ``"source_sheet"."sha256"`` is the
+    SHA-256 of ``source.json``; whether the SHA-256 of the drawing is one of the
+    strings under its ``"images"`` at any depth. A file that cannot be read or parsed
+    reads as no object, as there. The two hashes are taken before the file is parsed,
+    and only booleans leave this function, so that no failure shows the file."""
+    folder = FOLDER / case
+    sheet_sha = _sha(folder / "source.json")
+    drawing_sha = _sha(folder / "downloads" / f"{case}.png")
+    try:
+        record = json.loads((folder / "drawing.json").read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        record = None
+    if not isinstance(record, Mapping):
+        return False, False, False
+    sheet = record.get("source_sheet")
+    recorded = sheet.get("sha256") if isinstance(sheet, Mapping) else None
+    return (
+        True,
+        sheet_sha == recorded,
+        drawing_sha in set(_strings(record.get("images"))),
+    )
+
+
 @pytest.mark.parametrize("case", CASES)
 def test_the_drawing_record_holds_the_hashes_of_the_source_sheet_and_the_drawing(case):
     """(b) The SHA-256 of ``source.json`` equals ``"source_sheet"."sha256"`` of the
     case's ``drawing.json``, and the SHA-256 of the drawing is one of the strings under
     its ``"images"`` at any depth: the stage ``checks`` of a development case."""
-    folder = FOLDER / case
-    record = json.loads((folder / "drawing.json").read_text(encoding="utf-8"))
-    is_object = isinstance(record, Mapping)
-    assert is_object, f"{case}: drawing.json holds no JSON object"
-    sheet = record.get("source_sheet")
-    recorded = sheet.get("sha256") if isinstance(sheet, Mapping) else None
-    same = _sha(folder / "source.json") == recorded
+    is_object, same, found = _drawing_holds(case)
+    assert is_object, f"{case}: drawing.json is missing, unreadable or no JSON object"
     assert same, (
         f"{case}: the SHA-256 of source.json is not drawing.json's source_sheet"
-    )
-    found = _sha(folder / "downloads" / f"{case}.png") in set(
-        _strings(record.get("images"))
     )
     assert found, (
         f"{case}: the SHA-256 of the drawing is not under drawing.json's images"
