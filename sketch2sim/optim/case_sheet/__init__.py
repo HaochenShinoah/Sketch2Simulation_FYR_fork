@@ -19,11 +19,18 @@ Commands (``python -m sketch2sim.optim.case_sheet COMMAND``)::
     to-json WORKBOOK --out FOLDER [--source-sheet FILE]
                                                     answers.json, reactions.json (when the
                                                     workbook holds a reaction) and the
-                                                    record sheet_conversion.json
-    from-json --answers FILE [--reactions FILE] [--record FILE] DEST
+                                                    record sheet_conversion.json; with the
+                                                    source file, an empty
+                                                    source_sheet_sha256 is filled from it
+    case-to-json --case-workbook FILE --out FOLDER --source-sheet FILE
+                                                    a whole case: the same files, into a
+                                                    folder of fixed names
+    from-json --answers FILE [--reactions FILE] [--record FILE] [--empty-pin] DEST
                                                     the workbook that holds the two files
+                                                    (with --empty-pin, its cell
+                                                    source_sheet_sha256 left empty)
     roundtrip --answers FILE [--reactions FILE]     from-json, then to-json, in memory
-    compare --workbook WORKBOOK --answers FILE [--reactions FILE]
+    compare --workbook WORKBOOK --answers FILE [--reactions FILE] [--empty-pin]
                                                     the workbook's content against files
     self-check                                      the converter's own check, in memory
 

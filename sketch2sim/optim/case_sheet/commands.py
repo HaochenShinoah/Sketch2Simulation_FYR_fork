@@ -18,6 +18,18 @@ over an existing file), and it removes what it wrote when it stops part way. A p
 named by its role on the command line (``dest``, ``record``, ``out``) or by the fixed name
 that the converter gives a file, never by a name that the user chose. No command prints a
 value, an id or a label of the sheet, and none prints a traceback.
+
+The pin ``source_sheet_sha256`` of the case sheet (amendment 226, 226.5 item 5, and
+amendment 227, 227.3 items 1 and 2): with a source file given (``--source-sheet``), a typed
+pin is checked against the file's SHA-256 and an empty one is filled with it, at its place
+in the key order, and the record says which (``typed`` or ``filled``); without a source
+file an empty pin stays a refusal (of the answers loader). A source file that fills an
+empty pin must pass the source format's check (``check_source`` of the loader), each problem
+named by its place. The record names the cell's way under ``source_sheet_sha256_cell``.
+``from-json --empty-pin`` writes the workbook with the pin's cell empty, and ``compare
+--empty-pin`` leaves the key out. ``case-to-json`` converts a whole case: its case workbook
+with its source file (``--source-sheet``), into a folder of fixed names that it makes where
+it is missing.
 """
 
 from __future__ import annotations
@@ -51,25 +63,37 @@ __all__ = [
     "OK",
     "RECORD_FORMAT",
     "REFUSED",
+    "apply_pin",
     "dump",
     "fill_source_refs",
     "hold",
     "parse_json",
     "read_back",
+    "run_case_to_json",
     "run_check",
     "run_compare",
     "run_from_json",
     "run_new",
     "run_roundtrip",
     "run_to_json",
+    "without_pin",
 ]
 
 RECORD_FORMAT = "s2s-sheet-conversion-1"
 RECORD_NAME = "sheet_conversion.json"
 ANSWERS_NAME = "answers.json"
 REACTIONS_NAME = "reactions.json"
+SOURCE_NAME = "source.json"
+DRAWING_NAME = "drawing.json"
 OUT_NAMES = (ANSWERS_NAME, REACTIONS_NAME, RECORD_NAME)
 """The fixed names of the files that ``to-json`` writes into its folder."""
+CASE_OUT_NAMES = (SOURCE_NAME, ANSWERS_NAME, REACTIONS_NAME, DRAWING_NAME, RECORD_NAME)
+"""The fixed names of the files that ``case-to-json`` writes into its folder (the source
+file and the drawing record where the source comes from a workbook)."""
+PIN = "source_sheet_sha256"
+"""The key of the case sheet that pins the source file by its SHA-256."""
+PIN_CELL = "source_sheet_sha256_cell"
+"""The record's key for the way of the pin's cell: ``typed``, ``filled`` or ``left empty``."""
 SOURCE = "source"
 CONVERTER = "sketch2sim.optim.case_sheet"
 OK, REFUSED, DIFFERS, INTERNAL, KEY_ORDER, ABSENT_KEY = 0, 3, 4, 5, 6, 7
@@ -328,14 +352,16 @@ def run_new(dest: str | Path, sheets: tuple[cat.Sheet, ...] = cat.SHEETS) -> tup
 
 
 def run_from_json(answers: str | Path, reactions: str | Path | None, dest: str | Path,
-                  record: str | Path | None = None) -> tuple[int, Lines]:
+                  record: str | Path | None = None, empty_pin: bool = False) -> tuple[int, Lines]:
     """``from-json``: the workbook that holds the two files. It is made and read back in
     memory first, and written when it holds both files' content: exactly (exit 0), or with
     the keys of an object in another order (6) or a reactions file's missing ``limits`` as
     an empty list (7), each listed with its place and counted. Else nothing is written
     (exit 3: the line ``not_held``, then the differences). With ``record``, the record
     ``sheet_conversion.json`` of the conversion is written too, with the counts
-    (``listed``)."""
+    (``listed``). With ``empty_pin`` (``--empty-pin``) the workbook leaves the cell
+    ``source_sheet_sha256`` empty, for ``to-json --source-sheet`` to fill, and holds the
+    rest of the files' content; the record says so."""
     dest = Path(dest)
     if record is not None and _same_file(record, dest):
         return REFUSED, [Problem("same_path", where="record").line()]
@@ -346,6 +372,8 @@ def run_from_json(answers: str | Path, reactions: str | Path | None, dest: str |
     inputs, data_a, data_r, problems = _inputs(answers, reactions)
     if problems:
         return REFUSED, _lines(problems)
+    if empty_pin:
+        data_a = without_pin(data_a)
     data, out, kinds, code = hold(data_a, data_r)
     if code == DIFFERS:
         # a workbook that would not hold the content is never written
@@ -366,6 +394,8 @@ def run_from_json(answers: str | Path, reactions: str | Path | None, dest: str |
                 "content_held": True,
                 "listed": _tally(kinds),
             }
+            if empty_pin:
+                content[PIN_CELL] = "left empty"
             problem = _create(Path(record), dump(content), "record", written)
     except BaseException:
         _remove(written)
@@ -395,17 +425,21 @@ def run_check(workbook: str | Path) -> tuple[int, Lines]:
     return (REFUSED if problems else OK), _lines(problems)
 
 
-def run_compare(workbook: str | Path, answers: str | Path, reactions: str | Path | None) -> tuple[int, Lines]:
+def run_compare(workbook: str | Path, answers: str | Path, reactions: str | Path | None,
+                empty_pin: bool = False) -> tuple[int, Lines]:
     """``compare``: the content that the workbook holds against the two files; exit 0 only
     when it is equal by value and in the order of every object's keys; 7 when a reactions
     file's missing ``limits`` is the only difference besides key order; 6 when key order
-    alone differs; 4 when anything else differs."""
+    alone differs; 4 when anything else differs. With ``empty_pin`` (``--empty-pin``) the
+    answers file's ``source_sheet_sha256`` is left out: the workbook's cell is empty."""
     built, problems = read_back(workbook)
     if built is None or problems:
         return REFUSED, _lines(problems)
     _, data_a, data_r, problems = _inputs(answers, reactions)
     if problems:
         return REFUSED, _lines(problems)
+    if empty_pin:
+        data_a = without_pin(data_a)
     out, kinds = _differences(data_a, data_r, built)
     out_lines, kind_lines = _lines(out), _lines(kinds)
     return _code(out_lines, kind_lines), kind_lines + out_lines + _counts(kind_lines)
@@ -521,15 +555,80 @@ def _unique(problems: list[Problem]) -> list[Problem]:
     return out
 
 
+def without_pin(answers: Any) -> Any:
+    """The answers without the key ``source_sheet_sha256`` (a new object); anything else as
+    it is."""
+    if isinstance(answers, dict) and PIN in answers:
+        return {key: value for key, value in answers.items() if key != PIN}
+    return answers
+
+
+def _with_pin(answers: Mapping[str, Any], sha: str) -> dict[str, Any]:
+    """The answers with the pin at its place of the fixed key order of ``answers.json``."""
+    out: dict[str, Any] = {}
+    for key in cat.ANSWERS_KEYS:
+        if key == PIN:
+            out[key] = sha
+        elif key in answers:
+            out[key] = answers[key]
+    for key, value in answers.items():
+        out.setdefault(key, value)
+    return out
+
+
+def apply_pin(built: Built, source_sha: str) -> tuple[str | None, Problem | None]:
+    """The case sheet's pin against the SHA-256 of the source file (226.5 item 5; 227.3
+    item 2): a typed pin is checked (``typed``); an empty one is filled with it in
+    ``built.answers``, at its place after ``status`` (``filled``). A typed pin that differs
+    is the problem ``source_sheet`` at its cell, and nothing changes."""
+    if PIN not in built.answers:
+        built.answers = _with_pin(built.answers, source_sha)
+        return "filled", None
+    if built.answers[PIN] != source_sha:
+        sheet, cell = built.places[PIN]
+        return None, Problem("source_sheet", sheet=sheet, cell=cell)
+    return "typed", None
+
+
+def _source_problems(source: Any) -> list[Problem]:
+    """The source format's check (``check_source`` of the loader) on a source file that
+    fills an empty pin: one line per problem, named by its place and the loader's code word,
+    never by its text."""
+    out = []
+    for code, text in _answers.check_source(source):
+        where = _answers.problem_where(text) if isinstance(text, str) else "sheet"
+        out.append(Problem("source_loader", file=SOURCE, where=where,
+                           extra=(("loader_code", code if code in _answers.ERRORS else "format"),)))
+    return _unique(out)
+
+
 def run_to_json(workbook: str | Path, out: str | Path, source_sheet: str | Path | None = None) -> tuple[int, Lines]:
     """``to-json``: ``answers.json``, ``reactions.json`` when the workbook holds a reaction,
     and the record ``sheet_conversion.json``, into the folder ``out``.
 
-    With ``source_sheet``, each empty source_ref cell is filled from it (A.10), after its
-    SHA-256 is checked against the case sheet's ``source_sheet_sha256``. The real loaders
-    run on what was written (``load_answers`` and ``read_reactions``); if one refuses, the
-    files written, and the folders made, are removed and the command stops.
+    With ``source_sheet``, the case sheet's ``source_sheet_sha256`` is checked against the
+    file's SHA-256 where it is typed and filled with it where it is empty (the record says
+    which), and each empty source_ref cell is filled from the file (A.10). Without it an
+    empty pin is refused by the answers loader. The real loaders run on what was written
+    (``load_answers`` and ``read_reactions``); if one refuses, the files written, and the
+    folders made, are removed and the command stops.
     """
+    return _convert(workbook, out, source_sheet, "to-json", OUT_NAMES)
+
+
+def run_case_to_json(case_workbook: str | Path, out: str | Path, source_sheet: str | Path) -> tuple[int, Lines]:
+    """``case-to-json``: a whole case's JSON files from its workbooks, into the folder
+    ``out``, which it makes where it is missing (227.3 item 3). With ``source_sheet``
+    (``--source-sheet``: the source stays JSON) it converts the case workbook as ``to-json
+    --source-sheet`` does and writes ``answers.json`` with the pin checked or filled,
+    ``reactions.json`` where the workbook holds a reaction, and the record. A file of any
+    of its fixed names in ``out`` is refused, also one that this conversion would not
+    write."""
+    return _convert(case_workbook, out, source_sheet, "case-to-json", CASE_OUT_NAMES)
+
+
+def _convert(workbook: str | Path, out: str | Path, source_sheet: str | Path | None, command: str,
+             names: tuple[str, ...]) -> tuple[int, Lines]:
     raw, problems = _read(workbook, WORKBOOK)
     if raw is None:
         return REFUSED, _lines(problems)
@@ -540,22 +639,28 @@ def run_to_json(workbook: str | Path, out: str | Path, source_sheet: str | Path 
     if out.exists() and not out.is_dir():
         return REFUSED, [Problem("not_a_folder", where="out").line()]
     # every fixed name is refused, also one that this workbook would not write
-    problems = [Problem("exists", where=name) for name in OUT_NAMES if (out / name).exists()]
+    problems = [Problem("exists", where=name) for name in names if (out / name).exists()]
     if problems:
         return REFUSED, _lines(problems)
     filled: list[str] = []
     source_record = None
+    pin = None
     if source_sheet is not None:
         source_raw, problems = _read(source_sheet, SOURCE)
         if source_raw is None:
             return REFUSED, _lines(problems)
-        if _sha256(source_raw) != built.answers.get("source_sheet_sha256"):
-            sheet, cell = built.places["source_sheet_sha256"]
-            return REFUSED, [Problem("source_sheet", sheet=sheet, cell=cell).line()]
+        pin, problem = apply_pin(built, _sha256(source_raw))
+        if problem is not None:
+            return REFUSED, [problem.line()]
         try:
             source = parse_json(source_raw)
         except ValueError:
             return REFUSED, [Problem("json", file=SOURCE, where="file").line()]
+        if pin == "filled":
+            # the pin takes the file by its hash alone: the file must be a source sheet
+            problems = _source_problems(source)
+            if problems:
+                return REFUSED, _lines(problems)
         filled, problems = fill_source_refs(built, source)
         if problems:
             return REFUSED, _lines(problems)
@@ -584,7 +689,7 @@ def run_to_json(workbook: str | Path, out: str | Path, source_sheet: str | Path 
                 "format": RECORD_FORMAT,
                 "converter": CONVERTER,
                 "converter_version": CONVERTER_VERSION,
-                "command": "to-json",
+                "command": command,
                 "workbook": {"file": Path(workbook).name, "sha256": _sha256(raw)},
                 "outputs": files,
                 "loaders": {"answers": "load_answers: accepted"}
@@ -592,6 +697,7 @@ def run_to_json(workbook: str | Path, out: str | Path, source_sheet: str | Path 
             }
             if source_record is not None:
                 record["source_sheet"] = source_record
+                record[PIN_CELL] = pin
                 record["filled_source_ref"] = filled
             problem = _create(out / RECORD_NAME, dump(record), RECORD_NAME, written)
     except BaseException:

@@ -7,9 +7,12 @@ check passes, 5 otherwise. The checks: the catalogue's own form; its closed list
 the loaders' lists; its key lists against the loaders' keys; the made-up examples use every
 key; the empty workbook passes ``check``; the examples go through the workbook and back
 unchanged; what comes back passes the loaders' checks that run in memory; an empty
-source-line cell is filled as ``to-json --source-sheet`` fills it; and a refusal never
-names a value. The same for the source workbook (``source_*``): its catalogue's form, its
-lists against the loader's, the word of a line's reading against the loader's check 2, the
+source-line cell is filled as ``to-json --source-sheet`` fills it; the pin
+``source_sheet_sha256`` is checked where it is typed and filled where it is empty, as
+``to-json --source-sheet`` does both, a file that is not a source sheet fills no pin, and
+without a source file an empty pin stays a refusal of the loader; and a refusal never names
+a value. The same for the source workbook (``source_*``): its catalogue's form, its lists
+against the loader's, the word of a line's reading against the loader's check 2, the
 made-up source's keys and shapes, its empty template read back, the made-up source in its
 tables and through the writer and the reader, and a refusal that never names a value.
 """
@@ -28,7 +31,7 @@ from . import commands, examples, source_convert
 from .compare import compare_content
 from .convert import ABSENT, to_tables
 from .reader import read_workbook
-from .tables import Problem, check_cells
+from .tables import Problem, check_cells, make_table
 from .writer import build_workbook, dropdown_rule, workbook_bytes
 
 __all__ = ["CHECKS", "run"]
@@ -193,6 +196,44 @@ def _fill() -> bool:
     wanted = [e["id"] for _, e in _answers.iter_entries(original) if e.get("source") in ("drawing", "answer")]
     out, kinds = compare_content(original, built.answers, "answers")
     return not problems and not out and not kinds and sorted(filled) == sorted(wanted)
+
+
+def _pin() -> bool:
+    """Both ways of the pin, as ``to-json --source-sheet`` takes them: a typed pin is checked
+    and kept, and one that differs is refused at its cell with nothing changed; an empty pin
+    (``from-json --empty-pin``) is filled at its place of the key order, so that the file
+    comes back byte for byte; a file that is not a source sheet fills no pin; without a
+    source file an empty pin stays a refusal of the loader."""
+    original = examples.answers_example()
+    sha = original[commands.PIN]
+    data, out, kinds, code = commands.hold(original, ABSENT)
+    if data is None or code != commands.OK:
+        return False
+    typed, problems = commands.read_back(data)
+    if typed is None or problems or commands.apply_pin(typed, sha) != ("typed", None):
+        return False
+    pin, problem = commands.apply_pin(typed, "0" * 64)
+    if pin is not None or problem is None or problem.code != "source_sheet":
+        return False
+    # the cell by the catalogue's column order, not by the reader's own map of the header
+    cell = make_table(cat.sheet("case"), ()).cell(2, commands.PIN)
+    if (problem.sheet, problem.cell) != ("case", cell) or typed.answers[commands.PIN] != sha:
+        return False
+    data, out, kinds, code = commands.hold(commands.without_pin(original), ABSENT)
+    if data is None or code != commands.OK or out or kinds:
+        return False
+    empty, problems = commands.read_back(data)
+    if empty is None or problems or commands.PIN in empty.answers:
+        return False
+    refused = [_answers.problem_where(text) for _, text in _answers.check_answers(empty.answers)]
+    if commands.PIN not in refused:
+        return False
+    if commands.apply_pin(empty, sha) != ("filled", None):
+        return False
+    # the source format's check that a file must pass before it fills a pin
+    if commands._source_problems(examples.source_sheet()) or not commands._source_problems(original):
+        return False
+    return commands.dump(empty.answers) == commands.dump(original)
 
 
 _MARK = "Zq-marker-7731"
@@ -381,6 +422,7 @@ CHECKS: tuple[tuple[str, Callable[[], bool]], ...] = (
     ("round_trips", _round_trips),
     ("loaders", _loaders),
     ("fill", _fill),
+    ("pin", _pin),
     ("messages", _messages),
     ("source_catalogue", _source_catalogue),
     ("source_lists", _source_lists),

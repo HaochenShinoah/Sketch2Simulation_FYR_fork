@@ -49,6 +49,8 @@ def _parser() -> argparse.ArgumentParser:
     from_json.add_argument("--answers", required=True)
     from_json.add_argument("--reactions")
     from_json.add_argument("--record")
+    from_json.add_argument("--empty-pin", dest="empty_pin", action="store_true",
+                           help="leave the cell source_sheet_sha256 empty, for to-json to fill")
     from_json.add_argument("dest")
     roundtrip = commands.add_parser("roundtrip", help="from-json then to-json, in memory")
     roundtrip.add_argument("--answers", required=True)
@@ -57,6 +59,12 @@ def _parser() -> argparse.ArgumentParser:
     compare.add_argument("--workbook", required=True)
     compare.add_argument("--answers", required=True)
     compare.add_argument("--reactions")
+    compare.add_argument("--empty-pin", dest="empty_pin", action="store_true",
+                         help="the workbook's cell source_sheet_sha256 is empty: leave the key out")
+    case_to_json = commands.add_parser("case-to-json", help="a whole case's JSON files from its workbooks")
+    case_to_json.add_argument("--case-workbook", dest="case_workbook", required=True)
+    case_to_json.add_argument("--out", required=True)
+    case_to_json.add_argument("--source-sheet", dest="source_sheet", required=True)
     commands.add_parser("self-check", help="the converter's own check, in memory")
     source_new = commands.add_parser("source-new", help="write the empty source workbook")
     source_new.add_argument("dest")
@@ -75,12 +83,14 @@ def _run(args: argparse.Namespace) -> tuple[int, list[dict[str, str]]]:
         return commands.run_check(args.workbook)
     if args.command == "to-json":
         return commands.run_to_json(args.workbook, args.out, args.source_sheet)
+    if args.command == "case-to-json":
+        return commands.run_case_to_json(args.case_workbook, args.out, args.source_sheet)
     if args.command == "from-json":
-        return commands.run_from_json(args.answers, args.reactions, args.dest, args.record)
+        return commands.run_from_json(args.answers, args.reactions, args.dest, args.record, args.empty_pin)
     if args.command == "roundtrip":
         return commands.run_roundtrip(args.answers, args.reactions)
     if args.command == "compare":
-        return commands.run_compare(args.workbook, args.answers, args.reactions)
+        return commands.run_compare(args.workbook, args.answers, args.reactions, args.empty_pin)
     from . import selfcheck
 
     return selfcheck.run()
