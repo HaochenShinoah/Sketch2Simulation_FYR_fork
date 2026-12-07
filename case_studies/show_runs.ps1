@@ -7,17 +7,23 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\show_runs.ps1 -Runs D:\other\runs
 #
 #   -Runs FOLDER    default: the runs folder of this clone (the folder above this script's own folder)
-#   -Name PATTERN   default: every folder that holds run_case_log.jsonl and whose name does not begin
-#                   with _; with a pattern, the folders that fit it and hold run_case_log.jsonl
+#   -Name PATTERN   default: every folder that holds run_case_log.jsonl; with a pattern, the folders
+#                   that fit it and hold run_case_log.jsonl
+#   A closed run folder, whose name begins with _, a_test, new_test or c_test (the names that the run
+#   script refuses), is skipped by its name alone, also where -Name fits it: nothing in it is opened.
+#   A -Runs that names such a folder, or a folder inside one of the clone's runs folder, is refused
+#   with exit 2.
 #
 # For each run folder it prints: the name; the case; chain or search (the last start row's
 # search_only); ended when the last start row has its end row after it, RUNNING when it has none and
 # the start row's process lives (a process named python whose start time is not later than 5 s after
 # the start row and not earlier than 5 min before it), "no end row and the process is gone"
 # otherwise; the last stage that command started, and its time; the stages that command ended
-# (the status rows whose end is not before its start row); the end rows; the search's budgeted
-# solves; whether stop_record_public.json stands; the level of level.json and, where it stands, the
-# level of line 1 (attempt_level.json). It opens every file for reading only, with sharing, and
+# (the status rows whose end is not before its start row; "not started" where a row has no exit
+# code or "child_started" false); the end rows; the search's budgeted solves (in the ledger of that
+# command's search row, else the newest by name); whether stop_record_public.json stands, and the
+# names of the folders search_stopped_N; the level of level.json and the level of line 1
+# (attempt_level.json), where each stands. It opens every file for reading only, with sharing, and
 # writes nothing and starts nothing.
 param(
     [string]$Runs = '',
@@ -41,6 +47,9 @@ $ProgressPreference = 'SilentlyContinue'
 #                       solve; the budget counts the rows whose origin is base, screening, init,
 #                       backbone or densify.
 #   loop\<run id>\rounds.jsonl  one row per round action, with round and part.
+#   level.json          the key level of the last command that ended; when line 2 starts, the chain
+#                       keeps line 1's level.json as attempt_level.json (line 1 level), and line 2
+#                       writes a new level.json at its end.
 # Every file is opened for reading only, through a FileStream with sharing (ReadWrite and Delete),
 # so that the chain's own writes and its lock on run_case_log.jsonl (one byte at LOCK_AT, far beyond
 # the end of the file) are not disturbed; a .jsonl file is read from a kept byte place, in whole
@@ -60,6 +69,7 @@ $StageWords = @{
     'audit'   = 'Auditing the run folder and writing the level'
 }
 $InnerSteps = @{ 'loader' = 'checks'; 'reviewer' = 'accept' }
+$ClosedPrefixes = @('_', 'a_test', 'new_test', 'c_test')
 $SearchBudget = 220
 $BudgetOrigins = @('base', 'screening', 'init', 'backbone', 'densify')
 $Invariant = [System.Globalization.CultureInfo]::InvariantCulture
@@ -116,6 +126,11 @@ function Get-StageLabel([string]$Stage, [bool]$SearchLine) {
     return '[' + ($at + 1) + '/10 ' + $Stage + ']'
 }
 
+function Test-NotStarted($Row) {
+    # a status row whose stage's child did not start: "child_started" false, or no exit code
+    return ((Get-Field $Row 'child_started') -eq $false -or $null -eq (Get-Field $Row 'exit_code'))
+}
+
 function Open-Shared([string]$Path) {
     $share = [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete
     return New-Object System.IO.FileStream -ArgumentList $Path, ([System.IO.FileMode]::Open), ([System.IO.FileAccess]::Read), $share
@@ -150,10 +165,10 @@ function Read-SharedText([string]$Path) {
     }
 }
 
-function Read-JsonRows([string]$Path, [long]$Offset) {
-    # the complete rows of a .jsonl file from byte $Offset on, in the file's order, and the byte place
-    # after the last of them (as Read-NewLines of the readers' skeleton reads them)
-    $result = @{ Rows = @(); Offset = $Offset }
+function Read-CompleteLines([string]$Path, [long]$Offset) {
+    # the complete lines of a file from byte $Offset on, in the file's order, and the byte place after
+    # the last of them (as Read-NewLines of the readers' skeleton reads them)
+    $result = @{ Lines = @(); Offset = $Offset }
     if (-not [System.IO.File]::Exists($Path)) { return $result }
     $stream = $null
     $buffer = $null
@@ -177,16 +192,23 @@ function Read-JsonRows([string]$Path, [long]$Offset) {
     if ($count -eq 0) { return $result }
     $last = [Array]::LastIndexOf($buffer, [byte]10, $count - 1)
     if ($last -lt 0) { return $result }
+    $result.Lines = @([System.Text.Encoding]::UTF8.GetString($buffer, 0, $last + 1) -split "`r?`n" |
+        Where-Object { $_.Trim().Length -gt 0 })
+    $result.Offset = $Offset + $last + 1
+    return $result
+}
+
+function Read-JsonRows([string]$Path, [long]$Offset) {
+    # the complete rows of a .jsonl file from byte $Offset on, and the byte place after the last of
+    # them; a row that is no JSON object is skipped
+    $got = Read-CompleteLines $Path $Offset
     $rows = New-Object System.Collections.ArrayList
-    foreach ($line in ([System.Text.Encoding]::UTF8.GetString($buffer, 0, $last + 1) -split "`r?`n")) {
-        if ($line.Trim().Length -eq 0) { continue }
+    foreach ($line in @($got.Lines)) {
         $row = $null
         try { $row = ConvertFrom-Json -InputObject $line } catch { continue }
         if ($row -is [System.Management.Automation.PSCustomObject]) { [void]$rows.Add($row) }
     }
-    $result.Rows = $rows.ToArray()
-    $result.Offset = $Offset + $last + 1
-    return $result
+    return @{ Rows = $rows.ToArray(); Offset = $got.Offset }
 }
 
 function Get-Newest([string[]]$Paths) {
@@ -197,27 +219,82 @@ function Get-Newest([string[]]$Paths) {
     return $sorted[$sorted.Count - 1]
 }
 
-function Get-SearchState([string]$RunFolder) {
-    # the search's ledger, the newest by name of search\*\search\*\evaluations.jsonl: the budgeted
-    # solves recorded so far and the phase (the origin of the newest row)
+function Test-ClosedName([string]$Name) {
+    # a run name that begins with _, a_test, new_test or c_test (in any case) belongs to a closed run
+    # folder: the run script refuses it and show_runs.ps1 never opens such a folder
+    foreach ($prefix in $ClosedPrefixes) {
+        if ($Name.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) { return $prefix }
+    }
+    return $null
+}
+
+function Get-LevelText([string]$Path) {
+    # the key level of a level file (level.json, attempt_level.json), or what keeps it from being read
+    $leaf = [System.IO.Path]::GetFileName($Path)
+    $raw = Read-SharedText $Path
+    if ($null -eq $raw) { return $leaf + ' cannot be read' }
+    $parsed = $null
+    try {
+        $parsed = ConvertFrom-Json -InputObject $raw
+    } catch {
+        return $leaf + ' does not parse'
+    }
+    $level = Get-Field $parsed 'level'
+    if ($null -eq $level) { return 'null' }
+    return [string]$level
+}
+
+function Get-SearchState([string]$RunFolder, $RunId) {
+    # the search's ledger RUN\search\<launcher>\search\<search id>\evaluations.jsonl: the launcher is
+    # the run_id of the last search row of status.jsonl where one stands, else the newest folder under
+    # RUN\search by name (the names begin with a UTC time stamp); the search id is the newest by name.
+    # The budgeted solves recorded so far and the phase (the origin of the newest budgeted row).
     $state = @{ Ledger = $null; Budgeted = 0; Phase = $null }
     $top = Join-Path $RunFolder 'search'
     if (-not [System.IO.Directory]::Exists($top)) { return $state }
-    $found = New-Object System.Collections.ArrayList
-    foreach ($chainRun in @(Get-ChildItem -LiteralPath $top -Directory -ErrorAction SilentlyContinue)) {
-        $inner = Join-Path $chainRun.FullName 'search'
-        if (-not [System.IO.Directory]::Exists($inner)) { continue }
-        foreach ($searchRun in @(Get-ChildItem -LiteralPath $inner -Directory -ErrorAction SilentlyContinue)) {
-            $ledger = Join-Path $searchRun.FullName 'evaluations.jsonl'
-            if ([System.IO.File]::Exists($ledger)) { [void]$found.Add($ledger) }
-        }
+    $launcher = $null
+    $named = [string]$RunId
+    if ($named -match '^[A-Za-z0-9_.-]+$' -and $named -notmatch '^\.+$' -and [System.IO.Directory]::Exists((Join-Path $top $named))) {
+        $launcher = Join-Path $top $named
+    } else {
+        $launcher = Get-Newest ([string[]]@(Get-ChildItem -LiteralPath $top -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }))
     }
-    $state.Ledger = Get-Newest ([string[]]$found.ToArray())
+    if ($null -eq $launcher) { return $state }
+    $inner = Join-Path $launcher 'search'
+    if (-not [System.IO.Directory]::Exists($inner)) { return $state }
+    $found = @(Get-ChildItem -LiteralPath $inner -Directory -ErrorAction SilentlyContinue |
+        ForEach-Object { Join-Path $_.FullName 'evaluations.jsonl' } |
+        Where-Object { [System.IO.File]::Exists($_) })
+    $state.Ledger = Get-Newest ([string[]]$found)
     if ($null -eq $state.Ledger) { return $state }
-    foreach ($row in @((Read-JsonRows $state.Ledger 0).Rows)) {
-        $origin = [string](Get-Field $row 'origin')
-        if ($BudgetOrigins -contains $origin) { $state.Budgeted++ }
-        if ($origin) { $state.Phase = $origin }
+    # each row is read whole as JSON into a dictionary that keeps keys that differ only in case:
+    # in PowerShell 5.1 by the serializer of .NET (its ConvertFrom-Json refuses such a row), from
+    # PowerShell 6 on by ConvertFrom-Json -AsHashtable; a line that is no JSON object is not counted,
+    # and the phase is the origin of the newest budgeted row (the check rows verify, eps_pair and
+    # drift_check name no phase)
+    $serializer = $null
+    if ($PSVersionTable.PSVersion.Major -lt 6) {
+        Add-Type -AssemblyName System.Web.Extensions
+        $serializer = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+        $serializer.MaxJsonLength = [int]::MaxValue
+    }
+    foreach ($line in @((Read-CompleteLines $state.Ledger 0).Lines)) {
+        $row = $null
+        try {
+            if ($null -ne $serializer) {
+                $row = $serializer.DeserializeObject($line)
+            } else {
+                $row = ConvertFrom-Json -InputObject $line -AsHashtable
+            }
+        } catch {
+            continue
+        }
+        if ($row -isnot [System.Collections.IDictionary] -or -not $row.ContainsKey('origin')) { continue }
+        $origin = [string]$row['origin']
+        if ($BudgetOrigins -contains $origin) {
+            $state.Budgeted++
+            $state.Phase = $origin
+        }
     }
     return $state
 }
@@ -270,6 +347,7 @@ function Get-ProcessState($ProcessId, $StartUtc) {
 function Format-Ended($Row, [bool]$LaterStage, $EndRow) {
     $stage = [string](Get-Field $Row 'stage')
     if ((Get-Field $Row 'interrupted') -eq $true) { return $stage + ' interrupted' }
+    if (Test-NotStarted $Row) { return $stage + ' not started' }
     if ($stage -eq 'checks') {
         # the row's code is the workbook check's own: the verdict comes from what follows it
         if ($LaterStage) { return 'checks passed' }
@@ -280,10 +358,7 @@ function Format-Ended($Row, [bool]$LaterStage, $EndRow) {
         if ([string]$exitValue -eq '3') { return 'checks FAILED (see answer_check.txt, freeze_check.txt)' }
         return 'checks FAILED (chain exit ' + $exitValue + ')'
     }
-    if ((Get-Field $Row 'child_started') -eq $false) { return $stage + ' not started' }
-    $code = Get-Field $Row 'exit_code'
-    $text = $stage + ' none'
-    if ($null -ne $code) { $text = $stage + ' ' + $code }
+    $text = $stage + ' ' + (Get-Field $Row 'exit_code')
     if ((Get-Field $Row 'timed_out') -eq $true) { $text += ' (timed out)' }
     if ($stage -eq 'accept') {
         $reviewer = Get-Field $Row 'reviewer_exit'
@@ -292,20 +367,13 @@ function Format-Ended($Row, [bool]$LaterStage, $EndRow) {
     return $text
 }
 
-function Get-LevelText([string]$Path, [string]$Missing) {
-    if (-not [System.IO.File]::Exists($Path)) { return $Missing }
-    $leaf = [System.IO.Path]::GetFileName($Path)
-    $raw = Read-SharedText $Path
-    if ($null -eq $raw) { return $leaf + ' cannot be read' }
-    $parsed = $null
-    try {
-        $parsed = ConvertFrom-Json -InputObject $raw
-    } catch {
-        return $leaf + ' does not parse'
-    }
-    $level = Get-Field $parsed 'level'
-    if ($null -eq $level) { return 'null' }
-    return [string]$level
+function Get-StoppedSearches([string]$Path) {
+    # the names of the folders search_stopped_N at the top of a run folder (a retried search leaves
+    # them), by their number; nothing in them is opened
+    $found = @(Get-ChildItem -LiteralPath $Path -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^search_stopped_[0-9]{1,9}$' } |
+        Sort-Object { [long]$_.Name.Substring(15) } | ForEach-Object { $_.Name })
+    return $found
 }
 
 function Show-Run($Folder) {
@@ -368,11 +436,13 @@ function Show-Run($Folder) {
     }
     Write-Host ('    stage: ' + $stageText)
     $ended = New-Object System.Collections.ArrayList
+    $searchRow = $null
     foreach ($row in $status) {
         if ($null -ne $startUtc) {
             $rowEnd = ConvertTo-Utc (Get-Field $row 'end')
             if ($null -eq $rowEnd -or $rowEnd -lt $startUtc) { continue }
         }
+        if ((Get-Field $row 'stage') -eq 'search') { $searchRow = $row }
         [void]$ended.Add((Format-Ended $row $laterStage $endRow))
     }
     $endedText = 'none'
@@ -392,28 +462,50 @@ function Show-Run($Folder) {
     if ($exits.Count -gt 0) { $exitText = $exits.ToArray() -join ', ' }
     Write-Host ('    end rows: ' + $exitText)
     $searchText = 'no search folder'
-    if ([System.IO.Directory]::Exists((Join-Path $path 'search'))) { $searchText = Format-SearchState (Get-SearchState $path) }
+    if ([System.IO.Directory]::Exists((Join-Path $path 'search'))) {
+        # the ledger of the last command's search row where one stands, else the newest by name
+        $searchText = Format-SearchState (Get-SearchState $path (Get-Field $searchRow 'run_id'))
+    }
     Write-Host ('    search: ' + $searchText)
     $stopText = 'none'
     if ([System.IO.File]::Exists((Join-Path $path 'stop_record_public.json'))) { $stopText = 'stop_record_public.json stands' }
     Write-Host ('    stop record: ' + $stopText)
-    Write-Host ('    level: ' + (Get-LevelText (Join-Path $path 'level.json') 'no level.json'))
-    if ([System.IO.File]::Exists((Join-Path $path 'attempt_level.json'))) {
-        Write-Host ('    line 1 level: ' + (Get-LevelText (Join-Path $path 'attempt_level.json') 'none'))
-    }
+    $stopped = @(Get-StoppedSearches $path)
+    if ($stopped.Count -gt 0) { Write-Host ('    stopped searches: ' + ($stopped -join ', ')) }
+    $levelFile = Join-Path $path 'level.json'
+    $attemptFile = Join-Path $path 'attempt_level.json'
+    if ([System.IO.File]::Exists($levelFile)) { Write-Host ('    level: ' + (Get-LevelText $levelFile)) }
+    if ([System.IO.File]::Exists($attemptFile)) { Write-Host ('    line 1 level: ' + (Get-LevelText $attemptFile)) }
 }
 
 $Root = Split-Path -Parent $PSScriptRoot
 if (-not $Runs) { $Runs = Join-Path $Root 'runs' }
 $RunsFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Runs)
 Write-Host ('show_runs ' + (Get-Stamp) + ' UTC ; runs folder ' + $RunsFull)
+# -Runs that names a closed run folder, or a folder inside one of the clone's runs folder, is refused:
+# nothing in it is listed
+$runsTrimmed = $RunsFull.TrimEnd('\')
+$closedAt = Test-ClosedName ([System.IO.Path]::GetFileName($runsTrimmed))
+$cloneRuns = Join-Path $Root 'runs'
+if (-not $closedAt -and $runsTrimmed.StartsWith($cloneRuns + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+    foreach ($segment in $runsTrimmed.Substring($cloneRuns.Length + 1).Split('\')) {
+        if (Test-ClosedName $segment) { $closedAt = $segment; break }
+    }
+}
+if ($closedAt) {
+    Write-Host 'a closed run folder (its name begins with _, a_test, new_test or c_test): show_runs opens nothing in it'
+    exit 2
+}
 if (-not [System.IO.Directory]::Exists($RunsFull)) {
     Write-Host 'no such folder'
     exit 2
 }
+# a closed run folder (its name begins with _, a_test, new_test or c_test) is skipped by its name
+# alone, also where -Name fits it: nothing in it is opened, listed or looked for. The name test
+# stands first in the filter, and -and stops there, so that File.Exists never looks inside it.
 $folders = @(Get-ChildItem -LiteralPath $RunsFull -Directory | Where-Object {
-        [System.IO.File]::Exists((Join-Path $_.FullName 'run_case_log.jsonl')) -and
-        ((-not $Name -and -not $_.Name.StartsWith('_')) -or ($Name -and $_.Name -like $Name))
+        -not (Test-ClosedName $_.Name) -and (-not $Name -or $_.Name -like $Name) -and
+        [System.IO.File]::Exists((Join-Path $_.FullName 'run_case_log.jsonl'))
     } | Sort-Object Name)
 if ($folders.Count -eq 0) {
     Write-Host 'no run folder'

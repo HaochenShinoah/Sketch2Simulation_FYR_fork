@@ -6,10 +6,11 @@ progress in the window, stage by stage; ``show_runs.ps1`` shows where every run 
 writes nothing. Each test makes a made-up clone under pytest's temporary folder: a git checkout
 with one commit, holding the two scripts, a made-up case folder and a stand-in for
 ``tools/sprint/run_case.py`` that writes the records of a run folder step by step, as its plan
-file says (no real case folder, no HYSYS, no model). The scripts are started as a user starts
-them: ``powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File SCRIPT ...`` in
-the made-up clone, with no PYTHONPATH, no S2S_ name and a dummy OPENAI_API_KEY in the window.
-Windows only: the scripts are for Windows PowerShell 5.1.
+file says, and prints the chain's last line (no real case folder, no HYSYS, no model). The
+scripts are started as a user starts them: ``powershell.exe -NoProfile -NonInteractive
+-ExecutionPolicy Bypass -File SCRIPT ...`` in the made-up clone, with no PYTHONPATH, no S2S_ name
+and a dummy OPENAI_API_KEY in the window; one test sends a real Ctrl+C to a console made without
+a window. Windows only: the scripts are for Windows PowerShell 5.1.
 """
 
 from __future__ import annotations
@@ -41,7 +42,10 @@ FIVE = ("answers.json", "source.json", "drawing.json", f"setting_{CASE}.xlsx", f
 SHARED_BEGIN = "# ---- shared reading of the run records: begin"
 SHARED_END = "# ---- shared reading of the run records: end"
 INTERRUPTED = 0xC000013A
-LEDGER = ["base", "screening", "screening", "init", "backbone", "verify", "eps_pair", "drift_check", "densify"]
+# six budgeted rows (base, screening, init, backbone, densify), check rows between and after them
+LEDGER = ["base", "screening", "screening", "init", "backbone", "verify", "eps_pair", "densify", "drift_check"]
+HYSYS_LEFT = ("HYSYS and the marker may be left: check Task Manager and logs\\notes_local before a new start;"
+              " the script removes nothing")
 
 STAND_IN = r'''"""A stand-in for tools/sprint/run_case.py: it writes the records of a run folder step by step."""
 import json
@@ -51,6 +55,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 CHAIN = ["checks", "fork", "basis", "d0", "loop", "accept", "export", "dry_run"]
+RUN_ID = "20261207T000000Z-0a0b0c"
 
 
 def utc(back=0.0):
@@ -61,6 +66,12 @@ def append(path, row):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "a", encoding="utf-8", newline="\n") as handle:
         handle.write((row if isinstance(row, str) else json.dumps(row)) + "\n")
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
 
 
 args = sys.argv[1:]
@@ -82,15 +93,30 @@ log = os.path.join(folder, "run_case_log.jsonl")
 status = os.path.join(folder, "status.jsonl")
 append(log, {"utc": utc(), "event": "start", "pid": os.getpid(), "kind": "development",
              "case": args[args.index("--case") + 1], "search_only": search_only})
+if search_only:
+    # as the chain: a retry first moves the stopped search command's records into search_stopped_N
+    # (its level.json among them), then line 1's level.json is kept as attempt_level.json
+    if os.path.exists(os.path.join(folder, "run_case_command_search.json")):
+        number = 1
+        while os.path.exists(os.path.join(folder, "search_stopped_%d" % number)):
+            number += 1
+        os.makedirs(os.path.join(folder, "search_stopped_%d" % number))
+        for name in ("stop_record.json", "stop_record_public.json", "level.json"):
+            if os.path.exists(os.path.join(folder, name)):
+                os.replace(os.path.join(folder, name), os.path.join(folder, "search_stopped_%d" % number, name))
+    if os.path.exists(os.path.join(folder, "level.json")):
+        os.replace(os.path.join(folder, "level.json"), os.path.join(folder, "attempt_level.json"))
+    write(os.path.join(folder, "run_case_command_search.json"), "{}\n")
 stages = ["search"] if search_only else CHAIN[: CHAIN.index(args[args.index("--stop-after") + 1]) + 1]
 code = 0
 interrupted = None
+audit_hold = 0.1
 for stage in stages:
     append(log, {"utc": utc(plan.get("backdate", {}).get(stage, 0.0)), "event": "stage_deadline", "stage": stage,
                  "deadline_s": 60.0, "rule": "stand-in"})
     start = utc()
     child_end = None
-    extra = {}
+    extra = {"run_id": RUN_ID} if stage == "search" else {}
     if stage == "checks":
         time.sleep(0.05)
         child_end = utc()
@@ -105,28 +131,46 @@ for stage in stages:
         for n in (1, 2, 3):
             append(os.path.join(folder, "loop", "20261207T000000Z-0a0b0c", "rounds.jsonl"), {"round": n, "part": "P%d" % n})
     if stage == "search" and plan.get("ledger"):
-        ledger = os.path.join(folder, "search", "20261207T000000Z-0a0b0c", "search", "20261207T000100Z-0d0e0f",
-                              "evaluations.jsonl")
+        ledger = os.path.join(folder, "search", RUN_ID, "search", "20261207T000100Z-0d0e0f", "evaluations.jsonl")
         for origin in plan["ledger"]:
-            append(ledger, {"origin": origin})
+            # two keys that differ only in case, as a ledger row may hold
+            append(ledger, {"origin": origin, "x": {"T_in": 1.0, "t_in": 2.0}})
         append(ledger, "no json")
-    time.sleep(plan.get("hold", {}).get(stage, 0.3))
+        if plan.get("decoy"):
+            # a launcher folder newer by name than the search row's run_id: not this search's ledger
+            append(os.path.join(folder, "search", "20261207T235959Z-0f0f0f", "search", "20261207T235959Z-0e0e0e",
+                                "evaluations.jsonl"), {"origin": "base"})
+    if stage == plan.get("ctrl_c_at"):
+        # a real Ctrl+C of the console comes while the stage waits; the records follow, as the chain's
+        try:
+            write(os.path.join(folder, "ctrl_c_ready.txt"), str(os.getpid()))
+            time.sleep(90)
+        except KeyboardInterrupt:
+            append(status, {"stage": stage, "start": start, "end": utc(), "exit_code": 1, "timed_out": False,
+                            "child_started": True, "interrupted": True})
+            append(log, {"utc": utc(), "event": "interrupted", "at": stage})
+            print("interrupted at " + stage + ": the stand-in runs its audit", file=sys.stderr, flush=True)
+            interrupted = stage
+            audit_hold = plan.get("audit_hold", 6.0)
+            break
+    else:
+        time.sleep(plan.get("hold", {}).get(stage, 0.3))
     if stage == plan.get("no_record_at"):
         sys.exit(plan["exit"])
     if stage == plan.get("interrupt_at"):
-        append(status, {"stage": stage, "start": start, "end": utc(), "exit_code": 1, "timed_out": False,
-                        "child_started": True, "interrupted": True})
+        append(status, {"stage": stage, "start": start, "end": utc(), "exit_code": plan.get("stage_code", 1),
+                        "timed_out": False, "child_started": plan.get("child_started", True), "interrupted": True, **extra})
         append(log, {"utc": utc(), "event": "interrupted", "at": stage})
         print("interrupted at " + stage + ": the stand-in runs its audit", file=sys.stderr)
         interrupted = stage
         break
     if stage == plan.get("stop_at"):
         append(status, {"stage": stage, "start": start, "end": utc(), "exit_code": plan.get("stage_code"),
-                        "timed_out": plan.get("timed_out", False), "child_started": plan.get("child_started", True)})
+                        "timed_out": plan.get("timed_out", False), "child_started": plan.get("child_started", True),
+                        **extra})
         if plan.get("stop_record"):
             for name in ("stop_record_public.json", "stop_record.json"):
-                with open(os.path.join(folder, name), "w", encoding="utf-8") as handle:
-                    handle.write("{}")
+                write(os.path.join(folder, name), "{}")
         code = plan["exit"]
         break
     append(status, {"stage": stage, "start": start, "end": child_end or utc(), "exit_code": 0, "timed_out": False,
@@ -136,13 +180,64 @@ for stage in stages:
         break
 append(log, {"utc": utc(), "event": "stage_deadline", "stage": "audit", "deadline_s": 60.0, "rule": "stand-in"})
 start = utc()
-time.sleep(0.1)
+time.sleep(audit_hold)
 append(status, {"stage": "audit", "start": start, "end": utc(), "exit_code": 0, "timed_out": False, "child_started": True})
+if plan.get("level"):
+    write(os.path.join(folder, "level.json"), json.dumps({"level": plan["level"]}))
+note = plan.get("note", "The stand-in's note.")
 if interrupted:
     append(log, {"utc": utc(), "event": "end", "exit": None, "interrupted": interrupted, "attempt": {}})
+    print(json.dumps({"exit": None, "interrupted": interrupted, "run_folder": folder, "note": note}), flush=True)
     raise KeyboardInterrupt
 append(log, {"utc": utc(), "event": "end", "exit": code, "attempt": {}})
+last = {"exit": code, "run_folder": folder}
+if search_only and code != 0:
+    last["note"] = note
+print(json.dumps(last), flush=True)
+print("a line after the last line, no JSON", flush=True)
 sys.exit(code)
+'''
+
+DRIVER = r'''"""Starts the run script in this process's own console (the test makes it without a window),
+sends one Ctrl+C to that console once the stand-in waits in its stage, and writes what it saw.
+Usage: driver.py SPEC.json"""
+import ctypes
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+
+spec = json.load(open(sys.argv[1], encoding="utf-8"))
+result = {}
+k32 = ctypes.windll.kernel32
+pids = (ctypes.c_uint * 16)()
+result["console"] = k32.GetConsoleProcessList(pids, 16)
+if result["console"] > 2:  # this driver and the launcher of its Python, no other process
+    result["abort"] = "the console is shared with other processes"
+else:
+    k32.SetConsoleCtrlHandler(None, False)  # Ctrl+C on, for the processes started from here
+    signal.signal(signal.SIGINT, signal.SIG_IGN)  # the driver itself takes no Ctrl+C
+    with open(spec["window"], "wb") as window:
+        child = subprocess.Popen(spec["command"], cwd=spec["cwd"], env=spec["env"], stdout=window,
+                                 stderr=subprocess.STDOUT)
+        deadline = time.time() + 120
+        while not os.path.exists(spec["ready"]) and child.poll() is None and time.time() < deadline:
+            time.sleep(0.1)
+        result["ready"] = os.path.exists(spec["ready"])
+        if result["ready"]:
+            time.sleep(1.0)
+            result["sent"] = bool(k32.GenerateConsoleCtrlEvent(0, 0))
+        try:
+            child.wait(timeout=150)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait()
+            result["killed"] = True
+        result["exit"] = child.returncode
+with open(spec["result"], "w", encoding="utf-8") as handle:
+    json.dump(result, handle)
 '''
 
 
@@ -187,18 +282,19 @@ def set_plan(root: Path, plan: dict) -> None:
 
 def child_env(tmp_path: Path, *, key: bool = True, **extra: str) -> dict[str, str]:
     """The window of a test: no PYTHONPATH, no S2S_ name, a dummy OPENAI_API_KEY (unless ``key`` is
-    false); git reads no system or user config and stops its search for a repository at the
-    temporary folder."""
+    false); git reads no system or user config and no user ignore file (HOME and XDG_CONFIG_HOME
+    point into the temporary folder), and stops its search for a repository at the temporary folder."""
     env = {
         name: value
         for name, value in os.environ.items()
-        if name.upper() not in ("PYTHONPATH", "OPENAI_API_KEY", "PSMODULEPATH")
+        if name.upper() not in ("PYTHONPATH", "OPENAI_API_KEY", "PSMODULEPATH", "HOME", "XDG_CONFIG_HOME")
         and not name.upper().startswith(("S2S_", "GIT_"))
     }
     empty = tmp_path / "gitconfig_empty"
     if not empty.exists():
         empty.write_bytes(b"")
-    env.update({"GIT_CEILING_DIRECTORIES": str(tmp_path), "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": str(empty)})
+    env.update({"GIT_CEILING_DIRECTORIES": str(tmp_path), "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": str(empty),
+                "HOME": str(tmp_path / "home"), "XDG_CONFIG_HOME": str(tmp_path / "xdg")})
     if key:
         env["OPENAI_API_KEY"] = "made-up-for-the-test"
     env.update(extra)
@@ -523,8 +619,8 @@ def chain_lines(last: str = "dry_run") -> list:
 def test_progress_of_a_whole_run_chain_then_search(tmp_path: Path) -> None:
     # the loop and the search hold for 5 s with a start row back-dated by 130 s and 310 s, so
     # that the two-minute line of the loop and the five-minute line of the search come at once
-    plan = {"1": {"rounds": True, "hold": {"loop": 5.0}, "backdate": {"loop": 130}},
-            "2": {"ledger": LEDGER, "hold": {"search": 5.0}, "backdate": {"search": 310}}}
+    plan = {"1": {"rounds": True, "hold": {"loop": 5.0}, "backdate": {"loop": 130}, "level": "LA"},
+            "2": {"ledger": LEDGER, "hold": {"search": 5.0}, "backdate": {"search": 310}, "level": "LB"}}
     root = make_tree(tmp_path, reactions=True, plan=plan)
     # the protected file that git does not hold is the one line of git status that is allowed
     protected = root / "tools" / "hysys_probes" / "results" / "probe16_cs4_oracle.hsc"
@@ -544,13 +640,16 @@ def test_progress_of_a_whole_run_chain_then_search(tmp_path: Path) -> None:
                  re.compile(re.escape("[9/10 search] done: exit 0 in ") + r"0m0\ds"
                             + re.escape("; 6 of 220 budgeted solves done, phase: densify")),
                  f"[10/10 audit] {WORDS['audit']}...",
-                 re.compile(re.escape("[10/10 audit] done: exit 0 in ") + r"0m0\ds"),
-                 "run Case9_B1: chain exit 0; search exit 0"]
+                 re.compile(re.escape("[10/10 audit] done: exit 0 in ") + r"0m0\ds")]
     assert_in_order(out, expected)
-    assert out[0] == "line 1: the chain (stages 1 to 8, checks to dry_run)" and out[-1] == "run Case9_B1: chain exit 0; search exit 0"
+    assert out[0] == "line 1: the chain (stages 1 to 8, checks to dry_run)"
+    # the last lines: the level of line 2 (level.json) and of line 1 (attempt_level.json), then the run
+    assert out[-3:] == ["level: LB", "line 1 level: LA", "run Case9_B1: chain exit 0; search exit 0"]
     # the inner steps loader and reviewer print no line; checks shows no exit code of its own
     assert not any("loader" in line or "[reviewer" in line for line in out)
     assert not any(line.startswith("[1/10 checks] done") for line in out)
+    # a line that ends with exit 0 brings no note of the chain
+    assert not any(line.startswith("the chain's note") for line in out)
     # the console files: the first line, everything the command printed, the last line
     for name, line in (("Case9_B1.console.txt", "1"), ("Case9_B1.search.console.txt", "2")):
         text = console_text(root, name)
@@ -575,17 +674,17 @@ def test_progress_when_a_stage_fails_no_search(tmp_path: Path) -> None:
         "[audit] ", r"stop record: runs\Case9_local1\stop_record_public.json stands",
         "run Case9_local1: chain exit 4; search not run"])
     assert out[-1] == "run Case9_local1: chain exit 4; search not run"
-    assert not any(line.startswith(("[6/10 accept]", "[9/10 search]", "line 2")) for line in out)
+    assert not any(line.startswith(("[6/10 accept]", "[9/10 search]", "line 2", "the chain's note")) for line in out)
     assert not (root / "runs" / "Case9_local1.search.console.txt").exists()
 
 
 def test_a_check_run_stops_after_its_stage(tmp_path: Path) -> None:
-    root = make_tree(tmp_path)
+    root = make_tree(tmp_path, plan={"1": {"level": "LA"}, "2": {}})
     result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable, "-StopAfter", "basis"])
     assert result.returncode == 0, "\n".join(out) + result.stderr
     assert out[0] == "line 1: the chain (stages 1 to 3, checks to basis), a check run"
-    assert_in_order(out, chain_lines("basis") + ["run Case9_local1: chain exit 0; search not run"])
-    assert not any(line.startswith("[4/10 d0]") for line in out)
+    assert_in_order(out, chain_lines("basis") + ["level: LA", "run Case9_local1: chain exit 0; search not run"])
+    assert not any(line.startswith(("[4/10 d0]", "line 1 level")) for line in out)
     assert out[-1] == "run Case9_local1: chain exit 0; search not run"
 
 
@@ -609,49 +708,87 @@ def test_checks_that_fail_with_exit_3(tmp_path: Path) -> None:
 
 
 def test_search_only_after_a_search_that_stopped_before_it_began(tmp_path: Path) -> None:
-    plan = {"1": {}, "2": {"stop_at": "search", "stage_code": None, "child_started": False, "exit": 5}}
+    note = "The search stopped before its child process started (made-up words of the stand-in)."
+    plan = {"1": {"level": "LA"},
+            "2": {"stop_at": "search", "stage_code": None, "child_started": False, "exit": 5, "note": note, "level": "LB"}}
     root = make_tree(tmp_path, plan=plan)
     first, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable])
     assert first.returncode == 5, "\n".join(out) + first.stderr
-    assert "[9/10 search] not started (exit code none); no solve recorded yet (preparing)" in out
+    # a row without an exit code, or with child_started false: not started, and no count of the ledger
+    assert "[9/10 search] not started (exit code none)" in out
     hint = [line for line in out if "stopped before it began" in line]
     assert len(hint) == 1 and "-SearchOnly" in hint[0] and "AspenHysys" in hint[0] and "HYSYS_IN_USE_" in hint[0]
     retry = ("    powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\\run_case_study.ps1 -Case Case9"
              f" -Machine local -RunName Case9_local1 -SearchOnly -Py '{sys.executable}'")
-    assert out[out.index(hint[0]) + 1] == retry
-    assert out[-1] == "run Case9_local1: chain exit 0; search exit 5"
+    # the chain's note, word for word, then the -SearchOnly line (child_started false, the end row's exit a number)
+    at = out.index(hint[0])
+    assert out[at - 1] == "the chain's note: " + note
+    assert out[at + 1] == retry
+    assert out[-3:] == ["level: LB", "line 1 level: LA", "run Case9_local1: chain exit 0; search exit 5"]
+    assert not any(line.startswith("the search ran and stopped") for line in out)
+    # a -SearchOnly line that ends without the chain's last line: the note of the command before it,
+    # in the same console file, is not taken
+    set_plan(root, {"1": {}, "2": {"no_record_at": "search", "exit": 1}})
+    cut, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable, "-SearchOnly"])
+    assert cut.returncode == 1, "\n".join(out) + cut.stderr
+    assert "[9/10 search] ended without its record (chain exit 1)" in out
+    assert not any(line.startswith("the chain's note") or "stopped before it began" in line for line in out)
+    # the stopped search's level.json went into search_stopped_1: line 1's level stands
+    assert out[-3:] == ["the search ran and stopped; no retry in this run folder", "line 1 level: LA",
+                        "run Case9_local1: chain not run (-SearchOnly); search exit 1"]
     # the same line with -SearchOnly: line 2 alone, into the run folder of line 1; the console file goes on
     set_plan(root, {"1": {}, "2": {"ledger": ["base", "screening", "init"]}})
     again, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable, "-SearchOnly"])
     assert again.returncode == 0, "\n".join(out) + again.stderr
     assert out[0] == "line 2: the search (stages 1 to 8 were line 1)"
-    assert not any(line.startswith("[1/10 checks]") for line in out)
+    assert not any(line.startswith(("[1/10 checks]", "the chain's note")) for line in out)
     assert_in_order(out, [f"[9/10 search] {WORDS['search']}...",
                           re.compile(re.escape("[9/10 search] done: exit 0 in ") + r"0m0\ds"
                                      + re.escape("; 3 of 220 budgeted solves done, phase: init")),
                           "[10/10 audit] done: exit 0", "run Case9_local1: chain not run (-SearchOnly); search exit 0"])
     text = console_text(root, "Case9_local1.search.console.txt")
-    assert len([row for row in text.splitlines() if row.startswith("start ")]) == 2
-    assert len([row for row in text.splitlines() if row.startswith("end ")]) == 2
+    assert len([row for row in text.splitlines() if row.startswith("start ")]) == 3
+    assert len([row for row in text.splitlines() if row.startswith("end ")]) == 3
     assert text.rstrip().splitlines()[-1].endswith("; exit 0")
 
 
 def test_a_search_that_ran_and_stopped_gets_no_retry_line(tmp_path: Path) -> None:
+    note = "The run folder holds a search command (made-up words of the stand-in)."
     plan = {"1": {}, "2": {"stop_at": "search", "stage_code": 1, "child_started": True, "exit": 4, "stop_record": True,
-                           "ledger": ["base", "screening"]}}
+                           "ledger": ["base", "screening"], "decoy": True, "note": note}}
     root = make_tree(tmp_path, plan=plan)
     result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable])
     assert result.returncode == 4, "\n".join(out) + result.stderr
+    # the ledger of the search row's run_id, not the launcher folder that is newer by name
     assert_in_order(out, [re.compile(re.escape("[9/10 search] FAILED: exit 1 in ") + r"0m0\ds"
                                      + re.escape("; 2 of 220 budgeted solves done, phase: screening")),
-                          "the search ran and stopped (exit_code 1, timed_out false); see stop_record_public.json in"
-                          " runs\\Case9_local1",
+                          "the chain's note: " + note,
+                          "the search ran and stopped; no retry in this run folder",
+                          "stop record: runs\\Case9_local1\\stop_record_public.json stands",
                           "run Case9_local1: chain exit 0; search exit 4"])
+    assert out[-1] == "run Case9_local1: chain exit 0; search exit 4"
     assert not any("-SearchOnly" in line for line in out)
 
 
+def test_a_ctrl_c_in_the_search_spends_it_also_before_its_child_started(tmp_path: Path) -> None:
+    # the search's row says child_started false, but the end row's exit is null: no -SearchOnly line
+    note = "Interrupted (Ctrl+C); made-up words of the stand-in."
+    plan = {"1": {}, "2": {"interrupt_at": "search", "stage_code": None, "child_started": False, "note": note}}
+    root = make_tree(tmp_path, plan=plan)
+    result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable])
+    assert result.returncode & 0xFFFFFFFF == INTERRUPTED, "\n".join(out) + result.stderr
+    assert_in_order(out, [f"[9/10 search] {WORDS['search']}...",
+                          "[9/10 search] interrupted (Ctrl+C): exit code none in ",
+                          "interrupted at search: the chain runs its audit",
+                          "[10/10 audit] done: exit 0",
+                          "the chain's note: " + note,
+                          "the search ran and stopped; no retry in this run folder"])
+    assert out[-2:] == ["run Case9_local1: chain exit 0; search interrupted at search (no exit code)", HYSYS_LEFT]
+    assert not any("-SearchOnly" in line or "stopped before it began" in line for line in out)
+
+
 def test_an_interrupt_of_the_chain(tmp_path: Path) -> None:
-    root = make_tree(tmp_path, plan={"1": {"interrupt_at": "d0"}, "2": {}})
+    root = make_tree(tmp_path, plan={"1": {"interrupt_at": "d0", "level": "LI"}, "2": {}})
     result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable])
     assert result.returncode & 0xFFFFFFFF == INTERRUPTED, "\n".join(out) + result.stderr
     assert_in_order(out, chain_lines("basis")[:-2] + [
@@ -659,12 +796,55 @@ def test_an_interrupt_of_the_chain(tmp_path: Path) -> None:
         re.compile(re.escape("[4/10 d0] interrupted (Ctrl+C): exit code 1 in ") + r"0m0\ds"),
         "interrupted at d0: the chain runs its audit and writes its records, then its last line; do not close this window",
         "[audit] done: exit 0"])
-    assert out[-2:] == ["run Case9_local1: chain interrupted at d0 (no exit code); search not run",
-                        "HYSYS and the marker may be left: check Task Manager and logs\\notes_local before a new start;"
-                        " the script removes nothing"]
+    assert out[-3:] == ["level: LI", "run Case9_local1: chain interrupted at d0 (no exit code); search not run", HYSYS_LEFT]
+    assert not any(line.startswith("the chain's note") for line in out)
     assert not (root / "runs" / "Case9_local1.search.console.txt").exists()
     last = console_text(root, "Case9_local1.console.txt").rstrip().splitlines()[-1]
     assert re.fullmatch(r"end \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC ; exit -1073741510", last)
+
+
+@pytest.mark.parametrize("audit_hold", [6.0, 0.0], ids=["chain_ends_after_the_poll", "chain_ends_within_the_poll"])
+def test_one_real_ctrl_c_reaches_the_chain_and_the_script_waits_for_its_records(tmp_path: Path, audit_hold: float) -> None:
+    # the script runs in a console of its own (made without a window), and one Ctrl+C goes to every
+    # process of that console, as when a user presses it: this script, cmd.exe and the stand-in. The
+    # chain ends 6 s after the Ctrl+C (the script's stop comes while it still runs), or at once (within
+    # the script's wait of 3 s, so that the stop may come only after the chain's end)
+    root = make_tree(tmp_path, plan={"1": {"ctrl_c_at": "d0", "level": "LC", "audit_hold": audit_hold}, "2": {}})
+    spec = {
+        "command": [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
+                    str(root / "case_studies" / RUN_SCRIPT.name), "-Case", CASE, "-Py", sys.executable],
+        "cwd": str(root), "env": child_env(tmp_path), "ready": str(root / "runs" / "Case9_local1" / "ctrl_c_ready.txt"),
+        "window": str(tmp_path / "window.txt"), "result": str(tmp_path / "result.json"),
+    }
+    (tmp_path / "driver.py").write_text(DRIVER, encoding="utf-8")
+    (tmp_path / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
+    subprocess.run([sys.executable, str(tmp_path / "driver.py"), str(tmp_path / "spec.json")], cwd=tmp_path,
+                   creationflags=subprocess.CREATE_NO_WINDOW, timeout=300)
+    for _ in range(300):
+        if (tmp_path / "result.json").exists():
+            break
+        time.sleep(0.1)
+    seen = json.loads((tmp_path / "result.json").read_text(encoding="utf-8"))
+    if seen.get("abort"):
+        pytest.skip(seen["abort"])
+    window = (tmp_path / "window.txt").read_bytes().decode("utf-8", "replace")
+    out = [line.rstrip() for line in window.splitlines() if line.strip()]
+    assert seen.get("ready") and seen.get("sent") and not seen.get("killed"), (seen, out)
+    assert seen["exit"] & 0xFFFFFFFF == INTERRUPTED, (seen, out)
+    # the script waited while the chain wrote its records, and showed them
+    if audit_hold > 3.0:
+        assert "waiting for the chain to write its interrupt records" in out, out
+    assert_in_order(out, [f"[4/10 d0] {WORDS['d0']}...",
+                          re.compile(re.escape("[4/10 d0] interrupted (Ctrl+C): exit code 1 in ") + r"\dm\d\ds"),
+                          "interrupted at d0: the chain runs its audit and writes its records, then its last line;"
+                          " do not close this window",
+                          f"[audit] {WORDS['audit']}...",
+                          re.compile(re.escape("[audit] done: exit 0 in ") + r"0m0\ds")])
+    assert out[-3:] == ["level: LC", "run Case9_local1: chain interrupted at d0 (no exit code); search not run", HYSYS_LEFT]
+    text = console_text(root, "Case9_local1.console.txt")
+    assert '{"exit": null, "interrupted": "d0"' in text
+    assert re.fullmatch(r"end \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC ; exit -1073741510", text.rstrip().splitlines()[-1])
+    assert not (root / "runs" / "Case9_local1.search.console.txt").exists()
 
 
 def test_a_refusal_of_the_chain(tmp_path: Path) -> None:
@@ -712,7 +892,8 @@ def test_show_runs_prints_the_state_the_stage_and_the_rows(tmp_path: Path) -> No
     runs = tmp_path / "some_runs"
     t = "2026-12-07T04:%02d:00.000000Z"
     chain = CHAIN
-    # B1: line 1 and line 2 ended in one folder; the level of each; the search's ledger
+    # B1: line 1 and line 2 ended in one folder; the level of each; the ledger of the search row's
+    # run_id (a launcher folder newer by name is not taken); two stopped searches
     write_rows(runs / "Case9_B1" / "run_case_log.jsonl",
                [{"utc": t % 0, "event": "start", "pid": 999999996, "case": CASE, "search_only": False}]
                + [{"utc": t % (i + 1), "event": "stage_deadline", "stage": s} for i, s in enumerate(chain + ["audit"])]
@@ -723,10 +904,14 @@ def test_show_runs_prints_the_state_the_stage_and_the_rows(tmp_path: Path) -> No
                   {"utc": t % 31, "event": "end", "exit": 0}])
     write_rows(runs / "Case9_B1" / "status.jsonl",
                [{"stage": s, "start": t % (i + 1), "end": t % (i + 2), "exit_code": 0} for i, s in enumerate(chain + ["audit"])]
-               + [{"stage": "search", "start": t % 21, "end": t % 30, "exit_code": 0},
+               + [{"stage": "search", "start": t % 21, "end": t % 30, "exit_code": 0, "run_id": "20261207T042000Z-0a0b0c"},
                   {"stage": "audit", "start": t % 30, "end": t % 31, "exit_code": 0}])
     write_rows(runs / "Case9_B1" / "search" / "20261207T042000Z-0a0b0c" / "search" / "20261207T042100Z-0d0e0f" / "evaluations.jsonl",
-               [{"origin": origin} for origin in LEDGER] + ["no json"])
+               [{"origin": origin, "x": {"T_in": 1.0, "t_in": 2.0}} for origin in LEDGER] + ["no json"])
+    write_rows(runs / "Case9_B1" / "search" / "20261207T235959Z-0f0f0f" / "search" / "20261207T235959Z-0e0e0e" / "evaluations.jsonl",
+               [{"origin": "base"}])
+    for name in ("search_stopped_10", "search_stopped_2", "search_stopped_1", "search_stopped_x"):
+        (runs / "Case9_B1" / name).mkdir(parents=True)
     (runs / "Case9_B1" / "level.json").write_text(json.dumps({"level": "L3"}), encoding="utf-8")
     (runs / "Case9_B1" / "attempt_level.json").write_text(json.dumps({"level": "L2"}), encoding="utf-8")
     # B2: a chain that runs: a python whose start time fits the start row; the loop's round and part
@@ -744,13 +929,16 @@ def test_show_runs_prints_the_state_the_stage_and_the_rows(tmp_path: Path) -> No
                      "exit_code": 0} for i, s in enumerate(["checks", "fork", "basis", "d0"])])
         write_rows(runs / "Case9_B2" / "loop" / "20261207T000000Z-0a0b0c" / "rounds.jsonl",
                    [{"round": 1, "part": "P1"}, {"round": 2, "part": "P2"}])
-        # B3: no end row, the process is gone; a public stop record
+        # B3: no end row, the process is gone; a public stop record; a stage without an exit code
         write_rows(runs / "Case9_B3" / "run_case_log.jsonl",
                    [{"utc": t % 0, "event": "start", "pid": 999999996, "case": CASE, "search_only": False},
                     {"utc": t % 5, "event": "stage_deadline", "stage": "loop"}])
-        write_rows(runs / "Case9_B3" / "status.jsonl", [{"stage": "d0", "start": t % 4, "end": t % 5, "exit_code": 0}])
+        write_rows(runs / "Case9_B3" / "status.jsonl",
+                   [{"stage": "fork", "start": t % 2, "end": t % 3, "exit_code": 0, "child_started": False},
+                    {"stage": "basis", "start": t % 3, "end": t % 4, "exit_code": None},
+                    {"stage": "d0", "start": t % 4, "end": t % 5, "exit_code": 0, "child_started": True}])
         (runs / "Case9_B3" / "stop_record_public.json").write_text("{}", encoding="utf-8")
-        # B4: no end row; the pid is a python (this test's own) whose start time does not fit the row
+        # B4: no end row; the pid is a python (this test's own) that started long before the row
         later = stamp(datetime.now(timezone.utc) + timedelta(hours=1))
         write_rows(runs / "Case9_B4" / "run_case_log.jsonl",
                    [{"utc": later, "event": "start", "pid": os.getpid(), "case": CASE, "search_only": False}])
@@ -776,8 +964,14 @@ def test_show_runs_prints_the_state_the_stage_and_the_rows(tmp_path: Path) -> No
                    [{"stage": "d0", "start": t % 4, "end": t % 5, "exit_code": 1, "interrupted": True},
                     {"stage": "audit", "start": t % 6, "end": t % 7, "exit_code": 0}])
         (runs / "Case9_B6" / "level.json").write_text("not json", encoding="utf-8")
-        # not shown: a folder whose name begins with _, and one without run_case_log.jsonl
-        write_rows(runs / "_q_images" / "run_case_log.jsonl", [{"utc": t % 0, "event": "start", "pid": 1, "case": CASE}])
+        # B8: no end row; the pid is a python (the sleeper) that started long after the row: Windows
+        # gave the pid again, so the run's own process is gone
+        write_rows(runs / "Case9_B8" / "run_case_log.jsonl",
+                   [{"utc": stamp(datetime.now(timezone.utc) - timedelta(hours=1)), "event": "start", "pid": sleeper.pid,
+                     "case": CASE, "search_only": False}])
+        # not shown: the closed run folders (also where -Name fits them), and a folder without run_case_log.jsonl
+        for closed in ("_q_images", "a_test_Case9_A1", "new_test_Case9", "C_TEST_Case9"):
+            write_rows(runs / closed / "run_case_log.jsonl", [{"utc": t % 0, "event": "start", "pid": 1, "case": CASE}])
         (runs / "Case9_B7").mkdir()
         before = snapshot(tmp_path)
         result = run_ps(root / "case_studies" / SHOW_SCRIPT.name, ["-Runs", str(runs)], cwd=root, env=child_env(tmp_path))
@@ -793,35 +987,43 @@ def test_show_runs_prints_the_state_the_stage_and_the_rows(tmp_path: Path) -> No
             f"Case9_B4 ; case Case9 ; chain ; no end row and the process is gone (process {os.getpid()})",
             "Case9_B5 ; case Case9 ; chain ; ended",
             "Case9_B6 ; case Case9 ; chain ; ended",
+            f"Case9_B8 ; case Case9 ; chain ; no end row and the process is gone (process {sleeper.pid})",
         ]
-        assert not any("_q_images" in line or "Case9_B7" in line for line in out)
+        assert not any(word in line for line in out[1:] for word in ("_q_images", "_test_", "TEST", "Case9_B7"))
         assert block_of(out, "Case9_B1")[1:] == [
             "    stage: [10/10 audit] since 2026-12-07 04:30:00 UTC",
             "    ended stages: search 0, audit 0",
             "    end rows: exit 0, exit 0",
             "    search: 6 of 220 budgeted solves done, phase: densify",
             "    stop record: none",
+            "    stopped searches: search_stopped_1, search_stopped_2, search_stopped_10",
             "    level: L3",
             "    line 1 level: L2",
         ]
         b2 = block_of(out, "Case9_B2")
         assert re.fullmatch(r"    stage: \[5/10 loop\] since \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC ; round 2, part P2", b2[1])
+        # no level.json and no attempt_level.json: no level line
         assert b2[2:] == ["    ended stages: checks passed, fork 0, basis 0, d0 0", "    end rows: none",
-                          "    search: no search folder", "    stop record: none", "    level: no level.json"]
+                          "    search: no search folder", "    stop record: none"]
         assert block_of(out, "Case9_B3")[1:] == [
-            "    stage: [5/10 loop] since 2026-12-07 04:05:00 UTC", "    ended stages: d0 0", "    end rows: none",
-            "    search: no search folder", "    stop record: stop_record_public.json stands", "    level: no level.json"]
+            "    stage: [5/10 loop] since 2026-12-07 04:05:00 UTC", "    ended stages: fork not started, basis not started, d0 0",
+            "    end rows: none", "    search: no search folder", "    stop record: stop_record_public.json stands"]
         assert block_of(out, "Case9_B5")[1:4] == [
             "    stage: [audit] since 2026-12-07 04:02:00 UTC",
             "    ended stages: checks FAILED (see answer_check.txt, freeze_check.txt), audit 0", "    end rows: exit 3"]
         assert block_of(out, "Case9_B5")[5:] == ["    stop record: none", "    level: null"]
         assert block_of(out, "Case9_B6")[2:4] == ["    ended stages: d0 interrupted, audit 0", "    end rows: interrupted at d0"]
         assert block_of(out, "Case9_B6")[-1] == "    level: level.json does not parse"
-        # -Name takes one pattern
+        # -Name takes one pattern; a closed run folder stays closed also where the pattern fits it
         one = run_ps(root / "case_studies" / SHOW_SCRIPT.name, ["-Runs", str(runs), "-Name", "*B3"], cwd=root,
                      env=child_env(tmp_path))
         assert one.returncode == 0
         assert [line for line in lines_of(one) if line.startswith("Case9_")] == [heads[2]]
+        for pattern in ("*test*", "a_test*", "_*"):
+            closed = run_ps(root / "case_studies" / SHOW_SCRIPT.name, ["-Runs", str(runs), "-Name", pattern], cwd=root,
+                            env=child_env(tmp_path))
+            assert closed.returncode == 0 and lines_of(closed)[1:] == ["no run folder"], lines_of(closed)
+        assert snapshot(tmp_path) == before, "show_runs.ps1 must write nothing"
     finally:
         sleeper.kill()
         sleeper.wait(timeout=30)
@@ -837,3 +1039,13 @@ def test_show_runs_reads_the_clone_runs_folder_by_default(tmp_path: Path) -> Non
     missing = run_ps(root / "case_studies" / SHOW_SCRIPT.name, ["-Runs", str(tmp_path / "none")], cwd=root,
                      env=child_env(tmp_path))
     assert missing.returncode == 2 and lines_of(missing)[-1] == "no such folder"
+    # -Runs that names a closed run folder, or a folder inside one of the clone's runs folder: refused
+    write_rows(root / "runs" / "_q_images" / "inner" / "Case9_A2" / "run_case_log.jsonl",
+               [{"utc": "2026-12-07T04:00:00.000000Z", "event": "start", "pid": 999999996, "case": CASE}])
+    write_rows(tmp_path / "elsewhere" / "a_test_runs" / "Case9_A3" / "run_case_log.jsonl",
+               [{"utc": "2026-12-07T04:00:00.000000Z", "event": "start", "pid": 999999996, "case": CASE}])
+    for closed in (root / "runs" / "_q_images", root / "runs" / "_q_images" / "inner", tmp_path / "elsewhere" / "a_test_runs"):
+        refused = run_ps(root / "case_studies" / SHOW_SCRIPT.name, ["-Runs", str(closed)], cwd=root, env=child_env(tmp_path))
+        out = lines_of(refused)
+        assert refused.returncode == 2 and out[-1].startswith("a closed run folder"), out
+        assert not any("Case9_A" in line for line in out)
