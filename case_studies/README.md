@@ -33,19 +33,17 @@ From the root of the clone, in Windows PowerShell 5.1:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\case_studies\run_case_study.ps1 -Case Test1 -Machine B
 ```
 
-Where the execution policy allows scripts, `.\case_studies\run_case_study.ps1 -Case Test1 -Machine B` does the same.
-
 - `-Case` names a case folder: `cs4`, or `Test1` to `Test6`.
 - `-Machine` is a short label of the computer (letters and digits, at most 12; default `local`). `-Attempt` is a whole number from 1 (default 1).
-- The run is named after the case, the machine and the attempt, as in `Test1_B1`, unless `-RunName` gives another name.
-- `-PrintOnly` prints the facts that the script checks and the two lines that it would run, and starts nothing. Begin with it.
-- `-StopAfter STAGE` makes a check run that ends at that stage, with no search.
+- The run is named after the case, the machine and the attempt, as in `Test1_B1`, unless `-RunName` gives another name. A name may hold letters, digits, `_` and `-` only, and a name that begins with `a_test`, `new_test`, `c_test` or `_` is refused.
+- `-PrintOnly` prints the facts that the script checks and the two lines that it would run, and starts nothing. Begin with it. It refuses only a case folder that lacks a file, so the other refusals below come only at the real start.
+- `-StopAfter STAGE`, with one stage from `checks` to `dry_run`, makes a check run that ends at that stage, with no search.
 - `-SearchOnly` runs line 2 alone, into the run folder that line 1 made.
 - `-Py` names the Python to use (default: the clone's `.venv\Scripts\python.exe`).
 
-The script runs line 1 (the chain, from the drawing to the dry run). Only where line 1 ends with exit 0 and no `-StopAfter` was given does it run line 2 (the search).
+The script runs line 1 (the chain, from the drawing to the dry run). Only where line 1 ends with exit 0 and no `-StopAfter` was given does it run line 2 (the search). It makes no retry of its own. Where line 2 ends with exit 4 or 5, the search stopped before it began. The same line with `-SearchOnly` starts it again once no `AspenHysys` process runs and no file `logs\notes_*\HYSYS_IN_USE_*.md` is left. The script never removes a marker and never ends a process. Its own exit code is that of the last command that ran.
 
-It refuses to start, with one line that says why, where:
+It refuses to start, with one line that says why, exit code 2 and nothing written, where:
 - the case folder lacks a file;
 - the Python is missing;
 - the clone holds a change other than the protected file;
@@ -59,7 +57,7 @@ While a command runs, the script reads the run folder's own records and prints:
 - a line when a stage starts, with its number of ten, its name and what it does, as in `[2/10 fork] Reading the drawing and building the first flowsheet...`;
 - a line when the stage ends, with its exit code and how long it took;
 - while a stage runs for more than two minutes, a line every two minutes with the time so far;
-- while the search runs, a line at most every five minutes with the rows written so far of the budget of 220;
+- while the search runs, a line at most every five minutes with the rows written so far of the budget of 220 and the time so far;
 - at the end, `run RUNNAME: chain exit N; search exit N` (or `search not run`).
 
 The ten stages, in their order:
