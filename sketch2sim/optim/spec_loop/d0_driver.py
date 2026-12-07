@@ -1025,6 +1025,65 @@ def utility_for(
     )
 
 
+def condenser_utility_for(
+    temperature_C: float | None,
+    utilities: Mapping[str, Utility],
+    dT_min: float,
+    *,
+    unit: str | None = None,
+) -> tuple[str, str]:
+    """The utility of a column's condenser by the plan's own rule for a cooling duty
+    (A-S2's ``screening_sizing.utility_for_duty``: cooling water only when both of its
+    ends clear the process by ``dT_min``, else the workbook's refrigeration row, a
+    fallback). A condenser is isothermal (the screening sizing takes it at one
+    temperature), so both process ends are ``temperature_C``: the cooling-water row
+    serves it when the temperature lies at least ``dT_min`` above the row's supply and,
+    where the row gives a return temperature, at least ``dT_min`` above its return; a
+    row with a blank return is tested on its supply alone, as :func:`utility_for` tests
+    a cooler's outlet. Otherwise the refrigeration row (``utility_fallback``). The rows
+    and ``dT_min`` are the settings workbook's, found as :func:`utility_for` finds them;
+    its stops stand: no temperature, or no row that serves, raises :class:`NoUtility`
+    with the same question. The export takes it for the condenser alone
+    (``stage.export_parts``), so the one utility that the search holds for the condenser
+    serves every row whose top drifts by less than ``dT_min`` (order FIX-COND)."""
+    if temperature_C is None:  # utility_for's own stop: no temperature, no utility
+        return utility_for(COOLING, None, utilities, dT_min, unit=unit)
+    cw = utilities.get("Cooling Water")
+    if cw is not None and cw.supply_C is not None:
+        ends = [("supply", cw.supply_C)]
+        if cw.return_C is not None:
+            ends.append(("return", cw.return_C))
+        short = [(end, value) for end, value in ends if temperature_C - value < dT_min]
+        if not short:
+            return "Cooling Water", (
+                "DEFAULT utility_by_temperature on both ends: the condenser is isothermal"
+                f" at {temperature_C} C, at least dT_min {dT_min} K above the cooling"
+                " water's "
+                + " and ".join(f"{end} {value} C" for end, value in ends)
+                + ("" if cw.return_C is not None else " (the row gives no return)")
+            )
+        why = (
+            f"it lies less than dT_min {dT_min} K above the cooling water's "
+            + " and ".join(f"{end} {value} C" for end, value in short)
+            + ", so cooling water cannot serve it by the approach rule"
+        )
+    else:
+        why = "the settings workbook gives no supply temperature of cooling water"
+    if "Refrigeration" in utilities:
+        return "Refrigeration", (
+            "DEFAULT utility_fallback: the condenser is isothermal at"
+            f" {temperature_C} C; {why}, and the refrigeration row is taken"
+        )
+    raise NoUtility(
+        f"no cooling utility reaches {temperature_C} C",
+        [
+            _utility_question(
+                COOLING, unit, "a cooling utility of the settings workbook"
+            )
+        ],
+    )
+
+
 def _taggable(row: Utility | None) -> bool:
     """D0 tags each energy stream whose utility needs a tag (``check_arguments``, point
     3): a row that needs one and gives none cannot be D0's."""
