@@ -1,6 +1,60 @@
 # FIX-LOOP progress (machine A, branch `sprint/fix-loop`)
 
-## RESUME HERE (Sun 6 Dec 2026, written 23:40 UTC): branch `sprint/fix-fill`, the fill's request shows the limits and, by Haochen's word, `enters_part` (amendment 210, 210.4, item 1, with the advising session's corrections)
+## RESUME HERE (Mon 7 Dec 2026, written 00:30 UTC): the whole of `tests/optim` at the code of `28cf111d`: 24 failed (the 24 known ones), 12551 passed, 5 skipped; no further build (amendment 211, 211.4, item 1)
+
+**NO NEW FAILURE.** The 24 failed tests are the known ones of 204.2, item 1 (208.2, item 1: all in the five `test_m2_*` files). I hold no list of the known names, so I compared by file and by cause; the names stand below for a comparison by name.
+- By file: `test_m2_deferred_run3.py` 3, `test_m2_first_e1_attempt3.py` 1, `test_m2_first_e1_attestation.py` 5, `test_m2_first_e1_driver.py` 7, `test_m2_run6_evidence.py` 8. That is the split of the 24 that `FIX-D0E.md` gives at `dbb23ea`.
+- 20 stop on "unqualified M2 planning source" (`MissingSource` of `m2_invocation`, or an `AssertionError` that quotes it).
+- 1, `test_m2_run6_evidence.py::test_verified_host_declarations_do_not_import_historical_science_into_m2`, stops on `FileNotFoundError`. It opens `.venv\Scripts\python.exe` under the worktree's root, and a worktree has no `.venv`.
+- The 3 of `test_fresh_process_import_boundary` fail in their child process on `import pytest` (`ModuleNotFoundError`), for the same reason: a worktree has no `.venv`.
+- No test failed with `MemoryError`, and no other test failed. The 29 tests of `tests/optim/test_spec_loop_fill_limits.py` are among the passed.
+
+**THE COMMAND.** In Git Bash, from the worktree's root `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\fix-loop-39c742`, at `06d67adf` with a clean status (its code is that of `28cf111d`; `06d67adf` changes this note alone). The output went to a file of my scratchpad.
+
+```
+PYTHONPATH=$(pwd) /c/work/Sketch2Simulation_FYR_fork/.venv/Scripts/python.exe -m pytest tests/optim -q -p no:cacheprovider
+```
+
+- One process, no workers. No HYSYS was started and no model was called. The worktree was left alone while it ran.
+- Machine A's run `runs\a_int3_cs4_1` went on beside it until 23:54:27 (211.2, item 3).
+
+**THE COUNTS.** pytest's last line: `24 failed, 12551 passed, 5 skipped, 427 warnings in 2975.95s (0:49:35)`.
+
+**THE TIME.** Started 23:37:41 UTC on Sunday 6 December (the pytest process: 23:37:42). Ended 00:27:21 UTC on Monday 7 December. That is 49 min 35 s by pytest's count (2975.95 s).
+
+**THE FAILED TESTS, BY NAME** (24, in the order of pytest's summary; all known):
+1. `tests/optim/test_m2_deferred_run3.py::test_fresh_process_import_boundary[first-e1]`
+2. `tests/optim/test_m2_deferred_run3.py::test_fresh_process_import_boundary[verify-first]`
+3. `tests/optim/test_m2_deferred_run3.py::test_fresh_process_import_boundary[producer-first]`
+4. `tests/optim/test_m2_first_e1_attempt3.py::test_third_science_and_m2_spend_the_same_c0_point_only_once`
+5. `tests/optim/test_m2_first_e1_attestation.py::test_public_one_paid_first_only_and_cross_study_import_and_repeat_refused`
+6. `tests/optim/test_m2_first_e1_attestation.py::test_ledger_inserted_after_preflight_is_rejected_under_its_lease`
+7. `tests/optim/test_m2_first_e1_attestation.py::test_unrelated_input_name_preserves_ordinary_run6_public_evaluation`
+8. `tests/optim/test_m2_first_e1_attestation.py::test_paid_comparison_uses_freshly_audited_readings`
+9. `tests/optim/test_m2_first_e1_attestation.py::test_ordinary_c0_writer_cannot_enter_during_paid_evaluation_or_terminal_accounting`
+10. `tests/optim/test_m2_first_e1_driver.py::test_first_e1_public_owner_pays_once_and_separate_terminal_can_only_read`
+11. `tests/optim/test_m2_first_e1_driver.py::test_stale_or_foreign_context_and_tampered_producer_do_not_reach_a_session`
+12. `tests/optim/test_m2_first_e1_driver.py::test_fixed_structure_refusal_keeps_no_paid_call`
+13. `tests/optim/test_m2_first_e1_driver.py::test_recovery_cap_evidence_identifies_the_observed_reset_event`
+14. `tests/optim/test_m2_first_e1_driver.py::test_session_must_be_the_registered_object_before_open_or_spend`
+15. `tests/optim/test_m2_first_e1_driver.py::test_similar_material_objects_cannot_replace_the_single_authorized_grant`
+16. `tests/optim/test_m2_first_e1_driver.py::test_measured_heater_duty_difference_preserves_the_negative_paid_row`
+17. `tests/optim/test_m2_run6_evidence.py::test_only_producer_base_and_registered_inputs_can_supply_the_study`
+18. `tests/optim/test_m2_run6_evidence.py::test_two_public_standin_purposes_preserve_d15_and_paid_accounting`
+19. `tests/optim/test_m2_run6_evidence.py::test_verified_host_declarations_do_not_import_historical_science_into_m2`
+20. `tests/optim/test_m2_run6_evidence.py::test_historical_verdict_is_independent_of_downstream_plan_compatibility`
+21. `tests/optim/test_m2_run6_evidence.py::test_exact_run6_planner_editions[old-catalogue-old-capex-first_e1]`
+22. `tests/optim/test_m2_run6_evidence.py::test_exact_run6_planner_editions[study-catalogue-study-capex-first_e1]`
+23. `tests/optim/test_m2_run6_evidence.py::test_changed_run6_planner_source_prevents_reconstruction[e1_wrong_source]`
+24. `tests/optim/test_m2_run6_evidence.py::test_a_later_unqualified_source_keeps_its_historical_verdict`
+
+**WHAT FOLLOWS** (211.4, item 1).
+- No further build is ordered. I make no code commit on `sprint/fix-fill` without a new order; this commit changes this note alone.
+- After this commit, no pytest starts on machine A until the advising session's message: machine A then runs the folder `tests` and whole cs4 (211.4, items 3 and 4; `RULES.md`, section 6).
+- I push `sprint/fix-fill` alone: nothing onto `sprint/fix-int` (it stays at `1f0c308`), and never `sprint/fix-int4`, which the advising session names.
+- The review's later points (211.8, item 4) come by message.
+
+## The RESUME block of 23:40 UTC on Sunday (kept as written): branch `sprint/fix-fill`, the fill's request shows the limits and, by Haochen's word, `enters_part` (amendment 210, 210.4, item 1, with the advising session's corrections)
 
 **WHERE.** I am FIX-LOOP's successor. I read in at 20:27 UTC; that read-in block stands on `sprint/fix-loop` at `ad75f80c`.
 - Branch `sprint/fix-fill`, cut in my worktree folder `fix-loop-39c742` from `origin/sprint/fix-int` at `1f0c308` (integration 3), after a fetch. `sprint/fix-loop` is left as it is (`ad75f80c`, equal to origin).
