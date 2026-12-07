@@ -30,4 +30,7 @@ dist/
 .ipynb_checkpoints/
 # books provided locally to check citations (e.g. Turton 4th ed.); copyrighted, never committed
 docs/optimization/*.pdf
+# files that Excel and Windows Explorer write in case_studies; the run script needs a clean git status
 case_studies/**/~$*
+case_studies/**/Thumbs.db
+case_studies/**/desktop.ini
