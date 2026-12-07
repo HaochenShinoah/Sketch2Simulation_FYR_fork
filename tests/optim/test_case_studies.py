@@ -2,9 +2,10 @@
 studies of the optimization layer, the development case cs4 and Test1 to Test6, each in
 the sets' form.
 
-These tests read the files' bytes and two keys of each ``drawing.json``. They open no
-workbook and put no content of a case's file into a message: a failure names the case
-and the file, never a value. The files that git ignores there (217.2, item 4), Excel's
+These tests read the files' bytes, two keys of each ``drawing.json``, the keys ``case``,
+``source_sheet_sha256`` and ``format`` of each ``answers.json`` and the key ``case`` of
+each ``source.json``. They open no workbook and put no content of a case's file into a
+message: a failure names the case and the file, never a value. The files that git ignores there (217.2, item 4), Excel's
 lock files (``~$`` and a workbook's name) and the ``Thumbs.db`` and ``desktop.ini`` that
 Windows Explorer writes, are left out of every listing."""
 
@@ -37,8 +38,13 @@ ORIGINALS = {
     "downloads/cs4.png": "images/cs4.png",
 }
 """Where each of cs4's files stands in the repository (217.2, item 2)."""
-RUN_FOLDERS = frozenset({"fork", "d0", "loop", "base", "search", "runs"})
-"""Names of a run's folders, none of which the folder holds (217.2, item 7 (d))."""
+RUN_FOLDERS = frozenset(
+    {"fork", "d0", "loop", "base", "search", "runs", "logs", "outputs"}
+)
+"""Names of a run's folders, none of which the folder holds (217.2, item 7 (d)), with
+``logs`` and ``outputs``, which the top ``.gitignore`` hides at any depth."""
+ANSWERS_FORMAT = "s2s-answers-1"
+"""The format of an answer sheet, as the stage ``checks`` requires it."""
 ATTRIBUTE = "case_studies/** -text"
 """The line of ``.gitattributes`` that keeps the folder byte for byte (217.2, item 4)."""
 ASKED = ("case_studies/cs4/answers.json", "case_studies/README.md")
@@ -113,6 +119,16 @@ def test_the_folders_are_the_seven_cases_and_each_holds_its_files():
         assert _listed(FOLDER / case) == files_of(case), case
 
 
+def _object(path: Path) -> Mapping[str, Any] | None:
+    """The JSON object in a file, or None where the file cannot be read or parsed or
+    holds no object, as the stage ``checks`` reads it."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, Mapping) else None
+
+
 def _drawing_holds(case: str) -> tuple[bool, bool, bool]:
     """What the stage ``checks`` of a development case finds in the case's
     ``drawing.json`` (``tools/sprint/run_case.py``, its development branch): whether
@@ -124,11 +140,8 @@ def _drawing_holds(case: str) -> tuple[bool, bool, bool]:
     folder = FOLDER / case
     sheet_sha = _sha(folder / "source.json")
     drawing_sha = _sha(folder / "downloads" / f"{case}.png")
-    try:
-        record = json.loads((folder / "drawing.json").read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-        record = None
-    if not isinstance(record, Mapping):
+    record = _object(folder / "drawing.json")
+    if record is None:
         return False, False, False
     sheet = record.get("source_sheet")
     recorded = sheet.get("sha256") if isinstance(sheet, Mapping) else None
@@ -152,6 +165,44 @@ def test_the_drawing_record_holds_the_hashes_of_the_source_sheet_and_the_drawing
     assert found, (
         f"{case}: the SHA-256 of the drawing is not under drawing.json's images"
     )
+
+
+def _sheets_hold(case: str) -> tuple[bool, bool, bool, bool]:
+    """What the stage ``checks`` finds in a case's answer sheet and source sheet
+    (``answer_problems`` in ``tools/sprint/run_case.py``): whether both read as JSON
+    objects; whether the key ``case`` of each is the folder's name; whether
+    ``source_sheet_sha256`` of the answer sheet is the SHA-256 of ``source.json``;
+    whether the answer sheet's ``format`` is ``s2s-answers-1``. The hash is taken before
+    the files are parsed, and only booleans leave this function."""
+    folder = FOLDER / case
+    source_sha = _sha(folder / "source.json")
+    answers = _object(folder / "answers.json")
+    source = _object(folder / "source.json")
+    if answers is None or source is None:
+        return False, False, False, False
+    return (
+        True,
+        answers.get("case") == case and source.get("case") == case,
+        answers.get("source_sheet_sha256") == source_sha,
+        answers.get("format") == ANSWERS_FORMAT,
+    )
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_the_answer_sheet_names_its_case_its_source_sheet_and_its_format(case):
+    """(f) The key ``case`` of ``answers.json`` and of ``source.json`` is the folder's
+    name, ``source_sheet_sha256`` of ``answers.json`` is the SHA-256 of
+    ``source.json``, and the format of ``answers.json`` is ``s2s-answers-1``: the stage
+    ``checks`` of a development case."""
+    are_objects, named, linked, formatted = _sheets_hold(case)
+    assert are_objects, (
+        f"{case}: answers.json or source.json is missing, unreadable or no JSON object"
+    )
+    assert named, f"{case}: answers.json or source.json names another case"
+    assert linked, (
+        f"{case}: source_sheet_sha256 of answers.json is not the SHA-256 of source.json"
+    )
+    assert formatted, f"{case}: answers.json is not in the answer sheet's format"
 
 
 def test_cs4s_files_equal_their_originals_byte_for_byte():
