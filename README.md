@@ -278,4 +278,16 @@ Research/prototype workflow, ported to the OpenAI API. Steps 1–8 are exercised
 
 ## Case studies
 
-Seven case studies of the optimization layer, cs4 and Test1 to Test6, with the script that runs one of them and the script that shows where the runs stand: [case_studies/README.md](case_studies/README.md).
+The folder `case_studies` holds seven case studies of the optimization layer: `cs4`, the development case, from the parent project's drawing, and `Test1` to `Test6`, with the script that runs one of them and the script that shows where the runs stand. A case runs from its drawing, its settings workbook and its answer sheet to an accepted base case, and then to a search with a front and a report.
+
+In a new PowerShell window, in the clone's top folder, first print the two command lines (this starts nothing):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\run_case_study.ps1 -Case cs4 -PrintOnly
+```
+
+Then start the run with the same line without `-PrintOnly`.
+
+Before the first run you need: Windows, Aspen HYSYS V11, Python 3.13, the clone's `.venv`, a key file `.env`, and the protected file `tools/hysys_probes/results/probe16_cs4_oracle.hsc`, which git does not hold and which you copy by hand. Use a git clone, not a zip.
+
+See [case_studies/README.md](case_studies/README.md) for the steps, the files of a case, what the window shows and where the results go.

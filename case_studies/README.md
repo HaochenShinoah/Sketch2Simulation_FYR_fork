@@ -12,18 +12,27 @@ Each case folder holds the inputs of one run in the sets' form, and nothing else
 | File | Read by |
 | --- | --- |
 | `downloads/CASE.png`, the drawing | `--image` |
-| `setting_CASE.xlsx`, the settings workbook | `--workbook` |
+| `setting_CASE.xlsx`, the settings workbook. Do not save it in Excel: each run records its SHA-256, and line 2 refuses a workbook that differs from line 1's. | `--workbook` |
 | `answers.json`, the answer sheet | `--answers` |
 | `source.json`, the source sheet | `--source-sheet` |
 | `reactions.json` (in `cs4` only) | `--reactions` |
 | `drawing.json` | the stage `checks`, which finds it beside the source sheet: it holds the SHA-256 of the drawing (under `images`) and of the source sheet (`source_sheet`, `sha256`) |
 
-## What a run needs
+## Before the first run
 
-- Windows, with Aspen HYSYS V11.
-- The environment of `docs/optimization/sprint/setup/MACHINE_SETUP.md`, with the clone's `.venv`.
-- A key file `.env` at the root of the clone, with one line `OPENAI_API_KEY=...`. The scripts never open it.
-- At this commit, the protected file `tools/hysys_probes/results/probe16_cs4_oracle.hsc`. Git does not hold it, and without it every HYSYS stage refuses. The authors copy it by hand into each clone.
+1. Windows, Aspen HYSYS V11 (opened once by hand), and Python 3.13.
+2. A full clone made with git. A zip download does not run, because the commands need git.
+3. The environment, in the clone's top folder:
+
+   ```powershell
+   py -3.13 -m venv .venv
+   .venv\Scripts\python.exe -m pip install -r docs\optimization\sprint\setup\requirements_machine_A.txt
+   .venv\Scripts\python.exe -m pip install --no-deps -e .
+   ```
+
+4. The key file `.env` in the clone's top folder: one line `OPENAI_API_KEY=...` with your key, and no line that begins with `S2S_`. Git ignores this file, and the scripts never open it.
+5. The protected file. Git does not hold `tools\hysys_probes\results\probe16_cs4_oracle.hsc`. Before the first run, copy it there by hand from the authors. Without it, the stage `fork` stops at once (chain exit 4), and the file `runs\RUNNAME\stage_fork.err.txt` holds the message `the protected case probe16_cs4_oracle.hsc is found 0 times`. Check it with `Get-FileHash -Algorithm SHA256 tools\hysys_probes\results\probe16_cs4_oracle.hsc`. It must print `9D5EE289261ABE28EDBC5327F8CDDB3E477FE4BC6BD982B27445C8744636D048`. Nobody opens this file.
+6. `git status --porcelain` prints one line only: `?? tools/hysys_probes/results/probe16_cs4_oracle.hsc`. Nothing at all means that the protected file is missing.
 
 ## Running one case
 
@@ -41,7 +50,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\case_studies\run_case_stud
 - `-SearchOnly` runs line 2 alone, into the run folder that line 1 made.
 - `-Py` names the Python to use (default: the clone's `.venv\Scripts\python.exe`).
 
-The script runs line 1 (the chain, from the drawing to the dry run). Only where line 1 ends with exit 0 and no `-StopAfter` was given does it run line 2 (the search). It makes no retry of its own. Where line 2 ends with exit 4 or 5, the search stopped before it began. The same line with `-SearchOnly` starts it again once no `AspenHysys` process runs and no file `logs\notes_*\HYSYS_IN_USE_*.md` is left. The script never removes a marker and never ends a process. Its own exit code is that of the last command that ran.
+The script runs line 1 (the chain, from the drawing to the dry run). Only where line 1 ends with exit 0 and no `-StopAfter` was given does it run line 2 (the search). It makes no retry of its own: "After a stop" below says what to do. The script never removes a marker and never ends a process. Its own exit code is that of the last command that ran.
 
 It refuses to start, with one line that says why, exit code 2 and nothing written, where:
 - the case folder lacks a file;
@@ -57,7 +66,7 @@ While a command runs, the script reads the run folder's own records and prints:
 - a line when a stage starts, with its number of ten, its name and what it does, as in `[2/10 fork] Reading the drawing and building the first flowsheet...`;
 - a line when the stage ends, with its exit code and how long it took;
 - while a stage runs for more than two minutes, a line every two minutes with the time so far;
-- while the search runs, a line at most every five minutes with the rows written so far of the budget of 220 and the time so far;
+- while the search runs, a line at most every five minutes with the budgeted solves done so far of the 220, the phase and the time so far, as in `[9/10 search] 37 of 220 budgeted solves done, phase: backbone; 41 min so far`;
 - at the end, `run RUNNAME: chain exit N; search exit N` (or `search not run`).
 
 The ten stages, in their order:
@@ -94,6 +103,26 @@ It writes nothing and starts nothing. `-Runs FOLDER` and `-Name PATTERN` choose 
 
 Each run writes its folder `runs\RUNNAME`, which git ignores. The console files stand beside that folder: `runs\RUNNAME.console.txt` for line 1, and `runs\RUNNAME.search.console.txt` for line 2.
 
+## After a stop
+
+Read the last lines of the console file. The chain's exit codes:
+- 0: done: every stage and the audit ended with 0;
+- 2: refused before any stage;
+- 3: a check failed, and no stage started;
+- 4: a stage stopped: `stop_record_public.json` in the run folder says why;
+- 5: a HYSYS stage could not start: an `AspenHysys` process ran, the process check failed, or a marker file was there;
+- 6: a new `AspenHysys` process was left open after a stage;
+- 7: every stage ran, but the audit did not end with 0;
+- 8: an error of the chain itself.
+
+Check that no `AspenHysys` process runs and that no file `logs\notes_*\HYSYS_IN_USE_*.md` is left. If a marker file is left, do not delete it and start nothing more: tell the authors.
+
+Where line 2 ends with exit 4 or 5, the script says which of two things happened:
+- the search stopped before it began: the same line with `-SearchOnly` starts it again;
+- the search ran and stopped: `stop_record_public.json` in the run folder says why, and the script prints no line to start it again.
+
+After exit 2, 3, 6 or 7, start nothing more and tell the authors. In every other case, including a search that ran and stopped, start the case again with the next attempt (`-Attempt 2`).
+
 ## The two lines
 
 With `CASE`, `RUNNAME` and `MACHINE` filled in, and paths from the root, the script runs these lines with its Python.
@@ -112,6 +141,6 @@ Every case runs with `--kind development`. By `--search-nets test`, its search l
 
 ## Sources
 
-cs4's sources are listed in `docs/optimization/sprint/dev_cases/cs4/SOURCES.md`. cs4's files here are byte copies of the originals in that folder and of `images/cs4.png`.
+cs4's sources are listed in `docs/optimization/sprint/dev_cases/cs4/SOURCES.md`. cs4's files here are byte copies of the originals in that folder and of `images/cs4.png`. cs4's `drawing.json` names the original place `images/cs4.png`. The stage `checks` uses only the two SHA-256 values in it and never opens that path.
 
 Stored cs4 files also stand among the unit tests' fixtures (`tests/optim/fixtures`) and the probes' results (`tools/hysys_probes/results`). The chain refuses every file of the bench list, so no run reads them.
