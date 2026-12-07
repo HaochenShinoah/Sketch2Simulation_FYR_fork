@@ -1229,7 +1229,8 @@ def test_show_runs_reads_the_clone_runs_folder_by_default(tmp_path: Path) -> Non
 CONVERTER = r'''"""A stand-in for python -m sketch2sim.optim.case_sheet case-to-json: it writes the files of a
 conversion and its record into --out, as the plan file's key "convert" says, or prints the plan's
 lines and ends with the plan's exit code, or (with the key "wait", the file that it writes when it
-waits) waits for a Ctrl+C of its console and then ends with exit 130, as the package does."""
+waits) waits for a Ctrl+C of its console and then, after the key "hold" (seconds), ends with exit 130,
+as the package does."""
 import hashlib
 import json
 import os
@@ -1245,13 +1246,15 @@ sys.stdout.flush()
 with open("stand_in.json", encoding="utf-8") as handle:
     plan = json.load(handle).get("convert", {})
 if plan.get("wait"):
-    # a real Ctrl+C of the console comes while the converter waits, before it has written anything
+    # a real Ctrl+C of the console comes while the converter waits, before it has written anything; then the
+    # converter holds for the plan's "hold" (seconds) before its exit 130
     try:
         with open(plan["wait"], "w", encoding="utf-8") as handle:
             handle.write(str(os.getpid()))
         time.sleep(90)
     except KeyboardInterrupt:
         print("stand-in converter interrupted", flush=True)
+        time.sleep(plan.get("hold", 0))
         sys.exit(130)
     print("stand-in converter: no Ctrl+C came", flush=True)
     sys.exit(9)
@@ -1623,12 +1626,14 @@ def test_a_conversion_that_fails_starts_no_line(tmp_path: Path) -> None:
 def test_one_real_ctrl_c_in_the_conversion_starts_no_line(tmp_path: Path) -> None:
     # as the test of one real Ctrl+C in the chain: the script runs in a console of its own (made without a
     # window), and one Ctrl+C goes to every process of that console while the stand-in converter waits. The
-    # converter ends with exit 130, as the package does; the script waits for its end (its wait for the
-    # converter is one call, which the Ctrl+C does not cut short), writes the console file's last line and the
-    # window's end line with the converter's lines, starts no line and ends with exit 2, as after any other
-    # exit of the converter (amendment 234, 234.4 item 6 (c))
+    # converter ends with exit 130, as the package does, after a hold of 2 s, so that the stop of the script is
+    # set before the script's wait for the converter ends. PowerShell raises that stop neither inside the one
+    # call $child.WaitForExit() nor before $stopped = $false, and holds it back while the finally runs: the
+    # script takes the exit 130 as its own stop, writes the console file's last line and the window's end line
+    # with the converter's lines, says that it stopped while the converter ran, starts no line and ends with
+    # exit 2 (amendment 234, 234.4 item 6 (c))
     ready = tmp_path / "convert_ready.txt"
-    root = make_tree(tmp_path, books="both", plan={"1": {}, "2": {}, "convert": {"wait": str(ready)}})
+    root = make_tree(tmp_path, books="both", plan={"1": {}, "2": {}, "convert": {"wait": str(ready), "hold": 2.0}})
     spec = {
         "command": [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
                     str(root / "case_studies" / RUN_SCRIPT.name), "-Case", CASE, "-Py", sys.executable],
@@ -1650,12 +1655,16 @@ def test_one_real_ctrl_c_in_the_conversion_starts_no_line(tmp_path: Path) -> Non
     out = [line.rstrip() for line in window.splitlines() if line.strip()]
     assert seen.get("ready") and seen.get("sent") and not seen.get("killed"), (seen, out)
     assert seen["exit"] == 2, (seen, out)
-    last = (r"run Case9_local1_xl: converter exit 130; no line started"
+    last = (r"run Case9_local1_xl: this script stopped while the converter ran; converter exit 130; no line started"
             r" (see the console file runs\Case9_local1_xl.sheets.console.txt)")
     assert_in_order(out, ["[sheets] Converting the workbooks into the JSON files...",
                           re.compile(re.escape("[sheets] FAILED: exit 130 in ") + r"\dm\d\ds"),
                           "stand-in converter argv ", "stand-in converter interrupted", last])
     assert out[-1] == last, out
+    # the window's end line came after the converter's end: the Ctrl+C after 1 s, then the hold of 2 s
+    span = re.fullmatch(r"\[sheets\] FAILED: exit 130 in (\d+)m(\d\d)s",
+                        next(row for row in out if row.startswith("[sheets] FAILED: ")))
+    assert span and int(span[1]) * 60 + int(span[2]) >= 3, out
     assert not any(row.startswith(("line 1", "line 2", "[1/10")) for row in out)
     for name in ("Case9_local1_xl", "Case9_local1_xl.console.txt", "Case9_local1_xl.sheets"):
         assert not (root / "runs" / name).exists()

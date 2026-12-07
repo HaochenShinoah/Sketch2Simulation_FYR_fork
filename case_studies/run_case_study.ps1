@@ -1194,7 +1194,12 @@ function Invoke-Convert {
                     }
                 }
             }
-            if ($stopped) {
+            # a Ctrl+C reaches the converter too: it ends with exit 130 (INTERRUPTED of the package), or with
+            # -1073741510 (0xC000013A) where the Ctrl+C comes before the package's own handler. The stop of this
+            # script is not raised inside the try: PowerShell does not cut the one call $child.WaitForExit() short
+            # and checks for a stop at no point between it and $stopped = $false. So these two exits count as a
+            # stop of this script (amendment 234, 234.4 item 6 (c))
+            if ($stopped -or $code -eq 130 -or $code -eq -1073741510) {
                 Say ('run ' + $RunName + ': this script stopped while the converter ran; converter exit ' + $code + '; no line started (see the console file ' + $sheetsRel + '.console.txt)')
                 exit 2
             }
