@@ -31,7 +31,7 @@ Each case folder holds the inputs of one run in the sets' form, and nothing else
    ```
 
 4. The key file `.env` in the clone's top folder: one line `OPENAI_API_KEY=...` with your key, and no line that begins with `S2S_`. Git ignores this file, and the scripts never open it.
-5. The protected file. Git does not hold `tools\hysys_probes\results\probe16_cs4_oracle.hsc`. Before the first run, copy it there by hand from the authors. Without it, the stage `fork` stops at once (chain exit 4), and the file `runs\RUNNAME\stage_fork.err.txt` holds the message `the protected case probe16_cs4_oracle.hsc is found 0 times`. Check it with `Get-FileHash -Algorithm SHA256 tools\hysys_probes\results\probe16_cs4_oracle.hsc`. It must print `9D5EE289261ABE28EDBC5327F8CDDB3E477FE4BC6BD982B27445C8744636D048`. Nobody opens this file.
+5. The protected file `tools\hysys_probes\results\probe16_cs4_oracle.hsc`. Git does not hold it, and without it every HYSYS stage refuses: the light gate hashes it before and after each HYSYS stage, as a guard that it stays unchanged, and never opens it as a HYSYS case. Before the first run, copy it there by hand from the authors. When it is missing, the stage `fork`, the first HYSYS stage, stops at once (chain exit 4), and the file `runs\RUNNAME\stage_fork.err.txt` holds the message `the protected case probe16_cs4_oracle.hsc is found 0 times`. Check it with `Get-FileHash -Algorithm SHA256 tools\hysys_probes\results\probe16_cs4_oracle.hsc`. It must print `9D5EE289261ABE28EDBC5327F8CDDB3E477FE4BC6BD982B27445C8744636D048`. Nobody opens this file.
 6. `git status --porcelain` prints one line only: `?? tools/hysys_probes/results/probe16_cs4_oracle.hsc`. Nothing at all means that the protected file is missing.
 
 ## Running one case
@@ -143,4 +143,4 @@ Every case runs with `--kind development`. By `--search-nets test`, its search l
 
 cs4's sources are listed in `docs/optimization/sprint/dev_cases/cs4/SOURCES.md`. cs4's files here are byte copies of the originals in that folder and of `images/cs4.png`. cs4's `drawing.json` names the original place `images/cs4.png`. The stage `checks` uses only the two SHA-256 values in it and never opens that path.
 
-Stored cs4 files also stand among the unit tests' fixtures (`tests/optim/fixtures`) and the probes' results (`tools/hysys_probes/results`). The chain refuses every file of the bench list, so no run reads them.
+Stored cs4 files also stand among the unit tests' fixtures (`tests/optim/fixtures`) and the probes' results (`tools/hysys_probes/results`). The chain refuses a run whose flags name a file of the bench list (`docs/optimization/sprint/STRUCTURE.md`, section 10), and no code of a run names the other fixtures. One exception is stated there: the light gate hashes the two protected oracle cases before and after each HYSYS stage, and opens them for nothing else.
