@@ -34,3 +34,6 @@ docs/optimization/*.pdf
 case_studies/**/~$*
 case_studies/**/Thumbs.db
 case_studies/**/desktop.ini
+case_studies_excel/**/~$*
+case_studies_excel/**/Thumbs.db
+case_studies_excel/**/desktop.ini
