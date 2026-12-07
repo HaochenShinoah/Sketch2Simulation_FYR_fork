@@ -5304,11 +5304,14 @@ def test_search_nets_test_waits_for_the_search_child_as_a_tests_line_does(tmp_pa
     lines = [[line for line in setup.status() if line["stage"] == "search"][-1] for setup in (test, study, through)]
     assert lines[1]["verify_wait_s"] == lines[2]["verify_wait_s"] == lines[0]["verify_wait_s"] == pytest.approx(6.0)
     assert run_case.search_restart(run_case.parse(study.argv("--search-nets", "test", agents=True))) == pair
+    for setup in (study, through):  # the search child's line carries the nets beside the wait (220.7's review, point 3 (b))
+        assert _a4_caps(setup.argv_of("search")) == list(run_case.TEST_A4_CAPS)
+        assert _restart_flags(setup.argv_of("search")) == list(run_case.SEARCH_RESTART)
 
 
 @pytest.mark.parametrize("first, second", [("test", "kind"), ("kind", "test")])
 def test_search_nets_line_2_with_another_value_than_its_line_1_is_refused(tmp_path, capsys, first, second):
-    """The advising session's order after amendment 218 (amendment 219), on 217.2, item 9 (d)
+    """The advising session's order after amendment 218 (amendment 220, 220.7), on 217.2, item 9 (d)
     and (e): line 2 (--search-only) must carry the --search-nets of its attempt's line 1, as
     that line's own record gives it. Line 1 at test and line 2 at kind (or without the flag)
     is refused, and line 1 at kind and line 2 at test too (exit 2, nothing written); with the
@@ -5332,8 +5335,34 @@ def test_search_nets_line_2_with_another_value_than_its_line_1_is_refused(tmp_pa
     assert bool(_a4_caps(s)) is bool(_restart_flags(s)) is (first == "test")
 
 
+@pytest.mark.parametrize("first, second", [(("--search-nets", "kind"), ()), ((), ("--search-nets", "kind"))], ids=["kind-then-none", "none-then-kind"])
+def test_search_nets_line_2_passes_where_both_lines_mean_the_default_in_different_forms(tmp_path, first, second):
+    """Amendment 220, 220.7: line 2 is held against line 1 by the value as parsed, so a line 1
+    with --search-nets kind and a line 2 without the flag, or the other way round, both mean the
+    default: line 2 runs, its search carries no net, and its record holds kind."""
+    setup = Setup(tmp_path)
+    assert setup.main("--stop-after", "dry_run", *first, agents=True) == 0
+    assert _case_study_line_2(setup, *second) == 0
+    s = setup.argv_of("search")
+    assert not _a4_caps(s) and not _restart_flags(s)
+    assert setup.json(run_case.SEARCH_RECORD)["search_nets"] == "kind"
+
+
+def test_search_nets_a_folder_of_another_commit_is_refused_for_its_commit_first(tmp_path, capsys):
+    """Amendment 220, 220.7 (the review of 5ba17f6, point 2): check_search_only holds the switch
+    against line 1 only after the commit, so a run folder of another commit is refused for that
+    reason first, even where its line 1 named another --search-nets."""
+    setup = Setup(tmp_path)
+    assert setup.main("--stop-after", "dry_run", "--search-nets", "test", agents=True) == 0
+    edit_json(setup.run / "run_case_command.json", lambda record: record.update(commit="0" * 40))
+    capsys.readouterr()
+    assert _case_study_line_2(setup) == run_case.EXIT["refused"]
+    err = capsys.readouterr().err
+    assert "refused: --search-only: the attempt ran at another commit" in err and "--search-nets" not in err
+
+
 def test_search_nets_line_2_is_refused_where_its_attempts_line_does_not_parse(tmp_path, capsys):
-    """Amendment 219 (the order after amendment 218): where the attempt's recorded command line
+    """Amendment 220, 220.7 (the order after amendment 218): where the attempt's recorded command line
     cannot be parsed, its --search-nets cannot be held against line 2's, so line 2 is refused
     (exit 2) before anything is written."""
     setup = Setup(tmp_path)
