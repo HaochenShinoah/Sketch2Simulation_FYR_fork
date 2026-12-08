@@ -1,6 +1,6 @@
 # EXP-C: the experiment session of machine C (LAPTOP-0K04O3GL)
 
-TOP: since 04:24:38 UTC (Tuesday 8 December 2026) `C9_s2` goes (wrapper PID 12832), the first run of my queue; done: the preparation and the dry run of `C9_s2` (exit 0); failed: nothing.
+TOP: since 04:24:38 UTC (Tuesday 8 December 2026) `C9_s2` goes (wrapper PID 12832), the first run of my queue; done: the preparation and the dry run of `C9_s2` (exit 0); failed: nothing. Last look 04:57: the run goes; 243 is the newest amendment.
 
 My order is amendment 240 and every later amendment (read at 04:17 up to 243, head `70313961` of `sprint/dec7`). Queue (243.2, item 2): `C9_s2`, `S2_k2_s1`, `S2_k8_s1`, `C12_s2`. X is `C:\work\s2s_experiments`, IN is `C:\work\s2s_exp_inputs`. All times are UTC.
 
@@ -35,3 +35,4 @@ My order is amendment 240 and every later amendment (read at 04:17 up to 243, he
 - 04:24:38 `C9_s2` STARTED: wrapper `cmd.exe` PID 12832 (created 04:24:38.788), `python.exe` 21260 (the venv's launcher) and 12244. Its `AspenHysys.exe` is PID 9016 (created 04:24:40); the launcher wrote the marker `X\logs\notes_C\HYSYS_IN_USE_EXP-C.md`. Console: `X\runs\C9_s2.console.txt`; exit codes: `X\runs\C9_s2.exit.txt`.
 - 04:26 a message of the advising session, relayed in this chat: "MACHINE: C. You are EXP-C", read the order up to amendment 243, the queue of 243.2. It is what I read at 04:17 and the queue I run. `git -C X fetch origin` at 04:26: 243 (`70313961`) is still the newest amendment.
 - 04:26 where the run's processes stand: they left this session's job; a test process started the same way finds itself in a job with the limit flags `0x0` (no kill-on-close), as EXP-A found on machine A (the desktop app's job). HYSYS, started through COM, is in no job.
+- 04:57 LOOK (240.3, item 9): `git -C X fetch origin`: 243 (`70313961`) is still the newest amendment. `C9_s2` goes: the wrapper 12832 and the launcher's `python.exe` 21260 and 12244 alive; the marker lies there; `watchdog.txt` of the run's `work` folder is empty; the console has not grown since 04:24:40 (the search writes into the run folder). Rows by origin: base 1, screening 36, init 35, eps_pair 61 (133 in all). The HYSYS session log: starts at 04:25:18, 04:41:57 and 04:52:00, after the session's own recycles at 04:41:46 and 04:51:50; its HYSYS is now PID 15996 (created 04:51:50). 7.4 GB of memory free.
