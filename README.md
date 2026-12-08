@@ -33,7 +33,7 @@ This fork of [OptiMaL-PSE-Lab/Sketch2Simulation](https://github.com/OptiMaL-PSE-
 
    ```powershell
    py -3.13 -m venv .venv
-   .venv\Scripts\python.exe -m pip install -r docs\optimization\sprint\setup\requirements_machine_A.txt
+   .venv\Scripts\python.exe -m pip install -r requirements_pinned.txt
    .venv\Scripts\python.exe -m pip install --no-deps -e .
    ```
 
@@ -492,7 +492,7 @@ Research/prototype workflow, ported to the OpenAI API. Steps 1–8 are exercised
 
 ```text
 .
-├── README.md, LICENSE, pyproject.toml, requirements.txt
+├── README.md, LICENSE, pyproject.toml, requirements.txt, requirements_pinned.txt
 ├── run_workflow.ipynb                  # notebook entry point of the pipeline (PipelineConfig + run_pipeline)
 ├── case/                               # cs4 and Test1 to Test6 as workbooks with their drawings; run_case_study.ps1, show_runs.ps1
 ├── sketch2sim/
@@ -526,7 +526,7 @@ Research/prototype workflow, ported to the OpenAI API. Steps 1–8 are exercised
 │   ├── HYSYS_COM_FACTS.md              # COM facts verified on Aspen HYSYS V11, incl. negative results
 │   └── optimization/                   # the data contracts, COM facts and reference list of the layer
 │       └── sprint/                     # the pages of the general chain and of the test sets, the development
-│                                       # sheets (dev_cases/, oracle2/) and the install file (setup/)
+│                                       # sheets (dev_cases/, oracle2/)
 └── tests/                              # offline test suite (fake model layer); no API key needed
     ├── optim/                          # tests of the optimization layer
     └── paper/                          # tests of tools/paper

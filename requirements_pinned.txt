@@ -1,6 +1,6 @@
 ﻿# Package versions of machine A's .venv (Python 3.13.17), 1 December 2026.
 # Made with: pip freeze --exclude-editable. Install on another machine with:
-#   .venv\Scripts\python.exe -m pip install -r docs\optimization\sprint\setup\requirements_machine_A.txt
+#   .venv\Scripts\python.exe -m pip install -r requirements_pinned.txt
 #   .venv\Scripts\python.exe -m pip install --no-deps -e .
 about-time==4.2.1
 alive-progress==3.3.0
