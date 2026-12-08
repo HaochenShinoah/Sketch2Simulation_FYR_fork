@@ -22,7 +22,7 @@ This fork of [OptiMaL-PSE-Lab/Sketch2Simulation](https://github.com/OptiMaL-PSE-
 
 ## Before the first run
 
-1. A full clone made with git. A zip download does not run, because the run script needs git. Clone into a short folder, as in `C:\s2s`. A long path can break a run on Windows, which allows 259 characters in a path: the longest path in the clone has 77 characters below the clone's folder, so that folder's own path may have at most 180. In Windows PowerShell:
+1. A full clone made with git. A zip download does not run, because the run script needs git. Clone into a short folder, as in `C:\s2s`. A long path can break a run on Windows, which allows 259 characters in a path: the longest path in the clone has 86 characters below the clone's folder, so that folder's own path may have at most 171. In Windows PowerShell:
 
    ```powershell
    git clone https://github.com/HaochenShinoah/Sketch2Simulation_FYR_fork.git C:\s2s
