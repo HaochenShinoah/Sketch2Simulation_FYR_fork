@@ -2,7 +2,7 @@
 
 ## RESUME
 
-- Stands at: steps 0 to 6 of 251.3 done; the list of step 7 is in this note; 252.3 done (commit `1fc74b5c`); 252.4 points 1 to 6 done (`69732255`, `d3378daa`, `01231ab8`, `3f7d6e12`, the README mend `771d5e9a`, `0a6dff1b`; point 6 in this note). Step 8 of 251.3, for both orders (252.4, point 7): (a), (b) and (c) done; (d) the whole suite and (e) the review run. Then (f) and step 9; amendment 253 (four pages taken whole) is announced; DONE after it, for the three orders.
+- Stands at: steps 0 to 6 of 251.3 done; the list of step 7 is in this note; 252.3 done (commit `1fc74b5c`); 252.4 points 1 to 6 done (`69732255`, `d3378daa`, `01231ab8`, `3f7d6e12`, the README mend `771d5e9a`, `0a6dff1b`; point 6 in this note). Step 8 of 251.3, for both orders (252.4, point 7): (a), (b) and (c) done; (e) the review done (three agents; one README line to mend, line 272, after the suite); (d) the whole suite runs at `0a6dff1b` since 18:44:26 UTC (24 failed at about 60 %, by its progress marks; they get their names from its closing summary). Then: the failures named and weighed (a test that fails after a point: stop and tell, 252.4); amendment 253 (four pages taken whole; the order: `briefs/AMENDMENTS.md`, section 253.5, commit `7f2cf8b` of `sprint/dec7`), then `tests/optim/test_run_case.py` alone and `-PrintOnly` for cs4 once more; (f); DONE for the three orders in one message of at most ten lines.
 - Order: `briefs/AMENDMENTS.md`, amendment 251 (commit `f146b41` of `sprint/dec7`), section 251.3, steps 0 to 9, with 251.4 (machine A and the hour for pytest).
 - Walls: those of REL-S2's start message (the sets, FREEZE.md, other folders, machine A, git, no install).
 
@@ -225,6 +225,7 @@ Before each start the names `HYSYS_IN_USE_*.md` in `C:\work\Sketch2Simulation_FY
 ## Next step
 
 - Step 8 of 251.3 once, for both orders (252.4, point 7): (a) and the proofs of point 7 (a); (b) and (c) for the seven cases; (d) the whole suite; (e) the review by up to three agents; (f) remove `C:\work\rel2_tmp`. Then step 9: the four lists and one message of at most ten lines.
+- At 19:10 UTC: (a), (b), (c) and (e) done; (d) runs (see RESUME). When it ends: its counts and the names of the failed tests (node ids alone, no message text) into the table; read each failed test and weigh its cause before any change. Then the README line 272, the copy of 253.5, its two checks, (f) and DONE.
 
 ## HYSYS runs
 
