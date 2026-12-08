@@ -3,7 +3,7 @@
 ## RESUME
 
 - Stream REL-S1, a build session on machine A, started at about 04:54 UTC on Tuesday 8 December 2026. Its order is `briefs/AMENDMENTS.md`, amendment 245 (pushed at the head `bca87735` of `sprint/dec7`). It prepares the branch `release` of this private repository for Haochen's review. Nothing is uploaded and nothing is merged.
-- Where it stands: steps 0 to 4 of 245.3 are done and pushed. Next: step 5 (the two case READMEs).
+- Where it stands: steps 0 to 7 of 245.3 are done and pushed, except step 5 (e) (the two numbers of the path length), which is the last change of the branch. Next: step 8 (the searches).
 
 ## Working folder and branch
 
@@ -23,6 +23,9 @@
 | 3, group 3 | `c49a07ad` | 105 files removed: `M1_GUI_CHECK.md`, `M1_RUN_PLAN.md`, `PROPOSED_CHANGES_v0.6.md`, `PROPOSED_CHANGES_v0.8.md`, `W9_DESIGN_PROPOSAL.md`, `desk_checks_2026-11-26/` (100) |
 | 3, group 4 | `fd4e3ee1` | 2 files removed: `AGENT_STRUCTURE_PLAN.md`, `agent_structure.svg`; afterwards `git ls-tree -r --name-only HEAD docs` prints 45 paths (23 of `dev_cases/`, 6 of `oracle2/`, the 16 single files of 245.4, item 1) |
 | 4 | `695d24a6` | the top `README.md` written again in the order (a) to (k) of step 4; every link, path and name on it checked against `git ls-files` (below) |
+| 5 | `ff1e8ebc` | the two case READMEs (below); no script and no test changed; LF line ends kept (0 CR in each file); (e) waits to be the last change of the branch |
+| 6 | `0d8f67f4` | `tests/optim/test_case_sheet_tokens.py`: `ruff check` on the file alone passed; the test passed (1 passed, not skipped) |
+| 7 | `9e492c65` | ruff 0.17.4; `ruff check sketch2sim tests tools` exit 1 with 38 findings in 19 files, none in my test file: `.github/workflows/lint.yml` removed, with the Lint badge of `README.md` and the line of its project structure that named the workflow |
 
 ### Step 4: the top `README.md`
 
@@ -49,6 +52,22 @@ Left out, where I was not sure: whether the test suite needs HYSYS or may run be
 
 Kept on purpose: the example command `-Case Test1 -Machine B`, word for word from `case_studies/README.md` (step 5 (c) keeps `-Machine` with its values in commands). Step 8 (d) will find the word "amendments" once in the top README: it stands in the order's own sentence on the design log, and stays.
 
+### Step 5: the two case READMEs
+
+What I read in the code for (a): `tools/sprint/run_case.py`, its docstring (lines 67 to 71: "The source sheet is never passed to a child and never copied into the run folder: only the checks and the prompt audit read it"), `Chain.command` (lines 3716 to 3722: `raise ChainError("the source sheet would be passed to a child")` where a child's command would name `--source-sheet`'s path), `run_checks` (lines 4447 to 4479: the chain itself loads the source sheet for the answer check; its children, the workbook's check and the loader of the answer sheet, do not get it), `answer_problems` (lines 1571 to 1657: checks 2 and 4 hold an entry of source `drawing` or `answer` equal to the `specification` line that `source_ref` names; check 3 refuses an entry that names a line of another class or repeats a line classed `comparison only` or `production target` (`AUDITED_CLASSES`, line 1073), and an entry of a quantity kept for comparison (`COMPARISON_QUANTITIES`: `duty`, `power`, `reflux`, `boil_up`, `other`)), the prompt audit's own description (lines 417 to 457 and the head that it writes, lines 2452 to 2474), and `sketch2sim/optim/case_sheet/catalogue.py` (the three classes; one line at most classed `production target`, "the printed flow of the target product"). From cs4: the keys of its three sheets and the classes of its source lines, counted by a script that printed no value (`answers.json`'s `property_package` is `"not given"`; `source.json` has the classes `specification`, `comparison only` and `production target`). For the excel folder: the names of `case_studies_excel/cs4/` and the docstrings of `case_sheet/__init__.py` and `catalogue.py` (the case workbook holds `answers.json` and `reactions.json`; the source workbook holds `source.json` and the image's part of `drawing.json`).
+
+The changes, in `case_studies/README.md`: the first paragraph ("in the sets' form" out; "No case folder holds a HYSYS file, a stored fork or a result of a run"); after the table of "The files of one case", five items on `answers.json`, `source.json`, the refusal in `Chain.command`, the prompt audit and `drawing.json`; "Before the first run", items 5 and 6, as the order words them (item 5 keeps the refusal's facts and the hash check, which stay true); "tell the authors" (three places) became "open an issue in the repository"; "from the authors" went with the old item 5. The heading "Before the first run" and its six items stand in their order. In `case_studies_excel/README.md`: "The sets:" became "The test cases:", and "five of the six sets" became "five of the six test cases"; after the table, the cs4 workbooks and the JSON file that each becomes, with a relative link to `ANSWERS_FORMAT.md`; the pointer to the paragraph "Settings workbook and the loader C0" of the top README (which left with the section of the history) now points to its new section "The settings workbook"; "The build also gave `from-json` a record file" became "When the workbooks here were written, `from-json` also got a record file". No session name and no amendment number stood in either page; `-Machine B` stays in the commands, as do the install file's name and the refused run names (`a_test`, `new_test`, `c_test`).
+
+Left as it stands: the refusal line "the clone holds a change other than the protected file" and the line on a git worktree (the script's own rule, which did not change); `A4's two caps` (A4 is the name of an agent in the code).
+
+### Step 6: the token test
+
+`tests/optim/test_case_sheet_tokens.py` copies the form of `test_no_file_of_the_package_holds_a_token_of_the_audit` of `tests/optim/test_results_page.py`: the matcher of `tools/paper/audit_no_cs4.py` over `tools/paper/no_cs4_tokens.txt`, loaded by `tests/optim/r_s1_helpers.p_s1_matcher`; every line of every file of `sketch2sim/optim/case_sheet/`; the twelve file names fixed in a list; a hit named by file and line alone. Before the commit: `-m ruff check tests/optim/test_case_sheet_tokens.py` printed "All checks passed!" (exit 0), then the test ran alone (table of tests above). No hit.
+
+### Step 7: the lint
+
+From the top of W with the main checkout's Python: `-m ruff --version` printed `ruff 0.17.4` (the workflow named 0.17.1). `-m ruff check sketch2sim tests tools` ended with exit 1: 38 findings in 19 files (15 under `sketch2sim/optim`, 19 under `tests/optim`, 2 under `tests/paper`, 1 under `tools/bench`, 1 under `tools/paper`, counted per finding), none in my new test file. Per rule (`--statistics`): I001 12, F401 10, UP037 5, F811 5, F841 3, UP012 2, F541 1 (30 fixable with `--fix`). As the order says for exit 1: the workflow file is removed, with the Lint badge; the line `.github/workflows/lint.yml` of the README's project structure went too, since the page names only what the tree holds. No code and no other test changed for the lint. The old address now stands in the top README in the clone line alone.
+
 ### Step 3: the searches before each removal
 
 The order's command, `git grep -n -E 'NAMES' -- sketch2sim tools tests 'case_studies/*.ps1' 'case_studies_excel/*.ps1' ':!case_studies/Test*' ':!case_studies_excel/Test*'`, was run once per group with the names of the group. No stage, no tool of a run and no test opens a file of any of the four groups, so I kept no file against the list. In detail:
@@ -67,6 +86,9 @@ One of my own extra searches for group 3 lost its path filter: a pattern that he
 | --- | --- | --- | --- |
 | (b) `tests/optim/test_run_search.py::test_the_expected_protected_hashes_are_those_of_rules_md_section_5`, after step 1 | 05:55:29 | 05:55:37 | 0 (1 passed) |
 | (c) `tests/optim/test_run_case.py::test_the_page_that_the_chain_reads_puts_the_bench_workbook_on_the_bench_list`, after step 1 | 05:55:41 | 05:55:47 | 0 (1 passed) |
+| (d) `tests/optim/test_case_studies.py -q --tb=no`, after step 5 | 06:23:21 | 06:23:24 | 0 (18 passed) |
+| (d) `tests/optim/test_case_studies_excel.py -q --tb=no`, after step 5 | 06:23:28 | 06:23:33 | 0 (60 passed) |
+| (a) `tests/optim/test_case_sheet_tokens.py`, step 6, before its commit | 06:24:27 | 06:24:32 | 0 (1 passed) |
 
 Each ran alone, from the top of W, as `$env:PYTHONPATH = 'C:/work/Sketch2Simulation_FYR_fork/.claude/worktrees/release-prep-3a5d8d'; & 'C:/work/Sketch2Simulation_FYR_fork/.venv/Scripts/python.exe' -m pytest '<test id>' -q`.
 
