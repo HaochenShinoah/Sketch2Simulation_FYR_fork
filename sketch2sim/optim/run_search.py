@@ -212,7 +212,9 @@ in the launcher record, the pin of the search folder, ``paper_summary.json`` and
 JSON line, each written only where the switch is given: a run without it writes them as before
 the switch existed. The switch removes one phase of the engine arm for an experiment, never in a
 try of record. The pin holds one search folder to one switch: a resume with another switch or
-none ends at step 5 (exit 4) and is told to give the pinned one again."""
+none ends at step 5 (exit 4) and is told to give the pinned one again. ``no_initial_design`` in
+a run folder begun with an initial design ends before C0 (exit 4): its search folder would be
+another one, which no pin guards."""
 
 ARMS: tuple[str, ...] = ("engine", "random", "lhs")
 
@@ -786,6 +788,27 @@ def _same_but_the_switch(earlier: Any, pin: Mapping[str, Any]) -> bool:
 def _switch_words(pin: Mapping[str, Any]) -> str:
     value = pin.get(ABLATION_KEYWORD)
     return "no --ablation" if value is None else f"--ablation {value}"
+
+
+def _no_design_in_a_designed_folder(run_folder: Path) -> str | None:
+    """The refusal of ``--ablation no_initial_design`` in a run folder whose first engine
+    invocation took an initial design, by the rule (which raises ``optimizer.sobol_factor``)
+    or by ``--optimizer sobol_factor`` (amendment 240, 240.5; the workflow review of 8
+    December). The switch keeps the workbook's start there, so its search identity and its
+    search folder would be other ones, where no pin refuses it: a second search would start in
+    the run folder. None for a fresh run folder, for one begun with the switch (a later start
+    without it records ``DESIGN_BY_EARLIER``, never the rule's or the option's ``by``) and for
+    one from before the rule: there the pin of the search folder decides. Read before C0, so
+    a refused start records nothing and closes nothing."""
+    _, stored = _earlier_design(run_folder)
+    if stored is None or stored.get("by") not in (INIT_RULE_BY, DESIGN_BY_OPTIMIZER):
+        return None
+    return (
+        "this run folder was begun with an initial design (its first record holds "
+        f"sobol_factor {stored.get('value')!r}, by {stored.get('by')}), and --ablation "
+        f"{NO_INITIAL_DESIGN} has none: give the run folder's own command again, or use "
+        "another run folder"
+    )
 
 
 def ablation_lines(
@@ -3727,7 +3750,12 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     # only: the baseline arms have no Sobol design and no eps pairs (A-S1's review, point 3)
     design = None
     # without the initial design (amendment 240, 240.5) the rule does not act: no record, no
-    # override, sobol_factor as the workbook or --optimizer gives it
+    # override, sobol_factor as the workbook or --optimizer gives it; a run folder begun with
+    # an initial design is refused, as its search folder would be another one
+    if ablation == NO_INITIAL_DESIGN:
+        begun = _no_design_in_a_designed_folder(run_folder)
+        if begun is not None:
+            raise _Refused(EXIT_RUN_FOLDER, begun)
     if a["init_rule"] and arm == "engine" and ablation != NO_INITIAL_DESIGN:
         design, design_override, design_warnings = initial_design(
             run_folder,

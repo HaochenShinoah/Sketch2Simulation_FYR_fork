@@ -261,6 +261,42 @@ def test_a_search_folder_takes_one_switch_and_a_wrong_one_closes_nothing(tmp_pat
         assert case.run(dry_run=True, **given) == rs.EXIT_DONE, case.output
 
 
+@pytest.mark.parametrize("first", (None, *ABLATIONS))
+def test_with_the_initial_design_rule_a_run_folder_still_takes_one_switch(tmp_path, first):
+    """The command line's setting, the initial design rule on: it raises sobol_factor (13 for
+    two searched variables) for a start without the switch or with no_backbone, and
+    no_initial_design keeps the workbook's 1, so a no_initial_design start there would have
+    another search identity and another search folder, which no pin guards (the workflow
+    review of 8 December). It is refused before C0 (exit 4, nothing recorded, one search
+    folder); every other start with another switch ends at the pin (exit 4); the first
+    command still runs after each."""
+    case = Case(tmp_path)
+    given = {} if first is None else {"ablation": first}
+    assert case.run(dry_run=True, init_rule=True, **given) == rs.EXIT_DONE, case.output
+    for other in (None, *ABLATIONS):
+        if other == first:
+            continue
+        count = len(case.manifest()["invocations"])
+        case.output.clear()
+        code = case.run(dry_run=True, init_rule=True, ablation=other)
+        assert code == rs.EXIT_RUN_FOLDER, case.output
+        if other == NO_INITIAL_DESIGN:
+            told = (
+                "refused: this run folder was begun with an initial design (its first record "
+                "holds sobol_factor 13, by rule), and --ablation no_initial_design has none: "
+                "give the run folder's own command again, or use another run folder"
+            )
+            assert told in case.output, case.output
+            assert len(case.manifest()["invocations"]) == count  # before C0
+        else:
+            told = f"refused: this search folder was run with {_words(first)}, not {_words(other)}"
+            assert any(line.startswith(told) for line in case.output), case.output
+            assert len(case.manifest()["invocations"]) == count + 1
+        assert len(list((case.runs / "cs4_s1_test" / "search").iterdir())) == 1
+        case.output.clear()
+        assert case.run(dry_run=True, init_rule=True, **given) == rs.EXIT_DONE, case.output
+
+
 @pytest.mark.parametrize("ablation", ABLATIONS)
 def test_the_same_command_again_keeps_the_stopped_search(tmp_path, ablation):
     """A stopped ablation search, started again with the same switch, is not entered again:
@@ -324,7 +360,15 @@ def test_a_crash_in_the_phase_left_is_restarted_and_the_search_goes_on(
 def test_the_deadline_in_the_phase_left_and_the_same_command_goes_on(tmp_path, ablation, left):
     """The wall deadline (exit 6, resumable) inside the phase that is left (densify for C10,
     the backbone for C11), then the same command with its switch: nothing paid twice or
-    rewritten, the search rows of an unbroken run, no row of the skipped phase, exit 0."""
+    rewritten, no row of the skipped phase, the budget filled, exit 0.
+
+    C11, cut inside its backbone (which replays exactly), gives the search rows of an
+    unbroken run. C10 does not claim them: on each entry phase 3 starts its proposal index
+    and its trust region afresh and takes the stored rows as data (the plan's A12 (d), the
+    same in every arm), so the engine's own proposals after a cut inside phase 3 differ
+    from an unbroken run's (the script here would repeat them by its count: no evidence).
+    What C10 keeps across the cut, and this test holds: phase 3's frame and required
+    slacks, read again from the rows of phases 0 and 1."""
     case = Case(tmp_path / "stopped", budget=40)
 
     def wall() -> float:  # the deadline passes once 13 search rows stand in the ledger
@@ -334,21 +378,29 @@ def test_the_deadline_in_the_phase_left_and_the_same_command_goes_on(tmp_path, a
             paid = 0
         return 0.0 if paid < 13 else 1.0e6
 
-    code = _run(case, ablation=ablation, wall=wall, deadline_min=2.0)
+    code, before = _scripted(case, ablation=ablation, wall=wall, deadline_min=2.0)
     assert code == rs.EXIT_DEADLINE and case.line()["exit"] == 6, case.output
     first = case.rows()
     assert left in {row["origin"] for row in first}
     assert "resumable" in case.manifest()["invocations"][-1]["ended"]
-    assert _run(case, ablation=ablation) == rs.EXIT_DONE, case.output  # the same command
+    code, after = _scripted(case, ablation=ablation)  # the same command
+    assert code == rs.EXIT_DONE, case.output
     rows = case.rows()
     assert rows[: len(first)] == first  # nothing paid twice, nothing rewritten
-    unbroken = Case(tmp_path / "unbroken", budget=40)
-    assert _run(unbroken, ablation=ablation) == rs.EXIT_DONE, unbroken.output
-    assert _searched(rows) == _searched(unbroken.rows())
+    assert sum(row["origin"] in SEARCH_ORIGINS for row in rows) == 40
     skipped = "backbone" if ablation == NO_BACKBONE else "init"
     assert skipped not in {row["origin"] for row in rows}
     assert case.line()[rs.ABLATION_KEYWORD] == ablation
     assert case.manifest()["invocations"][-1]["ended"].startswith("done:")
+    if ablation == NO_BACKBONE:
+        calls = before.calls + after.calls
+        assert before.calls and after.calls
+        assert len({json.dumps(call["frame"], sort_keys=True) for call in calls}) == 1
+        assert len({tuple(call["required"]) for call in calls}) == 1
+    else:
+        unbroken = Case(tmp_path / "unbroken", budget=40)
+        assert _run(unbroken, ablation=ablation) == rs.EXIT_DONE, unbroken.output
+        assert _searched(rows) == _searched(unbroken.rows())
 
 
 def test_the_plan_lines_over_the_variables_that_a2_may_keep():
