@@ -1206,30 +1206,33 @@ LIGHT = {"--plane": "#f9f9f9", "--surface": "#ffffff", "--ink": "#191919", "--in
 LIGHT_BLOCK = ':root[data-theme="light"]'
 
 
-def colour_blocks(text: str) -> list[tuple[str, dict[str, str]]]:
+def colour_blocks(text: str) -> list[tuple[str, list[tuple[str, str]]]]:
     """The blocks of the style element that set ``color-scheme`` or a name of a colour (a custom
-    property), in their order: each selector with its declarations."""
-    style = "".join(Tags(text).styles)
+    property), in their order: each selector with every declaration of its block, in its order,
+    so that a block is compared whole (238.2 item 6: a name set twice, or one more declaration,
+    makes the block differ). Comments are taken out first."""
+    style = re.sub(r"/\*.*?\*/", "", "".join(Tags(text).styles), flags=re.S)
     blocks = []
     for selector, body in re.findall(r"([^{}]*)\{([^{}]*)\}", style):
-        found = re.findall(r"(--[\w-]+|color-scheme)\s*:\s*([^;]+?)\s*(?:;|$)", body.strip())
-        if found:
-            blocks.append((" ".join(selector.split()), dict(found)))
+        declarations = [tuple(part.strip() for part in item.split(":", 1)) for item in body.split(";") if item.strip()]
+        if any(name.startswith("--") or name == "color-scheme" for name, *_ in declarations):
+            blocks.append((" ".join(selector.split()), declarations))
     return blocks
 
 
 def test_the_page_is_black_on_every_computer(tmp_path, capsys):
-    """Point 48 (e), on the text of the package's template and on a built page: the block ``:root``
-    holds ``color-scheme:dark`` and the eleven dark values, the block ``:root[data-theme="light"]``
-    behind it ``color-scheme:light`` and the eleven light values; no other place sets a name of a
-    colour, and no ``prefers-color-scheme`` stands. A built page holds ``data-theme`` once, in that
-    selector, and its tag ``html`` has no such attribute."""
+    """Point 48 (e), as 238.2 item 6 makes it exact, on the text of the package's template and on a
+    built page: the block ``:root`` holds exactly ``color-scheme:dark`` and the eleven dark values,
+    each once, and the block ``:root[data-theme="light"]`` behind it exactly ``color-scheme:light``
+    and the eleven light values; each block is compared whole. No other place sets ``color-scheme``
+    or a name of a colour, and no ``prefers-color-scheme`` stands. A built page holds ``data-theme``
+    once, in that selector, and its tag ``html`` has no such attribute."""
     _, page = built(tmp_path, capsys)
     template = build.TEMPLATE.read_text(encoding="utf-8")
     for text in (template, page):
-        assert colour_blocks(text) == [(":root", {"color-scheme": "dark", **DARK}),
-                                       (LIGHT_BLOCK, {"color-scheme": "light", **LIGHT})]  # fmt: skip
-        assert all(text.count(f"{name}:") == 2 for name in DARK)
+        assert colour_blocks(text) == [(":root", [("color-scheme", "dark"), *DARK.items()]),
+                                       (LIGHT_BLOCK, [("color-scheme", "light"), *LIGHT.items()])]  # fmt: skip
+        assert all(text.count(f"{name}:") == 2 for name in ("color-scheme", *DARK))
         assert "prefers-color-scheme" not in text
     assert page.count("data-theme") == 1 and page.count(LIGHT_BLOCK + "{") == 1
     assert Tags(page).tags[0] == ("html", [("lang", "en")])
