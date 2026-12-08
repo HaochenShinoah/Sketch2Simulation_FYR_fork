@@ -77,10 +77,10 @@ A refusal of the script is not a stop of the chain: fix what its line names, the
 ## What the window shows
 
 The window shows the script's own lines only. The chain's output goes to the console file. While a command runs, the script reads the run folder's own records and prints:
-- a line when a stage starts, with its number of ten, its name and what it does, as in `[2/10 fork] Reading the drawing and building the first flowsheet...`;
-- a line when the stage ends, with its exit code and how long it took, as in `[2/10 fork] done: exit 0 in 41m09s`. A stage whose child did not start shows `not started`. The stage `checks` shows no time: its line is `[1/10 checks] passed`, or `[1/10 checks] FAILED: ...` with the chain's exit code. After a failed answer check or freeze check (chain exit 3), that line names `runs\RUNNAME\answer_check.txt` and `runs\RUNNAME\freeze_check.txt`. Where only the audit follows it, the window shows `[1/10 checks] ended; its verdict follows after the audit`, and the verdict comes after the audit's line;
+- a line when a stage starts, with its number of ten, its name and what it does, as in `[2/10 Sketch2Simulation Pipeline] Reading the drawing and building the first flowsheet...`;
+- a line when the stage ends, with its exit code and how long it took, as in `[2/10 Sketch2Simulation Pipeline] done: exit 0 in 41m09s`. A stage whose child did not start shows `not started`. The stage `checks` shows no time: its line is `[1/10 checks] passed`, or `[1/10 checks] FAILED: ...` with the chain's exit code. After a failed answer check or freeze check (chain exit 3), that line names `runs\RUNNAME\answer_check.txt` and `runs\RUNNAME\freeze_check.txt`. Where only the audit follows it, the window shows `[1/10 checks] ended; its verdict follows after the audit`, and the verdict comes after the audit's line;
 - while a stage other than the search runs for more than two minutes, a line every two minutes with the time so far, as in `[4/10 d0] still running, 2m00s so far`. The loop adds its round and part;
-- while the search runs, a line at most every five minutes with the budgeted solves done so far of the 220, the phase and the time so far, as in `[9/10 search] 37 of 220 budgeted solves done, phase: backbone; 41 min so far`;
+- while the search runs, a line at most every five minutes with the budgeted solves done so far of the 220, the phase and the time so far, as in `[9/10 search] 37 of 220 budgeted solves done, phase: COBYQA; 41 min so far`;
 - after one Ctrl+C, `interrupted at STAGE: the chain runs its audit and writes its records, then its last line; do not close this window`. The run then ends with `run RUNNAME: chain interrupted at STAGE (no exit code); search not run` (for line 2: `search interrupted at STAGE (no exit code)`), and with `HYSYS and the marker may be left: check Task Manager and logs\notes_* before a new start; the script removes nothing`. Line 2 does not start after it. A Ctrl+C during the results page step (below) prints none of these lines: the script waits for the page command's end, then ends with line 2's closing lines and exit code, where a Ctrl+C during the conversion of the workbook form ends with exit 2;
 - at the end, `level: LEVEL` from `level.json` and, after line 2, `line 1 level: LEVEL` from `attempt_level.json`, each where its file stands. Then `run RUNNAME: chain exit N; search exit N`, or `search not run` where line 2 did not run. With `-SearchOnly` that line begins `run RUNNAME: chain not run (-SearchOnly)`.
 
@@ -97,6 +97,8 @@ The ten stages, in their order:
 10. `audit`
 
 Line 1 ends with an audit of its own, shown as `[audit]`. The audit of line 2 is stage 10, `[10/10 audit]`.
+
+The window and the table of `show_runs.ps1` name stage 2 `Sketch2Simulation Pipeline` and show the phase of the search by a word for each origin of the ledger (`Morris Screening` for `screening`, `Sobol' Sequence` for `init`, `COBYQA` for `backbone`, `Bayesian Optimisation` for `densify`, and `base` as `base`), while what one types for `-StopAfter`, the command of the chain that the window prints, the names inside a run folder and the chain's own notes keep the key `fork`.
 
 ## Where the runs stand
 

@@ -73,6 +73,16 @@ $InnerSteps = @{ 'loader' = 'checks'; 'reviewer' = 'accept' }
 $ClosedPrefixes = @('_', 'a_test', 'new_test', 'c_test')
 $SearchBudget = 220
 $BudgetOrigins = @('base', 'screening', 'init', 'backbone', 'densify')
+# the names that the window and the table show (amendment 236, 236.4): a stage by its shown name, a
+# phase by its shown word, where the table holds its key; every value that is stored, compared or
+# passed on stays the key
+$ShownStages = @{ 'fork' = 'Sketch2Simulation Pipeline' }
+$ShownPhases = @{
+    'screening' = 'Morris Screening'
+    'init'      = 'Sobol'' Sequence'
+    'backbone'  = 'COBYQA'
+    'densify'   = 'Bayesian Optimisation'
+}
 $Invariant = [System.Globalization.CultureInfo]::InvariantCulture
 
 function Get-Stamp {
@@ -119,12 +129,18 @@ function Format-Minutes([double]$Seconds) {
     return ([long][Math]::Floor($minutes / 60)).ToString($Invariant) + ' h ' + ($minutes % 60).ToString($Invariant) + ' min'
 }
 
+function Get-ShownStage([string]$Stage) {
+    # the shown name of a stage where $ShownStages holds it, else the text itself (also an empty one)
+    if ($ShownStages.ContainsKey($Stage)) { return $ShownStages[$Stage] }
+    return $Stage
+}
+
 function Get-StageLabel([string]$Stage, [bool]$SearchLine) {
     # [N/10 stage]: a stage keeps its place among the ten in both lines; the audit that ends line 1 has no number
     $at = [Array]::IndexOf($StageNames, $Stage)
     if ($at -lt 0) { return '[' + $Stage + ']' }
     if ($Stage -eq 'audit' -and -not $SearchLine) { return '[audit]' }
-    return '[' + ($at + 1) + '/10 ' + $Stage + ']'
+    return '[' + ($at + 1) + '/10 ' + (Get-ShownStage $Stage) + ']'
 }
 
 function Test-NotStarted($Row) {
@@ -306,7 +322,11 @@ function Get-SearchState([string]$RunFolder, $RunId) {
 function Format-SearchState($State) {
     if ($null -eq $State.Ledger) { return 'no solve recorded yet (preparing)' }
     $text = ([string]$State.Budgeted) + ' of ' + $SearchBudget + ' budgeted solves done'
-    if ($State.Phase) { $text += ', phase: ' + $State.Phase }
+    if ($State.Phase) {
+        $phase = $State.Phase
+        if ($ShownPhases.ContainsKey($phase)) { $phase = $ShownPhases[$phase] }
+        $text += ', phase: ' + $phase
+    }
     return $text
 }
 
@@ -350,8 +370,8 @@ function Get-ProcessState($ProcessId, $StartUtc) {
 
 function Format-Ended($Row, [bool]$LaterStage, $EndRow) {
     $stage = [string](Get-Field $Row 'stage')
-    if ((Get-Field $Row 'interrupted') -eq $true) { return $stage + ' interrupted' }
-    if (Test-NotStarted $Row) { return $stage + ' not started' }
+    if ((Get-Field $Row 'interrupted') -eq $true) { return (Get-ShownStage $stage) + ' interrupted' }
+    if (Test-NotStarted $Row) { return (Get-ShownStage $stage) + ' not started' }
     if ($stage -eq 'checks') {
         # the row's code is the workbook check's own: the verdict comes from what follows it
         if ($LaterStage) { return 'checks passed' }
@@ -364,7 +384,7 @@ function Format-Ended($Row, [bool]$LaterStage, $EndRow) {
     }
     $code = Get-Field $Row 'exit_code'
     if ($null -eq $code) { $code = 'no exit code' }
-    $text = $stage + ' ' + $code
+    $text = (Get-ShownStage $stage) + ' ' + $code
     if ((Get-Field $Row 'timed_out') -eq $true) { $text += ' (timed out)' }
     if ($stage -eq 'accept') {
         $reviewer = Get-Field $Row 'reviewer_exit'
@@ -459,7 +479,7 @@ function Show-Run($Folder) {
         if ((Get-Field $row 'event') -ne 'end') { continue }
         $property = $row.PSObject.Properties['exit']
         if ($null -ne $property -and $null -eq $property.Value) {
-            [void]$exits.Add('interrupted at ' + (Get-Field $row 'interrupted'))
+            [void]$exits.Add('interrupted at ' + (Get-ShownStage (Get-Field $row 'interrupted')))
         } else {
             [void]$exits.Add('exit ' + (Get-Field $row 'exit'))
         }

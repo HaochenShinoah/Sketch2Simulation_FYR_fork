@@ -704,7 +704,8 @@ WORDS = {
 def label(stage: str, search_line: bool = False) -> str:
     if stage == "audit" and not search_line:
         return "[audit]"
-    return f"[{(CHAIN + ['search', 'audit']).index(stage) + 1}/10 {stage}]"
+    shown = "Sketch2Simulation Pipeline" if stage == "fork" else stage
+    return f"[{(CHAIN + ['search', 'audit']).index(stage) + 1}/10 {shown}]"
 
 
 def chain_lines(last: str = "dry_run") -> list:
@@ -740,9 +741,9 @@ def test_progress_of_a_whole_run_chain_then_search(tmp_path: Path) -> None:
     expected += ["line 2: the search (stages 1 to 8 were line 1)", "start ",
                  r"the command's output goes to runs\Case9_B1.search.console.txt", r"the chain command has taken runs\Case9_B1 (process ",
                  f"[9/10 search] {WORDS['search']}...",
-                 "[9/10 search] 6 of 220 budgeted solves done, phase: densify; 5 min so far",
+                 "[9/10 search] 6 of 220 budgeted solves done, phase: Bayesian Optimisation; 5 min so far",
                  re.compile(re.escape("[9/10 search] done: exit 0 in ") + r"0m0\ds"
-                            + re.escape("; 6 of 220 budgeted solves done, phase: densify")),
+                            + re.escape("; 6 of 220 budgeted solves done, phase: Bayesian Optimisation")),
                  f"[10/10 audit] {WORDS['audit']}...",
                  re.compile(re.escape("[10/10 audit] done: exit 0 in ") + r"0m0\ds")]
     assert_in_order(out, expected)
@@ -862,7 +863,7 @@ def test_checks_that_fail_with_exit_3(tmp_path: Path) -> None:
                           "[1/10 checks] FAILED: the answer check or the freeze check (see runs\\Case9_local1\\answer_check.txt,"
                           " runs\\Case9_local1\\freeze_check.txt); chain exit 3",
                           "run Case9_local1: chain exit 3; search not run"])
-    assert not any("passed" in line or line.startswith("[2/10 fork]") for line in out)
+    assert not any("passed" in line or line.startswith("[2/10 Sketch2Simulation Pipeline]") for line in out)
 
 
 def test_search_only_after_a_search_that_stopped_before_it_began(tmp_path: Path) -> None:
@@ -902,7 +903,7 @@ def test_search_only_after_a_search_that_stopped_before_it_began(tmp_path: Path)
     assert not any(line.startswith(("[1/10 checks]", "the chain's note")) for line in out)
     assert_in_order(out, [f"[9/10 search] {WORDS['search']}...",
                           re.compile(re.escape("[9/10 search] done: exit 0 in ") + r"0m0\ds"
-                                     + re.escape("; 3 of 220 budgeted solves done, phase: init")),
+                                     + re.escape("; 3 of 220 budgeted solves done, phase: Sobol' Sequence")),
                           "[10/10 audit] done: exit 0", "run Case9_local1: chain not run (-SearchOnly); search exit 0"])
     text = console_text(root, "Case9_local1.search.console.txt")
     assert len([row for row in text.splitlines() if row.startswith("start ")]) == 3
@@ -919,7 +920,7 @@ def test_a_search_that_ran_and_stopped_gets_no_retry_line(tmp_path: Path) -> Non
     assert result.returncode == 4, "\n".join(out) + result.stderr
     # the ledger of the search row's run_id, not the launcher folder that is newer by name
     assert_in_order(out, [re.compile(re.escape("[9/10 search] FAILED: exit 1 in ") + r"0m0\ds"
-                                     + re.escape("; 2 of 220 budgeted solves done, phase: screening")),
+                                     + re.escape("; 2 of 220 budgeted solves done, phase: Morris Screening")),
                           "the chain's note: " + note,
                           "the search ran and stopped; no retry in this run folder",
                           "stop record: runs\\Case9_local1\\stop_record_public.json stands",
@@ -1032,7 +1033,7 @@ def test_a_stage_that_ended_without_its_record(tmp_path: Path) -> None:
     root = make_tree(tmp_path, plan={"1": {"no_record_at": "basis", "exit": 1}, "2": {}})
     result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable])
     assert result.returncode == 1, "\n".join(out) + result.stderr
-    assert_in_order(out, ["[1/10 checks] passed", "[2/10 fork] done: exit 0", f"[3/10 basis] {WORDS['basis']}...",
+    assert_in_order(out, ["[1/10 checks] passed", "[2/10 Sketch2Simulation Pipeline] done: exit 0", f"[3/10 basis] {WORDS['basis']}...",
                           "[3/10 basis] ended without its record (chain exit 1)",
                           "run Case9_local1: chain exit 1; search not run"])
 
@@ -1164,7 +1165,7 @@ def test_show_runs_prints_the_state_the_stage_and_the_rows(tmp_path: Path) -> No
             "    stage: [10/10 audit] since 2026-12-07 04:30:00 UTC",
             "    ended stages: search 0, audit 0",
             "    end rows: exit 0, exit 0",
-            "    search: 6 of 220 budgeted solves done, phase: densify",
+            "    search: 6 of 220 budgeted solves done, phase: Bayesian Optimisation",
             "    stop record: none",
             "    stopped searches: search_stopped_1, search_stopped_2, search_stopped_10",
             "    level: L3",
@@ -1173,10 +1174,10 @@ def test_show_runs_prints_the_state_the_stage_and_the_rows(tmp_path: Path) -> No
         b2 = block_of(out, "Case9_B2")
         assert re.fullmatch(r"    stage: \[5/10 loop\] since \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC ; round 2, part P2", b2[1])
         # no level.json and no attempt_level.json: no level line
-        assert b2[2:] == ["    ended stages: checks passed, fork 0, basis 0, d0 0", "    end rows: none",
+        assert b2[2:] == ["    ended stages: checks passed, Sketch2Simulation Pipeline 0, basis 0, d0 0", "    end rows: none",
                           "    search: no search folder", "    stop record: none"]
         assert block_of(out, "Case9_B3")[1:] == [
-            "    stage: [5/10 loop] since 2026-12-07 04:05:00 UTC", "    ended stages: fork not started, basis not started, d0 0",
+            "    stage: [5/10 loop] since 2026-12-07 04:05:00 UTC", "    ended stages: Sketch2Simulation Pipeline not started, basis not started, d0 0",
             "    end rows: none", "    search: no search folder", "    stop record: stop_record_public.json stands"]
         assert block_of(out, "Case9_B5")[1:4] == [
             "    stage: [audit] since 2026-12-07 04:02:00 UTC",
@@ -1996,3 +1997,86 @@ def test_an_error_of_the_results_page_step_stays_out_of_the_window(tmp_path: Pat
     assert page_calls(root) == []
     assert (root / "runs" / "Case9_local1.results.console.txt").is_dir()
     assert not (root / "runs" / "Case9_local1.results.html").exists()
+
+
+# ----------------------------------------------------------------------------- the words of the window
+
+# amendment 236, 236.4: the shown name of stage 2 and the shown word of each origin of a budgeted row
+FORK_SHOWN = "Sketch2Simulation Pipeline"
+PHASE_SHOWN = {"base": "base", "screening": "Morris Screening", "init": "Sobol' Sequence", "backbone": "COBYQA",
+               "densify": "Bayesian Optimisation"}
+
+
+def test_show_runs_shows_the_word_of_each_phase(tmp_path: Path) -> None:
+    # 236.4 item 8 (a): one made-up run folder for each origin that a budgeted row can carry, the newest budgeted
+    # row of its ledger with that origin; the shared block is the same text in both scripts, so the search line
+    # of the window shows the same words
+    root = make_tree(tmp_path)
+    runs = tmp_path / "some_runs"
+    t = "2026-12-07T05:%02d:00.000000Z"
+    for number, origin in enumerate(PHASE_SHOWN, start=1):
+        folder = runs / f"Case9_P{number}"
+        write_rows(folder / "run_case_log.jsonl",
+                   [{"utc": t % 0, "event": "start", "pid": 999999996, "case": CASE, "search_only": True},
+                    {"utc": t % 1, "event": "stage_deadline", "stage": "search"},
+                    {"utc": t % 2, "event": "end", "exit": 0}])
+        ledger = folder / "search" / "20261207T050000Z-0a0b0c" / "search" / "20261207T050100Z-0d0e0f"
+        rows = [{"origin": "base"}] + ([] if origin == "base" else [{"origin": origin}])
+        write_rows(ledger / "evaluations.jsonl", rows)
+    result = run_ps(root / "case_studies" / SHOW_SCRIPT.name, ["-Runs", str(runs)], cwd=root, env=child_env(tmp_path))
+    out = lines_of(result)
+    assert result.returncode == 0, "\n".join(out) + result.stderr
+    for number, (origin, word) in enumerate(PHASE_SHOWN.items(), start=1):
+        solves = 1 if origin == "base" else 2
+        search = [line for line in block_of(out, f"Case9_P{number}") if line.startswith("    search: ")]
+        assert search == [f"    search: {solves} of 220 budgeted solves done, phase: {word}"], out
+
+
+def test_a_check_run_to_stage_2_shows_its_new_name_and_passes_the_key(tmp_path: Path) -> None:
+    # 236.4 item 8 (b): -StopAfter fork is taken as today; the window shows the stage's new name, and the chain's
+    # stand-in still gets --stop-after fork
+    root = make_tree(tmp_path, plan={"1": {"level": "LA"}, "2": {}})
+    args = ["-Case", CASE, "-Py", sys.executable, "-StopAfter", "fork"]
+    printed = lines_of(run_script(root, [*args, "-PrintOnly"]))
+    assert (f"with -StopAfter line 1 alone runs and ends after stage {FORK_SHOWN}: a check run, no search"
+            in printed), printed
+    # the chain's command that -PrintOnly prints keeps the key (the advising session's corrections of about
+    # 01:33 UTC, items 14 and 15)
+    command = [line for line in printed if line.startswith("line 1: ")]
+    assert len(command) == 1 and " --stop-after fork " in command[0] + " ", printed
+    result, out = run_lines(root, args)
+    assert result.returncode == 0, "\n".join(out) + result.stderr
+    assert out[0] == f"line 1: the chain (stages 1 to 2, checks to {FORK_SHOWN}), a check run"
+    assert_in_order(out, [f"[2/10 {FORK_SHOWN}] {WORDS['fork']}...",
+                          re.compile(re.escape(f"[2/10 {FORK_SHOWN}] done: exit 0 in ") + r"0m0\ds"),
+                          "level: LA", "run Case9_local1: chain exit 0; search not run"])
+    argv = [row for row in console_text(root, "Case9_local1.console.txt").splitlines()
+            if row.startswith("stand-in argv ")]
+    assert len(argv) == 1
+    given = json.loads(argv[0][len("stand-in argv "):])
+    assert given[given.index("--stop-after") + 1] == "fork"
+
+
+def test_an_interrupt_at_stage_2_shows_its_new_name_in_the_window_and_in_show_runs(tmp_path: Path) -> None:
+    # 236.4 item 8 (c): the line after the Ctrl+C, the closing line, and the line "end rows:" of show_runs.ps1 for
+    # this run, whose end row holds an interrupt at fork
+    root = make_tree(tmp_path, plan={"1": {"interrupt_at": "fork", "level": "LI"}, "2": {}})
+    result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable])
+    assert result.returncode & 0xFFFFFFFF == INTERRUPTED, "\n".join(out) + result.stderr
+    beat = re.escape(f"[2/10 {FORK_SHOWN}] interrupted (Ctrl+C): exit code 1 in ") + r"0m0\ds"
+    assert_in_order(out, [f"[2/10 {FORK_SHOWN}] {WORDS['fork']}...", re.compile(beat),
+                          f"interrupted at {FORK_SHOWN}: the chain runs its audit and writes its records, then its last"
+                          " line; do not close this window", "[audit] done: exit 0"])
+    assert out[-3:] == ["level: LI",
+                        f"run Case9_local1: chain interrupted at {FORK_SHOWN} (no exit code); search not run", HYSYS_LEFT]
+    # the line "ended stages:" takes its text from a status row of fork with "interrupted": true, which the
+    # stand-in's plan key interrupt_at writes; an end row alone gives no such text (the corrections of about
+    # 01:59 UTC, item 27)
+    status = root / "runs" / "Case9_local1" / "status.jsonl"
+    rows = [json.loads(row) for row in status.read_text(encoding="utf-8").splitlines()]
+    assert [row["stage"] for row in rows if row.get("interrupted") is True] == ["fork"], rows
+    shown = run_ps(root / "case_studies" / SHOW_SCRIPT.name, [], cwd=root, env=child_env(tmp_path))
+    assert shown.returncode == 0, shown.stdout + shown.stderr
+    block = block_of(lines_of(shown), "Case9_local1")
+    assert f"    end rows: interrupted at {FORK_SHOWN}" in block, block
+    assert any(line.startswith("    ended stages: ") and f"{FORK_SHOWN} interrupted" in line for line in block), block
