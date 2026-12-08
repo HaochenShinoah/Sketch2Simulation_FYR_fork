@@ -8,7 +8,7 @@ This fork of [OptiMaL-PSE-Lab/Sketch2Simulation](https://github.com/OptiMaL-PSE-
 
 1. **Every model call goes through the OpenAI API.** The original mixed Ollama-cloud (Gemini 3 Flash) with locally served Qwen models and a local sentence-transformer for retrieval. Here one client layer (`sketch2sim/llm.py`) serves all seven agents and the RAG embeddings, so the pipeline runs on an ordinary laptop with an API key and no GPU.
 2. **The two agent instruction files are included.** `instantiation_instructions_simple_v5.txt` and `configuration_instructions_simple_v5.txt` were withheld from the original release; this fork ships recreated versions (see [Instruction files](#instruction-files) for how they were built and what is and is not verified).
-3. **An optimization layer is added** (`sketch2sim/optim/`). It takes a process drawing and a user sheet. LLM agents complete a base case in Aspen HYSYS from them, and code checks every answer of an agent. The first stage is the pipeline of the original project, which reads the drawing and builds the first flowsheet. A search then works on the accepted base case, in four phases that the window of a run names Morris Screening, Sobol' Sequence, COBYQA and Bayesian Optimisation. A run returns a front of designs over CapEx, OpEx and CO2e, with a report.
+3. **An optimization layer is added** (`sketch2sim/optim/`). It takes a process drawing and a user sheet. LLM agents complete a base case in Aspen HYSYS from them, and code checks every answer of an agent. After a first stage that checks the inputs, the pipeline of the original project reads the drawing and builds the first flowsheet. A search then works on the accepted base case, in four phases that the window of a run names Morris Screening, Sobol' Sequence, COBYQA and Bayesian Optimisation. A run returns a front of designs over CapEx, OpEx and CO2e, with a report.
 
 ---
 
@@ -38,7 +38,7 @@ Then this line must print `ok`:
 
 The install file also installs pytest, ruff and the notebook's kernel.
 
-Put the key file `.env` into the clone's top folder: one line `OPENAI_API_KEY=...` with your key. Git ignores this file. For a case run, `.env` holds no line that begins with `S2S_`, and the PowerShell window sets neither `PYTHONPATH` nor a variable whose name begins with `S2S_`: the run script refuses them.
+Put the key file `.env` into the clone's top folder: one line `OPENAI_API_KEY=...` with your key. Git ignores this file. For a case run, `.env` holds no line that begins with `S2S_`: the run script never opens `.env`, so this is yours to check. The PowerShell window sets neither `PYTHONPATH` nor a variable whose name begins with `S2S_`: the run script refuses both.
 
 The section "Before the first run" of [case_studies/README.md](case_studies/README.md#before-the-first-run) lists these steps once more, with the checks to make before the first run.
 
@@ -54,12 +54,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\case_studies\run_case_stud
 - `-Machine` is a short label of your computer (letters and digits, at most 12; default `local`). The run is named after the case, the label and the attempt, as in `Test1_B1`.
 - Begin with `-PrintOnly` at the end of the line: it prints the two lines and starts nothing.
 
-The window shows each of the ten stages as it starts and ends. During the search it shows the phase: Morris Screening, Sobol' Sequence, COBYQA or Bayesian Optimisation.
+The window shows each of the ten stages as it starts and ends. During the search it shows the phase of the newest solve: `base` for the solve of the base case, then Morris Screening, Sobol' Sequence, COBYQA or Bayesian Optimisation.
 
 A case comes in two forms:
 
 - The folder `case_studies` holds the seven cases as JSON files. [case_studies/README.md](case_studies/README.md) says the rest: the files of a case, every parameter, what the window shows, the exit codes and what to do after a stop.
-- The folder `case_studies_excel` holds the same cases as workbooks. Its own copy of the run script, `case_studies_excel\run_case_study.ps1`, takes the same parameters. It first converts the two workbooks of the case into JSON files, and its run names end with `_xl`. The JSON folders stay the record. [case_studies_excel/README.md](case_studies_excel/README.md) says how to fill the workbooks of a new case.
+- The folder `case_studies_excel` holds the same cases as workbooks. Its own copy of the run script, `case_studies_excel\run_case_study.ps1`, takes the same parameters. It first converts the two workbooks of the case into JSON files, and its default run names end with `_xl`. The runs of record, the project's own runs whose results are reported, start from the JSON folders. [case_studies_excel/README.md](case_studies_excel/README.md) says how to fill the workbooks of a new case.
 
 ## Results: the run folder and the results page
 
@@ -98,7 +98,7 @@ The settings workbook of a case holds the numbers that a user may set: the run's
 
 ## The cases of this repository
 
-- `cs4` is the development case. The chain was built with access to it, and its label is "case study developed with access". Its sources are listed in `docs/optimization/sprint/dev_cases/cs4/SOURCES.md`.
+- `cs4` is the development case. The chain was built with access to it, and its label is "case study developed with access". The label goes with the kind of a run (`--kind development`), not with the case, and the run script starts every case with that kind, so the base folder of every run that it starts carries this label. Its sources are listed in `docs/optimization/sprint/dev_cases/cs4/SOURCES.md`.
 - `Test1` to `Test6` are the test cases.
 
 Pages on the cases and the data:
@@ -283,7 +283,7 @@ Research/prototype workflow, ported to the OpenAI API. Steps 1–8 are exercised
 │   ├── instructions/                   # hysys_template_base.py + the two instruction files
 │   └── optim/                          # the optimization layer
 │       ├── agents/                     # the LLM agents of the layer, their harness, instructions and handbook tables
-│       ├── spec_loop/                  # the build stage: unit templates, proposed values, checked writes to HYSYS
+│       ├── spec_loop/                  # the stages fork, d0 and loop: unit templates, proposed values, checked writes to HYSYS
 │       ├── hysys/                      # the HYSYS session and the registry of verified COM members
 │       ├── engine/                     # the search engine
 │       ├── case_sheet/                 # the case workbooks and their conversion into JSON files
@@ -294,7 +294,7 @@ Research/prototype workflow, ported to the OpenAI API. Steps 1–8 are exercised
 │   ├── hysys_discover_com_api.py       # HYSYS COM probe with read-back (Windows; re-run on a new HYSYS version)
 │   ├── hysys_probes/                   # the HYSYS probes of the layer and their results, the two cs4 cases among them
 │   ├── optim/                          # the builder of the settings workbook template, and two scripts of the layer
-│   ├── paper/                          # the audits of a run, and the tables and figures of the paper
+│   ├── paper/                          # the audits of a run, and the tables and figures of the authors' paper on this layer
 │   └── bench/                          # bench scripts
 ├── benchmarks/m2/                      # runs of the search engine's harness on two test problems (branin_c20, branin_c50)
 ├── docs/
