@@ -1,6 +1,5 @@
 # Sketch2Simulation (OpenAI API fork)
 
-[![Lint](https://github.com/HaochenShinoah/Sketch2Simulation_FYR_fork/actions/workflows/lint.yml/badge.svg)](https://github.com/HaochenShinoah/Sketch2Simulation_FYR_fork/actions/workflows/lint.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Sketch2Simulation converts a process sketch image into an executable Aspen HYSYS Python script through a multi-agent pipeline (Bahamdan, Pajak, Hedengren, del Rio Chanona, *Sketch2Simulation: Automating Flowsheet Generation via Multi Agent Large Language Models*, arXiv:2603.24629, 2026).
@@ -303,10 +302,9 @@ Research/prototype workflow, ported to the OpenAI API. Steps 1–8 are exercised
 │   └── optimization/                   # the data contracts, COM facts and reference list of the layer
 │       └── sprint/                     # the pages of the general chain and of its tests, the development
 │                                       # sheets (dev_cases/, oracle2/) and the install file (setup/)
-├── tests/                              # offline test suite (fake model layer); no API key needed
-│   ├── optim/                          # tests of the optimization layer
-│   └── paper/                          # tests of tools/paper
-└── .github/workflows/lint.yml          # the lint on GitHub
+└── tests/                              # offline test suite (fake model layer); no API key needed
+    ├── optim/                          # tests of the optimization layer
+    └── paper/                          # tests of tools/paper
 ```
 
 ## Pages that are not in this repository
