@@ -1,25 +1,29 @@
 """The results page of one run: one self-contained HTML file beside the run folder.
 
-The builder reads the files that a run wrote and changes none of them. In the run folder it
-reads ``level.json``, whose key ``evidence.L3.search`` names the search folder relative to the
-run folder; in the search folder ``pareto_front.json``, ``a3_tradeoff.json``,
+The builder reads the files that a run wrote, each as UTF-8, and changes none of them. In the
+run folder it reads ``level.json``, whose key ``evidence.L3.search`` names the search folder
+relative to the run folder; in the search folder ``pareto_front.json``, ``a3_tradeoff.json``,
 ``paper_summary.json`` and ``report.md``. It links ``report.md``, ``hv_history.csv`` and
-``plots/fronts.html`` relative to the page. A page needs ``level.json`` with that key and a
-``pareto_front.json`` with at least one point (else :class:`NoPage`); every other file or key
-may be missing or null, and the part that reads it then says which one is not there.
+``plots/fronts.html`` relative to the page, each only where it stands. A page needs
+``level.json`` with that key and a ``pareto_front.json`` with at least one point that counts
+(:func:`front_points`; else :class:`NoPage`). Every other file may be missing, unreadable or of
+a wrong type, as a whole or in a part, and the part of the page that reads it then says which
+file or key is not there. In the builder's own text and tables a value that is null or not
+known shows as a dash; the chart script keeps the template's word ``unavailable``.
 
 The page has three parts:
 
-1. The verified epsilon-Pareto front: every point of ``pareto_front.json`` (F1's delivered
-   set) on its second-solve readings ``metrics_verified``; three pair charts, a
+1. The verified epsilon-Pareto front: the points of ``pareto_front.json`` (F1's delivered set)
+   that count, on their second-solve readings ``metrics_verified``; three pair charts, a
    parallel-coordinates chart with a switch that hides the designs kept only by epsilon,
    range filters and a table.
-2. The plain Pareto front: the delivered points that no other delivered point beats (the rule
-   of ``front.counts.strict_front_points`` in ``paper_log.front_counts``); three pair charts in
-   which the front of each pair is joined by a line, and a table.
+2. The plain Pareto front: the points that no other point beats (the rule of
+   ``front.counts.strict_front_points`` in ``paper_log.front_counts``); three pair charts in
+   which the front of each pair among these points is joined by a line, and a table.
 3. The report: only text and numbers that the run wrote (``a3_tradeoff.json``,
    ``paper_summary.json``, ``level.json`` and sections of ``report.md``, the last copied
-   verbatim); the builder's own words are headings and source lines.
+   verbatim), a value of a JSON file under its key; the builder's own words are headings and
+   source lines.
 
 The page loads nothing from the network and holds no network address: the chart script takes
 the SVG namespace from the page's own ``svg`` element, and the colon of an address in a text
@@ -45,7 +49,7 @@ import os
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 from urllib.parse import quote
 
@@ -86,7 +90,6 @@ PAGE_SUFFIX = ".results.html"
 
 LEVEL_FILE = "level.json"
 SEARCH_KEY = "evidence.L3.search"
-RUN_ID_KEY = "evidence.run_ids.search"
 FRONT_FILE = "pareto_front.json"
 A3_FILE = "a3_tradeoff.json"
 SUMMARY_FILE = "paper_summary.json"
@@ -153,8 +156,41 @@ SUMMARY_FIELDS = (
     "code_dirty",
 )
 """Left out on purpose: the machine paths ``hv_frame``, ``audit`` and ``light_gate``."""
+A3_FIELDS = ("source", "fallback_reason", "call_id", "answer.recommended_eval_id")
+"""The fields of ``a3_tradeoff.json`` that 3.1 shows under their keys, in the order of
+``a3_tradeoff.render_markdown``."""
+RELATION_KEYS = ("a", "b", "direction")
+LIMIT_KEYS = ("what", "use", "limit", "unit")
 
 EPS = "&epsilon;"
+DASH = "\u2014"
+"""The mark of a value that is null or not known, as report.md writes it."""
+NOT_TEXT = re.compile(r"[\ud800-\udfff\x00]")
+"""A lone surrogate, which a JSON text may escape and UTF-8 cannot write, and the character of the
+code 0, which no HTML text holds: the page holds U+FFFD in their place."""
+SAFE_ID = 2**53 - 1
+"""The largest absolute value of an ``eval_id`` that counts: the page's script reads ids as numbers."""
+
+# ------------------------------------------------------------------------- the fixed sentences
+# The fixed sentences of parts 1 and 2, in the template's words; a change of them is a change
+# here and in test_the_fixed_sentences_of_parts_1_and_2 of tests/optim/test_results_page.py.
+PART1_LEAD = (
+    "All {n} designs here are the front that F1 delivered ({state}). Each was solved a second time, cold "
+    "from the base case, and is delivered when that solve converges and keeps every limit within its "
+    "tolerance {eps}<sub>g</sub>. A design leaves this front only when another checked design is better in "
+    "all three objectives, each by more than that objective's tolerance {eps}. So this is an "
+    "<strong>{eps}-Pareto front</strong>, not an exact Pareto front: {n_plain} of the {n} designs form the "
+    "plain Pareto front (part 2), and the other {n_eps} stay because of {eps}."
+)
+PART1_VALUES = "Values of the second solve (<code>metrics_verified</code> in <code>{file}</code>)."
+PART1_SWITCH = "Show the {n_eps} designs kept only by {eps} (off: the plain Pareto front alone)"
+PART2_LEAD = (
+    "{n_plain} of the {n} delivered designs: no other delivered design is at least as good in all three "
+    "objectives and better in one (values of the second solve; the rule of "
+    "<code>front.counts.strict_front_points</code>). In each chart the filled designs, joined by the line, "
+    "are those that no other of these {n_plain} designs beats in the chart's two objectives; a hollow "
+    "design is beaten in that pair and stays on the front through the third objective."
+)
 
 
 class NoPage(Exception):
@@ -180,10 +216,16 @@ class Input:
 
 @dataclass(frozen=True)
 class RunFiles:
-    """What the page reads of one run."""
+    """What the page reads of one run. ``name`` is the run folder's name as the command gave it
+    (a link or a junction keeps its own), ``run`` and ``search`` the folders resolved, and
+    ``search_link`` the search folder under the run folder as given: the page's links start
+    there. ``points`` are the points that count (:func:`front_points`), ``entries`` the number
+    of entries of the list ``points`` of ``pareto_front.json``."""
 
+    name: str
     run: Path
     search: Path
+    search_link: Path
     level: Input
     front: Input
     a3: Input
@@ -191,6 +233,7 @@ class RunFiles:
     report: Input
     linked: dict[str, bool]
     points: list[dict[str, Any]]
+    entries: int
 
 
 class _Absent:
@@ -204,10 +247,11 @@ ABSENT = _Absent()
 
 # ------------------------------------------------------------------------- reading
 def read_input(path: Path, name: str, *, as_json: bool = True) -> Input:
-    """One file, read once: a JSON object (``as_json``) or a UTF-8 text."""
-    if not path.is_file():
-        return Input(name, "missing")
+    """One file, read once as UTF-8 (a byte order mark is allowed): a JSON object (``as_json``)
+    or a text."""
     try:
+        if not path.exists():
+            return Input(name, "missing")
         raw = path.read_bytes()
     except OSError:
         return Input(name, "unreadable")
@@ -232,13 +276,19 @@ def dotted(record: Any, path: str) -> Any:
 
 
 def number(value: Any) -> int | float | None:
-    """A finite number that is no bool, else None."""
+    """A finite number that is no bool, else None: the test of every number that the page
+    formats, so that none raises."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     try:
         return value if math.isfinite(value) else None
     except OverflowError:  # an int too large for a float
         return None
+
+
+def whole(value: Any) -> int | None:
+    """An int that is no bool and that a float holds (:func:`number`), else None."""
+    return value if type(value) is int and number(value) is not None else None
 
 
 def reading(metrics: Mapping[str, Any], key: str) -> int | float | None:
@@ -250,60 +300,104 @@ def reading(metrics: Mapping[str, Any], key: str) -> int | float | None:
     return value
 
 
-def front_points(raw: Any) -> list[dict[str, Any]]:
-    """The delivered points of ``pareto_front.json``'s ``points``, on their second-solve
-    readings, each marked ``full`` (all three objectives) and ``plain`` (:func:`plain_front`)."""
-    if not isinstance(raw, list) or not raw:
+def front_points(raw: Any) -> tuple[list[dict[str, Any]], int]:
+    """The points of ``pareto_front.json``'s ``points`` that count, each on its second-solve
+    readings and marked ``plain`` (:func:`plain_front`), and the number of entries of the list.
+    A point counts where four things hold: it is an object; its ``eval_id`` is an int and no
+    bool, of an absolute value of at most :data:`SAFE_ID`; it is the first entry of the list
+    with that id (whether or not that first entry counts); and ``metrics_verified`` holds a
+    finite reading of each objective. An entry that does not count is on no chart, in no table
+    and not in the data block, so that no id stands twice there. A reading of energy or purity
+    that is no finite number (purity also one outside [0, 1]) is None, and so is ``at_limit``
+    where it is no list. :class:`NoPage` where the list is not there or no point counts."""
+    if raw is None:
         raise NoPage("missing", f"{FRONT_FILE}: points")
+    if not isinstance(raw, list):
+        raise NoPage("unreadable", f"{FRONT_FILE}: points")
     points: list[dict[str, Any]] = []
     seen: set[int] = set()
-    for i, item in enumerate(raw):
-        where = f"{FRONT_FILE}: points[{i}]"
+    for item in raw:
         if not isinstance(item, Mapping):
-            raise NoPage("unreadable", where)
+            continue
         idx = item.get("eval_id")
-        if type(idx) is not int or idx in seen:
-            raise NoPage("unreadable", f"{where}.eval_id")
+        if type(idx) is not int or abs(idx) > SAFE_ID or idx in seen:
+            continue
         seen.add(idx)
         metrics = item.get("metrics_verified")
-        values = {k: reading(metrics if isinstance(metrics, Mapping) else {}, k) for k in METRICS}
+        values = {k: reading(metrics, k) for k in METRICS} if isinstance(metrics, Mapping) else {}
+        if any(values.get(k) is None for k in OBJECTIVES):
+            continue
         limits = item.get("at_limit")
-        points.append(
-            {
-                "id": idx,
-                "v": values,
-                "at_limit": [str(a) for a in limits] if isinstance(limits, list) else [],
-                "full": all(values[k] is not None for k in OBJECTIVES),
-            }
-        )
+        named = [show(a) for a in limits] if isinstance(limits, list) else None
+        points.append({"id": idx, "v": values, "at_limit": named})
+    if not points:
+        raise NoPage("missing", f"{FRONT_FILE}: points")
     plain = set(plain_front(points))
     for p in points:
         p["plain"] = p["id"] in plain
-    return points
+    return points, len(raw)
+
+
+def relative_path(text: str) -> bool:
+    """Whether ``text`` is a relative path: no NUL character (no path holds one), no drive, no
+    leading ``/`` or ``\\``, and no part ``..``."""
+    if "\x00" in text or text.startswith(("/", "\\")) or PureWindowsPath(text).drive:
+        return False
+    return ".." not in re.split(r"[\\/]", text)
+
+
+def search_folder(run: Path, level: Mapping[str, Any]) -> Path:
+    """The search folder that ``evidence.L3.search`` of ``level.json`` names. The text is checked
+    first, before any call of the file system: a relative path (:func:`relative_path`, both
+    kinds of slash), so that a value with a drive, a leading slash or a part ``..`` is never
+    opened. Then the run folder and the value joined to it are resolved the same way, so that
+    a run folder under a junction passes, and the value must name a folder inside the run
+    folder, not the run folder itself. :class:`NoPage` names the key, never its value:
+    ``unreadable`` for a value that is no such path or where a path call fails, ``missing``
+    where no folder stands at that place."""
+    where = f"{LEVEL_FILE}: {SEARCH_KEY}"
+    named = dotted(level, SEARCH_KEY)
+    if named is ABSENT or named is None:
+        raise NoPage("missing", where)
+    if not isinstance(named, str) or not named.strip() or not relative_path(named):
+        raise NoPage("unreadable", where)
+    try:
+        base = run.resolve()
+        search = (base / named).resolve()
+        inside = search != base and search.is_relative_to(base)
+        there = inside and search.is_dir()
+    except (OSError, ValueError):
+        raise NoPage("unreadable", where) from None
+    if not inside:
+        raise NoPage("unreadable", where)
+    if not there:
+        raise NoPage("missing", f"the search folder of {where}")
+    return search
 
 
 def read_run(run_folder: str | os.PathLike[str]) -> RunFiles:
     """The files of one run, opened for reading alone; :class:`NoPage` where the page cannot be
-    made (no ``level.json`` with ``evidence.L3.search``, no front with a point)."""
-    run = Path(run_folder).resolve()
+    made (no ``level.json`` with ``evidence.L3.search``, no front with a point that counts)."""
+    given = Path(os.path.abspath(run_folder))
+    try:
+        run = given.resolve()
+    except (OSError, ValueError):
+        raise NoPage("missing", "the run folder") from None
     if not run.is_dir():
         raise NoPage("missing", "the run folder")
     level = read_input(run / LEVEL_FILE, LEVEL_FILE)
     if level.state != "read":
         raise NoPage(level.state, LEVEL_FILE)
-    named = dotted(level.data, SEARCH_KEY)
-    if not isinstance(named, str) or not named.strip():
-        raise NoPage("missing", f"{LEVEL_FILE}: {SEARCH_KEY}")
-    search = (run / named).resolve()
-    if not search.is_relative_to(run) or not search.is_dir():
-        raise NoPage("missing", f"the search folder of {LEVEL_FILE}: {SEARCH_KEY}")
+    search = search_folder(run, level.data)
     front = read_input(search / FRONT_FILE, FRONT_FILE)
     if front.state != "read":
         raise NoPage(front.state, FRONT_FILE)
-    points = front_points(front.data.get("points"))
+    points, entries = front_points(front.data.get("points"))
     return RunFiles(
+        name=given.name,
         run=run,
         search=search,
+        search_link=given / search.relative_to(run),
         level=level,
         front=front,
         a3=read_input(search / A3_FILE, A3_FILE),
@@ -311,6 +405,7 @@ def read_run(run_folder: str | os.PathLike[str]) -> RunFiles:
         report=read_input(search / REPORT_FILE, REPORT_FILE, as_json=False),
         linked={name: (search / name).is_file() for name in LINKED},
         points=points,
+        entries=entries,
     )
 
 
@@ -321,15 +416,17 @@ def beats(q: Mapping[str, Any], p: Mapping[str, Any], keys: Sequence[str]) -> bo
 
 
 def plain_front(points: Sequence[Mapping[str, Any]]) -> list[int]:
-    """The ids of the plain Pareto points among ``points`` (the rule of
-    ``paper_log.front_counts``, ``strict_front_points``): of the points with all three
-    objectives, those that no other such point beats; two equal points both stay."""
-    full = [p for p in points if all(p["v"][k] is not None for k in OBJECTIVES)]
-    return [p["id"] for p in full if not any(beats(q["v"], p["v"], OBJECTIVES) for q in full)]
+    """The ids of the plain Pareto points among ``points`` (points that count): those that no
+    other point beats in the three objectives, the rule of ``paper_log.front_counts`` for
+    ``strict_front_points``; two equal points both stay."""
+    return [p["id"] for p in points if not any(beats(q["v"], p["v"], OBJECTIVES) for q in points)]
 
 
 def pair_front(points: Sequence[Mapping[str, Any]], kx: str, ky: str) -> list[int]:
-    """The ids that no other of ``points`` beats in the two objectives, ordered along kx."""
+    """The ids of ``points`` that no other of ``points`` beats in the two objectives (at least
+    as good in both, better in one), ordered along kx; two equal points both stay. The page
+    gives it the points of the plain set, as the template does, so that a design that is not
+    plain is on no pair front."""
     keys = (kx, ky)
     front = [p for p in points if not any(beats(q["v"], p["v"], keys) for q in points)]
     return [p["id"] for p in sorted(front, key=lambda p: (p["v"][kx], p["v"][ky]))]
@@ -341,10 +438,19 @@ def esc(value: Any) -> str:
 
 
 def show(value: Any) -> str:
-    """One value as report.md writes it: numbers to 12 significant digits, lists joined. Null
-    (a value that is not known, or a limit that does not apply) shows as a dash."""
+    """One value of a run's file as it is, as report.md writes it (the template's ``show()``):
+    numbers to 12 significant digits, a boolean as ``true`` or ``false``, lists joined. Null (a
+    value that is not known, or a limit that does not apply) shows as a dash, and so does a
+    value nested deeper than the interpreter's stack, so that none raises."""
+    try:
+        return _shown(value)
+    except RecursionError:
+        return DASH
+
+
+def _shown(value: Any) -> str:
     if value is None:
-        return "\u2014"
+        return DASH
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, int):
@@ -352,33 +458,42 @@ def show(value: Any) -> str:
     if isinstance(value, float):
         return f"{value:.12g}"
     if isinstance(value, list):
-        return ", ".join(show(v) for v in value) if value else "none"
+        return ", ".join(_shown(v) for v in value) if value else "none"
     if isinstance(value, Mapping):
-        return ", ".join(f"{k} = {show(v)}" for k, v in value.items())
+        return ", ".join(f"{k} = {_shown(v)}" for k, v in value.items())
     return str(value)
 
 
 def cite_texts(values: Sequence[Any]) -> list[str]:
     """The cited values of one A3 item as text. Numbers get 6 significant digits, as
     a3_tradeoff.render_markdown writes them, and more digits where two different numbers of
-    the item would otherwise read the same."""
+    the item would otherwise read the same; a value that :func:`number` refuses (also a bool or
+    a text) shows as a dash."""
     nums = [(i, v) for i, v in enumerate(values) if number(v) is not None]
     texts: dict[int, str] = {}
     for sig in range(6, 18):
         texts = {i: f"{v:.{sig}g}" for i, v in nums}
         if not any(texts[i] == texts[j] and a != b for (i, a), (j, b) in itertools.combinations(nums, 2)):
             break
-    return [texts[i] if i in texts else show(v) for i, v in enumerate(values)]
+    return [texts.get(i, DASH) for i in range(len(values))]
 
 
 def fixed(value: Any, decimals: int) -> str:
-    return "unavailable" if value is None else f"{value:,.{decimals}f}"
+    """A reading in a table, with fixed decimals; a dash where :func:`number` refuses it."""
+    value = number(value)
+    return DASH if value is None else f"{value:,.{decimals}f}"
 
 
 def short_number(value: float) -> str:
-    """Three significant figures with fixed decimals: 4.29, 4.20, 817."""
+    """Three significant figures, written with fixed decimals (a trailing zero stays); a value
+    that :func:`number` lets pass."""
     decimals = max(0, 2 - math.floor(math.log10(abs(value)))) if value else 0
     return f"{value:,.{decimals}f}"
+
+
+def limits_text(limits: list[str] | None) -> str:
+    """A point's ``at_limit`` in a table: the names, ``none`` for an empty list, a dash for no list."""
+    return DASH if limits is None else ", ".join(limits) or "none"
 
 
 def table(head: Sequence[str], rows: Iterable[Sequence[str]], numeric: Sequence[bool] = ()) -> str:
@@ -405,6 +520,12 @@ def field_table(record: Mapping[str, Any], fields: Sequence[str]) -> str:
         else:
             rows.append((f"<code>{esc(path)}</code>", esc(value if value is ABSENT else show(value))))
     return table(("Field", "Value"), rows)
+
+
+def key_table(records: Sequence[Mapping[str, Any]], keys: Sequence[str], numeric: Sequence[bool] = ()) -> str:
+    """A table of records with their keys as the headings."""
+    rows = ([esc(show(r.get(k))) for k in keys] for r in records)
+    return table([f"<code>{esc(k)}</code>" for k in keys], rows, numeric)
 
 
 def key_svg(kind: str) -> str:
@@ -437,12 +558,22 @@ def no_address_json(data: str) -> str:
     return data.replace("://", "\\u003a//")
 
 
-def no_record(container: Mapping[str, Any], key: str, path: str) -> str:
-    """The words for a key of ``pareto_front.json`` that holds no object: not there, or null."""
-    if key not in container:
-        return f"<code>{path}</code> is not in <code>{FRONT_FILE}</code>"
-    held = "null" if container[key] is None else "not an object"
-    return f"<code>{path}</code> in <code>{FRONT_FILE}</code> is {held}"
+def no_value(container: Any, key: str, path: str, file: str = FRONT_FILE, form: str = "an object") -> str:
+    """The words for a key of ``file`` that holds no value of the form that the page needs: not
+    there, null, or of another kind."""
+    if not isinstance(container, Mapping) or key not in container:
+        return f"<code>{path}</code> is not in <code>{file}</code>"
+    held = "null" if container[key] is None else f"not {form}"
+    return f"<code>{path}</code> in <code>{file}</code> is {held}"
+
+
+def not_objects(count: int, path: str, file: str) -> list[str]:
+    """The line for the entries of a list that are not objects and are left out (none where
+    ``count`` is 0)."""
+    if not count:
+        return []
+    return [f'<p class="src">Not shown: {count} of the entries of <code>{path}</code> in <code>{file}</code>, '
+            "which are not objects.</p>"]  # fmt: skip
 
 
 def not_there(item: Input, where: str = "the search folder") -> str:
@@ -453,36 +584,41 @@ def not_there(item: Input, where: str = "the search folder") -> str:
     return f"<code>{esc(item.name)}</code> in {where} could not be read as {form}."
 
 
-def link_base(search: Path, page: Path) -> str:
+def link_base(search: Path, page: Path) -> str | None:
     """The search folder relative to the page's folder, as the start of a link ("" where the two
-    are one folder); a file URI where no relative path exists (another drive)."""
+    are one folder); None where no relative path exists (another drive): the page then names
+    the files as text, and no path of the machine stands in it."""
     try:
         relative = os.path.relpath(search, page.parent)
     except ValueError:
-        return search.as_uri() + "/"
+        return None
     relative = Path(relative).as_posix()
     return "" if relative == "." else quote(relative) + "/"
 
 
 # ------------------------------------------------------------------------- the parts
 def header(files: RunFiles) -> str:
-    def item(record: Any, path: str, file: str) -> str:
-        value = dotted(record, path)
-        if value is ABSENT:
-            return f": <code>{esc(path)}</code> is not in <code>{esc(file)}</code>"
-        return f" <code>{esc(show(value))}</code>"
+    """The run folder's name, the level of ``level.json``, and ``base_case_id`` and ``search_id``
+    of ``pareto_front.json``; each that is not a text that is not empty shows as a dash."""
 
-    search_id = files.front.data.get("search_id")
-    if isinstance(search_id, str) and search_id:
-        more = "&hellip;" if len(search_id) > 12 else ""
-        search = f' <code title="{esc(search_id)}">{esc(search_id[:12])}{more}</code>'
+    def text(value: Any) -> str | None:
+        return value if isinstance(value, str) and value.strip() else None
+
+    def code(value: str | None) -> str:
+        return DASH if value is None else f"<code>{esc(value)}</code>"
+
+    search_id = text(files.front.data.get("search_id"))
+    if search_id is None:
+        search = DASH
     else:
-        search = f": <code>search_id</code> is not in <code>{FRONT_FILE}</code>"
+        more = "&hellip;" if len(search_id) > 12 else ""
+        search = f'<code title="{esc(search_id)}">{esc(search_id[:12])}{more}</code>'
+    level = text(dotted(files.level.data, "level"))
+    base = text(files.front.data.get("base_case_id"))
     return (
         "<header><h1>Search results</h1>"
-        f'<p class="sub">Run folder <code>{esc(files.run.name)}</code> &middot; level'
-        f"{item(files.level.data, 'level', LEVEL_FILE)} &middot; search run"
-        f"{item(files.level.data, RUN_ID_KEY, LEVEL_FILE)} &middot; search{search}</p>"
+        f'<p class="sub">Run folder {code(text(files.name))} &middot; level {code(level)} &middot; '
+        f"base case {code(base)} &middot; search {search}</p>"
         f'<nav aria-label="Parts"><a href="#part1">1. {EPS}-Pareto front</a>'
         '<a href="#part2">2. Plain Pareto front</a><a href="#part3">3. Report</a></nav></header>'
     )
@@ -493,12 +629,12 @@ def epsilon_lines(selection: Mapping[str, Any]) -> str:
     key = "selection.estimator_disclosure"
     disclosure = selection.get("estimator_disclosure")
     if not isinstance(disclosure, Mapping):
-        return f'<p class="src">{no_record(selection, "estimator_disclosure", key)}.</p>'
+        return f'<p class="src">{no_value(selection, "estimator_disclosure", key)}.</p>'
     objectives = dotted(disclosure, "components.objectives")
     objectives = objectives if isinstance(objectives, Mapping) else {}
-    counts = {v.get("count") for v in objectives.values() if isinstance(v, Mapping)}
-    count = counts.pop() if len(counts) == 1 else None
-    pairs = f" of {count} paired solves" if type(count) is int else ""
+    counts = [v.get("count") for v in objectives.values() if isinstance(v, Mapping)]
+    same = bool(counts) and all(whole(c) is not None for c in counts) and len(set(counts)) == 1
+    pairs = f" of {counts[0]} paired solves" if same else ""
     chips = [f"<span>{EPS}, nearest-rank 95th percentile{esc(pairs)}:</span>"]
     nulls = []
     for k in OBJECTIVES:
@@ -523,58 +659,65 @@ def epsilon_lines(selection: Mapping[str, Any]) -> str:
     return "".join(out)
 
 
+def lowest(points: Sequence[Mapping[str, Any]], key: str) -> list[int]:
+    """The page's own designs of the lowest value of ``key``, by the rule of ``pareto_delivery``
+    where it fills ``extreme_ids``: among ``points`` the lowest reading of ``key``, among equal
+    ones the lowest readings of the other two objectives in the order of :data:`OBJECTIVES`;
+    every point with exactly that lowest triple, in the order of the ids."""
+    order = [key, *(k for k in OBJECTIVES if k != key)]
+    triples = {p["id"]: tuple(p["v"][k] for k in order) for p in points}
+    least = min(triples.values())
+    return sorted(i for i, triple in triples.items() if triple == least)
+
+
 def labels(selection: Mapping[str, Any], points: Sequence[Mapping[str, Any]]) -> tuple[list[int], str]:
-    """The labelled designs (``selection.extreme_ids``: the lowest value of each objective) and
-    the line that says so; where the key is missing, the lowest values of these designs."""
+    """The labelled designs and the line that says so. The usable ids of an objective are the
+    entries of its list in ``selection.extreme_ids`` that are ints, no bools, and ids of points
+    that count; where at least one is left they are its labels, else the page marks its own
+    designs (:func:`lowest`), as the template does. The words in brackets name the source."""
     known = {p["id"] for p in points}
-    full = [p for p in points if p["full"]]
-    extremes = selection.get("extreme_ids")
-    given = isinstance(extremes, Mapping)
+    extremes = _mapping(selection.get("extreme_ids"))
     named: dict[int, list[str]] = {}
+    own: list[str] = []
     for k in OBJECTIVES:
-        if given:
-            listed = extremes.get(k)
-            ids = [i for i in listed if type(i) is int and i in known] if isinstance(listed, list) else []
-        else:
-            ids = [min(full, key=lambda p: p["v"][k])["id"]] if full else []
-        for i in ids:
+        listed = extremes.get(k)
+        ids = [i for i in listed if type(i) is int and i in known] if isinstance(listed, list) else []
+        if not ids:
+            ids = lowest(points, k)
+            own.append(SHORT[k])
+        for i in dict.fromkeys(ids):
             named.setdefault(i, []).append(SHORT[k])
-    key = "selection.extreme_ids"
-    source = f"(<code>{key}</code>)" if given else f"(computed here: {no_record(selection, 'extreme_ids', key)})"
-    if not named:
-        return [], f"No design is labelled {source}."
+    key = "<code>selection.extreme_ids</code>"
+    if not own:
+        source = f" ({key})."
+    elif len(own) < len(OBJECTIVES):
+        names = esc(", ".join(own))
+        source = f" ({key}; for {names} the page's own lowest value, because the key names no design there)."
+    else:
+        source = f" (the page's own lowest values, because {key} names no design)."
     marks = "; ".join(f"{i} ({esc(', '.join(ks))})" for i, ks in named.items())
-    return list(named), f"Labels mark the design of the lowest value of each objective: {marks} {source}."
+    return list(named), f"Labels mark the design of the lowest value of each objective: {marks}{source}"
 
 
 def part1_intro(files: RunFiles, selection: Mapping[str, Any], labelled_text: str) -> str:
     points = files.points
     n = len(points)
     n_plain = sum(1 for p in points if p["plain"])
-    n_eps = sum(1 for p in points if p["full"]) - n_plain
     status = selection.get("status")
-    if isinstance(status, str):
+    if isinstance(status, str) and status:
         state = f"status <code>{esc(status)}</code>"
     else:
-        state = f"<code>selection.status</code> is not in <code>{FRONT_FILE}</code>"
-    out = [
-        f'<p class="lead">All {n} designs here are the front that F1 delivered ({state}). Each was solved '
-        "a second time, cold from the base case, and is delivered when that solve converges and keeps "
-        f"every limit within its tolerance {EPS}<sub>g</sub>. A design leaves this front only when another "
-        "checked design is better in all three objectives, each by more than that objective's tolerance "
-        f"{EPS}. So this is an <strong>{EPS}-Pareto front</strong>, not an exact Pareto front: {n_plain} of "
-        f"the {n} designs form the plain Pareto front (part 2), and the other {n_eps} stay because of "
-        f"{EPS}.</p>",
-        epsilon_lines(selection),
-        '<p class="small">Values of the second solve (<code>metrics_verified</code> in '
-        f"<code>{FRONT_FILE}</code>). {labelled_text}</p>",
-    ]
-    lacking = [str(p["id"]) for p in points if not p["full"]]
-    if lacking:
+        state = no_value(selection, "status", "selection.status", form="a text")
+    lead = PART1_LEAD.format(n=n, state=state, eps=EPS, n_plain=n_plain, n_eps=n - n_plain)
+    out = [f'<p class="lead">{lead}</p>']
+    if files.entries > n:
         out.append(
-            '<p class="small">Not in the pair charts (<code>metrics_verified</code> holds no finite reading of '
-            f"each objective): designs {', '.join(lacking)}.</p>"
+            f'<p class="small">Not on this page: {files.entries - n} of the {files.entries} entries of '
+            f"<code>points</code> in <code>{FRONT_FILE}</code>. An entry is shown where it is an object with "
+            "an integer <code>eval_id</code> that no earlier entry holds and a finite reading of each "
+            "objective in <code>metrics_verified</code>.</p>"
         )
+    out += [epsilon_lines(selection), f'<p class="small">{PART1_VALUES.format(file=FRONT_FILE)} {labelled_text}</p>']
     return "".join(out)
 
 
@@ -584,31 +727,37 @@ def points_table(points: Sequence[Mapping[str, Any]], extra: Sequence[tuple[str,
     for p in sorted(points, key=lambda p: p["id"]):
         cells = [str(p["id"]), *(fixed(p["v"][k], DECIMALS[k]) for k in METRICS)]
         cells += [esc(fn(p)) for _, fn in extra]
-        cells.append(esc(", ".join(p["at_limit"]) or "none"))
+        cells.append(esc(limits_text(p["at_limit"])))
         rows.append(cells)
     return table(head, rows, [True] * (1 + len(METRICS)))
 
 
-def count_check(summary: Input, n_plain: int) -> str:
-    """The page's count of the plain set beside ``front.counts.strict_front_points``."""
+def count_check(summary: Input, n_plain: int, entries: int, n: int) -> str:
+    """The page's count of the plain set beside ``front.counts.strict_front_points``, compared
+    only where that value is an int and no bool (:func:`whole`); where the page left entries of
+    ``points`` out (:func:`front_points`), it gives their number too."""
     if summary.state != "read":
         return f'<p class="small">{not_there(summary)}</p>'
     key = "front.counts.strict_front_points"
-    value = dotted(summary.data, key)
-    if type(value) is not int:
+    value = whole(dotted(summary.data, key))
+    if value is None:
         return f'<p class="small"><code>{SUMMARY_FILE}</code> holds no number at <code>{key}</code>.</p>'
+    left = f" and leaves out {entries - n} of the {entries} entries of <code>points</code>" if entries > n else ""
     return (
         f'<p class="small"><code>{SUMMARY_FILE}</code> gives <code>{key}</code> = {value}; '
-        f"this page counts {n_plain}.</p>"
+        f"this page counts {n_plain}{left}.</p>"
     )
 
 
-def files_line(files: RunFiles, base: str) -> str:
-    """The links to the files of the search folder, or the line that says which is not there."""
-    links = [
-        f'<a href="{esc(base + quote(name))}"><code>{esc(name)}</code></a>' for name in LINKED if files.linked[name]
-    ]
-    parts = [f"Files of the search folder: {', '.join(links)}."] if links else []
+def files_line(files: RunFiles, base: str | None) -> str:
+    """The links to the files of the search folder (their names as text where no relative path
+    exists), and the line that says which is not there."""
+    shown = [name for name in LINKED if files.linked[name]]
+    if base is None:
+        names = [f"<code>{esc(name)}</code>" for name in shown]
+    else:
+        names = [f'<a href="{esc(base + quote(name))}"><code>{esc(name)}</code></a>' for name in shown]
+    parts = [f"Files of the search folder: {', '.join(names)}."] if names else []
     parts += [f"<code>{esc(name)}</code> is not in the search folder." for name in LINKED if not files.linked[name]]
     return '<p class="src">' + " ".join(parts) + "</p>"
 
@@ -621,39 +770,57 @@ def _records(value: Any) -> list[Mapping[str, Any]]:
     return [v for v in value if isinstance(v, Mapping)] if isinstance(value, list) else []
 
 
+def src(words: str) -> str:
+    return f'<p class="src">{words}.</p>'
+
+
+def tradeoff_item(item: Mapping[str, Any]) -> str:
+    """One trade-off of A3 as ``a3_tradeoff.render_markdown`` writes it: the text, then each
+    cited value as ``table/key = value``."""
+    listed = _records(item.get("cites"))
+    texts = cite_texts([c.get("value") for c in listed])
+    cites = "; ".join(f"{show(c.get('table'))}/{show(c.get('key'))} = {text}" for c, text in zip(listed, texts))
+    return f'<li>{esc(show(item.get("text")))}<span class="cites">({esc(cites)})</span></li>'
+
+
 def a3_lines(a3: Input) -> list[str]:
-    """3.1: the trade-off text of A3, laid out as ``a3_tradeoff.render_markdown`` writes it."""
+    """3.1: the trade-off text of A3 in the order of ``a3_tradeoff.render_markdown``, each value
+    of the record under its key."""
     out = ["<h3>3.1 Trade-offs (A3)</h3>"]
     if a3.state != "read":
         return [*out, f'<p class="src">{not_there(a3)}</p>']
     record = a3.data
-    answer = _mapping(record.get("answer"))
-    call = show(record.get("call_id"))
-    if record.get("source") == "llm":
-        source = f"model (call {call})"
+    out.append(f'<p class="src">From <code>{A3_FILE}</code>.</p>')
+    out.append(field_table(record, A3_FIELDS))
+    answer = record.get("answer")
+    if not isinstance(answer, Mapping):
+        return [*out, src(no_value(record, "answer", "answer", A3_FILE))]
+    out.append("<h4>Trade-offs</h4>")
+    tradeoffs = answer.get("tradeoffs")
+    if isinstance(tradeoffs, list):
+        items = _records(tradeoffs)
+        if items:
+            out.append("<ul>" + "".join(tradeoff_item(t) for t in items) + "</ul>")
+        out += not_objects(len(tradeoffs) - len(items), "answer.tradeoffs", A3_FILE)
     else:
-        source = f"rules-only fallback ({show(record.get('fallback_reason'))}; call {call})"
-    out.append(f'<p class="src">From <code>{A3_FILE}</code>, as in <code>a3_tradeoff.md</code>.</p>')
-    out.append(f"<p>Source: {esc(source)}.</p>")
-    out.append(f"<p>Recommended point: eval {esc(show(answer.get('recommended_eval_id')))}.</p>")
-    out.append("<h4>Trade-offs</h4><ul>")
-    for item in _records(answer.get("tradeoffs")):
-        listed = _records(item.get("cites"))
-        texts = cite_texts([c.get("value") for c in listed])
-        cites = "; ".join(
-            f"{show(c.get('table'))}/{show(c.get('key'))} = {text}" for c, text in zip(listed, texts)
-        )
-        out.append(f'<li>{esc(show(item.get("text")))}<span class="cites">({esc(cites)})</span></li>')
-    out.append("</ul>")
-    relations = _records(answer.get("relations"))
-    if relations:
-        out.append(f"<h4>Relations ({esc(show(record.get('spearman_note')))})</h4><ul>")
-        out += [
-            f"<li>{esc(show(r.get('a')))} and {esc(show(r.get('b')))}: {esc(show(r.get('direction')))}</li>"
-            for r in relations
-        ]
-        out.append("</ul>")
-    out.append(f"<h4>Reason</h4><p>{esc(show(answer.get('reason')))}</p>")
+        out.append(src(no_value(answer, "tradeoffs", "answer.tradeoffs", A3_FILE, "a list")))
+    relations = answer.get("relations")
+    if relations != []:  # a3_tradeoff.render_markdown shows no relations where the list is empty
+        note = record.get("spearman_note")
+        out.append(f"<h4>Relations ({esc(note)})</h4>" if isinstance(note, str) and note else "<h4>Relations</h4>")
+        if isinstance(relations, list):
+            rows = _records(relations)
+            if rows:
+                out.append(key_table(rows, RELATION_KEYS))
+            out += not_objects(len(relations) - len(rows), "answer.relations", A3_FILE)
+        else:
+            out.append(src(no_value(answer, "relations", "answer.relations", A3_FILE, "a list")))
+    out.append("<h4>Reason</h4>")
+    reason = answer.get("reason")
+    if reason is None:
+        out.append(src(no_value(answer, "reason", "answer.reason", A3_FILE, "a text")))
+    else:
+        out.append(f"<p>{esc(show(reason))}</p>")
     return out
 
 
@@ -661,7 +828,25 @@ def no_section(title: str) -> str:
     return f'<p class="src"><code>{REPORT_FILE}</code> has no section "{esc(title)}".</p>'
 
 
-def report_part(files: RunFiles, base: str) -> str:
+def summary_lines(summary: Input) -> list[str]:
+    """3.3, the part of ``paper_summary.json``: its fields, and the uses beside their limits."""
+    if summary.state != "read":
+        return [f'<p class="src">{not_there(summary)}</p>']
+    out = [f'<p class="src">From <code>{SUMMARY_FILE}</code>.</p>', field_table(summary.data, SUMMARY_FIELDS)]
+    limits = summary.data.get("use_beside_limits")
+    if limits == []:
+        return out
+    out.append("<h4>Use beside limits</h4>")
+    if not isinstance(limits, list):
+        return [*out, src(no_value(summary.data, "use_beside_limits", "use_beside_limits", SUMMARY_FILE, "a list"))]
+    out.append(f'<p class="src">From <code>{SUMMARY_FILE}</code>, key <code>use_beside_limits</code>.</p>')
+    rows = _records(limits)
+    if rows:
+        out.append(key_table(rows, LIMIT_KEYS, (False, True, True, False)))
+    return out + not_objects(len(limits) - len(rows), "use_beside_limits", SUMMARY_FILE)
+
+
+def report_part(files: RunFiles, base: str | None) -> str:
     out = [files_line(files, base), *a3_lines(files.a3)]
     report_md = files.report.data if files.report.state == "read" else None
 
@@ -688,23 +873,7 @@ def report_part(files: RunFiles, base: str) -> str:
     out.append("<h3>3.3 Run outcome</h3>")
     out.append(f'<p class="src">From <code>{LEVEL_FILE}</code> of the run folder.</p>')
     out.append(field_table(files.level.data, LEVEL_FIELDS))
-    summary = files.summary
-    if summary.state != "read":
-        out.append(f'<p class="src">{not_there(summary)}</p>')
-    else:
-        out.append(f'<p class="src">From <code>{SUMMARY_FILE}</code>.</p>')
-        out.append(field_table(summary.data, SUMMARY_FIELDS))
-        limits = _records(summary.data.get("use_beside_limits"))
-        if limits:
-            out.append(
-                f'<h4>Use beside limits</h4><p class="src">From <code>{SUMMARY_FILE}</code>, key '
-                "<code>use_beside_limits</code>.</p>"
-            )
-            rows = (
-                (esc(show(u.get("what"))), esc(show(u.get("use"))), esc(show(u.get("limit"))), esc(show(u.get("unit"))))
-                for u in limits
-            )
-            out.append(table(("What", "Use", "Limit", "Unit"), rows, (False, True, True, False)))
+    out += summary_lines(files.summary)
 
     if report_md is None:
         return "\n".join(out)
@@ -717,7 +886,12 @@ def report_part(files: RunFiles, base: str) -> str:
     )
     outcomes = md.md_section(report_md, OUTCOMES_SECTION)
     out.append(no_section(OUTCOMES_SECTION) if outcomes is None else md.md_to_html(md.md_opening(outcomes), base))
-    out.append(md.md_to_html(md.md_lines(report_md, REPORT_LINES), base))
+    for prefix in REPORT_LINES:
+        lines = md.md_lines(report_md, (prefix,))
+        if lines:
+            out.append(md.md_to_html(lines, base))
+        else:
+            out.append(f'<p class="src"><code>{REPORT_FILE}</code> has no line that begins "{esc(prefix)}".</p>')
     eps = md.md_section(report_md, EPSILON_SECTION)
     if eps is None:
         out.append(no_section(EPSILON_SECTION))
@@ -737,17 +911,20 @@ def report_part(files: RunFiles, base: str) -> str:
     # 3.8 what else report.md holds
     rest = [h for h in md.md_headings(report_md) if h not in SHOWN]
     if rest:
+        name = f"<code>{REPORT_FILE}</code>"
+        where = name if base is None else f'<a href="{esc(base + REPORT_FILE)}">{name}</a>'
         out.append(f"<h3>3.{5 + len(REPORT_ALL)} Further sections of {REPORT_FILE}</h3>")
-        out.append(f'<p class="src">In <a href="{esc(base)}{REPORT_FILE}"><code>{REPORT_FILE}</code></a>:</p>')
+        out.append(f'<p class="src">In {where}:</p>')
         out.append("<ul>" + "".join(f"<li>{esc(h)}</li>" for h in rest) + "</ul>")
     return "\n".join(out)
 
 
 def footer(files: RunFiles) -> str:
-    read = [i for i in (files.level, files.front, files.a3, files.summary, files.report) if i.state == "read"]
+    """The first 12 hex digits of the SHA-256 of each input that stands, read or not."""
+    inputs = [i for i in (files.level, files.front, files.a3, files.summary, files.report) if i.digest]
     return (
         "<footer>Built by <code>sketch2sim.optim.results_page</code> from these files of the run (SHA-256, "
-        "first 12 hex digits): " + "; ".join(f"{esc(i.name)} {i.digest[:12]}" for i in read if i.digest) + ".</footer>"
+        "first 12 hex digits): " + "; ".join(f"{esc(i.name)} {i.digest[:12]}" for i in inputs) + ".</footer>"
     )
 
 
@@ -773,10 +950,10 @@ def render(files: RunFiles, page: Path, template: str) -> str:
     n = len(points)
     plain_points = [p for p in points if p["plain"]]
     n_plain = len(plain_points)
-    n_eps = sum(1 for p in points if p["full"]) - n_plain
+    n_eps = n - n_plain
     pairs = [{"kx": kx, "ky": ky, "front": pair_front(plain_points, kx, ky)} for kx, ky in PAIRS]
     labelled, labelled_text = labels(selection, points)
-    base = link_base(files.search, page)
+    base = link_base(files.search_link, page)
     complete = sum(1 for p in points if all(p["v"][k] is not None for k in METRICS))
     pair_titles = [f"({'abc'[i]}) {SHORT[kx]} vs {SHORT[ky]}" for i, (kx, ky) in enumerate(PAIRS)]
 
@@ -796,7 +973,7 @@ def render(files: RunFiles, page: Path, template: str) -> str:
             f"<p>{complete} of {n} verified subjects have all five finite, physically valid readings for "
             "parallel coordinates.</p>"
         ),
-        "P1_SWITCH": f"Show the {n_eps} designs kept only by {EPS} (off: the plain Pareto front alone)",
+        "P1_SWITCH": PART1_SWITCH.format(n_eps=n_eps, eps=EPS),
         "P1_TABLE": (
             f"<details><summary>Table of the {n} delivered designs</summary>"
             + points_table(points, (("Plain Pareto", lambda p: "yes" if p["plain"] else "no"),))
@@ -804,12 +981,8 @@ def render(files: RunFiles, page: Path, template: str) -> str:
         ),
         "P2_BADGE": f"{n_plain} designs",
         "P2_INTRO": (
-            f'<p class="lead">{n_plain} of the {n} delivered designs: no other delivered design is at least '
-            "as good in all three objectives and better in one (values of the second solve; the rule of "
-            "<code>front.counts.strict_front_points</code>). In each chart the filled designs, joined by "
-            f"the line, are those that no other of these {n_plain} designs beats in the chart's two "
-            "objectives; a hollow design is beaten in that pair and stays on the front through the third "
-            "objective.</p>" + count_check(files.summary, n_plain)
+            f'<p class="lead">{PART2_LEAD.format(n_plain=n_plain, n=n)}</p>'
+            + count_check(files.summary, n_plain, files.entries, n)
         ),
         "P2_TABLE": (
             f"<details><summary>Table of the {n_plain} plain Pareto designs</summary>"
@@ -824,11 +997,13 @@ def render(files: RunFiles, page: Path, template: str) -> str:
         raise ValueError("the template's slots and the builder's differ")
     data = no_address_json(safe_script_data(page_data(points, pairs, labelled)))
     filled = {name: no_address(text) for name, text in slots.items()}
-    return SLOT.sub(lambda m: data if m.group(1) == "DATA" else filled[m.group(1)], template)
+    page_text = SLOT.sub(lambda m: data if m.group(1) == "DATA" else filled[m.group(1)], template)
+    return NOT_TEXT.sub("\ufffd", page_text)
 
 
 def build_page(run_folder: str | os.PathLike[str], page: str | os.PathLike[str]) -> str:
-    """The text of the page of ``run_folder`` for its place ``page`` (the links start there);
-    :class:`NoPage` where the run gives no page. Writes nothing."""
+    """The text of the page of ``run_folder`` for its place ``page`` (the links start there, both
+    taken as absolute paths without following a link); :class:`NoPage` where the run gives no
+    page. Writes nothing."""
     files = read_run(run_folder)
-    return render(files, Path(page).resolve(), TEMPLATE.read_text(encoding="utf-8"))
+    return render(files, Path(os.path.abspath(page)), TEMPLATE.read_text(encoding="utf-8"))

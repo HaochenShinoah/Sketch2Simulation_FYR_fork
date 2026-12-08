@@ -1,14 +1,24 @@
 """The command of the results page: ``python -m sketch2sim.optim.results_page --run RUNFOLDER``.
 
-``--out FILE`` writes the page elsewhere than beside the run folder, never inside it. Each
-outcome prints one JSON line on standard output, and none echoes what was typed or holds a
-value of the run: ``{"code": "written", "page": PATH}`` (exit 0); ``{"code": "usage"}``,
-with the parser's usage text on the error stream or with the rule that the arguments break
-(exit 2); ``{"code": "no_page", "missing": WHAT}`` or ``{"code": "no_page", "unreadable":
-WHAT}`` (exit 3), WHAT the file or the key; ``{"code": "internal"}`` or ``{"code":
-"write_failed"}`` (exit 5), with the traceback on the error stream. A Ctrl+C ends with exit
-130 and prints nothing; the temporary file is removed, and the page stands only where the
-replace had been made.
+The page of the run folder is ``NAME.results.html`` beside it, NAME and its folder taken from
+the absolute path of ``--run`` without following a link. ``--out FILE`` writes the page
+elsewhere, never inside the run folder. Each outcome prints one JSON line on standard output,
+and none echoes what was typed or holds a value of the run: ``{"code": "written", "page":
+PATH}`` (exit 0); ``{"code": "usage"}``, with the parser's usage text on the error stream, or
+with the rule that the arguments break (exit 2; ``-h`` is no option and gives this too, and
+so does a run folder without a name, the root of a drive); ``{"code": "no_page", "missing":
+WHAT}`` or ``{"code": "no_page", "unreadable": WHAT}`` (exit 3), WHAT the file or the key;
+``{"code": "internal"}`` (an error of the builder or of the command, among them a template
+file that is not there) or ``{"code": "write_failed"}`` (the page cannot be written, also
+where a folder stands at its place) (exit 5), with the traceback on the error stream. Where
+standard output cannot be written, the exit code alone is the answer.
+
+The page is written as UTF-8 through a temporary file beside it, the page's name with the
+ending ``.tmp`` (a fixed name: one that a stopped build left is replaced by the next build),
+and one replace, so that a page is whole or absent. A Ctrl+C ends with exit 130 and prints
+nothing, and the temporary file is removed: where the Ctrl+C came before the replace, the
+page's place is as it was (an older page stays whole); where it came after the replace, the
+new page stands.
 """
 
 from __future__ import annotations
@@ -17,7 +27,6 @@ import argparse
 import json
 import os
 import sys
-import tempfile
 import traceback
 from pathlib import Path
 from typing import Any, NoReturn
@@ -25,6 +34,8 @@ from typing import Any, NoReturn
 from . import build
 
 DONE, USAGE, NO_PAGE, INTERNAL, INTERRUPTED = 0, 2, 3, 5, 130
+TEMPORARY = ".tmp"
+"""The ending of the temporary file beside the page: ``NAME.results.html.tmp``."""
 
 
 class _Parser(argparse.ArgumentParser):
@@ -37,11 +48,32 @@ class _Parser(argparse.ArgumentParser):
         raise SystemExit(USAGE)
 
 
+def _silence_stdout() -> None:
+    # standard output cannot be written: send what is left to the null device, so that the
+    # interpreter's last flush fails neither and the exit code stays (as the converter does)
+    try:
+        target = sys.stdout.fileno()
+        null = os.open(os.devnull, os.O_WRONLY)
+        try:
+            os.dup2(null, target)
+        finally:
+            os.close(null)
+    except (OSError, ValueError):
+        pass
+
+
 def _print(line: dict[str, Any]) -> None:
     try:
         sys.stdout.write(json.dumps(line, ensure_ascii=True) + "\n")
         sys.stdout.flush()
-    except (OSError, ValueError):  # standard output is closed: the exit code alone is the answer
+    except (OSError, ValueError):  # the exit code alone is the answer
+        _silence_stdout()
+
+
+def _traceback() -> None:
+    try:
+        traceback.print_exc(file=sys.stderr)
+    except (OSError, ValueError):
         pass
 
 
@@ -49,6 +81,7 @@ def _parser() -> _Parser:
     parser = _Parser(
         prog="python -m sketch2sim.optim.results_page",
         description="Write the results page of one run: one HTML file beside the run folder.",
+        add_help=False,
     )
     parser.add_argument("--run", required=True, help="the run folder (it holds level.json)")
     parser.add_argument("--out", help="the page; by default RUNFOLDER.results.html beside the run folder")
@@ -61,20 +94,26 @@ def _usage(rule: str) -> int:
 
 
 def write_page(page: Path, text: str) -> None:
-    """Write ``text`` to ``page`` through a temporary file beside it and one replace: the page
-    is whole or absent, and no temporary file is left, also after a Ctrl+C."""
-    temporary: Path | None = None
+    """Write ``text`` as UTF-8 to ``page`` through the temporary file beside it and one replace.
+    A file of the temporary name that a stopped build left is removed and made anew, never
+    followed where it is a link; the temporary file is gone afterwards, also where the write
+    fails or a Ctrl+C stops it."""
+    data = text.encode("utf-8")
+    temporary = page.with_name(page.name + TEMPORARY)
+    replaced = False
     try:
-        handle, name = tempfile.mkstemp(dir=page.parent, prefix="." + page.name + ".", suffix=".tmp")
-        temporary = Path(name)
-        with os.fdopen(handle, "wb") as stream:
-            stream.write(text.encode("utf-8"))
+        try:
+            temporary.unlink()
+        except FileNotFoundError:
+            pass
+        with open(temporary, "xb") as stream:
+            stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, page)
-        temporary = None
+        replaced = True
     finally:
-        if temporary is not None:
+        if not replaced:
             try:
                 temporary.unlink()
             except OSError:
@@ -82,18 +121,22 @@ def write_page(page: Path, text: str) -> None:
 
 
 def run(args: argparse.Namespace) -> int:
+    # the run folder's name and parent come from its absolute path, not from a resolve that
+    # follows a link: a run folder that is a link or a junction keeps its page beside it under
+    # its own name; the check that the page lies outside it looks at both forms
     try:
-        folder = Path(args.run).resolve()
-        page = Path(args.out).resolve() if args.out else folder.with_name(folder.name + build.PAGE_SUFFIX)
-    except (OSError, ValueError):  # a path that cannot be resolved, or a run folder without a name
+        folder = Path(os.path.abspath(args.run))
+        if not folder.name:  # the root of a drive
+            return _usage("the run folder has no name")
+        page = Path(os.path.abspath(args.out)) if args.out else folder.with_name(folder.name + build.PAGE_SUFFIX)
+        inside = page.is_relative_to(folder) or page.resolve().is_relative_to(folder.resolve())
+    except (OSError, ValueError):  # a path that cannot be made absolute or resolved
         return _usage("--run or --out gives no path of a page")
-    if page.is_relative_to(folder):
+    if inside:
         return _usage("the page may not lie inside the run folder")
     if not folder.is_dir():
         _print({"code": "no_page", "missing": "the run folder"})
         return NO_PAGE
-    if page.is_dir():
-        return _usage("the page's path names a folder")
     if not page.parent.is_dir():
         return _usage("the page's folder does not exist")
     try:
@@ -102,13 +145,13 @@ def run(args: argparse.Namespace) -> int:
         _print({"code": "no_page", no.kind: no.what})
         return NO_PAGE
     except Exception:  # noqa: BLE001 - an error of the builder: its code word here, its traceback below
-        traceback.print_exc(file=sys.stderr)
+        _traceback()
         _print({"code": "internal"})
         return INTERNAL
     try:
         write_page(page, text)
-    except OSError:
-        traceback.print_exc(file=sys.stderr)
+    except Exception:  # noqa: BLE001 - the page cannot be written there, also where a folder stands
+        _traceback()
         _print({"code": "write_failed"})
         return INTERNAL
     _print({"code": "written", "page": str(page)})
@@ -117,10 +160,13 @@ def run(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     try:
-        args = _parser().parse_args(argv)
-        return run(args)
+        return run(_parser().parse_args(argv))
     except KeyboardInterrupt:
         return INTERRUPTED
+    except Exception:  # noqa: BLE001 - any other error of the command: its code word, its traceback
+        _traceback()
+        _print({"code": "internal"})
+        return INTERNAL
 
 
 if __name__ == "__main__":
