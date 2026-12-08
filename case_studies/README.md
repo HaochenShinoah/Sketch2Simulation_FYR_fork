@@ -5,7 +5,7 @@ Seven case studies of the optimization layer:
 - `cs4`, the development case, from the parent project's drawing;
 - `Test1` to `Test6`.
 
-Each case folder holds the inputs of one run in the sets' form, and nothing else. The folder holds no HYSYS file, no stored fork and no result of a run. Git keeps every file here byte for byte (`.gitattributes`, `case_studies/** -text`).
+Each case folder holds the inputs of one run, and nothing else. No case folder holds a HYSYS file, a stored fork or a result of a run. Git keeps every file here byte for byte (`.gitattributes`, `case_studies/** -text`).
 
 ## The files of one case
 
@@ -17,6 +17,14 @@ Each case folder holds the inputs of one run in the sets' form, and nothing else
 | `source.json`, the source sheet | `--source-sheet` |
 | `reactions.json` (in `cs4` only) | `--reactions` |
 | `drawing.json` | the stage `checks`, which finds it beside the source sheet: it holds the SHA-256 of the drawing (under `images`) and of the source sheet (`source_sheet`, `sha256`) |
+
+What these files are, as the chain's code (`tools/sprint/run_case.py`) and the case `cs4` show them:
+
+- `answers.json` is the user's sheet of specifications: the components, the product and its purity, and the values of the feeds and of the units that the problem text sets. Each entry names its source: `drawing` or `answer`, with the id of a line of `source.json` in `source_ref`, or `DEFAULT`, with a rule of the code. It is an input of the run, not a list of expected results. In `cs4` the property package stands there as `not given`: an agent chooses it. The answer check of the stage `checks` refuses an entry whose quantity is kept for comparison (`duty`, `power`, `reflux`, `boil_up`, `other`), and a flow or a composition that is not a feed's (check 3 of `docs/optimization/sprint/ANSWERS_FORMAT.md`).
+- `source.json` keeps what the publication prints: its citation, and one line per printed value, with an id, a place, a quantity, a value, a unit and a class. The class says what may reach a stage. A line classed `specification` is one that `answers.json` may take: the answer check holds each entry equal to the line that it names (checks 2 and 4). A line classed `comparison only` never reaches a stage: the answer check refuses an entry that names such a line or repeats it (check 3), and the prompt audit (below) looks for its value in every prompt. One line at most is classed `production target`, the printed flow of the target product: the answer check refuses an entry that names or repeats it (check 3), the run takes its production target from the settings workbook, and the prompt audit looks for its value in every prompt.
+- The chain never passes `source.json` itself to a stage. In `tools/sprint/run_case.py`, `Chain.command` stops the run with the error `the source sheet would be passed to a child` where the command line of a stage would name the sheet, and the sheet is never copied into the run folder. Only two parts of the chain itself read it: the answer check (`answer_check.txt` in the run folder) and the prompt audit (`prompt_audit.txt`).
+- The prompt audit searches every prompt that the run logged (the strings of each `llm_calls.jsonl` and the transcript of each agent record) and the fork's script for each value of a line classed `comparison only` or `production target`, also in its other units and forms, and for each provenance text and citation of the sheet files. It names a hit by the line's id, never by its value. Some hits bear a mark that the file explains, as `also a value of the sheet` where the number is also the value of a `specification` line, which the user gives. The result rests on the hits that bear no mark.
+- `drawing.json` holds the SHA-256 of the drawing and of `source.json`. The stage `checks` compares both with the files of the run.
 
 ## Before the first run
 
@@ -37,8 +45,8 @@ Each case folder holds the inputs of one run in the sets' form, and nothing else
    ```
 
 4. The key file `.env` in the clone's top folder: one line `OPENAI_API_KEY=...` with your key, and no line that begins with `S2S_`. Git ignores this file. The two scripts here never open it; the Python code reads the key from it. A `.env` of 0 bytes counts as none, and the facts of `-PrintOnly` then say `.env at the root: empty`.
-5. The protected file `tools\hysys_probes\results\probe16_cs4_oracle.hsc`. Git does not hold it, and without it every HYSYS stage refuses: the light gate hashes it before and after each HYSYS stage, as a guard that it stays unchanged, and never opens it as a HYSYS case. Before the first run, copy it there by hand from the authors. When it is missing, the run script refuses to start in a plain clone, before any stage (`-PrintOnly` does not ask for it). Line 1 started by hand without it stops at once at the stage `fork`, the first HYSYS stage (chain exit 4), and the file `runs\RUNNAME\stage_fork.err.txt` holds the message `the protected case probe16_cs4_oracle.hsc is found 0 times`. Check it with `(Get-FileHash -Algorithm SHA256 tools\hysys_probes\results\probe16_cs4_oracle.hsc).Hash`. It must print `9D5EE289261ABE28EDBC5327F8CDDB3E477FE4BC6BD982B27445C8744636D048`. Nobody opens this file.
-6. `git status --porcelain` prints one line only: `?? tools/hysys_probes/results/probe16_cs4_oracle.hsc`. Nothing at all means that the protected file is missing.
+5. The protected file `tools\hysys_probes\results\probe16_cs4_oracle.hsc` is in the repository. The light gate hashes it before and after each HYSYS stage, as a guard that it stays unchanged, and never opens it as a HYSYS case. A run refuses if it is missing: the run script refuses to start in a plain clone, before any stage (`-PrintOnly` does not ask for it). Line 1 started by hand without it stops at once at the stage `fork`, the first HYSYS stage (chain exit 4), and the file `runs\RUNNAME\stage_fork.err.txt` holds the message `the protected case probe16_cs4_oracle.hsc is found 0 times`. Check it with `(Get-FileHash -Algorithm SHA256 tools\hysys_probes\results\probe16_cs4_oracle.hsc).Hash`. It must print `9D5EE289261ABE28EDBC5327F8CDDB3E477FE4BC6BD982B27445C8744636D048`. Nobody opens this file.
+6. `git status --porcelain` prints nothing.
 
 ## Running one case
 
@@ -72,7 +80,7 @@ It refuses to start, with one line that begins with `refused:` and says why, exi
 - git is missing, or the folder is not a git clone;
 - the clone holds a change other than the protected file.
 
-A refusal of the script is not a stop of the chain: fix what its line names, then start again. A marker file is the one exception: never delete it. While `show_runs.ps1` shows a run of this clone as running, wait for its end; otherwise tell the authors.
+A refusal of the script is not a stop of the chain: fix what its line names, then start again. A marker file is the one exception: never delete it. While `show_runs.ps1` shows a run of this clone as running, wait for its end; otherwise open an issue in the repository.
 
 ## What the window shows
 
@@ -139,7 +147,7 @@ Read the last lines of the console file. The chain's exit codes:
 - 7: every stage ran, but the audit did not end with 0;
 - 8: an error of the chain itself.
 
-Check that no `AspenHysys` process runs and that no file `logs\notes_*\HYSYS_IN_USE_*.md` is left. If a marker file is left, do not delete it and start nothing more: tell the authors.
+Check that no `AspenHysys` process runs and that no file `logs\notes_*\HYSYS_IN_USE_*.md` is left. If a marker file is left, do not delete it and start nothing more: open an issue in the repository.
 
 A refusal by the chain itself shows as the chain's reason, `the build says: refused: ...`, and under it `refused by the build (exit 2); see the console file runs\RUNNAME.console.txt`. After exit 5 or 6, and after a Ctrl+C while a line runs, the script prints `HYSYS and the marker may be left: check Task Manager and logs\notes_* before a new start; the script removes nothing`.
 
@@ -153,7 +161,7 @@ After a Ctrl+C in line 2, one of the last three comes, never the first.
 
 Where it stands, `stop record: runs\RUNNAME\stop_record_public.json stands` follows. That file says why the search stopped.
 
-After exit 2, 3, 6, 7 or 8 of line 1 or line 2 (`build exit N` or `search exit N` in the window's last line), start nothing more and tell the authors, even where the window offers the `-SearchOnly` line. After a search that stopped before it began, use `-SearchOnly` (above). In every other case, start the case again with the next attempt (`-Attempt 2`, or a new `-RunName` where one was given).
+After exit 2, 3, 6, 7 or 8 of line 1 or line 2 (`build exit N` or `search exit N` in the window's last line), start nothing more and open an issue in the repository, even where the window offers the `-SearchOnly` line. After a search that stopped before it began, use `-SearchOnly` (above). In every other case, start the case again with the next attempt (`-Attempt 2`, or a new `-RunName` where one was given).
 
 ## The two lines
 
