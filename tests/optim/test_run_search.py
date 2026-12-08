@@ -1041,6 +1041,74 @@ def test_a_chain_base_gets_f2s_report_without_the_two_hand_written_files(tmp_pat
     assert not (case.runs / "cs4_s1_test" / "design_basis.json").exists()
 
 
+def test_a_chain_base_with_the_agents_off_ends_its_cold_check_and_the_chains_report(
+    short_tmp_path, monkeypatch
+):
+    """Amendment 244, 244.5, item 1 (X-S1's answer to 240.5, item 2, which no test covered):
+    a base that the chain made (its stage, with its handover.json and acceptance.json), the
+    agents off (``Case.run``'s default), the cold check on (``verify_front=True``) and the real
+    F1 on the stand-in. The base is the flat stand-in written as the chain writes a base, with
+    the flat variables and the initial design rule, so that F1 has feasible points and its
+    pairs: on the stand-in's base with its reactor no row is feasible, F1 ends with
+    diagnostic_no_feasible and no cold check is due (the diagnostic run of 244.5, 05:06 UTC).
+    Each verified save writes its file, as the stand-in keeps a case in memory (the two
+    cold-check tests of a bench base below). The run ends with exit 0, the cold check solved
+    (verify rows in the ledger, a verified front), and the chain's report was written:
+    front.report is chain."""
+    from sketch2sim.optim import spec_manifest
+
+    tmp_path = short_tmp_path
+    backend = fake.FakeHysys()
+    real_save = backend.save
+
+    def save(path, case_object):
+        real_save(path, case_object)
+        target = Path(path)
+        if target.parent.name == "verified":
+            target.write_bytes(b"SYNTHETIC verified case " + target.name.encode("ascii"))
+
+    monkeypatch.setattr(backend, "save", save)
+    # the pieces of h.write_flat_base, written at the chain's stage (where h.write_base adds
+    # the chain's acceptance.json and handover.json)
+    lookup = h.lookup_json()
+    lookup["names"]["recycle"] = []
+    lookup["names"]["operation"] = [h.TEE, *fake.HEATERS, fake.COLUMN]
+    physical = h.physical_json()
+    for which in ("search_settings", "reporting_settings"):
+        physical[which] = [r for r in physical[which] if r[0] != "recycle"]
+    physical["beds"] = []
+    physical["reference_flows_kgmole_h"] = {}
+    physical["sources"] = {"search_settings": "a test: the column cap only"}
+    manifest = h.manifest_json(stage=pb.CHAIN_STAGE)
+    del manifest["units"]["R-101"]
+    manifest["manifest_sha256"] = spec_manifest.manifest_sha256(
+        {k: v for k, v in manifest.items() if k != "manifest_sha256"}
+    )
+    case = Case(tmp_path, budget=60)
+    case.base = h.write_base(
+        tmp_path,
+        "flat_chain_base",
+        stage=pb.CHAIN_STAGE,
+        gate_inputs=h.GATE_INPUTS.model_copy(update={"recycles": ()}),
+        lookup=lookup,
+        physical=physical,
+        manifest=manifest,
+    )
+    assert (case.base / "handover.json").is_file()  # a base that the chain made
+    case.variables = tmp_path / "flat_variables.json"
+    case.variables.write_text(
+        json.dumps(h.flat_variables_json(held=("T101_P",))), encoding="utf-8"
+    )
+    start = dict(arm="engine", verify_front=True, init_rule=True)
+    assert case.run(standin=h.StandIn(backend), **start) == 0, case.output
+    assert case.line()["exit"] == 0
+    front = case.summary()["front"]
+    assert front["report"] == "chain", front
+    assert front["verification"] == "verified_front" and front["verified_points"] >= 1, front
+    assert any(row["origin"] == "verify" for row in case.rows())  # the cold check solved
+    assert (case.search_dir() / "report.md").is_file()
+
+
 @pytest.fixture
 def short_tmp_path():
     """A temp folder with a short path, for a run through F2's bench report. F2 publishes its
