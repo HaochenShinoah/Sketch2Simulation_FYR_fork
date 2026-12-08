@@ -2,7 +2,7 @@
 
 ## RESUME
 
-- Stands at: steps 0 to 6 of 251.3 done; the list of step 7 is in this note; 252.3 done (commit `1fc74b5c`); 252.4 points 1 to 6 done (`69732255`, `d3378daa`, `01231ab8`, `3f7d6e12`, the README mend `771d5e9a`, `0a6dff1b`; point 6 in this note). Step 8 of 251.3, for both orders (252.4, point 7): (a), (b) and (c) done; (d) the whole suite and (e) the review run. Then (f) and step 9.
+- Stands at: steps 0 to 6 of 251.3 done; the list of step 7 is in this note; 252.3 done (commit `1fc74b5c`); 252.4 points 1 to 6 done (`69732255`, `d3378daa`, `01231ab8`, `3f7d6e12`, the README mend `771d5e9a`, `0a6dff1b`; point 6 in this note). Step 8 of 251.3, for both orders (252.4, point 7): (a), (b) and (c) done; (d) the whole suite and (e) the review run. Then (f) and step 9; amendment 253 (four pages taken whole) is announced; DONE after it, for the three orders.
 - Order: `briefs/AMENDMENTS.md`, amendment 251 (commit `f146b41` of `sprint/dec7`), section 251.3, steps 0 to 9, with 251.4 (machine A and the hour for pytest).
 - Walls: those of REL-S2's start message (the sets, FREEZE.md, other folders, machine A, git, no install).
 
@@ -228,6 +228,8 @@ Before each start the names `HYSYS_IN_USE_*.md` in `C:\work\Sketch2Simulation_FY
 - Amendment 251 (251.2: Haochen's words of 8 December, about 16:46 to 17:12 UTC; 251.3: the order; 251.4: pytest on machine A).
 - The advising session's message of about 17:33 UTC (Haochen's word of about 17:31: the workbooks are the one input form of a case), received after the commit of step 4; amendment 252 (commit `9a9ed21` of `sprint/dec7`), read from the line `## 252. ` on: 252.3 (the README shows the workbook form alone), 252.4 (the second order: five small points, after step 6 of 251.3; its proof is step 8 of 251.3, once for both orders), 252.6, item 1 (no remote; nothing pushed outside `origin`).
 - Before any edit of 252.4, point 3, its two checks: (i) `git grep` for `may be left` and `ask Haochen` over `sketch2sim`, `tools` and the two scripts of `case`: the note `HYSYS_LEFT_NOTE` (run_case.py line 917) is used at lines 4276, 4636 and 4650 only to build a note, and `_left_note` (line 1889) only returns its text; no line compares or matches the text of either note (the script's line 768 is its own message). (ii) `tools/paper/no_cs4_tokens.txt`: 0 token lines hold `Task` or `Manager`, case ignored. Before 252.4, point 5: no pin of the hash, the size or the count of `web_block_general.txt` in the tree (`git grep` for its SHA-256, full and first 16 digits, with the sets and `FREEZE.md` left out by path: no hit); the tests compute the hash and the count (`test_web_wrapper.py` 526, 698 with `>= 30`; `test_run_case.py` 3559, 3585).
+
+- The advising session's message of about 18:48 UTC: amendment 253 follows, a third order: the four pages `docs/optimization/sprint/DATA.md`, `ORIGIN.md`, `STRUCTURE.md` and `READING_A_RUN.md`, corrected for the new tree in the plan branch, to be taken whole from `origin/sprint/dec7` as one more commit of `release-cleanup`, with a blob id for each; until then point 6 stands (no page changed here). If the whole suite of step 8 (d) has run before 253 arrives, it is not run again: 253 names the one test file to run again (`tests/optim/test_run_case.py`). DONE goes only after the third order, as one message for the three orders.
 
 ## Requests to other streams
 
