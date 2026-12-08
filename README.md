@@ -363,6 +363,8 @@ From the clone's top folder, after the install above:
 
 The suite needs no API key and no network: `tests/conftest.py` puts a fake in place of the model layer. The tests of the layer use stand-ins of HYSYS (`tests/optim/fake_hysys.py`).
 
+The whole suite takes about an hour. It does not end clean: the project's own run on this tree ended with `24 failed, 13620 passed, 6 skipped`. All 24 are known. They stand in five test files of a bench of November 2026, in `tests/optim`: `test_m2_deferred_run3.py`, `test_m2_first_e1_attempt3.py`, `test_m2_first_e1_attestation.py`, `test_m2_first_e1_driver.py` and `test_m2_run6_evidence.py`. 20 of them stop where that bench compares source files of the layer with the SHA-256 values that it pinned in November 2026, and the code has changed since. The other 4 start the Python of a `.venv` in the top folder of the tree, which the folder of that run did not hold. At the commit of the seven runs of record the suite ended with 24 failed tests in the same five files.
+
 ---
 
 ## The pipeline of the original project
