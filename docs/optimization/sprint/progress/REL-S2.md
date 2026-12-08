@@ -2,7 +2,7 @@
 
 ## RESUME
 
-- Stands at: steps 0 to 5 of 251.3 done. Next: step 6 (the tests).
+- Stands at: steps 0 to 6 of 251.3 done; the list of step 7 is in this note. Next: 252.3 (the README shows the workbook form alone), then the points 1 to 6 of 252.4, then step 8 of 251.3 once for both orders (252.4, point 7).
 - Order: `briefs/AMENDMENTS.md`, amendment 251 (commit `f146b41` of `sprint/dec7`), section 251.3, steps 0 to 9, with 251.4 (machine A and the hour for pytest).
 - Walls: those of REL-S2's start message (the sets, FREEZE.md, other folders, machine A, git, no install).
 
@@ -34,6 +34,58 @@
   - `source-compare` was not run on the rewritten source workbooks (the order names no such run on the sets); the README keeps the exit codes of the old page for it, since it compares the image by its SHA-256 alone (`commands.py` line 594) and the check of step 3 found every converted `source.json` the same by value.
   - `git rm case/README.md`. `case/run_case_study.ps1`: lines 6 to 9, 15 and 689; `case/show_runs.ps1`: lines 5 to 7; `tests/optim/test_case_study_scripts.py`: its pins at lines 393 and 626. No carriage return in any of these files.
 - Step 5, commit `0debc6b8`: `git mv images/cs1.png tests/fixtures/cs1.png`; `git rm -r -q images` (the eight other drawings). `tests/test_offline_pipeline.py` (lines 29, 125), `tests/test_fixer_loop.py` (51), `tests/test_generated_script_runs.py` (389): `tests/fixtures/cs1.png`. `tests/optim/test_crop_oracle2.py`: line 142 passes `ROOT / "case" / "cs4" / "cs4.png"` to `verify` in place of `crop.SOURCE`, line 152 hashes that file; line 149 and `crop.json` unchanged. `verify` reported no difference (the test passed): it reads the source's bytes and checks them against the SHA-256 of `crop.json`, never the path. `run_workflow.ipynb`: line 14 names `case/cs4/cs4.png`; line 35 is `image_path=\"case/cs4/cs4.png\",   # cs4 aromatics`; the notebook still parses as JSON (4 cells). Before the commit: the 4 test files, 26 passed.
+- Step 6, commit `94da854e`: the tests.
+  - New `tests/optim/test_case_folder.py`, 37 tests, from the two old files, which went by `git rm` (18 and 60 tests at R).
+  - Kept, with the path of the new tree: from `test_case_studies.py`, "no stored HYSYS file and no run folder" and "`.gitattributes` keeps the folder byte for byte" (the line `case/** -text`; git's `check-attr` asked for the two scripts and `case/cs4/case_cs4.xlsx`). From `test_case_studies_excel.py`: the top (the two scripts, and the seven case folders among the folders), the four files of each case (`CASE.png` at the top of the case folder), the empty pin cell and the typed image hash (7), the three lines of `.gitignore` (the attribute line is held by the test before).
+  - The cell `image_file`: `CASE.png` for each of the seven (each source workbook was written again in step 3; none kept its old workbook, so the old rule has no case).
+  - The whole conversion (7 tests at R), split by its claims. For all seven: `case-to-json` ends with exit 0 and no line, writes its files, and the facts that the chain's checks read hold (the pin is the SHA-256 of the converted `source.json`; the case of `drawing.json` is the folder's name; its `images.sha256` is the drawing's; the freeze rules 1 to 3; the record's ways of the two cells; the chain's own `answer_problems` finds 0). These claims compare with no JSON file, so they keep their subject. For cs4 alone, by value against `dev_cases/cs4`: `source.json`, `answers.json` but the pin, `reactions.json`, the case of `drawing.json`, and the image's SHA-256 (= the original record's = the drawing's). Two facts were restated: "the case of `drawing.json` is the folder's" in place of "= the JSON record's case", and "`images.sha256` = the drawing's SHA-256" in place of "= the JSON record's = the drawing's", since the sets' JSON records are gone. Which cases hold reactions is now a constant (cs4 alone), in place of a look into the JSON folder.
+  - For cs4 against `dev_cases/cs4`: `compare` (exit 0, `not_compared` once, `number_type` lines alone), `source-compare` (exit 0, `number_type` lines alone; it compares the image by its SHA-256, so the two names do not matter), the settings workbook as a byte copy, and the drawing's SHA-256 = the one of the original record.
+  - `tests/optim/test_case_study_scripts.py`: lines 42 and 43 (`REPO / "case"`), 52 (`f"{CASE}.png"`), 281 (no folder `downloads`), 407, 415, 447 (`--image case_studies\Case9\Case9.png`), 1350 and 1355 (`case_studies\{CASE}\{CASE}.png`), 1488 (`["Case9.png"], "lacks Case9.png"`). The made-up clone keeps its folder names `case_studies` and `case_studies_excel`: they are made-up names (the script takes its folder from its own place), and the order names no other line. `tests/optim/test_results_page.py` line 1958: `ROOT / "case" / "run_case_study.ps1"`.
+  - `ruff check` of the new file: all checks passed. No test was weakened; no code changed.
+
+## Step 7: lines of pages under docs/ that name the old places
+
+No page under `docs/` was changed. The search: `git grep` for `case_studies`, `downloads`, `images/` and `images\` over `docs/*.md` with `FREEZE.md` left out by its path; each hit was printed with about 100 characters around it (a small script), and each line judged on the tree after steps 2 to 5.
+
+(a) No longer true (page, line, what it says):
+- `DATA.md` 5: a run started by `case_studies` script
+- `DATA.md` 15: G1, the JSON folder of six cases
+- `DATA.md` 17: G2, `case_studies_excel` with `downloads` drawings
+- `DATA.md` 19: G3, cs4's JSON folder, copy of `images/cs4.png`
+- `DATA.md` 21: G4, cs4's folder in `case_studies_excel`
+- `DATA.md` 23: cs4's drawing is `images/cs4.png`
+- `DATA.md` 49: G16, the drawings `images/cs1.png` to `cs9.png`
+- `DATA.md` 87: audit not run on the two folders
+- `DATA.md` 110: files changed since the runs, before this clean-up
+- `KNOWLEDGE_FLOW.md` 24: cs4's image stands at `images/cs4.png`
+- `ORIGIN.md` 3: results of `case_studies/Test1` to `Test6`
+- `ORIGIN.md` 20: upstream's drawings `images/cs1.png` to `cs4.png`
+- `ORIGIN.md` 21: the fork's drawings `images/cs5.png` to `cs9.png`
+- `ORIGIN.md` 22: own work includes the two case folders
+- `ORIGIN.md` 30: cs4's drawing is upstream's `images/cs4.png`
+- `ORIGIN.md` 33: cs5's drawing `images/cs5.png` in the tree
+- `ORIGIN.md` 87: public tree keeps the two folder READMEs
+- `ORIGIN.md` 101: frozen hashes against the files in `case_studies/`
+- `READING_A_RUN.md` 5: `case_studies\run_case_study.ps1` names the run `cs4_local1` (now `case\`, and the default name is `cs4_local1_xl`)
+- `READING_A_RUN.md` 21: refusals in `case_studies/README.md`, "Running one case"
+- `READING_A_RUN.md` 25: page explained in `case_studies/README.md`
+- `READING_A_RUN.md` 52: the command `case_studies\show_runs.ps1 -Name cs4_*`
+- `STRUCTURE.md` 50: the case scripts stand in `case_studies`
+- `STRUCTURE.md` 80: no `source.json` beside `images/cs4.png`
+- `STRUCTURE.md` 159: the guides are the two folder READMEs
+- `STRUCTURE.md` 163: run script with its byte copy in `case_studies_excel`
+- `STRUCTURE.md` 164: `case_studies/show_runs.ps1` and its byte copy
+- `STRUCTURE.md` 165: converter by hand, `case_studies_excel/README.md`
+- `STRUCTURE.md` 166: page by hand, `case_studies/README.md`
+- `STRUCTURE.md` 168: both lines in `case_studies/README.md`
+- `STRUCTURE.md` 170: the workbook form in `case_studies_excel/`; the JSON folders stay the record
+- `dev_cases/cs4/SOURCES.md` 19: the drawing stands at `images/cs4.png`
+
+(b) Still true, as history or as what a record names (listed so that no hit is left out): `HYSYS_COM_OPTIMIZATION_FACTS.md` 271 (the data of probe P12, 13 November, from `images/cs5.png`); `ORIGIN.md` 9 (the seven runs were starts of `case_studies/run_case_study.ps1`), 80 and 85 (the order of work of 7 December), 128 (a change of 6 December, when `case_studies/cs4` alone held `reactions.json`); `PARTS.md` 32, 43, 44 and 61 (the parts P0, P1 and P17 of the sprint, on `images/cs4.png`); `RULES.md` 9, 38, 116 and 213 (the sprint's rules and streams); `STRUCTURE.md` 64 and `USER_SHEET.md` 151 (the record `dev_cases/cs4/drawing.json`, which names `images/cs4.png`); `dev_cases/cs4/SOURCES.md` 273 and `dev_cases/cs4_separation/SOURCES.md` 22 (what the records name). `REFERENCE_LIST.md` 129 holds `images/` inside a web address, not the folder.
+
+(c) Data records under `docs/` (not pages), left as they are: `dev_cases/cs4/drawing.json` line 8 (`images/cs4.png`, which the README's "Limits" explains), `dev_cases/cs4/source.json` line 4 (the cs4 citation line of step 3), `dev_cases/cs4_separation/source.json` line 4, `oracle2/crop.json` line 3 (step 5) and `oracle2/source.json` line 4.
+
+No test failed because of a page (to be confirmed by the whole suite of step 8 (d)).
 
 ## pytest runs (251.4, item 3)
 
@@ -45,10 +97,12 @@ Before each start the names `HYSYS_IN_USE_*.md` in `C:\work\Sketch2Simulation_FY
 | `tests/optim/test_case_studies_excel.py -q --tb=no` (at R) | 17:31:21 | 17:31:27 | `60 passed in 4.61s` |
 | `test_case_sheet_source_reader.py`, `test_case_sheet_source.py`, `test_case_sheet_case_to_json.py`, `test_case_sheet.py` (tests/optim, `-q`, after step 3, before its commit) | 17:36:04 | 17:36:21 | `267 passed in 15.45s` |
 | `tests/test_offline_pipeline.py`, `tests/test_fixer_loop.py`, `tests/test_generated_script_runs.py`, `tests/optim/test_crop_oracle2.py` (`-q`, after step 5, before its commit) | 17:58:47 | 17:59:11 | `26 passed in 22.77s` |
+| `tests/optim/test_case_folder.py` (`-q`, step 6, before its commit) | 18:03:29 | 18:03:33 | `37 passed in 1.66s` |
+| `tests/optim/test_case_study_scripts.py`, `tests/optim/test_results_page.py` (`-q`, step 6, before its commit) | 18:03:39 | 18:08:33 | `335 passed in 292.00s (0:04:51)` |
 
 ## Next step
 
-- Step 6: the tests (`tests/optim/test_case_folder.py` from the two old files, which go by `git rm`; `test_case_study_scripts.py` lines 42 to 43 and the lines of `downloads`; `test_results_page.py` line 1958).
+- 252.3: the README shows the workbook form alone (its four items; every removed sentence copied into this note). Then the points 1 to 6 of 252.4, each with a commit of its own, and step 8 of 251.3 once (252.4, point 7).
 
 ## HYSYS runs
 
@@ -57,6 +111,8 @@ Before each start the names `HYSYS_IN_USE_*.md` in `C:\work\Sketch2Simulation_FY
 ## Decisions received
 
 - Amendment 251 (251.2: Haochen's words of 8 December, about 16:46 to 17:12 UTC; 251.3: the order; 251.4: pytest on machine A).
+- The advising session's message of about 17:33 UTC (Haochen's word of about 17:31: the workbooks are the one input form of a case), received after the commit of step 4; amendment 252 (commit `9a9ed21` of `sprint/dec7`), read from the line `## 252. ` on: 252.3 (the README shows the workbook form alone), 252.4 (the second order: five small points, after step 6 of 251.3; its proof is step 8 of 251.3, once for both orders), 252.6, item 1 (no remote; nothing pushed outside `origin`).
+- Before any edit of 252.4, point 3, its two checks: (i) `git grep` for `may be left` and `ask Haochen` over `sketch2sim`, `tools` and the two scripts of `case`: the note `HYSYS_LEFT_NOTE` (run_case.py line 917) is used at lines 4276, 4636 and 4650 only to build a note, and `_left_note` (line 1889) only returns its text; no line compares or matches the text of either note (the script's line 768 is its own message). (ii) `tools/paper/no_cs4_tokens.txt`: 0 token lines hold `Task` or `Manager`, case ignored. Before 252.4, point 5: no pin of the hash, the size or the count of `web_block_general.txt` in the tree (`git grep` for its SHA-256, full and first 16 digits, with the sets and `FREEZE.md` left out by path: no hit); the tests compute the hash and the count (`test_web_wrapper.py` 526, 698 with `>= 30`; `test_run_case.py` 3559, 3585).
 
 ## Requests to other streams
 
