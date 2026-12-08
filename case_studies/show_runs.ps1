@@ -14,7 +14,7 @@
 #   A -Runs that names such a folder, or a folder inside one of the clone's runs folder, is refused
 #   with exit 2.
 #
-# For each run folder it prints: the name; the case; chain or search (the last start row's
+# For each run folder it prints: the name; the case; build or search (the last start row's
 # search_only); ended when the last start row has its end row after it, RUNNING when it has none and
 # the start row's process lives (a process named python whose start time is not later than 5 s after
 # the start row and not earlier than 5 min before it), "no end row and the process is gone"

@@ -100,7 +100,7 @@ Line 1 ends with an audit of its own, shown as `[audit]`. The audit of line 2 is
 
 The window and the table of `show_runs.ps1` name stage 2 `Sketch2Simulation Pipeline` and show the phase of the search by a word for each origin of the ledger (`Morris Screening` for `screening`, `Sobol' Sequence` for `init`, `COBYQA` for `backbone`, `Bayesian Optimisation` for `densify`, and `base` as `base`), while what one types for `-StopAfter`, the command of the chain that the window prints, the names inside a run folder and the chain's own notes keep the key `fork`.
 
-The window and the table of `show_runs.ps1` say `build` where this page says chain.
+In the window and in the table of `show_runs.ps1`, the script's own lines say `build` for what this page calls the chain, as in `build exit N`. The chain's own words keep the word chain: its reason behind `the build says: `, and the place `chain` in a line with `interrupted at chain`, which the records give for a Ctrl+C outside a stage's own child.
 
 ## Where the runs stand
 
@@ -110,7 +110,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\case_studies\show_runs.ps1
 
 For each folder under `runs` that holds `run_case_log.jsonl`, it prints its name and:
 - the case;
-- whether the run is in its chain or in its search;
+- whether the run is in its chain or in its search (the table shows `build` or `search`);
 - whether it is running;
 - the last stage that its last command started, and since when;
 - the stages that its last command has ended, with their exit codes (`checks` shows `passed` or `FAILED`, and a stage whose child did not start shows `not started`);
