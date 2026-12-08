@@ -14950,3 +14950,20 @@ X is `C:\work\s2s_experiments`. IN is `C:\work\s2s_exp_inputs`. M is the machine
 ### 241.3 What waits, and what I owe
 
 As 240.7 says. In addition I owe: the check of W-S2's head `b7fbab26`, and then the new head for Haochen's review folder.
+
+## 242. Tuesday 8 December, 04:08: after 241: CORRECTION OF 240.3, items 2 to 5: THE ENVIRONMENT OF EVERY RUN of the experiment sessions (four settings that the chain gives its search child)
+
+### 242.1 What I found
+
+1. My own check of the order of 240.3 against the code at `9f6b2e6`: the chain starts its search child with settings of the environment that a line started by hand does not have. `tools/sprint/run_case.py` (lines 3593 to 3597) gives every child `S2S_HYSYS_KEEP_OPEN` = `0`, `PYTHONIOENCODING` = `utf-8` and `PYTHONPATH` = the checkout, and it removes the variable of the live switch. `case_studies/run_case_study.ps1` (lines 592 to 595) starts the chain in the checkout's top folder with `PYTHONPATH`, `PYTHONIOENCODING` = `utf-8` and `PYTHONUNBUFFERED` = `1`. The run `cs4_A1` had all of them.
+2. Why it matters: without `PYTHONIOENCODING`, output that goes into a file is written in the code page of the Windows of the machine, and one sign that the code page does not hold can end a run after hours. Without `S2S_HYSYS_KEEP_OPEN` = `0`, the run does not have the setting of the run of record for the end of its HYSYS.
+
+### 242.2 THE CORRECTION (it holds from now for EXP-A and EXP-C, for every run and every dry run)
+
+1. The process of a run is started in the working folder `C:\work\s2s_experiments`, with these four settings of its environment: `PYTHONIOENCODING` = `utf-8`; `S2S_HYSYS_KEEP_OPEN` = `0`; `PYTHONPATH` = `C:\work\s2s_experiments`; `PYTHONUNBUFFERED` = `1`. No other variable whose name begins with `S2S_` is set. The session writes the four settings into its note, once.
+2. A run that already goes without these settings is ended by its session (its launcher process, and the HYSYS process that it started: the one that was created after the run's start), its marker is removed, its folder stays as it is, and the run starts again in a new folder with `_b` at the end of its name.
+3. EXP-A has this by a message of about 04:10 UTC. EXP-C reads it here.
+
+### 242.3 What waits, and what I owe
+
+As 241.3 says. A round of my readers on the whole order of the experiments starts now.
