@@ -15556,3 +15556,31 @@ W is that of 251.3; the walls and the rules at the head of 251.3 stand. One comm
 2. "Project structure" has no row for `.gitattributes`, `.gitignore` and `tests/fixtures`, and its row for `tools/sprint` names one of the nine scripts.
 3. Old names stand in docstrings that no run and no install reads: `benchmarks/` as a default output folder of the engine's harness (three files), `images/` in the docstring of `sketch2sim/pipeline.py` and in `tools/sprint/crop_oracle2.py`, a tool of the development that cannot run in this tree as it is.
 4. NOT CHECKED by the readers: pytest on a fresh clone, a run on HYSYS, a model call, and the conversion of the six test cases, whose files are closed to the readers (the build session's tests cover it).
+
+## 255. Tuesday 8 December, 19:57: after 254: THE WHOLE SUITE ON THE CLEANED TREE (24 failed tests, the known ones of the November bench, none from the clean-up); THE ORDER FOR REL-S2, part 5: one paragraph in the README's section on tests; two checks of mine made ahead of the upload
+
+Written by the advising session on machine A. This commit changes this file alone.
+
+### 255.1 The whole suite on the cleaned tree
+
+1. REL-S2 ran the whole suite on machine A at `0a6dff1` (251.4; pytest alone, no HYSYS, no model call), from 18:44 to 19:45 UTC: 24 failed, 13620 passed, 6 skipped. Its note names the 24 and their two causes, read in the log.
+2. All 24 stand in five test files of the bench of November, in `tests/optim`: `test_m2_deferred_run3.py` (3), `test_m2_first_e1_attempt3.py` (1), `test_m2_first_e1_attestation.py` (5), `test_m2_first_e1_driver.py` (7) and `test_m2_run6_evidence.py` (8). These are the counts of the known failures of every full suite of the sprint (214.4, and 222.5 at `9f6b2e6`, the commit of the seven runs).
+3. The causes. 20 tests stop at the check of `sketch2sim/optim/m2_run6_evidence.py` that compares source files with the SHA-256 values pinned in November; the code has changed since (41.1 found the same on 3 December and said that a disclosure has to say it). 4 tests start `.venv\Scripts\python.exe` below the root of the tree, and the worktree of the run holds no environment.
+4. None of the 24 comes from the clean-up: the five test files, the modules `sketch2sim/optim/m2_*.py` and the pinned files are the same at the head of `release` and at the head of `release-cleanup` (REL-S2's check with `git diff`, which printed nothing). REL-S2 changed no code for them, as 252.4 says.
+5. The README's section "Tests" gives the line that starts the suite and says nothing of these 24. A new user who runs it sees them after an hour. So one paragraph follows (255.2).
+
+### 255.2 THE ORDER for REL-S2, part 5: one paragraph in the README's section "Tests"
+
+W is that of 251.3; the walls and the rules at the head of 251.3 stand. One commit of `release-cleanup`, of `README.md` alone, by path. No test opens the README, so no test runs again.
+
+1. In the section "Tests", after the paragraph that begins "The suite needs no API key" and before the line `---`, add one new paragraph, with one empty line above it and one below. Its text, as one line:
+
+   "The whole suite takes about an hour. It does not end clean: the project's own run on this tree ended with `24 failed, 13620 passed, 6 skipped`. All 24 are known. They stand in five test files of a bench of November 2026, in `tests/optim`: `test_m2_deferred_run3.py`, `test_m2_first_e1_attempt3.py`, `test_m2_first_e1_attestation.py`, `test_m2_first_e1_driver.py` and `test_m2_run6_evidence.py`. 20 of them stop where that bench compares source files of the layer with the SHA-256 values that it pinned in November 2026, and the code has changed since. The other 4 start the Python of a `.venv` in the top folder of the tree, which the folder of that run did not hold. At the commit of the seven runs of record the suite ended with 24 failed tests in the same five files."
+
+2. Before the commit, check two facts of the text against your own log and note, and correct a number in the text if your log says otherwise: the last line of pytest (the three counts) and the split into 20 and 4. If a fact of the text is not true by your log, do not commit: tell the advising session.
+3. CHECK AND DONE. `git diff --stat HEAD~1 HEAD` shows `README.md` alone; the commit adds no byte outside ASCII; no heading of the README changes. Then one message of at most four lines with the commit's id. If your DONE for the four orders has gone out already, this message stands beside it; if not, the DONE covers this order too.
+
+### 255.3 Two checks of mine, made ahead of the upload on machine A
+
+1. THE TRIAL OF THE TREE of `0a6dff1`, in a new clone of the one commit that the upload script makes (nothing was pushed), with an environment of its own inside the trial folder (Haochen's word of 253.1): the three install lines of the README ended with exit 0 in seven minutes, and the import line printed `ok`. Then the README's own lines: `-PrintOnly` for cs4 (exit 0), `check` and `case-to-json` for cs4 (exit 0, five files written), `self-check` (exit 0), `new` and `source-new` for a made-up label (exit 0), the settings template (`new` exit 0; `check` of the unfilled template exit 2 with one line that names the empty cell `run_name`, as the README says), `new` on a standing file (refused, exit 3), and `case\show_runs.ps1` (no run folder). No HYSYS, no model call and no pytest ran in it.
+2. A LOOK INTO THE BINARY FILES of the tree for private names (the blobs read through git; classes and counts alone, no cell of a workbook): 27 workbooks, 10 PNG files, one JPEG, two HYSYS files and one zip of test sources. No mail address of ours, no name of machine A and no folder of its account stands in them. 26 workbooks were written by the project's own code and carry its names alone. Two files of the parent project, unchanged since its authors added them in March 2026, carry data of their makers: the properties of `sketch2sim/RAG/components_list.xlsx` hold an author's name and a save path, and `case/cs4/cs4.png` is a JPEG by content with the data of an image editor of 2012 (no name, no address, no path). Both stand in the fork's `main` with the same blob ids. Listed for Haochen; neither holds the upload.
