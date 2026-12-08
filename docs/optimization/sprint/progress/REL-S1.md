@@ -3,7 +3,7 @@
 ## RESUME
 
 - Stream REL-S1, a build session on machine A, started at about 04:54 UTC on Tuesday 8 December 2026. Its order is `briefs/AMENDMENTS.md`, amendment 245 (pushed at the head `bca87735` of `sprint/dec7`). It prepares the branch `release` of this private repository for Haochen's review. Nothing is uploaded and nothing is merged.
-- Where it stands: amendment 245 is done. Steps 0 to 11 of 245.3 are done and pushed; `release` ends at `5f134530ab74e0c5ddb7bee817745453eea4072c` (step 5 (e), its last change). REL-S1 now waits for a later amendment (245.3, step 11) and does no step of 245 a second time.
+- Where it stands: amendment 245 is done. Steps 0 to 11 of 245.3 are done and pushed; `release` ends at `5f134530ab74e0c5ddb7bee817745453eea4072c` (step 5 (e), its last change). REL-S1 now waits for a later amendment (245.3, step 11) and does no step of 245 a second time. Read since: 246 (for the experiment sessions; it does not name REL-S1) and 247 (07:45 UTC, head `029b2071`), which names REL-S1 only to record that it finished 245 and waits (247.1, item 6), and says that the advising session's four pages "come by amendment 248, which names REL-S1" (247.5, item 3). 247 gives REL-S1 no step, so REL-S1 waits for `## 248.`.
 
 ## Working folder and branch
 
