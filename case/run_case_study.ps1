@@ -472,10 +472,10 @@ if ($StopAfter) {
 }
 
 # ---------------------------------------------------------------- the case folder and the two lines
-$image = $caseRel + '\downloads\' + $Case + '.png'
+$image = $caseRel + '\' + $Case + '.png'
 if (-not $Sheets) {
     # the JSON form, as before the workbook form came
-    foreach ($name in @('answers.json', 'source.json', 'drawing.json', ('setting_' + $Case + '.xlsx'), ('downloads\' + $Case + '.png'))) {
+    foreach ($name in @('answers.json', 'source.json', 'drawing.json', ('setting_' + $Case + '.xlsx'), ($Case + '.png'))) {
         if (-not (Test-CaseFile $name)) {
             Stop-Refused ('the case folder ' + $caseRel + ' lacks ' + $name)
         }
@@ -502,7 +502,7 @@ if (-not $Sheets) {
     } elseif (-not (Test-CaseFile 'source.json') -and -not (Test-CaseFile 'drawing.json')) {
         Stop-Refused ('the case folder ' + $caseRel + ' lacks its source: ' + $sourceBook + ', or source.json with drawing.json')
     }
-    $needed = @(('setting_' + $Case + '.xlsx'), ('downloads\' + $Case + '.png'))
+    $needed = @(('setting_' + $Case + '.xlsx'), ($Case + '.png'))
     if (-not $hasSourceBook) { $needed = @('source.json', 'drawing.json') + $needed }
     foreach ($name in $needed) {
         if (-not (Test-CaseFile $name)) {

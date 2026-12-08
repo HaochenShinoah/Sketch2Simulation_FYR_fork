@@ -133,7 +133,7 @@ def drawing_example(source: dict[str, Any] | None = None) -> dict[str, Any]:
     return {
         "case": source["case"],
         "source_sheet": {"file": "source.json", "sha256": hashlib.sha256(dump(source)).hexdigest()},
-        "images": {"file": "downloads/example.png", "sha256": hashlib.sha256(MADE_UP_IMAGE).hexdigest()},
+        "images": {"file": "example.png", "sha256": hashlib.sha256(MADE_UP_IMAGE).hexdigest()},
     }
 
 

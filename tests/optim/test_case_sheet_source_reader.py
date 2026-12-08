@@ -472,7 +472,7 @@ def test_source_from_json_writes_the_workbook_that_reads_back_as_the_files(tmp_p
     assert commands.dump(built.source) == source.read_bytes()
     assert built.image == json.loads(drawing.read_bytes())["images"]
     # the image's two cells hold the drawing record's file name and SHA-256 (228.3 item 4)
-    assert _cell(book, "source", "image_file") == "downloads/example.png"
+    assert _cell(book, "source", "image_file") == "example.png"
     assert _cell(book, "source", "image_sha256") == IMAGE_SHA
 
 

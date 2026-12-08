@@ -778,7 +778,7 @@ _NOTES = {
         " run stops when the three differ."
     ),
     "image_file": (
-        "The drawing's image in the case folder: downloads/CASE.png, where CASE is the case label. The converter"
+        "The drawing's image in the case folder: CASE.png, where CASE is the case label. The converter"
         " writes this text into drawing.json. No check reads the name: the run checks the image by its SHA-256 alone."
     ),
     "id": (
