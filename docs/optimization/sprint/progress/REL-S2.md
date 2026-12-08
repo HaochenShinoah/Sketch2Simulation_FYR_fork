@@ -2,7 +2,8 @@
 
 ## RESUME
 
-- Stands at (19:52 UTC): the four orders are done but the last proof. 251.3 steps 0 to 6 and the list of step 7; 252.3 (`1fc74b5c`); 252.4 points 1 to 6 (`69732255`, `d3378daa`, `01231ab8`, `3f7d6e12`, the README mend `771d5e9a`, `0a6dff1b`); step 8 (a) to (f) (the suite: 24 failed, 13620 passed, 6 skipped, the 24 outside these orders); 254.2 (`592ed537`, README); 253.5 (`01a0d1bf`, the four pages, the blob ids checked before and after); `-PrintOnly` for cs4 at `01a0d1bf`: exit 0. `tests/optim/test_run_case.py` alone at `01a0d1bf` runs since 19:50 UTC. Then DONE for the four orders in one message of at most ten lines (step 9 of 251.3; 253.5 point 6; 254.2 item 6).
+- Stands at (20:05 UTC): the five orders (251, 252, 253, 254, 255) are done; `release-cleanup` at `848283b1`, pushed; `tests/optim/test_run_case.py` at `01a0d1bf`: 454 passed; 255.2: `848283b1`. DONE for the five orders sent to the advising session; I wait for its answer. The record of 19:52 UTC follows.
+- Stood at (19:52 UTC): the four orders are done but the last proof. 251.3 steps 0 to 6 and the list of step 7; 252.3 (`1fc74b5c`); 252.4 points 1 to 6 (`69732255`, `d3378daa`, `01231ab8`, `3f7d6e12`, the README mend `771d5e9a`, `0a6dff1b`); step 8 (a) to (f) (the suite: 24 failed, 13620 passed, 6 skipped, the 24 outside these orders); 254.2 (`592ed537`, README); 253.5 (`01a0d1bf`, the four pages, the blob ids checked before and after); `-PrintOnly` for cs4 at `01a0d1bf`: exit 0. `tests/optim/test_run_case.py` alone at `01a0d1bf` runs since 19:50 UTC. Then DONE for the four orders in one message of at most ten lines (step 9 of 251.3; 253.5 point 6; 254.2 item 6).
 - Order: `briefs/AMENDMENTS.md`, amendment 251 (commit `f146b41` of `sprint/dec7`), section 251.3, steps 0 to 9, with 251.4 (machine A and the hour for pytest).
 - Walls: those of REL-S2's start message (the sets, FREEZE.md, other folders, machine A, git, no install).
 
@@ -87,7 +88,8 @@
   - (f) `C:\work\rel2_tmp` removed with everything in it (186 files in 42 folders, my own of steps 3 to 8), at 19:50:29 UTC, after the copy of 253 and the second `-PrintOnly`; `Test-Path 'C:\work\rel2_tmp'`: False.
 - Amendment 254, 254.2 (five lines of `README.md`, word for word, by the file edit tool): `592ed537`, pushed, after the suite. Each old text was found once (lines 20, 25, 70, 272 and 426). CHECK (item 6): `git diff --stat HEAD~1 HEAD` shows `README.md` alone, 5 insertions and 5 deletions; no changed line begins with `#`; no added line holds a byte outside ASCII, and the same 52 lines hold the upstream's bytes outside ASCII before and after (see "Decisions received": the README was not plain ASCII before); no carriage return (`git ls-files --eol`: `i/lf w/lf`); `git status --short` printed nothing.
 - Amendment 253, 253.5 (four pages taken whole): `git fetch origin` (`sprint/dec7` at `941ffa4`, whose commit 254 changed `briefs/AMENDMENTS.md` alone), then `git checkout origin/sprint/dec7 --` the four paths. `git status --short` printed the four paths, each with `M` in the first column, and nothing else. `git ls-files -s` printed the four blob ids of 253.4, item 7 (compared by a script, equal). Commit by path: `01a0d1bf`, pushed (57 insertions, 53 deletions in the four files). After it: `git ls-tree HEAD` for the four paths printed the same four ids; `git diff origin/sprint/dec7 HEAD` for the four paths printed nothing; `git status --short` printed nothing.
-- 253.5, point 4 (the suite had run before the copy): at `01a0d1bf`, the start with `-PrintOnly` for cs4, from the top of W without `PYTHONPATH`, 19:50:04 to 19:50:05 UTC: exit 0; 8 lines, 3 of them name `case\cs4\cs4.png`; an empty error stream; `git status --short` printed nothing after it. `tests/optim/test_run_case.py` alone: in the table of pytest runs.
+- 253.5, point 4 (the suite had run before the copy): at `01a0d1bf`, the start with `-PrintOnly` for cs4, from the top of W without `PYTHONPATH`, 19:50:04 to 19:50:05 UTC: exit 0; 8 lines, 3 of them name `case\cs4\cs4.png`; an empty error stream; `git status --short` printed nothing after it. `tests/optim/test_run_case.py` alone at `01a0d1bf`, 19:50:16 to 20:02:10 UTC: 454 passed (table of pytest runs); `git status --short` printed nothing after it.
+- Amendment 255, 255.2 (one paragraph in the README's section "Tests"): the two facts checked first (see "Decisions received"); the paragraph, taken by a script from the page, inserted by the file edit tool after the paragraph "The suite needs no API key", with one empty line above and one below it and the line `---` after: `848283b1`, pushed, after the end of `tests/optim/test_run_case.py`. CHECK (item 3): `git diff --stat HEAD~1 HEAD` shows `README.md` alone, 2 insertions (the paragraph and one empty line); no added byte outside ASCII (the same 52 lines with such bytes as before); no changed line begins with `#`; no carriage return; `git status --short` printed nothing.
 
 ## 252.3: the sentences removed from the README (for the page on the origin)
 
@@ -231,12 +233,14 @@ Before each start the names `HYSYS_IN_USE_*.md` in `C:\work\Sketch2Simulation_FY
 | `tests/optim/test_engine_config.py`, `tests/optim/test_engine_loop.py` (`-q -rs`, 252.4 point 4, before its commit) | 18:39:31 | 18:39:44 | `249 passed in 10.32s` (no skip line) |
 | `tests/optim/test_web_wrapper.py` (`-q -rs`, 252.4 point 5, before its commit) | 18:42:08 | 18:42:13 | `132 passed in 3.30s` |
 | the suite, `tests` (`-q`, step 8 (d) for both orders, 252.4 point 7, at `0a6dff1b`) | 18:44:25 | 19:45:26 | `24 failed, 13620 passed, 6 skipped, 428 warnings in 3656.76s (1:00:56)`; the 24: "Step 8", (d) |
+| `tests/optim/test_run_case.py` (`-q`, 253.5 point 4, after the copy, at `01a0d1bf`) | 19:50:16 | 20:02:10 | `454 passed in 712.87s (0:11:52)` |
 
 ## Next step
 
 - Step 8 of 251.3 once, for both orders (252.4, point 7): (a) and the proofs of point 7 (a); (b) and (c) for the seven cases; (d) the whole suite; (e) the review by up to three agents; (f) remove `C:\work\rel2_tmp`. Then step 9: the four lists and one message of at most ten lines.
 - At 19:10 UTC: (a), (b), (c) and (e) done; (d) runs (see RESUME). When it ends: its counts and the names of the failed tests (node ids alone, no message text) into the table; read each failed test and weigh its cause before any change. Then the README line 272, the copy of 253.5, its two checks, (f) and DONE.
 - At 19:52 UTC: all of that done (the README line 272 by 254.2, item 4). Left: the result of `tests/optim/test_run_case.py` at `01a0d1bf` into the table, then DONE, then wait for the advising session.
+- At 20:05 UTC: `tests/optim/test_run_case.py` 454 passed; 255.2 done (`848283b1`); DONE for the five orders sent. Next: wait for the advising session; nothing open on my side.
 
 ## HYSYS runs
 
