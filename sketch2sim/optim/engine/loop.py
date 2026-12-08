@@ -21,11 +21,16 @@ from pydantic import ValidationError
 
 from sketch2sim.optim.engine import backbone
 from sketch2sim.optim.engine.config import (
+    ABLATIONS,
+    NO_BACKBONE,
+    NO_INITIAL_DESIGN,
+    AblatedConfig,
     ConfigError,
     E4Fields,
     OptimizerConfig,
     OptimizerSettings,
     build_config,
+    check_ablation,
     check_runnable,
     default_e4,
     require_process_objectives,
@@ -317,6 +322,7 @@ class Search:
         e4_chooser: Callable[[ScreeningResult | None, SearchSpec], E4Fields]
         | None = None,
         densify_after_unresolved: bool = False,
+        ablation: str | None = None,
     ) -> None:
         if objective is not None and objective.id not in [
             o.id for o in spec.objectives
@@ -344,6 +350,7 @@ class Search:
         self.proposer = proposer
         self.e4_chooser = e4_chooser
         self.densify_after_unresolved = densify_after_unresolved is True
+        self.ablation = check_ablation(ablation)
         self.space = Space(spec)
         self.e4: E4Fields | None = None
         self.reference: ReferencePoint | None = None
@@ -494,6 +501,7 @@ class Search:
             _process_objectives(self.spec),
             self.spec.gp_slacks,
             self.settings_sha256,
+            ablation=self.ablation,
         )
         candidate = config.model_dump(mode="json")
         self._check_replay(candidate)
@@ -591,12 +599,20 @@ class Search:
             return
         if not has_e4:
             raise ConfigError("the stored configuration has no corresponding E4 record")
+        # A file with the ablation switch is read as AblatedConfig, one without as before.
+        model = AblatedConfig if "ablation" in prior else OptimizerConfig
         try:
-            previous = OptimizerConfig.model_validate(prior)
+            previous = model.model_validate(prior)
         except ValidationError as error:
             raise ConfigError(
                 "the stored optimizer_config.json is not a valid four-phase configuration"
             ) from error
+        stored_ablation = getattr(previous, "ablation", None)
+        if stored_ablation != self.ablation:
+            raise ConfigError(
+                "the stored four-phase configuration disagrees on the ablation switch "
+                f"(stored {stored_ablation or 'none'}, given {self.ablation or 'none'})"
+            )
         require_settings_sha256(previous.settings_sha256)
         for key, value in previous.model_dump(mode="json").items():
             if (
@@ -929,7 +945,12 @@ class _FourPhaseSearch(Search):
             log=frozenset(k for k, v in e4.scaling.items() if v == "log"),
         )
         candidate = build_config(
-            self.settings, e4, ids, self.spec.gp_slacks, self.settings_sha256
+            self.settings,
+            e4,
+            ids,
+            self.spec.gp_slacks,
+            self.settings_sha256,
+            ablation=self.ablation,
         ).model_dump(mode="json")
         self._check_replay(candidate, inspect_rows=False)
         if stop is None:
@@ -1058,7 +1079,8 @@ class _FourPhaseSearch(Search):
                 observed(self.spec.held),
                 *(row for path in morris for row in path),
             ]
-            returned.extend(observed(x) for x in self._sobol_design(space))
+            if self.ablation != NO_INITIAL_DESIGN:  # C11 froze it with no Sobol rows
+                returned.extend(observed(x) for x in self._sobol_design(space))
             prefix = list({row["eval_id"]: row for row in returned}.values())
             point, frame = self._boundary(prefix, space)
             self._compare_boundary(point, frame)
@@ -1239,6 +1261,18 @@ class _FourPhaseSearch(Search):
                 self.evaluate(
                     Request(x=row["x"], origin="eps_pair", verifies=row["eval_id"])
                 )
+
+    def _prefix_frame(self) -> tuple[Frame | None, tuple[str, ...]]:
+        """C10 (:data:`NO_BACKBONE`): phase 3's frame and required slacks from the rows of
+        phases 0 and 1 returned to their requests, read back from E1's ledger as
+        ``run_backbone`` reads them, in place of the archive after phase 2."""
+        archive = list(
+            backbone._validated_prefix(
+                tuple(self.prefix.values()), self.rows(), self.base_case_id
+            ).values()
+        )
+        required = backbone.required_slack_ids(archive, self.space)
+        return backbone.archive_frame(archive, self.spec.objectives, required), required
 
     def _proposal(
         self,
@@ -1545,69 +1579,77 @@ class _FourPhaseSearch(Search):
         try:
             self.base_row()
             self.choose_kept(self.screening())
-            self.initial_design()
+            if self.ablation != NO_INITIAL_DESIGN:
+                self.initial_design()
             self._freeze_boundary()
-            backbone_result = backbone.run_backbone(
-                self.evaluate,
-                self.rows,
-                base_case_id=self.base_case_id,
-                space=self.space,
-                settings=self.settings,
-                returned_rows=tuple(self.prefix.values()),
-                **(
-                    {"_vehicle_constraint_witness": _vehicle_constraint_witness}
-                    if _vehicle_constraint_witness is not None
-                    else {}
-                ),
-            )
-            self._report_backbone(backbone_result)
-            stored = self.record.get(DENSIFY_AFTER_UNRESOLVED, _MISSING)
-            unresolved = (
-                _unresolved_backbone(backbone_result)
-                if self.densify_after_unresolved or stored is not _MISSING
-                else None
-            )
-            if stored is not _MISSING and not _same_unresolved(stored, unresolved):
-                raise ConfigError(
-                    f"the stored {DENSIFY_AFTER_UNRESOLVED} "
-                    + (
-                        "is not reproduced: the replayed backbone allows no phase 3 "
-                        "(it completed, a run ended for another reason, or the solver "
-                        "is not the audited one)"
-                        if unresolved is None
-                        else "differs from the replayed backbone"
-                    )
-                    + "; the search stops before phase 3"
-                )
-            if unresolved is not None and stored is _MISSING:
-                # No {"backbone": "incomplete"} event: its readers take it for a search
-                # that stopped after its backbone (base_store_evidence, search_evidence).
-                self.record.set(DENSIFY_AFTER_UNRESOLVED, unresolved)
-            if backbone_result.completed or unresolved is not None:
-                archive = backbone_result.archive
-                required = backbone.required_slack_ids(archive, self.space)
-                densify_frame = backbone.archive_frame(
-                    archive, self.spec.objectives, required
-                )
+            if self.ablation == NO_BACKBONE:
+                # C10: phase 2 never starts, so no backbone event is written (its readers
+                # take {"backbone": "incomplete"} for a search that stopped after phase 2);
+                # phase 3 takes the frame of phases 0 and 1 and the rest of the budget.
+                densify_frame, required = self._prefix_frame()
                 stop = self._densify(populations, densify_frame, required)
             else:
-                blocking = []
-                for index, run in enumerate(backbone_result.runs, 1):
-                    if not run.completed:
-                        item = {
-                            "subproblem": index,
-                            "name": run.name,
-                            "reason": run.reason,
-                        }
-                        if run.unsupported_caps:
-                            item.update(
-                                unsupported_caps=run.unsupported_caps,
-                                awaiting_review="Haochen",
-                            )
-                        blocking.append(item)
-                self.events.append(
-                    {"backbone": "incomplete", "blocking_runs": blocking}
+                backbone_result = backbone.run_backbone(
+                    self.evaluate,
+                    self.rows,
+                    base_case_id=self.base_case_id,
+                    space=self.space,
+                    settings=self.settings,
+                    returned_rows=tuple(self.prefix.values()),
+                    **(
+                        {"_vehicle_constraint_witness": _vehicle_constraint_witness}
+                        if _vehicle_constraint_witness is not None
+                        else {}
+                    ),
                 )
+                self._report_backbone(backbone_result)
+                stored = self.record.get(DENSIFY_AFTER_UNRESOLVED, _MISSING)
+                unresolved = (
+                    _unresolved_backbone(backbone_result)
+                    if self.densify_after_unresolved or stored is not _MISSING
+                    else None
+                )
+                if stored is not _MISSING and not _same_unresolved(stored, unresolved):
+                    raise ConfigError(
+                        f"the stored {DENSIFY_AFTER_UNRESOLVED} "
+                        + (
+                            "is not reproduced: the replayed backbone allows no phase 3 "
+                            "(it completed, a run ended for another reason, or the solver "
+                            "is not the audited one)"
+                            if unresolved is None
+                            else "differs from the replayed backbone"
+                        )
+                        + "; the search stops before phase 3"
+                    )
+                if unresolved is not None and stored is _MISSING:
+                    # No {"backbone": "incomplete"} event: its readers take it for a search
+                    # that stopped after its backbone (base_store_evidence, search_evidence).
+                    self.record.set(DENSIFY_AFTER_UNRESOLVED, unresolved)
+                if backbone_result.completed or unresolved is not None:
+                    archive = backbone_result.archive
+                    required = backbone.required_slack_ids(archive, self.space)
+                    densify_frame = backbone.archive_frame(
+                        archive, self.spec.objectives, required
+                    )
+                    stop = self._densify(populations, densify_frame, required)
+                else:
+                    blocking = []
+                    for index, run in enumerate(backbone_result.runs, 1):
+                        if not run.completed:
+                            item = {
+                                "subproblem": index,
+                                "name": run.name,
+                                "reason": run.reason,
+                            }
+                            if run.unsupported_caps:
+                                item.update(
+                                    unsupported_caps=run.unsupported_caps,
+                                    awaiting_review="Haochen",
+                                )
+                            blocking.append(item)
+                    self.events.append(
+                        {"backbone": "incomplete", "blocking_runs": blocking}
+                    )
         except backbone.BackboneBudgetSpent as error:
             backbone_result = error.partial
             self._report_backbone(backbone_result)
@@ -1753,6 +1795,14 @@ def inspect_search_history(
         search_id=search_identity.search_id,
         settings_sha256=settings_sha256,
     )
+    # An ablated search is replayed with the switch its configuration names (amendment
+    # 240, 240.5); a file that cannot be read is left to _preflight, which refuses it.
+    try:
+        stored = inspection._stored_config()
+    except ConfigError:
+        stored = None
+    if isinstance(stored, dict) and stored.get("ablation") in ABLATIONS:
+        inspection.ablation = stored["ablation"]
     _, early = inspection._preflight()
     inspection._identity_parts = inspection._identity_inputs(search_identity)
     if (
@@ -1795,6 +1845,7 @@ def run_search(
     _vehicle_constraint_witness: backbone.VehicleConstraintWitness | None = None,
     e4_chooser: Callable[[ScreeningResult | None, SearchSpec], E4Fields] | None = None,
     densify_after_unresolved: bool = False,
+    ablation: str | None = None,
 ) -> SearchResult:
     """Run E3 against E1's sequential ports, or return its previously verified stop.
 
@@ -1808,6 +1859,11 @@ def run_search(
     backbone whose only incomplete runs ended on ``UNRESOLVED_BACKBONE_RUN``; the
     record then holds ``DENSIFY_AFTER_UNRESOLVED``, and a resume of that record goes
     the same way with or without the opt-in.
+    ``ablation`` (amendment 240, 240.5; off by default, never in a run of record): one of
+    ``ABLATIONS``. ``no_backbone`` skips phase 2, and phase 3 takes its frame and required
+    slacks from the rows of phases 0 and 1; ``no_initial_design`` skips phase 1, and the
+    reference point and the frame are frozen after phase 0. ``optimizer_config.json``
+    records it, and a resume must give the same switch.
     """
     return _FourPhaseSearch(
         evaluate,
@@ -1825,6 +1881,7 @@ def run_search(
         proposer=proposer,
         e4_chooser=e4_chooser,
         densify_after_unresolved=densify_after_unresolved,
+        ablation=ablation,
     ).run(
         missing,
         search_identity,

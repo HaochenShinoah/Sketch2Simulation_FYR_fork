@@ -4,7 +4,7 @@
 ``python -m sketch2sim.optim.run_search --base B --variables V --workbook W --run-folder R
 --arm {engine,random,lhs} --seed N --deadline-min M [--verify-front] [--dry-run]
 [--protected P ...] [--marker M] [--hv-frame F] [--agents {off,on}] [--live-llm]
-[--try-of-record] [--crash-drill-after K|init2]``
+[--try-of-record] [--crash-drill-after K|init2] [--ablation no_backbone|no_initial_design]``
 
 From a plain base folder (``plain_base``), a variables file, a settings workbook and a run
 folder it: checks the base; runs C0 with two overrides (``run.run_name`` from the run
@@ -80,7 +80,14 @@ from sketch2sim.optim import base_lookup
 from sketch2sim.optim.chain_report import finish_nominal_search as finish_chain_search
 from sketch2sim.optim.chain_report import write_chain_report
 from sketch2sim.optim.constraints import ConstraintError, Read, parse_constraint
-from sketch2sim.optim.engine.config import E4_OFFER, KEEP_DEFAULT, optimizer_settings
+from sketch2sim.optim.engine.config import (
+    ABLATIONS,
+    E4_OFFER,
+    KEEP_DEFAULT,
+    NO_BACKBONE,
+    NO_INITIAL_DESIGN,
+    optimizer_settings,
+)
 from sketch2sim.optim.engine.loop import STOP_BUDGET
 from sketch2sim.optim.engine.loop import run_search as engine_search
 from sketch2sim.optim.engine.record import SEARCH_JSON, RecordError, SearchRecord, read_json
@@ -129,6 +136,7 @@ __all__ = [
     "LightGate",
     "ScreeningFold",
     "TooManyUnsized",
+    "ablation_lines",
     "baseline_search",
     "bed_variables_of",
     "command_parser",
@@ -198,6 +206,13 @@ PIN_BEFORE_OPT_IN = (
 """The refusal of an engine search whose ``launcher_search.json`` predates the opt-in in the pin
 (the advising session's word of 2 Dec 2026, 22:07): such a pin cannot say which way the
 search took after an unresolved backbone. The random and LHS arms read it as null."""
+ABLATION_KEYWORD = "ablation"
+"""The engine's keyword of the ablation switch (``--ablation``; amendment 240, 240.5), and its key
+in the launcher record, the pin of the search folder, ``paper_summary.json`` and the run's last
+JSON line, each written only where the switch is given: a run without it writes them as before
+the switch existed. The switch removes one phase of the engine arm for an experiment, never in a
+try of record. The pin holds one search folder to one switch: a resume with another switch or
+none ends at step 5 (exit 4) and is told to give the pinned one again."""
 
 ARMS: tuple[str, ...] = ("engine", "random", "lhs")
 
@@ -755,6 +770,119 @@ def design_budget_lines(
             f"{BACKBONE_RUNS} full backbone runs{where(empty)}: item 7 of record_check (the "
             "search and the front) then finds no rows in the phase densify"
         )
+    return lines
+
+
+def _same_but_the_switch(earlier: Any, pin: Mapping[str, Any]) -> bool:
+    """Whether a stored pin and this run's pin differ in the ablation switch alone (amendment
+    240, 240.5): a resume typed with another switch or none, told to give the pinned one."""
+    if not isinstance(earlier, Mapping):
+        return False
+    rest = {key: value for key, value in earlier.items() if key != ABLATION_KEYWORD}
+    mine = {key: value for key, value in pin.items() if key != ABLATION_KEYWORD}
+    return rest == mine and earlier.get(ABLATION_KEYWORD) != pin.get(ABLATION_KEYWORD)
+
+
+def _switch_words(pin: Mapping[str, Any]) -> str:
+    value = pin.get(ABLATION_KEYWORD)
+    return "no --ablation" if value is None else f"--ablation {value}"
+
+
+def ablation_lines(
+    ablation: str,
+    *,
+    searched: int,
+    factor: int,
+    budget: int,
+    morris_r: int,
+    evals_per_run: int,
+) -> list[str]:
+    """The lines of the dry run and the run's log on an ablation run's shortened plan
+    (amendment 240, 240.5), in place of the budget lines of :func:`design_budget_lines`: what
+    the switch removes; the rows before the last phase (the base row, the Morris rows, the
+    Sobol rows of ``factor`` unless :data:`NO_INITIAL_DESIGN` removes them, and
+    :data:`BACKBONE_RUNS` full backbone runs unless :data:`NO_BACKBONE` removes them) against
+    the solve budget, over the variables that A2 may keep, and the rows that remain for the
+    last phase. A warning where the budget is below the rows before the frozen boundary (the
+    search ends before its eps pairs), else one where no row may remain for the last phase (an
+    eps pair or a drift check does not count against the budget); without the initial design,
+    one where the base and Morris rows give fewer pair subjects than F1 needs, else fewer than
+    the initial design rule asks for. Lines only: no refusal, no record."""
+    n = searched
+    kept = range(min(n, KEEP_DEFAULT), min(n, E4_OFFER) + 1)
+    morris = morris_r * (n + 1)
+    # the rows before the frozen boundary, then those before the last phase
+    sobol = {k: 0 if ablation == NO_INITIAL_DESIGN else factor * (k + 1) for k in kept}
+    head = {k: 1 + morris + sobol[k] for k in kept}
+    backbone = 0 if ablation == NO_BACKBONE else BACKBONE_RUNS * evals_per_run
+    before = {k: rows + backbone for k, rows in head.items()}
+    left = {k: max(0, budget - rows) for k, rows in before.items()}
+    low, high = kept[0], kept[-1]
+
+    def span(a: int, b: int) -> str:
+        return str(a) if a == b else f"{a} to {b}"
+
+    if ablation == NO_BACKBONE:
+        removed = (
+            "phase 2 (the backbone) is skipped; phase 3 takes its frame and its required slacks "
+            "from the rows of phases 0 and 1, and the rest of the budget"
+        )
+        parts, over = f"{factor} x ({low} + 1) Sobol rows", f"the {n} searched variables"
+        if low != high:
+            parts = f"{factor} x ({low} + 1) to {factor} x ({high} + 1) Sobol rows"
+            over = f"the {low} to {high} variables that A2 may keep" + (
+                " (more if it keeps under-sampled ones)" if n > E4_OFFER else ""
+            )
+    else:
+        removed = (
+            "phase 1 (the Sobol design) is skipped and the launcher's initial design rule does "
+            "not act (optimizer.sobol_factor stays in the settings and the search identity, and "
+            "takes no row); the reference point and the frame are frozen after phase 0, with eps "
+            "pairs for the converged base and Morris rows only; no Morris row is a start, so the "
+            "first backbone run starts from the base row, and a base row that fails leaves the "
+            "backbone no start"
+        )
+        # with no Sobol rows, no count of the plan depends on what A2 keeps
+        parts = f"{BACKBONE_RUNS} full backbone runs of {evals_per_run} rows"
+        over = f"the {n} searched variables"
+    lines = [
+        f"ablation: --ablation {ablation}: {removed}",
+        f"ablation: {span(before[low], before[high])} rows before the last phase of the budget "
+        f"of {budget} (the base row, {morris_r} x ({n} + 1) Morris rows and {parts}, for "
+        f"{over}); {span(left[high], left[low])} rows remain for the last phase",
+    ]
+
+    def where(failing: list[int]) -> str:
+        return "" if failing[0] == low else f" if A2 keeps {failing[0]} or more variables"
+
+    inside = [k for k in kept if budget < head[k]]
+    empty = [k for k in kept if left[k] == 0]
+    if inside:
+        lines.append(
+            f"ablation: WARNING: the budget of {budget} is below the rows before the frozen "
+            f"boundary{where(inside)}: the search ends before it, with no eps pair and no front"
+        )
+    elif empty:
+        lines.append(
+            f"ablation: WARNING: no row may remain for the last phase{where(empty)}: item 7 of "
+            "record_check (the search and the front) then finds no rows in the phase densify"
+        )
+    if ablation == NO_INITIAL_DESIGN:
+        most = 1 + morris  # one pair at most for each distinct converged base or Morris row
+        if most < F1_MIN_PAIRS:
+            lines.append(
+                f"ablation: WARNING: the base row and the {morris} Morris rows give at most "
+                f"{most} eps pairs, below the {F1_MIN_PAIRS} usable pairs of F1's calibration: "
+                "F1 then ends with insufficient_calibration and no verified front"
+            )
+        elif most < INIT_RULE_PAIRS_NEEDED:
+            lines.append(
+                f"ablation: WARNING: the base row and the {morris} Morris rows give at most "
+                f"{most} eps pairs (one for each distinct converged row; {n + 1} distinct rows "
+                f"are sure), fewer than the {INIT_RULE_PAIRS_NEEDED} pair subjects that the "
+                f"initial design rule asks for so that F1 keeps its {F1_MIN_PAIRS} usable pairs "
+                "(amendment 152): F1 may end with insufficient_calibration and no verified front"
+            )
     return lines
 
 
@@ -3042,6 +3170,7 @@ def run(
     reactions: str | os.PathLike[str] | None = None,
     agent_hooks: AgentHooks | None = None,
     crash_drill_after: int | str | None = None,
+    ablation: str | None = None,
     restart_limit: int | None = None,
     restart_wait_step_s: float | None = None,
     a4_max_calls: int | None = None,
@@ -3071,7 +3200,10 @@ def run(
     judged at the beds' outlets (:func:`sheet_limits_due`; None: none given).
     ``init_rule``: the initial design rule (:func:`initial_design`), at the engine arm; the
     command line always takes it, and only the stand-in tests written before the rule set it
-    False, so that their small designs stay as they were (no record, no line, no override)."""
+    False, so that their small designs stay as they were (no record, no line, no override).
+    ``ablation``: the switch ``--ablation`` (amendment 240, 240.5; None: left out, today's
+    command), one of ``engine.config.ABLATIONS``, on the engine arm only and never with
+    ``try_of_record``; it reaches the engine as :data:`ABLATION_KEYWORD`."""
     clock = clock or time.monotonic
     sleep = sleep or time.sleep
     wall = wall or time.monotonic
@@ -3092,6 +3224,8 @@ def run(
                 rows=state["rows"],
                 front=state.get("front"),
                 densify_after_unresolved_backbone=state.get(DENSIFY_RECORD_KEY),
+                # the switch only where given (amendment 240, 240.5): the line names the plan
+                **({ABLATION_KEYWORD: ablation} if ablation is not None else {}),
                 exit=code,
             )
         )
@@ -3133,6 +3267,7 @@ def run(
             reactions=Path(reactions) if reactions is not None else None,
             agent_hooks=agent_hooks,
             crash_drill_after=crash_drill_after,
+            ablation=ablation,
             restart_limit=restart_limit,
             restart_wait_step_s=restart_wait_step_s,
             a4_max_calls=a4_max_calls,
@@ -3233,6 +3368,35 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         raise _Refused(EXIT_SETTINGS, "--deadline-min is a number of minutes above 0")
     if a["costing"] not in (*COSTINGS, "injected"):
         raise _Refused(EXIT_SETTINGS, f"--costing is one of {', '.join(COSTINGS)}")
+    ablation = a["ablation"]
+    if ablation is not None:  # amendment 240, 240.5: one phase removed, for an experiment
+        if ablation not in ABLATIONS:
+            raise _Refused(
+                EXIT_SETTINGS, f"--ablation is one of {', '.join(ABLATIONS)}, not {ablation!r}"
+            )
+        if arm != "engine":
+            raise _Refused(
+                EXIT_SETTINGS,
+                f"--ablation {ablation}: the switch removes a phase of the engine arm, not of "
+                f"the {arm} arm",
+            )
+        if a["try_of_record"]:
+            raise _Refused(
+                EXIT_SETTINGS,
+                f"--ablation {ablation} with --try-of-record: an ablation run is never a run "
+                "of record",
+            )
+        if a["crash_drill_after"] == DRILL_INIT2 and ablation == NO_INITIAL_DESIGN:
+            raise _Refused(
+                EXIT_SETTINGS,
+                f"--crash-drill-after {DRILL_INIT2} with --ablation {ablation}: the search has "
+                "no initial design",
+            )
+        if ABLATION_KEYWORD not in inspect.signature(engine_search).parameters:
+            raise _Refused(
+                EXIT_SETTINGS,
+                f"--ablation: the engine on this tree takes no {ABLATION_KEYWORD}",
+            )
     held = [n for n in F2_HAND_FILES if (Path(a["run_folder"]) / n).is_file()]
     if len(held) == len(F2_HAND_FILES) and not _bench_costing_registered():
         raise _Refused(EXIT_SETTINGS, BENCH_F2_REFUSAL.format(files=", ".join(held)))
@@ -3562,7 +3726,9 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     # goes into the run's record, where a resume reads it (initial_design). The engine arm
     # only: the baseline arms have no Sobol design and no eps pairs (A-S1's review, point 3)
     design = None
-    if a["init_rule"] and arm == "engine":
+    # without the initial design (amendment 240, 240.5) the rule does not act: no record, no
+    # override, sobol_factor as the workbook or --optimizer gives it
+    if a["init_rule"] and arm == "engine" and ablation != NO_INITIAL_DESIGN:
         design, design_override, design_warnings = initial_design(
             run_folder,
             data,
@@ -3581,7 +3747,18 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             morris_r=early.morris_r,
             evals_per_run=early.backbone_evals_per_run,
         )
-        for line in design_lines(design) + design_warnings + budget_lines:
+        shown = budget_lines if ablation is None else []  # an ablation run: its own lines
+        for line in design_lines(design) + design_warnings + shown:
+            echo(line)
+    if ablation is not None:  # the shortened plan (amendment 240, 240.5)
+        for line in ablation_lines(
+            ablation,
+            searched=len(spec.searched),
+            factor=design["value"] if design is not None else early.sobol_factor,
+            budget=early.solve_budget,
+            morris_r=early.morris_r,
+            evals_per_run=early.backbone_evals_per_run,
+        ):
             echo(line)
 
     # 2. C0 with the launcher's overrides (read and checked above, before A1)
@@ -3656,6 +3833,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             "seed": seed,
             "overrides": overrides,
             **({INIT_RULE_KEY: design} if design is not None else {}),
+            **({ABLATION_KEYWORD: ablation} if ablation is not None else {}),
             "code_commit": commit,
             "code_dirty": dirty,
             "launcher_version": LAUNCHER_VERSION,
@@ -3755,6 +3933,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         "plain_base_sha256": base.index_sha256,
         "lhs_budget": opts.solve_budget if arm == "lhs" else None,
         DENSIFY_KEYWORD: True if arm == "engine" and _takes_opt_in() else None,
+        # the ablation switch (amendment 240, 240.5) only where given: a resume must give it
+        **({ABLATION_KEYWORD: ablation} if ablation is not None else {}),
     }
     pinned = search_dir / "launcher_search.json"
     if pinned.exists():
@@ -3766,6 +3946,13 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                     f"{pinned} " + PIN_BEFORE_OPT_IN.format(key=DENSIFY_KEYWORD),
                 )
             earlier = {**earlier, DENSIFY_KEYWORD: None}
+        if earlier != pin and _same_but_the_switch(earlier, pin):  # amendment 240, 240.5
+            return stop(
+                EXIT_RUN_FOLDER,
+                f"this search folder was run with {_switch_words(earlier)}, not "
+                f"{_switch_words(pin)}: give its switch again (the same command), as the pin "
+                f"{pinned} holds it",
+            )
         if earlier != pin:
             return stop(
                 EXIT_RUN_FOLDER,
@@ -4161,6 +4348,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                     if pin[DENSIFY_KEYWORD]:  # always where the engine takes it (ruling 21:21)
                         chooser_kwargs[DENSIFY_KEYWORD] = True
                         state[DENSIFY_KEYWORD] = True
+                    if ablation is not None:  # amendment 240, 240.5: only where given
+                        chooser_kwargs[ABLATION_KEYWORD] = ablation
                     result = monitor.guarded_search(
                         guard,
                         evaluator,
@@ -4398,6 +4587,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         "code_commit": commit,
         "code_dirty": dirty,
     }
+    if ablation is not None:  # amendment 240, 240.5: only where given
+        summary[ABLATION_KEYWORD] = ablation
     if hooks is not None:  # the counts of every agent call (B-S2's summarize)
         try:
             counts = hooks.summarize(run_folder / AGENTS_DIR)
@@ -4534,6 +4725,14 @@ def command_parser(prog: str = "python -m sketch2sim.optim.run_search") -> argpa
         "crash-only smoke",
     )
     parser.add_argument(
+        "--ablation",
+        action="append",
+        choices=ABLATIONS,
+        help="remove one phase of the engine arm for an experiment, once per run and never "
+        "with --try-of-record: no_backbone skips phase 2, no_initial_design skips phase 1 "
+        "(amendment 240); give the same switch to the dry run and every resume",
+    )
+    parser.add_argument(
         "--restart-limit",
         type=int,
         metavar="N",
@@ -4597,6 +4796,9 @@ def main(
                 print(f"refused: {key} given twice (an alias and --optimizer)")
                 return EXIT_SETTINGS
             optimizer[key] = str(value)
+    if args.ablation is not None and len(args.ablation) > 1:  # amendment 240: one per run
+        print(f"refused: --ablation is given once per run, not {', '.join(args.ablation)}")
+        return EXIT_SETTINGS
     return run(
         base=args.base,
         variables=args.variables,
@@ -4624,6 +4826,7 @@ def main(
         cards=args.cards,
         reactions=args.reactions,
         crash_drill_after=args.crash_drill_after,
+        ablation=args.ablation[0] if args.ablation else None,
         restart_limit=args.restart_limit,
         restart_wait_step_s=args.restart_wait_step_s,
         a4_max_calls=args.a4_max_calls,

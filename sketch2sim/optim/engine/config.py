@@ -16,6 +16,11 @@
   default's ranked first :data:`E4_OFFER`, always with the under-sampled ones.
 * **The file.** Decision 17 fixes four phases. E4 chooses only the active variables and
   their log-scaling flags. The workbook and the approved sequence supply all other fields.
+* **The ablation switch** (amendment 240, 240.5; X-S1): one of :data:`ABLATIONS`, which
+  removes one phase for an experiment and is never part of a run of record.
+  :data:`NO_BACKBONE` skips phase 2; :data:`NO_INITIAL_DESIGN` skips phase 1. Only a search
+  with the switch set writes :class:`AblatedConfig` (the file and ``ablation``); a search
+  without one writes :class:`OptimizerConfig` as before the switch existed.
 """
 
 from __future__ import annotations
@@ -26,7 +31,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from fractions import Fraction
-from typing import Any, Literal, NoReturn
+from typing import Any, Literal, NoReturn, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -34,19 +39,25 @@ from sketch2sim.optim.engine.screening import ScreeningResult
 from sketch2sim.optim.engine.space import SearchSpec
 
 __all__ = [
+    "ABLATIONS",
     "E4_OFFER",
     "ENGINE",
     "FROM_WORKBOOK",
     "KEEP_DEFAULT",
     "LOG_RATIO",
+    "NO_BACKBONE",
+    "NO_INITIAL_DESIGN",
     "NO_METRIC_RULE",
     "NO_MU_RULE",
     "FOUR_PHASE_UNAVAILABLE",
+    "AblatedConfig",
+    "Ablation",
     "ConfigError",
     "E4Fields",
     "OptimizerConfig",
     "OptimizerSettings",
     "build_config",
+    "check_ablation",
     "check_runnable",
     "default_e4",
     "log_flags",
@@ -81,6 +92,22 @@ FOUR_PHASE_UNAVAILABLE = (
     "dispatch on unresolved decisions. Scalar qLogNEI is available only through the "
     "analytical harness."
 )
+
+Ablation = Literal["no_backbone", "no_initial_design"]
+"""The engine's one optional ablation switch (amendment 240, 240.5): a search takes at most
+one, and none in a run of record."""
+
+NO_BACKBONE: Ablation = "no_backbone"
+"""C10: phase 2 is skipped. Phase 3 takes its frame and its required slacks from the rows of
+phases 0 and 1 (the base, screening and init rows returned to their requests) and the rest
+of the budget."""
+
+NO_INITIAL_DESIGN: Ablation = "no_initial_design"
+"""C11: phase 1 is skipped. The boundary step freezes the reference point and the frame
+after phase 0; the backbone keeps its own rule for its starts (no screening row is one)."""
+
+ABLATIONS: tuple[str, ...] = get_args(Ablation)
+"""The values of the switch, in the order of :data:`Ablation`."""
 
 _PROCESS_OBJECTIVES = ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t")
 _CAP_PREFIX = "min opex_MUSD_y | capex_MUSD <= ideal + "
@@ -169,6 +196,15 @@ _DENSIFY_NORMALIZATION = (
 
 class ConfigError(ValueError):
     """Settings, fields or a configuration the engine refuses."""
+
+
+def check_ablation(value: Any) -> str | None:
+    """``value`` when it is None or one of :data:`ABLATIONS`; anything else is refused."""
+    if value is None or (isinstance(value, str) and value in ABLATIONS):
+        return value
+    raise ConfigError(
+        f"the ablation switch must be one of {', '.join(ABLATIONS)} or none, not {value!r}"
+    )
 
 
 # -- settings ---------------------------------------------------------------------------------
@@ -498,6 +534,15 @@ class OptimizerConfig(_Model):
         return self
 
 
+class AblatedConfig(OptimizerConfig):
+    """``optimizer_config.json`` of a search with the ablation switch set (amendment 240,
+    240.5): the four-phase configuration, its phases still listed, and ``ablation``, the
+    phase the search skips. A search without the switch writes :class:`OptimizerConfig`,
+    unchanged, so its file holds no ``ablation`` key."""
+
+    ablation: Ablation
+
+
 def _sobol_rule(d: int) -> str:
     return f"sobol_factor x (d + 1), d = {d} kept variables"
 
@@ -561,9 +606,12 @@ def build_config(
     objectives: Sequence[str],
     outcome_constraints: Sequence[str],
     settings_sha256: str,
+    ablation: str | None = None,
 ) -> OptimizerConfig:
-    """Serialize decision 17's four-phase sequence using only E4's two chosen fields."""
-    return OptimizerConfig(
+    """Serialize decision 17's four-phase sequence using only E4's two chosen fields; with
+    the ablation switch set, as :class:`AblatedConfig` (amendment 240, 240.5)."""
+    ablation = check_ablation(ablation)
+    config = OptimizerConfig(
         **_config_fields(settings, e4, outcome_constraints, settings_sha256),
         engine=ENGINE,
         objectives=tuple(objectives),
@@ -591,6 +639,9 @@ def build_config(
         ),
         from_workbook=FROM_WORKBOOK,
     )
+    if ablation is None:
+        return config
+    return AblatedConfig.model_validate({**config.model_dump(), "ablation": ablation})
 
 
 def check_runnable(config: OptimizerConfig | None = None) -> NoReturn:
