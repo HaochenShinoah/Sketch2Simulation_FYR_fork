@@ -64,7 +64,9 @@
 # The console files: runs\RUNNAME.console.txt (line 1), runs\RUNNAME.search.console.txt (line 2) and
 # runs\RUNNAME.results.console.txt (the page step), UTF-8 without a byte order mark: a first line with
 # the facts and the arguments, everything the command printed (both of its output streams, in order),
-# and a last line "end TIME UTC ; exit N".
+# and a last line "end TIME UTC ; exit N". Where the page step's command did not start, its file ends, where
+# it can be written, with the reason and "end TIME UTC ; exit not_started" (a file written new then has the
+# time alone in place of the facts).
 # After a line 2 that ended with exit 0, one step writes the results page runs\RUNNAME.results.html (python -m
 # sketch2sim.optim.results_page, its output in runs\RUNNAME.results.console.txt) and prints one line above the
 # closing lines where the page was written; the closing lines and the exit code stay those of line 2.

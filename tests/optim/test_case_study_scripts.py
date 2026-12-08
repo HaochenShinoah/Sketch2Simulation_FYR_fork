@@ -1917,6 +1917,8 @@ def test_one_real_ctrl_c_in_the_results_page_step_keeps_the_closing_lines_and_th
     assert seen.get("ready") and seen.get("sent") and not seen.get("killed"), (seen, out)
     assert seen["exit"] == 0, (seen, out)
     assert out[-3:] == closing("Case9_B1"), out
+    # the step prints nothing in the window: line 2's audit line stands right above the closing lines
+    assert AUDIT_DONE.fullmatch(out[-4]), out
     assert not any(line.startswith("results page") for line in out), out
     assert not (root / "runs" / "Case9_B1.results.html").exists()
     assert "stand-in page interrupted" in page_rows(root, "Case9_B1", 130)
