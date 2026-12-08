@@ -4,8 +4,10 @@ and 9 (b), (c); amendment 236, 236.3 items 7 and 9 to 19; amendment 237, 237.2 a
 Every run folder here is made up by the test under pytest's temporary folder, with made-up names
 and numbers alone: a few points with a known plain set and known pair fronts. No file of a real
 run is read. The pins compare the package's copies with ``chain_report``, ``paper_log`` and
-``a3_tradeoff``, which the pin tests import inside themselves (236.3 item 17 (e)): every other test
-needs the standard library, pytest and the package alone.
+``a3_tradeoff``, which the pin tests import inside themselves (236.3 item 17 (e)). Two more tests
+import inside themselves: the test of a cell of the report (``chain_report``, which writes the
+cell) and the test of the audit's tokens (``tests/optim/r_s1_helpers.py``, which loads the audit's
+matcher). Every other test needs the standard library, pytest and the package alone.
 """
 
 from __future__ import annotations
@@ -1064,26 +1066,36 @@ def _escaped(expression: str) -> bool:
 
 OWN_VALUES = {
     # 237.2 item 2: the expressions that may stand without escHtml in a template literal that reaches
-    # innerHTML, each a value of the builder or of the script and never a text of a run
-    "p.id": "an id, an int that the builder let pass",
-    "DOT": "a constant of the script",
-    "kind": "the builder's words, plain Pareto or not plain Pareto",
-    'rows.join("")': "the rows of the tooltip, whose literal is checked with the others",
-    "valueText(k, p.v[k])": "a formatted number, or the word unavailable",
-    "mark": "a mark of the table of keyHtml, a string constant",
-    "text": "the words of a legend entry: the literals of the two calls of keyHtml, checked with the others",
-    "front.length": "a count",
-    "plainIds.length": "a count",
-    "rest.length": "a count",
+    # innerHTML, place by place (the reader page of the second review, its finding 1), each a value of
+    # the builder or of the script and never a text of a run
+    "showTip": {
+        "p.id": "an id, an int that the builder let pass",
+        "DOT": "a constant of the script",
+        "kind": "the builder's words, plain Pareto or not plain Pareto",
+        'rows.join("")': "the rows of the tooltip, whose literal is checked with the others",
+        "valueText(k, p.v[k])": "a formatted number, or the word unavailable",
+    },
+    "keyHtml": {
+        "mark": "a mark of the table of keyHtml, a string constant",
+        "text": "the words of a legend entry: the literals of the two calls of keyHtml, checked with the others",
+    },
+    "legend": {"front.length": "a count", "plainIds.length": "a count", "rest.length": "a count"},
 }
+# the right side of the tooltip's innerHTML and the legend of part 2, word for word (the same finding)
+TIP_HTML = """`<b>Design ${p.id} ${DOT} ${kind}</b><table>${rows.join("")}`
+    + '<tr><td>At limit</td><td id="tip-limit"></td></tr></table>'"""
+LEGEND_HTML = """keyHtml(front.length > 1 ? "front" : "frontdot", `Front of this pair (${front.length} of `
+    + `${plainIds.length})`) + keyHtml("hollow", `Dominated in this pair, Pareto in 3-D (${rest.length})`)"""
 
 
 def test_a_limit_name_is_text_in_the_tables_and_in_the_tooltip(tmp_path, capsys):
     """237.2 item 2: a limit name that holds ``<``, ``&`` and both quotes is written escaped in the
     builder's tables. In the script, the literals that reach ``innerHTML`` are those of the tooltip
     (``showTip``) and of the legends of part 2 (``keyHtml`` and its two calls, which ``scatter``
-    gets as ``cfg.legend``); every ``${...}`` in them is one call of ``escHtml`` or one of
-    :data:`OWN_VALUES`, and the test fails for every other. The tooltip sets the names of
+    gets as ``cfg.legend``); the right side of the tooltip's ``innerHTML`` and the two calls stand
+    word for word as :data:`TIP_HTML` and :data:`LEGEND_HTML`, every ``${`` of a place is read, and
+    each ``${...}`` is one call of ``escHtml`` or one of the values that :data:`OWN_VALUES` allows in
+    its place; the test fails for every other. The tooltip sets the names of
     ``at_limit`` as text, a dash where they are not known; the escape function escapes ``&``,
     ``<``, ``>`` and both quotes. The script is read here, not run in a browser."""
     name = "made_up <b>a</b> & \"b\" 'c'"
@@ -1098,22 +1110,20 @@ def test_a_limit_name_is_text_in_the_tables_and_in_the_tooltip(tmp_path, capsys)
         assert sink not in script
     sinks = re.findall(r"(\w+)\.innerHTML\s*=\s*(.*?);[ \t]*$", script, re.S | re.M)
     assert [target for target, _ in sinks] == ["tip", "lg"] and script.count("innerHTML") == 2
-    assert sinks[1][1] == "cfg.legend"
+    assert sinks[0][1] == TIP_HTML and sinks[1][1] == "cfg.legend"
     tooltip, keys = _function(script, "showTip"), _function(script, "keyHtml")
     assert "tip.innerHTML" in tooltip and 'const kind = p.plain ? "plain Pareto" : "not plain Pareto";' in tooltip
     # cfg.legend: "" in part 1; in part 2 the legend made by the two calls of keyHtml, whose marks are constants
     assert re.findall(r"^\s*legend\b.*$", script, re.M) == ['    legend: "",', "    legend,"]
     legend = re.findall(r"^\s*const legend = (.*?);[ \t]*$", script, re.S | re.M)
-    assert len(legend) == 1 and legend[0].count("keyHtml(") == 2 == script.count("keyHtml(") - 1
+    assert legend == [LEGEND_HTML] and script.count("keyHtml(") == 3  # the function and its two calls
     assert re.fullmatch(r"(\s*\w+: '[^'`$]*',)+\s*", keys.split("const mark = {", 1)[1].split("}[kind]", 1)[0])
-    unescaped = set()
-    for place in (tooltip, keys, legend[0]):
-        for literal in re.findall(r"`([^`]*)`", place):
-            for expression in re.findall(r"\$\{([^}]*)\}", literal):
-                if not _escaped(expression):
-                    assert expression in OWN_VALUES, expression
-                    unescaped.add(expression)
-    assert unescaped == set(OWN_VALUES)
+    for name, place in (("showTip", tooltip), ("keyHtml", keys), ("legend", legend[0])):
+        literals = re.findall(r"`([^`]*)`", place)
+        expressions = [found for literal in literals for found in re.findall(r"\$\{([^}]*)\}", literal)]
+        assert place.count("${") == len(expressions), name  # every ${ of the place is read
+        unescaped = {expression for expression in expressions if not _escaped(expression)}
+        assert unescaped == set(OWN_VALUES[name]), (name, unescaped)
     assert re.search(r'getElementById\("tip-limit"\)\.textContent = !Array\.isArray\(p\.at_limit\) \? DASH', tooltip)
     escape = script.split("function escHtml", 1)[1].split("\n}\n", 1)[0]
     for mark, entity in (("&", "&amp;"), ("<", "&lt;"), (">", "&gt;"), ('"', "&quot;"), ("'", "&#39;")):
@@ -1135,8 +1145,9 @@ def test_a_text_with_a_closing_script_tag_cannot_close_the_data_block(tmp_path, 
     hostile = "</script><script>made_up()</script><!--"
     record = front_record()
     record["points"][0]["at_limit"] = [hostile, "</SCRIPT>"]
+    record["base_case_id"] = record["search_id"] = hostile  # the reader page of the second review, its finding 4
     report = REPORT_MD.replace("Made-up screening", hostile + " Made-up")
-    level = level_record()
+    level = level_record(level=hostile)
     level["evidence"]["L3"]["stop_rule"] = hostile
     _, page = built(tmp_path, capsys, front=record, a3=a3_record(text=hostile), report=report, level=level)
     assert len(re.findall(r"</script", page, re.I)) == 2
@@ -1145,7 +1156,9 @@ def test_a_text_with_a_closing_script_tag_cannot_close_the_data_block(tmp_path, 
     assert data["points"][0]["at_limit"] == [hostile, "</SCRIPT>"]
     assert "<!--" not in DATA_BLOCK.search(page).group(1)
     shown = "&lt;/script&gt;&lt;script&gt;made_up()&lt;/script&gt;&lt;!--"
-    assert page.count(shown) == 5  # report.md (3.6), A3's text, level.json (3.3), the tables of parts 1 and 2
+    # report.md (3.6), A3's text, level.json (3.3: the level and the stop rule), the tables of parts 1 and 2,
+    # and the header: the level, the base case and the title of the search (its code shows 12 characters)
+    assert page.count(shown) == 9
 
 
 def test_the_page_holds_no_address_of_the_network(tmp_path, capsys):
@@ -1330,10 +1343,13 @@ def test_a_json_file_nested_too_deep_is_a_file_that_cannot_be_read(tmp_path, cap
 def test_a_json_file_with_a_whole_number_of_thousands_of_digits_is_a_file_that_cannot_be_read(tmp_path, capsys):
     """237.2 item 17 (b): a whole number of thousands of digits makes the reading of JSON raise a
     plain ValueError (the interpreter's limit on the digits of an int); the file counts as one that
-    cannot be read as JSON, never as an error of the builder."""
-    if not hasattr(sys, "get_int_max_str_digits"):
+    cannot be read as JSON, never as an error of the builder. The number has one digit more than the
+    limit that the interpreter has (the reader page of the second review, its finding 3); where it
+    has none (0, or a Python without the limit), the test is skipped."""
+    limit = sys.get_int_max_str_digits() if hasattr(sys, "get_int_max_str_digits") else 0
+    if limit == 0:
         pytest.skip("this Python sets no limit on the digits of an int")
-    text = '{"made_up": ' + "7" * 5000 + "}"
+    text = '{"made_up": ' + "7" * (limit + 1) + "}"
     with pytest.raises(ValueError) as raised:
         json.loads(text)
     assert not isinstance(raised.value, json.JSONDecodeError)
