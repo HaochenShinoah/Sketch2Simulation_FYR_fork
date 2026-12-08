@@ -14932,3 +14932,21 @@ X is `C:\work\s2s_experiments`. IN is `C:\work\s2s_exp_inputs`. M is the machine
 1. THE VERSION TO UPLOAD: the five readers (`stranger`, `prefed`, `docs`, `audits`, `history`) have reported; the report is filed, and my proposal follows it. By his word the upload itself waits.
 2. I OWE: a round of my readers on the experiment design (the levels, the lines, the budget of each level) and on this amendment as pushed; my check of piece 9 at W-S2's next pushed head; the check of X-S1's branch before any run on it; the looks at the notes of EXP-A and EXP-C; the guides of `startup/` with the new words (239.5, item 2 (a)).
 3. WAITS FOR HAOCHEN in the morning: what to do with the finished runs; each of my decisions of 240.2, item 6; the levels with single seeds; machine B; and, as before, the clean-up, the upload, the analysis of the seven runs, `Test6`, `Test3_B1`.
+
+## 241. Tuesday 8 December, 04:06: after 240: CORRECTION OF 240.3, item 4 (d) and item 9 for the experiment sessions (a leftover HYSYS entry does not hold a run back; the looks go on while a session waits); EXP-A and X-S1 are started; W-S2 reports piece 9 and the small points as pushed, with its end runs
+
+### 241.1 What happened since 240
+
+1. At about 04:03 UTC I started two sessions on Haochen's typed turn: EXP-A (the runs of machine A, 240.3) and X-S1 (the two switches, 240.5). I gave Haochen his steps for machine C (240.6) at about 04:05.
+2. W-S2 REPORTS, in two messages of about 04:03 (not yet checked by me): head `5dd25ad4` with the colours (`0fa31b41`), piece 9 (`f47b974e`) and three findings of its own reader; then head `b7fbab26` with the corrections of 239.3 (`368c443a`) and the four corrections of point 68 (`b3cd33e8`). Its end run passed twice, at `a832b3a9` and at `b3cd33e8`: 925 passed, 0 failed, 0 skipped, with no tracked change at either end. The hour of 238.4 for W-S2's tests ends with this report: W-S2 runs no further test without a new order. My check of the pushed head follows (239.5, item 2 (b)).
+3. W-S2's note names two entries `AspenHysys.exe` on machine A with no run alive. My own read at 04:05 UTC: id 35076, created 2026-12-06 18:41:45 UTC, and id 22612, created 2026-12-07 04:08:27 UTC; each has no working set, and `cs4_A1` ran beside both on 7 December. They are leftovers and belong to nobody's run now. No session ends them; Haochen may, when he is back.
+
+### 241.2 CORRECTION OF 240.3, item 4 (d) and item 9 (they hold from now for EXP-A and EXP-C)
+
+1. ITEM 4 (d) NOW SAYS: a HYSYS process that was created before your session started is not yours, and you never end it. It holds you back only while it is alive, which means a working set above 50 MB: then write it into the top line of your note and look again every ten minutes. A leftover without a working set is written into your note once, with its id and its creation time, and you go on. Read the creation time and the working set with `Get-CimInstance Win32_Process`.
+2. ITEM 9 NOW SAYS, in addition: the looks also go on while you wait before a run and while your queue is empty: every 30 minutes at the least, fetch and read the new amendments.
+3. EXP-A has item 1 by a message of about 04:07 UTC.
+
+### 241.3 What waits, and what I owe
+
+As 240.7 says. In addition I owe: the check of W-S2's head `b7fbab26`, and then the new head for Haochen's review folder.
