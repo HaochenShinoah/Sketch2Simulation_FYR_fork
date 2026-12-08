@@ -1,9 +1,0 @@
-mixed inlet (Table 1.5 streams 6 at 600 C + 7 at 41 C): 588.459 C
-mixed inlet with stream 7 at 40.8 C (Figure 23.4): 588.455 C
-inlet 588.46 C, nsteps 500: V = 175.7745 m3, outlet 654.85 C
-inlet 588.46 C, nsteps 2000: V = 175.7745 m3, outlet 654.85 C
-inlet 588.46 C, nsteps 8000: V = 175.7745 m3, outlet 654.85 C
-inlet 750.00 C, nsteps 500: V = 3.0693 m3, outlet 814.00 C
-inlet 750.00 C, nsteps 2000: V = 3.0693 m3, outlet 814.00 C
-inlet 750.00 C, nsteps 8000: V = 3.0693 m3, outlet 814.00 C
-K_eq at 861.65 K = 269.3, at 926.75 K = 164.4, at 1087 K = 61.4

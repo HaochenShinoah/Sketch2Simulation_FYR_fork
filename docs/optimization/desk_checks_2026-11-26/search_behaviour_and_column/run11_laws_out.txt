@@ -1,7 +1,0 @@
-  project (3.686e6, 90,800 Btu/lbmol)          k/k_project at 600 C 1.00, at 654 C 1.00, at 700 C 1.00 ; V75 = 202.4 m3 (x1.00)
-  Luyben-Tyreus-Luyben 1999 (E/R 25,616 K)     k/k_project at 600 C 0.78, at 654 C 0.79, at 700 C 0.80 ; V75 = 257.5 m3 (x1.27)
-  Zimmerman & York (3.5e10, 50.9 kcal)         k/k_project at 600 C 0.82, at 654 C 0.76, at 700 C 0.71 ; V75 = 254.1 m3 (x1.26)
-  Silsby & Sawyer central (10^10.5, 50 kcal)   k/k_project at 600 C 1.24, at 654 C 1.11, at 700 C 1.02 ; V75 = 169.1 m3 (x0.84)
-  Tsuchiya et al. 1959                         k/k_project at 600 C 0.63, at 654 C 0.72, at 700 C 0.80 ; V75 = 307.6 m3 (x1.52)
-  Shull & Hixson via COMSOL                    k/k_project at 600 C 0.51, at 654 C 0.54, at 700 C 0.55 ; V75 = 388.7 m3 (x1.92)
-  Douglas lineage (6.3e10, 52 kcal)            k/k_project at 600 C 0.78, at 654 C 0.75, at 700 C 0.72 ; V75 = 262.8 m3 (x1.30)

@@ -1,4 +1,0 @@
-grid 21 x 16 = 336 points (uniform in heater outlet and volume), 14 s
-  effluent above 700 C (infeasible): 64 (19 %)
-  feasible with X > 0.95: 185 (55 %) ; X > 0.90: 211 (63 %)
-  feasible with 0.70 <= X <= 0.80: 14 (4 %) ; X < 0.70: 21 (6 %)

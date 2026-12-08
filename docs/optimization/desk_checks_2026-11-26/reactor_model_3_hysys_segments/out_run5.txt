@@ -1,4 +1,0 @@
-classic (-41.94)   probe-10 sweep, 20 segments vs HYSYS: max |dX| 0.053 points, max |dT| 0.048 C | cs4 at oracle V: X 0.75001, T_out 653.834 C; V75 198.85 m3 (HYSYS 198.85)
-review  (-41.80)   probe-10 sweep, 20 segments vs HYSYS: max |dX| 0.072 points, max |dT| 0.191 C | cs4 at oracle V: X 0.74778, T_out 653.459 C; V75 199.38 m3 (HYSYS 198.85)
-classic -1 % heat  probe-10 sweep, 20 segments vs HYSYS: max |dX| 0.299 points, max |dT| 0.604 C | cs4 at oracle V: X 0.74336, T_out 652.715 C; V75 200.44 m3 (HYSYS 198.85)
-classic +1 % heat  probe-10 sweep, 20 segments vs HYSYS: max |dX| 0.388 points, max |dT| 0.659 C | cs4 at oracle V: X 0.75671, T_out 654.968 C; V75 197.28 m3 (HYSYS 198.85)

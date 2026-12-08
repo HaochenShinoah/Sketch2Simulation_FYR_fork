@@ -1,9 +1,0 @@
-mixed inlet 588.52 C
-== coded thermal law (Luyben 2002)
-   one bed, mixed inlet: V75 20 seg / plug flow (198.85, 201.58, 'outlet 653.83 C')
-   two beds (20 seg) {'V1': 110.35, 'V2': 32.46, 'V': 142.82, 'X_bed1': 0.618, 'X': 0.7634, 'T2_in_C': 642.37, 'T2_out_C': 655.0}
-   two beds (plug flow) {'V1': 112.19, 'V2': 32.34, 'V': 144.53, 'X_bed1': 0.618, 'X': 0.7634, 'T2_in_C': 642.37, 'T2_out_C': 655.0}
-== Problem 13.11 catalytic law
-   one bed, mixed inlet: V75 20 seg / plug flow (50.21, 49.98, 'outlet 653.83 C')
-   two beds (20 seg) {'V1': 29.82, 'V2': 11.19, 'V': 41.0, 'X_bed1': 0.618, 'X': 0.7634, 'T2_in_C': 642.37, 'T2_out_C': 655.0}
-   two beds (plug flow) {'V1': 29.86, 'V2': 11.11, 'V': 40.97, 'X_bed1': 0.618, 'X': 0.7634, 'T2_in_C': 642.37, 'T2_out_C': 655.0}

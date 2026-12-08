@@ -1,6 +1,0 @@
-Luyben 2002                inlet quench: 10.7 / 15.9 %   no quench in reactor (S6 at 600 C): 17.3 / 26.4 %  (bed 41.5 / vessel 59.0 m3)
-LTL 1999                   inlet quench: 8.2 / 12.0 %   no quench in reactor (S6 at 600 C): 13.1 / 19.6 %  (bed 41.5 / vessel 59.0 m3)
-Silsby-Sawyer central      inlet quench: 13.7 / 20.5 %   no quench in reactor (S6 at 600 C): 21.7 / 33.3 %  (bed 41.5 / vessel 59.0 m3)
-Turton Table 23.1          inlet quench: 12.9 / 19.3 %   no quench in reactor (S6 at 600 C): 20.4 / 31.1 %  (bed 41.5 / vessel 59.0 m3)
-Tsuchiya 1959              inlet quench: 6.3 / 9.3 %   no quench in reactor (S6 at 600 C): 10.4 / 15.5 %  (bed 41.5 / vessel 59.0 m3)
-Shull-Hixson via COMSOL    inlet quench: 5.2 / 7.5 %   no quench in reactor (S6 at 600 C): 8.2 / 12.1 %  (bed 41.5 / vessel 59.0 m3)

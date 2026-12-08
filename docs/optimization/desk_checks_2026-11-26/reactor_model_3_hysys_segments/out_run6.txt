@@ -1,5 +1,0 @@
-probe-10 feed; reactor of 2.0 x V0 with 20 segments (HYSYS-like), state after k segments vs the sweep point of the same volume
-  cumulative volume 0.5 V0: inside the 2.0 V0 reactor X 36.118 %, T 643.006 C | sweep point (20 segments, full dP) X 34.874 %, T 642.253 C [HYSYS sweep 34.842, 642.214] | difference -1.244 points, -0.753 C
-  cumulative volume 1.0 V0: inside the 2.0 V0 reactor X 71.282 %, T 664.258 C | sweep point (20 segments, full dP) X 70.616 %, T 663.856 C [HYSYS sweep 70.563, 663.811] | difference -0.666 points, -0.402 C
-  cumulative volume 1.5 V0: inside the 2.0 V0 reactor X 91.029 %, T 676.165 C | sweep point (20 segments, full dP) X 91.079 %, T 676.196 C [HYSYS sweep 91.052, 676.179] | difference 0.051 points, 0.031 C
-  cumulative volume 2.0 V0: inside the 2.0 V0 reactor X 97.655 %, T 680.156 C | sweep point (20 segments, full dP) X 97.655 %, T 680.156 C [HYSYS sweep 97.647, 680.157] | difference 0.000 points, 0.000 C

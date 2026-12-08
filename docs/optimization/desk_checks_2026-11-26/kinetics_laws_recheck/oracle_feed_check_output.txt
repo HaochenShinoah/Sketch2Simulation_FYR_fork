@@ -1,8 +1,0 @@
-oracle feeds: mixed inlet T = 588.48 C (ideal-gas enthalpy balance); toluene in 144.24 kmol/h
-V = 198.85 m3: X = 74.92 % (HYSYS 75.00 %), outlet 654.8 C (HYSYS 653.9 C)
-HYSYS conversion recomputed from the snapshot streams: 0.7500
-V = 41.5 m3 with the oracle's feeds: X = 10.7 % (2002 E), 8.2 % (1999 E), outlet 598.0 C
-V = 59.0 m3 with the oracle's feeds: X = 15.9 % (2002 E), 12.0 % (1999 E), outlet 602.6 C
-mid-bed quench, total V = 59.00 m3: X = 21.0 %; section-1 outlet 610.8 C, after quench 599.0 C, outlet 607.1 C
-mid-bed quench, total V = 198.85 m3: X = 92.4 %; section-1 outlet 648.2 C, after quench 635.7 C, outlet 670.2 C
-mid-bed quench: V(75 %) = 157.3 m3 (peak before quench 635.1 C, outlet 654.8 C) against the inlet-quench 198.9 m3
