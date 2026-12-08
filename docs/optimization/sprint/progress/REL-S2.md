@@ -183,6 +183,10 @@ No page under `docs/` was changed. The search: `git grep` for `case_studies`, `d
 
 No test failed because of a page (to be confirmed by the whole suite of step 8 (d)).
 
+(e) 253.5, point 5: the lines of the lists (a) and (d) that the four pages of 253.4 now cover. The comparison: each listed line of the page at `0a6dff1b` mapped to the page at `origin/sprint/dec7` (`7f2cf8b`, the four blob ids of 253.4 item 7) by a line diff (difflib, a small script over `git show`); for each line that changed, the new lines were read around each old place word.
+- COVERED (rewritten; where an old place stays, it is named as history, "until 8 December", "was", "today `case/`"): `DATA.md` 5, 15, 17, 19, 21, 23, 49, 65, 67, 87, 110 (now 110 to 112); `ORIGIN.md` 3, 20, 21, 22 (now 20 to 22), 30, 33, 87 (now 87 and 88), 101 (now 102); `READING_A_RUN.md` 5, 21, 25, 52; `STRUCTURE.md` 50, 159, 163, 164, 165, 166 (now 163 to 166), 168, 170 (now 170 and 171).
+- LEFT (the page is not among the four, or the line stands unchanged): `KNOWLEDGE_FLOW.md` 24; `RULES.md` 81, 121, 170; `STRUCTURE.md` 80 (unchanged: no `source.json` beside `images/cs4.png`) and 538 (unchanged: the hash check of `setup/MACHINE_SETUP.md`); `dev_cases/cs4/SOURCES.md` 19.
+
 ## Step 9: the four lists (251.3 and 252.4, for both orders)
 
 1. EACH TEST THAT WENT, WITH ITS REASON. The two files went in step 6 (`94da854e`): 78 test items at R (18 and 60), 37 in their place in `tests/optim/test_case_folder.py`.
