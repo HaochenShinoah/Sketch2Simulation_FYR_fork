@@ -646,7 +646,7 @@ def header(files: RunFiles) -> str:
     level = text(dotted(files.level.data, "level"))
     base = text(files.front.data.get("base_case_id"))
     return (
-        "<header><h1>Search results</h1>"
+        "<header><h1>Sketch2Solve: search results</h1>"
         f'<p class="sub">Run folder {code(text(files.name))} &middot; level {code(level)} &middot; '
         f"base case {code(base)} &middot; search {search}</p>"
         f'<nav aria-label="Parts"><a href="#part1">1. {EPS}-Pareto front</a>'
@@ -991,7 +991,7 @@ def footer(files: RunFiles) -> str:
     """The first 12 hex digits of the SHA-256 of each input that stands, read or not."""
     inputs = [i for i in (files.level, files.front, files.a3, files.summary, files.report) if i.digest]
     return (
-        "<footer>Built by <code>sketch2sim.optim.results_page</code> from these files of the run (SHA-256, "
+        "<footer>Built by Sketch2Solve (<code>sketch2sim.optim.results_page</code>) from these files of the run (SHA-256, "
         "first 12 hex digits): " + "; ".join(f"{esc(i.name)} {i.digest[:12]}" for i in inputs) + ".</footer>"
     )
 

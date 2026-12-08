@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "sketch2sim"
 version = "0.2.0"
-description = "Sketch2Simulation: process sketch to executable Aspen HYSYS script via a multi-agent LLM pipeline (OpenAI API fork)."
+description = "Sketch2Solve: an optimization layer of LLM agents and a four-phase search around Aspen HYSYS flowsheets, built inside a fork of Sketch2Simulation (process sketch to executable Aspen HYSYS script, OpenAI API fork)."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"

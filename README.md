@@ -1,6 +1,8 @@
-# Sketch2Simulation (OpenAI API fork)
+# Sketch2Solve
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+Sketch2Solve is the short name of this project: an optimization layer of LLM agents and a four-phase search around Aspen HYSYS flowsheets (`sketch2sim/optim`), built inside a fork of Sketch2Simulation. The package keeps the upstream's name, `sketch2sim`.
 
 Sketch2Simulation converts a process sketch image into an executable Aspen HYSYS Python script through a multi-agent pipeline (Bahamdan, Pajak, Hedengren, del Rio Chanona, *Sketch2Simulation: Automating Flowsheet Generation via Multi Agent Large Language Models*, arXiv:2603.24629, 2026).
 
