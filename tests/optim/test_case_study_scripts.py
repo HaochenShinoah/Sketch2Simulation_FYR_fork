@@ -390,7 +390,7 @@ def test_both_scripts_are_ascii_and_share_one_reading_of_the_records() -> None:
         assert "stop_record.json" not in text
         # every record is read through a FileStream with sharing, never by ReadAllLines
         assert "ReadAllLines" not in text
-    assert ("powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\\run_case_study.ps1 -Case cs4 -Machine A"
+    assert ("powershell -NoProfile -ExecutionPolicy Bypass -File case\\run_case_study.ps1 -Case cs4 -Machine A"
             " -PrintOnly") in run_text.decode("ascii")
 
 
@@ -623,7 +623,7 @@ def test_refused_when_the_protected_file_does_not_stand_in_a_clone(tmp_path: Pat
     result = run_script(root, ["-Case", CASE, "-Py", sys.executable])
     assert_refused(result, root, before)
     assert lines_of(result) == ["refused: tools\\hysys_probes\\results\\probe16_cs4_oracle.hsc does not stand at the root:"
-                                " every HYSYS stage of every case needs it (case_studies\\README.md, Before the first run)"]
+                                " every HYSYS stage of every case needs it (README.md, Before the first run)"]
     # -PrintOnly does not ask for it
     assert run_script(root, ["-Case", CASE, "-Py", sys.executable, "-PrintOnly"]).returncode == 0
 

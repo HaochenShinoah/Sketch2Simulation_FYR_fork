@@ -2,9 +2,9 @@
 # item 6, with the advising session's points of 7 December). For Windows PowerShell 5.1. Start it
 # from the root of the clone, at any time, also while a run goes:
 #
-#   powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\show_runs.ps1
-#   powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\show_runs.ps1 -Name Test1_*
-#   powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\show_runs.ps1 -Runs D:\other\runs
+#   powershell -NoProfile -ExecutionPolicy Bypass -File case\show_runs.ps1
+#   powershell -NoProfile -ExecutionPolicy Bypass -File case\show_runs.ps1 -Name Test1_*
+#   powershell -NoProfile -ExecutionPolicy Bypass -File case\show_runs.ps1 -Runs D:\other\runs
 #
 #   -Runs FOLDER    default: the runs folder of this clone (the folder above this script's own folder)
 #   -Name PATTERN   default: every folder that holds run_case_log.jsonl; with a pattern, the folders

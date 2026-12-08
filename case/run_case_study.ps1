@@ -3,16 +3,16 @@
 # (amendment 217, 217.2, item 5, with the advising session's points of 7 December). For Windows
 # PowerShell 5.1. Start it from the root of the clone, e.g.
 #
-#   powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\run_case_study.ps1 -Case cs4 -Machine A -PrintOnly
-#   powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\run_case_study.ps1 -Case cs4 -Machine A
-#   powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\run_case_study.ps1 -Case cs4 -Machine A -StopAfter dry_run
-#   powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\run_case_study.ps1 -Case cs4 -Machine A -SearchOnly
+#   powershell -NoProfile -ExecutionPolicy Bypass -File case\run_case_study.ps1 -Case cs4 -Machine A -PrintOnly
+#   powershell -NoProfile -ExecutionPolicy Bypass -File case\run_case_study.ps1 -Case cs4 -Machine A
+#   powershell -NoProfile -ExecutionPolicy Bypass -File case\run_case_study.ps1 -Case cs4 -Machine A -StopAfter dry_run
+#   powershell -NoProfile -ExecutionPolicy Bypass -File case\run_case_study.ps1 -Case cs4 -Machine A -SearchOnly
 #
 # Line 1 is the chain from the drawing to the dry run (--stop-after dry_run); line 2 is the search
 # (--search-only), into the run folder that line 1 made, and it runs only after line 1 ended with
 # exit 0 and no -StopAfter was given. Both lines carry the tests' profile and --search-nets test.
 #
-# The cases' folder is this script's own folder (case_studies, or case_studies_excel for its copy
+# The cases' folder is this script's own folder (case, or the folder of a copy, which runs the cases
 # there). A case folder gives its inputs in one of two forms (amendment 226, 226.5 item 3). The JSON
 # form: answers.json, source.json and drawing.json, and reactions.json where the case has reactions.
 # The workbook form: case_CASE.xlsx in place of answers.json and reactions.json, and for the source
@@ -686,7 +686,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $Root $protectedRel) -PathType Leaf)
     # the main checkout
     $gitEntry = Join-Path $Root '.git'
     if (Test-Path -LiteralPath $gitEntry -PathType Container) {
-        Stop-Refused ($protectedRel + ' does not stand at the root: every HYSYS stage of every case needs it (case_studies\README.md, Before the first run)')
+        Stop-Refused ($protectedRel + ' does not stand at the root: every HYSYS stage of every case needs it (README.md, Before the first run)')
     } elseif (Test-Path -LiteralPath $gitEntry -PathType Leaf) {
         $worktreeNote = $true
     }
