@@ -15528,3 +15528,31 @@ W and R are those of 251.3. The walls of your start message and the rules at the
 1. As 252.6, items 4 to 6, with these changes: item 4 (c) is settled (253.2); item 4 (d) is the final trial of 253.3, item 3; the message of the public commit is one line, "Add Sketch2Solve: the optimization layer for Sketch2Simulation, with its cases, tests and pages", with no other line.
 2. Three readers and a skeptic read the README of the finished branch as a new user reads it (252.6, item 4 (b)). A point that makes a new user fail goes back to REL-S2 as one more short order; smaller points are listed for Haochen and do not hold the upload.
 3. After the push: the fresh clone from the public address, the tree ids, the start with `-PrintOnly` for cs4 (252.6, item 5); then my report to Haochen, with the steps for his own run on HYSYS from the fresh clone.
+
+## 254. Tuesday 8 December, 19:19: after 253: THE README READ AS A NEW USER (three readers and a skeptic): no point that stops a new user, five lines to correct; THE ORDER FOR REL-S2, part 4: five lines of the README; what is listed for Haochen
+
+Written by the advising session on machine A. This commit changes this file alone.
+
+### 254.1 The README of `0a6dff1`, read as a new user reads it (252.6, item 4 (b))
+
+1. Three readers on Opus each read a part of the README against the tree, and a skeptic on Fable checked each finding with its own commands: 186 typed lines and named paths found right, 4 findings of the readers and 4 more of the skeptic. None stops a new user who follows the page with a short clone folder.
+2. THE ONE UNTRUE NUMBER is in step 1 of "Before the first run": the folder of the clone "may have at most 171" characters. That counts the clone's own files alone (longest path 86). Measured on machine A: the environment of step 2 holds paths of up to 161 characters below the clone's folder (the trial of 253.3), and a finished run of cs4 holds a path of 137 with a run name of 6 characters; by the code a run writes, at the end of a search, a path of about 158 characters and the run's name.
+3. The other points: the list of what you need names Python on the PATH while the install line types the launcher `py`; the one commit id of the README belongs to the private history and cannot be followed in the public repository; the sentence above the table of exit codes says "each command of the package", which is not true for three commands that the page no longer names; the check line for HYSYS in the part on the original pipeline leaves an `AspenHysys` process behind. The skeptic's point that `READING_A_RUN.md` still names the old folder is answered by 253.5.
+
+### 254.2 THE ORDER for REL-S2, part 4: five lines of the README
+
+W is that of 251.3; the walls and the rules at the head of 251.3 stand. One commit of `release-cleanup`, of `README.md` alone, by path, before DONE. Find each line by its old text. No test opens the README, so no test runs again for this order. It may come before or after the copy of 253.5.
+
+1. In "What you need", the line `- Python 3.13 and Git on the PATH.` becomes: "- Python 3.13 with its launcher `py`, as the installer of python.org sets it up, and Git on the PATH."
+2. In "Before the first run", step 1: the sentence that begins "A long path can break a run on Windows" and ends "may have at most 171." becomes these three sentences: "A long path can break the install or a run on Windows, which allows 259 characters in a path. Below the clone's folder the longest path of the clone's own files has 86 characters, the environment of step 2 holds paths of about 160, and a run writes paths of about 160 and the run's name. So keep the folder's own path at 60 characters or less." The rest of the step stays ("In Windows PowerShell:" and the block).
+3. In "Running a case", in the paragraph that begins "A case folder holds four files", the words "at the commit `9f6b2e6` of the project's history." become: "at the commit `9f6b2e6` of the project's private history, which is not in this repository."
+4. In "Exit codes and output lines", the first line becomes: "Each command of the package that this page names (`new`, `source-new`, `check`, `case-to-json` and `self-check`), as in `python -m sketch2sim.optim.case_sheet COMMAND`, ends with one of these exit codes:"
+5. In "Aspen HYSYS (execution stage only)", after the sentence "Run the pipeline with HYSYS closed." add in the same paragraph: "The check line leaves an `AspenHysys` process behind, which does not end on its own: end it in Task Manager before a run, because a HYSYS stage of a case run does not start beside one (chain exit 5)."
+6. CHECK AND DONE. `git diff --stat HEAD~1 HEAD` shows `README.md` alone; the README is still plain ASCII; no heading of the README changes (among the changed lines of `git diff HEAD~1 HEAD -- README.md` none begins with `#`). Name the commit in the DONE message, which now covers this order too.
+
+### 254.3 Listed for Haochen; none holds the upload
+
+1. The block that sets the key in the part on the original pipeline is a bash block (`export`); the PowerShell form stands in its comment line, and the key file `.env` of step 3 serves a case run in any case.
+2. "Project structure" has no row for `.gitattributes`, `.gitignore` and `tests/fixtures`, and its row for `tools/sprint` names one of the nine scripts.
+3. Old names stand in docstrings that no run and no install reads: `benchmarks/` as a default output folder of the engine's harness (three files), `images/` in the docstring of `sketch2sim/pipeline.py` and in `tools/sprint/crop_oracle2.py`, a tool of the development that cannot run in this tree as it is.
+4. NOT CHECKED by the readers: pytest on a fresh clone, a run on HYSYS, a model call, and the conversion of the six test cases, whose files are closed to the readers (the build session's tests cover it).
