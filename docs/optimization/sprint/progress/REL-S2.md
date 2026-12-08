@@ -180,6 +180,24 @@ No page under `docs/` was changed. The search: `git grep` for `case_studies`, `d
 
 No test failed because of a page (to be confirmed by the whole suite of step 8 (d)).
 
+## Step 9: the four lists (251.3 and 252.4, for both orders)
+
+1. EACH TEST THAT WENT, WITH ITS REASON. The two files went in step 6 (`94da854e`): 78 test items at R (18 and 60), 37 in their place in `tests/optim/test_case_folder.py`.
+   - `test_case_studies.py`: `test_the_folders_are_the_seven_cases_and_each_holds_its_files` (1): the JSON folder went in step 2; the folder `case` is held by `test_the_top_holds_the_two_scripts_and_the_seven_case_folders` and `test_a_case_folder_holds_exactly_its_four_files`. `test_the_drawing_record_holds_the_hashes_of_the_source_sheet_and_the_drawing` (7) and `test_the_answer_sheet_names_its_case_its_source_sheet_and_its_format` (7): their files, the JSON records and answer sheets of the folder, went; the converted `drawing.json` and `answers.json` of each case are held by `test_the_whole_conversion_passes_the_chains_checks` (7). `test_cs4s_files_equal_their_originals_byte_for_byte` (1): cs4's JSON files went; cs4 is held by value against `dev_cases/cs4` (`test_cs4s_whole_conversion_equals_its_originals_by_value`, `test_cs4s_drawing_and_settings_workbook_are_its_originals`). Kept with the new paths: `test_no_stored_hysys_file_and_no_run_folder_under_the_folder` (1), `test_gitattributes_keeps_the_folder_byte_for_byte` (1).
+   - `test_case_studies_excel.py`: `test_the_two_scripts_are_byte_copies` (2): the copies it compared stood in `case_studies`, which went; the scripts stand once. `test_the_drawing_and_the_settings_workbook_are_byte_copies` (14): its other side, the JSON folder, went; for cs4 the two files are held against `dev_cases/cs4` (2 items). `test_the_whole_conversion_equals_the_json_case_by_value` (7): split; the claims that compare with no JSON file stand for all seven (7 items), the comparison by value for cs4 against `dev_cases/cs4` (1); for the six sets the JSON files went, and step 8 (c) made that comparison once with the files at R. `test_the_case_workbook_compares_equal` (7) and `test_the_source_workbook_compares_equal_by_value` (7): cs4 alone now (1 and 1), for the same reason. Kept with the new paths: the top (1, now two scripts, since the folder's README went in step 4), the four files (7), the pin and hash cells (7), the cell `image_file` (7, now `CASE.png` for all), the lines of `.gitignore` (1; the attribute line is held by the test before).
+2. EACH LINE OF A PAGE THAT IS NO LONGER TRUE: the lists (a) (32 lines) and (d) (8 lines: `DATA.md` 65, 67, 87; `ORIGIN.md` 22; `RULES.md` 81, 121, 170; `STRUCTURE.md` 538) of "Step 7" above. No page under `docs/` was changed.
+3. EACH STEP LEFT, WITH ITS REASON: none. Steps 0 to 9 of 251.3, 252.3 and the points 1 to 7 of 252.4 were done. Where an order left a detail open, the decision stands in "Done": the sentence on a refused mix (252.3, item 1); the README mend `771d5e9a` after point 4; the two hash leaves of step 8 (c).
+4. EACH OLD MENTION KEPT ON PURPOSE (outside the pages of list 2):
+   - By the code limit (251.3, step 6 (e): under `sketch2sim/` only `catalogue.py` and `examples.py`, under `tools/` nothing but the lines of 252.4 point 3): `sketch2sim/pipeline.py` line 5 (the docstring's example `python -m sketch2sim.pipeline images/cs1.png`); `tools/sprint/crop_oracle2.py` lines 4 and 36 (its source `images/cs4.png`; the test of step 5 passes `case/cs4/cs4.png` to `verify`, which checks the bytes alone).
+   - By 252.4 point 4: the texts and default output paths `benchmarks/m2/...` of `sketch2sim/optim/engine/harness/` (`__init__.py` 6, `__main__.py` 64, `nsga2.py` 74, 129 and 686, `runner.py` 10; a harness started by hand makes the folder again) and `tools/paper/render_parts.py` line 13.
+   - By 252.4 point 3: the fourteen other lines with `ask Haochen` in six files of the code (`run_search.py`, `hv_frame.py`, `spec_loop/__main__.py`, `agents/_harness.py`, `plain_base_bench.py`, `tools/paper/results_index.py`), and the README's sentence on messages that say it.
+   - By 252.4 point 5 (e): the old address in pages, in the sources pages of the development cases and in the probe scripts and results; the private repository stays on the web block list.
+   - By 252.3, item 4: the run script's branch for a case folder of JSON files and for a case workbook with `source.json` and `drawing.json`, with its texts (its refusal says "mixes the two forms", its comments at lines 17 to 23 and 38 describe both forms); the package's commands `from-json`, `source-from-json`, `roundtrip`, `compare` and `source-compare`, their help text and their tests.
+   - Records: `docs/optimization/sprint/oracle2/crop.json` line 3 and `tests/optim/test_crop_oracle2.py` line 149 (the crop record names `images/cs4.png`); `dev_cases/cs4/drawing.json` line 8 (the README's "Limits" explains it), the citation lines of `dev_cases/cs4/source.json`, `dev_cases/cs4_separation/source.json` and `oracle2/source.json`; the probe scripts and results under `tools/hysys_probes` (4 files name old places; they stay byte for byte, `pyproject.toml` excludes them from ruff).
+   - Made-up names in tests: the made-up clone of `tests/optim/test_case_study_scripts.py` keeps the folder names `case_studies` and `case_studies_excel` (the script takes its folder from its own place), and its docstring lines 1 to 4 name the old folders; `tests/optim/test_case_sheet_source_reader.py` 480, 481, 489 and 648 (made-up texts of a cell); `tests/optim/test_record_check.py` 2727 and 2737 (a made-up git repository with `images/drawing.png`).
+   - History in the new test file: `tests/optim/test_case_folder.py` lines 4, 5, 37, 173 and 216 say which folders it replaced and where the drawing stood.
+   - The upstream's loose list `requirements.txt` (untouched; the pinned list is `requirements_pinned.txt`).
+
 ## pytest runs (251.4, item 3)
 
 Before each start the names `HYSYS_IN_USE_*.md` in `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A` were listed (names alone): only `HYSYS_IN_USE_ADV_paper_run.md`, the advising session's own.
@@ -222,14 +240,15 @@ Before each start the names `HYSYS_IN_USE_*.md` in `C:\work\Sketch2Simulation_FY
 ## Notes on the walls
 
 - Before the order, while I looked for the newest amendment's number, one search printed the heading lines of amendments 246 to 250 of `briefs/AMENDMENTS.md`. Since then I read only the line number of `## 251.` and the text from that line on. No file of a set, no line of `FREEZE.md` and no value of a set was opened or printed.
+- Step 8 (b) and (c): the run script with `-PrintOnly` and the converter, both named by the order, read the workbooks and drawings of the sets; their output went into files under `C:\work\rel2_tmp\step8`, and only exit codes, counts of lines, the code words of the converter's lines and the top-level keys of the compare were printed. Every search over the tree left the six set folders and `FREEZE.md` out by path. The three review agents of step 8 (e) had the walls of the start message word for word, with no pytest and no run.
 
 ## Resume prompt
 
 ```
 You continue sprint work stream REL-S2 on machine A, in the working folder that progress/REL-S2.md names (W, branch release-cleanup; the note in N, branch sprint/rel-s2).
-Read docs/optimization/sprint/RULES.md, briefs/AMENDMENTS.md from the line "## 251." on, and progress/REL-S2.md in full.
+Read docs/optimization/sprint/RULES.md, briefs/AMENDMENTS.md from the line "## 251." on (251 and 252), and progress/REL-S2.md in full.
 git fetch; stay on release-cleanup in W (never switch to release); git pull --ff-only.
 Keep the walls of REL-S2's start message: never open a file of the sets Test1 to Test6 or FREEZE.md.
-Do the next step named in the RESUME block, editing only the files that amendment 251 names.
+Do the next step named in the RESUME block, editing only the files that amendments 251 and 252 name.
 Commit by path and push after each step and update this note. No HYSYS, no case run, no live model call.
 ```
