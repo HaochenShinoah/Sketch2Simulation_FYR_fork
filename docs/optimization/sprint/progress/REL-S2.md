@@ -2,7 +2,7 @@
 
 ## RESUME
 
-- Stands at: steps 0 to 6 of 251.3 done; the list of step 7 is in this note; 252.3 done (commit `1fc74b5c`). Next: the points 1 to 6 of 252.4, then step 8 of 251.3 once for both orders (252.4, point 7).
+- Stands at: steps 0 to 6 of 251.3 done; the list of step 7 is in this note; 252.3 done (commit `1fc74b5c`); 252.4 points 1 and 2 done (`69732255`, `d3378daa`). Next: the points 3 to 6 of 252.4, then step 8 of 251.3 once for both orders (252.4, point 7).
 - Order: `briefs/AMENDMENTS.md`, amendment 251 (commit `f146b41` of `sprint/dec7`), section 251.3, steps 0 to 9, with 251.4 (machine A and the hour for pytest).
 - Walls: those of REL-S2's start message (the sets, FREEZE.md, other folders, machine A, git, no install).
 
@@ -49,6 +49,15 @@
   - Item 4: the lines on `case-to-json`, on `runs\RUNNAME.sheets`, on what the JSON files of a run are and on what no stage reads stand as they were. No code and no test changed.
   - Check after the commit: the README holds no line with `from-json`, `source-from-json`, `` `compare` ``, `source-compare`, `roundtrip`, `From JSON files`, `two forms`, `JSON form`, `workbook form`, `either form`, `--image-file`, `--empty-pin`, `not_compared`, `key_order`, `absent_key` or `number_type`; no carriage return; `git status --short` printed nothing.
   - Kept in the code on purpose (item 4): the script's branch for a case folder of JSON files, and its branch for a case workbook with `source.json` and `drawing.json`; the README names neither. "lacks a file" in its list of refusals now reads against the four files.
+- 252.4 point 1, commit `69732255`: the name Sketch2Solve.
+  - `README.md`: the title `# Sketch2Solve`, and after the line of the licence badge the paragraph of two sentences of point 1 (a), word for word. The paragraph on Sketch2Simulation with its citation, the link to the upstream, the section "The pipeline of the original project" and the stage name `Sketch2Simulation Pipeline` are unchanged.
+  - `pyproject.toml` line 8: the description of point 1 (b); nothing else of the file. `sketch2sim/optim/results_page/template.html` line 6 and `build.py` lines 649 and 994: the words of point 1 (c), only between the tags.
+  - Checked first: the three files are unchanged since R, so the lines stood at their places of R; `git grep` over the tree (the sets and FREEZE.md left out) found the old title and the old description in these places alone, and no test or tool that names `pyproject`.
+  - PROOF: `git show --numstat HEAD`: `1 1 pyproject.toml`, `1 1 template.html`, `2 2 build.py` (and `3 1 README.md`). `ruff check` of `build.py`: all checks passed (as at R). pytest of `tests/optim/test_results_page.py`: 220 passed (table below). No carriage return in the four files.
+- 252.4 point 2, commit `d3378daa`: the install file.
+  - `git mv docs/optimization/sprint/setup/requirements_machine_A.txt requirements_pinned.txt`; the empty folder `setup` that stayed in W was removed (`rmdir`). Line 3 of the file names `requirements_pinned.txt`; the byte-order mark stays (EF BB BF), 170 lines, no carriage return, 3339 bytes before and 3305 after (34, the shorter path).
+  - `README.md`: one line held the old name (the install line), now `.venv\Scripts\python.exe -m pip install -r requirements_pinned.txt`; the row of the top files ends with `, requirements_pinned.txt`; the row of `docs/optimization/sprint/` lost ` and the install file (setup/)`.
+  - The commit named the old path too (`git commit -- OLD NEW README.md`). PROOF: `git show --numstat -M HEAD`: `1 1 docs/optimization/sprint/setup/requirements_machine_A.txt => requirements_pinned.txt` and `3 3 README.md`; `git ls-tree -r --name-only HEAD -- docs/optimization/sprint/setup` printed nothing; `git grep -n requirements_machine_A -- README.md` printed nothing; `git status --short` printed nothing. The top `requirements.txt` is unchanged since R. No code and no test names the file; the pages that do are in the list of point 6 (`DATA.md` lines 67 and 87).
 
 ## 252.3: the sentences removed from the README (for the page on the origin)
 
@@ -156,10 +165,11 @@ Before each start the names `HYSYS_IN_USE_*.md` in `C:\work\Sketch2Simulation_FY
 | `tests/test_offline_pipeline.py`, `tests/test_fixer_loop.py`, `tests/test_generated_script_runs.py`, `tests/optim/test_crop_oracle2.py` (`-q`, after step 5, before its commit) | 17:58:47 | 17:59:11 | `26 passed in 22.77s` |
 | `tests/optim/test_case_folder.py` (`-q`, step 6, before its commit) | 18:03:29 | 18:03:33 | `37 passed in 1.66s` |
 | `tests/optim/test_case_study_scripts.py`, `tests/optim/test_results_page.py` (`-q`, step 6, before its commit) | 18:03:39 | 18:08:33 | `335 passed in 292.00s (0:04:51)` |
+| `tests/optim/test_results_page.py` (`-q`, 252.4 point 1, before its commit) | 18:24:16 | 18:24:33 | `220 passed in 15.03s` |
 
 ## Next step
 
-- 252.4, point 1 (the name Sketch2Solve in the README title, `pyproject.toml` line 8 and the results page). Then the points 2 to 6, each with a commit of its own, and step 8 of 251.3 once (252.4, point 7).
+- 252.4, point 3 (`check Task Manager` in place of `ask Haochen` in four lines of `tools/sprint/run_case.py` and seven of `tests/optim/test_run_case.py`). Then the points 4 to 6, each with a commit of its own, and step 8 of 251.3 once (252.4, point 7).
 
 ## HYSYS runs
 
