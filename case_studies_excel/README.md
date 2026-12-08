@@ -8,7 +8,7 @@ Before the first run, set up the clone as the section "Before the first run" of 
 
 - A run: one start of the run script for one case. In this folder the script first converts the two workbooks into JSON files ("What the conversion writes, and where" below), then starts two commands, one after the other. Line 1 is the chain: the stages from the drawing to the dry run (`checks`, `fork`, `basis`, `d0`, `loop`, `accept`, `export`, `dry_run`). Line 2 is the search, the optimization itself; it starts only after line 1 has ended with exit 0, and not where `-StopAfter` is given.
 - A run of record: one of the project's own runs whose results are reported, started from the JSON folders of `case_studies` at one fixed commit.
-- `record_check`: the project's check that every input of a run of record is the file that git holds at the run's commit.
+- `record_check`: the project's check of a run of record. Among other things, it checks that every input of the run is the file that git holds at the run's commit.
 - The sets: the six test cases `Test1` to `Test6`. `cs4` is the development case.
 - The loaders: the code that reads a JSON file of a case (`answers.json`, `source.json`, `reactions.json`) and checks it against its format before a stage uses it.
 - `-Machine B`: `B` is only a short label of the computer, as in the run name `Test1_B1_xl`. Any label of at most 12 letters and digits does.
@@ -28,7 +28,7 @@ At the top of this folder stand `run_case_study.ps1` and `show_runs.ps1`, byte c
 
 ## A new case
 
-1. Make the case folder `case_studies_excel\CASE` beside the seven, where `CASE` is the case label: a short label of letters and digits (`_` and `-` are also taken), beginning with a letter or a digit.
+1. Make the case folder `case_studies_excel\CASE` beside the seven, where `CASE` is the case label: a short label of letters and digits (`_` and `-` are also taken), beginning with a letter or a digit, of at most 64 characters, since the chain takes no longer label (`CASE_LABEL` in `tools/sprint/run_case.py`).
 2. Write the two empty workbooks, from the root of the clone, with the environment of "Before the first run":
 
    ```powershell
@@ -116,6 +116,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\case_studies_excel\show_ru
 
 Begin with `-PrintOnly` at the end of the first line: it prints the converter's line and the two lines of the run, and it starts nothing and writes nothing. The parameters are those of `case_studies\README.md`, "Running one case". The usage lines inside the two copied scripts name `case_studies`, since the copies are byte copies; the same lines work with `case_studies_excel` in its place.
 
+A run whose line 2 ends with exit 0 also gets a results page, `runs\RUNNAME.results.html` beside the run folder (as `runs\Test1_B1_xl.results.html`), with its own console file `runs\RUNNAME.results.console.txt`; the window then shows `results page: runs\RUNNAME.results.html` once, just above the closing lines. Where no page is written, the window shows no such line, and the console file says why. The page step never changes the script's exit code. To build the page of a run by hand, start `.venv\Scripts\python.exe -m sketch2sim.optim.results_page --run runs\RUNNAME` from the root of the clone. `case_studies\README.md`, "Where the results go", says when a page is made.
+
 ## What the conversion writes, and where
 
 At the real start, before line 1, the script converts the two workbooks with `case-to-json` into the folder `runs\RUNNAME.sheets`. Neither `-PrintOnly` nor `-SearchOnly` converts. The conversion writes, in this order:
@@ -126,7 +128,7 @@ At the real start, before line 1, the script converts the two workbooks with `ca
 - `drawing.json`, with the case, the source file and its SHA-256, and the image's file name and its SHA-256;
 - the record `sheet_conversion.json`, with the SHA-256 of each workbook, of the image and of each file written.
 
-The converter's output goes to `runs\RUNNAME.sheets.console.txt`. The two lines then take `--answers` and `--source-sheet` from that folder, and `--reactions` where the conversion wrote that file. A Ctrl+C during the conversion stops the converter too (exit 130): the script waits for the converter's end, shows `run RUNNAME: this script stopped while the converter ran; converter exit 130; no line started`, starts no line and ends with exit 2. `case_studies\README.md`, "The workbook form", says the rest: what the window shows, a failed conversion, and `-SearchOnly`.
+The converter's output goes to `runs\RUNNAME.sheets.console.txt`. The two lines then take `--answers` and `--source-sheet` from that folder, and `--reactions` where the conversion wrote that file. A Ctrl+C during the conversion stops the converter too: it ends with exit 130, or with -1073741510 (0xC000013A) where the Ctrl+C comes before the converter's own handler, and the script takes either code as its own stop. The script waits for the converter's end, shows `run RUNNAME: this script stopped while the converter ran; converter exit N; no line started`, starts no line and ends with exit 2. `case_studies\README.md`, "The workbook form", says the rest: what the window shows, a failed conversion, and `-SearchOnly`.
 
 ## Limits
 

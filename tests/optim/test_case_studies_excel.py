@@ -62,7 +62,13 @@ def _files(folder: Path) -> set[str]:
 
 
 def _json(path: Path) -> Any:
-    return json.loads(path.read_bytes())
+    """The JSON in a file, or None where the file cannot be read or parsed: the guard of
+    ``_object`` in ``tests/optim/test_case_studies.py``, so that a file that does not parse
+    raises nothing, and pytest prints no text of a case among the arguments of a traceback."""
+    try:
+        return json.loads(path.read_bytes())
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return None
 
 
 def _sha(path: Path) -> str:

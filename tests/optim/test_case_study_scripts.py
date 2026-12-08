@@ -1717,3 +1717,220 @@ def test_search_only_in_the_workbook_form_takes_the_files_of_the_conversion(tmp_
                       " line 2 takes the files of that folder, as line 1 did")
     assert out[1] == "line 2: the search (stages 1 to 8 were line 1)"
     assert not (root / "runs" / "Case9_local1_xl.sheets.console.txt").exists()
+
+
+# ----------------------------------------------------------------------------- the results page
+
+# The one step after line 2 (amendment 235, 235.3 items 7 and 9 (d)): a stand-in for the command
+# python -m sketch2sim.optim.results_page as the package of the made-up clone, made as the stand-in
+# converter is. It notes each of its starts in the file page_calls.txt of the folder runs.
+PAGE = r'''"""A stand-in for python -m sketch2sim.optim.results_page: it notes its start in the file
+page_calls.txt of the folder runs, prints what it got, and ends as the plan file's key "page" says:
+it writes the page beside the run folder unless "write" is false, prints the page's path at exit 0,
+and ends with "exit" (0 by default); with "wait" (the file that it writes when it waits) it waits for
+a Ctrl+C of its console and then, after "hold" (seconds), ends with exit 130, as the package does."""
+import json
+import os
+import sys
+import time
+
+args = sys.argv[1:]
+with open(os.path.join("runs", "page_calls.txt"), "a", encoding="utf-8") as handle:
+    handle.write(json.dumps(args) + "\n")
+print("stand-in page argv", json.dumps(args))
+print("stand-in page cwd", os.getcwd())
+for name in ("PYTHONPATH", "PYTHONIOENCODING", "PYTHONUNBUFFERED"):
+    print("stand-in page", name, os.environ.get(name))
+sys.stdout.flush()
+print("stand-in page error output", file=sys.stderr, flush=True)
+with open("stand_in.json", encoding="utf-8") as handle:
+    plan = json.load(handle).get("page", {})
+if plan.get("wait"):
+    try:
+        with open(plan["wait"], "w", encoding="utf-8") as handle:
+            handle.write(str(os.getpid()))
+        time.sleep(90)
+    except KeyboardInterrupt:
+        print("stand-in page interrupted", flush=True)
+        time.sleep(plan.get("hold", 0))
+        sys.exit(130)
+    print("stand-in page: no Ctrl+C came", flush=True)
+    sys.exit(9)
+page = args[args.index("--run") + 1] + ".results.html"
+if plan.get("write", True):
+    with open(page, "w", encoding="utf-8") as handle:
+        handle.write("<!DOCTYPE html><title>made-up page</title>\n")
+code = plan.get("exit", 0)
+if code == 0:
+    print(page)
+sys.exit(code)
+'''
+# a package that Python cannot import: python -m ends with exit 1 before the stand-in runs
+CANNOT_START = 'raise ImportError("made-up: this package cannot be imported")\n'
+
+
+def put_page(root: Path, *, init: str = "") -> None:
+    """The stand-in as the package ``sketch2sim.optim.results_page`` of the made-up clone, with
+    ``init`` as its ``__init__.py``, committed there, so that git status stays clean; git ignores
+    ``__pycache__``, as the clone does."""
+    package = root / "sketch2sim" / "optim" / "results_page"
+    package.mkdir(parents=True)
+    for folder in (root / "sketch2sim", root / "sketch2sim" / "optim"):
+        if not (folder / "__init__.py").exists():
+            (folder / "__init__.py").write_bytes(b"")
+    (package / "__init__.py").write_text(init, encoding="utf-8", newline="\n")
+    (package / "__main__.py").write_text(PAGE, encoding="utf-8", newline="\n")
+    ignore = root / ".gitignore"
+    if "__pycache__/" not in ignore.read_text(encoding="ascii").splitlines():
+        with open(ignore, "a", encoding="ascii", newline="\n") as handle:
+            handle.write("__pycache__/\n")
+    git(root, "add", "--", ".gitignore", "sketch2sim")
+    git(root, "commit", "-q", "-m", "the stand-in results page")
+
+
+def closing(run: str) -> list[str]:
+    """The last three lines of a whole run whose line 1 wrote the level LA and line 2 the level LB, as
+    the script prints them without the step."""
+    return ["level: LB", "line 1 level: LA", f"run {run}: chain exit 0; search exit 0"]
+
+
+def page_rows(root: Path, run: str, code: int) -> list[str]:
+    """The step's console file, UTF-8 without a byte order mark: its first line with the facts and the
+    arguments, all that the command printed, and its last line with the command's exit code."""
+    rows = [row for row in console_text(root, f"{run}.results.console.txt").splitlines() if row.strip()]
+    assert rows[0].startswith("start ") and rows[0].endswith(
+        rf" ; args: -m sketch2sim.optim.results_page --run runs\{run}"), rows
+    assert ".env at the root: no" in rows[0] and "OPENAI_API_KEY in the window: yes" in rows[0], rows
+    assert re.fullmatch(rf"end \d{{4}}-\d\d-\d\d \d\d:\d\d:\d\d UTC ; exit {code}", rows[-1]), rows
+    return rows
+
+
+def page_calls(root: Path) -> list[list[str]]:
+    """The arguments of each start of the stand-in, in order."""
+    calls = root / "runs" / "page_calls.txt"
+    if not calls.exists():
+        return []
+    return [json.loads(row) for row in calls.read_text(encoding="utf-8").splitlines()]
+
+
+def test_a_whole_run_writes_the_results_page_and_one_line_above_the_closing_lines(tmp_path: Path) -> None:
+    root = make_tree(tmp_path, plan={"1": {"level": "LA"}, "2": {"level": "LB"}})
+    put_page(root)
+    # a page and a console file of an older run of the same name are written over (235.3 item 7 (f))
+    (root / "runs").mkdir()
+    for name in ("Case9_B1.results.html", "Case9_B1.results.console.txt"):
+        (root / "runs" / name).write_bytes(b"older\n")
+    result, out = run_lines(root, ["-Case", CASE, "-Machine", "B", "-Py", sys.executable])
+    assert result.returncode == 0, "\n".join(out) + result.stderr
+    # the one new line, once: after the audit of line 2 and above the closing lines, which stay as they are
+    line = r"results page: runs\Case9_B1.results.html"
+    assert out.count(line) == 1, out
+    assert_in_order(out, ["line 2: the search (stages 1 to 8 were line 1)",
+                          re.compile(re.escape("[10/10 audit] done: exit 0 in ") + r"0m0\ds"), line])
+    assert out[-4:] == [line] + closing("Case9_B1")
+    # the command got the run folder, once, and ran in the root with PYTHONPATH set to the root for it alone
+    assert page_calls(root) == [["--run", r"runs\Case9_B1"]]
+    rows = page_rows(root, "Case9_B1", 0)
+    assert f"stand-in page cwd {root}" in rows and f"stand-in page PYTHONPATH {root}" in rows
+    assert "stand-in page PYTHONIOENCODING utf-8" in rows and "stand-in page PYTHONUNBUFFERED 1" in rows
+    assert "stand-in page error output" in rows and r"runs\Case9_B1.results.html" in rows
+    assert "older" not in rows
+    assert (root / "runs" / "Case9_B1.results.html").read_text(encoding="utf-8").startswith("<!DOCTYPE html>")
+
+
+@pytest.mark.parametrize(("page", "init", "code"), [
+    ({"exit": 3, "write": False}, "", 3),
+    ({"exit": 5}, "", 5),
+    ({"write": False}, "", 0),
+    ({}, CANNOT_START, 1),
+], ids=["exit_3", "exit_5_beside_a_page", "exit_0_without_a_page", "a_module_that_cannot_start"])
+def test_a_results_page_step_that_writes_no_page_prints_no_line_and_keeps_the_closing_lines(
+        tmp_path: Path, page: dict, init: str, code: int) -> None:
+    # exit 3 (no page for this run), exit 5 (an error of the builder; here a page stands all the same), exit 0
+    # with no page, and a package that Python cannot import: no window line, the console file holds the
+    # reason, and the closing lines and the exit code are those of line 2 (235.3 item 7 (d) and (e))
+    root = make_tree(tmp_path, plan={"1": {"level": "LA"}, "2": {"level": "LB"}, "page": page})
+    put_page(root, init=init)
+    result, out = run_lines(root, ["-Case", CASE, "-Machine", "B", "-Py", sys.executable])
+    assert result.returncode == 0, "\n".join(out) + result.stderr
+    assert not any(line.startswith("results page") for line in out), out
+    assert out[-3:] == closing("Case9_B1")
+    rows = page_rows(root, "Case9_B1", code)
+    if init:
+        assert page_calls(root) == [], rows
+        assert any("made-up: this package cannot be imported" in row for row in rows), rows
+    else:
+        assert page_calls(root) == [["--run", r"runs\Case9_B1"]]
+
+
+@pytest.mark.parametrize(("plan", "args", "code", "last"), [
+    ({"1": {}, "2": {"fail_after": "search", "exit": 7}}, [], 7,
+     ["the search ended with exit 0; the command ended with exit 7 (see the audit line above);"
+      " no retry in this run folder", "run Case9_local1: chain exit 0; search exit 7"]),
+    ({"1": {}, "2": {"interrupt_at": "search", "stage_code": None, "child_started": False}}, [], INTERRUPTED,
+     ["run Case9_local1: chain exit 0; search interrupted at search (no exit code)", HYSYS_LEFT]),
+    ({"1": {"level": "LA"}, "2": {}}, ["-StopAfter", "basis"], 0,
+     ["level: LA", "run Case9_local1: chain exit 0; search not run"]),
+], ids=["line_2_exit_7", "line_2_interrupted", "a_check_run"])
+def test_the_results_page_step_does_not_start_without_a_line_2_that_ended_with_exit_0(
+        tmp_path: Path, plan: dict, args: list[str], code: int, last: list[str]) -> None:
+    root = make_tree(tmp_path, plan=plan)
+    put_page(root)
+    result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable, *args])
+    assert result.returncode & 0xFFFFFFFF == code, "\n".join(out) + result.stderr
+    assert out[-len(last):] == last
+    assert not any(line.startswith("results page") for line in out), out
+    assert page_calls(root) == []
+    for name in ("Case9_local1.results.console.txt", "Case9_local1.results.html"):
+        assert not (root / "runs" / name).exists()
+
+
+def test_one_real_ctrl_c_in_the_results_page_step_keeps_the_closing_lines_and_the_exit_code(tmp_path: Path) -> None:
+    # as the tests of one real Ctrl+C in the chain and in the conversion: one Ctrl+C goes to every process of
+    # the script's console while the stand-in waits, and the stand-in ends with exit 130 after a hold of 2 s, as
+    # the package does. The step writes its console file's last line and no window line; the closing lines and
+    # the exit code are those of line 2 (235.3 item 7 (e))
+    ready = tmp_path / "page_ready.txt"
+    plan = {"1": {"level": "LA"}, "2": {"level": "LB"}, "page": {"wait": str(ready), "hold": 2.0}}
+    root = make_tree(tmp_path, plan=plan)
+    put_page(root)
+    spec = {
+        "command": [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
+                    str(root / "case_studies" / RUN_SCRIPT.name), "-Case", CASE, "-Machine", "B",
+                    "-Py", sys.executable],
+        "cwd": str(root), "env": child_env(tmp_path), "ready": str(ready),
+        "window": str(tmp_path / "window.txt"), "result": str(tmp_path / "result.json"),
+    }
+    (tmp_path / "driver.py").write_text(DRIVER, encoding="utf-8")
+    (tmp_path / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
+    subprocess.run([sys.executable, str(tmp_path / "driver.py"), str(tmp_path / "spec.json")], cwd=tmp_path,
+                   creationflags=subprocess.CREATE_NO_WINDOW, timeout=300)
+    for _ in range(300):
+        if (tmp_path / "result.json").exists():
+            break
+        time.sleep(0.1)
+    seen = json.loads((tmp_path / "result.json").read_text(encoding="utf-8"))
+    if seen.get("abort"):
+        pytest.skip(seen["abort"])
+    window = (tmp_path / "window.txt").read_bytes().decode("utf-8", "replace")
+    out = [line.rstrip() for line in window.splitlines() if line.strip()]
+    assert seen.get("ready") and seen.get("sent") and not seen.get("killed"), (seen, out)
+    assert seen["exit"] == 0, (seen, out)
+    assert out[-3:] == closing("Case9_B1"), out
+    assert not any(line.startswith("results page") for line in out), out
+    assert not (root / "runs" / "Case9_B1.results.html").exists()
+    assert "stand-in page interrupted" in page_rows(root, "Case9_B1", 130)
+
+
+def test_a_whole_run_in_the_workbook_form_writes_the_results_page(tmp_path: Path) -> None:
+    plan = {"1": {"level": "LA"}, "2": {"level": "LB"}, "convert": {}}
+    root = make_tree(tmp_path, books="case", plan=plan)
+    put_page(root)
+    result, out = run_lines(root, ["-Case", CASE, "-Machine", "B", "-Py", sys.executable])
+    assert result.returncode == 0, "\n".join(out) + result.stderr
+    line = r"results page: runs\Case9_B1_xl.results.html"
+    assert out.count(line) == 1, out
+    assert out[-4:] == [line] + closing("Case9_B1_xl")
+    assert page_calls(root) == [["--run", r"runs\Case9_B1_xl"]]
+    assert r"runs\Case9_B1_xl.results.html" in page_rows(root, "Case9_B1_xl", 0)
+    assert (root / "runs" / "Case9_B1_xl.results.html").is_file()

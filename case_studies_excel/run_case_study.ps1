@@ -62,6 +62,9 @@
 # The console files: runs\RUNNAME.console.txt (line 1) and runs\RUNNAME.search.console.txt (line 2),
 # UTF-8 without a byte order mark: a first line with the facts and the arguments, everything the
 # command printed (both of its output streams, in order), and a last line "end TIME UTC ; exit N".
+# After a line 2 that ended with exit 0, one step writes the results page runs\RUNNAME.results.html (python -m
+# sketch2sim.optim.results_page, its output in runs\RUNNAME.results.console.txt) and prints one line above the
+# closing lines where the page was written; the closing lines and the exit code stay those of line 2.
 param(
     [string]$Case = '',
     [string]$Machine = 'local',
@@ -1195,11 +1198,11 @@ function Invoke-Convert {
                 }
             }
             # a Ctrl+C reaches the converter too: it ends with exit 130 (INTERRUPTED of the package), or with
-            # -1073741510 (0xC000013A) where the Ctrl+C comes before the package's own handler. The stop of this
+            # $InterruptCode (0xC000013A) where the Ctrl+C comes before the package's own handler. The stop of this
             # script is not raised inside the try: PowerShell does not cut the one call $child.WaitForExit() short
             # and checks for a stop at no point between it and $stopped = $false. So these two exits count as a
             # stop of this script (amendment 234, 234.4 item 6 (c))
-            if ($stopped -or $code -eq 130 -or $code -eq -1073741510) {
+            if ($stopped -or $code -eq 130 -or $code -eq $InterruptCode) {
                 Say ('run ' + $RunName + ': this script stopped while the converter ran; converter exit ' + $code + '; no line started (see the console file ' + $sheetsRel + '.console.txt)')
                 exit 2
             }
@@ -1294,6 +1297,50 @@ function Invoke-Line([int]$Number, [string[]]$LineArgs, [string]$Console) {
     return $result
 }
 
+function Invoke-ResultsPage($Result) {
+    # the results page (amendment 235, 235.3 item 7): only after line 2 ended with exit 0 and was not
+    # interrupted, and only where the package stands under the root, its command writes the page
+    # runs\RUNNAME.results.html beside the run folder, started as the lines are, with its output in
+    # runs\RUNNAME.results.console.txt (written new at each start). One window line where the page was
+    # written, else nothing: the console file holds the reason. Nothing here changes the closing lines
+    # or the exit code, which stay those of line 2
+    if ($null -eq $Result -or $Result.NoStart -or $Result.Where -or $Result.Code -ne 0) { return }
+    if (-not [System.IO.File]::Exists((Join-Path $Root 'sketch2sim\optim\results_page\__main__.py'))) { return }
+    $pageRel = $runRel + '.results.html'
+    $console = Join-Path $Root ($runRel + '.results.console.txt')
+    $pageArgs = @('-m', 'sketch2sim.optim.results_page', '--run', $runRel)
+    $child = $null
+    try {
+        $first = 'start ' + (Get-Facts) + ' ; args: ' + ($pageArgs -join ' ')
+        [System.IO.File]::WriteAllText($console, $first + "`r`n", $Utf8)
+        $child = Start-Line $pageArgs $console
+        $child.WaitForExit()
+    } catch [System.Management.Automation.PipelineStoppedException] {
+        throw
+    } catch {
+        try {
+            $why = 'the step could not start the command: ' + $_.Exception.Message + "`r`n"
+            [System.IO.File]::AppendAllText($console, $why, $Utf8)
+        } catch {
+        }
+    } finally {
+        if ($null -ne $child) {
+            try {
+                $child.WaitForExit()
+                $stamp = [DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss', $Invariant)
+                $last = 'end ' + $stamp + ' UTC ; exit ' + $child.ExitCode + "`r`n"
+                $bytes = [System.IO.File]::ReadAllBytes($console)
+                if ($bytes.Length -gt 0 -and $bytes[$bytes.Length - 1] -ne 10) { $last = "`r`n" + $last }
+                [System.IO.File]::AppendAllText($console, $last, $Utf8)
+                if ($child.ExitCode -eq 0 -and [System.IO.File]::Exists((Join-Path $Root $pageRel))) {
+                    Say ('results page: ' + $pageRel)
+                }
+            } catch {
+            }
+        }
+    }
+}
+
 # ---------------------------------------------------------------- the run
 [void](New-Item -ItemType Directory -Force -Path (Join-Path $Root 'runs'))
 [void](New-Item -ItemType Directory -Force -Path (Join-Path $Root ('logs\notes_' + $Machine)))
@@ -1313,5 +1360,11 @@ if (-not $SearchOnly) {
     }
 }
 $result2 = Invoke-Line 2 $line2 $console2
-Write-Closing 2 $result2
-exit $result2.Code
+try {
+    # the one step after line 2 (amendment 235, 235.3 item 7); the closing lines and the exit code below
+    # stay those of line 2, also where the step fails or a Ctrl+C stops it
+    Invoke-ResultsPage $result2
+} finally {
+    Write-Closing 2 $result2
+    exit $result2.Code
+}
