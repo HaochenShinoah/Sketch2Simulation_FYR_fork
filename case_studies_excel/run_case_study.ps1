@@ -45,8 +45,9 @@
 # to the command alone: the script sets no variable of this window and does not change its folder.
 # It never opens .env (it asks only whether the file stands and its length: a .env of 0 bytes counts
 # as none), never removes a marker, never ends a
-# process and makes no retry of its own. Its exit code is the exit code of the last command that
-# ran (2 where the conversion did not end with exit 0 or this script stopped while it ran); a
+# process and makes no retry of its own. Its exit code is the exit code of the last of the two lines
+# that ran, which the page step never changes (2 where the conversion did not end with exit 0 or this
+# script stopped while it ran); a
 # refusal says why in one line, writes nothing and ends with exit 2: an unknown argument (a
 # misspelt parameter), and before a real start (never with -PrintOnly) also a missing
 # tools\hysys_probes\results\probe16_cs4_oracle.hsc in a plain clone (every HYSYS stage of every case
@@ -54,14 +55,16 @@
 # and a HYSYS marker logs\notes_*\HYSYS_IN_USE_*.md that stands under the root.
 # One Ctrl+C reaches the chain, which ends its stage, runs its audit and writes its records: the
 # script then waits for the chain's end, writes the console file's last line, says where the chain
-# was interrupted and ends with the chain's code; it starts no line after it.
+# was interrupted and ends with the chain's code; it starts no line after it. A Ctrl+C during the page
+# step reaches its command too: the script waits for its end, then ends with line 2's closing lines and code.
 # Where line 2 does not end with exit 0, the script prints the note of the chain's last line word for
 # word (the chain says whether a retry may follow) and gives the -SearchOnly line only where the
 # search's row says its child did not start and the end row holds an exit code. Its last lines give
 # the level of level.json and of attempt_level.json (line 1's), where each stands.
-# The console files: runs\RUNNAME.console.txt (line 1) and runs\RUNNAME.search.console.txt (line 2),
-# UTF-8 without a byte order mark: a first line with the facts and the arguments, everything the
-# command printed (both of its output streams, in order), and a last line "end TIME UTC ; exit N".
+# The console files: runs\RUNNAME.console.txt (line 1), runs\RUNNAME.search.console.txt (line 2) and
+# runs\RUNNAME.results.console.txt (the page step), UTF-8 without a byte order mark: a first line with
+# the facts and the arguments, everything the command printed (both of its output streams, in order),
+# and a last line "end TIME UTC ; exit N".
 # After a line 2 that ended with exit 0, one step writes the results page runs\RUNNAME.results.html (python -m
 # sketch2sim.optim.results_page, its output in runs\RUNNAME.results.console.txt) and prints one line above the
 # closing lines where the page was written; the closing lines and the exit code stay those of line 2.
@@ -634,6 +637,8 @@ if ($SearchOnly) {
 } else {
     $takenNames = @($runRel, ($runRel + '.console.txt'), ($runRel + '.search.console.txt'))
     if ($Sheets) { $takenNames += @($sheetsRel, ($sheetsRel + '.console.txt')) }
+    # the page of the step after line 2 and its console file (amendment 236, 236.3 item 1)
+    $takenNames += @(($runRel + '.results.html'), ($runRel + '.results.console.txt'))
     foreach ($taken in $takenNames) {
         if (Test-Path -LiteralPath (Join-Path $Root $taken)) {
             Stop-Refused ($taken + ' stands already: a run name takes one line 1 and one line 2; give another -Attempt or -RunName')
@@ -1298,42 +1303,54 @@ function Invoke-Line([int]$Number, [string[]]$LineArgs, [string]$Console) {
 }
 
 function Invoke-ResultsPage($Result) {
-    # the results page (amendment 235, 235.3 item 7): only after line 2 ended with exit 0 and was not
-    # interrupted, and only where the package stands under the root, its command writes the page
-    # runs\RUNNAME.results.html beside the run folder, started as the lines are, with its output in
-    # runs\RUNNAME.results.console.txt (written new at each start). One window line where the page was
-    # written, else nothing: the console file holds the reason. Nothing here changes the closing lines
-    # or the exit code, which stay those of line 2
-    if ($null -eq $Result -or $Result.NoStart -or $Result.Where -or $Result.Code -ne 0) { return }
+    # the results page (amendment 235, 235.3 item 7, with 236.3 items 3 to 5): only after a line 2 that
+    # started, was not interrupted and ended with exit 0, and only where the package stands under the
+    # root, its command writes the page runs\RUNNAME.results.html beside the run folder, started as the
+    # lines are, with its output in runs\RUNNAME.results.console.txt (written new at each start, as
+    # Invoke-Convert writes its own). One window line where the page was written, else nothing: the
+    # console file holds the reason. Nothing here changes the closing lines or the exit code, which stay
+    # those of line 2; the step sets no deadline for its command
+    $ready = -not $Result.Where -and -not $Result.NoStart -and $Result.Code -eq 0
+    if (-not $ready) { return }
     if (-not [System.IO.File]::Exists((Join-Path $Root 'sketch2sim\optim\results_page\__main__.py'))) { return }
     $pageRel = $runRel + '.results.html'
     $console = Join-Path $Root ($runRel + '.results.console.txt')
     $pageArgs = @('-m', 'sketch2sim.optim.results_page', '--run', $runRel)
     $child = $null
+    $written = $false
+    $reason = $null
     try {
         $first = 'start ' + (Get-Facts) + ' ; args: ' + ($pageArgs -join ' ')
         [System.IO.File]::WriteAllText($console, $first + "`r`n", $Utf8)
+        $written = $true
         $child = Start-Line $pageArgs $console
         $child.WaitForExit()
     } catch [System.Management.Automation.PipelineStoppedException] {
         throw
     } catch {
-        try {
-            $why = 'the step could not start the command: ' + $_.Exception.Message + "`r`n"
-            [System.IO.File]::AppendAllText($console, $why, $Utf8)
-        } catch {
-        }
+        # an error of the step itself stays out of the window (236.3 item 5)
+        if ($null -eq $child) { $reason = 'the step could not start its command: ' + $_.Exception.Message }
     } finally {
         if ($null -ne $child) {
+            # also after a Ctrl+C: the command's end is waited for, and the console file gets its last line
+            $child.WaitForExit()
+            Write-EndLine $console $child.ExitCode
+            if ($child.ExitCode -eq 0 -and [System.IO.File]::Exists((Join-Path $Root $pageRel))) {
+                Say ('results page: ' + $pageRel)
+            }
+        } else {
+            # no command started (an error of the step, or a Ctrl+C before the start): where it can, the
+            # console file gets the reason and a last line with a code word in place of an exit code, and
+            # one not yet written this time is written new, with the arguments and without the facts
+            if ($null -eq $reason) { $reason = 'the step ended before its command started' }
             try {
-                $child.WaitForExit()
                 $stamp = [DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss', $Invariant)
-                $last = 'end ' + $stamp + ' UTC ; exit ' + $child.ExitCode + "`r`n"
-                $bytes = [System.IO.File]::ReadAllBytes($console)
-                if ($bytes.Length -gt 0 -and $bytes[$bytes.Length - 1] -ne 10) { $last = "`r`n" + $last }
-                [System.IO.File]::AppendAllText($console, $last, $Utf8)
-                if ($child.ExitCode -eq 0 -and [System.IO.File]::Exists((Join-Path $Root $pageRel))) {
-                    Say ('results page: ' + $pageRel)
+                $tail = $reason + "`r`n" + 'end ' + $stamp + ' UTC ; exit not_started' + "`r`n"
+                if ($written) {
+                    [System.IO.File]::AppendAllText($console, $tail, $Utf8)
+                } else {
+                    $head = 'start ' + $stamp + ' UTC ; args: ' + ($pageArgs -join ' ') + "`r`n"
+                    [System.IO.File]::WriteAllText($console, $head + $tail, $Utf8)
                 }
             } catch {
             }

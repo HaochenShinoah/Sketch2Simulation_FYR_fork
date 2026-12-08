@@ -268,12 +268,13 @@ def git(root: Path, *args: str) -> None:
 
 
 def make_tree(tmp_path: Path, *, reactions: bool = False, env_file: bool = False, plan: dict | None = None,
-              clone: bool = True, books: str = "") -> Path:
+              clone: bool = True, books: str = "", page: str | None = None) -> Path:
     """A made-up clone: the two scripts, one made-up case folder with the five files (and
     ``reactions.json`` where asked), the stand-in and its plan, and (with ``clone``) a git checkout
     with one commit; runs, logs, .env and the plan are ignored by git, as in the clone. With
     ``books`` (``case`` or ``both``) the case folder is in the workbook form, with the stand-in
-    converter (``put_books``)."""
+    converter (``put_books``). With ``page`` (the text of its ``__init__.py``) the stand-in of the
+    results page stands as its package (``put_page``)."""
     if clone and GIT is None:
         pytest.skip("git is missing: the made-up tree is a git checkout")
     root = tmp_path / "clone"
@@ -293,6 +294,8 @@ def make_tree(tmp_path: Path, *, reactions: bool = False, env_file: bool = False
         (root / ".env").write_bytes(b"made-up\n")
     if books:
         put_books(root, books)
+    if page is not None:
+        put_page(root, init=page)
     if clone:
         git(root, "init", "-q")
         git(root, "add", "-A")
@@ -1770,9 +1773,9 @@ CANNOT_START = 'raise ImportError("made-up: this package cannot be imported")\n'
 
 
 def put_page(root: Path, *, init: str = "") -> None:
-    """The stand-in as the package ``sketch2sim.optim.results_page`` of the made-up clone, with
-    ``init`` as its ``__init__.py``, committed there, so that git status stays clean; git ignores
-    ``__pycache__``, as the clone does."""
+    """The stand-in as the package ``sketch2sim.optim.results_page`` of the made-up clone, with an
+    ``__init__.py`` at each level (``init`` as its own), written before the commit of ``make_tree``
+    (amendment 236, 236.3 item 8 (a)); git ignores ``__pycache__``, as the clone does."""
     package = root / "sketch2sim" / "optim" / "results_page"
     package.mkdir(parents=True)
     for folder in (root / "sketch2sim", root / "sketch2sim" / "optim"):
@@ -1784,8 +1787,6 @@ def put_page(root: Path, *, init: str = "") -> None:
     if "__pycache__/" not in ignore.read_text(encoding="ascii").splitlines():
         with open(ignore, "a", encoding="ascii", newline="\n") as handle:
             handle.write("__pycache__/\n")
-    git(root, "add", "--", ".gitignore", "sketch2sim")
-    git(root, "commit", "-q", "-m", "the stand-in results page")
 
 
 def closing(run: str) -> list[str]:
@@ -1813,20 +1814,17 @@ def page_calls(root: Path) -> list[list[str]]:
     return [json.loads(row) for row in calls.read_text(encoding="utf-8").splitlines()]
 
 
+AUDIT_DONE = re.compile(re.escape("[10/10 audit] done: exit 0 in ") + r"0m0\ds")
+
+
 def test_a_whole_run_writes_the_results_page_and_one_line_above_the_closing_lines(tmp_path: Path) -> None:
-    root = make_tree(tmp_path, plan={"1": {"level": "LA"}, "2": {"level": "LB"}})
-    put_page(root)
-    # a page and a console file of an older run of the same name are written over (235.3 item 7 (f))
-    (root / "runs").mkdir()
-    for name in ("Case9_B1.results.html", "Case9_B1.results.console.txt"):
-        (root / "runs" / name).write_bytes(b"older\n")
+    root = make_tree(tmp_path, plan={"1": {"level": "LA"}, "2": {"level": "LB"}}, page="")
     result, out = run_lines(root, ["-Case", CASE, "-Machine", "B", "-Py", sys.executable])
     assert result.returncode == 0, "\n".join(out) + result.stderr
     # the one new line, once: after the audit of line 2 and above the closing lines, which stay as they are
     line = r"results page: runs\Case9_B1.results.html"
     assert out.count(line) == 1, out
-    assert_in_order(out, ["line 2: the search (stages 1 to 8 were line 1)",
-                          re.compile(re.escape("[10/10 audit] done: exit 0 in ") + r"0m0\ds"), line])
+    assert_in_order(out, ["line 2: the search (stages 1 to 8 were line 1)", AUDIT_DONE, line])
     assert out[-4:] == [line] + closing("Case9_B1")
     # the command got the run folder, once, and ran in the root with PYTHONPATH set to the root for it alone
     assert page_calls(root) == [["--run", r"runs\Case9_B1"]]
@@ -1834,7 +1832,6 @@ def test_a_whole_run_writes_the_results_page_and_one_line_above_the_closing_line
     assert f"stand-in page cwd {root}" in rows and f"stand-in page PYTHONPATH {root}" in rows
     assert "stand-in page PYTHONIOENCODING utf-8" in rows and "stand-in page PYTHONUNBUFFERED 1" in rows
     assert "stand-in page error output" in rows and r"runs\Case9_B1.results.html" in rows
-    assert "older" not in rows
     assert (root / "runs" / "Case9_B1.results.html").read_text(encoding="utf-8").startswith("<!DOCTYPE html>")
 
 
@@ -1849,12 +1846,12 @@ def test_a_results_page_step_that_writes_no_page_prints_no_line_and_keeps_the_cl
     # exit 3 (no page for this run), exit 5 (an error of the builder; here a page stands all the same), exit 0
     # with no page, and a package that Python cannot import: no window line, the console file holds the
     # reason, and the closing lines and the exit code are those of line 2 (235.3 item 7 (d) and (e))
-    root = make_tree(tmp_path, plan={"1": {"level": "LA"}, "2": {"level": "LB"}, "page": page})
-    put_page(root, init=init)
+    root = make_tree(tmp_path, plan={"1": {"level": "LA"}, "2": {"level": "LB"}, "page": page}, page=init)
     result, out = run_lines(root, ["-Case", CASE, "-Machine", "B", "-Py", sys.executable])
     assert result.returncode == 0, "\n".join(out) + result.stderr
     assert not any(line.startswith("results page") for line in out), out
-    assert out[-3:] == closing("Case9_B1")
+    # the step prints nothing: line 2's audit line stands right above the closing lines
+    assert AUDIT_DONE.fullmatch(out[-4]) and out[-3:] == closing("Case9_B1"), out
     rows = page_rows(root, "Case9_B1", code)
     if init:
         assert page_calls(root) == [], rows
@@ -1863,23 +1860,26 @@ def test_a_results_page_step_that_writes_no_page_prints_no_line_and_keeps_the_cl
         assert page_calls(root) == [["--run", r"runs\Case9_B1"]]
 
 
-@pytest.mark.parametrize(("plan", "args", "code", "last"), [
+@pytest.mark.parametrize(("plan", "args", "code", "last", "page"), [
     ({"1": {}, "2": {"fail_after": "search", "exit": 7}}, [], 7,
      ["the search ended with exit 0; the command ended with exit 7 (see the audit line above);"
-      " no retry in this run folder", "run Case9_local1: chain exit 0; search exit 7"]),
+      " no retry in this run folder", "run Case9_local1: chain exit 0; search exit 7"], ""),
     ({"1": {}, "2": {"interrupt_at": "search", "stage_code": None, "child_started": False}}, [], INTERRUPTED,
-     ["run Case9_local1: chain exit 0; search interrupted at search (no exit code)", HYSYS_LEFT]),
+     ["run Case9_local1: chain exit 0; search interrupted at search (no exit code)", HYSYS_LEFT], ""),
     ({"1": {"level": "LA"}, "2": {}}, ["-StopAfter", "basis"], 0,
-     ["level: LA", "run Case9_local1: chain exit 0; search not run"]),
-], ids=["line_2_exit_7", "line_2_interrupted", "a_check_run"])
+     ["level: LA", "run Case9_local1: chain exit 0; search not run"], ""),
+    # a whole run in a clone without the package (236.3 item 3): the step does not start
+    ({"1": {"level": "LA"}, "2": {"level": "LB"}}, [], 0, closing("Case9_local1"), None),
+], ids=["line_2_exit_7", "line_2_interrupted", "a_check_run", "no_package"])
 def test_the_results_page_step_does_not_start_without_a_line_2_that_ended_with_exit_0(
-        tmp_path: Path, plan: dict, args: list[str], code: int, last: list[str]) -> None:
-    root = make_tree(tmp_path, plan=plan)
-    put_page(root)
+        tmp_path: Path, plan: dict, args: list[str], code: int, last: list[str], page: str | None) -> None:
+    root = make_tree(tmp_path, plan=plan, page=page)
     result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable, *args])
     assert result.returncode & 0xFFFFFFFF == code, "\n".join(out) + result.stderr
     assert out[-len(last):] == last
     assert not any(line.startswith("results page") for line in out), out
+    if page is None:
+        assert AUDIT_DONE.fullmatch(out[-4]), out
     assert page_calls(root) == []
     for name in ("Case9_local1.results.console.txt", "Case9_local1.results.html"):
         assert not (root / "runs" / name).exists()
@@ -1892,8 +1892,7 @@ def test_one_real_ctrl_c_in_the_results_page_step_keeps_the_closing_lines_and_th
     # the exit code are those of line 2 (235.3 item 7 (e))
     ready = tmp_path / "page_ready.txt"
     plan = {"1": {"level": "LA"}, "2": {"level": "LB"}, "page": {"wait": str(ready), "hold": 2.0}}
-    root = make_tree(tmp_path, plan=plan)
-    put_page(root)
+    root = make_tree(tmp_path, plan=plan, page="")
     spec = {
         "command": [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
                     str(root / "case_studies" / RUN_SCRIPT.name), "-Case", CASE, "-Machine", "B",
@@ -1924,8 +1923,7 @@ def test_one_real_ctrl_c_in_the_results_page_step_keeps_the_closing_lines_and_th
 
 def test_a_whole_run_in_the_workbook_form_writes_the_results_page(tmp_path: Path) -> None:
     plan = {"1": {"level": "LA"}, "2": {"level": "LB"}, "convert": {}}
-    root = make_tree(tmp_path, books="case", plan=plan)
-    put_page(root)
+    root = make_tree(tmp_path, books="case", plan=plan, page="")
     result, out = run_lines(root, ["-Case", CASE, "-Machine", "B", "-Py", sys.executable])
     assert result.returncode == 0, "\n".join(out) + result.stderr
     line = r"results page: runs\Case9_B1_xl.results.html"
@@ -1934,3 +1932,67 @@ def test_a_whole_run_in_the_workbook_form_writes_the_results_page(tmp_path: Path
     assert page_calls(root) == [["--run", r"runs\Case9_B1_xl"]]
     assert r"runs\Case9_B1_xl.results.html" in page_rows(root, "Case9_B1_xl", 0)
     assert (root / "runs" / "Case9_B1_xl.results.html").is_file()
+
+
+@pytest.mark.parametrize("taken", ["runs\\Case9_local1.results.html", "runs\\Case9_local1.results.console.txt"])
+def test_refused_where_the_results_page_or_its_console_file_stands_but_not_with_search_only(
+        tmp_path: Path, taken: str) -> None:
+    # amendment 236, 236.3 items 1 and 8 (d): without -SearchOnly the page of the run name and its console file
+    # are taken names too; with -SearchOnly no taken name is asked
+    root = make_tree(tmp_path, page="")
+    (root / "runs").mkdir()
+    (root / taken).write_bytes(b"made-up\n")
+    before = snapshot(root)
+    assert_refused(run_script(root, ["-Case", CASE, "-Py", sys.executable]), root, before,
+                   f"refused: {taken} stands already: a run name takes one line 1 and one line 2")
+    (root / "runs" / "Case9_local1").mkdir()
+    result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable, "-SearchOnly"])
+    assert result.returncode == 0, "\n".join(out) + result.stderr
+    assert out[0] == "line 2: the search (stages 1 to 8 were line 1)"
+    assert out[-1] == "run Case9_local1: chain not run (-SearchOnly); search exit 0"
+
+
+@pytest.mark.parametrize(("page", "code"), [({}, 0), ({"exit": 3, "write": False}, 3)],
+                         ids=["exit_0_replaces_the_page", "exit_3_leaves_the_older_page"])
+def test_search_only_writes_the_results_page_anew_only_where_its_command_ends_with_exit_0(
+        tmp_path: Path, page: dict, code: int) -> None:
+    # 236.3 items 1 and 6: a -SearchOnly start whose line 2 ends with exit 0 reaches the step; the page of an
+    # earlier search of the run stands and refuses nothing; the command's exit 0 replaces it, any other exit
+    # leaves it as it was; the step's console file is written new at each start
+    root = make_tree(tmp_path, plan={"1": {"level": "LA"}, "2": {"level": "LB"}}, page="")
+    first, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable])
+    assert first.returncode == 0, "\n".join(out) + first.stderr
+    older = root / "runs" / "Case9_local1.results.html"
+    older.write_bytes(b"made-up older page\n")
+    set_plan(root, {"1": {}, "2": {"level": "LB"}, "page": page})
+    again, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable, "-SearchOnly"])
+    assert again.returncode == 0, "\n".join(out) + again.stderr
+    assert out[0] == "line 2: the search (stages 1 to 8 were line 1)"
+    last = ["level: LB", "line 1 level: LA", "run Case9_local1: chain not run (-SearchOnly); search exit 0"]
+    line = r"results page: runs\Case9_local1.results.html"
+    if code == 0:
+        assert out[-4:] == [line] + last, out
+        assert older.read_text(encoding="utf-8").startswith("<!DOCTYPE html>")
+    else:
+        assert AUDIT_DONE.fullmatch(out[-4]) and out[-3:] == last, out
+        assert older.read_bytes() == b"made-up older page\n"
+    assert page_calls(root) == [["--run", r"runs\Case9_local1"]] * 2
+    rows = page_rows(root, "Case9_local1", code)
+    assert [row for row in rows if row.startswith(("start ", "end "))] == [rows[0], rows[-1]], rows
+
+
+def test_an_error_of_the_results_page_step_stays_out_of_the_window(tmp_path: Path) -> None:
+    # 236.3 item 5: a folder at the place of the step's console file (with -SearchOnly no start refuses it): the
+    # file cannot be written and the command does not start; the window shows nothing of the step, and the
+    # closing lines and the exit code are those of line 2
+    root = make_tree(tmp_path, plan={"1": {}, "2": {"level": "LB"}}, page="")
+    (root / "runs" / "Case9_local1.results.console.txt").mkdir(parents=True)
+    (root / "runs" / "Case9_local1").mkdir()
+    result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable, "-SearchOnly"])
+    assert result.returncode == 0, "\n".join(out) + result.stderr
+    assert AUDIT_DONE.fullmatch(out[-3]), out
+    assert out[-2:] == ["level: LB", "run Case9_local1: chain not run (-SearchOnly); search exit 0"]
+    assert not any("results" in line for line in out), out
+    assert page_calls(root) == []
+    assert (root / "runs" / "Case9_local1.results.console.txt").is_dir()
+    assert not (root / "runs" / "Case9_local1.results.html").exists()
