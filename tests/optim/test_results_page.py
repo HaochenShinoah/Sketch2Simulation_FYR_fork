@@ -1955,7 +1955,7 @@ def test_the_run_script_names_the_page_with_the_ending_of_the_package():
     package's ending, in the line of the taken names and in the step's ``$pageRel``. A failure
     names the count alone."""
     needle = "$runRel + '" + build.PAGE_SUFFIX + "'"
-    count = (ROOT / "case_studies" / "run_case_study.ps1").read_bytes().decode("ascii").count(needle)
+    count = (ROOT / "case" / "run_case_study.ps1").read_bytes().decode("ascii").count(needle)
     assert count == 2, count
 
 

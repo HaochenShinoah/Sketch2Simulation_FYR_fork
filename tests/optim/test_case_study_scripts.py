@@ -39,8 +39,8 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
-RUN_SCRIPT = REPO / "case_studies" / "run_case_study.ps1"
-SHOW_SCRIPT = REPO / "case_studies" / "show_runs.ps1"
+RUN_SCRIPT = REPO / "case" / "run_case_study.ps1"
+SHOW_SCRIPT = REPO / "case" / "show_runs.ps1"
 POWERSHELL = shutil.which("powershell.exe") or shutil.which("powershell")
 GIT = shutil.which("git")
 
@@ -49,7 +49,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 CASE = "Case9"
-FIVE = ("answers.json", "source.json", "drawing.json", f"setting_{CASE}.xlsx", f"downloads\\{CASE}.png")
+FIVE = ("answers.json", "source.json", "drawing.json", f"setting_{CASE}.xlsx", f"{CASE}.png")
 SHARED_BEGIN = "# ---- shared reading of the run records: begin"
 SHARED_END = "# ---- shared reading of the run records: end"
 INTERRUPTED = 0xC000013A
@@ -278,7 +278,7 @@ def make_tree(tmp_path: Path, *, reactions: bool = False, env_file: bool = False
     if clone and GIT is None:
         pytest.skip("git is missing: the made-up tree is a git checkout")
     root = tmp_path / "clone"
-    (root / "case_studies" / CASE / "downloads").mkdir(parents=True)
+    (root / "case_studies" / CASE).mkdir(parents=True)
     shutil.copyfile(RUN_SCRIPT, root / "case_studies" / RUN_SCRIPT.name)
     shutil.copyfile(SHOW_SCRIPT, root / "case_studies" / SHOW_SCRIPT.name)
     folder = root / "case_studies" / CASE
@@ -404,7 +404,7 @@ def test_print_only_prints_the_two_lines_exactly(tmp_path: Path, reactions: bool
     result = run_script(root, ["-Case", CASE, "-Machine", "B", "-Attempt", "2", "-Py", sys.executable, "-PrintOnly"])
     assert result.returncode == 0, result.stdout + result.stderr
     line1 = (
-        r"tools\sprint\run_case.py --kind development --case Case9 --image case_studies\Case9\downloads\Case9.png"
+        r"tools\sprint\run_case.py --kind development --case Case9 --image case_studies\Case9\Case9.png"
         r" --workbook case_studies\Case9\setting_Case9.xlsx --answers case_studies\Case9\answers.json"
         r" --source-sheet case_studies\Case9\source.json --run-folder runs\Case9_B2"
         r" --marker logs\notes_B\HYSYS_IN_USE_CS-B.md --deadline-min 460 --agents on --live-llm"
@@ -412,7 +412,7 @@ def test_print_only_prints_the_two_lines_exactly(tmp_path: Path, reactions: bool
         r" --backbone-evals 24 --seed 1 --search-nets test"
     )
     line2 = (
-        r"tools\sprint\run_case.py --kind development --case Case9 --image case_studies\Case9\downloads\Case9.png"
+        r"tools\sprint\run_case.py --kind development --case Case9 --image case_studies\Case9\Case9.png"
         r" --workbook case_studies\Case9\setting_Case9.xlsx --answers case_studies\Case9\answers.json"
         r" --source-sheet case_studies\Case9\source.json --run-folder runs\Case9_B2"
         r" --marker logs\notes_B\HYSYS_IN_USE_CS-B.md --deadline-min 1800 --agents on --live-llm"
@@ -444,7 +444,7 @@ def test_print_only_in_the_json_form_prints_exactly_its_lines(tmp_path: Path, re
     before = snapshot(root)
     result = run_script(root, ["-Case", CASE, "-Machine", "B", "-Attempt", "2", "-Py", sys.executable, "-PrintOnly"])
     assert result.returncode == 0, result.stdout + result.stderr
-    head = (r"tools\sprint\run_case.py --kind development --case Case9 --image case_studies\Case9\downloads\Case9.png"
+    head = (r"tools\sprint\run_case.py --kind development --case Case9 --image case_studies\Case9\Case9.png"
             r" --workbook case_studies\Case9\setting_Case9.xlsx --answers case_studies\Case9\answers.json"
             r" --source-sheet case_studies\Case9\source.json --run-folder runs\Case9_B2"
             r" --marker logs\notes_B\HYSYS_IN_USE_CS-B.md")
@@ -1347,12 +1347,12 @@ def workbook_lines(books: str, run: str, machine: str) -> list[str]:
     if books == "both":
         source = sheets + r"\source.json"
         convert += (rf" --source-workbook case_studies\{CASE}\{SOURCE_BOOK}"
-                    rf" --image case_studies\{CASE}\downloads\{CASE}.png")
+                    rf" --image case_studies\{CASE}\{CASE}.png")
     else:
         source = rf"case_studies\{CASE}\source.json"
         convert += f" --source-sheet {source}"
     head = (rf"tools\sprint\run_case.py --kind development --case {CASE}"
-            rf" --image case_studies\{CASE}\downloads\{CASE}.png --workbook case_studies\{CASE}\setting_{CASE}.xlsx"
+            rf" --image case_studies\{CASE}\{CASE}.png --workbook case_studies\{CASE}\setting_{CASE}.xlsx"
             rf" --answers {sheets}\answers.json --source-sheet {source}"
             rf" --run-folder runs\{run} --marker logs\notes_{machine}\HYSYS_IN_USE_CS-{machine}.md")
     return [f"converter: {convert}", f"line 1: {head} --deadline-min 460{FLAGS} --stop-after dry_run{NETS}",
@@ -1485,7 +1485,7 @@ def test_a_file_that_excel_writes_beside_an_open_workbook_does_not_count(tmp_pat
         ("case", [], ["source.json"], "lacks source.json"),
         ("case", [], ["drawing.json"], "lacks drawing.json"),
         ("both", [], ["setting_Case9.xlsx"], "lacks setting_Case9.xlsx"),
-        ("both", [], ["downloads\\Case9.png"], "lacks downloads\\Case9.png"),
+        ("both", [], ["Case9.png"], "lacks Case9.png"),
     ],
     ids=["case_answers", "case_reactions", "case_both_json", "source_source", "source_drawing", "source_both_json",
          "first_of_two", "source_book_alone", "no_source", "no_source_json", "no_drawing", "no_setting", "no_image"],
