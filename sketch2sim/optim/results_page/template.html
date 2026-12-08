@@ -15,24 +15,16 @@
 -->
 <style>
 :root{
-  color-scheme:light;
-  --plane:#f9f9f9;--surface:#ffffff;--ink:#191919;--ink2:#666666;
-  --grid:#e7e7e7;--axis:#c2c2c2;--border:rgba(11,11,11,.10);
-  --accent:#257de0;--muted:#858585;--soft:#9a9a9a;--chip:#f1f3f5;
-}
-@media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){
-    color-scheme:dark;
-    --plane:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;
-    --grid:#303030;--axis:#474747;--border:rgba(255,255,255,.10);
-    --accent:#338ced;--muted:#8f8f8f;--soft:#6f6f6f;--chip:#242424;
-  }
-}
-:root[data-theme="dark"]{
   color-scheme:dark;
   --plane:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;
   --grid:#303030;--axis:#474747;--border:rgba(255,255,255,.10);
   --accent:#338ced;--muted:#8f8f8f;--soft:#6f6f6f;--chip:#242424;
+}
+:root[data-theme="light"]{
+  color-scheme:light;
+  --plane:#f9f9f9;--surface:#ffffff;--ink:#191919;--ink2:#666666;
+  --grid:#e7e7e7;--axis:#c2c2c2;--border:rgba(11,11,11,.10);
+  --accent:#257de0;--muted:#858585;--soft:#9a9a9a;--chip:#f1f3f5;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--plane);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -158,7 +150,7 @@ const D = JSON.parse(document.getElementById("page-data").textContent);
 // the SVG namespace, as the page's own svg element has it: the page holds no network address
 const NS = document.getElementById("parallel").namespaceURI;
 // the page's script stays ASCII; DASH marks an at_limit that is not known, as in the tables
-const EPS = String.fromCharCode(0x3b5), DOT = String.fromCharCode(0xb7), DASH = String.fromCharCode(0x2014);
+const DOT = String.fromCharCode(0xb7), DASH = String.fromCharCode(0x2014);
 const byId = new Map(D.points.map(p => [p.id, p]));
 
 // ---------------------------------------------------------------- helpers
@@ -217,7 +209,7 @@ function valueText(key, v) {
 const tip = document.getElementById("tip");
 function showTip(evt, p) {
   const rows = D.metrics.map(k => `<tr><td>${escHtml(D.labels_plain[k])}</td><td>${valueText(k, p.v[k])}</td></tr>`);
-  const kind = p.plain ? "plain Pareto" : `kept only by ${EPS}`;
+  const kind = p.plain ? "plain Pareto" : "not plain Pareto";
   tip.innerHTML = `<b>Design ${p.id} ${DOT} ${kind}</b><table>${rows.join("")}`
     + '<tr><td>At limit</td><td id="tip-limit"></td></tr></table>';
   // the names of at_limit are texts of the run: set as text, never read as markup
@@ -438,7 +430,7 @@ function drawParallel() {
     const pts = keys.map((k, i) => `${PC.x0 + i * gap},${y(k, i, p.v[k])}`).join(" ");
     const cls = (p.plain ? "ln-pc-plain" : "ln-pc-eps") + (selected(p) ? "" : " dim");
     const line = svgEl(pc, "polyline", {points: pts, class: cls});
-    svgEl(line, "title", {}, `Design ${p.id} ${DOT} ` + (p.plain ? "plain Pareto" : `kept only by ${EPS}`));
+    svgEl(line, "title", {}, `Design ${p.id} ${DOT} ` + (p.plain ? "plain Pareto" : "not plain Pareto"));
   }
 }
 function draw() {

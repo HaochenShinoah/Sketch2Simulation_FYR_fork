@@ -1,5 +1,5 @@
 """Tests of the results page, ``sketch2sim.optim.results_page`` (amendment 235, 235.3 items 4 to 6
-and 9 (b), (c); amendment 236, 236.3 items 7 and 9 to 19).
+and 9 (b), (c); amendment 236, 236.3 items 7 and 9 to 19; amendment 237, 237.2 and 237.6).
 
 Every run folder here is made up by the test under pytest's temporary folder, with made-up names
 and numbers alone: a few points with a known plain set and known pair fronts. No file of a real
@@ -418,29 +418,142 @@ def test_the_template_lies_beside_the_module_and_every_slot_is_filled(tmp_path, 
 
 
 def test_the_fixed_sentences_of_parts_1_and_2(tmp_path, capsys):
-    """The fixed sentences of parts 1 and 2 in the template's words (``build.PART1_LEAD``,
-    ``PART1_VALUES``, ``PART1_SWITCH`` and ``PART2_LEAD``): a change of their words is a change
-    there and here."""
+    """The fixed sentences of parts 1 and 2: the template's sentences with the corrected words of
+    237.6 (the constants ``PART1_*``, ``PART2_*`` and ``PAIRS_*`` of ``build``): a change of their
+    words is a change there and here. The forms for other counts: the five fronts below."""
     _, page = built(tmp_path, capsys)
     eps = "&epsilon;"
     assert (
         '<p class="lead">All 7 designs here are the front that F1 delivered (status <code>verified_front</code>). '
-        "Each was solved a second time, cold from the base case, and is delivered when that solve converges and "
-        f"keeps every limit within its tolerance {eps}<sub>g</sub>. A design leaves this front only when another "
-        "checked design is better in all three objectives, each by more than that objective's tolerance "
-        f"{eps}. So this is an <strong>{eps}-Pareto front</strong>, not an exact Pareto front: 5 of the 7 "
-        f"designs form the plain Pareto front (part 2), and the other 2 stay because of {eps}.</p>"
+        "Each was solved once more to verify it, cold from the base case, and is delivered only if this verify "
+        f"solve converges and breaks no limit by more than its tolerance {eps}<sub>g</sub>. A design is not on "
+        "this front when another delivered design is better in all three objectives, each by more than that "
+        f"objective's tolerance {eps}. So this is an <strong>{eps}-Pareto front</strong>, not an exact Pareto "
+        f"front: 5 of the 7 designs form the plain Pareto front (part 2), and the other 2 stay by the {eps} rule "
+        "above.</p>"
     ) in page
-    assert '<p class="small">Values of the second solve (<code>metrics_verified</code> in ' \
+    assert '<p class="small">Values of the verify solve (<code>metrics_verified</code> in ' \
            "<code>pareto_front.json</code>). Labels mark " in page  # fmt: skip
-    assert f"<span>Show the 2 designs kept only by {eps} (off: the plain Pareto front alone)</span>" in page
+    assert "<span>Show the designs that are not plain Pareto (off: the plain Pareto front alone)</span>" in page
     assert (
         '<p class="lead">5 of the 7 delivered designs: no other delivered design is at least as good in all '
-        "three objectives and better in one (values of the second solve; the rule of "
+        "three objectives and better in one (values of the verify solve; the rule of "
         "<code>front.counts.strict_front_points</code>). In each chart the filled designs, joined by the line, "
         "are those that no other of these 5 designs beats in the chart's two objectives; a hollow design is "
         "beaten in that pair and stays on the front through the third objective.</p>"
     ) in page
+
+
+STATE = "(status <code>verified_front</code>)"
+SOLVE = (
+    "was solved once more to verify it, cold from the base case, and is delivered only if this verify solve "
+    "converges and breaks no limit by more than its tolerance &epsilon;<sub>g</sub>. A design is not on this front "
+    "when another delivered design is better in all three objectives, each by more than that objective's "
+    "tolerance &epsilon;. So this is an <strong>&epsilon;-Pareto front</strong>"
+)
+VERIFY = (
+    "no other delivered design is at least as good in all three objectives and better in one (values of the "
+    "verify solve; the rule of <code>front.counts.strict_front_points</code>)."
+)
+CHARTS = (
+    "In each chart the filled designs, joined by the line, are those that no other of these {} designs beats in "
+    "the chart's two objectives; a hollow design is beaten in that pair and stays on the front through the third "
+    "objective."
+)
+FILLED = "In each chart this design is filled."
+NOT_PLAIN = "Not plain Pareto, kept by the &epsilon; rule ({})"
+FIVE_FRONTS = {
+    # 237.6 item 11 (b): the readings (CapEx, OpEx, CO2e, energy, purity), made up, and the whole words
+    "n 7, plain 5, not plain 2": (
+        POINTS,
+        f"All 7 designs here are the front that F1 delivered {STATE}. Each {SOLVE}, not an exact Pareto front: 5 "
+        "of the 7 designs form the plain Pareto front (part 2), and the other 2 stay by the &epsilon; rule above.",
+        f"5 of the 7 delivered designs: {VERIFY} {CHARTS.format(5)}",
+        ["7 designs", "5 designs"], ["Plain Pareto (5)", NOT_PLAIN.format(2)],
+        ["Table of the 7 delivered designs", "Table of the 5 plain Pareto designs"],
+    ),
+    "n 3, every design plain": (
+        {1: (1.0, 3.0, 2.0, 5.0, 0.5), 2: (2.0, 2.0, 1.0, 5.0, 0.5), 3: (3.0, 1.0, 3.0, 5.0, 0.5)},
+        f"All 3 designs here are the front that F1 delivered {STATE}. Each {SOLVE}; here all 3 designs also form "
+        "the plain Pareto front (part 2).",
+        f"3 of the 3 delivered designs: {VERIFY} {CHARTS.format(3)}",
+        ["3 designs", "3 designs"], ["Plain Pareto (3)", NOT_PLAIN.format(0)],
+        ["Table of the 3 delivered designs", "Table of the 3 plain Pareto designs"],
+    ),
+    "one design": (
+        {21: (2.0, 3.0, 4.0, 5.0, 0.5)},
+        f"The 1 design here is the front that F1 delivered {STATE}. It {SOLVE}; here the 1 design is also the plain "
+        "Pareto front (part 2).",
+        f"The 1 delivered design: {VERIFY} {FILLED}",
+        ["1 design", "1 design"], ["Plain Pareto (1)", NOT_PLAIN.format(0)],
+        ["Table of the 1 delivered design", "Table of the 1 plain Pareto design"],
+    ),
+    "n 2, plain 1, not plain 1": (
+        {1: (1.0, 1.0, 1.0, 5.0, 0.5), 2: (2.0, 2.0, 2.0, 5.0, 0.5)},
+        f"All 2 designs here are the front that F1 delivered {STATE}. Each {SOLVE}, not an exact Pareto front: 1 "
+        "of the 2 designs forms the plain Pareto front (part 2), and the other 1 stays by the &epsilon; rule above.",
+        f"1 of the 2 delivered designs: {VERIFY} {FILLED}",
+        ["2 designs", "1 design"], ["Plain Pareto (1)", NOT_PLAIN.format(1)],
+        ["Table of the 2 delivered designs", "Table of the 1 plain Pareto design"],
+    ),
+    "n 3, plain 2, not plain 1": (
+        {1: (1.0, 2.0, 1.0, 5.0, 0.5), 2: (2.0, 1.0, 1.0, 5.0, 0.5), 3: (3.0, 3.0, 3.0, 5.0, 0.5)},
+        f"All 3 designs here are the front that F1 delivered {STATE}. Each {SOLVE}, not an exact Pareto front: 2 "
+        "of the 3 designs form the plain Pareto front (part 2), and the other 1 stays by the &epsilon; rule above.",
+        f"2 of the 3 delivered designs: {VERIFY} {CHARTS.format(2)}",
+        ["3 designs", "2 designs"], ["Plain Pareto (2)", NOT_PLAIN.format(1)],
+        ["Table of the 3 delivered designs", "Table of the 2 plain Pareto designs"],
+    ),
+}
+
+
+def _front_page(tmp_path: Path, capsys: pytest.CaptureFixture[str], readings: dict[int, tuple[Any, ...]]) -> str:
+    return built(tmp_path, capsys, front=front_record(readings, extreme_ids=None))[1]
+
+
+@pytest.mark.parametrize("form", list(FIVE_FRONTS))
+def test_the_words_of_parts_1_and_2_for_five_fronts(tmp_path, capsys, form):
+    """237.6 item 11 (b): for each made-up front, whole, the lead of part 1 and that of part 2, both
+    badges, both entries of the legend, the text of the switch and the summaries of the two tables.
+    The fifth front tells the two conditions of the last sentence of part 1 apart."""
+    readings, lead1, lead2, badges, legend, summaries = FIVE_FRONTS[form]
+    page = _front_page(tmp_path, capsys, readings)
+    parts = part_of(page, "</header>", '<section class="part" id="part3">')
+    assert re.findall(r'<p class="lead">(.*?)</p>', parts) == [lead1, lead2]
+    assert re.findall(r'<span class="badge">(.*?)</span>', parts) == badges
+    keys = part_of(parts, '<div class="legend" aria-label="Legend of part 1">', "</div>")
+    assert re.findall(r"</svg>([^<]*)</span>", keys) == legend
+    assert re.findall(r'id="show-eps" checked> <span>(.*?)</span>', parts) == [
+        "Show the designs that are not plain Pareto (off: the plain Pareto front alone)"
+    ]
+    assert re.findall(r"<summary>(.*?)</summary>", parts) == summaries
+
+
+@pytest.mark.parametrize(("count", "words"), [(24, "of the differences in 24 usable pairs"),
+                                              (1, "of the difference in 1 usable pair")])  # fmt: skip
+def test_the_first_chip_whole(tmp_path, capsys, count, words):
+    """237.6 item 11 (c): the first chip, whole, for a count of the pairs of at least 2 and of 1."""
+    record = disclosure()
+    for entry in record["components"]["objectives"].values():
+        entry["count"] = count
+    _, page = built(tmp_path, capsys, front=front_record(estimator_disclosure=record))
+    chips = re.findall(r'<div class="chips"><span>(.*?)</span>', page)
+    assert chips == [f"&epsilon;, nearest-rank 95th percentile {words}:"]
+
+
+def test_no_old_phrase_stays_in_parts_1_and_2_or_in_the_package(tmp_path, capsys):
+    """237.6 item 11 (d), without regard to upper and lower case: from the section of part 1 up to
+    the section of part 3, the page of each of the five fronts holds none of the old phrases, and
+    no file of the package holds four of them."""
+    old = ("a second time", "second solve", "leaves this front", "stay because of", "kept only by", "paired solves")
+    for n, (readings, *_) in enumerate(FIVE_FRONTS.values()):
+        page = _front_page(tmp_path / str(n), capsys, readings)
+        parts = part_of(page, '<section class="part" id="part1">', '<section class="part" id="part3">').lower()
+        assert [phrase for phrase in old if phrase in parts] == [], n
+    for path in sorted(p for p in PACKAGE.iterdir() if p.is_file()):
+        text = path.read_text(encoding="utf-8").lower()
+        found = [w for w in ("kept only by", "paired solves", "second solve", "second-solve") if w in text]
+        assert found == [], path.name
 
 
 def test_the_data_block_parses_as_json_and_holds_every_point(tmp_path, capsys):
@@ -472,12 +585,12 @@ def test_the_plain_set_and_each_pair_front_are_right(tmp_path, capsys):
     for (kx, ky), front in PAIR_FRONTS.items():
         assert build.pair_front(plain, kx, ky) == front
     assert "Plain Pareto (5)</span>" in page
-    assert "Kept only by &epsilon; (2)</span>" in page
-    assert "Show the 2 designs kept only by &epsilon;" in page
+    assert "Not plain Pareto, kept by the &epsilon; rule (2)</span>" in page
+    assert "Show the designs that are not plain Pareto" in page
     assert "Table of the 7 delivered designs" in page and "Table of the 5 plain Pareto designs" in page
     assert "<code>paper_summary.json</code> gives <code>front.counts.strict_front_points</code> = 5; " \
            "this page counts 5." in page  # fmt: skip
-    assert "<span>&epsilon;, nearest-rank 95th percentile of 24 paired solves:</span>" in page
+    assert "<span>&epsilon;, nearest-rank 95th percentile of the differences in 24 usable pairs:</span>" in page
     assert "Not on this page" not in page
 
 
@@ -693,7 +806,7 @@ def test_no_estimator_disclosure_or_a_null_one(tmp_path, capsys, null, words):
 
 
 LABELS_LINE = "Labels mark the design of the lowest value of each objective: "
-OWN_ALL = "the page's own lowest values, because <code>selection.extreme_ids</code> names no design"
+OWN_ALL = "the page's own lowest values, because <code>selection.extreme_ids</code> names no design of this page"
 
 
 def test_the_labels_where_the_key_gives_a_design_for_every_objective(tmp_path, capsys):
@@ -720,7 +833,7 @@ def test_the_labels_where_the_key_gives_no_design_for_an_objective(tmp_path, cap
     _, page = built(tmp_path, capsys, front=front_record(extreme_ids=extremes))
     assert data_of(page)["labelled"] == labelled
     marks = f"{labelled[0]} (CapEx); {labelled[1]} (OpEx); {labelled[2]} ({CO2E})"
-    words = f"for {names} the page's own lowest value, because the key names no design there"
+    words = f"for {names} the page's own lowest value, because the key names no design of this page there"
     assert f"{LABELS_LINE}{marks} (<code>selection.extreme_ids</code>; {words})." in page
 
 
@@ -784,7 +897,7 @@ def test_a_front_of_one_point(tmp_path, capsys):
     data = data_of(page)
     assert [p["id"] for p in data["points"] if p["plain"]] == [21]
     assert [pair["front"] for pair in data["pairs"]] == [[21], [21], [21]]
-    assert "Plain Pareto (1)</span>" in page and "Kept only by &epsilon; (0)</span>" in page
+    assert "Plain Pareto (1)</span>" in page and "Not plain Pareto, kept by the &epsilon; rule (0)</span>" in page
     assert "this page counts 1." in page
 
 
@@ -915,18 +1028,64 @@ def test_an_at_limit_that_is_no_list_shows_a_dash(tmp_path, capsys):
     assert "made-up</td></tr>" not in parts and "m, a, d, e" not in page
 
 
+def test_an_entry_of_at_limit_that_is_no_text_shows_as_a_value_of_the_run(tmp_path, capsys):
+    """237.2 item 17 (c): an entry of ``at_limit`` that is no text shows as the builder shows a value
+    of a run (the template's ``show()``), in the data block and in the tables, never as None."""
+    record = front_record()
+    record["points"][2]["at_limit"] = [None, 2.5, True, 7, {"made_up": 1}, ["made-up"], "made_up_limit"]  # design 13
+    _, page = built(tmp_path, capsys, front=record)
+    shown = [DASH, "2.5", "true", "7", "made_up = 1", "made-up", "made_up_limit"]
+    assert {p["id"]: p for p in data_of(page)["points"]}[13]["at_limit"] == shown
+    assert page.count(f"<td>{', '.join(shown)}</td></tr>") == 2  # the tables of parts 1 and 2
+
+
 def _script() -> str:
     """The text of the template's script (not its data block)."""
     found = Tags(build.TEMPLATE.read_text(encoding="utf-8"))
     return next(body for attrs, body in found.scripts if not attrs)
 
 
+def _function(script: str, name: str) -> str:
+    """The text of the function ``name`` of the page's script, up to its closing brace."""
+    return script.split(f"function {name}(", 1)[1].split("\n}\n", 1)[0]
+
+
+def _escaped(expression: str) -> bool:
+    """Whether ``expression`` is, as a whole, one call of the script's escape function."""
+    if not expression.startswith("escHtml(") or not expression.endswith(")"):
+        return False
+    depth = 0
+    for char in expression[len("escHtml") : -1]:
+        depth += {"(": 1, ")": -1}.get(char, 0)
+        if depth == 0:  # the call closes before the end
+            return False
+    return depth == 1
+
+
+OWN_VALUES = {
+    # 237.2 item 2: the expressions that may stand without escHtml in a template literal that reaches
+    # innerHTML, each a value of the builder or of the script and never a text of a run
+    "p.id": "an id, an int that the builder let pass",
+    "DOT": "a constant of the script",
+    "kind": "the builder's words, plain Pareto or not plain Pareto",
+    'rows.join("")': "the rows of the tooltip, whose literal is checked with the others",
+    "valueText(k, p.v[k])": "a formatted number, or the word unavailable",
+    "mark": "a mark of the table of keyHtml, a string constant",
+    "text": "the words of a legend entry: the literals of the two calls of keyHtml, checked with the others",
+    "front.length": "a count",
+    "plainIds.length": "a count",
+    "rest.length": "a count",
+}
+
+
 def test_a_limit_name_is_text_in_the_tables_and_in_the_tooltip(tmp_path, capsys):
-    """The coordinator's points 2, 24 (f) and (g): a limit name that holds ``<``, ``&`` and both
-    quotes is written escaped in the builder's tables; in the script no template literal that is
-    assigned to ``innerHTML`` holds a ``${...}`` with the names of ``at_limit`` unless the escape
-    function wraps it (here none holds them: the tooltip sets them as text, a dash where they are
-    not known), and the escape function escapes ``&``, ``<``, ``>`` and both quotes."""
+    """237.2 item 2: a limit name that holds ``<``, ``&`` and both quotes is written escaped in the
+    builder's tables. In the script, the literals that reach ``innerHTML`` are those of the tooltip
+    (``showTip``) and of the legends of part 2 (``keyHtml`` and its two calls, which ``scatter``
+    gets as ``cfg.legend``); every ``${...}`` in them is one call of ``escHtml`` or one of
+    :data:`OWN_VALUES`, and the test fails for every other. The tooltip sets the names of
+    ``at_limit`` as text, a dash where they are not known; the escape function escapes ``&``,
+    ``<``, ``>`` and both quotes. The script is read here, not run in a browser."""
     name = "made_up <b>a</b> & \"b\" 'c'"
     record = front_record()
     record["points"][2]["at_limit"] = [name]  # design 13, plain: in the tables of parts 1 and 2
@@ -935,13 +1094,26 @@ def test_a_limit_name_is_text_in_the_tables_and_in_the_tooltip(tmp_path, capsys)
     assert "<b>a</b>" not in page
     assert {p["id"]: p for p in data_of(page)["points"]}[13]["at_limit"] == [name]
     script = _script()
-    statements = re.findall(r"\binnerHTML\s*=\s*(.*?);\s*$", script, re.S | re.M)
-    assert len(statements) == 2  # the tooltip, and a legend of the builder's own words
-    for statement in statements:
-        for literal in re.findall(r"`([^`]*)`", statement):
+    for sink in ("outerHTML", "insertAdjacentHTML", "document.write", "DOMParser", "createContextualFragment"):
+        assert sink not in script
+    sinks = re.findall(r"(\w+)\.innerHTML\s*=\s*(.*?);[ \t]*$", script, re.S | re.M)
+    assert [target for target, _ in sinks] == ["tip", "lg"] and script.count("innerHTML") == 2
+    assert sinks[1][1] == "cfg.legend"
+    tooltip, keys = _function(script, "showTip"), _function(script, "keyHtml")
+    assert "tip.innerHTML" in tooltip and 'const kind = p.plain ? "plain Pareto" : "not plain Pareto";' in tooltip
+    # cfg.legend: "" in part 1; in part 2 the legend made by the two calls of keyHtml, whose marks are constants
+    assert re.findall(r"^\s*legend\b.*$", script, re.M) == ['    legend: "",', "    legend,"]
+    legend = re.findall(r"^\s*const legend = (.*?);[ \t]*$", script, re.S | re.M)
+    assert len(legend) == 1 and legend[0].count("keyHtml(") == 2 == script.count("keyHtml(") - 1
+    assert re.fullmatch(r"(\s*\w+: '[^'`$]*',)+\s*", keys.split("const mark = {", 1)[1].split("}[kind]", 1)[0])
+    unescaped = set()
+    for place in (tooltip, keys, legend[0]):
+        for literal in re.findall(r"`([^`]*)`", place):
             for expression in re.findall(r"\$\{([^}]*)\}", literal):
-                assert "at_limit" not in expression or expression.startswith("escHtml("), expression
-    tooltip = script.split("function showTip", 1)[1].split("\n}\n", 1)[0]
+                if not _escaped(expression):
+                    assert expression in OWN_VALUES, expression
+                    unescaped.add(expression)
+    assert unescaped == set(OWN_VALUES)
     assert re.search(r'getElementById\("tip-limit"\)\.textContent = !Array\.isArray\(p\.at_limit\) \? DASH', tooltip)
     escape = script.split("function escHtml", 1)[1].split("\n}\n", 1)[0]
     for mark, entity in (("&", "&amp;"), ("<", "&lt;"), (">", "&gt;"), ('"', "&quot;"), ("'", "&#39;")):
@@ -1020,6 +1192,47 @@ def test_the_page_loads_nothing(tmp_path, capsys):
             assert word not in code[0]
     for text in (plain_page, template):
         assert "url(" not in text and "@import" not in text
+
+
+# the page is black on every computer (the advising session's point 48, by Haochen's yes of about 02:46 UTC,
+# Tuesday 8 December): the dark colours in the block :root, the light ones in one block behind it that only an
+# attribute data-theme="light" on the tag html would take; nothing sets that attribute
+DARK = {"--plane": "#0b0b0b", "--surface": "#191919", "--ink": "#efefef", "--ink2": "#9c9c9c", "--grid": "#303030",
+        "--axis": "#474747", "--border": "rgba(255,255,255,.10)", "--accent": "#338ced", "--muted": "#8f8f8f",
+        "--soft": "#6f6f6f", "--chip": "#242424"}  # fmt: skip
+LIGHT = {"--plane": "#f9f9f9", "--surface": "#ffffff", "--ink": "#191919", "--ink2": "#666666", "--grid": "#e7e7e7",
+         "--axis": "#c2c2c2", "--border": "rgba(11,11,11,.10)", "--accent": "#257de0", "--muted": "#858585",
+         "--soft": "#9a9a9a", "--chip": "#f1f3f5"}  # fmt: skip
+LIGHT_BLOCK = ':root[data-theme="light"]'
+
+
+def colour_blocks(text: str) -> list[tuple[str, dict[str, str]]]:
+    """The blocks of the style element that set ``color-scheme`` or a name of a colour (a custom
+    property), in their order: each selector with its declarations."""
+    style = "".join(Tags(text).styles)
+    blocks = []
+    for selector, body in re.findall(r"([^{}]*)\{([^{}]*)\}", style):
+        found = re.findall(r"(--[\w-]+|color-scheme)\s*:\s*([^;]+?)\s*(?:;|$)", body.strip())
+        if found:
+            blocks.append((" ".join(selector.split()), dict(found)))
+    return blocks
+
+
+def test_the_page_is_black_on_every_computer(tmp_path, capsys):
+    """Point 48 (e), on the text of the package's template and on a built page: the block ``:root``
+    holds ``color-scheme:dark`` and the eleven dark values, the block ``:root[data-theme="light"]``
+    behind it ``color-scheme:light`` and the eleven light values; no other place sets a name of a
+    colour, and no ``prefers-color-scheme`` stands. A built page holds ``data-theme`` once, in that
+    selector, and its tag ``html`` has no such attribute."""
+    _, page = built(tmp_path, capsys)
+    template = build.TEMPLATE.read_text(encoding="utf-8")
+    for text in (template, page):
+        assert colour_blocks(text) == [(":root", {"color-scheme": "dark", **DARK}),
+                                       (LIGHT_BLOCK, {"color-scheme": "light", **LIGHT})]  # fmt: skip
+        assert all(text.count(f"{name}:") == 2 for name in DARK)
+        assert "prefers-color-scheme" not in text
+    assert page.count("data-theme") == 1 and page.count(LIGHT_BLOCK + "{") == 1
+    assert Tags(page).tags[0] == ("html", [("lang", "en")])
 
 
 def test_an_entity_of_report_md_is_read_once(tmp_path, capsys):
@@ -1111,6 +1324,27 @@ def test_a_json_file_nested_too_deep_is_a_file_that_cannot_be_read(tmp_path, cap
     assert (code, lines) == (3, [{"code": "no_page", "unreadable": "level.json"}])
 
 
+def test_a_json_file_with_a_whole_number_of_thousands_of_digits_is_a_file_that_cannot_be_read(tmp_path, capsys):
+    """237.2 item 17 (b): a whole number of thousands of digits makes the reading of JSON raise a
+    plain ValueError (the interpreter's limit on the digits of an int); the file counts as one that
+    cannot be read as JSON, never as an error of the builder."""
+    if not hasattr(sys, "get_int_max_str_digits"):
+        pytest.skip("this Python sets no limit on the digits of an int")
+    text = '{"made_up": ' + "7" * 5000 + "}"
+    with pytest.raises(ValueError) as raised:
+        json.loads(text)
+    assert not isinstance(raised.value, json.JSONDecodeError)
+    run = make_run(tmp_path)
+    (run / SEARCH_REL / "a3_tradeoff.json").write_text(text, encoding="utf-8")
+    code, _, _ = call(capsys, "--run", str(run))
+    assert code == 0
+    page = page_path(run).read_text(encoding="utf-8")
+    assert "<code>a3_tradeoff.json</code> in the search folder could not be read as a JSON object." in page
+    (run / SEARCH_REL / "pareto_front.json").write_text(text, encoding="utf-8")
+    code, lines, _ = call(capsys, "--run", str(run))
+    assert (code, lines) == (3, [{"code": "no_page", "unreadable": "pareto_front.json"}])
+
+
 def test_the_footer_lists_an_input_that_stands_and_cannot_be_read(tmp_path, capsys):
     run = make_run(tmp_path)
     summary = run / SEARCH_REL / "paper_summary.json"
@@ -1170,13 +1404,22 @@ def test_where_no_relative_path_exists_each_name_is_text(tmp_path, capsys, monke
 
 @pytest.mark.parametrize(
     ("target", "link"),
-    [("made_up.csv", True), ("sub/made_up.csv", True), ("../made_up.csv", True), ("/made_up.csv", False),
-     ("\\made_up.csv", False), ("//made-up.invalid/x", False), ("#made-up", False), ("C:/made_up.csv", False),
-     ("c:made_up.csv", False), ("mailto:made-up", False), ("javascript:made_up()", False)],
+    [("made_up.csv", True), ("sub/made_up.csv", True), ("./sub/made-up_2.csv", True), ("hv_history.csv", True),
+     ("plots/fronts.html", True),
+     ("../made_up.csv", False), ("sub/../made_up.csv", False), ("%2e%2e/made_up.csv", False),
+     ("/made_up.csv", False), ("//made-up.invalid/x", False), ("\\made_up.csv", False),
+     ("sub\\made_up.csv", False), ("C:/made_up.csv", False), ("c:made_up.csv", False),
+     ("<C:/made_up.csv>", False), ("<made_up.csv>", False), ("mailto:made-up", False),
+     ("javascript:made_up()", False), ("#made-up", False), ("made_up.csv#made-up", False),
+     ("made%20up.csv", False), ("made_up.csv?x=1", False), ("made&amp;up.csv", False), ('made"up.csv', False),
+     ("made'up.csv", False), ("made\\_up.csv", False), ("made_up" + chr(0xE9) + ".csv", False)],
 )  # fmt: skip
 def test_a_link_of_report_md_stays_a_link_only_where_its_target_is_relative(tmp_path, capsys, target, link):
-    """236.3 item 11 as the coordinator's point 20 corrects it: a link that is not kept shows its
-    label alone, with no href and no text of its target."""
+    """237.2 item 15: a target is kept only where it holds letters, digits, ``_``, ``-``, ``.`` and
+    ``/`` alone (ASCII), has no part ``..`` and does not begin with ``/``; here one target of each
+    kind (a part ``..``, a ``%``, a leading slash, a backslash, a drive, angle brackets, a scheme,
+    a ``#``, a query, an ampersand, a quote, an escape of markdown, a letter outside ASCII). A link
+    that is not kept shows its label alone, with no href and no text of its target."""
     report = REPORT_MD.replace("Made-up screening text", f"See [made-up label]({target}) here. Made-up")
     _, page = built(tmp_path, capsys, report=report)
     paragraph = part_of(page, "<h3>3.6 Screening and initial-design diagnostics</h3>", "<h3>3.7")
@@ -1189,22 +1432,28 @@ def test_a_link_of_report_md_stays_a_link_only_where_its_target_is_relative(tmp_
 
 
 def test_a_link_that_is_not_kept_shows_its_label_alone(tmp_path, capsys):
-    """The coordinator's point 20 (it corrects 12 (b)): in a section that the page copies, a link
-    to an http address, one to a path with a drive and one to a ``javascript:`` target; for each
-    the page holds the label, no href, and not the target's text."""
-    links = {"made-up web": "http://made-up.invalid/x", "made-up drive": "D:/made_up_folder/y.csv",
-             "made-up call": "javascript:made_up_call()"}  # fmt: skip
+    """237.2 item 12 (b), with item 15: in a section that the page copies (3.7, on the hypervolume
+    and the plots), a link to an http address, one to a path with a drive and one with a
+    ``javascript:`` target; for each the page holds the label, no href, and not the target's text.
+    The labels and the targets differ from each other and from every other text of the page."""
+    links = {"Alpha label": "http://bravo.invalid/charlie", "Delta label": "D:/echo/foxtrot.csv",
+             "Golf label": "javascript:hotel()"}  # fmt: skip
+    words = [*links, *links.values()]
+    assert all(a == b or a not in b for a in words for b in words) and len(set(words)) == 6
+    pieces = ("alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "javascript")
+    _, other = built(tmp_path / "without", capsys)
+    assert [piece for piece in pieces if piece in other.lower()] == []  # no other text of the page holds them
     line = " ".join(f"[{label}]({target})" for label, target in links.items())
     report = REPORT_MD.replace("## Made-up further section", f"{line}\n\n## Made-up further section")
     _, page = built(tmp_path, capsys, report=report)
     section = part_of(page, "<h3>3.7 Hypervolume and plots</h3>", "<h3>3.8")
-    assert "<p>made-up web made-up drive made-up call</p>" in section
+    assert "<p>Alpha label Delta label Golf label</p>" in section
+    assert [page.count(label) for label in links] == [1, 1, 1]
     hrefs = [value or "" for _, attrs in Tags(page).tags for name, value in attrs if name == "href"]
     for target in links.values():
         assert target not in page and html.escape(target) not in page
-        assert all(target.split(":", 1)[1] not in href for href in hrefs)
-    for word in ("made-up.invalid", "made_up_folder", "made_up_call", "javascript"):
-        assert word not in page
+    for piece in ("bravo", "charlie", "echo", "foxtrot", "hotel", "javascript"):
+        assert piece not in page.lower() and all(piece not in href.lower() for href in hrefs)
 
 
 def test_a_link_whose_target_is_a_code_span_is_no_link(tmp_path, capsys):
@@ -1237,6 +1486,20 @@ def test_a_cell_of_the_report_is_escaped_once(tmp_path, capsys):
         assert twice not in page
 
 
+def test_no_reference_but_the_three_of_the_cell_is_read(tmp_path, capsys):
+    """237.2 item 16: outside code spans the inline markdown takes back only ``&lt;``, ``&gt;`` and
+    ``&amp;``, once. A text ``Feed&notes`` (a name without a semicolon) stands with its ``&``
+    escaped once and every letter kept, and a text that spells a link with numeric references
+    alone builds no link."""
+    spelled = "&#91;made-up spelled&#93;&#40;made_up_spelled.csv&#41;"
+    report = REPORT_MD.replace("Made-up screening text with a cell a &lt; b &amp; c.", f"Feed&notes {spelled} here.")
+    _, page = built(tmp_path, capsys, report=report)
+    section = part_of(page, "<h3>3.6 Screening and initial-design diagnostics</h3>", "<h3>3.7")
+    shown = "&amp;#91;made-up spelled&amp;#93;&amp;#40;made_up_spelled.csv&amp;#41;"
+    assert f"<p>Feed&amp;notes {shown} here.</p>" in section
+    assert "<a " not in section and "made_up_spelled.csv" not in " ".join(re.findall(r'href="([^"]*)"', page))
+
+
 def test_the_two_marks_of_the_inline_markdown_in_a_report_text_raise_nothing(tmp_path, capsys):
     """The coordinator's point 12 (c): a report text that holds the characters of the codes 0 and 1,
     which the inline markdown uses as its marks, or their references, gives a page."""
@@ -1247,7 +1510,7 @@ def test_the_two_marks_of_the_inline_markdown_in_a_report_text_raise_nothing(tmp
     _, page = built(tmp_path, capsys, report=report)
     assert "\x00" not in page and "\x01" not in page
     link = f'<a href="{NAME}/{SEARCH_REL}/made_up.csv">made-up link</a>'
-    assert f"<p>madeup a0b 0 c_d {link} {chr(0xFFFD)}e</p>" in page
+    assert f"<p>madeup a0b 0 c_d {link} &amp;#0;&amp;#1;e</p>" in page  # 237.2 item 16: no numeric reference is read
     assert "<td>made_metric</td>" in page
     assert f"<li>Made-up {chr(0xFFFD)} heading</li>" in page
 
@@ -1821,4 +2084,4 @@ def test_a_design_that_is_not_plain_is_on_no_pair_front(tmp_path, capsys):
     data = data_of(page)
     assert sorted(p["id"] for p in data["points"] if p["plain"]) == [1, 3]
     assert [pair["front"] for pair in data["pairs"]] == [[1, 3], [1], [3, 1]]
-    assert "Plain Pareto (2)</span>" in page and "Kept only by &epsilon; (1)</span>" in page
+    assert "Plain Pareto (2)</span>" in page and "Not plain Pareto, kept by the &epsilon; rule (1)</span>" in page

@@ -14,8 +14,8 @@ known shows as a dash; the chart script keeps the template's word ``unavailable`
 The page has three parts:
 
 1. The verified epsilon-Pareto front: the points of ``pareto_front.json`` (F1's delivered set)
-   that count, on their second-solve readings ``metrics_verified``; three pair charts, a
-   parallel-coordinates chart with a switch that hides the designs kept only by epsilon,
+   that count, on the readings of their verify solve, ``metrics_verified``; three pair charts,
+   a parallel-coordinates chart with a switch that hides the designs that are not plain Pareto,
    range filters and a table.
 2. The plain Pareto front: the points that no other point beats (the rule of
    ``front.counts.strict_front_points`` in ``paper_log.front_counts``); three pair charts in
@@ -172,25 +172,53 @@ SAFE_ID = 2**53 - 1
 """The largest absolute value of an ``eval_id`` that counts: the page's script reads ids as numbers."""
 
 # ------------------------------------------------------------------------- the fixed sentences
-# The fixed sentences of parts 1 and 2, in the template's words; a change of them is a change
-# here and in test_the_fixed_sentences_of_parts_1_and_2 of tests/optim/test_results_page.py.
-PART1_LEAD = (
-    "All {n} designs here are the front that F1 delivered ({state}). Each was solved a second time, cold "
-    "from the base case, and is delivered when that solve converges and keeps every limit within its "
-    "tolerance {eps}<sub>g</sub>. A design leaves this front only when another checked design is better in "
-    "all three objectives, each by more than that objective's tolerance {eps}. So this is an "
-    "<strong>{eps}-Pareto front</strong>, not an exact Pareto front: {n_plain} of the {n} designs form the "
-    "plain Pareto front (part 2), and the other {n_eps} stay because of {eps}."
+# The fixed sentences of parts 1 and 2: the template's sentences with the corrected words of
+# amendment 237 (237.6), each with its form for a count of 1 where it has one; part1_lead,
+# part2_lead, counted and epsilon_lines choose the forms. A change of their words is a change
+# here and in the tests of the fixed sentences in tests/optim/test_results_page.py.
+PART1_ALL = "All {n} designs here are the front that F1 delivered ({state})."
+PART1_ONE = "The 1 design here is the front that F1 delivered ({state})."
+PART1_SOLVE = (
+    "{who} was solved once more to verify it, cold from the base case, and is delivered only if this verify "
+    "solve converges and breaks no limit by more than its tolerance {eps}<sub>g</sub>."
 )
-PART1_VALUES = "Values of the second solve (<code>metrics_verified</code> in <code>{file}</code>)."
-PART1_SWITCH = "Show the {n_eps} designs kept only by {eps} (off: the plain Pareto front alone)"
-PART2_LEAD = (
-    "{n_plain} of the {n} delivered designs: no other delivered design is at least as good in all three "
-    "objectives and better in one (values of the second solve; the rule of "
-    "<code>front.counts.strict_front_points</code>). In each chart the filled designs, joined by the line, "
-    "are those that no other of these {n_plain} designs beats in the chart's two objectives; a hollow "
-    "design is beaten in that pair and stays on the front through the third objective."
+"""The second sentence of part 1: ``{who}`` is ``Each``, or ``It`` where the front has one design."""
+PART1_RULE = (
+    "A design is not on this front when another delivered design is better in all three objectives, each by "
+    "more than that objective's tolerance {eps}."
 )
+PART1_SOME_PLAIN = (
+    "So this is an <strong>{eps}-Pareto front</strong>, not an exact Pareto front: {n_plain} of the {n} designs "
+    "{form} the plain Pareto front (part 2), and the other {n_eps} {stay} by the {eps} rule above."
+)
+"""The last sentence of part 1 where a design is not plain: ``{form}`` is ``forms`` where one design
+is plain, else ``form``; ``{stay}`` is ``stays`` where one is not, else ``stay``."""
+PART1_ALL_PLAIN = (
+    "So this is an <strong>{eps}-Pareto front</strong>; here all {n} designs also form the plain Pareto front "
+    "(part 2)."
+)
+PART1_ONE_PLAIN = (
+    "So this is an <strong>{eps}-Pareto front</strong>; here the 1 design is also the plain Pareto front (part 2)."
+)
+PART1_VALUES = "Values of the verify solve (<code>metrics_verified</code> in <code>{file}</code>)."
+PART1_NOT_PLAIN = "Not plain Pareto, kept by the {eps} rule ({n_eps})"
+"""The second entry of the legend of part 1; the first is ``Plain Pareto (N)``."""
+PART1_SWITCH = "Show the designs that are not plain Pareto (off: the plain Pareto front alone)"
+PAIRS_MANY = " of the differences in {k} usable pairs"
+PAIRS_ONE = " of the difference in 1 usable pair"
+"""The words of the first chip on the one count of the pairs (left out where there is no such count)."""
+PART2_SOME = "{n_plain} of the {n} delivered designs"
+PART2_ONE = "The 1 delivered design"
+PART2_FIRST = (
+    "{who}: no other delivered design is at least as good in all three objectives and better in one (values of "
+    "the verify solve; the rule of <code>front.counts.strict_front_points</code>)."
+)
+PART2_CHARTS = (
+    "In each chart the filled designs, joined by the line, are those that no other of these {n_plain} designs "
+    "beats in the chart's two objectives; a hollow design is beaten in that pair and stays on the front through "
+    "the third objective."
+)
+PART2_CHARTS_ONE = "In each chart this design is filled."
 
 
 class NoPage(Exception):
@@ -301,15 +329,17 @@ def reading(metrics: Mapping[str, Any], key: str) -> int | float | None:
 
 
 def front_points(raw: Any) -> tuple[list[dict[str, Any]], int]:
-    """The points of ``pareto_front.json``'s ``points`` that count, each on its second-solve
-    readings and marked ``plain`` (:func:`plain_front`), and the number of entries of the list.
+    """The points of ``pareto_front.json``'s ``points`` that count, each on the readings of its
+    verify solve and marked ``plain`` (:func:`plain_front`), and the number of entries of the list.
     A point counts where four things hold: it is an object; its ``eval_id`` is an int and no
     bool, of an absolute value of at most :data:`SAFE_ID`; it is the first entry of the list
     with that id (whether or not that first entry counts); and ``metrics_verified`` holds a
     finite reading of each objective. An entry that does not count is on no chart, in no table
     and not in the data block, so that no id stands twice there. A reading of energy or purity
     that is no finite number (purity also one outside [0, 1]) is None, and so is ``at_limit``
-    where it is no list. :class:`NoPage` where the list is not there or no point counts."""
+    where it is no list (it is not known); an entry of that list that is no text is written as
+    :func:`show` writes a value of a run. :class:`NoPage` where the list is not there or no point
+    counts."""
     if raw is None:
         raise NoPage("missing", f"{FRONT_FILE}: points")
     if not isinstance(raw, list):
@@ -625,7 +655,9 @@ def header(files: RunFiles) -> str:
 
 
 def epsilon_lines(selection: Mapping[str, Any]) -> str:
-    """The chips of F1's epsilon of each objective (``selection.estimator_disclosure``)."""
+    """The chips of F1's epsilon of each objective (``selection.estimator_disclosure``). The first
+    chip names the count of the pairs only where every objective gives one and the same int count
+    that is no bool (:func:`whole`), as the template leaves the words out where the counts differ."""
     key = "selection.estimator_disclosure"
     disclosure = selection.get("estimator_disclosure")
     if not isinstance(disclosure, Mapping):
@@ -634,7 +666,7 @@ def epsilon_lines(selection: Mapping[str, Any]) -> str:
     objectives = objectives if isinstance(objectives, Mapping) else {}
     counts = [v.get("count") for v in objectives.values() if isinstance(v, Mapping)]
     same = bool(counts) and all(whole(c) is not None for c in counts) and len(set(counts)) == 1
-    pairs = f" of {counts[0]} paired solves" if same else ""
+    pairs = "" if not same else PAIRS_ONE if counts[0] == 1 else PAIRS_MANY.format(k=counts[0])
     chips = [f"<span>{EPS}, nearest-rank 95th percentile{esc(pairs)}:</span>"]
     nulls = []
     for k in OBJECTIVES:
@@ -674,7 +706,8 @@ def labels(selection: Mapping[str, Any], points: Sequence[Mapping[str, Any]]) ->
     """The labelled designs and the line that says so. The usable ids of an objective are the
     entries of its list in ``selection.extreme_ids`` that are ints, no bools, and ids of points
     that count; where at least one is left they are its labels, else the page marks its own
-    designs (:func:`lowest`), as the template does. The words in brackets name the source."""
+    designs (:func:`lowest`), as the template does. An id is named once, also where a list names
+    it twice. The words in brackets name the source that was used (amendment 237, 237.2 item 4)."""
     known = {p["id"] for p in points}
     extremes = _mapping(selection.get("extreme_ids"))
     named: dict[int, list[str]] = {}
@@ -692,11 +725,47 @@ def labels(selection: Mapping[str, Any], points: Sequence[Mapping[str, Any]]) ->
         source = f" ({key})."
     elif len(own) < len(OBJECTIVES):
         names = esc(", ".join(own))
-        source = f" ({key}; for {names} the page's own lowest value, because the key names no design there)."
+        source = (
+            f" ({key}; for {names} the page's own lowest value, because the key names no design of this page there)."
+        )
     else:
-        source = f" (the page's own lowest values, because {key} names no design)."
+        source = f" (the page's own lowest values, because {key} names no design of this page)."
     marks = "; ".join(f"{i} ({esc(', '.join(ks))})" for i, ks in named.items())
     return list(named), f"Labels mark the design of the lowest value of each objective: {marks}{source}"
+
+
+def counted(count: int, noun: str) -> str:
+    """``1 design`` or ``N designs`` (237.6 item 8): the noun takes an ``s`` unless the count is 1."""
+    return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
+
+
+def part1_lead(n: int, n_plain: int, state: str) -> str:
+    """The lead of part 1 (237.6 item 1): four sentences, each in the form for the counts. ``n``
+    is the number of the points that count and ``n_plain`` that of the plain ones; where ``n``
+    is at least 1, so is ``n_plain``."""
+    n_eps = n - n_plain
+    if n == 1:
+        first, who, last = PART1_ONE, "It", PART1_ONE_PLAIN
+    else:
+        first, who, last = PART1_ALL, "Each", PART1_SOME_PLAIN if n_eps else PART1_ALL_PLAIN
+    words = {
+        "n": n,
+        "n_plain": n_plain,
+        "n_eps": n_eps,
+        "state": state,
+        "eps": EPS,
+        "who": who,
+        "form": "forms" if n_plain == 1 else "form",
+        "stay": "stays" if n_eps == 1 else "stay",
+    }
+    return " ".join(sentence.format(**words) for sentence in (first, PART1_SOLVE, PART1_RULE, last))
+
+
+def part2_lead(n: int, n_plain: int) -> str:
+    """The lead of part 2 (237.6 item 3): its first sentence, then the sentence on the charts."""
+    who = PART2_ONE if n == 1 else PART2_SOME.format(n_plain=n_plain, n=n)
+    charts = PART2_CHARTS_ONE if n_plain == 1 else PART2_CHARTS.format(n_plain=n_plain)
+    return f"{PART2_FIRST.format(who=who)} {charts}"
 
 
 def part1_intro(files: RunFiles, selection: Mapping[str, Any], labelled_text: str) -> str:
@@ -708,8 +777,7 @@ def part1_intro(files: RunFiles, selection: Mapping[str, Any], labelled_text: st
         state = f"status <code>{esc(status)}</code>"
     else:
         state = no_value(selection, "status", "selection.status", form="a text")
-    lead = PART1_LEAD.format(n=n, state=state, eps=EPS, n_plain=n_plain, n_eps=n - n_plain)
-    out = [f'<p class="lead">{lead}</p>']
+    out = [f'<p class="lead">{part1_lead(n, n_plain, state)}</p>']
     if files.entries > n:
         out.append(
             f'<p class="small">Not on this page: {files.entries - n} of the {files.entries} entries of '
@@ -963,29 +1031,28 @@ def render(files: RunFiles, page: Path, template: str) -> str:
     p2_extra = tuple((f"Front of {title}", member(pair["front"])) for title, pair in zip(pair_titles, pairs))
     slots = {
         "HEADER": header(files),
-        "P1_BADGE": f"{n} designs",
+        "P1_BADGE": counted(n, "design"),
         "P1_INTRO": part1_intro(files, selection, labelled_text),
         "P1_LEGEND": (
             f'<span class="key">{key_svg("plain")}Plain Pareto ({n_plain})</span>'
-            f'<span class="key">{key_svg("eps")}Kept only by {EPS} ({n_eps})</span>'
+            f'<span class="key">{key_svg("eps")}{PART1_NOT_PLAIN.format(eps=EPS, n_eps=n_eps)}</span>'
         ),
         "P1_COVERAGE": (
             f"<p>{complete} of {n} verified subjects have all five finite, physically valid readings for "
             "parallel coordinates.</p>"
         ),
-        "P1_SWITCH": PART1_SWITCH.format(n_eps=n_eps, eps=EPS),
+        "P1_SWITCH": PART1_SWITCH,
         "P1_TABLE": (
-            f"<details><summary>Table of the {n} delivered designs</summary>"
+            f"<details><summary>Table of the {counted(n, 'delivered design')}</summary>"
             + points_table(points, (("Plain Pareto", lambda p: "yes" if p["plain"] else "no"),))
             + "</details>"
         ),
-        "P2_BADGE": f"{n_plain} designs",
+        "P2_BADGE": counted(n_plain, "design"),
         "P2_INTRO": (
-            f'<p class="lead">{PART2_LEAD.format(n_plain=n_plain, n=n)}</p>'
-            + count_check(files.summary, n_plain, files.entries, n)
+            f'<p class="lead">{part2_lead(n, n_plain)}</p>' + count_check(files.summary, n_plain, files.entries, n)
         ),
         "P2_TABLE": (
-            f"<details><summary>Table of the {n_plain} plain Pareto designs</summary>"
+            f"<details><summary>Table of the {counted(n_plain, 'plain Pareto design')}</summary>"
             + points_table(plain_points, p2_extra)
             + "</details>"
         ),

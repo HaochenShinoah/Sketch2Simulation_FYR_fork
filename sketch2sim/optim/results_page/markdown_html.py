@@ -3,12 +3,13 @@
 ``report.md`` is written by ``chain_report``: its cells hold ``<``, ``>`` and ``&`` as HTML
 entities and the characters of markdown behind a backslash (``chain_report._cell``). This
 module reads the forms that ``report.md`` uses: headings, paragraphs, tables, bullet lists,
-code spans, links and bold. Outside code spans an entity is read once as its character and
-written escaped once. A link is kept only where its target is a relative path
-(:func:`relative_target`) that holds no code span and no escape, and a relative path leads
-from the page to the search folder; it then points there from the page, its ``href`` escaped
-with quotes. Every other link shows its label alone: no ``href``, and no text of its target.
-The module imports the standard library alone.
+code spans, links and bold. Outside code spans it takes back what the escape of ``_cell``
+wrote, once (:func:`unescape_cell`: the three references ``&lt;``, ``&gt;`` and ``&amp;`` and
+no other), and escapes the text once. A link is kept only where its target is one that
+:func:`kept_target` keeps (letters, digits, ``_``, ``-``, ``.`` and ``/`` alone, no part ``..``,
+no leading ``/``) and a relative path leads from the page to the search folder; it then points
+there from the page, its ``href`` escaped once with quotes. Every other link shows its label
+alone: no ``href``, and no text of its target. The module imports the standard library alone.
 """
 
 from __future__ import annotations
@@ -21,7 +22,11 @@ HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
 ESCAPED = re.compile(r"\\([\\`*_{}\[\]()#+\-.!|>~])")
 LINK = re.compile(r"\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)")
 """A link: its label and its target, which may hold one level of balanced parentheses."""
-SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
+TARGET = re.compile(r"[A-Za-z0-9_./-]+")
+"""The characters of a target that is kept: ASCII letters and digits, ``_``, ``-``, ``.`` and ``/``."""
+CELL_REFERENCES = (("&lt;", "<"), ("&gt;", ">"), ("&amp;", "&"))
+"""The three references that the escape of ``chain_report._cell`` writes, in the order in which
+they are taken back: ``&amp;`` last, so that each is taken back once."""
 BULLET = re.compile(r"^\s*-\s+")
 MARKS = ("\x00", "\x01")
 """The marks of :func:`md_inline`: a kept escape and a code span."""
@@ -29,22 +34,32 @@ KEPT = re.compile("\x00(\\d+)\x00")
 CODE = re.compile("\x01(\\d+)\x01")
 
 
-def relative_target(target: str) -> bool:
-    """Whether a link's target is a relative path: no scheme and no drive, and no leading
-    ``/`` (so no ``//`` either), ``\\`` or ``#``."""
-    return not (SCHEME.match(target) or target.startswith(("/", "\\", "#")))
+def unescape_cell(text: str) -> str:
+    """``text`` with the escape of ``chain_report._cell`` taken back once: ``&lt;``, ``&gt;`` and
+    ``&amp;``, in this order, and no other reference (no name without a semicolon, no number)."""
+    for reference, char in CELL_REFERENCES:
+        text = text.replace(reference, char)
+    return text
+
+
+def kept_target(target: str) -> bool:
+    """Whether a link's raw target is kept: it holds ASCII letters and digits, ``_``, ``-``, ``.``
+    and ``/`` alone, has no part ``..`` and does not begin with ``/``. So a target with a scheme,
+    a drive, a backslash, a ``#``, a ``%``, a query, a quote, angle brackets or a mark of
+    :data:`MARKS` (a code span or an escape) is never kept, and no kept link leads out of the
+    search folder."""
+    return TARGET.fullmatch(target) is not None and not target.startswith("/") and ".." not in target.split("/")
 
 
 def md_inline(text: str, link_base: str | None = "") -> str:
     """The inline markdown that report.md uses: escapes, code, links, bold. The two marks of
     :data:`MARKS` are removed from the text first, so that each mark below is one of this
-    function. Outside code spans an HTML entity of the text is then read once as its character,
-    as a reader of markdown reads it, and written escaped once; a code span stays as it is. A
-    link is kept where ``link_base`` is not None (a relative path leads from the page to the
-    search folder) and its target is a relative path that holds no mark (no code span and no
-    escape): it points to ``link_base`` and the target, its ``href`` escaped with quotes and a
-    ``*`` of it written ``%2A``, so that no bold can reach into it. Every other link shows its
-    label alone."""
+    function. Outside code spans the escape of ``chain_report._cell`` is then taken back once
+    (:func:`unescape_cell`) and the text is escaped once; a code span stays as it is. A link is
+    kept where ``link_base`` is not None (a relative path leads from the page to the search
+    folder) and :func:`kept_target` keeps its raw target, the matched target with the escape of
+    the text taken back once: it points to ``link_base`` and the target, its ``href`` escaped
+    once with quotes. Every other link shows its label alone."""
     kept: list[str] = []
     codes: list[str] = []
 
@@ -57,17 +72,16 @@ def md_inline(text: str, link_base: str | None = "") -> str:
         return f"\x01{len(codes) - 1}\x01"
 
     def link(match: re.Match[str]) -> str:
-        label, target = match.group(1), html.unescape(match.group(2))
-        if link_base is None or any(mark in target for mark in MARKS) or not relative_target(target):
+        label, target = match.group(1), unescape_cell(match.group(2))
+        if link_base is None or not kept_target(target):
             return label  # not kept: the label alone, no href and no text of the target
-        href = html.escape((link_base + target).replace("*", "%2A"), quote=True)
-        return f'<a href="{href}">{label}</a>'
+        return f'<a href="{html.escape(link_base + target, quote=True)}">{label}</a>'
 
     for mark in MARKS:
         text = text.replace(mark, "")
     text = ESCAPED.sub(keep, text)
     text = re.sub(r"`([^`]+)`", code, text)
-    text = html.escape(html.unescape(text), quote=False)
+    text = html.escape(unescape_cell(text), quote=False)
     text = LINK.sub(link, text)
     text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
     text = CODE.sub(lambda m: "<code>" + html.escape(codes[int(m.group(1))]) + "</code>", text)
