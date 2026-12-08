@@ -15656,3 +15656,64 @@ The ten head lines of the notice (step 2 (a)) stand below, between the two marke
 3. THE SECOND UPLOAD: one more plain commit on top of `88652ea` on the public `main`, with the tree of the commit of 256.5, after items 1 and 2 have passed. Nothing forced, no tag, no second branch. A fresh clone is then compared by its tree id.
 4. Not changed by this order: every line that names the parent project or a source (256.3, item 2), and the name of the package.
 5. Haochen's alone, as before: the merge of `release-cleanup` into `release` of the private repository, a tag, and the next step for the analysis of the experiments and of the seven runs.
+
+## 257. Tuesday 8 December, 21:17: after 256: THE LICENCE CHANGE IS UPLOADED (a second commit on the public `main`); THREE READERS AND FIVE SKEPTICS READ THE CHANGE: two sentences in code comments call Haochen a member of the lab (256.3, item 2, was wrong); TWO PAGES CHANGE (in this commit); THE ORDER FOR REL-S2, part 7: the wording on the lab; what follows
+
+Written by the advising session on machine A. This commit changes this file and the two pages `docs/optimization/sprint/KNOWLEDGE_FLOW.md` and `docs/optimization/sprint/STRUCTURE.md`.
+
+### 257.1 The second upload (a record)
+
+1. REL-S2 made the order of 256.5 in one commit, `755c3bb` (20:43 UTC), with the tree that the order fixed. The checks of 256.6, item 1, passed at that commit with the counts of before.
+2. The trial of 256.6, item 2, passed in a new clone that held the commit to upload (20:42 to 20:55 UTC): the three install lines and the import line ended with exit 0; the metadata of the installed package holds no licence line; a wheel built in the trial folder holds the notice with its bytes and no licence line; the README's own lines ended as at the first upload.
+3. At 21:13 UTC the advising session pushed the commit `fce2f7b` to the public `main`, on top of `88652ea`: a plain push, no tag, no second branch. A fresh clone has the tree of `755c3bb` (764 files, no file `LICENSE` at the top), and the raw files answer without a sign-in.
+
+### 257.2 Three readers and five skeptics read the change (a workflow of the advising session, 20:50 to 21:11 UTC)
+
+1. Each reader had one question at the commit `755c3bb`: the licence, the affiliation, a first visitor. A skeptic then tried to refute each serious finding. All five that went to a skeptic were confirmed.
+2. WHAT 256.3, ITEM 2, GOT WRONG. It said that no line of the tree says that we are members of the lab. Two lines say it. The head comments of `sketch2sim/optim/engine/harness/cstr_pid.py` (lines 4 and 5) and of `williams_otto.py` beside it (lines 5 and 6) begin their paragraph on the source with a parenthesis which says that Haochen is a member of the lab and that the repository may be used. My search of 256.3 looked for the lab's name; that sentence says "the lab" and gives the name four lines below. Both lines are in the public repository since the first upload. This order removes them.
+3. Also found, and mended by this order: the short name "the lab" for the source of the two benchmark problems in four more lines of the same folder, one of them a note text that the harness writes into a result (`runner.py`, line 159; the two tests that read the note look for the words `outside` and `centre` alone); and the phrases "the fork's first authors", "the fork's paper" and "the fork's release" for the parent's authors, paper and release in one line each of two pages (257.3).
+4. Found, and left for a later order, because Haochen has to see them first: the notice names no covered file itself, and a built package holds the notice without the page that it points to; four files of the tree were made from files of the parent and are not named in point 1 of `ORIGIN.md` (a crop of the drawing of cs4 and three stored scripts of test fixtures); the README says that the notice does not cover the optimization layer, while the six pipeline files that this fork added stand outside it too; the README uses "the authors" for two groups; and the notice's wording lays the parent's licence over the drawing of cs4, which the pages call a figure of a textbook.
+5. No reader found a line that names the removed file `LICENSE` or that puts the whole repository under the MIT licence.
+
+### 257.3 TWO PAGES CHANGE (in this commit)
+
+1. `docs/optimization/sprint/KNOWLEDGE_FLOW.md`, line 76: "the fork's first authors" becomes "upstream's authors", and "the fork's paper" becomes "upstream's paper" (twice). Its blob id on this branch is now `4116665546cb6be973d825bea42c6b5027f6625a`.
+2. `docs/optimization/sprint/STRUCTURE.md`, line 514: "the fork's release" becomes "the upstream release", and "the fork's paper" becomes "upstream's paper". Its blob id on this branch is now `c6f358e30c563a15ef2af07da02098174c83da03`. The table of section 10, which `tools/sprint/run_case.py` reads, is not touched.
+3. Before this commit both pages had the same blobs on this branch and at `755c3bb`.
+
+### 257.4 THE ORDER for REL-S2, part 7: the wording on the lab
+
+W is that of 251.3; the walls and the rules at the head of 251.3 stand. ONE commit of `release-cleanup`, of six paths, by path. The four code files change in comments and in one note text alone: no logic changes. As in 256.5 every file is fixed by a blob id and the tree by its id; where an id differs, do not commit that file, and after two tries stop and tell me in one line. The line numbers are those of the tree at `755c3bb`. The new lines stand in the three blocks at the end of this section.
+
+1. THE START. In W: `git fetch origin`. Then `git status --short` must print nothing, and `git rev-parse HEAD` must print `755c3bb5060935f73883ea4b57bfc17d8200501d`. If not, stop and tell me.
+2. `sketch2sim/optim/engine/harness/cstr_pid.py`. (a) The three lines 4 to 6, from the line that begins `Source (Haochen's decision` to the line that ends `written on its own:`, become the two lines of block A. (b) In line 91 the two words `lab commit` become `source commit`. (c) In line 104 the words `The lab code integrates` become `The source integrates`. THE CHECK: `git hash-object --no-filters` of the file must print `b8c6b626b80a3ca23c1c0e82f3875ad974c00b7b`.
+3. `sketch2sim/optim/engine/harness/williams_otto.py`. (a) The four lines 5 to 8, from the line that begins `Source (Haochen's decision` to the line `its own:`, become the two lines of block B. (b) In line 125 the words `The lab's optional objective` become `The source's optional objective`. THE CHECK: `46608088aaef09db6395543b26488c9e7d60fd6a`.
+4. `sketch2sim/optim/engine/harness/__init__.py`: line 15 becomes the one line of block C. THE CHECK: `185a595a5690eabee2e00be3f05146ca03379e38`.
+5. `sketch2sim/optim/engine/harness/runner.py`: in line 159 the words `The lab benchmark uses` become `The benchmark uses`; nothing else of the string changes. THE CHECK: `bfd1ccc3b19c1c718525029af83f2ca8ac236f18`.
+6. THE TWO PAGES, whole from the plan branch: `git checkout origin/sprint/dec7 -- docs/optimization/sprint/KNOWLEDGE_FLOW.md docs/optimization/sprint/STRUCTURE.md`. Then `git ls-files -s` for the two paths must print the two blob ids of 257.3.
+7. BEFORE THE COMMIT. Stage the four code files by name. `git diff --cached --name-status` must print six lines, each with `M`, for the six paths of the steps 2 to 6, and no other. `git write-tree` must print `0fd00d86f907394a94fa95ae4710867a41c5f4c2`. `git grep -n -i -w "the lab" -- sketch2sim/optim/engine/harness` must print nothing.
+8. THE TESTS, on machine A, on Tuesday 8 December between 21:20 and 23:30 UTC: pytest alone, as in 251.3 (no HYSYS, no model call), on the four files `tests/optim/test_engine_cstr_pid.py`, `tests/optim/test_engine_williams_otto.py`, `tests/optim/test_engine_models_harness.py` and `tests/optim/test_engine_harness_backbone_arms.py`, with `-q --tb=short`. Every test must pass. If one fails, do not commit: tell me its name and the last line of pytest.
+9. THE COMMIT, by path, of the six paths, with a message of one line that names this amendment; then push `release-cleanup`. After it: `git rev-parse 'HEAD^{tree}'` must print the tree id of step 7, `git ls-tree -r --name-only HEAD` must have 764 lines, and `git status --short` must print nothing.
+10. THE NOTE AND DONE. One paragraph in your note (what was done, the last line of pytest, the commit's id, the tree id), pushed as 251.3 says. Then one message to me of at most four lines with the commit's id, the tree id and the last line of pytest.
+
+The three blocks. Each line has four spaces before it that are not part of the line. The marker lines are not part of a block. A script can take the blocks from `git show origin/sprint/dec7:docs/optimization/sprint/briefs/AMENDMENTS.md`.
+
+    BLOCK-A-BEGIN
+    Source. The repository was read on 2026-11-28, read only; nothing of it is imported or
+    run here, and this module is written on its own:
+    BLOCK-A-END
+
+    BLOCK-B-BEGIN
+    Source. The repository was read on 2026-11-28, raw files, read only; nothing of it is
+    imported or run here, and this module is written on its own:
+    BLOCK-B-END
+
+    BLOCK-C-BEGIN
+    come from the ``DDO-4-ChemEng`` repository of OptiMaL-PSE-Lab (decision of 2026-11-28), each
+    BLOCK-C-END
+
+### 257.5 What follows
+
+1. The advising session checks the commit by its tree id and by the search of step 7, runs the import line and the README's lines in the trial clone, and uploads the change as a third plain commit on the public `main`, on top of `fce2f7b`. A fresh clone is compared by its tree id, and the trial folders are removed.
+2. The points of 257.2, item 4, go to Haochen in the report; a later order mends what he chooses.
+3. Haochen has given the next step for the analysis (about 20:52 UTC): one HTML file with a folder of key data, outside the repository. The advising session makes it; no value of a set goes into the repository.
