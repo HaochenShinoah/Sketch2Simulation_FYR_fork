@@ -1,6 +1,6 @@
 # EXP-C: the experiment session of machine C (LAPTOP-0K04O3GL)
 
-TOP: since 04:17 UTC (Tuesday 8 December 2026) the preparation goes; the environment of X is being installed (step 3 of "Before the first run"); done: (a), (b), (c), (e), (f) of 240.3, item 1; no run has started; failed: nothing.
+TOP: since 04:24:38 UTC (Tuesday 8 December 2026) `C9_s2` goes (wrapper PID 12832), the first run of my queue; done: the preparation and the dry run of `C9_s2` (exit 0); failed: nothing.
 
 My order is amendment 240 and every later amendment (read at 04:17 up to 243, head `70313961` of `sprint/dec7`). Queue (243.2, item 2): `C9_s2`, `S2_k2_s1`, `S2_k8_s1`, `C12_s2`. X is `C:\work\s2s_experiments`, IN is `C:\work\s2s_exp_inputs`. All times are UTC.
 
@@ -9,10 +9,10 @@ My order is amendment 240 and every later amendment (read at 04:17 up to 243, he
 - (a) 04:18: `IN\SHA256.txt`: 18 lines, 18 files equal, none missing; the folder holds no other file.
 - (b) 04:18: X did not exist (nor `C:\work\s2s_experiments_2`, nor `C:\work\s2s_exp_notes`). Cloned at 04:18:37, then detached at `9f6b2e6e18f30a5f19e6930f5e36d706ce04a71a`; `git status --porcelain` printed nothing.
 - (c) 04:18:49: `IN\probe16_cs4_oracle.hsc` copied to `X\tools\hysys_probes\results\` (SHA-256 `9d5ee289…d048`, as the README names it); `git -C X status --porcelain` prints the one line `?? tools/hysys_probes/results/probe16_cs4_oracle.hsc`.
-- (d) since 04:19:19: `py -3.13 -m venv .venv`, then the two `pip install` lines of the README, in X; the log is `X\logs\notes_C\setup_venv.txt`.
+- (d) 04:19:19 to 04:23:36: the environment by step 3 of "Before the first run" of `X\case_studies\README.md`, in X: `py -3.13 -m venv .venv` (exit 0), `pip install -r docs\optimization\sprint\setup\requirements_machine_A.txt` (exit 0), `pip install --no-deps -e .` (exit 0). The `ok` line prints `ok` (exit 0); on its error output stands a `FutureWarning` of torch on `torch.jit.script`. The log is `X\logs\notes_C\setup_venv.txt`. No `.env` exists in X. Started in X (and through the editable install alone), `sketch2sim` is `X\sketch2sim`; a `python -c` started in the main checkout's folder finds the main checkout's package first, because the current folder comes first in Python's path. So every run and every dry run starts in X (the start script sets it).
 - (e) 04:21: `X\case_studies\cs4\setting_cs4.xlsx` (`d7cec16a…0010`) and `X\case_studies\cs4\reactions.json` (`a48658bd…7658`) equal the values of `IN\cs4_A1_record\run_case_command_search.json`.
 - (f) 04:19:12: `X\runs` and `X\logs\notes_C` made.
-- (g) Machine `LAPTOP-0K04O3GL` (model 82RF, Windows NT 10.0.26200, code page 936); boot 2026-12-07 16:24:59; at 04:18 8.3 GB of 15.8 GB of memory free, 16.1 GB free on C:, 20 GB on D:. HYSYS: "Process Modeling (HYSYS) V11 (64bit)", version 37.0.0, read from the uninstall entries of the registry, no case opened. No `AspenHysys.exe` at 04:18. Python and the `ok` line follow with (d).
+- (g) Machine `LAPTOP-0K04O3GL` (model 82RF, Windows NT 10.0.26200, code page 936); boot 2026-12-07 16:24:59; at 04:18 8.3 GB of 15.8 GB of memory free, 16.1 GB free on C:, 20 GB on D:. HYSYS: "Process Modeling (HYSYS) V11 (64bit)", version 37.0.0, read from the uninstall entries of the registry, no case opened. No `AspenHysys.exe` at 04:18. Python 3.13.17 (`X\.venv`); the `ok` line: `ok`.
 - 04:19:38: the note's worktree `C:\work\s2s_exp_notes`, a worktree of X on the new branch `sprint/exp-c` from `origin/sprint/dec7` (`70313961`). It changes this file alone.
 
 ## The environment of every run and dry run (242.2, item 1)
@@ -29,3 +29,8 @@ My order is amendment 240 and every later amendment (read at 04:17 up to 243, he
 
 - 04:17:46 `git fetch origin` in the main checkout (read only); amendments 240 to 243 read (lines 14869 to 14995 of `AMENDMENTS.md` at `70313961`).
 - 04:18 the inputs folder is complete (item (a)).
+- 04:22 first note pushed (`f13b93d2`).
+- 04:24:12 dry run `C9_s2_dry` (run folder `X\runs\C9_s2_dry`, the line of `C9_s2` with that folder and `--dry-run` at its end, started by the start script with the four settings): exit 0; "dry run: every check passed; no HYSYS started"; "initial design: sobol_factor 5 for 8 searched variables, by the launcher's initial design rule (the workbook gives 2)". The launcher wrote and removed its marker; both protected files unchanged.
+- 04:24:31 before the run (240.3, item 4): (b) `git status --porcelain` prints the one line; (c) no `HYSYS_IN_USE_*.md` in `X\logs\notes_*`; (d) no `AspenHysys.exe` on the machine. 7.9 GB of memory free.
+- 04:24:38 `C9_s2` STARTED: wrapper `cmd.exe` PID 12832 (created 04:24:38.788), `python.exe` 21260 (the venv's launcher) and 12244. Its `AspenHysys.exe` is PID 9016 (created 04:24:40); the launcher wrote the marker `X\logs\notes_C\HYSYS_IN_USE_EXP-C.md`. Console: `X\runs\C9_s2.console.txt`; exit codes: `X\runs\C9_s2.exit.txt`.
+- 04:26 where the run's processes stand: they left this session's job; a test process started the same way finds itself in a job with the limit flags `0x0` (no kill-on-close), as EXP-A found on machine A (the desktop app's job). HYSYS, started through COM, is in no job.
