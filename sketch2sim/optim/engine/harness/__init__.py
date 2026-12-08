@@ -12,7 +12,7 @@ Modules: :mod:`.problems` (the constrained problems with crash regions, and
 evaluator that applies E1's refusals), :mod:`.runner` (the single-objective runs),
 :mod:`.results` (the pooled reference point, the hypervolume curves and the one
 multi-objective hypervolume function, moocore's). Williams–Otto and the CSTR PID problem
-come from the lab's ``DDO-4-ChemEng`` repository by Haochen's decision of 2026-11-28, each
+come from the ``DDO-4-ChemEng`` repository of OptiMaL-PSE-Lab (decision of 2026-11-28), each
 in a module of its own; the multi-objective problems and the NSGA-II arm have their own
 modules too. Nothing is imported at package level.
 """

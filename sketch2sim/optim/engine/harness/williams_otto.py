@@ -2,10 +2,8 @@
 CSTR, the negative profit minimized under two limits on the outlet's mass fractions,
 every evaluation a steady state solved with SciPy.
 
-Source (Haochen's decision, relayed by the orchestrator on 2026-11-28: he is a member of
-the lab and the repository may be used). The repository was read on 2026-11-28, raw
-files, read only; nothing of it is imported or run here, and this module is written on
-its own:
+Source. The repository was read on 2026-11-28, raw files, read only; nothing of it is
+imported or run here, and this module is written on its own:
 
 * OptiMaL-PSE-Lab, ``DDO-4-ChemEng`` (https://github.com/OptiMaL-PSE-Lab/DDO-4-ChemEng),
   commit ``23331e55584070387e5e50fe2ba9440459ed6cab``, folder
@@ -122,7 +120,7 @@ The rules; each is the repository's unless it says "ours":
     Mendoza et al.'s, 2016), and has the repository's constraints, bounds and noise
     (sigma_G0 = 0.5, sigma_G1 = sigma_G2 = 5e-4). Van de Berg et al., section 3.3,
     use the bounds in rule 5 and the start in rule 6. Their standard deviations are
-    0.05 for the objective and 5e-4 for the constraints. The lab's optional objective
+    0.05 for the objective and 5e-4 for the constraints. The source's optional objective
     noise has standard deviation 0.5, and the wrapper here uses a noiseless objective
     (rule 7). Their Table 3 reports a mean best value of -75.820 for local CUATRO on
     the deterministic RTO case, matching the computed value in rule 12 to three

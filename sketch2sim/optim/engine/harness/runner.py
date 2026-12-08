@@ -156,7 +156,7 @@ def scalar_reference(problem: HarnessProblem, best: float | None) -> dict[str, A
     }
     if problem.name == "cstr_pid":
         result["bounds_note"] = (
-            "The lab benchmark uses [-7, 7] for all 32 gains. The project's declared "
+            "The benchmark uses [-7, 7] for all 32 gains. The project's declared "
             "start is the box centre. The repository's supplied start lies outside it."
         )
     elif problem.name == "williams_otto_noisy":

@@ -1,9 +1,8 @@
 """The CSTR PID tuning problem of the M2 harness: the 32 gains of two PID controllers on
 a jacketed CSTR, the reactor temperature's tracking error minimized, no constraint.
 
-Source (Haochen's decision, relayed by the orchestrator on 2026-11-28: he is a member of
-the lab and the repository may be used). The repository was read on 2026-11-28, read
-only; nothing of it is imported or run here, and this module is written on its own:
+Source. The repository was read on 2026-11-28, read only; nothing of it is imported or
+run here, and this module is written on its own:
 
 * OptiMaL-PSE-Lab, ``DDO-4-ChemEng`` (https://github.com/OptiMaL-PSE-Lab/DDO-4-ChemEng),
   commit ``23331e55584070387e5e50fe2ba9440459ed6cab``, folder
@@ -88,7 +87,7 @@ The rules; each is the repository's unless it says "ours":
    base point on 2026-11-30. At 0 both outputs sit at their lower limits.
 10. **The runs.** Cell 0 of notebook 04 sets d = 32, a budget of 150 evaluations and
     one repetition. Cell 4 loads the saved 2024-07-12 run. Cell 6 shows ten repetitions
-    per solver in that run. It predates lab commit ``1308394ef580`` of 2024-09-16.
+    per solver in that run. It predates source commit ``1308394ef580`` of 2024-09-16.
     The older PID law reused the temperature gains for Ca, Cc and V, leaving x7..x15
     and x23..x31 unused. The project review reproduced the first three stored SnobFit
     objectives with that older law to within 3e-8 relative error at the displayed
@@ -101,7 +100,7 @@ The rules; each is the repository's unless it says "ours":
     and the objective is ``objectives["f"]``; the spec lists no GP slack. ``evaluate``
     checks no bound: the harness's stand-in refuses an x outside them, as E1 does.
 13. **Paper comparisons.** Neufang et al., section 5.1, describe a constant reactor
-    volume and a stochastic case. The lab code integrates a changing volume (rule 1)
+    volume and a stochastic case. The source integrates a changing volume (rule 1)
     with noise set to zero (rule 3). Their Figure 10 reports ten repetitions at a
     budget of 150 evaluations. The figure leaves the controller revision unspecified.
     Van de Berg et al., section 3.6.1, tune four PI gains for a two-state linear system.
