@@ -1,7 +1,5 @@
 # Sketch2Solve
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-
 Sketch2Solve is the short name of this project: an optimization layer of LLM agents and a four-phase search around Aspen HYSYS flowsheets (`sketch2sim/optim`), built inside a fork of Sketch2Simulation. The package keeps the upstream's name, `sketch2sim`.
 
 Sketch2Simulation converts a process sketch image into an executable Aspen HYSYS Python script through a multi-agent pipeline (Bahamdan, Pajak, Hedengren, del Rio Chanona, *Sketch2Simulation: Automating Flowsheet Generation via Multi Agent Large Language Models*, arXiv:2603.24629, 2026).
@@ -11,6 +9,8 @@ This fork of [OptiMaL-PSE-Lab/Sketch2Simulation](https://github.com/OptiMaL-PSE-
 1. **Every model call goes through the OpenAI API.** The original mixed Ollama-cloud (Gemini 3 Flash) with locally served Qwen models and a local sentence-transformer for retrieval. Here one client layer (`sketch2sim/llm.py`) serves all seven agents and the RAG embeddings, so the pipeline runs on an ordinary laptop with an API key and no GPU.
 2. **The two agent instruction files are included.** `instantiation_instructions_simple_v5.txt` and `configuration_instructions_simple_v5.txt` were withheld from the original release; this fork ships recreated versions (see [Instruction files](#instruction-files) for how they were built and what is and is not verified).
 3. **An optimization layer is added** (`sketch2sim/optim/`). It takes a process drawing and a user sheet. LLM agents complete a base case in Aspen HYSYS from them, and code checks every answer of an agent. After a first stage that checks the inputs, the pipeline of the original project reads the drawing and builds the first flowsheet. A search then works on the accepted base case, in four phases that the window of a run names Morris Screening, Sobol' Sequence, COBYQA and Bayesian Optimisation. A run returns a front of designs over CapEx, OpEx and CO2e, with a report.
+
+The code that comes from the original project keeps the MIT licence of its authors. The notice [`sketch2sim/UPSTREAM_LICENSE.md`](sketch2sim/UPSTREAM_LICENSE.md) holds the licence text and says which files it covers. It does not cover the optimization layer.
 
 ---
 
@@ -494,7 +494,7 @@ Research/prototype workflow, ported to the OpenAI API. Steps 1–8 are exercised
 
 ```text
 .
-├── README.md, LICENSE, pyproject.toml, requirements.txt, requirements_pinned.txt
+├── README.md, pyproject.toml, requirements.txt, requirements_pinned.txt
 ├── run_workflow.ipynb                  # notebook entry point of the pipeline (PipelineConfig + run_pipeline)
 ├── case/                               # cs4 and Test1 to Test6 as workbooks with their drawings; run_case_study.ps1, show_runs.ps1
 ├── sketch2sim/

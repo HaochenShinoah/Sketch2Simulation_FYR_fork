@@ -8,8 +8,6 @@ version = "0.2.0"
 description = "Sketch2Solve: an optimization layer of LLM agents and a four-phase search around Aspen HYSYS flowsheets, built inside a fork of Sketch2Simulation (process sketch to executable Aspen HYSYS script, OpenAI API fork)."
 readme = "README.md"
 requires-python = ">=3.10"
-license = "MIT"
-license-files = ["LICENSE"]
 dependencies = [
     "openai>=2.0",
     "pydantic>=2.0",
@@ -54,6 +52,7 @@ sketch2sim = "sketch2sim.pipeline:main"
 include = ["sketch2sim*"]
 
 [tool.setuptools.package-data]
+"sketch2sim" = ["UPSTREAM_LICENSE.md"]
 "sketch2sim.RAG" = ["components_list.xlsx", "mixture_recipes.txt"]
 "sketch2sim.instructions" = ["*.txt", "hysys_template_base.py"]
 "sketch2sim.optim.settings" = ["optim_settings.xlsx", "THIRD_PARTY_NOTICES.md"]
