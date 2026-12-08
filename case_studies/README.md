@@ -81,8 +81,8 @@ The window shows the script's own lines only. The chain's output goes to the con
 - a line when the stage ends, with its exit code and how long it took, as in `[2/10 Sketch2Simulation Pipeline] done: exit 0 in 41m09s`. A stage whose child did not start shows `not started`. The stage `checks` shows no time: its line is `[1/10 checks] passed`, or `[1/10 checks] FAILED: ...` with the chain's exit code. After a failed answer check or freeze check (chain exit 3), that line names `runs\RUNNAME\answer_check.txt` and `runs\RUNNAME\freeze_check.txt`. Where only the audit follows it, the window shows `[1/10 checks] ended; its verdict follows after the audit`, and the verdict comes after the audit's line;
 - while a stage other than the search runs for more than two minutes, a line every two minutes with the time so far, as in `[4/10 d0] still running, 2m00s so far`. The loop adds its round and part;
 - while the search runs, a line at most every five minutes with the budgeted solves done so far of the 220, the phase and the time so far, as in `[9/10 search] 37 of 220 budgeted solves done, phase: COBYQA; 41 min so far`;
-- after one Ctrl+C, `interrupted at STAGE: the chain runs its audit and writes its records, then its last line; do not close this window`. The run then ends with `run RUNNAME: chain interrupted at STAGE (no exit code); search not run` (for line 2: `search interrupted at STAGE (no exit code)`), and with `HYSYS and the marker may be left: check Task Manager and logs\notes_* before a new start; the script removes nothing`. Line 2 does not start after it. A Ctrl+C during the results page step (below) prints none of these lines: the script waits for the page command's end, then ends with line 2's closing lines and exit code, where a Ctrl+C during the conversion of the workbook form ends with exit 2;
-- at the end, `level: LEVEL` from `level.json` and, after line 2, `line 1 level: LEVEL` from `attempt_level.json`, each where its file stands. Then `run RUNNAME: chain exit N; search exit N`, or `search not run` where line 2 did not run. With `-SearchOnly` that line begins `run RUNNAME: chain not run (-SearchOnly)`.
+- after one Ctrl+C, `interrupted at STAGE: the build runs its audit and writes its records, then its last line; do not close this window`. The run then ends with `run RUNNAME: build interrupted at STAGE (no exit code); search not run` (for line 2: `search interrupted at STAGE (no exit code)`), and with `HYSYS and the marker may be left: check Task Manager and logs\notes_* before a new start; the script removes nothing`. Line 2 does not start after it. A Ctrl+C during the results page step (below) prints none of these lines: the script waits for the page command's end, then ends with line 2's closing lines and exit code, where a Ctrl+C during the conversion of the workbook form ends with exit 2;
+- at the end, `level: LEVEL` from `level.json` and, after line 2, `line 1 level: LEVEL` from `attempt_level.json`, each where its file stands. Then `run RUNNAME: build exit N; search exit N`, or `search not run` where line 2 did not run. With `-SearchOnly` that line begins `run RUNNAME: build not run (-SearchOnly)`.
 
 The ten stages, in their order:
 1. `checks`
@@ -99,6 +99,8 @@ The ten stages, in their order:
 Line 1 ends with an audit of its own, shown as `[audit]`. The audit of line 2 is stage 10, `[10/10 audit]`.
 
 The window and the table of `show_runs.ps1` name stage 2 `Sketch2Simulation Pipeline` and show the phase of the search by a word for each origin of the ledger (`Morris Screening` for `screening`, `Sobol' Sequence` for `init`, `COBYQA` for `backbone`, `Bayesian Optimisation` for `densify`, and `base` as `base`), while what one types for `-StopAfter`, the command of the chain that the window prints, the names inside a run folder and the chain's own notes keep the key `fork`.
+
+The window and the table of `show_runs.ps1` say `build` where this page says chain.
 
 ## Where the runs stand
 
@@ -128,7 +130,7 @@ After a line 2 that ended with exit 0, also with `-SearchOnly`, one more step wr
 
 Read the last lines of the console file. The chain's exit codes:
 - 0: done: every stage and the audit ended with 0;
-- 1: the chain broke off without its records (the window shows `[N/10 STAGE] ended without its record (chain exit 1)` for the stage that ran, or a line that says that the command wrote no record);
+- 1: the chain broke off without its records (the window shows `[N/10 STAGE] ended without its record (build exit 1)` for the stage that ran, or a line that says that the command wrote no record);
 - 2: refused before any stage;
 - 3: a check failed (`answer_check.txt` or `freeze_check.txt` in the run folder says which); only the audit ran after it;
 - 4: a stage stopped: `stop_record_public.json` in the run folder says why;
@@ -139,11 +141,11 @@ Read the last lines of the console file. The chain's exit codes:
 
 Check that no `AspenHysys` process runs and that no file `logs\notes_*\HYSYS_IN_USE_*.md` is left. If a marker file is left, do not delete it and start nothing more: tell the authors.
 
-A refusal by the chain itself shows as the chain's reason, `the chain says: refused: ...`, and under it `refused by the chain (exit 2); see the console file runs\RUNNAME.console.txt`. After exit 5 or 6, and after a Ctrl+C while a line runs, the script prints `HYSYS and the marker may be left: check Task Manager and logs\notes_* before a new start; the script removes nothing`.
+A refusal by the chain itself shows as the chain's reason, `the build says: refused: ...`, and under it `refused by the build (exit 2); see the console file runs\RUNNAME.console.txt`. After exit 5 or 6, and after a Ctrl+C while a line runs, the script prints `HYSYS and the marker may be left: check Task Manager and logs\notes_* before a new start; the script removes nothing`.
 
-Where line 2 does not end with exit 0 and the chain wrote its records (a refusal of the chain shows as above), the script first prints the note of the chain's last line, where there is one, word for word, as `the chain's note: ...`. The note says whether a retry may follow. Then it prints one of these:
+Where line 2 does not end with exit 0 and the chain wrote its records (a refusal of the chain shows as above), the script first prints the note of the chain's last line, where there is one, word for word, as `the build's note: ...`. The note says whether a retry may follow. Then it prints one of these:
 - `the search stopped before it began (exit N): ...`, and under it the line that starts the search again, as in `powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\run_case_study.ps1 -Case Test1 -Machine B -RunName Test1_B1 -SearchOnly`. It comes only where the search's child did not start and line 2 ended with an exit code. Run that line only once no `AspenHysys` process runs and no marker file is left;
-- `no search row was written (chain exit N); no retry in this run folder; see the chain's note`;
+- `no search row was written (build exit N); no retry in this run folder; see the build's note`;
 - `the search ended with exit 0; the command ended with exit N (see the audit line above); no retry in this run folder`;
 - `the search ran and stopped; no retry in this run folder`.
 
@@ -151,7 +153,7 @@ After a Ctrl+C in line 2, one of the last three comes, never the first.
 
 Where it stands, `stop record: runs\RUNNAME\stop_record_public.json stands` follows. That file says why the search stopped.
 
-After exit 2, 3, 6, 7 or 8 of line 1 or line 2 (`chain exit N` or `search exit N` in the window's last line), start nothing more and tell the authors, even where the window offers the `-SearchOnly` line. After a search that stopped before it began, use `-SearchOnly` (above). In every other case, start the case again with the next attempt (`-Attempt 2`, or a new `-RunName` where one was given).
+After exit 2, 3, 6, 7 or 8 of line 1 or line 2 (`build exit N` or `search exit N` in the window's last line), start nothing more and tell the authors, even where the window offers the `-SearchOnly` line. After a search that stopped before it began, use `-SearchOnly` (above). In every other case, start the case again with the next attempt (`-Attempt 2`, or a new `-RunName` where one was given).
 
 ## The two lines
 

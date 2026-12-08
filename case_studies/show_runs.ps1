@@ -380,7 +380,7 @@ function Format-Ended($Row, [bool]$LaterStage, $EndRow) {
         if ($null -eq $exitValue) { return 'checks (the command was interrupted)' }
         if ([string]$exitValue -eq '0' -or [string]$exitValue -eq '7') { return 'checks passed' }
         if ([string]$exitValue -eq '3') { return 'checks FAILED (see answer_check.txt, freeze_check.txt)' }
-        return 'checks FAILED (chain exit ' + $exitValue + ')'
+        return 'checks FAILED (build exit ' + $exitValue + ')'
     }
     $code = Get-Field $Row 'exit_code'
     if ($null -eq $code) { $code = 'no exit code' }
@@ -422,7 +422,7 @@ function Show-Run($Folder) {
         $startRow = $log[$lastStart]
         $caseText = [string](Get-Field $startRow 'case')
         $searchLine = ((Get-Field $startRow 'search_only') -eq $true)
-        $lineText = 'chain'
+        $lineText = 'build'
         if ($searchLine) { $lineText = 'search' }
         $startUtc = ConvertTo-Utc (Get-Field $startRow 'utc')
         for ($i = $lastStart + 1; $i -lt $log.Count; $i++) {

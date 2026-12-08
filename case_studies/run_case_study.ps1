@@ -717,7 +717,7 @@ if ($others.Count -gt 0) {
 }
 if ($worktreeNote) {
     # said after the refusals, so that a refusal stays one line
-    Say 'note: probe16_cs4_oracle.hsc does not stand at this worktree''s root; the chain looks under the main checkout'
+    Say 'note: probe16_cs4_oracle.hsc does not stand at this worktree''s root; the build looks under the main checkout'
 }
 
 function Get-Sha256([string]$Path) {
@@ -768,7 +768,7 @@ if (-not $ComSpec) { $ComSpec = Join-Path $env:SystemRoot 'System32\cmd.exe' }
 $HysysLeft = 'HYSYS and the marker may be left: check Task Manager and logs\notes_* before a new start; the script removes nothing'
 $RetryLine = 'powershell -NoProfile -ExecutionPolicy Bypass -File ' + $CasesDir + '\run_case_study.ps1 -Case ' + $Case + ' -Machine ' + $Machine + ' -RunName ' + $RunName + ' -SearchOnly'
 if ($PSBoundParameters.ContainsKey('Py')) { $RetryLine += ' -Py ''' + $PyFull.Replace("'", "''") + '''' }
-$script:ChainText = 'chain not run (-SearchOnly)'
+$script:ChainText = 'build not run (-SearchOnly)'
 
 function Start-Line([string[]]$LineArgs, [string]$Console) {
     # cmd.exe /d /v:off /s /c ""PY" "ARG" ... >> "CONSOLE" 2>&1" in this window's console: the window
@@ -834,9 +834,9 @@ function Write-ChecksVerdict($Watch, [string]$How) {
         # exit 7 comes only from the audit, after checks that passed
         Say ($label + ' passed')
     } elseif ([string]$exitValue -eq '3') {
-        Say ($label + ' FAILED: the answer check or the freeze check (see ' + $runRel + '\answer_check.txt, ' + $runRel + '\freeze_check.txt); chain exit 3')
+        Say ($label + ' FAILED: the answer check or the freeze check (see ' + $runRel + '\answer_check.txt, ' + $runRel + '\freeze_check.txt); build exit 3')
     } else {
-        $text = $label + ' FAILED: chain exit ' + $exitValue
+        $text = $label + ' FAILED: build exit ' + $exitValue
         if ((Get-Field $row 'timed_out') -eq $true) { $text += ' (timed out)' }
         Say $text
     }
@@ -909,7 +909,7 @@ function Show-LogRow($Watch, $Row) {
     $what = [string](Get-Field $Row 'event')
     if ($what -eq 'start') {
         $Watch.StartRow = $Row
-        Say ('the chain command has taken ' + $runRel + ' (process ' + (Get-Field $Row 'pid') + ')')
+        Say ('the build command has taken ' + $runRel + ' (process ' + (Get-Field $Row 'pid') + ')')
     } elseif ($what -eq 'stage_deadline') {
         $stage = [string](Get-Field $Row 'stage')
         if ($InnerSteps.ContainsKey($stage)) { return }
@@ -936,7 +936,7 @@ function Show-LogRow($Watch, $Row) {
     } elseif ($what -eq 'interrupted') {
         Write-HeldRows $Watch $false
         $Watch.InterruptAt = [string](Get-Field $Row 'at')
-        Say ('interrupted at ' + (Get-ShownStage $Watch.InterruptAt) + ': the chain runs its audit and writes its records, then its last line; do not close this window')
+        Say ('interrupted at ' + (Get-ShownStage $Watch.InterruptAt) + ': the build runs its audit and writes its records, then its last line; do not close this window')
     } elseif ($what -eq 'end') {
         Write-HeldRows $Watch $false
         $Watch.EndRow = $Row
@@ -990,12 +990,12 @@ function Close-Line($Watch, [int]$Code) {
         if ($null -ne $Watch.EndRow) {
             Write-ChecksVerdict $Watch 'end'
         } else {
-            Write-ChecksVerdict $Watch ('no end row; chain exit ' + $Code)
+            Write-ChecksVerdict $Watch ('no end row; build exit ' + $Code)
         }
     }
     foreach ($stage in @($Watch.Started)) {
         if (-not $Watch.Ended.ContainsKey($stage)) {
-            Say ((Get-StageLabel $stage $Watch.SearchLine) + ' ended without its record (chain exit ' + $Code + ')')
+            Say ((Get-StageLabel $stage $Watch.SearchLine) + ' ended without its record (build exit ' + $Code + ')')
         }
     }
     $Watch.Stage = $null
@@ -1022,7 +1022,7 @@ function Get-Interrupt($Watch, [int]$Code) {
 
 function Say-Interrupted([int]$Number, [string]$Where) {
     if ($Number -eq 1) {
-        Say ('run ' + $RunName + ': chain interrupted at ' + (Get-ShownStage $Where) + ' (no exit code); search not run')
+        Say ('run ' + $RunName + ': build interrupted at ' + (Get-ShownStage $Where) + ' (no exit code); search not run')
     } else {
         Say ('run ' + $RunName + ': ' + $script:ChainText + '; search interrupted at ' + (Get-ShownStage $Where) + ' (no exit code)')
     }
@@ -1117,8 +1117,8 @@ function Test-Number($Value) {
 function Write-NoRecord($Result) {
     # a command that wrote no row: the chain refused it (exit 2), or it ended before its start row
     if ($Result.Code -eq 2) {
-        if ($Result.Refusal) { Say ('the chain says: ' + $Result.Refusal) }
-        Say ('refused by the chain (exit 2); see the console file ' + $Result.ConsoleRel)
+        if ($Result.Refusal) { Say ('the build says: ' + $Result.Refusal) }
+        Say ('refused by the build (exit 2); see the console file ' + $Result.ConsoleRel)
     } else {
         Say ('the command wrote no record (exit ' + $Result.Code + '); see the console file ' + $Result.ConsoleRel)
     }
@@ -1136,12 +1136,12 @@ function Write-SearchEnd($Result) {
     # the last search row says its child did not start and the end row's exit is a number: one
     # Ctrl+C in the search stage spends the search even where its child had not started
     $note = Get-Field $Result.ExitLine 'note'
-    if ($null -ne $note -and ([string]$note).Length -gt 0) { Say ('the chain''s note: ' + $note) }
+    if ($null -ne $note -and ([string]$note).Length -gt 0) { Say ('the build''s note: ' + $note) }
     if ((Get-Field $Result.SearchRow 'child_started') -eq $false -and (Test-Number (Get-Field $Result.EndRow 'exit'))) {
         Say ('the search stopped before it began (exit ' + $Result.Code + '): once no AspenHysys runs and no file logs\notes_*\HYSYS_IN_USE_*.md is left, start the same line with -SearchOnly; this script makes no retry, removes no marker and ends no process:')
         Say ('    ' + $RetryLine)
     } elseif ($null -eq $Result.SearchRow) {
-        Say ('no search row was written (chain exit ' + $Result.Code + '); no retry in this run folder; see the chain''s note')
+        Say ('no search row was written (build exit ' + $Result.Code + '); no retry in this run folder; see the build''s note')
     } elseif ([string](Get-Field $Result.SearchRow 'exit_code') -eq '0' -and $Result.Code -ne 0) {
         Say ('the search ended with exit 0; the command ended with exit ' + $Result.Code + ' (see the audit line above); no retry in this run folder')
     } else {
@@ -1243,7 +1243,7 @@ function Invoke-Convert {
 
 function Invoke-Line([int]$Number, [string[]]$LineArgs, [string]$Console) {
     if ($Number -eq 1) {
-        $opening = 'line 1: the chain (stages 1 to ' + ([Array]::IndexOf($StageNames, $lastStage) + 1) + ', checks to ' + (Get-ShownStage $lastStage) + ')'
+        $opening = 'line 1: the build (stages 1 to ' + ([Array]::IndexOf($StageNames, $lastStage) + 1) + ', checks to ' + (Get-ShownStage $lastStage) + ')'
         if ($StopAfter) { $opening += ', a check run' }
         Say $opening
     } else {
@@ -1281,9 +1281,9 @@ function Invoke-Line([int]$Number, [string[]]$LineArgs, [string]$Console) {
             # reads the chain's last line and writes the console file's last line
             if (-not $child.HasExited) {
                 if ($failure) {
-                    Write-Host ('this script met an error (' + $failure + '); it waits for the chain''s end and does not stop the chain')
+                    Write-Host ('this script met an error (' + $failure + '); it waits for the build''s end and does not stop the build')
                 } else {
-                    Write-Host 'waiting for the chain to write its interrupt records'
+                    Write-Host 'waiting for the build to write its interrupt records'
                 }
                 $said = $false
                 while (-not $child.WaitForExit(3000)) {
@@ -1391,7 +1391,7 @@ if (-not $SearchOnly) {
         Set-Lines
     }
     $result1 = Invoke-Line 1 $line1 $console1
-    $script:ChainText = 'chain exit ' + $result1.Code
+    $script:ChainText = 'build exit ' + $result1.Code
     if ($result1.Where -or $result1.Code -ne 0 -or $StopAfter) {
         # line 2 runs only after line 1 ended with exit 0 and no -StopAfter was given
         Write-Closing 1 $result1

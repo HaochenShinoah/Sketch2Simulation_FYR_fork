@@ -733,13 +733,13 @@ def test_progress_of_a_whole_run_chain_then_search(tmp_path: Path) -> None:
     # the protected file that git does not hold (make_tree writes it) is the one line of git status allowed
     result, out = run_lines(root, ["-Case", CASE, "-Machine", "B", "-Py", sys.executable])
     assert result.returncode == 0, "\n".join(out) + result.stderr
-    expected = ["line 1: the chain (stages 1 to 8, checks to dry_run)", "start ",
-                r"the command's output goes to runs\Case9_B1.console.txt", r"the chain command has taken runs\Case9_B1 (process "]
+    expected = ["line 1: the build (stages 1 to 8, checks to dry_run)", "start ",
+                r"the command's output goes to runs\Case9_B1.console.txt", r"the build command has taken runs\Case9_B1 (process "]
     expected += chain_lines()
     loop_beat = re.compile(re.escape("[5/10 loop] still running, ") + r"2m\d\ds so far; round 3, part P3")
     expected.insert(expected.index(f"[5/10 loop] {WORDS['loop']}...") + 1, loop_beat)
     expected += ["line 2: the search (stages 1 to 8 were line 1)", "start ",
-                 r"the command's output goes to runs\Case9_B1.search.console.txt", r"the chain command has taken runs\Case9_B1 (process ",
+                 r"the command's output goes to runs\Case9_B1.search.console.txt", r"the build command has taken runs\Case9_B1 (process ",
                  f"[9/10 search] {WORDS['search']}...",
                  "[9/10 search] 6 of 220 budgeted solves done, phase: Bayesian Optimisation; 5 min so far",
                  re.compile(re.escape("[9/10 search] done: exit 0 in ") + r"0m0\ds"
@@ -747,14 +747,14 @@ def test_progress_of_a_whole_run_chain_then_search(tmp_path: Path) -> None:
                  f"[10/10 audit] {WORDS['audit']}...",
                  re.compile(re.escape("[10/10 audit] done: exit 0 in ") + r"0m0\ds")]
     assert_in_order(out, expected)
-    assert out[0] == "line 1: the chain (stages 1 to 8, checks to dry_run)"
+    assert out[0] == "line 1: the build (stages 1 to 8, checks to dry_run)"
     # the last lines: the level of line 2 (level.json) and of line 1 (attempt_level.json), then the run
-    assert out[-3:] == ["level: LB", "line 1 level: LA", "run Case9_B1: chain exit 0; search exit 0"]
+    assert out[-3:] == ["level: LB", "line 1 level: LA", "run Case9_B1: build exit 0; search exit 0"]
     # the inner steps loader and reviewer print no line; checks shows no exit code of its own
     assert not any("loader" in line or "[reviewer" in line for line in out)
     assert not any(line.startswith("[1/10 checks] done") for line in out)
     # a line that ends with exit 0 brings no note of the chain
-    assert not any(line.startswith("the chain's note") for line in out)
+    assert not any(line.startswith("the build's note") for line in out)
     # exactly one two-minute line of the loop and one five-minute line of the search
     assert len([line for line in out if line.startswith("[5/10 loop] still running, ")]) == 1
     assert len([line for line in out if line.startswith("[9/10 search] ") and line.endswith(" min so far")]) == 1
@@ -787,9 +787,9 @@ def test_progress_when_a_stage_fails_no_search(tmp_path: Path) -> None:
         f"[5/10 loop] {WORDS['loop']}...",
         re.compile(re.escape("[5/10 loop] FAILED: exit 3 in ") + r"0m0\ds \(timed out\)"),
         "[audit] ", r"stop record: runs\Case9_local1\stop_record_public.json stands",
-        "run Case9_local1: chain exit 4; search not run"])
-    assert out[-1] == "run Case9_local1: chain exit 4; search not run"
-    assert not any(line.startswith(("[6/10 accept]", "[9/10 search]", "line 2", "the chain's note")) for line in out)
+        "run Case9_local1: build exit 4; search not run"])
+    assert out[-1] == "run Case9_local1: build exit 4; search not run"
+    assert not any(line.startswith(("[6/10 accept]", "[9/10 search]", "line 2", "the build's note")) for line in out)
     assert not (root / "runs" / "Case9_local1.search.console.txt").exists()
 
 
@@ -803,7 +803,7 @@ def test_a_child_ended_at_its_deadline_without_an_exit_code_reads_failed_not_not
     assert result.returncode == 4, "\n".join(out) + result.stderr
     assert_in_order(out, [f"[5/10 loop] {WORDS['loop']}...",
                           "[5/10 loop] FAILED: no exit code (timed out)",
-                          "run Case9_local1: chain exit 4; search not run"])
+                          "run Case9_local1: build exit 4; search not run"])
     assert not any("not started" in line for line in out)
     shown = run_ps(root / "case_studies" / SHOW_SCRIPT.name, [], cwd=root, env=child_env(tmp_path))
     assert shown.returncode == 0, shown.stdout + shown.stderr
@@ -817,10 +817,10 @@ def test_a_check_run_stops_after_its_stage(tmp_path: Path) -> None:
     root = make_tree(tmp_path, plan={"1": {"level": "LA"}, "2": {}})
     result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable, "-StopAfter", "basis"])
     assert result.returncode == 0, "\n".join(out) + result.stderr
-    assert out[0] == "line 1: the chain (stages 1 to 3, checks to basis), a check run"
-    assert_in_order(out, chain_lines("basis") + ["level: LA", "run Case9_local1: chain exit 0; search not run"])
+    assert out[0] == "line 1: the build (stages 1 to 3, checks to basis), a check run"
+    assert_in_order(out, chain_lines("basis") + ["level: LA", "run Case9_local1: build exit 0; search not run"])
     assert not any(line.startswith(("[4/10 d0]", "line 1 level")) for line in out)
-    assert out[-1] == "run Case9_local1: chain exit 0; search not run"
+    assert out[-1] == "run Case9_local1: build exit 0; search not run"
 
 
 def test_a_check_run_to_the_dry_run_names_the_search_that_can_follow(tmp_path: Path) -> None:
@@ -830,7 +830,7 @@ def test_a_check_run_to_the_dry_run_names_the_search_that_can_follow(tmp_path: P
     assert out[-4:] == ["the search can follow:",
                         "    powershell -NoProfile -ExecutionPolicy Bypass -File case_studies\\run_case_study.ps1 -Case Case9"
                         f" -Machine local -RunName Case9_local1 -SearchOnly -Py '{sys.executable}'",
-                        "level: LA", "run Case9_local1: chain exit 0; search not run"]
+                        "level: LA", "run Case9_local1: build exit 0; search not run"]
 
 
 def test_checks_pass_by_the_end_row_when_no_stage_follows(tmp_path: Path) -> None:
@@ -839,7 +839,7 @@ def test_checks_pass_by_the_end_row_when_no_stage_follows(tmp_path: Path) -> Non
     assert result.returncode == 0, "\n".join(out) + result.stderr
     assert_in_order(out, [f"[1/10 checks] {WORDS['checks']}...", "[1/10 checks] ended; its verdict follows after the audit",
                           "[audit] ", "[audit] done: exit 0", "[1/10 checks] passed",
-                          "run Case9_local1: chain exit 0; search not run"])
+                          "run Case9_local1: build exit 0; search not run"])
 
 
 def test_checks_pass_where_the_audit_alone_ends_with_exit_7(tmp_path: Path) -> None:
@@ -847,7 +847,7 @@ def test_checks_pass_where_the_audit_alone_ends_with_exit_7(tmp_path: Path) -> N
     result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable, "-StopAfter", "checks"])
     assert result.returncode == 7, "\n".join(out) + result.stderr
     assert_in_order(out, ["[1/10 checks] ended; its verdict follows after the audit", "[audit] done: exit 0",
-                          "[1/10 checks] passed", "run Case9_local1: chain exit 7; search not run"])
+                          "[1/10 checks] passed", "run Case9_local1: build exit 7; search not run"])
     assert not any("FAILED" in line for line in out)
     shown = run_ps(root / "case_studies" / SHOW_SCRIPT.name, [], cwd=root, env=child_env(tmp_path))
     ended = [line for line in block_of(lines_of(shown), "Case9_local1") if line.startswith("    ended stages: ")]
@@ -861,8 +861,8 @@ def test_checks_that_fail_with_exit_3(tmp_path: Path) -> None:
     assert_in_order(out, [f"[1/10 checks] {WORDS['checks']}...", "[1/10 checks] ended; its verdict follows after the audit",
                           "[audit] done: exit 0",
                           "[1/10 checks] FAILED: the answer check or the freeze check (see runs\\Case9_local1\\answer_check.txt,"
-                          " runs\\Case9_local1\\freeze_check.txt); chain exit 3",
-                          "run Case9_local1: chain exit 3; search not run"])
+                          " runs\\Case9_local1\\freeze_check.txt); build exit 3",
+                          "run Case9_local1: build exit 3; search not run"])
     assert not any("passed" in line or line.startswith("[2/10 Sketch2Simulation Pipeline]") for line in out)
 
 
@@ -881,30 +881,30 @@ def test_search_only_after_a_search_that_stopped_before_it_began(tmp_path: Path)
              f" -Machine local -RunName Case9_local1 -SearchOnly -Py '{sys.executable}'")
     # the chain's note, word for word, then the -SearchOnly line (child_started false, the end row's exit a number)
     at = out.index(hint[0])
-    assert out[at - 1] == "the chain's note: " + note
+    assert out[at - 1] == "the build's note: " + note
     assert out[at + 1] == retry
-    assert out[-4:] == [HYSYS_LEFT, "level: LB", "line 1 level: LA", "run Case9_local1: chain exit 0; search exit 5"]
+    assert out[-4:] == [HYSYS_LEFT, "level: LB", "line 1 level: LA", "run Case9_local1: build exit 0; search exit 5"]
     assert not any(line.startswith("the search ran and stopped") for line in out)
     # a -SearchOnly line that ends without the chain's last line: the note of the command before it,
     # in the same console file, is not taken
     set_plan(root, {"1": {}, "2": {"no_record_at": "search", "exit": 1}})
     cut, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable, "-SearchOnly"])
     assert cut.returncode == 1, "\n".join(out) + cut.stderr
-    assert "[9/10 search] ended without its record (chain exit 1)" in out
-    assert not any(line.startswith("the chain's note") or "stopped before it began" in line for line in out)
+    assert "[9/10 search] ended without its record (build exit 1)" in out
+    assert not any(line.startswith("the build's note") or "stopped before it began" in line for line in out)
     # the stopped search's level.json went into search_stopped_1: line 1's level stands
-    assert out[-3:] == ["no search row was written (chain exit 1); no retry in this run folder; see the chain's note",
-                        "line 1 level: LA", "run Case9_local1: chain not run (-SearchOnly); search exit 1"]
+    assert out[-3:] == ["no search row was written (build exit 1); no retry in this run folder; see the build's note",
+                        "line 1 level: LA", "run Case9_local1: build not run (-SearchOnly); search exit 1"]
     # the same line with -SearchOnly: line 2 alone, into the run folder of line 1; the console file goes on
     set_plan(root, {"1": {}, "2": {"ledger": ["base", "screening", "init"]}})
     again, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable, "-SearchOnly"])
     assert again.returncode == 0, "\n".join(out) + again.stderr
     assert out[0] == "line 2: the search (stages 1 to 8 were line 1)"
-    assert not any(line.startswith(("[1/10 checks]", "the chain's note")) for line in out)
+    assert not any(line.startswith(("[1/10 checks]", "the build's note")) for line in out)
     assert_in_order(out, [f"[9/10 search] {WORDS['search']}...",
                           re.compile(re.escape("[9/10 search] done: exit 0 in ") + r"0m0\ds"
                                      + re.escape("; 3 of 220 budgeted solves done, phase: Sobol' Sequence")),
-                          "[10/10 audit] done: exit 0", "run Case9_local1: chain not run (-SearchOnly); search exit 0"])
+                          "[10/10 audit] done: exit 0", "run Case9_local1: build not run (-SearchOnly); search exit 0"])
     text = console_text(root, "Case9_local1.search.console.txt")
     assert len([row for row in text.splitlines() if row.startswith("start ")]) == 3
     assert len([row for row in text.splitlines() if row.startswith("end ")]) == 3
@@ -921,11 +921,11 @@ def test_a_search_that_ran_and_stopped_gets_no_retry_line(tmp_path: Path) -> Non
     # the ledger of the search row's run_id, not the launcher folder that is newer by name
     assert_in_order(out, [re.compile(re.escape("[9/10 search] FAILED: exit 1 in ") + r"0m0\ds"
                                      + re.escape("; 2 of 220 budgeted solves done, phase: Morris Screening")),
-                          "the chain's note: " + note,
+                          "the build's note: " + note,
                           "the search ran and stopped; no retry in this run folder",
                           "stop record: runs\\Case9_local1\\stop_record_public.json stands",
-                          "run Case9_local1: chain exit 0; search exit 4"])
-    assert out[-1] == "run Case9_local1: chain exit 0; search exit 4"
+                          "run Case9_local1: build exit 0; search exit 4"])
+    assert out[-1] == "run Case9_local1: build exit 0; search exit 4"
     assert not any("-SearchOnly" in line for line in out)
 
 
@@ -934,7 +934,7 @@ def test_a_search_that_ended_with_0_in_a_command_that_did_not(tmp_path: Path) ->
     result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable])
     assert result.returncode == 7, "\n".join(out) + result.stderr
     assert out[-2:] == ["the search ended with exit 0; the command ended with exit 7 (see the audit line above);"
-                        " no retry in this run folder", "run Case9_local1: chain exit 0; search exit 7"]
+                        " no retry in this run folder", "run Case9_local1: build exit 0; search exit 7"]
 
 
 def test_a_ctrl_c_in_the_search_spends_it_also_before_its_child_started(tmp_path: Path) -> None:
@@ -946,11 +946,11 @@ def test_a_ctrl_c_in_the_search_spends_it_also_before_its_child_started(tmp_path
     assert result.returncode & 0xFFFFFFFF == INTERRUPTED, "\n".join(out) + result.stderr
     assert_in_order(out, [f"[9/10 search] {WORDS['search']}...",
                           "[9/10 search] interrupted (Ctrl+C): exit code none in ",
-                          "interrupted at search: the chain runs its audit",
+                          "interrupted at search: the build runs its audit",
                           "[10/10 audit] done: exit 0",
-                          "the chain's note: " + note,
+                          "the build's note: " + note,
                           "the search ran and stopped; no retry in this run folder"])
-    assert out[-2:] == ["run Case9_local1: chain exit 0; search interrupted at search (no exit code)", HYSYS_LEFT]
+    assert out[-2:] == ["run Case9_local1: build exit 0; search interrupted at search (no exit code)", HYSYS_LEFT]
     assert not any("-SearchOnly" in line or "stopped before it began" in line for line in out)
     # no ledger: no solve recorded yet
     assert any(line.startswith("[9/10 search] interrupted (Ctrl+C): exit code none in ")
@@ -964,10 +964,10 @@ def test_an_interrupt_of_the_chain(tmp_path: Path) -> None:
     assert_in_order(out, chain_lines("basis")[:-2] + [
         f"[4/10 d0] {WORDS['d0']}...",
         re.compile(re.escape("[4/10 d0] interrupted (Ctrl+C): exit code 1 in ") + r"0m0\ds"),
-        "interrupted at d0: the chain runs its audit and writes its records, then its last line; do not close this window",
+        "interrupted at d0: the build runs its audit and writes its records, then its last line; do not close this window",
         "[audit] done: exit 0"])
-    assert out[-3:] == ["level: LI", "run Case9_local1: chain interrupted at d0 (no exit code); search not run", HYSYS_LEFT]
-    assert not any(line.startswith("the chain's note") for line in out)
+    assert out[-3:] == ["level: LI", "run Case9_local1: build interrupted at d0 (no exit code); search not run", HYSYS_LEFT]
+    assert not any(line.startswith("the build's note") for line in out)
     assert not (root / "runs" / "Case9_local1.search.console.txt").exists()
     last = console_text(root, "Case9_local1.console.txt").rstrip().splitlines()[-1]
     assert re.fullmatch(r"end \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC ; exit -1073741510", last)
@@ -1003,14 +1003,14 @@ def test_one_real_ctrl_c_reaches_the_chain_and_the_script_waits_for_its_records(
     assert seen["exit"] & 0xFFFFFFFF == INTERRUPTED, (seen, out)
     # the script waited while the chain wrote its records, and showed them
     if audit_hold > 3.0:
-        assert "waiting for the chain to write its interrupt records" in out, out
+        assert "waiting for the build to write its interrupt records" in out, out
     assert_in_order(out, [f"[4/10 d0] {WORDS['d0']}...",
                           re.compile(re.escape("[4/10 d0] interrupted (Ctrl+C): exit code 1 in ") + r"\dm\d\ds"),
-                          "interrupted at d0: the chain runs its audit and writes its records, then its last line;"
+                          "interrupted at d0: the build runs its audit and writes its records, then its last line;"
                           " do not close this window",
                           f"[audit] {WORDS['audit']}...",
                           re.compile(re.escape("[audit] done: exit 0 in ") + r"0m0\ds")])
-    assert out[-3:] == ["level: LC", "run Case9_local1: chain interrupted at d0 (no exit code); search not run", HYSYS_LEFT]
+    assert out[-3:] == ["level: LC", "run Case9_local1: build interrupted at d0 (no exit code); search not run", HYSYS_LEFT]
     text = console_text(root, "Case9_local1.console.txt")
     assert '{"exit": null, "interrupted": "d0"' in text
     assert re.fullmatch(r"end \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC ; exit -1073741510", text.rstrip().splitlines()[-1])
@@ -1021,9 +1021,9 @@ def test_a_refusal_of_the_chain(tmp_path: Path) -> None:
     root = make_tree(tmp_path, plan={"1": {"refuse": True}, "2": {}})
     result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable])
     assert result.returncode == 2, "\n".join(out) + result.stderr
-    assert out[-3:] == ["the chain says: refused: the stand-in refuses this line",
-                        "refused by the chain (exit 2); see the console file runs\\Case9_local1.console.txt",
-                        "run Case9_local1: chain exit 2; search not run"]
+    assert out[-3:] == ["the build says: refused: the stand-in refuses this line",
+                        "refused by the build (exit 2); see the console file runs\\Case9_local1.console.txt",
+                        "run Case9_local1: build exit 2; search not run"]
     assert not any(line.startswith("[") for line in out)
     text = console_text(root, "Case9_local1.console.txt")
     assert "refused: the stand-in refuses this line" in text and text.rstrip().endswith("; exit 2")
@@ -1034,8 +1034,8 @@ def test_a_stage_that_ended_without_its_record(tmp_path: Path) -> None:
     result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable])
     assert result.returncode == 1, "\n".join(out) + result.stderr
     assert_in_order(out, ["[1/10 checks] passed", "[2/10 Sketch2Simulation Pipeline] done: exit 0", f"[3/10 basis] {WORDS['basis']}...",
-                          "[3/10 basis] ended without its record (chain exit 1)",
-                          "run Case9_local1: chain exit 1; search not run"])
+                          "[3/10 basis] ended without its record (build exit 1)",
+                          "run Case9_local1: build exit 1; search not run"])
 
 
 # ----------------------------------------------------------------------------- (i) show_runs.ps1
@@ -1153,12 +1153,12 @@ def test_show_runs_prints_the_state_the_stage_and_the_rows(tmp_path: Path) -> No
         heads = [line for line in out if line.startswith("Case9_")]
         assert heads == [
             "Case9_B1 ; case Case9 ; search ; ended",
-            f"Case9_B2 ; case Case9 ; chain ; RUNNING (process {sleeper.pid})",
-            "Case9_B3 ; case Case9 ; chain ; no end row and the process is gone (process 999999996)",
-            f"Case9_B4 ; case Case9 ; chain ; no end row and the process is gone (process {os.getpid()})",
-            "Case9_B5 ; case Case9 ; chain ; ended",
-            "Case9_B6 ; case Case9 ; chain ; ended",
-            f"Case9_B8 ; case Case9 ; chain ; no end row and the process is gone (process {sleeper.pid})",
+            f"Case9_B2 ; case Case9 ; build ; RUNNING (process {sleeper.pid})",
+            "Case9_B3 ; case Case9 ; build ; no end row and the process is gone (process 999999996)",
+            f"Case9_B4 ; case Case9 ; build ; no end row and the process is gone (process {os.getpid()})",
+            "Case9_B5 ; case Case9 ; build ; ended",
+            "Case9_B6 ; case Case9 ; build ; ended",
+            f"Case9_B8 ; case Case9 ; build ; no end row and the process is gone (process {sleeper.pid})",
         ]
         assert not any(word in line for line in out[1:] for word in ("_q_images", "_test_", "TEST", "Case9_B7"))
         assert block_of(out, "Case9_B1")[1:] == [
@@ -1211,7 +1211,7 @@ def test_show_runs_reads_the_clone_runs_folder_by_default(tmp_path: Path) -> Non
                [{"utc": "2026-12-07T04:00:00.000000Z", "event": "start", "pid": 999999996, "case": CASE, "search_only": False}])
     result = run_ps(root / "case_studies" / SHOW_SCRIPT.name, [], cwd=root, env=child_env(tmp_path))
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "Case9_A1 ; case Case9 ; chain ; no end row and the process is gone (process 999999996)" in lines_of(result)
+    assert "Case9_A1 ; case Case9 ; build ; no end row and the process is gone (process 999999996)" in lines_of(result)
     missing = run_ps(root / "case_studies" / SHOW_SCRIPT.name, ["-Runs", str(tmp_path / "none")], cwd=root,
                      env=child_env(tmp_path))
     assert missing.returncode == 2 and lines_of(missing)[-1] == "no such folder"
@@ -1439,7 +1439,7 @@ def test_a_check_run_from_the_copy_names_the_copy_in_the_line_of_the_search(tmp_
     assert out[-4:] == ["the search can follow:",
                         "    powershell -NoProfile -ExecutionPolicy Bypass -File case_studies_excel\\run_case_study.ps1"
                         f" -Case Case9 -Machine local -RunName Case9_local1 -SearchOnly -Py '{sys.executable}'",
-                        "level: LA", "run Case9_local1: chain exit 0; search not run"]
+                        "level: LA", "run Case9_local1: build exit 0; search not run"]
     argv = [row for row in console_text(root, "Case9_local1.console.txt").splitlines()
             if row.startswith("stand-in argv ")]
     assert len(argv) == 1
@@ -1574,10 +1574,10 @@ def test_a_whole_run_in_the_workbook_form_converts_before_line_1(tmp_path: Path,
     # the converter's start and end in the form of the stage lines, then line 1 and line 2 as in the JSON form
     assert out[0] == "[sheets] Converting the workbooks into the JSON files..."
     assert re.fullmatch(re.escape("[sheets] done: exit 0 in ") + r"\dm\d\ds", out[1]), out[1]
-    assert out[2] == "line 1: the chain (stages 1 to 8, checks to dry_run)"
+    assert out[2] == "line 1: the build (stages 1 to 8, checks to dry_run)"
     assert_in_order(out, chain_lines() + ["line 2: the search (stages 1 to 8 were line 1)",
                                           f"[9/10 search] {WORDS['search']}...", "[10/10 audit] done: exit 0"])
-    assert out[-1] == "run Case9_B1_xl: chain exit 0; search exit 0"
+    assert out[-1] == "run Case9_B1_xl: build exit 0; search exit 0"
     # the chain got the lines that -PrintOnly prints, and --reactions last only where the converter wrote that file
     printed = lines_of(run_script(root, ["-Case", CASE, "-Machine", "B", "-Py", sys.executable, "-PrintOnly"]))
     more = ["--reactions", r"runs\Case9_B1_xl.sheets\reactions.json"] if reactions else []
@@ -1700,7 +1700,7 @@ def test_search_only_in_the_workbook_form_takes_the_files_of_the_conversion(tmp_
     # nothing is converted, and no workbook has changed since the record: no note
     assert out[0] == "line 2: the search (stages 1 to 8 were line 1)"
     assert not any(line.startswith(("note: ", "[sheets]")) for line in out)
-    assert out[-1] == "run Case9_local1_xl: chain not run (-SearchOnly); search exit 0"
+    assert out[-1] == "run Case9_local1_xl: build not run (-SearchOnly); search exit 0"
     assert not (root / "runs" / "Case9_local1_xl.sheets.console.txt").exists()
     # line 2 as -PrintOnly -SearchOnly prints it, with --reactions last where the folder holds that file
     printed = [line for line in lines_of(run_script(root, [*args, "-PrintOnly"])) if line.startswith("line 2: ")]
@@ -1793,7 +1793,7 @@ def put_page(root: Path, *, init: str = "") -> None:
 def closing(run: str) -> list[str]:
     """The last three lines of a whole run whose line 1 wrote the level LA and line 2 the level LB, as
     the script prints them without the step."""
-    return ["level: LB", "line 1 level: LA", f"run {run}: chain exit 0; search exit 0"]
+    return ["level: LB", "line 1 level: LA", f"run {run}: build exit 0; search exit 0"]
 
 
 def page_rows(root: Path, run: str, code: int) -> list[str]:
@@ -1864,11 +1864,11 @@ def test_a_results_page_step_that_writes_no_page_prints_no_line_and_keeps_the_cl
 @pytest.mark.parametrize(("plan", "args", "code", "last", "page"), [
     ({"1": {}, "2": {"fail_after": "search", "exit": 7}}, [], 7,
      ["the search ended with exit 0; the command ended with exit 7 (see the audit line above);"
-      " no retry in this run folder", "run Case9_local1: chain exit 0; search exit 7"], ""),
+      " no retry in this run folder", "run Case9_local1: build exit 0; search exit 7"], ""),
     ({"1": {}, "2": {"interrupt_at": "search", "stage_code": None, "child_started": False}}, [], INTERRUPTED,
-     ["run Case9_local1: chain exit 0; search interrupted at search (no exit code)", HYSYS_LEFT], ""),
+     ["run Case9_local1: build exit 0; search interrupted at search (no exit code)", HYSYS_LEFT], ""),
     ({"1": {"level": "LA"}, "2": {}}, ["-StopAfter", "basis"], 0,
-     ["level: LA", "run Case9_local1: chain exit 0; search not run"], ""),
+     ["level: LA", "run Case9_local1: build exit 0; search not run"], ""),
     # a whole run in a clone without the package (236.3 item 3): the step does not start
     ({"1": {"level": "LA"}, "2": {"level": "LB"}}, [], 0, closing("Case9_local1"), None),
 ], ids=["line_2_exit_7", "line_2_interrupted", "a_check_run", "no_package"])
@@ -1952,7 +1952,7 @@ def test_refused_where_the_results_page_or_its_console_file_stands_but_not_with_
     result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable, "-SearchOnly"])
     assert result.returncode == 0, "\n".join(out) + result.stderr
     assert out[0] == "line 2: the search (stages 1 to 8 were line 1)"
-    assert out[-1] == "run Case9_local1: chain not run (-SearchOnly); search exit 0"
+    assert out[-1] == "run Case9_local1: build not run (-SearchOnly); search exit 0"
 
 
 @pytest.mark.parametrize(("page", "code"), [({}, 0), ({"exit": 3, "write": False}, 3)],
@@ -1971,7 +1971,7 @@ def test_search_only_writes_the_results_page_anew_only_where_its_command_ends_wi
     again, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable, "-SearchOnly"])
     assert again.returncode == 0, "\n".join(out) + again.stderr
     assert out[0] == "line 2: the search (stages 1 to 8 were line 1)"
-    last = ["level: LB", "line 1 level: LA", "run Case9_local1: chain not run (-SearchOnly); search exit 0"]
+    last = ["level: LB", "line 1 level: LA", "run Case9_local1: build not run (-SearchOnly); search exit 0"]
     line = r"results page: runs\Case9_local1.results.html"
     if code == 0:
         assert out[-4:] == [line] + last, out
@@ -1994,7 +1994,7 @@ def test_an_error_of_the_results_page_step_stays_out_of_the_window(tmp_path: Pat
     result, out = run_lines(root, ["-Case", CASE, "-Py", sys.executable, "-SearchOnly"])
     assert result.returncode == 0, "\n".join(out) + result.stderr
     assert AUDIT_DONE.fullmatch(out[-3]), out
-    assert out[-2:] == ["level: LB", "run Case9_local1: chain not run (-SearchOnly); search exit 0"]
+    assert out[-2:] == ["level: LB", "run Case9_local1: build not run (-SearchOnly); search exit 0"]
     assert not any("results" in line for line in out), out
     assert page_calls(root) == []
     assert (root / "runs" / "Case9_local1.results.console.txt").is_dir()
@@ -2048,10 +2048,10 @@ def test_a_check_run_to_stage_2_shows_its_new_name_and_passes_the_key(tmp_path: 
     assert len(command) == 1 and " --stop-after fork " in command[0] + " ", printed
     result, out = run_lines(root, args)
     assert result.returncode == 0, "\n".join(out) + result.stderr
-    assert out[0] == f"line 1: the chain (stages 1 to 2, checks to {FORK_SHOWN}), a check run"
+    assert out[0] == f"line 1: the build (stages 1 to 2, checks to {FORK_SHOWN}), a check run"
     assert_in_order(out, [f"[2/10 {FORK_SHOWN}] {WORDS['fork']}...",
                           re.compile(re.escape(f"[2/10 {FORK_SHOWN}] done: exit 0 in ") + r"0m0\ds"),
-                          "level: LA", "run Case9_local1: chain exit 0; search not run"])
+                          "level: LA", "run Case9_local1: build exit 0; search not run"])
     argv = [row for row in console_text(root, "Case9_local1.console.txt").splitlines()
             if row.startswith("stand-in argv ")]
     assert len(argv) == 1
@@ -2067,10 +2067,10 @@ def test_an_interrupt_at_stage_2_shows_its_new_name_in_the_window_and_in_show_ru
     assert result.returncode & 0xFFFFFFFF == INTERRUPTED, "\n".join(out) + result.stderr
     beat = re.escape(f"[2/10 {FORK_SHOWN}] interrupted (Ctrl+C): exit code 1 in ") + r"0m0\ds"
     assert_in_order(out, [f"[2/10 {FORK_SHOWN}] {WORDS['fork']}...", re.compile(beat),
-                          f"interrupted at {FORK_SHOWN}: the chain runs its audit and writes its records, then its last"
+                          f"interrupted at {FORK_SHOWN}: the build runs its audit and writes its records, then its last"
                           " line; do not close this window", "[audit] done: exit 0"])
     assert out[-3:] == ["level: LI",
-                        f"run Case9_local1: chain interrupted at {FORK_SHOWN} (no exit code); search not run", HYSYS_LEFT]
+                        f"run Case9_local1: build interrupted at {FORK_SHOWN} (no exit code); search not run", HYSYS_LEFT]
     # the line "ended stages:" takes its text from a status row of fork with "interrupted": true, which the
     # stand-in's plan key interrupt_at writes; an end row alone gives no such text (the corrections of about
     # 01:59 UTC, item 27)
@@ -2092,3 +2092,62 @@ def test_an_interrupt_at_stage_2_shows_its_new_name_in_the_window_and_in_show_ru
     block = block_of(lines_of(shown), "Case9_local1")
     assert f"    end rows: interrupted at {FORK_SHOWN}" in block, block
     assert any(line.startswith("    ended stages: ") and f"{FORK_SHOWN} interrupted" in line for line in block), block
+
+
+# ----------------------------------------------------------------------------- the word build
+
+# amendment 238, 238.3 (piece 9): every text that the two scripts show in the window or in the table says build
+# where it said chain; the names of the code, the comments, the chain's own words, the files, the keys and the
+# arguments stay. The reader below gives every quoted text of a script by the PowerShell parser (nothing runs).
+QUOTED_TEXTS = r"""$kinds = 'StringLiteral', 'StringExpandable', 'HereStringLiteral', 'HereStringExpandable'
+function Get-Texts($List, [string]$File) {
+    foreach ($token in $List) {
+        $inner = @()
+        if ($token -is [System.Management.Automation.Language.StringExpandableToken] -and $token.NestedTokens) {
+            $inner = @($token.NestedTokens)
+        }
+        if ($kinds -contains [string]$token.Kind) {
+            # a name of the code inside an expandable text (a variable, a subexpression) is no quoted text
+            $text = $token.Text
+            if ($inner.Count -gt 0) {
+                $start = $token.Extent.StartOffset
+                $covered = New-Object 'bool[]' $text.Length
+                foreach ($name in $inner) {
+                    for ($i = $name.Extent.StartOffset - $start; $i -lt $name.Extent.EndOffset - $start; $i++) {
+                        $covered[$i] = $true
+                    }
+                }
+                $text = -join @(0..($text.Length - 1) | Where-Object { -not $covered[$_] } | ForEach-Object { $text[$_] })
+            }
+            [pscustomobject]@{ file = $File; line = $token.Extent.StartLineNumber; text = $text }
+        }
+        if ($inner.Count -gt 0) { Get-Texts $inner $File }
+    }
+}
+$found = foreach ($path in $args) {
+    $tokens = $null
+    $errors = $null
+    [void][System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+    if ($errors.Count -gt 0) { throw ('the parser finds an error in ' + $path) }
+    Get-Texts $tokens ([System.IO.Path]::GetFileName($path))
+}
+ConvertTo-Json -InputObject @($found) -Compress
+"""
+
+
+def test_no_quoted_text_of_the_two_scripts_says_chain(tmp_path: Path) -> None:
+    """238.3 item 5: no quoted text of the run script or of show_runs.ps1 outside comments holds the word chain,
+    without regard to case. The PowerShell parser reads the two scripts' text: a string token is a quoted text, a
+    comment is a token of its own kind, a name between two texts (such as ``$script:ChainText``) is no string
+    token, and a name of the code inside an expandable text is cut out of it first."""
+    reader = tmp_path / "quoted_texts.ps1"
+    reader.write_text(QUOTED_TEXTS, encoding="ascii")
+    result = run_ps(reader, [str(RUN_SCRIPT), str(SHOW_SCRIPT)], cwd=tmp_path, env=child_env(tmp_path, key=False))
+    assert result.returncode == 0, result.stdout + result.stderr
+    texts = json.loads(result.stdout)
+    run_texts = [entry["text"] for entry in texts if entry["file"] == RUN_SCRIPT.name]
+    show_texts = [entry["text"] for entry in texts if entry["file"] == SHOW_SCRIPT.name]
+    # the parser read both scripts: texts that piece 9 changed stand among them
+    assert "'build exit '" in run_texts and "'the build says: '" in run_texts, run_texts
+    assert "'build'" in show_texts, show_texts
+    assert [entry for entry in texts if "chain" in entry["text"].lower()] == []
