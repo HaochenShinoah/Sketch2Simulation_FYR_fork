@@ -386,7 +386,7 @@ def _run_script(
 def _generate(fake_llm, tmp_path: Path, case: str) -> Path:
     fake_llm.case = case
     cfg = PipelineConfig(
-        image_path="images/cs1.png",
+        image_path="tests/fixtures/cs1.png",
         log_dir=str(tmp_path / f"logs_{case}"),
         output_dir=str(tmp_path / f"outputs_{case}"),
         execute=False,

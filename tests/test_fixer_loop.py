@@ -48,7 +48,7 @@ def _arm_com_stub(monkeypatch, tmp_path: Path, reject: list[str]) -> None:
 def _config(tmp_path: Path, retries: int) -> PipelineConfig:
     inst_files, conf_files = _instruction_files(tmp_path)
     return PipelineConfig(
-        image_path="images/cs1.png",
+        image_path="tests/fixtures/cs1.png",
         log_dir=str(tmp_path / "logs"),
         output_dir=str(tmp_path / "outputs"),
         instantiation_instruction_files=inst_files,

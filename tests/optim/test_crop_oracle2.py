@@ -139,7 +139,7 @@ def test_render_is_deterministic(crop, tmp_path):
 
 
 def test_committed_crop_matches_the_script(crop):
-    assert crop.verify(ROOT / crop.SOURCE, ROOT / crop.OUT_DIR) == []
+    assert crop.verify(ROOT / "case" / "cs4" / "cs4.png", ROOT / crop.OUT_DIR) == []
 
 
 def test_committed_record_names_the_drawing_and_the_box(crop):
@@ -149,7 +149,7 @@ def test_committed_record_names_the_drawing_and_the_box(crop):
     assert record["source"] == "images/cs4.png"
     assert (
         record["source_sha256"]
-        == _sha(ROOT / "images" / "cs4.png")
+        == _sha(ROOT / "case" / "cs4" / "cs4.png")
         == crop.SOURCE_SHA256
     )
     assert record["output"] == "docs/optimization/sprint/oracle2/cs4_separation.png"

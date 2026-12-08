@@ -26,7 +26,7 @@ def _instruction_files(tmp_path: Path) -> tuple[list[str], list[str]]:
 def test_pipeline_offline_cs1(fake_llm, repo_cwd, tmp_path):
     inst_files, conf_files = _instruction_files(tmp_path)
     cfg = PipelineConfig(
-        image_path="images/cs1.png",
+        image_path="tests/fixtures/cs1.png",
         log_dir=str(tmp_path / "logs"),
         output_dir=str(tmp_path / "outputs"),
         instantiation_instruction_files=inst_files,
@@ -122,7 +122,7 @@ def test_pipeline_offline_cs1(fake_llm, repo_cwd, tmp_path):
 def test_pipeline_text_only_extractor(fake_llm, repo_cwd, tmp_path):
     inst_files, conf_files = _instruction_files(tmp_path)
     cfg = PipelineConfig(
-        image_path="images/cs1.png",
+        image_path="tests/fixtures/cs1.png",
         log_dir=str(tmp_path / "logs"),
         output_dir=str(tmp_path / "outputs"),
         instantiation_instruction_files=inst_files,
