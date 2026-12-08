@@ -3,7 +3,8 @@
 ## RESUME
 
 - Stream REL-S1, a build session on machine A, started at about 04:54 UTC on Tuesday 8 December 2026. Its order is `briefs/AMENDMENTS.md`, amendment 245 (pushed at the head `bca87735` of `sprint/dec7`). It prepares the branch `release` of this private repository for Haochen's review. Nothing is uploaded and nothing is merged.
-- Where it stands: amendment 245 is done. Steps 0 to 11 of 245.3 are done and pushed; `release` ends at `5f134530ab74e0c5ddb7bee817745453eea4072c` (step 5 (e), its last change). REL-S1 now waits for a later amendment (245.3, step 11) and does no step of 245 a second time. Read since: 246 (for the experiment sessions; it does not name REL-S1) and 247 (07:45 UTC, head `029b2071`), which names REL-S1 only to record that it finished 245 and waits (247.1, item 6), and says that the advising session's four pages "come by amendment 248, which names REL-S1" (247.5, item 3). 247 gives REL-S1 no step, so REL-S1 waits for `## 248.`.
+- Where it stands: amendments 245 and 248 are done. `release` ends at `ad01a3d1ec25c74d78ba8cdde46ee7f21be49a7e` (248.3, step 3; the steps 4 to 9 of 248.3 changed nothing). REL-S1 now waits for a later amendment, from the line `## 249.` (248.3, step 10), and does no step of 245 or of 248 a second time.
+- Earlier: steps 0 to 11 of 245.3 were done and pushed, and `release` ended at `5f134530ab74e0c5ddb7bee817745453eea4072c` (step 5 (e), its last change). Read since: 246 (for the experiment sessions; it does not name REL-S1) and 247 (07:45 UTC, head `029b2071`), which names REL-S1 only to record that it finished 245 and waits (247.1, item 6), and says that the advising session's four pages "come by amendment 248, which names REL-S1" (247.5, item 3). 247 gives REL-S1 no step, so REL-S1 waits for `## 248.`.
 
 ## Working folder and branch
 
@@ -31,6 +32,13 @@
 | 10 | `8072171c` | the review by three read-only agents; mends of `README.md` and `case_studies/README.md` (below) |
 | 5 (e) | `5f134530` | the two numbers of the path length, computed again from the final tree: 77 and 180 (below); the last change of the branch |
 | 11 | (on this branch alone) | this note; one line to the advising session |
+| 248: 1 | (no commit) | W clean at `5f134530`; P2 = `8d9da063dcb5131788a3b2aa96822e595dfe1aa3` |
+| 248: 2 | `5e320be6`, `6c574725`, `15aa5ece`, `c48a0ba8` | the advising session's four files from P2, one commit each, with their four ids (below) |
+| 248: 6 (c) | (no commit) | the bench-list test, after the push of step 2: 1 passed |
+| 248: 3 | `ad01a3d1` | the fifteen places of the three READMEs, by a script in N (below) |
+| 248: 6 | (no commit) | the two tests of the case folders, after the push of step 3: 18 and 60 passed |
+| 248: 4, 5, 7, 8, 9 | (no commit) | the links, the count 48, the three lists, the five searches and the two numbers hold (below) |
+| 248: 10 | (on this branch alone) | this note; one line to the advising session |
 
 ### Step 4: the top `README.md`
 
@@ -140,6 +148,21 @@ The order's command, `git grep -n -E 'NAMES' -- sketch2sim tools tests 'case_stu
 
 One of my own extra searches for group 3 lost its path filter: a pattern that held double quotes was passed through Windows PowerShell 5.1, which does not escape them for a native command, so git searched the whole tree, less the two exclusions of the test folders. Its output (404 lines) went to a file of the app (`tool-results\bwqk7xc9q.txt` in this session's folder), of which only a preview of 2 KB came on screen (lines of `benchmarks/` and `docs/HYSYS_COM_FACTS.md`). I counted its lines by folder without printing any: 0 lines from the twelve test folders and 0 lines from `FREEZE.md`. From then on every pattern with a quote goes through a pattern file (`git grep -f`).
 
+## Amendment 248: the order of 10:38 UTC (P2 = `8d9da063dcb5131788a3b2aa96822e595dfe1aa3`)
+
+Read from its line (line 15259 of `briefs/AMENDMENTS.md` at `8d9da063`) to the end, after 246 and 247 (RESUME). The advising session's message of the same minute named it too.
+
+- STEP 1. `git fetch origin`; `git status --short` printed nothing; `git rev-parse HEAD` printed `5f134530ab74e0c5ddb7bee817745453eea4072c`; `git log origin/sprint/dec7 -1 --format=%H --grep='^Amendment 248:'` printed one line, `8d9da063dcb5131788a3b2aa96822e595dfe1aa3`: P2, then also the head of `sprint/dec7`.
+- STEP 2. `git checkout P2 -- ` the four paths. `git ls-files -s`: `DATA.md` `b8c744c1099b06e68fb99b94e9b9d17644a38351`, `ORIGIN.md` `3c0e0d91869c4cc41e10bae7fd1394d9f669a4c2`, `READING_A_RUN.md` `a57fa72fa10842315bda9b21e5221b12b133443c`, `STRUCTURE.md` `3211fbc481a2bd634c44b044e83aaa24ba44e439`: the four ids of 248.2. `git diff --cached --numstat HEAD -- docs/optimization/sprint/STRUCTURE.md`: 23 added, 0 removed. Four commits, one path each, in the order of the command (`git commit -m ... -- PATH`, the other paths staged meanwhile): `5e320be6` `DATA.md`, `6c574725` `ORIGIN.md`, `15aa5ece` `READING_A_RUN.md`, `c48a0ba8` `STRUCTURE.md`. After them `git status --short` printed nothing, and `git diff --stat P2 HEAD -- ` the four paths printed nothing. Pushed (`5f134530..c48a0ba8`). I changed no word of the four files and did not read them; the searches of step 8 found no hit in them.
+- STEP 6, TEST (c), after the push of step 2 and before step 3: 1 passed (table of tests).
+- STEP 3. `git rev-parse P2:docs/optimization/sprint/briefs/README_LINES_248.md` printed `977a315d1b1f3c45a34f892e02952710b14c9f22`. THE SCRIPT is `C:\work\wt_rel_note\rel_s1_readme_places_248.py`, a file in N that is never committed, called from the top of W with the project's Python: `-I rel_s1_readme_places_248.py check W P2`, then the same with `apply`. It takes the page from `git show P2:PATH` as bytes, decoded as UTF-8; looks for headings only outside the fenced blocks; tests every place before it changes a file; and reads and writes the three READMEs as bytes. It prints names, line numbers and lengths, never a text. ITS CHECK: the page has 220 lines and 0 CR; 15 places, 7 + 5 + 3; each old text stands exactly once in its file (overlapping finds counted too); no two places of a file overlap; each stands on a line of its own: A1 line 102 (a whole line), A2 106 (whole), A3 108 (whole), A4 85 (part of the line), A5 113 (part), A6 303 (part), A7 110 (part); B1 12 (whole), B2 11 (whole), B3 50 (part), B4 139 (part), B5 137 (part); C1 195 (part), C2 180 (part), C3 24 (part). THE APPLY: 0 CR before and after in each file, and the same number of LF (314, 142, 201). `git diff --numstat HEAD -- ` the three paths: `7 7 README.md`, `3 3 case_studies/README.md`, `5 5 case_studies_excel/README.md`. Commit `ad01a3d1`; `git ls-files --eol`: `i/lf` for all three. Pushed (`c48a0ba8..ad01a3d1`).
+- STEP 6, THE TWO LATER TESTS, after the push of step 3: 18 passed and 60 passed (table of tests).
+- STEP 4, THE LINKS of `README.md` (my link check of 245.3, step 4): each of its 21 links to a file of the tree has its target in `git ls-files`, the three new pages among them. Its two other links are external (the licence badge, the original project). The old address stands in the clone command alone, which is no link. Beside the order, by heading lines and names alone: the sections that the new texts cite stand (`ORIGIN.md` 3, 3.1, 3.3, 3.4 and 5; `DATA.md` 6; `KNOWLEDGE_FLOW.md` 5), and the names `PROTECTED_SHA256` (`sketch2sim/optim/run_search.py`) and `PROTECTED` (`sketch2sim/optim/spec_loop/__main__.py`) exist.
+- STEP 5, THE COUNT: `git ls-tree -r --name-only HEAD docs` prints 48 paths: the 45 and the three new pages.
+- STEP 7 (step 9 of 245.3 at `ad01a3d1`), the three lists, as at `5f134530`: (a) `case_studies/README.md`, `case_studies_excel/README.md`, `tools/hysys_probes/results/probe16_cs4_oracle.hsc`; (b) `tests/optim/test_case_sheet_tokens.py`; (c) `.github/workflows/lint.yml`, `README.md`.
+- STEP 8 (the searches of 245.3, step 8, at `ad01a3d1`, counts per file): no count differs from "Step 8" above. (a) the nine probe scripts, 1, 1, 4, 4, 4, 4, 4, 2, 2, and no other file; (b) the same twelve files under `tests/`, with the same counts; (c) `README.md` 1, `sketch2sim/optim/web_block_general.txt` 1, `tests/optim/test_web_wrapper.py` 4; (d) `README.md` 2, the two case READMEs 0; (e) `tests/optim/test_endpoint_check.py` 1, `tests/optim/test_web_wrapper.py` 1.
+- STEP 9: the command of "Step 5 (e)" above printed `197 60` at B and `77 180 docs/optimization/sprint/dev_cases/cs4_separation/setting_cs4_separation.xlsx` at `ad01a3d1`: the same two numbers, so nothing changed.
+
 ## Commits on `release`, one line each
 
 | commit | step | what it does |
@@ -156,8 +179,13 @@ One of my own extra searches for group 3 lost its path filter: a pattern that he
 | `9e492c65` | 7 | removes `.github/workflows/lint.yml`, the Lint badge and the line of the project structure that named the workflow |
 | `8072171c` | 10 | mends `README.md` and `case_studies/README.md` after the review |
 | `5f134530` | 5 (e) | the two numbers of the path length: 77 and 180 |
+| `5e320be6` | 248: 2 | adds `docs/optimization/sprint/DATA.md` from P2 |
+| `6c574725` | 248: 2 | adds `docs/optimization/sprint/ORIGIN.md` from P2 |
+| `15aa5ece` | 248: 2 | adds `docs/optimization/sprint/READING_A_RUN.md` from P2 |
+| `c48a0ba8` | 248: 2 | takes `docs/optimization/sprint/STRUCTURE.md` from P2 (23 lines added) |
+| `ad01a3d1` | 248: 3 | the fifteen places of the three READMEs |
 
-All are pushed; `origin/release` is `5f134530ab74e0c5ddb7bee817745453eea4072c`. No merge commit, no tag, no other branch name.
+All are pushed; `origin/release` is `ad01a3d1ec25c74d78ba8cdde46ee7f21be49a7e`. No merge commit, no tag, no other branch name.
 
 ## Kept against a list
 
@@ -219,7 +247,7 @@ What became of each point at the head of `release`:
 
 1. THE NAME of the new repository, with its places at the head of `release`: the title line `# Sketch2Simulation (OpenAI API fork)` (`README.md`, line 1); the clone line (`README.md`, line 26, the old address); `sketch2sim/optim/web_block_general.txt`, line 159 (the block list of the web); `tests/optim/test_web_wrapper.py`, lines 670, 673, 676 and 680 (they check that line). The Lint badge is gone (step 7).
 2. THE SENTENCE ON TIME AND COST: the README holds none (245.2, item 5).
-3. THE FOUR PAGES of the advising session: `docs/optimization/sprint/DATA.md`, `ORIGIN.md` and `READING_A_RUN.md` (the README links them already; the tree lacks them) and the new rows of `STRUCTURE.md`.
+3. ~~THE FOUR PAGES of the advising session: `docs/optimization/sprint/DATA.md`, `ORIGIN.md` and `READING_A_RUN.md` (the README links them already; the tree lacks them) and the new rows of `STRUCTURE.md`.~~ Done by amendment 248, step 2 (commits `5e320be6`, `6c574725`, `15aa5ece` and `c48a0ba8`); the pages wait for Haochen's review as the rest of the branch does.
 4. `pyproject.toml`: the description (line 8) says "(OpenAI API fork)", and `requires-python` (line 10) says 3.10 and later.
 5. `LICENSE`, line 3: the copyright line names only OptiMaL-PSE-Lab.
 6. THE PYTHON NUMBER: the badge is out; `pyproject.toml` says 3.10 and later; the one recipe needs 3.13.
@@ -238,7 +266,7 @@ What became of each point at the head of `release`:
 6. The words "light gate" and "bench file" are explained on no page of the three, beyond what the gate does with the two files (`STRUCTURE.md`, section 10, and `RULES.md`, section 5, define them). One plain sentence on the first page would help a stranger.
 7. The section "Instruction files" of the kept pipeline part states the dated result of a live COM verification of October; step 4 (j) keeps it. It is no run of the layer; whether it stays is Haochen's call.
 
-## Tests run (245.5), with times (UTC)
+## Tests run (245.5 and 248.3, step 6), with times (UTC)
 
 | test | start | end | exit |
 | --- | --- | --- | --- |
@@ -247,6 +275,9 @@ What became of each point at the head of `release`:
 | (d) `tests/optim/test_case_studies.py -q --tb=no`, after step 5 | 06:23:21 | 06:23:24 | 0 (18 passed) |
 | (d) `tests/optim/test_case_studies_excel.py -q --tb=no`, after step 5 | 06:23:28 | 06:23:33 | 0 (60 passed) |
 | (a) `tests/optim/test_case_sheet_tokens.py`, step 6, before its commit | 06:24:27 | 06:24:32 | 0 (1 passed) |
+| (c) `tests/optim/test_run_case.py::test_the_page_that_the_chain_reads_puts_the_bench_workbook_on_the_bench_list`, 248.3, step 6, after the push of step 2 | 10:39:54 | 10:39:57 | 0 (1 passed) |
+| (d) `tests/optim/test_case_studies.py -q --tb=no`, 248.3, step 6, after the push of step 3 | 10:41:33 | 10:41:37 | 0 (18 passed) |
+| (d) `tests/optim/test_case_studies_excel.py -q --tb=no`, 248.3, step 6, after the push of step 3 | 10:41:42 | 10:41:51 | 0 (60 passed) |
 
 Each ran alone, from the top of W, as `$env:PYTHONPATH = 'C:/work/Sketch2Simulation_FYR_fork/.claude/worktrees/release-prep-3a5d8d'; & 'C:/work/Sketch2Simulation_FYR_fork/.venv/Scripts/python.exe' -m pytest '<test id>' -q`.
 
@@ -259,6 +290,7 @@ None. This stream starts no HYSYS.
 - Before the order: W (then at `main`, `a31976a8`) had no `docs/optimization/sprint/`, so I read RULES.md, sections 3, 5, 6, 7 and 9 at the head of `origin/sprint/dec7` (`70313961`).
 - Haochen's yes of about 04:43 UTC and the advising session's decisions: amendment 245, 245.1 and 245.2.
 - Mine, in the night, with nobody to ask (each is written above where it applies): in step 10 I mended only what the code bears out, in my own files, and left the order's own words (the line on the two bench files) and the pipeline section that step 4 (j) keeps; in step 5 (e) I took the rule 259 - N - 2 from the two numbers that the sentence held at B; I left `.gitattributes` as it is (step 2 forbids a change, and step 9 (c) allows none).
+- Mine in 248: the script of step 3 runs with `-I` (it imports nothing of the project and needs no `PYTHONPATH`), prints no text of a place, and tests all fifteen places before it writes a file; beside step 4 I checked, by heading lines and names alone, that the sections and the two names that the new texts cite exist. I did not read the four files of step 2.
 
 ## Requests to other streams
 
@@ -275,7 +307,7 @@ You continue sprint work stream REL-S1 on machine A: the branch release (worktre
 Read docs/optimization/sprint/RULES.md, briefs/AMENDMENTS.md from the line "## 245." to the end, and progress/REL-S1.md in full.
 git fetch; stay on release in W and on sprint/rel-s1 in C:\work\wt_rel_note; never switch the main checkout.
 Never open a file in case_studies\Test1..Test6 or case_studies_excel\Test1..Test6, nor FREEZE.md.
-Amendment 245 is done: never do a step of it a second time. Read AMENDMENTS.md from the line "## 246." to the end:
+Amendments 245 and 248 are done: never do a step of them a second time. Read AMENDMENTS.md from the line "## 249." to the end:
 an amendment that names REL-S1 is the next order; if none does, wait for one as 245.3, step 11 says.
 No HYSYS; no pytest beyond what an order names, one at a time, with times in this note.
 ```
