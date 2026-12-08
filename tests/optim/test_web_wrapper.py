@@ -665,8 +665,11 @@ BLOCKED_BY_THE_GENERAL_PART = [
     "https://duckduckgo.com/html/?q=made+up",
     "https://www.semanticscholar.org/paper/made-up",
     "https://ezproxy.lib.made-up.example.test/login?url=https://made-up.example.test/",
-    # kind (d), amendment 23, point 1: this repository, the one it was forked from (README.md
-    # names it), their raw-file hosts and their copies
+    # kind (d), amendment 23, point 1, and amendment 252, 252.4 point 5: this public repository,
+    # the private one in which it was built, the one it was forked from (README.md names it),
+    # their raw-file hosts and their copies
+    "https://github.com/HaochenShinoah/Sketch2Solve/blob/main/README.md",
+    "https://haochenshinoah.github.io/Sketch2Solve/",
     "https://github.com/HaochenShinoah/Sketch2Simulation_FYR_fork/blob/main/README.md",
     "http://www.github.com/haochenshinoah/sketch2simulation_fyr_fork.git",
     "https://github.com/OptiMaL-PSE-Lab/Sketch2Simulation/tree/main/sketch2sim",
@@ -687,7 +690,7 @@ OPEN_UNDER_THE_GENERAL_PART = [
     "https://pubchem.ncbi.nlm.nih.gov/compound/made-up",
     "https://www.engineeringtoolbox.com/made-up-d_1.html",
     "https://made-up.example.test/handbook/table",
-    # kind (d) names two repositories, not the host github.com
+    # kind (d) names three repositories, not the host github.com
     "https://github.com/made-up-owner/made-up-repository",
     "https://cdn.jsdelivr.net/npm/made-up@1.0.0/index.js",
 ]

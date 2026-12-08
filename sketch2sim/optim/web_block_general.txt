@@ -153,12 +153,15 @@ elicit.org
 consensus.app
 worldcat.org
 #
-# (d) This repository, the repository it was forked from (README.md names it), their raw-file
-#     hosts and their copies, so that no agent reads this project's own files through the web.
-#     The two repositories, with every address under them, and their project pages:
+# (d) This public repository, the private repository in which it was built, the repository it
+#     was forked from (README.md names it), their raw-file hosts and their copies, so that no
+#     agent reads this project's own files through the web.
+#     The three repositories, with every address under them, and their project pages:
 https://github.com/HaochenShinoah/Sketch2Simulation_FYR_fork
+https://github.com/HaochenShinoah/Sketch2Solve
 https://github.com/OptiMaL-PSE-Lab/Sketch2Simulation
 https://haochenshinoah.github.io/Sketch2Simulation_FYR_fork
+https://haochenshinoah.github.io/Sketch2Solve
 https://optimal-pse-lab.github.io/Sketch2Simulation
 #     Their raw-file hosts, whole: they serve the raw files, large files, archives and API of
 #     any GitHub repository, a fork of either under another name among them.
