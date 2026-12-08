@@ -681,7 +681,7 @@ def test_ambiguous_or_predecessor_record_keeps_every_saved_byte(
     if existing in ("legacy", "harness"):
         archive = (
             Path(__file__).resolve().parents[2]
-            / "benchmarks/m2/branin_c20/qlognei_b25/seed_0/optimizer_config.json"
+            / "tests/optim/fixtures/benchmarks_m2/branin_c20/qlognei_b25/seed_0/optimizer_config.json"
         )
         historical = json.loads(archive.read_text(encoding="utf-8"))
         assert historical["active_variables"] == source.e4.as_json()["active_variables"]

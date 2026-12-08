@@ -521,7 +521,6 @@ Research/prototype workflow, ported to the OpenAI API. Steps 1–8 are exercised
 │   ├── optim/                          # the builder of the settings workbook template, and two scripts of the layer
 │   ├── paper/                          # the audits of a run, and the tables and figures of the authors' paper on this layer
 │   └── bench/                          # bench scripts
-├── benchmarks/m2/                      # runs of the search engine's harness on two test problems (branin_c20, branin_c50)
 ├── docs/
 │   ├── HYSYS_COM_FACTS.md              # COM facts verified on Aspen HYSYS V11, incl. negative results
 │   └── optimization/                   # the data contracts, COM facts and reference list of the layer

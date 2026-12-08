@@ -774,7 +774,7 @@ def test_current_analytical_predecessor_preserves_the_parked_sobol_record(
     project_root = _SCHEMA_PATH.parents[2]
     historical = (
         project_root
-        / "benchmarks/m2/branin_c20/qlognei_b25/seed_0/optimizer_config.json"
+        / "tests/optim/fixtures/benchmarks_m2/branin_c20/qlognei_b25/seed_0/optimizer_config.json"
     )
     archived = json.loads(historical.read_text(encoding="utf-8"))
     actual = json.loads(
