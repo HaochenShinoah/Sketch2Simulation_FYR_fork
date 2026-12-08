@@ -2,7 +2,7 @@
 
 ## RESUME
 
-- Stands at: steps 0 to 6 of 251.3 done; the list of step 7 is in this note. Next: 252.3 (the README shows the workbook form alone), then the points 1 to 6 of 252.4, then step 8 of 251.3 once for both orders (252.4, point 7).
+- Stands at: steps 0 to 6 of 251.3 done; the list of step 7 is in this note; 252.3 done (commit `1fc74b5c`). Next: the points 1 to 6 of 252.4, then step 8 of 251.3 once for both orders (252.4, point 7).
 - Order: `briefs/AMENDMENTS.md`, amendment 251 (commit `f146b41` of `sprint/dec7`), section 251.3, steps 0 to 9, with 251.4 (machine A and the hour for pytest).
 - Walls: those of REL-S2's start message (the sets, FREEZE.md, other folders, machine A, git, no install).
 
@@ -42,6 +42,63 @@
   - For cs4 against `dev_cases/cs4`: `compare` (exit 0, `not_compared` once, `number_type` lines alone), `source-compare` (exit 0, `number_type` lines alone; it compares the image by its SHA-256, so the two names do not matter), the settings workbook as a byte copy, and the drawing's SHA-256 = the one of the original record.
   - `tests/optim/test_case_study_scripts.py`: lines 42 and 43 (`REPO / "case"`), 52 (`f"{CASE}.png"`), 281 (no folder `downloads`), 407, 415, 447 (`--image case_studies\Case9\Case9.png`), 1350 and 1355 (`case_studies\{CASE}\{CASE}.png`), 1488 (`["Case9.png"], "lacks Case9.png"`). The made-up clone keeps its folder names `case_studies` and `case_studies_excel`: they are made-up names (the script takes its folder from its own place), and the order names no other line. `tests/optim/test_results_page.py` line 1958: `ROOT / "case" / "run_case_study.ps1"`.
   - `ruff check` of the new file: all checks passed. No test was weakened; no code changed.
+- 252.3, commit `1fc74b5c` (`README.md` alone, 10 lines in, 33 out): the README shows the workbook form alone. Each place was found by its text.
+  - Item 1: the paragraph that began with `A case folder gives its inputs in one of two forms` now says that a case folder holds four files (the case workbook, the source workbook, the settings workbook and the drawing); its sentence on the seven runs of record stands as it was. Its sentence on a refused mix now names the three refusals of the script (`case/run_case_study.ps1` lines 487 to 501): the source workbook without the case workbook, `answers.json` or `reactions.json` beside the case workbook, and `source.json` or `drawing.json` beside the source workbook, each with one line that names the files; where two apply, the script gives the first. DECISION: I did not write "a folder that mixes workbooks and JSON files is refused", which item 1 allows: the script takes a case workbook with `source.json` and `drawing.json` in place of the source workbook (lines 484 to 486 and 502 to 507), so that sentence would not be true of every such folder. The `-PrintOnly` bullet and the list of refusals say "holds a mix of files that is refused" in place of "mixes the two forms"; the item of the names that a run takes and of `-SearchOnly` lost "in the workbook form" (the script takes these names wherever a workbook stands: lines 449 to 451 and 653 to 664). "The two lines" lost its sentence on `source.json` and `drawing.json` beside the case workbook (the words on the second way to give the source).
+  - Item 2: the section "From JSON files to workbooks" went whole; in "The files of one case" the sentence that pointed to it became the two sentences of item 2.
+  - Item 3: the rows 4, 6 and 7 of the exit table went: only `from-json`, `source-from-json`, `roundtrip`, `compare` and `source-compare` give these codes (`commands.py` line 134, and `_code` at lines 348 to 358, called only by `hold`, `source_hold`, `run_compare` and `run_source_compare`; `self-check` gives 0 or 5). The words "; or the flag `image_file`" went (only `source-from-json` gives that place, `commands.py` line 544). In "Filter, do not sort" the sentences on the compare went; in "Limits" the words "in either form" and the sentences on `source-compare` went. So the entry of step 4 on the exit codes of `source-compare` holds no more.
+  - Item 4: the lines on `case-to-json`, on `runs\RUNNAME.sheets`, on what the JSON files of a run are and on what no stage reads stand as they were. No code and no test changed.
+  - Check after the commit: the README holds no line with `from-json`, `source-from-json`, `` `compare` ``, `source-compare`, `roundtrip`, `From JSON files`, `two forms`, `JSON form`, `workbook form`, `either form`, `--image-file`, `--empty-pin`, `not_compared`, `key_order`, `absent_key` or `number_type`; no carriage return; `git status --short` printed nothing.
+  - Kept in the code on purpose (item 4): the script's branch for a case folder of JSON files, and its branch for a case workbook with `source.json` and `drawing.json`; the README names neither. "lacks a file" in its list of refusals now reads against the four files.
+
+## 252.3: the sentences removed from the README (for the page on the origin)
+
+Word for word, in the order of the README before commit `1fc74b5c`. Under item 1 (I copied these too):
+
+1. From the bullet of `-PrintOnly`, the words: "lacks a file or mixes the two forms (below)" (now: "lacks a file or holds a mix of files that is refused (below)").
+2. "A case folder gives its inputs in one of two forms, which the script tells by the exact names of the files that stand."
+3. "The workbook form, that of every case here: the case workbook `case_CASE.xlsx` in place of `answers.json` and `reactions.json`, and for the source either the source workbook `source_CASE.xlsx` or `source.json` with `drawing.json`."
+4. "The script also takes a case in the JSON form, with `answers.json`, `source.json` and `drawing.json` (and `reactions.json` where the case has reactions) and neither workbook: such a case needs no conversion, its lines take the JSON files from the case folder, and its default run name has no `_xl`."
+5. "This tree holds no case in that form."
+6. "Any other mix of files is refused, with one line that names the files."
+7. "Where two refusals apply, the script gives the first: a source workbook without a case workbook, then `answers.json` or `reactions.json` beside the case workbook, then the files of the source."
+8. The item of the refusals: "no case folder has that name, or the case folder lacks a file or mixes the two forms;"
+9. The item of the refusals: "without `-SearchOnly`, the run's folder, its results page or one of its console files exists already (in the workbook form also the folder `runs\RUNNAME.sheets` or its console file); with `-SearchOnly`, the run's folder does not exist (in the workbook form also where `runs\RUNNAME.sheets\sheet_conversion.json` does not stand);"
+10. From "The two lines": "Where `source.json` and `drawing.json` stand beside the case workbook in place of the source workbook, the converter's line takes `--source-sheet case\CASE\source.json` in place of `--source-workbook` and `--image`, and line 1 takes that `source.json` too."
+
+Under item 2:
+
+11. From "The files of one case": "The package's own commands wrote the two workbooks of each case here, never by hand ("From JSON files to workbooks" below)."
+12. The section "From JSON files to workbooks", whole:
+
+~~~~text
+### From JSON files to workbooks
+
+A case that stands as JSON files is written into the two workbooks by these commands of the package, from the root of the clone, where `FOLDER` holds the JSON files of the case and `CASE` is its label:
+
+```powershell
+.venv\Scripts\python.exe -m sketch2sim.optim.case_sheet from-json --answers FOLDER\answers.json --empty-pin case\CASE\case_CASE.xlsx
+.venv\Scripts\python.exe -m sketch2sim.optim.case_sheet source-from-json --source FOLDER\source.json --drawing FOLDER\drawing.json --image-file CASE.png case\CASE\source_CASE.xlsx
+```
+
+Where the case has reactions, the first command also takes `--reactions FOLDER\reactions.json` (before `--empty-pin`). `--empty-pin` leaves the cell `source_sheet_sha256` empty, so that the conversion fills it; `--image-file` gives the text of the cell `image_file` in place of the drawing record's. Each command refuses a workbook that stands already (exit 3). `from-json` also takes a record file, `--record FILE`; the workbook is the same without it. Each workbook is then compared with the files that it came from:
+
+```powershell
+.venv\Scripts\python.exe -m sketch2sim.optim.case_sheet compare --workbook case\CASE\case_CASE.xlsx --answers FOLDER\answers.json --empty-pin
+.venv\Scripts\python.exe -m sketch2sim.optim.case_sheet source-compare --workbook case\CASE\source_CASE.xlsx --source FOLDER\source.json --drawing FOLDER\drawing.json
+```
+
+Where the case has reactions, `compare` also takes `--reactions FOLDER\reactions.json`. With `--empty-pin`, `compare` leaves the pin out and says so in one line (`not_compared`).
+
+The workbooks of the seven cases here were written by these commands from the JSON files of the project's history, and the source workbooks were written again with `--image-file CASE.png` when the drawings were put beside them. `from-json` ended with exit 0 for all seven cases, `source-from-json` with exit 0 for `cs4` and with exit 6 for `Test1` to `Test6`, for the reason of the item on the order of keys in "Limits", and `compare` with exit 0 for all seven; for `source-compare`, see "Limits".
+~~~~
+
+Under item 3:
+
+13. The rows of the exit table: "| 4 | the contents differ (`roundtrip`, `compare` and `source-compare`) |", "| 6 | equal in every value, but the keys of an object stand in another order than in the file compared (lines `key_order`); `from-json` and `source-from-json` have written the workbook all the same |" and "| 7 | equal in every value that the code reads, but the empty list of limits of a reactions file is written in the other form (a line `absent_key`); `from-json` has written the workbook all the same |".
+14. From the sentence on the places of a line, the words: "; or the flag `image_file`".
+15. The item of "Filter, do not sort", before: "A sort of `lines` or `not_given` changes the order of the lines in the converted file, and a compare with the JSON files that the workbook came from (`source-compare`) then ends with exit 4. A sort of `parts` changes the order of an object's keys where it moves a key of the object before another, and the compare then ends with exit 6 (exit 0 where it moves none). The run reads the lines by their id, so a sort changes no value." (now: "A sort of `lines` or `not_given` changes the order of the lines in the converted file, and a sort of `parts` the order of an object's keys where it moves a key of the object before another. The run reads the lines by their id, so a sort changes no value.")
+16. From the first item of "Limits", the words: "in either form,".
+17. From the item of "Limits" on the order of keys: "So `source-compare` of these six source workbooks with their JSON files ends with exit 6 and says so in its lines (`key_order`, and a closing line `counts`); its lines also name the places of the whole numbers of the item above (`number_type`). `cs4` ends with exit 0, with `number_type` lines alone. Neither changes a value," (now: "The two are equal by value, and the run does not read the order of keys: ...").
 
 ## Step 7: lines of pages under docs/ that name the old places
 
@@ -102,7 +159,7 @@ Before each start the names `HYSYS_IN_USE_*.md` in `C:\work\Sketch2Simulation_FY
 
 ## Next step
 
-- 252.3: the README shows the workbook form alone (its four items; every removed sentence copied into this note). Then the points 1 to 6 of 252.4, each with a commit of its own, and step 8 of 251.3 once (252.4, point 7).
+- 252.4, point 1 (the name Sketch2Solve in the README title, `pyproject.toml` line 8 and the results page). Then the points 2 to 6, each with a commit of its own, and step 8 of 251.3 once (252.4, point 7).
 
 ## HYSYS runs
 
