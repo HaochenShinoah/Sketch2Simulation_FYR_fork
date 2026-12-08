@@ -1,9 +1,0 @@
-{"utc": "2026-12-05T21:31:09.316490Z", "event": "start", "pid": 30672, "kind": "development", "case": "cs4", "search_only": false}
-{"utc": "2026-12-05T21:31:10.082062Z", "event": "stage_deadline", "stage": "checks", "deadline_s": 300.0, "rule": "the stage's own deadline (5 min)"}
-{"utc": "2026-12-05T21:31:11.209009Z", "event": "stage_deadline", "stage": "loader", "deadline_s": 298.8740809999872, "rule": "what is left of the deadline of checks (amendment 26, 26.8)"}
-{"utc": "2026-12-05T21:31:11.521343Z", "event": "loader_ask", "exit_code": 0, "timed_out": false, "command_shown": true}
-{"utc": "2026-12-05T21:31:11.834436Z", "event": "stage_deadline", "stage": "fork", "deadline_s": 5700.0, "rule": "the stage's own deadline (95 min)"}
-{"utc": "2026-12-05T21:31:11.954666Z", "event": "census", "when": "before", "stage": "fork", "listed": [], "running": [], "ended": [], "unreadable": [], "started": {}, "error": null, "may_start": true}
-{"utc": "2026-12-05T21:37:19.563065Z", "event": "census", "when": "after", "stage": "fork", "listed": [], "running": [], "ended": [], "unreadable": [], "started": {}, "error": null, "may_start": true}
-{"utc": "2026-12-05T21:37:19.566018Z", "event": "stage_deadline", "stage": "audit", "deadline_s": 900.0, "rule": "the audit's own deadline (15 min), always"}
-{"utc": "2026-12-05T21:37:34.375075Z", "event": "end", "exit": 0, "attempt": {"counts": true, "why": "exit 0: the run ended", "exit": 0, "interrupted": null, "hysys_stages": ["fork"]}}

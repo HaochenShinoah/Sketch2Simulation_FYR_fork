@@ -1,9 +1,0 @@
-{
- "format": "b-s2-run-folder-sha256-1",
- "run_folder": "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_A\\b-s2_a2_3",
- "files": {
-  "agents/A2_20261203T190436Z-452945.json": "e057ca521ab00d80c368aafadc6638f21b6f89496a9ce9e8f22455e22777fb79",
-  "agents/llm_calls.jsonl": "45c170806e4393832ee1418063c327c54d5cfd9f652fc835feaee807df9e85f0",
-  "agents/model_pin.json": "294559fd0923db780b0dc0c2fb53df37b21dda6afe6b44b763db882f442d638b"
- }
-}

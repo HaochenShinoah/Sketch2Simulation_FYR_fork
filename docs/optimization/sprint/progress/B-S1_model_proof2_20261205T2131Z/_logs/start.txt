@@ -1,2 +1,0 @@
-start 1796506268 at 21:31:08 UTC
-exit 0 at 1796506654 at 21:37:34 UTC after 6.4 min

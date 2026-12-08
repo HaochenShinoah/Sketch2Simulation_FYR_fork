@@ -1,8 +1,0 @@
-{
-  "arm": "engine",
-  "seed": 1,
-  "base_sha256": "3dd26ba0d761826fad4d27cd32e03e2f81bdbec52bbfc67663abe6c75b868732",
-  "plain_base_sha256": "5ae561118771a9ec816c7815a1916fcc2ba0c1b5f6f9625fd9c64b7cce44fcfe",
-  "lhs_budget": null,
-  "densify_after_unresolved": true
-}

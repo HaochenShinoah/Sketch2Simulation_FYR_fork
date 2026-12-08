@@ -1,9 +1,0 @@
-{
- "format": "a-s3-run-folder-sha256-1",
- "run_folder": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\cs4_a4_livecheck_20261202T1706Z",
- "files": {
-  "agents/A4_20261202T170607Z-06fae5.json": "d815dd108b1f2480fc656a3dd39117fcfc94f244743c357e2a83367009b85b3b",
-  "agents/llm_calls.jsonl": "815d5ec1d5724b59b567da21bd2a7b39d2adb4108c04faffeec98c21cc5497cc",
-  "agents/model_pin.json": "291236bf093ea4dd6ed5e968807d6cb90b001f57429bfc826c41ed1675fa1a90"
- }
-}

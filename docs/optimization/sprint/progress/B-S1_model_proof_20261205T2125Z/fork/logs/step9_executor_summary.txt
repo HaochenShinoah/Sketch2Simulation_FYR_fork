@@ -1,5 +1,0 @@
-HYSYS Executor ran: C:\work\Sketch2Simulation_FYR_fork\runs\new_cs4_proof_20261205T2125Z\fork\outputs\hysys_combined_latest.py
-Exit Code: 0
-Log File:  C:\work\Sketch2Simulation_FYR_fork\runs\new_cs4_proof_20261205T2125Z\fork\logs\executor_run_20261205_212923.log
-HYSYS PIDs: [7044]
-Status: Success

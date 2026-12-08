@@ -1,9 +1,0 @@
-{"stage": "checks", "start": "2026-12-04T04:25:50.671506Z", "end": "2026-12-04T04:25:52.199577Z", "exit_code": 0, "deadline_s": 300.0, "timed_out": false, "run_id": null, "mode": "run", "loader_exit": 0}
-{"stage": "fork", "start": "2026-12-04T04:25:53.040817Z", "end": "2026-12-04T04:25:53.100726Z", "exit_code": 0, "deadline_s": 0.0, "timed_out": false, "run_id": null, "mode": "copied", "source": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\new_sec_fork_20261204T0257Z"}
-{"stage": "basis", "start": "2026-12-04T04:25:53.527076Z", "end": "2026-12-04T04:26:23.121253Z", "exit_code": 0, "deadline_s": 1800.0, "timed_out": false, "run_id": "20261204T042554Z-b83453", "mode": "run"}
-{"stage": "d0", "start": "2026-12-04T04:26:23.263506Z", "end": "2026-12-04T04:27:18.455163Z", "exit_code": 0, "deadline_s": 3300.0, "timed_out": false, "run_id": "20261204T042623Z-e5ec14", "mode": "run"}
-{"stage": "loop", "start": "2026-12-04T04:27:18.699619Z", "end": "2026-12-04T04:35:52.062474Z", "exit_code": 0, "deadline_s": 5700.0, "timed_out": false, "run_id": "20261204T042719Z-e9aeab", "mode": "run"}
-{"stage": "accept", "start": "2026-12-04T04:35:52.291815Z", "end": "2026-12-04T04:36:20.199788Z", "exit_code": 0, "deadline_s": 2100.0, "timed_out": false, "run_id": "20261204T043553Z-fa2e8d", "mode": "run", "reviewer_exit": 0}
-{"stage": "export", "start": "2026-12-04T04:36:46.793058Z", "end": "2026-12-04T04:36:48.640564Z", "exit_code": 0, "deadline_s": 600.0, "timed_out": false, "run_id": null, "mode": "run"}
-{"stage": "dry_run", "start": "2026-12-04T04:36:48.649560Z", "end": "2026-12-04T04:36:50.156003Z", "exit_code": 0, "deadline_s": 600.0, "timed_out": false, "run_id": null, "mode": "run"}
-{"stage": "audit", "start": "2026-12-04T04:36:50.159185Z", "end": "2026-12-04T04:37:00.608116Z", "exit_code": 0, "deadline_s": 900.0, "timed_out": false, "run_id": null, "mode": "run"}
