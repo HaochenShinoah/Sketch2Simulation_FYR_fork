@@ -29,7 +29,7 @@ What these files are, as the chain's code (`tools/sprint/run_case.py`) and the c
 ## Before the first run
 
 1. Windows, Aspen HYSYS V11 (opened once by hand), and Python 3.13 and Git on the PATH.
-2. A full clone made with git. A zip download does not run, because the commands need git. Clone into a short folder, as in `C:\s2s`. A long path can break a run on Windows, which allows 259 characters in a path: the longest path in the clone has 197 characters below the clone's folder, so that folder's own path may have at most 60.
+2. A full clone made with git. A zip download does not run, because the commands need git. Clone into a short folder, as in `C:\s2s`. A long path can break a run on Windows, which allows 259 characters in a path: the longest path in the clone has 77 characters below the clone's folder, so that folder's own path may have at most 180.
 3. The environment, in the clone's top folder:
 
    ```powershell
