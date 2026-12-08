@@ -2,7 +2,7 @@
 
 ## RESUME
 
-- Stands at: step 0 of 251.3 done. Next: step 1 (the record before the removal).
+- Stands at: steps 0 to 2 of 251.3 done. Next: step 3 (the drawings and the seven source workbooks).
 - Order: `briefs/AMENDMENTS.md`, amendment 251 (commit `f146b41` of `sprint/dec7`), section 251.3, steps 0 to 9, with 251.4 (machine A and the hour for pytest).
 - Walls: those of REL-S2's start message (the sets, FREEZE.md, other folders, machine A, git, no install).
 
@@ -16,14 +16,21 @@
 ## Done (step, commit)
 
 - Step 0: (a) `git status --short` printed nothing; `git branch --list release-cleanup sprint/rel-s2` and `git ls-remote origin refs/heads/release-cleanup refs/heads/sprint/rel-s2` printed nothing; N did not exist. `git switch -c release-cleanup ad01a3d1` in W. (b) N made by `git worktree add --no-track -b sprint/rel-s2`. (c) the Python check above. (d) `git push -u origin release-cleanup` (the branch at R).
+- Step 1, THE RECORD BEFORE THE REMOVAL, at R on `release-cleanup` before any change: `tests/optim/test_case_studies.py -q --tb=no`: `18 passed in 1.02s`; `tests/optim/test_case_studies_excel.py -q --tb=no`: `60 passed in 4.61s`. So at R the workbooks of the seven cases convert to the content of the JSON files, and the JSON folders pass their own tests.
+- Step 2, commit `ad180c70`: `git mv case_studies_excel case`; `git rm -r -q case_studies` (70 entries in the index: 31 renames, 39 removals). `.gitattributes`: the lines 7 and 8 became the one line `case/** -text` (still the last line). `.gitignore`: the six patterns became `case/**/~$*`, `case/**/Thumbs.db`, `case/**/desktop.ini`, and the comment above them names `case`. No carriage return in either file.
 
 ## pytest runs (251.4, item 3)
 
-(none yet)
+Before each start the names `HYSYS_IN_USE_*.md` in `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A` were listed (names alone): only `HYSYS_IN_USE_ADV_paper_run.md`, the advising session's own.
+
+| What ran | Start (UTC) | End (UTC) | Last line |
+| --- | --- | --- | --- |
+| `tests/optim/test_case_studies.py -q --tb=no` (at R) | 17:31:15 | 17:31:21 | `18 passed in 1.02s` |
+| `tests/optim/test_case_studies_excel.py -q --tb=no` (at R) | 17:31:21 | 17:31:27 | `60 passed in 4.61s` |
 
 ## Next step
 
-- Step 1: `tests/optim/test_case_studies.py` and `tests/optim/test_case_studies_excel.py`, each with `-q --tb=no`, at R.
+- Step 3: move the seven drawings to `case/CASE/CASE.png`, the run script's lines 475, 478 and 505, the note of the cell `image_file`, and the seven source workbooks written again by `source-from-json --image-file CASE.png`, each after the check of two conversions.
 
 ## HYSYS runs
 
