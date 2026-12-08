@@ -4,5 +4,4 @@
 *.ipynb text eol=lf
 # docs/optimization/archive_v0.7_proposal holds records kept byte for byte (each sha256 is in its archive_index.json)
 docs/optimization/archive_v0.7_proposal/** -text
-case_studies_excel/** -text
-case_studies/** -text
+case/** -text
