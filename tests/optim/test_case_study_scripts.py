@@ -2077,8 +2077,18 @@ def test_an_interrupt_at_stage_2_shows_its_new_name_in_the_window_and_in_show_ru
     status = root / "runs" / "Case9_local1" / "status.jsonl"
     rows = [json.loads(row) for row in status.read_text(encoding="utf-8").splitlines()]
     assert [row["stage"] for row in rows if row.get("interrupted") is True] == ["fork"], rows
+    # a made-up folder before it by name, whose end row has a null exit and no field "interrupted" (the
+    # corrections of about 01:33 UTC, item 13): the typed parameter of Get-ShownStage takes the missing stage
+    # as an empty text, and the folder after it is still shown
+    write_rows(root / "runs" / "Case9_local0" / "run_case_log.jsonl",
+               [{"utc": "2026-12-07T05:00:00.000000Z", "event": "start", "pid": 999999996, "case": CASE,
+                 "search_only": False},
+                {"utc": "2026-12-07T05:01:00.000000Z", "event": "end", "exit": None}])
     shown = run_ps(root / "case_studies" / SHOW_SCRIPT.name, [], cwd=root, env=child_env(tmp_path))
     assert shown.returncode == 0, shown.stdout + shown.stderr
+    heads = [line.split(" ; ")[0] for line in lines_of(shown) if line.startswith("Case9_")]
+    assert heads == ["Case9_local0", "Case9_local1"], lines_of(shown)
+    assert "    end rows: interrupted at" in block_of(lines_of(shown), "Case9_local0"), lines_of(shown)
     block = block_of(lines_of(shown), "Case9_local1")
     assert f"    end rows: interrupted at {FORK_SHOWN}" in block, block
     assert any(line.startswith("    ended stages: ") and f"{FORK_SHOWN} interrupted" in line for line in block), block
