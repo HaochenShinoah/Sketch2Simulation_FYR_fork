@@ -17,12 +17,12 @@ This fork of [OptiMaL-PSE-Lab/Sketch2Simulation](https://github.com/OptiMaL-PSE-
 ## What you need
 
 - Windows, with a licensed Aspen HYSYS V11 that has been opened once by hand.
-- Python 3.13 and Git on the PATH.
+- Python 3.13 with its launcher `py`, as the installer of python.org sets it up, and Git on the PATH.
 - An OpenAI API key, in a key file `.env` (below).
 
 ## Before the first run
 
-1. A full clone made with git. A zip download does not run, because the run script needs git. Clone into a short folder, as in `C:\s2s`. A long path can break a run on Windows, which allows 259 characters in a path: the longest path in the clone has 86 characters below the clone's folder, so that folder's own path may have at most 171. In Windows PowerShell:
+1. A full clone made with git. A zip download does not run, because the run script needs git. Clone into a short folder, as in `C:\s2s`. A long path can break the install or a run on Windows, which allows 259 characters in a path. Below the clone's folder the longest path of the clone's own files has 86 characters, the environment of step 2 holds paths of about 160, and a run writes paths of about 160 and the run's name. So keep the folder's own path at 60 characters or less. In Windows PowerShell:
 
    ```powershell
    git clone https://github.com/HaochenShinoah/Sketch2Solve.git C:\s2s
@@ -67,7 +67,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\case\run_case_study.ps1 -C
 
 The script makes no retry of its own: "After a stop" below says what to do. It never removes a marker and never ends a process. Its own exit code is that of the last of the two lines that ran, which the results page (below) never changes, and 2 where the conversion did not end with exit 0 or the script stopped while it ran.
 
-A case folder holds four files: the case workbook `case_CASE.xlsx`, the source workbook `source_CASE.xlsx`, the settings workbook `setting_CASE.xlsx` and the drawing `CASE.png` ("The files of one case" below). The seven runs of record, the project's own runs whose results are reported, were made from JSON files of the same content as the workbooks here, but for the drawing's file name ("Limits" below), at the commit `9f6b2e6` of the project's history. A case folder that holds the source workbook without the case workbook, `answers.json` or `reactions.json` beside the case workbook, or `source.json` or `drawing.json` beside the source workbook is refused, with one line that names the files; where two of these apply, the script gives the first. A file whose name begins with `~$`, which Excel writes beside an open workbook, does not count.
+A case folder holds four files: the case workbook `case_CASE.xlsx`, the source workbook `source_CASE.xlsx`, the settings workbook `setting_CASE.xlsx` and the drawing `CASE.png` ("The files of one case" below). The seven runs of record, the project's own runs whose results are reported, were made from JSON files of the same content as the workbooks here, but for the drawing's file name ("Limits" below), at the commit `9f6b2e6` of the project's private history, which is not in this repository. A case folder that holds the source workbook without the case workbook, `answers.json` or `reactions.json` beside the case workbook, or `source.json` or `drawing.json` beside the source workbook is refused, with one line that names the files; where two of these apply, the script gives the first. A file whose name begins with `~$`, which Excel writes beside an open workbook, does not count.
 
 It refuses to start, with one line that begins with `refused:` and says why, exit code 2 and nothing written, where:
 - an argument is unknown, as a misspelt parameter (`unknown argument(s): ...`);
@@ -269,7 +269,7 @@ At the real start, before line 1, the script converts the two workbooks with `ca
 
 ### Exit codes and output lines
 
-Each command of the package, `python -m sketch2sim.optim.case_sheet COMMAND`, ends with one of these exit codes:
+Each command of the package that this page names (`new`, `source-new`, `check`, `case-to-json` and `self-check`), as in `python -m sketch2sim.optim.case_sheet COMMAND`, ends with one of these exit codes:
 
 | Exit | Meaning |
 | --- | --- |
@@ -423,7 +423,7 @@ Optional variables (all have defaults, see `sketch2sim/config.py`):
 
 ### Aspen HYSYS (execution stage only)
 
-Install HYSYS, open it once interactively, and check that `python -c "from win32com.client import Dispatch; Dispatch('HYSYS.Application')"` opens it from the project environment. Run the pipeline with HYSYS closed.
+Install HYSYS, open it once interactively, and check that `python -c "from win32com.client import Dispatch; Dispatch('HYSYS.Application')"` opens it from the project environment. Run the pipeline with HYSYS closed. The check line leaves an `AspenHysys` process behind, which does not end on its own: end it in Task Manager before a run, because a HYSYS stage of a case run does not start beside one (chain exit 5).
 
 ### How to run
 
