@@ -2307,7 +2307,7 @@ def test_one_ctrl_c_whose_second_census_leaves_a_hysys_says_so_in_the_last_line(
     assert [(e["stage"], e["pid"]) for e in setup.log() if e["event"] == "not_ended"] == [("d0", 777)]
     assert "may be left" in setup.json("stop_record.json")["note"]
     last = _last_line(capsys)
-    assert last["interrupted"] == "d0" and last["hysys_left"] is True and "ask Haochen" in last["note"]
+    assert last["interrupted"] == "d0" and last["hysys_left"] is True and "check Task Manager" in last["note"]
 
 
 def test_one_ctrl_c_in_a_search_only_command_says_that_the_attempts_search_is_spent(tmp_path, monkeypatch, capsys):
@@ -2383,7 +2383,7 @@ def test_one_ctrl_c_that_reaches_the_chain_after_a_refusal_before_hysys_ends_not
     assert setup.json("stop_record_public.json")["error_class"] == "interrupted"
     assert "may be left" in setup.json("stop_record.json")["note"]
     last = _last_line(capsys)
-    assert last["interrupted"] == "d0" and last["hysys_left"] is True and "ask Haochen" in last["note"]
+    assert last["interrupted"] == "d0" and last["hysys_left"] is True and "check Task Manager" in last["note"]
 
 
 def test_one_ctrl_c_that_reaches_the_chain_after_its_child_ended_on_its_own_ends_nothing(tmp_path, monkeypatch, capsys):
@@ -2455,7 +2455,7 @@ def test_one_ctrl_c_in_a_hysys_stages_second_census_counts_as_a_failed_census(tm
     assert "may be left" in record["note"] and "second census, after its child had exited on its own (exit 0)" in record["note"]
     assert "ended what still ran of its tree" not in record["note"] and record["killed_tree"] is None
     last = _last_line(capsys)
-    assert last["interrupted"] == "d0" and last["hysys_left"] is True and "ask Haochen" in last["note"]
+    assert last["interrupted"] == "d0" and last["hysys_left"] is True and "check Task Manager" in last["note"]
 
 
 def test_one_ctrl_c_in_the_reviewer_writes_accepts_line_and_a_stop_record_of_accept(tmp_path, monkeypatch, capsys):
@@ -2487,7 +2487,7 @@ def test_one_ctrl_c_in_the_audit_after_a_stop_keeps_its_exit_and_its_warning_in_
     assert setup.json("stop_record_public.json")["stage"] == "d0"  # d0's stop stands; the audit's interrupt writes none
     last = _last_line(capsys)
     assert last["interrupted"] == "audit" and last["exit_before"] == run_case.EXIT["hysys_left"]
-    assert last["hysys_left"] is True and "ask Haochen" in last["note"] and "A stop record stands" in last["note"]
+    assert last["hysys_left"] is True and "check Task Manager" in last["note"] and "A stop record stands" in last["note"]
 
 
 def test_one_ctrl_c_in_the_records_still_ends_with_the_last_line(tmp_path, monkeypatch, capsys):
@@ -2788,7 +2788,7 @@ def test_a_further_ctrl_c_in_a_stages_note_leaves_the_short_note(tmp_path, monke
 def test_the_last_line_keeps_a_hysys_left_through_a_further_ctrl_c(tmp_path, monkeypatch, capsys, where):
     """94.3, item 1 (the review): a further Ctrl+C while the last line is made, in the
     folder's note ("note") or anywhere in it ("line"), keeps what needs no file: the place,
-    that a HYSYS may be left, and the words to ask Haochen."""
+    that a HYSYS may be left, and the words to check Task Manager."""
     setup = Setup(tmp_path)
     setup.hooks.after_child = lambda child: setup.table.start_hysys(777, started=4242) if child == "d0" else None
     real_census = run_case.Chain.census
@@ -2822,7 +2822,7 @@ def test_the_last_line_keeps_a_hysys_left_through_a_further_ctrl_c(tmp_path, mon
     assert state["fired"]
     last = _last_line(capsys)
     assert last["interrupted"] == "d0" and last["hysys_left"] is True
-    assert last["note"].startswith("An AspenHysys.exe may be left: ask Haochen.")
+    assert last["note"].startswith("An AspenHysys.exe may be left: check Task Manager.")
     if where == "note":
         assert "this attempt is spent" in last["note"]
         assert [e["record"] for e in setup.log() if e["event"] == "record_interrupted"] == ["last_line_note"]
@@ -3357,7 +3357,7 @@ def test_a_search_stopped_before_its_child_starts_again_in_the_same_folder(tmp_p
     assert _stop_before_the_search_child(setup, how) == code
     note = _last_line(capsys)["note"]
     assert "may follow in this run folder" in note
-    assert note.startswith("An AspenHysys.exe may be left: ask Haochen. ") is (how == "left")
+    assert note.startswith("An AspenHysys.exe may be left: check Task Manager. ") is (how == "left")
     public = setup.json("stop_record_public.json")
     assert (public["stage"], public["error_class"]) == ("search", klass)
     assert [c["child"] for c in setup.children()[before:]] == ["audit"]

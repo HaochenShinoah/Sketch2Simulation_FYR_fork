@@ -99,7 +99,7 @@ the command with exit 1 and spends the folder (its start line has no end line af
 The retry's use_beside_limits.json holds each stopped command's own entries after the
 attempt's, each "what" marked with that command's folder, as "search_stopped_1 search". A
 --search-only command that does not end with exit 0 says in its last line ("note")
-whether a retry may follow, after "An AspenHysys.exe may be left: ask Haochen. " where a
+whether a retry may follow, after "An AspenHysys.exe may be left: check Task Manager. " where a
 census left one.
 
 It runs no check and no stage before search; search gets all of --deadline-min but the
@@ -519,7 +519,7 @@ Exit codes:
   5 a HYSYS stage could not start: an AspenHysys.exe runs, the census failed, or a HYSYS
     marker is present (in the marker's folder or a notes_* sibling)
   6 an AspenHysys.exe new after a stage was not ended (it could not be, or it may be
-    another run's): ask Haochen
+    another run's): check Task Manager
   7 every stage ran, but the audit stage did not end with 0 (audit/no_cs4_audit.json)
   8 an error of the chain itself (stop_record.json)
   One Ctrl+C has no exit code of the chain: its records, its last line, then the interrupt
@@ -914,7 +914,7 @@ no "what" stands twice in one run folder's record (P-S1's request of 3 December,
 UTC: its table "use beside limits" shows "what" as written). attempt_use_beside_limits.json
 keeps the attempt's entries as the attempt wrote them. A retry marks each stopped search
 command's own entries with its folder's name instead (stopped_uses; 96.6, item 2)."""
-HYSYS_LEFT_NOTE = "An AspenHysys.exe may be left: ask Haochen. "
+HYSYS_LEFT_NOTE = "An AspenHysys.exe may be left: check Task Manager. "
 """The first words of a last line's note when a census left a new AspenHysys.exe (after
 one Ctrl+C, or a --search-only command that did not end with exit 0)."""
 RUN_CASE = "tools/sprint/run_case.py"
@@ -1886,7 +1886,7 @@ def marker_label(path: Path) -> str:
 def _left_note(left_code: int | None) -> str:
     """The sentence of an interrupt's stop note when the stage's second census failed or
     did not end every new AspenHysys.exe."""
-    return " An AspenHysys.exe may be left (exit 6 would apply): ask Haochen." if left_code else ""
+    return " An AspenHysys.exe may be left (exit 6 would apply): check Task Manager." if left_code else ""
 
 
 # --------------------------------------------------------------------------- the audit
