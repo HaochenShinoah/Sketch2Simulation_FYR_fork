@@ -3,7 +3,7 @@
 ## RESUME
 
 - Stream REL-S1, a build session on machine A, started at about 04:54 UTC on Tuesday 8 December 2026. Its order is `briefs/AMENDMENTS.md`, amendment 245 (pushed at the head `bca87735` of `sprint/dec7`). It prepares the branch `release` of this private repository for Haochen's review. Nothing is uploaded and nothing is merged.
-- Where it stands: steps 0 to 7 of 245.3 are done and pushed, except step 5 (e) (the two numbers of the path length), which is the last change of the branch. Next: step 8 (the searches).
+- Where it stands: steps 0 to 9 of 245.3 are done and pushed, except step 5 (e) (the two numbers of the path length), which is the last change of the branch. Step 10 (the review by three read-only agents) runs. Then: the mends, step 9 again, step 5 (e), step 11.
 
 ## Working folder and branch
 
@@ -67,6 +67,22 @@ Left as it stands: the refusal line "the clone holds a change other than the pro
 ### Step 7: the lint
 
 From the top of W with the main checkout's Python: `-m ruff --version` printed `ruff 0.17.4` (the workflow named 0.17.1). `-m ruff check sketch2sim tests tools` ended with exit 1: 38 findings in 19 files (15 under `sketch2sim/optim`, 19 under `tests/optim`, 2 under `tests/paper`, 1 under `tools/bench`, 1 under `tools/paper`, counted per finding), none in my new test file. Per rule (`--statistics`): I001 12, F401 10, UP037 5, F811 5, F841 3, UP012 2, F541 1 (30 fixable with `--fix`). As the order says for exit 1: the workflow file is removed, with the Lint badge; the line `.github/workflows/lint.yml` of the README's project structure went too, since the page names only what the tree holds. No code and no other test changed for the lint. The old address now stands in the top README in the clone line alone.
+
+### Step 8: the searches (after steps 3 to 7, at `9e492c65`)
+
+Each ran as `git grep -c -I <flags> -f <pattern file> -- . ':!case_studies/Test*' ':!case_studies_excel/Test*' ':!docs/optimization/sprint/FREEZE.md'` (search (d) on the three READMEs alone), with the order's patterns put into a pattern file each (one pattern per line), so that no quote of PowerShell 5.1 can cost the path filter. Counts per file; no line printed.
+- (a) `-i -E`, `c:.{1,2}users` and `[/]c/users/`: exactly the nine probe scripts, with the counts of the order: `tools/hysys_probes/hysys_cs4_run3_d1.py` 1, `hysys_cs4_run4_d1.py` 1, `hysys_owner_conditioned_d1_host.py` 4, `hysys_owner_diagnostic_host.py` 4, `hysys_owner_first_e1_attempt2.py` 4, `hysys_owner_first_e1_attempt3.py` 4, `hysys_owner_first_e1_host.py` 4, `hysys_owner_run2a_host.py` 2, `hysys_run2a_supervisor.py` 2. No other file; no README. Unchanged (frozen), under "waits".
+- (b) `-E`, the mail pattern: twelve files, all under `tests/`, none changed: `tests/optim/test_case_study_scripts.py` 1, `tests/optim/test_prompt_audit_aid.py` 1, `tests/optim/test_record_check.py` 1, `tests/optim/test_run_case.py` 1, `tests/optim/test_run_case_freeze_tag.py` 1, `tests/optim/test_start_test.py` 3, `tests/optim/test_status.py` 2, `tests/optim/test_web_wrapper.py` 1, `tests/paper/test_audit_forbidden.py` 1, `tests/paper/test_audit_no_cs4.py` 1, `tests/paper/test_render_parts.py` 1, `tests/paper/web_block_cases.json` 1.
+- (c) `-F`, `HaochenShinoah/Sketch2Simulation_FYR_fork`: `README.md` 1 (line 26, the clone line), `sketch2sim/optim/web_block_general.txt` 1 (line 159, the web block list), `tests/optim/test_web_wrapper.py` 4 (lines 670, 673, 676, 680). All under "waits for the name".
+- (d) `-E`, `advising session`, `[Aa]mendment`, `[A-Z]-S[0-9]`, `EXP-[ABC]`, in `README.md`, `case_studies/README.md`, `case_studies_excel/README.md`: `README.md` 2, the two case READMEs 0. The two lines of `README.md`: line 123, the file name `A-S2_hand_check.md` (a file of the tree, no word of the sprint), and line 312, the word "amendments" in the order's own sentence on the design log. Nothing to mend.
+- (e) `-E`, `sk-[A-Za-z0-9_-]{20,}`: `tests/optim/test_endpoint_check.py` 1 and `tests/optim/test_web_wrapper.py` 1, as expected (made-up keys of tests). No other file.
+
+### Step 9: what must not have changed (first run, at `9e492c65`)
+
+- (a) `git diff --name-only b7fbab26ed441ec5c5474b03d18e36eb664a93ce HEAD -- sketch2sim tools case_studies case_studies_excel`: `case_studies/README.md`, `case_studies_excel/README.md`, `tools/hysys_probes/results/probe16_cs4_oracle.hsc`. Holds.
+- (b) `... -- tests`: `tests/optim/test_case_sheet_tokens.py`. Holds.
+- (c) `... -- . ':!docs' ':!tests' ':!sketch2sim' ':!tools' ':!case_studies' ':!case_studies_excel'`: `.github/workflows/lint.yml` (removed by step 7) and `README.md`. Holds.
+- Beside the order's three lists: `git diff --name-status` under `docs` gives 780 deletions (668 + 5 + 105 + 2) and 5 modifications (the five pages of step 1), no addition.
 
 ### Step 3: the searches before each removal
 
