@@ -14967,3 +14967,29 @@ As 240.7 says. In addition I owe: the check of W-S2's head `b7fbab26`, and then 
 ### 242.3 What waits, and what I owe
 
 As 241.3 says. A round of my readers on the whole order of the experiments starts now.
+
+## 243. Tuesday 8 December, 04:14: after 242: Haochen's word of about 04:13: machine B is free too; EXP-B joins with page 20, which now serves both letters; THE QUEUES FOR THREE MACHINES (they replace 240.3, item 7): the three seeds of the baseline run at once, and each sensitivity series stays on one machine; my own check of piece 9 at W-S2's head
+
+### 243.1 What happened since 242
+
+1. HAOCHEN, about 04:13 UTC, typed, word for word: "setting up machine C now. machine B is also free, feel free to use it and tell me what to do with it. I am copying the folder to it and waiting for your further instruction".
+2. So machine B joins by his word (240.2, item 9). Its session is EXP-B; he starts it with page 20 and the first line `MACHINE: B`. Page 20 is changed with this push, so that it serves both letters; its older text still serves machine C.
+3. W-S2's head `b7fbab26` is fetched. My own check of piece 9 over `1ccfea7f..b7fbab26`: in both scripts every changed line equals its old line with the one word replaced (16 hunks and 3 hunks); the copies in `case_studies_excel/` are the same blobs; outside comment lines the old word is left in names of the code alone; the template has the one comment line of 238.5; the README has the new sentence and the quoted lines with the new word. A round of two readers on that head reads now. No word for a merge follows from it.
+4. A round of five readers on the order of the experiments reads since about 04:10 UTC.
+
+### 243.2 THE QUEUES FOR THREE MACHINES (they replace 240.3, item 7 for every run that has not started)
+
+1. EXP-A: `C9_s1`, `S1_r2_s1`, `S1_r8_s1`, `C12_s1`.
+2. EXP-C: `C9_s2`, `S2_k2_s1`, `S2_k8_s1`, `C12_s2`.
+3. EXP-B: `C9_s3`, `S3_L16_s1`, `S3_L30_s1`, `C12_s3`.
+4. WHY: his order is the baseline first, and with three machines the three seeds of C9 run at once. Then the sensitivity: each series stays on ONE machine, so that the wall times of its levels can be read beside each other (the proposal, section 7: wall times are compared only between runs of the same machine). Then the random baseline C12, one seed on each machine. C10 and C11 and the seeds 2 and 3 of the levels follow by a later amendment.
+5. FOR EXP-B the letter M is B: the marker is `C:\work\s2s_experiments\logs\notes_B\HYSYS_IN_USE_EXP-B.md`, the stream is `EXP-B`, and the note is `docs/optimization/sprint/progress/EXP-B.md` on the branch `sprint/exp-b`, kept in a worktree of X at `C:\work\s2s_exp_notes`. All of 240.3 holds for it, with the corrections of 241.2 and 242.2.
+6. A queue that is empty: wait, and go on with the looks (241.2, item 2).
+
+### 243.3 Haochen's steps for machine B (I give them to him with this push)
+
+The steps 1 to 5 of 240.6, done on machine B, with the first line `MACHINE: B`.
+
+### 243.4 What waits, and what I owe
+
+As 242.3 says. In addition I owe the reports of the two rounds (the order of the experiments; W-S2's head), and a watch on the note branch of EXP-B.
