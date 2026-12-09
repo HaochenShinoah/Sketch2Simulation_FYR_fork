@@ -15833,3 +15833,38 @@ W is that of 251.3; the walls and the rules at the head of 251.3 stand. Never op
 
 1. The advising session runs its own proof on the commit (`verify_comments.py`: the syntax trees, the kept texts, the comments that are left), has readers look at the kept texts and at the new words of the pages, and tries the install lines in a clone. The upload follows when the proof, the suite and the trial hold: one plain commit on top of `adbab9a`.
 2. Owed from 259.4, item 2: two pointers of pages that are corrected in `release-cleanup` still stand uncorrected in the pages of `sprint/dec7`, where the files keep their texts and the right numbers are others.
+
+## 261. Wednesday 9 December, 06:53: after 260: THE COMMENTS ARE REMOVED (`e67b28a`) AND THE PROOF HOLDS; four readers and a skeptic found no damage, and 358 tool comments that still carry words; THE DECISIONS; THE ORDER FOR REL-S2, part 11: the words after a directive; the suite again on machine A; what follows
+
+Written by the advising session on machine A. This commit changes this file alone.
+
+### 261.1 What happened since 260 (a record)
+
+1. REL-S2 made the order of 260.5 in one commit, `e67b28a` (06:25 UTC): 380 paths, 375 `.py` files and five pages. Out went 9768 comments, 757 docstrings of classes, 4496 of functions and 1383 other lone strings; 104 bodies got `pass`; the files are 28950 lines shorter. In stayed the 22 heads, the four texts that two tests read, 11 statements of source, 886 comments that a tool reads and six marks DEFAULT (one more than the map had found, of the same form). Its tests of 80 touched files ended with three failed tests, all among the 24 of 255.1. Its whole suite on `e67b28a` began at about 06:26 UTC.
+2. My own proof (`verify_comments.py`, `db4a630` against `e67b28a`) holds for all 375 files: the syntax trees are equal once the lone string statements are set aside, every comment and string statement that is left stood in the old file, and every changed file is one of the 396. I read the changed lines of the five pages: both pointers hold their statements, and the numbers of `DATA.md` are right by a count of my own.
+3. The install lines and the README's own lines ran in a clone of the public repository with this tree on top (06:29 to 06:35 UTC): the four install steps ended with 0, and the 14 exit codes equal those of the fourth upload.
+4. A workflow of four readers and one skeptic (06:29 to 06:50 UTC; their files stand in `C:\work\s2s_comments_check`, the verdicts in `V_verdicts.md`) found nothing that breaks the rule and no damage. Of ten findings of the kind "a reader would stumble", nine hold. The one with weight: 358 of the 886 kept tool comments, in 137 files, carry words after the directive (for example a reason after `# noqa: BLE001`), and no tool reads those words; some cite amendments or a page that the tree does not hold.
+5. REL-S2 reported one event at a wall: at 05:49:45 UTC one search of its file tool read `FREEZE.md`, because a pattern meant to leave the page out did not; the search printed nothing of the page (no line, no count, no name). It is in its note. Haochen is told.
+
+### 261.2 THE DECISIONS (the advising session's)
+
+1. The words after a directive go. Haochen's order is that every comment goes; a directive stays because a tool reads it, and nothing reads the words after it.
+2. The block of two lines over `AGENT_PIN` in `agents/_harness.py` stays gone: it marks no handbook constant, and the names of the constants beside it carry the word DEFAULT.
+3. The other kept texts stay as they are: the 22 heads (the head of `williams_otto.py` ends with the line that a test uses as a mark), the four texts of the tests, the 11 statements of source, the six marks DEFAULT. Haochen is told what stayed, by kind, and he says whether more shall go.
+
+### 261.3 THE ORDER for REL-S2, part 11: the words after a directive
+
+W is that of 251.3; the walls and the rules at the head of 251.3 stand. Never open or search `FREEZE.md`: name no pattern that could reach it, and give each search the paths that it needs. ONE commit of `release-cleanup` on top of `e67b28a`, by path.
+
+1. THE SUITE FIRST. Change no file of W while the whole suite runs on `e67b28a`. Tell me its last line when it has ended. You may write and try your script on copies outside W meanwhile.
+2. WHAT GOES. In the 396 files, each kept tool comment is cut to its directive or directives with their codes: `# noqa: BLE001 - words` becomes `# noqa: BLE001`, `# pragma: no cover - words` becomes `# pragma: no cover`, and a comment that holds two directives keeps both. By tokens. 358 comments in 137 files change, by my count; 528 hold a directive alone already. Nothing else of a line changes, and no line is added or removed by this item. The eleven other comments stay as they are (the six marks DEFAULT and the five lines of source in `tools/optim/build_settings_template.py`).
+3. THE LAYOUT. Where the removal of a comment has left a line that begins a `def`, a `class` or a decorator straight after a statement of the same body, with no blank line between (a reader names `tests/optim/test_run_search.py`, line 2009), put the blank lines of the project's style: one inside a body, two at the top level. Find these places by a script over the 375 files against `db4a630`, and tell me their count.
+4. THE LINTER AND THE FORMATTER, in check mode alone, if `pyproject.toml` names them and they are installed in the environment of W (install nothing): run them on the 396 files at `db4a630`, at `e67b28a` and on your new tree, and tell me the counts by rule. A count that rises by the change of 260.5 or of this order is told to me before you commit. Reformat no file with the formatter.
+5. THE PAGE. In `ORIGIN.md`, the paragraph of 9 December on the comments: say that the comments that a tool reads were cut to their directive; give the count of lines by which the files are shorter as what it is (a difference of line counts), with its new value if it changes; and take the two counts without a stated method out of the sentence on the hashes, or state the method in a clause. No other page changes, unless a pointer moves by item 3: then find it again by its statement.
+6. THE PROOF, by a script of your own that is not committed: per changed `.py` file the syntax tree equals that at `e67b28a`; the tokens that are neither comments nor line ends are the same in the same order; each comment is the old one, or the old one cut to its directives; no comment is new; the other files keep their blob ids; the twelve helps print as before; the hashes match as before; the generated block of the COM facts page passes its check.
+7. TESTS ON MACHINE A, on Wednesday 9 December until 14:00 UTC, pytest alone, no HYSYS, no model call, after the marker look of 258.3, item 7. First the tests that read source text or compare modules line for line (the map names them) and those of the touched tools; then commit, push and tell me in at most six lines (the commit and the tree id; the counts of items 2 to 4; what changed in the page); then the whole suite on that commit. It must end with the 24 failed tests of 255.1 and no other, and with the same count of passed tests as on `db4a630`.
+
+### 261.4 What follows
+
+1. The advising session proves the new commit by a script of its own (trees, tokens, comments cut to directives), makes the public commit ahead in a fresh clone and tries the install lines in it. The upload follows when the proof, the suite and the trial hold: one plain commit on top of `adbab9a`. The clone of 261.1, item 3, is removed; its commit is never pushed.
+2. Still owed from 259.4, item 2: the two pointers in the pages of `sprint/dec7`.
