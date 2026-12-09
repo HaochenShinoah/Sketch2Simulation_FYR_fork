@@ -15751,3 +15751,35 @@ W is that of 251.3; the walls and the rules at the head of 251.3 stand. ONE comm
 
 1. The advising session checks the commit by a proof of its own (the syntax trees, file by file) and by readers who look for what the change broke. When that check and the suite both hold, it uploads the tree as one plain commit on top of the public `main`.
 2. The README's paragraph on the 24 failed tests (255.2) stays true if item 4 holds.
+
+## 259. Wednesday 9 December, 01:22: after 258: THE CHANGE IS MADE (`2fd3b02`) AND THE PROOF HOLDS; six readers found ties that the proof cannot see (hash pins, line pointers, pages that call files frozen); THE DECISION: a file that the tree holds as a record keeps its head; THE ORDER FOR REL-S2, part 9; the suite again on machine A; what follows
+
+Written by the advising session on machine A. This commit changes this file alone.
+
+### 259.1 What was done and what the check found (counts)
+
+1. REL-S2 made the order of 258.3 in one commit, `2fd3b02`: the head is out of 507 `.py` files, 21 files have a short head, 13 are unchanged, three pages changed. My own proof holds for all 507: the new file is the tail of the old file, and what was dropped holds the docstring, comments and blank lines alone.
+2. Six readers (a workflow of the advising session, 00:55 to 01:20 UTC; their files stand in `C:\work\s2s_heads_check`) looked for what that proof cannot see. The whole removal breaks ties of the tree: (a) 159 hash pins in 10 code files, and the pins of 17 files in `sketch2sim/optim/m2_run6_evidence.py`, matched at `34ba821` and match nothing now; two host scripts now refuse their reviewed sources; (b) 11 hash rows of the pages `FACTS.md`, `PARTS.md` and `RULES.md` no longer match; (c) two JSON manifests hold 46 line pointers each into two oracle scripts, all wrong now; (d) three rows of a generated block of `FACTS.md` were corrected by hand while `hysys_com_facts.json` kept the old numbers, so `tests/optim/test_hysys_com_facts.py` fails; (e) the pages call the probe scripts frozen or byte copies (54 of 59 changed) and 15 files of the upstream pipeline unchanged since the build commit; (f) counts in `ORIGIN.md` and `DATA.md` changed; (g) two statements of origin were lost with their heads; (h) of the 13 unchanged files only 7 are pinned by a hash.
+
+### 259.2 THE DECISION (the advising session's, by two words of Haochen of 8 December: a clean-up that is risky may be skipped, and the tested part is handled with care)
+
+A file that the tree holds as a record keeps its head, byte for byte as at `34ba821`. The head goes from every other `.py` file. Haochen is told the counts and the other way (the records stripped too, with the pins and the pages rewritten), which is his to order.
+
+### 259.3 THE ORDER for REL-S2, part 9: the records keep their heads
+
+W is that of 251.3; the walls and the rules at the head of 251.3 stand. It takes the place of 258.3, item 4 (b). ONE new commit on top of `2fd3b02`, by path. Read first the six files of `C:\work\s2s_heads_check` (`A_untrue.md` to `F_order.md`); test a finding before you act on it.
+
+1. THE START. In W at `2fd3b02`, with nothing uncommitted. If the suite of 258.3 still runs, let it end and tell me its result in one line; do not act on it by 258.3.
+2. THESE FILES GET THEIR BYTES OF `34ba821` BACK (`git checkout 34ba821 -- PATH`): (a) every `.py` file whose hash a pin holds that matched at `34ba821`: the pins in code (the tables of the host scripts, `m2_run6_evidence.py`), in tests and in the hash rows of the pages; (b) every probe script, and every other script that a page or `pyproject.toml` calls frozen, a byte copy or byte-identical; (c) every `.py` file of the upstream pipeline that the pages state unchanged since the build commit and that was so at `34ba821`; (d) the two oracle scripts into which the two manifests point.
+3. THE SIX unchanged files that no hash pins (the second finding of the reader of the heads, file `C_heads.md`): the head goes, except the lines that a test reads; keep those word for word as the docstring. Where a test reads none of it, the head goes by 258.3, items 2 and 3. Name in your note what stays and which test reads it.
+4. TWO STATEMENTS OF ORIGIN come back as short heads by 258.3, item 3 (b), where the file is not restored whole by item 2: the two that the same reader names in its third and fourth finding (a citation, and the sentences that say which parts are taken over and which are written here). The kept head that this reader names in its first finding loses its words in brackets, and its dash becomes ASCII.
+5. POINTERS. (a) The generated block of `FACTS.md` and `hysys_com_facts.json` must agree: correct the numbers in the JSON too, with the right lines (reader E: two of the corrected numbers pointed at the wrong line before the change as well; use the line that holds what the row says), and correct `RULES.md` in the same way. (b) The dead pointers inside `.py` comments and strings that reader E lists: correct each where the cited file stays stripped; name each file and line in your note, since my proof reads those lines by eye. (c) Every other pointer and count of a page: test it on the final tree.
+6. THE PAGES. Go through `A_untrue.md` and `B_untrue.md` on the final tree. Most findings fall away where a file has its bytes back. Correct what remains with the smallest wording; recompute the counts of `ORIGIN.md` and `DATA.md`; give `ORIGIN.md` one short paragraph that records the change of 9 December: what went, which files keep their head and why, and how it was proven. No name of a session, no praise word.
+7. THE PROOF. As in 258.3, item 6, on the final tree. Also: every pin that matched at `34ba821` matches again (a script of your own; give the count); the pointers of the two manifests match again; `git diff 34ba821 --stat` names stripped `.py` files, pages and the JSON alone.
+8. TESTS ON MACHINE A, on Wednesday 9 December between 01:30 and 06:00 UTC, pytest alone, no HYSYS, no model call, after the marker look of 258.3, item 7. First the test files that this order touches (`tests/optim/test_hysys_com_facts.py`, the tests of the six files of item 3, the tests of the pins); then commit, push and tell me; then the whole suite on the final commit. It must end with the 24 failed tests of 255.1 and no other. If another fails, tell me its name and what it reads; change nothing by yourself.
+9. THE NOTE AND THE WORD TO ME, in at most eight lines: the commit and the tree id; how many `.py` files are without a head in the end; how many keep it by item 2 (a), (b), (c), (d), by item 3 and by 258.3, item 3; lines out; what you changed in pages and pointers.
+
+### 259.4 What follows
+
+1. The advising session runs its proof on the final commit and reads the lines of item 5 (b) by eye. The upload follows when that proof and the suite both hold.
+2. `RULES.md` and `STRUCTURE.md` of `release-cleanup` then differ from those of `sprint/dec7` in pointers; the advising session carries the lines over later.
