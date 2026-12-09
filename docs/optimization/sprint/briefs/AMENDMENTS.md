@@ -15717,3 +15717,37 @@ The three blocks. Each line has four spaces before it that are not part of the l
 1. The advising session checks the commit by its tree id and by the search of step 7, runs the import line and the README's lines in the trial clone, and uploads the change as a third plain commit on the public `main`, on top of `fce2f7b`. A fresh clone is compared by its tree id, and the trial folders are removed.
 2. The points of 257.2, item 4, go to Haochen in the report; a later order mends what he chooses.
 3. Haochen has given the next step for the analysis (about 20:52 UTC): one HTML file with a folder of key data, outside the repository. The advising session makes it; no value of a set goes into the repository.
+
+## 258. Wednesday 9 December, 00:15: after 257: HAOCHEN'S WORD of about 00:08 UTC (the long comments at the head of the `.py` files shall go); what the tree holds (counts); THE ORDER FOR REL-S2, part 8: the head texts of the `.py` files; the suite on machine A; what follows
+
+Written by the advising session on machine A. This commit changes this file alone.
+
+### 258.1 Haochen's word (typed, about 00:08 UTC of 9 December)
+
+"Thank you, one more task for you. On our repo, could you clean out those comments in code? Like almost every .py file start with a long comments, remove them all, thank you"
+
+How I read it. "Our repo" is the public repository, as in his word on the licence (amendment 256). What goes is the text at the head of each `.py` file. Comments inside the code and the docstrings of classes and functions stay, unless he says more. The change is made in `release-cleanup` and goes up as one plain commit on top of the public `main`; the upload is the advising session's by his word of 8 December.
+
+### 258.2 What the tree holds (my count at `34ba821`, counts alone)
+
+1. 539 `.py` files. 520 begin with a module docstring and 19 have no head text. No file begins with a block of comment lines; one has a block of comment lines between the docstring and the first other statement.
+2. The 520 docstrings have 11486 lines together (median 10, the longest 534). 367 heads are longer than 5 lines and 54 are longer than 50. By folder: `sketch2sim/optim` 153 files with 4758 head lines, `tools` 88 with 4260, `tests` 273 with 2260; the other files have short heads.
+3. 251 heads name papers of the sprint. 25 files read `__doc__`. In 21 heads stands a word of the kind copyright or licence, in 18 a word of the kind "adapted from" (a rough search; most hits will be another use of the word).
+
+### 258.3 THE ORDER for REL-S2, part 8: the head texts of the `.py` files
+
+W is that of 251.3; the walls and the rules at the head of 251.3 stand. ONE commit of `release-cleanup`, by path. No logic changes: in every file only the head text goes.
+
+1. THE START. In W: `git fetch origin`; `git status --short` must print nothing; `git rev-parse HEAD` must print the id that begins `34ba821`. If not, stop and tell me.
+2. WHAT GOES, in every `.py` file of the tree: the module docstring, whole (the string statement that is the first statement of the file), and a block of comment lines that stands directly before or after it, before the first other statement. Blank lines that are left at the head go too. The file then begins with its first statement, or with a `#!` line or a coding line where a file has one. A file that held its docstring alone becomes an empty file.
+3. WHAT STAYS. (a) Every statement: nothing else of a file changes, no import moves, and no comment inside the code and no docstring of a class or a function is touched. (b) A sentence of a head that states where code was taken from or under which licence it stands: keep those sentences, word for word, as a short docstring at the head, and nothing else of that head. Read each hit of 258.2, item 3, and the head of every file that `ORIGIN.md` or the notice file names; the rule of 256.2 on the lab's name holds for what stays. (c) Where a module reads its own `__doc__` for a help text or a printed usage (look at each of the 25 files): the head becomes ONE plain sentence that says what the command does, with no word of the sprint, so that the help text is not empty. Where the `__doc__` that is read is that of a function or a class, nothing is to do.
+4. TESTS DECIDE. A test may need a head: by a pinned hash of a source file (`sketch2sim/optim/m2_run6_evidence.py` and its like), by reading the text of a module, or by a count of lines. Change no test and no pin. (a) Before the change, search for such tests; a file whose bytes a test that passes today pins stays unchanged, head and all. (b) After the change the suite of item 7 decides the rest: where a test fails that did not fail in the run of 255.1, give the files that it needs their heads back, unchanged, and run that test again. Name every file that keeps its head, with the reason, in your note.
+5. THE PAGES. Search the pages and texts of the tree (`.md`, `.txt`, `.toml`, `.ps1`, and strings in the code) for a pointer that the change breaks: a sentence that sends the reader to the docstring or the head of a file, and a line number of a `.py` file (`name.py:NUMBER`, "line NUMBER of"). Correct a line number by the count of lines taken from above it; reword a sentence that would point to nothing. These go into the same commit, by path.
+6. THE PROOF, by a script of your own that is not committed: for every `.py` file the syntax tree of the new file (`ast.dump`) equals the syntax tree of the old file with its first statement taken out where that was the docstring (for the files of item 3 (b) and (c): with the new short docstring in its place); `python -m compileall -q` over the tree prints nothing; `git diff --stat` names no file of another kind than those of items 2 to 5. Give the counts in your note: files changed, lines taken out, files that keep a head by 3 (b), by 3 (c) and by 4, pointers corrected.
+7. THE SUITE ON MACHINE A. As in 251.4 and 255.1: pytest alone, no HYSYS, no model call, in W, on machine A on Wednesday 9 December between 00:30 and 04:00 UTC. Before the start look at `logs\notes_A` of the main checkout: if a marker other than `HYSYS_IN_USE_ADV_paper_run.md` stands, do not start and tell me. The result must be the 24 failed tests of 255.1 and no other; item 4 (b) says what to do with another.
+8. THE COMMIT AND THE NOTE. One commit, by path, never `git add -A`; the message says what went and gives the counts, and has no line that names a co-author. Push `release-cleanup` as soon as the proof of item 6 holds, and tell me in at most six lines; do not wait for the suite. Write the note on `sprint/rel-s2` (top line with the commit id, the tree id and the counts of item 6). Tell me again when the suite has ended. A second commit follows only if item 4 (b) asks for one.
+
+### 258.4 What follows
+
+1. The advising session checks the commit by a proof of its own (the syntax trees, file by file) and by readers who look for what the change broke. When that check and the suite both hold, it uploads the tree as one plain commit on top of the public `main`.
+2. The README's paragraph on the 24 failed tests (255.2) stays true if item 4 holds.
