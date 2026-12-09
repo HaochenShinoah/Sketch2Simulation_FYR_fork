@@ -15868,3 +15868,22 @@ W is that of 251.3; the walls and the rules at the head of 251.3 stand. Never op
 
 1. The advising session proves the new commit by a script of its own (trees, tokens, comments cut to directives), makes the public commit ahead in a fresh clone and tries the install lines in it. The upload follows when the proof, the suite and the trial hold: one plain commit on top of `adbab9a`. The clone of 261.1, item 3, is removed; its commit is never pushed.
 2. Still owed from 259.4, item 2: the two pointers in the pages of `sprint/dec7`.
+
+## 262. Wednesday 9 December, 07:03: after 261: REL-S2's counts of the linter and the formatter, told before any commit; ONE ADDITION TO THE ORDER OF 261.3: the 27 files that the formatter newly flags are formatted; what follows
+
+Written by the advising session on machine A. This commit changes this file alone.
+
+### 262.1 The counts (REL-S2's word of about 07:00 UTC; W unchanged, the suite on `e67b28a` still runs)
+
+1. `pyproject.toml` names ruff, and the environment of W holds ruff 0.17.4. REL-S2 ran it in check mode alone, on copies of the 396 files outside W.
+2. The linter: 38 findings at `db4a630`, 37 at `e67b28a`, 37 after the change of 261.3 on a copy. No count rises.
+3. The formatter would reformat 161 of the 396 files at `db4a630` and 187 at `e67b28a`: 27 files are newly flagged, and one is flagged no longer. The change of 261.3 adds none. In the 27 files it would change 34 places, all of one kind: a statement that had been split around a comment now fits on one line (16 of them lose parentheses that held nothing but the comment), and a body of `...` moves up to its `def` line after a removed docstring.
+4. The dry run of 261.3 on copies: 358 comments cut in 137 files; item 3 finds one place.
+
+### 262.2 THE ADDITION to 261.3 (it takes the place of the last sentence of item 4)
+
+W is that of 251.3; the walls and the rules at the head of 251.3 and of 261.3 stand. The 27 files that were clean at `db4a630` and are flagged at `e67b28a` are formatted with the formatter of the environment of W, in the same commit, after items 2 and 3. No other file is formatted: the 161 files that were not clean before stay as they are. After it the formatter's check names the files that it named at `db4a630`, less the one that is clean now, and none of the 27. For these 27 files the proof of item 6 reads: the syntax tree equals that at `e67b28a`, and the comments hold by the same rule; the tokens may differ in parentheses and in line ends alone. If a test that compares modules line for line, or one that reads source text, fails by the formatting of a file, that file goes back to its layout of before the formatting and is named to me. A pointer of a page that moves is found again by its statement.
+
+### 262.3 What follows
+
+As 261.4. The advising session's proof takes the 27 files by their syntax trees and comments, and every other changed file by its tokens too.
