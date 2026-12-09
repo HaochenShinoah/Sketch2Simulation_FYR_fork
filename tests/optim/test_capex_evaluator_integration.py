@@ -19,7 +19,7 @@ from . import fake_hysys as fake
 from . import test_capex_costing, test_capex_settings
 from . import test_evaluator as plant
 from .conftest import FIXED_NOW
-from .fake_hysys import no_real_hysys  # noqa: F401 -- disable all native factories
+from .fake_hysys import no_real_hysys  # noqa: F401
 from .test_m2_driver import guarded_m2_imports
 from .test_specification import make_plan
 

@@ -5,7 +5,7 @@ import json
 from sketch2sim.optim.completion_exec import BasisChange, change_basis
 from tests.optim.standin_fork_build import (
     StandinComError,
-    no_real_hysys,  # noqa: F401 - the autouse guard
+    no_real_hysys,  # noqa: F401
     standin_session,
 )
 

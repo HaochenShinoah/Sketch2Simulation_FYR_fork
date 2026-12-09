@@ -12,7 +12,7 @@ from uuid import UUID
 
 import pytest
 
-from .fake_hysys import no_real_hysys  # noqa: F401 - blocks native activation
+from .fake_hysys import no_real_hysys  # noqa: F401
 from .test_m2_driver import guarded_m2_imports
 from .test_m2_run6_evidence import build_closed, fingerprint
 
@@ -213,9 +213,7 @@ def test_pin_rejects_changed_artifact_or_directory(study, alter, monkeypatch):
         shutil.copytree(old, directory)
         replacement = old / path.relative_to(directory)
         path.unlink()
-        replacement.rename(
-            path
-        )
+        replacement.rename(path)
     with pytest.raises(study.m.MissingSource, match="pin|identity|aliased|study"):
         a.read_first_e1_attestation(pin)
 

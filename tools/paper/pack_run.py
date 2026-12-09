@@ -17,7 +17,7 @@ from typing import Any
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from tools.paper import audit_no_cs4  # noqa: E402  (its token list names the protected cases)
+from tools.paper import audit_no_cs4  # noqa: E402
 
 FORMAT = "s2s-run-folder-sha256-1"
 READABLE_FORMATS = (FORMAT, "r-s1-run-folder-sha256-1")
@@ -328,7 +328,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.run_folder is None or args.list is None or args.archive is not None or args.check_folder is not None:
             raise Refused("give a run folder and --list (with --archive-dir and --hsc), or --check")
         record = pack(args.run_folder, args.list, args.archive_dir, args.hsc or "whole")
-    except Exception as error:  # noqa: BLE001 - every failure is exit 2
+    except Exception as error:  # noqa: BLE001
         kind = "" if isinstance(error, Refused) else f"{type(error).__name__}: "
         print(f"pack_run refused: {kind}{error}", file=sys.stderr)
         return EXIT_REFUSED

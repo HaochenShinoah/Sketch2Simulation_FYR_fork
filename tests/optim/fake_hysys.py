@@ -667,7 +667,7 @@ class RealVariable(_Com):
             object.__setattr__(self, "_" + key, value)
 
     @property
-    def IsKnown(self) -> bool:  # noqa: N802 - the COM name
+    def IsKnown(self) -> bool:  # noqa: N802
         self._enter("IsKnown")
         known = self._backend.value(self) != UNKNOWN
         return self._got(f"{self._member}.IsKnown", known)

@@ -7,7 +7,7 @@ from types import FunctionType, SimpleNamespace
 
 import pytest
 
-from .fake_hysys import no_real_hysys  # noqa: F401 - the autouse native guard
+from .fake_hysys import no_real_hysys  # noqa: F401
 
 
 class StandinSourceHashes(dict):

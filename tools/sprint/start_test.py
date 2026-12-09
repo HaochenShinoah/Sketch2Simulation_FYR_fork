@@ -754,7 +754,7 @@ def prepare(args: argparse.Namespace, root: Path) -> Plan:
         )
     try:
         run_case = load_run_case(root)
-    except Exception as error:  # noqa: BLE001 - any failure to load is a stop before any line
+    except Exception as error:  # noqa: BLE001
         raise Refused(f"{RUN_CASE} cannot be loaded ({type(error).__name__}: {error})") from None
     reason = package_refusal(root, package_file())
     if reason is not None:
@@ -809,7 +809,7 @@ def prepare(args: argparse.Namespace, root: Path) -> Plan:
     try:
         found = run_case.processes.census(process_table(run_case))
         shown, may_start = census_line(found), bool(found.may_start)
-    except Exception as error:  # noqa: BLE001 - a census that cannot be taken is a stop before any line
+    except Exception as error:  # noqa: BLE001
         raise Refused(
             f"the chain's census of the HYSYS processes cannot be taken ({type(error).__name__}: {error}): no line "
             f"starts while it is not known whether an {HYSYS_IMAGE} runs"

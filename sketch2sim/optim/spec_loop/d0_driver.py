@@ -1455,7 +1455,7 @@ def molar_feed(
     if unit == "kmol/h" and basis == "mole":
         return float(entry_flow["value"]), composition
     if case_basis is None:
-        from .. import case_basis as case_basis  # noqa: PLC0415 - arrives at merge 1
+        from .. import case_basis as case_basis  # noqa: PLC0415
     feed = case_basis.mass_to_molar_feed(
         entry_flow["value"], unit, composition, basis, molecular_weights
     )
@@ -1621,7 +1621,7 @@ def folded_form(
             value = _names_of(fn())
         except SessionError:
             raise
-        except Exception as error:  # noqa: BLE001 - a COM error: recorded, the check fails
+        except Exception as error:  # noqa: BLE001
             entry = {"error": f"{type(error).__name__}: {error}"[:300]}
             if place:
                 entry["traceback"] = traceback_text(error)

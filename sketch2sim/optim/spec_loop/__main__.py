@@ -467,7 +467,7 @@ class Watchdog:
         code = EXIT["wall"]
         try:
             code = self._end()
-        except BaseException as error:  # noqa: BLE001 - the command ends whatever failed
+        except BaseException as error:  # noqa: BLE001
             try:
                 self.log("wall_deadline_error", error_record(error))
             except Exception:  # noqa: BLE001
@@ -484,7 +484,7 @@ class Watchdog:
     ) -> tuple[bool, bool | None]:
         try:
             killed = bool(session.processes.kill(pid, started))
-        except Exception as error:  # noqa: BLE001 - counted as still running
+        except Exception as error:  # noqa: BLE001
             self.log("wall_kill_failed", error_record(error))
             return False, None
         if not killed:
@@ -503,7 +503,7 @@ class Watchdog:
             looks += 1
             try:
                 now = census(session.processes)
-            except Exception as error:  # noqa: BLE001 - counted as still running
+            except Exception as error:  # noqa: BLE001
                 self.log("wall_kill_failed", error_record(error))
                 return False, killed
             if now.error is None:
@@ -538,7 +538,7 @@ class Watchdog:
         if self.child_pid is not None:
             try:
                 ended = dict(self.kill_tree(self.child_pid))
-            except Exception as error:  # noqa: BLE001 - recorded
+            except Exception as error:  # noqa: BLE001
                 ended = error_record(error)
             self.log("wall_kill_tree", {"pid": self.child_pid, "result": ended})
         if self.starting and pid is None:
@@ -579,7 +579,7 @@ class Watchdog:
                             "pids": new,
                         }
                     )
-            except Exception as error:  # noqa: BLE001 - recorded as left
+            except Exception as error:  # noqa: BLE001
                 left.append(
                     {
                         "what": "the census during the fork's pipeline failed",
@@ -780,7 +780,7 @@ def stage_fork(
                 watchdog=watchdog,
                 info=info,
             )
-    except Exception as error:  # noqa: BLE001 - the stage's error exit, logged
+    except Exception as error:  # noqa: BLE001
         log("fork_error", error_record(error))
         code = EXIT["error"]
     finally:
@@ -834,7 +834,7 @@ def _fold_on_hysys(
         structure = getattr(error, "fold_structure", None)
         log("fold_session_error", error_record(error))
         code = EXIT["session"]
-    except Exception as error:  # noqa: BLE001 - a COM error, logged
+    except Exception as error:  # noqa: BLE001
         structure = getattr(error, "fold_structure", None)
         log("fold_unexpected_error", error_record(error))
         code = EXIT["error"]
@@ -935,7 +935,7 @@ def stage_d0(
         except StartRefused as error:
             log("start_refused", {"reason": str(error)})
             code = EXIT["start_refused"]
-        except Exception as error:  # noqa: BLE001 - a start timeout, a session error
+        except Exception as error:  # noqa: BLE001
             log("start_error", error_record(error))
             code = EXIT["session"]
         finally:
@@ -945,7 +945,7 @@ def stage_d0(
             if code == EXIT["ok"]:
                 try:
                     case, ir = plan.case, d0_driver.folded_ir(plan)
-                except Exception as error:  # noqa: BLE001 - logged; HYSYS still quits
+                except Exception as error:  # noqa: BLE001
                     log("fold_files_error", error_record(error))
                     code = EXIT["error"]
         if code == EXIT["ok"]:
@@ -966,7 +966,7 @@ def stage_d0(
             except SessionError as error:
                 log("d0_session_error", error_record(error))
                 code = EXIT["session"]
-            except Exception as error:  # noqa: BLE001 - a COM error, logged
+            except Exception as error:  # noqa: BLE001
                 log("d0_unexpected_error", error_record(error))
                 code = EXIT["error"]
             else:
@@ -984,7 +984,7 @@ def stage_d0(
     finally:
         try:
             session.quit()
-        except Exception as error:  # noqa: BLE001 - outranks the stage's code
+        except Exception as error:  # noqa: BLE001
             log("quit_failed", error_record(error))
             write_hysys_left(
                 folder,
@@ -1160,7 +1160,7 @@ def agent_seam(
             "--agents on needs B-S2's harness (sketch2sim.optim.agents._harness), which"
             f" is not on this branch: {error}"
         ) from error
-    from . import stage  # noqa: PLC0415 - as stage_loop imports it
+    from . import stage  # noqa: PLC0415
 
     try:
         try_s = stage.builder_try_s()
@@ -1440,7 +1440,7 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
                     )
             except Refused:
                 raise
-            except Exception as error:  # noqa: BLE001 - the error exit, logged
+            except Exception as error:  # noqa: BLE001
                 log("stage_error", error_record(error))
                 code = EXIT["error"]
         if gate.changed:

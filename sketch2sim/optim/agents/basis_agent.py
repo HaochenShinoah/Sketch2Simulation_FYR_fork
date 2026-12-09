@@ -2067,7 +2067,7 @@ def run_basis(
             system = system_prompt(cards=True)
             retrieval = retrieve_cards(ctx, AGENT, queries)
             plan, user, schema, retrievals = _on_call(plan, retrieval, _shown_cards(retrieval, parts))
-        except Exception as error:  # noqa: BLE001 - a retrieval never fails a run
+        except Exception as error:  # noqa: BLE001
             failed = failed_retrieval(error, len(queries), retrieval)
             system = with_card_lines_where_read(INSTRUCTIONS.read_text(encoding="utf-8"), CARD_INSTRUCTIONS)
             plan, user, schema, retrievals = _on_call(plan, failed, PlanCards(failed, (), ()))

@@ -16,7 +16,7 @@ def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(errors="replace")
-        except Exception:  # noqa: BLE001 - a replaced or captured stream
+        except Exception:  # noqa: BLE001
             pass
     parser = argparse.ArgumentParser(
         prog="python -m sketch2sim.optim.settings", description=__doc__.split("\n")[0]

@@ -641,9 +641,7 @@ class TestWithTheProposedRows:
             rows, _loads(oracle), feeds=[], credited=[], molecular_weights=MW
         )
         d = oracle["duties_kW"]
-        x = (
-            d["Q-E-101"] / 1699.3 + d["Q-Reboiler"] / 2000.3 + d["Q-E-103"] / 2085.4
-        )
+        x = d["Q-E-101"] / 1699.3 + d["Q-Reboiler"] / 2000.3 + d["Q-E-103"] / 2085.4
         hp = data["utilities"]["HP Steam"]
         constants = {k: hp[k] for k in ("a0", "a1", "ax", "at", "b0", "b1", "by", "bt")}
         price = opex.uv_price(

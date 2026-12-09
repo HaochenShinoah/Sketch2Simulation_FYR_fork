@@ -16,7 +16,7 @@ from sketch2sim.optim.spec_loop import __main__ as command
 from sketch2sim.optim.spec_loop import stage
 
 from . import test_spec_loop_stage as stage_tests
-from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
+from .standin_fork_build import no_real_hysys  # noqa: F401
 from .test_spec_loop_general_case import THREE, neutral_chain
 
 stage_chain = stage_tests.chain
@@ -170,7 +170,7 @@ def test_builder_try_s_is_the_pins_deadline_and_without_the_harness_harness_miss
     harness_missing(monkeypatch, form)
     try:
         got: Any = stage.builder_try_s()
-    except Exception as error:  # noqa: BLE001 - the test looks at what was raised
+    except Exception as error:  # noqa: BLE001
         got = error
     assert type(got).__name__ == "HarnessMissing", got
     missing = getattr(stage, "HarnessMissing", None)

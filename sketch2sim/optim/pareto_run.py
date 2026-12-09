@@ -666,7 +666,7 @@ def main(argv: list[str] | None = None) -> int:
         help="C0 invocation whose presentation settings to use",
     )
     args = parser.parse_args(argv)
-    from . import scenario_run  # noqa: F401  (with scenario_evidence and the bench costing)
+    from . import scenario_run  # noqa: F401
 
     try:
         outcome = finish_nominal_search(args.search_folder, run_id=args.run_id)

@@ -20,7 +20,7 @@ from . import standin_completed_case as staged
 from . import test_capex_evaluator_integration as full
 from . import test_m2_driver as synthetic
 from .conftest import FIXED_NOW
-from .fake_hysys import no_real_hysys  # noqa: F401 -- disable native activation
+from .fake_hysys import no_real_hysys  # noqa: F401
 
 study_workbook = full.study_workbook
 
@@ -254,9 +254,7 @@ def test_search_reads_the_first_receipt_and_keeps_its_own_account_separate(
         return SimpleNamespace(entered=True, stop_rule=None, events=[], backbone=None)
 
     monkeypatch.setattr(m2, "run_search", short_search)
-    assert (
-        cohort.search() != 0
-    )
+    assert cohort.search() != 0
     assert calls == [[1]]
     manifest = cohort.invocation.folder.read_manifest()
     first, served, search = manifest["invocations"]

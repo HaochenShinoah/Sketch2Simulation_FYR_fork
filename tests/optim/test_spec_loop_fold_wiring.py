@@ -21,7 +21,7 @@ from sketch2sim.optim.spec_loop.values_agent import UnitObjects, instances_for
 
 from .standin_fork_build import (
     ManualTimers,
-    no_real_hysys,  # noqa: F401 - the autouse guard
+    no_real_hysys,  # noqa: F401
 )
 from .test_spec_loop_reflux_fold import (
     FORK_RECORDS,

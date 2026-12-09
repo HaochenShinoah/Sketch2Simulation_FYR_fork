@@ -5,7 +5,7 @@ import pytest
 from sketch2sim.optim.spec_loop import d0_driver as drv
 from sketch2sim.optim.spec_loop import stage as stg
 
-from .test_spec_loop_d0_driver import (  # noqa: F401 - sheet and utilities are fixtures
+from .test_spec_loop_d0_driver import (  # noqa: F401
     _basis,
     _build,
     sheet,

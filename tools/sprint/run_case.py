@@ -642,7 +642,7 @@ def git(args: Sequence[str], hooks: Hooks | None = None) -> str:
 
 def registry_default(key: str) -> str | None:
     try:
-        import winreg  # noqa: PLC0415 - Windows only
+        import winreg  # noqa: PLC0415
     except ImportError:
         return None
     for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
@@ -687,12 +687,12 @@ def hysys_build(skip: bool, find: Callable[[], Path | None] = hysys_executable) 
     if exe is None:
         return "not found"
     try:
-        import win32api  # noqa: PLC0415 - Windows only
+        import win32api  # noqa: PLC0415
 
         info = win32api.GetFileVersionInfo(str(exe), "\\")
         ms, ls = info["FileVersionMS"], info["FileVersionLS"]
         return f"{exe.name} {ms >> 16}.{ms & 0xFFFF}.{ls >> 16}.{ls & 0xFFFF}, in {exe.parent}"
-    except Exception as error:  # noqa: BLE001 - recorded, never fatal
+    except Exception as error:  # noqa: BLE001
         return f"{exe.name}, version not read ({type(error).__name__}), in {exe.parent}"
 
 
@@ -1061,7 +1061,7 @@ class ChildInterrupted(KeyboardInterrupt):
 def end_child_tree(child: subprocess.Popen) -> dict[str, Any]:
     record: dict[str, Any] = {"pid": child.pid, "ended": [], "kept": []}
     try:
-        import psutil  # noqa: PLC0415 - only when a child passes its deadline
+        import psutil  # noqa: PLC0415
 
         parent = psutil.Process(child.pid)
         born = parent.create_time()
@@ -1074,7 +1074,7 @@ def end_child_tree(child: subprocess.Popen) -> dict[str, Any]:
                 record["ended"].append(proc.pid)
             except psutil.Error:
                 continue
-    except Exception as error:  # noqa: BLE001 - the child itself is still ended below
+    except Exception as error:  # noqa: BLE001
         record["tree_error"] = type(error).__name__
     try:
         child.kill()
@@ -2266,12 +2266,12 @@ def retry_line_refusal(args: argparse.Namespace, record: Any, hooks: Hooks | Non
 def _lock(fd: int) -> bool | None:
     try:
         if os.name == "nt":
-            import msvcrt  # noqa: PLC0415 - Windows only
+            import msvcrt  # noqa: PLC0415
 
             os.lseek(fd, LOCK_AT, os.SEEK_SET)
             msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
         else:
-            import fcntl  # noqa: PLC0415 - POSIX only
+            import fcntl  # noqa: PLC0415
 
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError as error:
@@ -2324,7 +2324,7 @@ def release_run_folder(args: argparse.Namespace) -> None:
         return
     try:
         if os.name == "nt":
-            import msvcrt  # noqa: PLC0415 - Windows only
+            import msvcrt  # noqa: PLC0415
 
             os.lseek(fd, LOCK_AT, os.SEEK_SET)
             msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
@@ -3405,7 +3405,7 @@ def run_command(args: argparse.Namespace, argv: Sequence[str] | None, hooks: Hoo
         code = EXIT["refused"]
         chain.log("refused", {"error": str(error)})
         print(f"refused: {error}", file=sys.stderr)
-    except Exception as error:  # noqa: BLE001 - the chain's own error, recorded
+    except Exception as error:  # noqa: BLE001
         code = EXIT["error"]
         public = public_record("chain", type(error).__name__, chain_error_location(error))
         write_json(folder / "stop_record_public.json", public)
@@ -3435,7 +3435,7 @@ def run_command(args: argparse.Namespace, argv: Sequence[str] | None, hooks: Hoo
             audit_code = chain.audit()
             if code == EXIT["done"] and audit_code != 0:
                 code = EXIT["audit"]
-        except Exception as error:  # noqa: BLE001 - recorded in the log
+        except Exception as error:  # noqa: BLE001
             chain.log("audit_failed", {"error": type(error).__name__})
             if code == EXIT["done"]:
                 code = EXIT["audit"]
@@ -3449,7 +3449,7 @@ def run_command(args: argparse.Namespace, argv: Sequence[str] | None, hooks: Hoo
                 if args.reactions is not None:
                     sheet_files["reactions.json"] = args.reactions
                 write_text(folder / "prompt_audit.txt", "\n".join(prompt_audit(source, folder, sheet_files)) + "\n")
-        except (Exception, KeyboardInterrupt) as error:  # noqa: BLE001 - recorded in the log
+        except (Exception, KeyboardInterrupt) as error:  # noqa: BLE001
             chain.log("prompt_audit_failed", {"error": type(error).__name__})
             if isinstance(error, KeyboardInterrupt) and interrupt is None:
                 interrupt, chain.interrupted_at = error, "records"
@@ -3462,13 +3462,13 @@ def run_command(args: argparse.Namespace, argv: Sequence[str] | None, hooks: Hoo
                 interrupted_at=(chain.interrupted_at or "chain") if interrupt is not None else None,
                 search_only=bool(args.search_only),
             ))
-        except (Exception, KeyboardInterrupt) as error:  # noqa: BLE001 - recorded in the log
+        except (Exception, KeyboardInterrupt) as error:  # noqa: BLE001
             chain.log("level_failed", {"error": type(error).__name__})
             if isinstance(error, KeyboardInterrupt) and interrupt is None:
                 interrupt, chain.interrupted_at = error, "records"
         try:
             write_json(folder / USE_FILE, chain.use_record())
-        except (Exception, KeyboardInterrupt) as error:  # noqa: BLE001 - recorded in the log
+        except (Exception, KeyboardInterrupt) as error:  # noqa: BLE001
             chain.log("use_record_failed", {"error": type(error).__name__})
             if isinstance(error, KeyboardInterrupt) and interrupt is None:
                 interrupt, chain.interrupted_at = error, "records"
@@ -3476,7 +3476,7 @@ def run_command(args: argparse.Namespace, argv: Sequence[str] | None, hooks: Hoo
             where = (chain.interrupted_at or "chain") if interrupt is not None else None
             try:
                 attempt = attempt_verdict(folder, None if interrupt is not None else code, where, bool(args.search_only))
-            except Exception as error:  # noqa: BLE001 - recorded in the end line
+            except Exception as error:  # noqa: BLE001
                 attempt = {"counts": None, "why": f"the verdict could not be made ({type(error).__name__})"}
             if interrupt is None:
                 chain.log("end", {"exit": code, "attempt": attempt})

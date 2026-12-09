@@ -1356,7 +1356,7 @@ def export_chain(
         from sketch2sim.optim.completion_run import read_block
 
         canonical = read_block(basis_block.get("block") or {}).sha256
-    except Exception as error:  # noqa: BLE001 - named, then refused
+    except Exception as error:  # noqa: BLE001
         canonical = f"unreadable ({type(error).__name__}: {error})"
     recorded_block = ((d0_record.get("inputs") or {}).get("hashes") or {}).get("completion_block")
     if canonical != recorded_block:
@@ -1500,7 +1500,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
         return 0
-    return 2  # pragma: no cover - argparse refuses any other command
+    return 2  # pragma: no cover
 
 
 if __name__ == "__main__":  # pragma: no cover

@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from tests.optim import c_r_helpers as helpers
-from tests.optim.fake_hysys import no_real_hysys  # noqa: F401 - the guard, autouse
+from tests.optim.fake_hysys import no_real_hysys  # noqa: F401
 
 AID = Path(__file__).resolve().parents[2] / "tools" / "sprint" / "prompt_audit_aid.py"
 

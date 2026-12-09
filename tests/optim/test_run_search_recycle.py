@@ -6,7 +6,7 @@ from sketch2sim.optim import plain_base as pb
 
 from . import a_s1_helpers as h
 from . import fake_hysys as fake
-from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
+from .fake_hysys import no_real_hysys  # noqa: F401
 
 rs = h.launcher()
 

@@ -7,9 +7,7 @@ def test_load_dotenv_accepts_bom_utf16_quotes_and_comments(tmp_path, monkeypatch
     cases = {
         "ascii.env": b"OPENAI_API_KEY=sk-ascii\n",
         "bom.env": "OPENAI_API_KEY=sk-bom\n".encode("utf-8-sig"),
-        "utf16.env": "OPENAI_API_KEY=sk-utf16\n".encode(
-            "utf-16"
-        ),
+        "utf16.env": "OPENAI_API_KEY=sk-utf16\n".encode("utf-16"),
         "quoted.env": b'export OPENAI_API_KEY="sk-quoted"  # trailing comment\n',
         "comment.env": b"# only a comment\nOPENAI_API_KEY=sk-inline # note\n",
     }

@@ -770,7 +770,7 @@ def _unset(error: BaseException) -> bool:
 def _read_or_unset(io: _Steps, label: str, fn: Callable[[], Any], name: str) -> Any:
     try:
         return io.call(label, fn, name=name)
-    except Exception as error:  # noqa: BLE001 - only the unset answer is taken; the rest is raised again
+    except Exception as error:  # noqa: BLE001
         if _unset(error):
             return None
         raise
@@ -817,7 +817,7 @@ class _Steps:
             reader = getattr(self.block, "loop_state", None)
             try:
                 self.last_loop = reader() if callable(reader) else None
-            except Exception as error:  # noqa: BLE001 - reads that raise read unknown (review of a1fc60b, finding 2)
+            except Exception as error:  # noqa: BLE001
                 self.last_loop = {"error": f"loop_state() raised {type(error).__name__}: {error}"}
         return out
 
@@ -914,7 +914,7 @@ def run(
         else:
             record["result"] = _execute(io, d0_record, reactions, params, limits, rows, progress)
         record["ok"] = bool(record["result"]["met"])
-    except Exception as error:  # noqa: BLE001 - recorded; the caller decides
+    except Exception as error:  # noqa: BLE001
         gone = _server_gone(error) or any(c.__name__ in SESSION_ERRORS for c in type(error).__mro__)
         undo = {} if gone else io.undo()
         if isinstance(error, ReactionStepError):

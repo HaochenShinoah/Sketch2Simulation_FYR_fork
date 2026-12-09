@@ -15,7 +15,7 @@ from sketch2sim.optim.engine.harness.standin import StandInEvaluator
 from sketch2sim.optim.engine.space import Candidate, ObjectiveSpec, SearchSpec, Space
 from sketch2sim.optim.evaluator import SEARCH_ORIGINS, BudgetSpent, Request
 
-from .fake_hysys import no_real_hysys  # noqa: F401 (autouse guard for the fake E1 test)
+from .fake_hysys import no_real_hysys  # noqa: F401
 
 IDS = ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t")
 OBJECTIVES = tuple(ObjectiveSpec(name) for name in IDS)

@@ -424,7 +424,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         max_sentence_chars = int(handbook.MAX_SENTENCE_CHARS)
         max_cards = getattr(handbook, "MAX_CARDS_IN_FILE", None)
         max_cards = None if max_cards is None else int(max_cards)
-    except Exception as error:  # noqa: BLE001 - any failure of the import refuses the run
+    except Exception as error:  # noqa: BLE001
         print(
             "refused: the closed lists come from sketch2sim/optim/agents/handbook.py (K-S1's), which"
             f" cannot be used here ({type(error).__name__}: {error})",

@@ -697,7 +697,7 @@ class _Application:
         return getattr(self.raw, name)
 
     @property
-    def Visible(self):  # noqa: N802 - HYSYS name
+    def Visible(self):  # noqa: N802
         return self.raw.Visible
 
     @Visible.setter

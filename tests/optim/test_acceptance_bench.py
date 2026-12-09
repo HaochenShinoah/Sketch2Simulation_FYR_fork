@@ -11,7 +11,7 @@ from sketch2sim.optim.hysys.com_facts import load_registry
 from tools.bench import acceptance_bench as bench
 
 from . import a_s1_helpers as h
-from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
+from .fake_hysys import no_real_hysys  # noqa: F401
 
 h.require_cost_engine()
 

@@ -14,7 +14,7 @@ from sketch2sim.optim.spec_loop import values_agent as va
 from . import r_s1_helpers as h
 from . import test_spec_loop_long_order as long_tests
 from . import test_spec_loop_stage as stage_tests
-from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
+from .standin_fork_build import no_real_hysys  # noqa: F401
 
 stage_chain = stage_tests.chain
 long_chain = long_tests.long_chain

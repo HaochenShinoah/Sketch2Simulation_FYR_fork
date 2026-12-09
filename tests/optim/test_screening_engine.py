@@ -12,7 +12,7 @@ from sketch2sim.optim.metrics_engine import EnergyStreamPlan, EnginePlan, Stream
 from sketch2sim.optim.settings import settings_sha256
 
 from . import a_s2_helpers as h
-from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
+from .fake_hysys import no_real_hysys  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "tests" / "optim" / "fixtures" / "cs4_inputs" / "spec_manifest.json"
@@ -1163,7 +1163,7 @@ def construct_with_point(tmp_path, point):
             bed_areas_m2=plant.AREAS, reference_flows_kgmole_h=plant.FLOWS,
             raw_reads=plant.RAW, first_e1_point=point,
         )  # fmt: skip
-    except Exception as caught:  # noqa: BLE001 - the test reads what E1 raised
+    except Exception as caught:  # noqa: BLE001
         error = caught
     return error, backend.calls[started:]
 

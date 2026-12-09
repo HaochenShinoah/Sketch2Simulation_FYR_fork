@@ -10,7 +10,7 @@ from sketch2sim.optim.spec_loop import __main__ as command
 from sketch2sim.optim.spec_loop import d0_driver
 
 from . import test_spec_loop_reflux_fold as fold_tests
-from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
+from .standin_fork_build import no_real_hysys  # noqa: F401
 from .test_spec_loop_fold_wiring import (
     FoldSession,
     fold_folders,

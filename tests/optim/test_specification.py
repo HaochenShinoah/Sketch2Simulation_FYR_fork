@@ -17,7 +17,7 @@ from sketch2sim.optim.design_basis import load_design_basis
 from sketch2sim.optim.hysys.com_facts import Registry, load_registry
 from sketch2sim.optim.specification import SpecificationError
 from tests.optim import standin_completed_case as st
-from tests.optim.standin_completed_case import no_real_hysys  # noqa: F401 - the guard
+from tests.optim.standin_completed_case import no_real_hysys  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY = load_registry()

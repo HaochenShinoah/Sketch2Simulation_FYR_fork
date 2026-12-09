@@ -221,7 +221,7 @@ def _dump(obj: Any) -> Any:
     if hasattr(obj, "model_dump"):
         try:
             return obj.model_dump(exclude_none=True)
-        except Exception:  # noqa: BLE001 - a record is best effort
+        except Exception:  # noqa: BLE001
             pass
     if hasattr(obj, "__dict__"):
         return {k: _dump(v) for k, v in vars(obj).items() if not k.startswith("_")}
@@ -378,7 +378,7 @@ class Check:
             else:
                 raw = self.client.responses.create(**kwargs)
                 call.answer = read_responses(raw)
-        except Exception as error:  # noqa: BLE001 - every failure of a call is recorded
+        except Exception as error:  # noqa: BLE001
             call.error = error
             call.refused = refused_tool(error)
         line: dict[str, Any] = {
@@ -553,7 +553,7 @@ def main(
     check = Check(client, model, api, folder, key)
     try:
         (tool, tool_why), (web, web_why) = answers(check)
-    except Exception as error:  # noqa: BLE001 - an error of the check itself
+    except Exception as error:  # noqa: BLE001
         (tool, tool_why), (web, web_why) = ("not known", f"the check failed: {type(error).__name__}"), (
             "not known", f"the check failed: {type(error).__name__}")
     for call in check.calls:

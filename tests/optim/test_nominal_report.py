@@ -1952,7 +1952,7 @@ def _inventory_study(source_dir, evidence_dir, report, variant, study, estimate)
 
 @pytest.mark.parametrize("third_bound", [3, 0])
 def test_report_keeps_paired_reversal_separate_from_complete_cohort_reranking(
-    materiality_example,  # noqa: F811 - shared guarded W9 fixture
+    materiality_example,  # noqa: F811
     tmp_path,
     third_bound,
 ):

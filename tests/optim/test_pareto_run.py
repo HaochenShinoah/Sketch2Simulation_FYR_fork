@@ -31,7 +31,7 @@ SOURCE_FILES = (
 
 @pytest.fixture(autouse=True)
 def bench_costing_registered():
-    from sketch2sim.optim import metrics_engine  # noqa: F401  (registers on its first import)
+    from sketch2sim.optim import metrics_engine  # noqa: F401
 
 
 @pytest.fixture
@@ -280,7 +280,7 @@ def test_early_budget_and_reopened_search_are_distinct(stored):
 
 
 def test_weight_only_cli_uses_named_c0_snapshot_for_legacy_record(stored, monkeypatch):
-    from sketch2sim.optim import metrics_engine  # noqa: F401  (registers on its first import)
+    from sketch2sim.optim import metrics_engine  # noqa: F401
 
     case = stored(count=2)
     old = SearchRecord(case.folder).data

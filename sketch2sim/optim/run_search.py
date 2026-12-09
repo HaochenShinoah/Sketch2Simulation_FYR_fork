@@ -286,7 +286,7 @@ def run_audit(
             "sha256": _sha256(audit) if audit.is_file() else None,
             "output": str(output) if output is not None else None,
         }
-    except Exception as error:  # noqa: BLE001 - it never raises (review of the launcher, S3)
+    except Exception as error:  # noqa: BLE001
         return {**record, "note": f"audit failed: {type(error).__name__}: {error}"}
 
 
@@ -837,7 +837,7 @@ def screening_basis_step(
         )
     try:
         write()
-    except Exception:  # noqa: BLE001 - only an unsized base row may decide no basis
+    except Exception:  # noqa: BLE001
         if not failed:
             raise
 
@@ -851,7 +851,7 @@ def left_behind(table: Any, before: frozenset[int] | None, sessions: Sequence[An
 
         try:
             now = census(table)
-        except Exception as error:  # noqa: BLE001 - fail-safe, named
+        except Exception as error:  # noqa: BLE001
             now, problem = None, f"the HYSYS processes could not be listed ({type(error).__name__})"
         else:
             problem = None if now.error is None else f"the HYSYS processes could not be listed ({now.error})"
@@ -910,7 +910,7 @@ def _front_counts(outcome: Any) -> dict[str, Any] | None:
             verification.epsilon,
             verification.base_case_id,
         )
-    except Exception as error:  # noqa: BLE001 - a count never ends a run (157.3, item 2)
+    except Exception as error:  # noqa: BLE001
         return {"error": f"{type(error).__name__}: {error}"}
 
 
@@ -1217,7 +1217,7 @@ def _held_bed_volumes(screening_sizing: Any, base: pb.PlainBase) -> dict[str, fl
         )
     try:
         return dict(reader(base.physical))
-    except Exception as error:  # noqa: BLE001 - A-S2's reader names a bad volume
+    except Exception as error:  # noqa: BLE001
         raise _Refused(EXIT_SETTINGS, f"the base folder's bed volumes: {error}") from None
 
 
@@ -1262,7 +1262,7 @@ def copy_session(
         if event == "start" and on_pid is not None:
             try:
                 on_pid(fields.get("pid"))
-            except Exception:  # noqa: BLE001 - noting the id must never break a start;
+            except Exception:  # noqa: BLE001
                 pass
 
     class CopySession(HysysSession):
@@ -1620,7 +1620,7 @@ def with_cards(ctx: Any, cards: tuple[str, ...] | None) -> Any:
         return ctx
     try:
         return dataclasses.replace(ctx, **{CARDS_KEY: frozenset(cards)})
-    except Exception as error:  # noqa: BLE001 - TypeError without the field, the harness's own refusal
+    except Exception as error:  # noqa: BLE001
         raise _Refused(
             EXIT_SETTINGS,
             f"--cards: the agents' context on this tree takes no cards ({type(error).__name__}: "
@@ -1674,7 +1674,7 @@ def a1_cards_of(
         return None, "A1's outcome has no call id"
     try:
         record = json.loads(Path(find(Path(log_dir), call_id)).read_text(encoding="utf-8"))
-    except Exception as error:  # noqa: BLE001 - the search goes on
+    except Exception as error:  # noqa: BLE001
         return None, f"{type(error).__name__}: {error}"
     if not isinstance(record, Mapping):
         return None, "A1's call record is not a JSON object"
@@ -2489,7 +2489,7 @@ def run(
         )
     except _Refused as refusal:
         return finish(refusal.code, f"refused: {refusal}")
-    except Exception as error:  # noqa: BLE001 - every exit records its end and its line
+    except Exception as error:  # noqa: BLE001
         text = f"error exit: launcher: {type(error).__name__}: {error}"
         folder = state.get("folder")
         if folder is not None:
@@ -2501,7 +2501,7 @@ def run(
                 )
                 if entry.get("ended") is None:
                     folder.update_invocation(ended=text)
-            except Exception as problem:  # noqa: BLE001 - the original error is reported
+            except Exception as problem:  # noqa: BLE001
                 echo(f"ended could not be written: {problem}")
         return finish(EXIT_ERROR, text)
 
@@ -2539,7 +2539,7 @@ def unserved_reads(reads: Mapping[str, Mapping[str, Any]], plan: pb.LookupPlan) 
     return problems
 
 
-def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief lists it
+def _run(**a: Any) -> int:  # noqa: C901
     echo, state, finish = a["echo"], a["state"], a["finish"]
     arm, seed = a["arm"], a["seed"]
     if arm not in ARMS:
@@ -3008,7 +3008,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             )
     except _Refused as refusal:
         return stop(refusal.code, str(refusal))
-    except Exception as error:  # noqa: BLE001 - recorded, then refused
+    except Exception as error:  # noqa: BLE001
         return stop(EXIT_SETTINGS, f"the metrics engine: {error}")
 
     identity = e1.search_identity(base.manifest_sha256, parsed, settings)
@@ -3188,7 +3188,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 folder.update_invocation(
                     launcher={**launcher, SHEET_LIMITS_KEY: updated}
                 )
-        except Exception as error:  # noqa: BLE001 - the search goes on whatever happens here
+        except Exception as error:  # noqa: BLE001
             echo(
                 f"the base row's slack at the sheet's limits could not be recorded: "
                 f"{type(error).__name__}: {error}"
@@ -3345,7 +3345,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             except getattr(hooks, "a3_input_error", ValueError) as error:
                 state.setdefault("agents", {})["A3"] = {"not_run": str(error)}
                 return code, message
-            except Exception as error:  # noqa: BLE001 - recorded, never an error exit
+            except Exception as error:  # noqa: BLE001
                 record = {"source": None, "error": f"{type(error).__name__}: {error}"}
             else:
                 record = _outcome_record(a3)
@@ -3376,7 +3376,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             first = census(table)
             if first.error is None:
                 before_start = frozenset(first.running | first.unreadable)
-        except Exception:  # noqa: BLE001 - then only the sessions' own ids are checked
+        except Exception:  # noqa: BLE001
             before_start = None
     light.write(run_folder=folder.path, run_id=run_id, arm=arm, seed=seed)
     a4_stop: tuple[type, ...] = (a4.stop_type,) if a4 is not None else ()
@@ -3525,7 +3525,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                     basis=chain_basis(base),
                 )
                 outcome = dataclasses.replace(outcome, report=chain_report)
-            except Exception as error:  # noqa: BLE001 - named in the JSON line (review, S3)
+            except Exception as error:  # noqa: BLE001
                 chain_error = f"{type(error).__name__}: {error}"
         if outcome is not None:
             state["front"] = {
@@ -3565,7 +3565,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     hv_note = None
     try:
         drawn = paper_log.hv_curve(search_dir, lines, frame_path, module)
-    except Exception as error:  # noqa: BLE001 - FrameError and the like: recorded, never patched
+    except Exception as error:  # noqa: BLE001
         drawn, hv_note = None, f"hv_frame refused: {error}"
     curve, frame_sha256 = drawn if drawn is not None else (None, None)
     if drawn is None and hv_note is None:
@@ -3620,7 +3620,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         try:
             counts = hooks.summarize(run_folder / AGENTS_DIR)
             write_json_atomic(run_folder / AGENTS_DIR / SUMMARY_FILE, counts)
-        except Exception as error:  # noqa: BLE001 - recorded; the exit code stays (review, S3)
+        except Exception as error:  # noqa: BLE001
             counts = {"error": f"{type(error).__name__}: {error}"}
         summary["agents"] = {"outcomes": state.get("agents"), "summary": counts}
     if cards is not None:

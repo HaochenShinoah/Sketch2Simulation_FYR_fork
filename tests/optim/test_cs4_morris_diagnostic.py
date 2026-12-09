@@ -166,9 +166,7 @@ def test_main_fits_production_models_on_same_observed_proposal(
     recorded = json.loads((case.folder / "screening.json").read_bytes())
     assert ordered == recorded["trajectories"]
     assert len(set(e for path in ordered for e in path)) < sum(map(len, ordered))
-    assert 1 in [
-        e for path in ordered for e in path
-    ]
+    assert 1 in [e for path in ordered for e in path]
     assert report["screening"]["4"]["trajectory_eval_ids"] == ordered[:4]
     assert report["screening"]["6"]["trajectory_eval_ids"] == ordered[:6]
     assert report["screening"]["10"]["kept_by_default_e4"] == recorded["kept"]

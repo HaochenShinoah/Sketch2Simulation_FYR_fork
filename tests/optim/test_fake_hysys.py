@@ -9,7 +9,7 @@ from sketch2sim.optim.hysys import HysysSession, RestartLimit, SessionTimeout
 from sketch2sim.optim.hysys.com_facts import load_registry
 
 from . import fake_hysys as fake
-from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
+from .fake_hysys import no_real_hysys  # noqa: F401
 
 BASE = "C:/fake/cs4_base.hsc"
 

@@ -13,7 +13,7 @@ from sketch2sim.optim.spec_loop.proposals import Proposal
 from sketch2sim.optim.spec_loop.stage import tee_products
 from sketch2sim.optim.spec_loop.values_agent import UnitObjects
 
-from .fake_hysys import no_real_hysys  # noqa: F401 - the autouse guard
+from .fake_hysys import no_real_hysys  # noqa: F401
 
 TEE = "TEE-1"
 FORWARD, BACK = "Fwd QZ", "Back QZ"
@@ -40,18 +40,18 @@ class _Tee:
         self.reads, self.writes, self.split = 0, [], None
 
     @property
-    def AttachedProducts(self):  # noqa: N802 - the COM name
+    def AttachedProducts(self):  # noqa: N802
         self.reads += 1
         if self.fail is not None:
             raise self.fail
         return SimpleNamespace(Names=self.order)
 
     @property
-    def SplitsValue(self):  # noqa: N802 - the COM name
+    def SplitsValue(self):  # noqa: N802
         return tuple(self.split or ())
 
     @SplitsValue.setter
-    def SplitsValue(self, value):  # noqa: N802 - the COM name
+    def SplitsValue(self, value):  # noqa: N802
         self.writes.append(tuple(value))
         self.split = list(value)
 

@@ -275,7 +275,7 @@ def read_column(lookup: Callable[[str, str], Any], case: CaseObjects) -> dict[st
     ):
         try:
             out[key] = getattr(cf, member)
-        except Exception as error:  # noqa: BLE001 - kept as unread
+        except Exception as error:  # noqa: BLE001
             out[key] = None
             out.setdefault("read_errors", {})[member] = (
                 f"{type(error).__name__}: {error}"
@@ -289,14 +289,14 @@ def read_column(lookup: Callable[[str, str], Any], case: CaseObjects) -> dict[st
             errors[name] = float(
                 lookup("column_specification", f"{case.column}/{name}").ErrorValue
             )
-        except Exception:  # noqa: BLE001 - an unreadable error is None
+        except Exception:  # noqa: BLE001
             errors[name] = None
     out["errors"] = errors
     known: dict[str, bool | None] = {}
     for stream in case.plan.unit(case.column).products:
         try:
             known[stream] = bool(lookup("stream", stream).Temperature.IsKnown)
-        except Exception:  # noqa: BLE001 - an unreadable product is None
+        except Exception:  # noqa: BLE001
             known[stream] = None
     out["products_known"] = known
     return out
@@ -310,7 +310,7 @@ def column_state(
 ) -> dict[str, Any]:
     try:
         state = read_column(lookup, case)
-    except Exception as error:  # noqa: BLE001 - unread: the pass test fails on it
+    except Exception as error:  # noqa: BLE001
         return {
             "converged": None,
             "degrees_of_freedom": None,
@@ -346,7 +346,7 @@ def _purity_goal(lookup: Callable[[str, str], Any], case: CaseObjects) -> float 
     try:
         spec = lookup("column_specification", _purity_spec(case))
         value = float(spec.GoalValue)
-    except Exception:  # noqa: BLE001 - not known
+    except Exception:  # noqa: BLE001
         return None
     return None if not math.isfinite(value) or value == -32767.0 else value
 
@@ -358,7 +358,7 @@ def _purity_spec(case: CaseObjects) -> str:
 def _read_goal(lookup: Callable[[str, str], Any], spec: str, unit: str) -> float | None:
     try:
         value = float(lookup("column_specification", spec).Goal.GetValue(unit))
-    except Exception:  # noqa: BLE001 - not known
+    except Exception:  # noqa: BLE001
         return None
     return None if not math.isfinite(value) or value == -32767.0 else value
 
@@ -558,7 +558,7 @@ def read_purity(
 ) -> tuple[float | None, str | None]:
     try:
         value = float(lookup("column_specification", _purity_spec(case)).CurrentValue)
-    except Exception as error:  # noqa: BLE001 - not known, with why
+    except Exception as error:  # noqa: BLE001
         return None, f"the purity could not be read ({type(error).__name__}: {error})"
     if not math.isfinite(value) or not 0.0 < value <= 1.0:
         return None, f"the purity read {value!r}, no fraction inside (0, 1]"
@@ -572,7 +572,7 @@ def stream_fraction(
         return None, "the product stream's fraction is not read here"
     try:
         value = fraction()
-    except Exception as error:  # noqa: BLE001 - not known, with why
+    except Exception as error:  # noqa: BLE001
         return None, (
             "the product stream's fraction could not be read"
             f" ({type(error).__name__}: {error})"
@@ -1495,7 +1495,7 @@ def run(
             "text": str(error),
             "fatal": True,
         }
-    except Exception as error:  # noqa: BLE001 - a COM error, a refused call: recorded
+    except Exception as error:  # noqa: BLE001
         record["error"] = {
             "class": type(error).__name__,
             "text": str(error),

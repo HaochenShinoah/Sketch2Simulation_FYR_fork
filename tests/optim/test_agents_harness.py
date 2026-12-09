@@ -314,7 +314,7 @@ def test_the_pin_refuses_another_model_effort_or_cap_in_the_same_folder(log_dir)
 
 
 def test_a_refused_pin_makes_no_try(log_dir):
-    h.AGENT_PIN  # noqa: B018 -- the table exists
+    h.AGENT_PIN  # noqa: B018
     (log_dir).mkdir(parents=True)
     (log_dir / h.PIN_FILE).write_text(
         json.dumps({"format": h.PIN_FORMAT, "agents": {"A2": {"model": "other", "effort": "medium",
@@ -889,7 +889,7 @@ def test_two_calls_in_two_threads_keep_their_own_values(tmp_path, monkeypatch):
     def run(prompt):
         try:
             outs[prompt] = call(AgentContext(log_dir=tmp_path / prompt[5] / "agents", live=True), user_prompt=prompt)
-        except BaseException as error:  # noqa: BLE001 - shown by the assert below
+        except BaseException as error:  # noqa: BLE001
             errors.append(error)
 
     threads = [threading.Thread(target=run, args=(prompt,)) for prompt in responses]

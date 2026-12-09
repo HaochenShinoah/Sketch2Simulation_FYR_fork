@@ -16,7 +16,7 @@ import pytest
 from sketch2sim.optim import record_check
 from sketch2sim.optim.hysys import processes
 from tests.optim import c_r_helpers
-from tests.optim.fake_hysys import RealHysysRefused, no_real_hysys  # noqa: F401 - the guard, autouse
+from tests.optim.fake_hysys import RealHysysRefused, no_real_hysys  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[2]
 LABEL = "madeup"

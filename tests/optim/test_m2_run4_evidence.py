@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from .fake_hysys import no_real_hysys  # noqa: F401 - this fixture prohibits native access
+from .fake_hysys import no_real_hysys  # noqa: F401
 from .test_m2_driver import save, sha, synthetic_run3
 
 
@@ -806,9 +806,7 @@ def _stage_audit_boundary(tmp_path, monkeypatch):
         producer.create_receipt(target, claim)
     summary = batch / "protocol/summary.json"
     doc = json.loads(summary.read_bytes())
-    doc["evidence"] = (
-        "HYSYS"
-    )
+    doc["evidence"] = "HYSYS"
     registered = batch / "probe16_cs4_oracle.json"
     private = m1 / "run4" / registered.name
     scientific = m1 / "d1" / post.run_id

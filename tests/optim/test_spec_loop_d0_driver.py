@@ -113,9 +113,7 @@ def test_the_arguments_of_the_crop_pass_d0s_own_checks(tmp_path, sheet, utilitie
         "clmcomprecoveryspec",
     ]
     assert {s["component"] for s in column["specs"]} == {"Benzene"}
-    assert {s["draw"] for s in column["specs"]} == {
-        "Top Product"
-    }
+    assert {s["draw"] for s in column["specs"]} == {"Top Product"}
     assert set(args.energy_streams) == {"E-102", "C-101A/B", "E-103", "E-105"}
     assert args.energy_streams["C-101A/B"]["utility"] == "Electricity"
     assert args.energy_streams["E-103"]["utility"] == "LP Steam"

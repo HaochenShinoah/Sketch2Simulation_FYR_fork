@@ -206,7 +206,7 @@ def _same_file(a: str | Path, b: str | Path) -> bool:
 
 def _create(path: Path, data: bytes, role: str, written: list[Path]) -> Problem | None:
     try:
-        handle = open(path, "xb")  # noqa: SIM115 - closed below, after the path is noted
+        handle = open(path, "xb")  # noqa: SIM115
     except FileExistsError:
         return Problem("exists", where=role)
     except OSError:
@@ -548,7 +548,7 @@ def _answers_problems(path: Path, built: Built) -> list[Problem]:
             out.append(Problem("answers_loader", sheet=sheet, cell=cell, file=ANSWERS, where=where,
                                extra=(("loader_code", code if code in _answers.ERRORS else "format"),)))
         return out
-    except Exception:  # noqa: BLE001 - any other error of the loader is named, never shown
+    except Exception:  # noqa: BLE001
         return [Problem("answers_loader", file=ANSWERS, where="loader")]
     return []
 
@@ -569,7 +569,7 @@ def _reactions_problems(path: Path, built: Built) -> list[Problem]:
             sheet, cell = built.places.get(where, (None, None))
             out.append(Problem("reactions_loader", sheet=sheet, cell=cell, file=REACTIONS, where=where))
         return out
-    except Exception:  # noqa: BLE001 - any other error of the reader is named, never shown
+    except Exception:  # noqa: BLE001
         return [Problem("reactions_loader", file=REACTIONS, where="loader")]
     return []
 

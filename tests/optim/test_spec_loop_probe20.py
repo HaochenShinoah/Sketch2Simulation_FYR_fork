@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from .fake_hysys import no_real_hysys  # noqa: F401 - the autouse guard
+from .fake_hysys import no_real_hysys  # noqa: F401
 from .fake_spec_flowsheet import FakeSpecFlowsheet, make_probe_session
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -102,9 +102,7 @@ def test_every_part_runs_and_logs_before_and_after(probe, setup):
     assert outcomes == {p: "done" for p in probe.PARTS}
     releases = _events(lines, "release")
     assert len(releases) == 13 and all(r["is_solving_reads"] >= 1 for r in releases)
-    assert _events(
-        lines, "closed_unsaved"
-    )
+    assert _events(lines, "closed_unsaved")
     assert lines[-1]["event"] == "probe_end" and lines[-1]["exit"] == 0
     assert _gate(lines)["exit"] == 0
 
@@ -252,9 +250,7 @@ def test_the_wall_watchdog_kills_only_the_own_process(probe, setup, tmp_path):
         == probe.EXIT_WALL
     )
     probe.wall_watchdog_action(session, finish, exits.append, {"starting": False})()
-    assert len(fake.table.killed) == 1 and exits == [
-        probe.EXIT_WALL
-    ]
+    assert len(fake.table.killed) == 1 and exits == [probe.EXIT_WALL]
 
 
 def test_protected_paths_are_refused_and_never_opened(probe, setup, tmp_path):

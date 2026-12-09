@@ -21,7 +21,7 @@ from sketch2sim.optim.spec_loop.status import CasePlan
 
 from . import b_s1_helpers as helpers
 from .fake_spec_flowsheet import BOILING_POINTS_C, MOLECULAR_WEIGHTS, FakeSpecFlowsheet
-from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
+from .standin_fork_build import no_real_hysys  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[2]
 ORACLE2 = ROOT / "docs" / "optimization" / "sprint" / "oracle2"
@@ -803,7 +803,7 @@ class _Variable:
     def __init__(self, value):
         self.value = value
 
-    def GetValue(self, unit):  # noqa: N802 - the COM name
+    def GetValue(self, unit):  # noqa: N802
         if isinstance(self.value, Exception):
             raise self.value
         return self.value
@@ -811,7 +811,7 @@ class _Variable:
 
 class _EmptySpec:
     @property
-    def GoalValue(self):  # noqa: N802 - the COM name
+    def GoalValue(self):  # noqa: N802
         raise RuntimeError("E_FAIL")
 
 
@@ -899,7 +899,7 @@ class _Erasable:
     def __init__(self):
         self.erased = 0
 
-    def Erase(self):  # noqa: N802 - the COM name
+    def Erase(self):  # noqa: N802
         self.erased += 1
 
 

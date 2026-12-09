@@ -300,9 +300,7 @@ def test_every_default_carries_a_source_and_a_year(template):
 def test_the_readme_sheet_is_rendered_from_the_schema(template):
     ws = template["readme"]
     rows = {
-        tuple(
-            cell.value or None for cell in row[:8]
-        )
+        tuple(cell.value or None for cell in row[:8])
         for row in ws.iter_rows()
         if row[0].value is not None
     }

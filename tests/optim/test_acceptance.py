@@ -13,7 +13,7 @@ from sketch2sim.optim import gate
 
 from . import a_s1_helpers as h
 from . import fake_hysys as fake
-from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
+from .fake_hysys import no_real_hysys  # noqa: F401
 
 h.require_cost_engine()
 

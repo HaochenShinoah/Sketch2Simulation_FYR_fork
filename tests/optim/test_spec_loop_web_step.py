@@ -14,7 +14,7 @@ from sketch2sim.optim.spec_loop import web_values as wv
 from sketch2sim.optim.spec_loop.values_agent import SlotInstance
 
 from . import test_spec_loop_command as command_tests
-from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
+from .standin_fork_build import no_real_hysys  # noqa: F401
 from .test_spec_loop_general_case import CONDENSER_GOAL_C, neutral_chain
 from .test_spec_loop_web_values import StandInWrapper, WebError
 

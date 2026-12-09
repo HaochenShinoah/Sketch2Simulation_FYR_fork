@@ -19,7 +19,7 @@ from sketch2sim.optim.pareto_verification import (
 )
 from sketch2sim.optim.settings import load_settings, settings_sha256
 
-from .fake_hysys import no_real_hysys  # noqa: F401 (autouse native-dispatch guard)
+from .fake_hysys import no_real_hysys  # noqa: F401
 from .test_evaluator import cs4_json
 
 

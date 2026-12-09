@@ -12,7 +12,7 @@ from sketch2sim.optim.spec_loop import stage
 from sketch2sim.optim.spec_loop import templates as tpl
 from sketch2sim.optim.spec_loop import values_agent as va
 
-from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
+from .standin_fork_build import no_real_hysys  # noqa: F401
 from .test_spec_loop_general_case import CONDENSER_GOAL_C, neutral_chain
 from .test_spec_loop_web_step import (
     CONDENSER,

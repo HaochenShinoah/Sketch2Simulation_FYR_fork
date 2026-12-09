@@ -611,7 +611,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             report = audit_tree(args.paths, matcher, excludes=args.exclude)
             what = "in the working tree"
-    except Exception as error:  # noqa: BLE001 - every failure is a refusal (exit 2), masked
+    except Exception as error:  # noqa: BLE001
         text = str(error) if isinstance(error, AuditError) else f"unexpected {type(error).__name__}: {error}"
         if "matcher" in held:
             text = held["matcher"].mask(text)

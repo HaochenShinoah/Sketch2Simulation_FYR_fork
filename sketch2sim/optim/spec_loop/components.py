@@ -24,7 +24,7 @@ UNKNOWN = -32767.0
 def _number(read: Callable[[], Any]) -> tuple[float | None, str | None]:
     try:
         value = float(read())
-    except Exception as error:  # noqa: BLE001 - kept beside the missing value
+    except Exception as error:  # noqa: BLE001
         return None, f"{type(error).__name__}: {error}"
     if not math.isfinite(value) or value == UNKNOWN:
         return None, f"read {value!r}, not a known number"
@@ -44,7 +44,7 @@ def read_properties(
         errors: dict[str, str] = {}
         try:
             component = package.Components.Item(name)
-        except Exception as error:  # noqa: BLE001 - the component is not in the package
+        except Exception as error:  # noqa: BLE001
             errors["component"] = f"{type(error).__name__}: {error}"
         else:
             for key, member in (

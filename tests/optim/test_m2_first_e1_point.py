@@ -20,7 +20,7 @@ from sketch2sim.optim.run_folder import RunFolder
 
 from . import fake_hysys as fake
 from . import test_evaluator as plant
-from .fake_hysys import no_real_hysys  # noqa: F401 - denies native process and COM access
+from .fake_hysys import no_real_hysys  # noqa: F401
 from .test_variables import V101_ITEM
 
 BASE_ID = "cs4-first-e1-only-75eb98ad-1562-4dc9-83a1-3496f62d1f49"

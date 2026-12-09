@@ -13,7 +13,7 @@ USAGE, INTERNAL, INTERRUPTED = 2, 5, 130
 class _Parser(argparse.ArgumentParser):
     subcommands: dict[str, argparse.ArgumentParser]
 
-    def error(self, message: str) -> NoReturn:  # noqa: ARG002 - the message may echo input
+    def error(self, message: str) -> NoReturn:  # noqa: ARG002
         try:
             sys.stderr.write(self.format_usage())
             _print({"code": "usage"})
@@ -138,7 +138,7 @@ def main(argv: list[str] | None = None) -> int:
             code, lines = _run(args)
     except KeyboardInterrupt:
         return INTERRUPTED
-    except Exception:  # noqa: BLE001 - an error of the converter is named, never shown
+    except Exception:  # noqa: BLE001
         code, lines = INTERNAL, [{"code": "internal"}]
     try:
         for line in lines:

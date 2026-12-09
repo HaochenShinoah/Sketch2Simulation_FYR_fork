@@ -236,7 +236,7 @@ def case_unit_types(run_folder: Path, acceptance: Mapping[str, Any]) -> tuple[tu
     if not isinstance(expected, str) or not expected:
         return (), read
     try:
-        from . import a1_variables  # noqa: PLC0415 - read only when the reviewer's cards are on
+        from . import a1_variables  # noqa: PLC0415
 
         records = sorted((Path(run_folder) / D0_DIR).glob(f"*/{D0_RECORD}"), reverse=True)
         found = next((p for p in records if p.is_file() and _sha256(p) == expected), None)
@@ -245,7 +245,7 @@ def case_unit_types(run_folder: Path, acceptance: Mapping[str, Any]) -> tuple[tu
         read = {"d0_run_id": found.parent.name, "d0_record_sha256": expected}
         operations = a1_variables.operations_of(json.loads(found.read_text(encoding="utf-8")))
         return tuple(op.type for op in operations.values()), read
-    except Exception:  # noqa: BLE001 - a record that does not read gives no card, never a refusal
+    except Exception:  # noqa: BLE001
         return (), read
 
 
@@ -277,12 +277,12 @@ def card_call(ctx: AgentContext, run_folder: Path, inputs: ReviewInputs) -> Revi
     retrieval = None
     try:
         system = system_prompt(cards=True)
-        from . import handbook  # noqa: PLC0415 - K-S1's tool, imported only when the reviewer is on
+        from . import handbook  # noqa: PLC0415
 
         queries = list(handbook.reviewer_queries(types))
         retrieval = retrieve_cards(ctx, AGENT, queries)
         return _card_call(inputs, read, retrieval, handbook.PROMPT_FIELDS, system)
-    except Exception as error:  # noqa: BLE001 - a retrieval never fails a run
+    except Exception as error:  # noqa: BLE001
         system = with_card_lines_where_read(INSTRUCTIONS.read_text(encoding="utf-8"), CARD_INSTRUCTIONS)
         return _card_call(inputs, read, failed_retrieval(error, len(queries), retrieval), (), system)
 

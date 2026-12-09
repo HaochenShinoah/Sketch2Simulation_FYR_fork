@@ -534,7 +534,7 @@ def _copies(
         print(f"session error: {type(error).__name__}: {error}")
         record["error"] = f"{type(error).__name__}: {error}"
         code = EXIT_SESSION
-    except Exception as error:  # noqa: BLE001 - no copies: named, exit 8
+    except Exception as error:  # noqa: BLE001
         print(f"error: {type(error).__name__}: {error}")
         record["error"] = f"{type(error).__name__}: {error}"
         code = EXIT_ERROR
@@ -542,7 +542,7 @@ def _copies(
         if session is not None:
             try:
                 session.quit()
-            except Exception as error:  # noqa: BLE001 - its own exit code
+            except Exception as error:  # noqa: BLE001
                 print(f"HYSYS left behind: {error}")
                 code = EXIT_LEFT_BEHIND
         changed = light.close()

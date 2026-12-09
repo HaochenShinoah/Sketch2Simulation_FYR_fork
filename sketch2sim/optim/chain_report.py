@@ -1493,7 +1493,7 @@ def _verification_section(v, delivery, record):
             + _cell(counts["not_delivered_by_disposition"])
             + ")."
         )
-    except Exception as error:  # noqa: BLE001 - a count never stops the report
+    except Exception as error:  # noqa: BLE001
         counted = (
             "Front counts (the fields of front.counts): not computed ("
             + _cell(f"{type(error).__name__}: {error}")

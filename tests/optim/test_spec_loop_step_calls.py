@@ -14,7 +14,7 @@ import pytest
 from sketch2sim.optim.hysys.com_facts import load_registry
 from sketch2sim.optim.spec_loop import step_calls as sc
 
-from .fake_hysys import no_real_hysys  # noqa: F401 - the autouse guard
+from .fake_hysys import no_real_hysys  # noqa: F401
 
 
 def _real(name: str) -> Any:
@@ -1328,10 +1328,10 @@ class _Value:
     def __init__(self, value):
         self.value = value
 
-    def SetValue(self, value, unit):  # noqa: N802 - the COM name
+    def SetValue(self, value, unit):  # noqa: N802
         self.value = value
 
-    def GetValue(self, unit):  # noqa: N802 - the COM name
+    def GetValue(self, unit):  # noqa: N802
         return self.value
 
 
@@ -1339,7 +1339,7 @@ class _Fractions:
     def __init__(self, stream):
         self.stream = stream
 
-    def SetValues(self, values, unit):  # noqa: N802 - the COM name
+    def SetValues(self, values, unit):  # noqa: N802
         self.stream.fractions = list(values)
 
 
@@ -1352,7 +1352,7 @@ class _Stream:
         self.ComponentMolarFraction = _Fractions(self)
 
     @property
-    def ComponentMolarFractionValue(self):  # noqa: N802 - the COM name
+    def ComponentMolarFractionValue(self):  # noqa: N802
         return tuple(self.fractions)
 
 
@@ -1360,7 +1360,7 @@ class _Items:
     def __init__(self, items):
         self.items = items
 
-    def Item(self, name):  # noqa: N802 - the COM name
+    def Item(self, name):  # noqa: N802
         return self.items[name]
 
 

@@ -203,7 +203,7 @@ class _Strict:
         else:
             raise AttributeError(f"{type(self).__name__}: no writable member {name!r}")
 
-    def _put(self, name: str, value: Any) -> None:  # pragma: no cover - overridden
+    def _put(self, name: str, value: Any) -> None:  # pragma: no cover
         raise AttributeError(name)
 
 

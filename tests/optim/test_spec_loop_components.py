@@ -13,7 +13,7 @@ class _Components:
     def __init__(self, table):
         self.table, self.asked = table, []
 
-    def Item(self, name):  # noqa: N802 - the COM name
+    def Item(self, name):  # noqa: N802
         self.asked.append(name)
         if name not in self.table:
             raise RuntimeError("E_FAIL")
@@ -30,7 +30,7 @@ def _session(table):
 
 class _Broken:
     @property
-    def NormalBoilingPointValue(self):  # noqa: N802 - the COM name
+    def NormalBoilingPointValue(self):  # noqa: N802
         raise RuntimeError("E_FAIL")
 
     MolecularWeightValue = 50.0

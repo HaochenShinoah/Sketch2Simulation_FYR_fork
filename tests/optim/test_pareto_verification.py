@@ -37,7 +37,7 @@ from sketch2sim.optim.search_evidence import (
 from sketch2sim.optim.settings import settings_identity_sha256, settings_sha256
 from sketch2sim.optim.variables import parse_variables
 
-from .fake_hysys import no_real_hysys  # noqa: F401 (autouse native-dispatch guard)
+from .fake_hysys import no_real_hysys  # noqa: F401
 from .test_evaluator import SHA, cs4_json, settings
 
 IDS = ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t")
@@ -99,9 +99,7 @@ class Nominal:
         if fixed:
             source["variables"][1]["opposed_by"] = []
         source["structural_tier"] = []
-        source["variables"][0]["initial"] = (
-            620.0
-        )
+        source["variables"][0]["initial"] = 620.0
         limit = next(c for c in source["constraints"] if c.get("type") == "upper_limit")
         self.constraint = limit["id"]
         limit["slack_scale"]["value"] = 10

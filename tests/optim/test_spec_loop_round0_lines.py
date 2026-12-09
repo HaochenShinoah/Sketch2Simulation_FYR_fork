@@ -9,7 +9,7 @@ from sketch2sim.optim.spec_loop import __main__ as command
 from sketch2sim.optim.spec_loop import stage
 
 from .test_spec_loop_general_case import CONDENSER_GOAL_C, neutral_chain
-from .test_spec_loop_stage import _log, chain  # noqa: F401 - the stage's fixture
+from .test_spec_loop_stage import _log, chain  # noqa: F401
 from .test_spec_loop_web_step import CONDENSER, ESTIMATE, SLOT, Harness, _web_run
 
 LABELS = ("part", "round_", "by", "call_id")
@@ -66,7 +66,7 @@ def _not_read_back(lines: list[dict]) -> list[tuple]:
 
 
 def test_every_line_of_part_round0_reads_ok_and_read_back_ok_true(
-    chain,  # noqa: F811 - the stage's fixture
+    chain,  # noqa: F811
 ):
     lines = _write_log(_crop_run(chain))
     assert any(w["part"] == "round0" for w in lines)

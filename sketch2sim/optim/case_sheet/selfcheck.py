@@ -647,7 +647,7 @@ def run() -> tuple[int, list[dict[str, str]]]:
     for name, check in CHECKS:
         try:
             passed = check()
-        except Exception:  # noqa: BLE001 - a failed check is named, never shown
+        except Exception:  # noqa: BLE001
             passed = False
         if not passed:
             lines.append(Problem("self_check", where=name).line())

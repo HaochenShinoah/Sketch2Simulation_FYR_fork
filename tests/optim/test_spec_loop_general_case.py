@@ -22,7 +22,7 @@ from .fake_spec_flowsheet import FakeSpecFlowsheet
 from .standin_fork_build import (
     TEMPLATE_SPECS,
     StandinHysys,
-    no_real_hysys,  # noqa: F401 - the autouse guard
+    no_real_hysys,  # noqa: F401
 )
 
 CASE = "neutral"

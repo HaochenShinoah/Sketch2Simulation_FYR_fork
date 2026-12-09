@@ -21,7 +21,7 @@ class _Variable:
     def __init__(self, value):
         self.value = value
 
-    def GetValue(self, unit):  # noqa: N802 - the COM member's name
+    def GetValue(self, unit):  # noqa: N802
         if isinstance(self.value, Exception):
             raise self.value
         return self.value

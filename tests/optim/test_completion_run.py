@@ -74,7 +74,7 @@ from tests.optim.standin_fork_build import (
     PID,
     StandinComError,
     load_inventory,
-    no_real_hysys,  # noqa: F401 - the autouse guard
+    no_real_hysys,  # noqa: F401
     standin_session,
 )
 

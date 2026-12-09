@@ -846,7 +846,7 @@ NOT_SOLVED_AT_SAVE = "not_solved_at_save"
 def unsolved_at_save(lookup: Lookup, plan: CasePlan) -> dict[str, Any] | None:
     try:
         report = read_status(lookup, plan)
-    except Exception as error:  # noqa: BLE001 - HYSYS may be gone: recorded
+    except Exception as error:  # noqa: BLE001
         return {"read_error": f"{type(error).__name__}: {error}"}
     return None if report.solved else report.record()
 
@@ -858,7 +858,7 @@ def purity_inactive_at_save(lookup: Lookup, case: CaseObjects) -> dict[str, Any]
     name = case.spec_names.get("purity")
     try:
         active = list(active_specs(lookup, case.column))
-    except Exception as error:  # noqa: BLE001 - HYSYS may be gone: recorded
+    except Exception as error:  # noqa: BLE001
         return {"read_error": f"{type(error).__name__}: {error}"}
     if name is not None and name in active:
         return None
@@ -1068,15 +1068,15 @@ def read_feed(
     obj = lookup("stream", stream)
     try:
         flow = float(obj.MolarFlow.GetValue("kgmole/h"))
-    except Exception:  # noqa: BLE001 - unknown
+    except Exception:  # noqa: BLE001
         flow = None
     try:
         read = list(obj.ComponentMolarFractionValue)
-    except Exception:  # noqa: BLE001 - unknown
+    except Exception:  # noqa: BLE001
         read = []
     try:
         z = float(read[list(order).index(component)])
-    except Exception:  # noqa: BLE001 - unknown
+    except Exception:  # noqa: BLE001
         z = None
     fractions: dict[str, float | None] = {}
     if len(read) == len(order):
@@ -1569,7 +1569,7 @@ def recycle_cap_range(recycle: Any) -> tuple[int, int] | None:
     try:
         rows = recycle.load_defaults()
         low, high = (float(rows[row]["value"]) for row in RECYCLE_CAP_ROWS)
-    except Exception:  # noqa: BLE001 - no range: set_cap names no Recycle
+    except Exception:  # noqa: BLE001
         return None
     whole = all(math.isfinite(v) and v == int(v) for v in (low, high))
     return (int(low), int(high)) if whole and low <= high else None
@@ -1600,7 +1600,7 @@ def close_wait_s(
                 read_back_s=read_back_s,
             )["close_s"]
         )
-    except Exception:  # noqa: BLE001 - R-S1's own check refuses the close by its name
+    except Exception:  # noqa: BLE001
         return None
     return close_s if math.isfinite(close_s) and close_s > 0 else None
 
@@ -1616,12 +1616,12 @@ def iterating_caps(
             op = lookup("recycle", name)
             if bool(_one(op.IsIgnored)):
                 continue
-        except Exception as error:  # noqa: BLE001 - unread: named, left out
+        except Exception as error:  # noqa: BLE001
             unread[uid] = f"{type(error).__name__}: {error}"
             continue
         try:
             cap = _one(op.MaximumIterationsValue)
-        except Exception as error:  # noqa: BLE001 - it iterates, its cap unread
+        except Exception as error:  # noqa: BLE001
             unread[uid] = f"{CAP_UNREAD} an error: {type(error).__name__}: {error}"
             continue
         number = isinstance(cap, (int, float)) and not isinstance(cap, bool)
@@ -1678,7 +1678,7 @@ class LoopDeadline:
                 read_back_s=self.door.read_back_s,
             )
             seconds = float(deadline["seconds"])
-        except Exception as error:  # noqa: BLE001 - logged; the door's own stands
+        except Exception as error:  # noqa: BLE001
             self.log(
                 LOOP_DEADLINE,
                 {
@@ -1776,7 +1776,7 @@ def halvings_max(reaction: Any) -> int | None:
 def loop_ceiling_floor(reaction: Any) -> float | None:
     try:
         value = float(reaction.load_defaults()[LOOP_HALVINGS_ROW]["value"])
-    except Exception:  # noqa: BLE001 - no row: no floor
+    except Exception:  # noqa: BLE001
         return None
     top = halvings_max(reaction)
     if top is None:
@@ -1860,7 +1860,7 @@ def recycle_reads(
         errors: dict[str, str] = {}
         try:
             op = lookup("recycle", name)
-        except Exception as error:  # noqa: BLE001 - unread: the pass tests fail on it
+        except Exception as error:  # noqa: BLE001
             op, errors["object"] = None, f"{type(error).__name__}: {error}"
         for key, member in (
             ("state", "RecycleConvergence"),
@@ -1871,7 +1871,7 @@ def recycle_reads(
                 break
             try:
                 value = _one(getattr(op, member))
-            except Exception as error:  # noqa: BLE001 - unread, as above
+            except Exception as error:  # noqa: BLE001
                 errors[member] = f"{type(error).__name__}: {error}"
                 continue
             if key == "state":
@@ -2218,7 +2218,7 @@ def run_loop_stage(
         case_basis = deps.case_basis
         if case_basis is None:
             try:
-                from .. import case_basis as case_basis  # noqa: PLC0415 - merge 1
+                from .. import case_basis as case_basis  # noqa: PLC0415
             except ImportError:
                 case_basis = None
         if deps.properties is None:
@@ -2235,7 +2235,7 @@ def run_loop_stage(
                     }
                 ],
             )
-        from ..settings import loader  # noqa: PLC0415 - the workbook's reader
+        from ..settings import loader  # noqa: PLC0415
 
         utilities, dT_min = d0_driver.utilities_from_workbook(
             loader.read_workbook(deps.settings)
@@ -3071,7 +3071,7 @@ def run_loop_stage(
                             "column_specification", f"{case.column}/{name}"
                         ).GoalValue
                     )
-                except Exception:  # noqa: BLE001 - not known
+                except Exception:  # noqa: BLE001
                     value = None
                 known = (
                     value is not None
@@ -3086,7 +3086,7 @@ def run_loop_stage(
             for bed in plan.beds:
                 try:
                     value = float(lookup("operation", bed).TubeLengthValue)
-                except Exception:  # noqa: BLE001 - not known
+                except Exception:  # noqa: BLE001
                     value = None
                 known = value is not None and math.isfinite(value) and value > 0
                 out[bed] = value if known else None
@@ -3125,7 +3125,7 @@ def run_loop_stage(
                         digest = start_digest(part)
                 except SessionError as error:
                     digest, gone = {"error": f"{type(error).__name__}: {error}"}, error
-                except Exception as error:  # noqa: BLE001 - reads only, logged
+                except Exception as error:  # noqa: BLE001
                     digest = {"error": f"{type(error).__name__}: {error}"}
                 digest["settle_s"] = round(read_at - begun, 3)
                 digest["settle_deadline_s"] = door.release_deadline_s
@@ -3451,7 +3451,7 @@ def run_loop_stage(
                             "column_specification", f"{case.column}/{name}"
                         ).CurrentValue
                     )
-                except Exception:  # noqa: BLE001 - not known
+                except Exception:  # noqa: BLE001
                     value = None
                 known = (
                     value is not None
@@ -3914,7 +3914,7 @@ def run_loop_stage(
         else:
             try:
                 loop_result["unsolved"] = read_status(lookup, case.plan).record()
-            except Exception as error:  # noqa: BLE001 - HYSYS may be gone: recorded
+            except Exception as error:  # noqa: BLE001
                 loop_result["unsolved"] = {
                     "read_error": f"{type(error).__name__}: {error}"
                 }
@@ -3946,9 +3946,7 @@ def run_loop_stage(
             return "unsolved"
         built = out / "built.hsc"
         with session.deadline(OPEN_S):
-            session.save_as(
-                built
-            )
+            session.save_as(built)
         lookup = make_lookup(session, column_energy_streams=column_energy)
         export_parts(
             out / "export",
@@ -4047,7 +4045,7 @@ def run_loop_stage(
     finally:
         try:
             session.quit()
-        except Exception as error:  # noqa: BLE001 - outranks the stage's outcome
+        except Exception as error:  # noqa: BLE001
             log("quit_failed", {"class": type(error).__name__, "error": str(error)})
             on_left(
                 {
@@ -4243,7 +4241,7 @@ def base_reads_for(
             return
         try:
             value = float(fn())
-        except Exception as error:  # noqa: BLE001 - left out, listed
+        except Exception as error:  # noqa: BLE001
             left.append({"key": key, "why": f"{type(error).__name__}: {error}"})
             return
         if not math.isfinite(value) or value <= -32766:
@@ -4277,7 +4275,7 @@ def base_reads_for(
                 continue
             try:
                 values = [float(v) for v in lookup("operation", name).SplitsValue]
-            except Exception as error:  # noqa: BLE001 - left out, listed
+            except Exception as error:  # noqa: BLE001
                 left.append(
                     {"key": f"operation|{name}|SplitsValue|-", "why": str(error)}
                 )
@@ -4411,7 +4409,7 @@ def column_pressures(
             lookup("tray_section", tray_section).TopStagePressure.GetValue("kPa")
         )
         why = "unknown"
-    except Exception as error:  # noqa: BLE001 - recorded with why
+    except Exception as error:  # noqa: BLE001
         value, why = None, f"{type(error).__name__}: {error}"
     top: dict[str, Any] = {
         "object": tray_section,
@@ -4428,7 +4426,7 @@ def column_pressures(
     for stream in sorted({s for s in top_products.values() if s not in reads}):
         try:
             read.update(read_streams(lookup, [stream]))
-        except Exception as error:  # noqa: BLE001 - recorded with why
+        except Exception as error:  # noqa: BLE001
             lost[stream] = f"{type(error).__name__}: {error}"
     verified = registry.is_verified("material_stream", "Pressure.GetValue", "call")
     for role, stream in sorted(top_products.items()):
@@ -4570,7 +4568,7 @@ def export_parts(
         flow = reads.get(stream, {}).get("MolarFlow")
         try:
             x = [float(v) for v in lookup("stream", stream).ComponentMolarFractionValue]
-        except Exception:  # noqa: BLE001 - an unreadable composition is left empty
+        except Exception:  # noqa: BLE001
             x = []
         streams[label] = {
             "hysys_name": stream,

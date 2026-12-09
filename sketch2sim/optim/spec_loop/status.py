@@ -125,7 +125,7 @@ class UnsolvedReport:
 def _read(report: UnsolvedReport, what: str, fn: Callable[[], Any]) -> Any:
     try:
         return fn()
-    except Exception as error:  # noqa: BLE001 - a failed read counts as unknown
+    except Exception as error:  # noqa: BLE001
         report.read_errors.append(
             {"read": what, "class": type(error).__name__, "text": str(error)[:300]}
         )

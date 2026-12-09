@@ -1079,7 +1079,7 @@ def _shown_in_justification_note(
     head = "card ids shown to A1 that a justification of variables.json names"
     try:
         rows = frozenset(table_ids())
-    except Exception as error:  # noqa: BLE001 - a note line, never a problem
+    except Exception as error:  # noqa: BLE001
         return (
             f"{head}: no figure, as the table of A1's rows cannot be read "
             f"({type(error).__name__}: {error}; 134.4, item 1)"
@@ -1842,7 +1842,7 @@ def chain_links(
     basis_file = chain._file("basis", "basis_block.json")
     try:
         canonical = read_block(chain.basis.get("block") or {}).sha256
-    except Exception as error:  # noqa: BLE001 - named in the line
+    except Exception as error:  # noqa: BLE001
         canonical = None
         problems.append(f"basis_block.json: the block cannot be read ({type(error).__name__}: {error})")
     if canonical is not None and canonical != hashes.get("completion_block"):
@@ -2270,7 +2270,7 @@ def check(
         except FileNotFoundError as error:
             missing = Path(error.filename).name if error.filename else str(error)
             status, details = FAIL, [f"{missing} is missing"]
-        except Exception as error:  # noqa: BLE001 - every item and link gets a line (l_launch-5)
+        except Exception as error:  # noqa: BLE001
             status, details = FAIL, [f"cannot be checked: {type(error).__name__}: {error}"]
         items.append({"item": number, "name": NAMES[number], "status": status, "details": details})
     if chain_run is None:
@@ -2289,7 +2289,7 @@ def check(
             links = chain_links(folder, chain, git, git_bytes, prompt_audit_read)
             info = chain_info(chain)
             audits = audit_hashes(folder, chain, git)
-        except Exception as error:  # noqa: BLE001 - every item and link gets a line (l_launch-5)
+        except Exception as error:  # noqa: BLE001
             links = [_link("chain", "the chain run folder", [f"cannot be checked: {type(error).__name__}: {error}"])]
     return {
         "format": FORMAT,

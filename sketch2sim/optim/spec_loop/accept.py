@@ -77,7 +77,7 @@ def rule_purity(
     try:
         fractions = list(lookup("stream", stream).ComponentMolarFractionValue)
         value = float(fractions[list(component_order).index(component)])
-    except Exception as error:  # noqa: BLE001 - an unreadable purity fails the rule
+    except Exception as error:  # noqa: BLE001
         return Verdict("purity", False, {"error": f"{type(error).__name__}: {error}"})
     return Verdict(
         "purity",
@@ -96,7 +96,7 @@ def read_streams(
         for member, unit in STREAM_READS:
             try:
                 out[stream][member] = float(getattr(obj, member).GetValue(unit))
-            except Exception:  # noqa: BLE001 - an unreadable value differs from any read
+            except Exception:  # noqa: BLE001
                 out[stream][member] = None
     return out
 
@@ -322,7 +322,7 @@ def molecular_weights_for(
         if read is not None:
             try:
                 value = read(name)
-            except Exception:  # noqa: BLE001 - an unreadable weight falls to the table
+            except Exception:  # noqa: BLE001
                 value = None
         if isinstance(value, (int, float)) and math.isfinite(value) and value > 0:
             weights[name], sources[name] = float(value), f"HYSYS read ({read_source})"

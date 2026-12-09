@@ -143,7 +143,7 @@ def write_held(
             began = _utc()
             try:
                 apply(target(lookup, proposal), proposal)
-            except Exception as error:  # noqa: BLE001 - one failed write does not stop the others
+            except Exception as error:  # noqa: BLE001
                 outcome = WriteOutcome(proposal, False, _error(error), began)
             else:
                 outcome = WriteOutcome(proposal, True, None, began)
@@ -353,7 +353,7 @@ class Door:
             return math.nan
         try:
             return float(source())
-        except Exception:  # noqa: BLE001 - it never raises (87.3): no number, nan
+        except Exception:  # noqa: BLE001
             return math.nan
 
     def _no_open_block(self, what: str) -> None:
@@ -415,7 +415,7 @@ class Door:
                 read = target(self.lookup, p).AttachedProducts.Names
         except SessionError:
             raise
-        except Exception as error:  # noqa: BLE001 - the refusal names any error of the read
+        except Exception as error:  # noqa: BLE001
             if _server_gone(error):
                 raise SessionError(
                     f"tee {p.object_name}: HYSYS is gone at the read of its products"
@@ -531,7 +531,7 @@ class Door:
             if isinstance(written, tuple):
                 written = list(written)
             return got, same_value(written, got)
-        except Exception as error:  # noqa: BLE001 - unreadable: unknown or a failed read-back
+        except Exception as error:  # noqa: BLE001
             if _server_gone(error):
                 return {"error": _error(error), "not_read": "HYSYS is gone"}, None
             negative = self._negative_read(proposal)
@@ -647,9 +647,7 @@ class Door:
                     sleep=self.sleep,
                     clock=self.clock,
                 )
-            except (
-                Exception
-            ) as error:
+            except Exception as error:
                 partial = getattr(error, "write_result", None)
                 self._log_lines(
                     result,
@@ -682,7 +680,7 @@ class Door:
                         began = _utc()
                         try:
                             apply(target(self.lookup, proposal), proposal)
-                        except Exception as error:  # noqa: BLE001 - one failed write does not stop the others
+                        except Exception as error:  # noqa: BLE001
                             outcome = WriteOutcome(
                                 proposal, False, _error(error), began
                             )
@@ -1024,7 +1022,7 @@ class LoggedBlock:
             except SessionError as error:
                 record["error"] = f"{type(error).__name__}: {error}"
                 gone = error
-            except Exception as error:  # noqa: BLE001 - reads only, logged
+            except Exception as error:  # noqa: BLE001
                 record["error"] = f"{type(error).__name__}: {error}"
             record["seconds"] = round(door.clock() - begun, 3)
         door.log("block_after_release", record)
@@ -1107,7 +1105,7 @@ class LoggedBlock:
         ):
             try:
                 obj = self._reach(proposal)
-            except Exception as error:  # noqa: BLE001 - not reached: not a failed write
+            except Exception as error:  # noqa: BLE001
                 return {"error": _error(error), "unreached": True}, None
             if obj is None:
                 return {

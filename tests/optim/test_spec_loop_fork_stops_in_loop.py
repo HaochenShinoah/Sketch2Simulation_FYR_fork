@@ -10,7 +10,7 @@ from sketch2sim.optim.spec_loop import stage as stg
 
 from . import b_s1_helpers as helpers
 from . import test_spec_loop_stage as stage_tests
-from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
+from .standin_fork_build import no_real_hysys  # noqa: F401
 
 chain = stage_tests.chain
 

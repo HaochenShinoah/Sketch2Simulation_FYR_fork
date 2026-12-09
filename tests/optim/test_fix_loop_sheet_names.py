@@ -13,7 +13,7 @@ from sketch2sim.optim.spec_loop.status import CasePlan, UnitPlan
 from sketch2sim.optim.spec_loop.values_agent import UnitObjects, instances_for
 
 from . import test_fix_loop_default_rows as rows
-from .test_spec_loop_case import _case, crop  # noqa: F401 - the crop's fixture
+from .test_spec_loop_case import _case, crop  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "tests" / "optim" / "fixtures"

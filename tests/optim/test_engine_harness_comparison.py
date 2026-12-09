@@ -1089,9 +1089,7 @@ def test_provisional_decision11_votes_on_measured_endpoints_in_problem_units(
                 pair["arms"][comparison.PARTITION]["pooled_hv_at_budget"] - native
             )
             assert pair["arms"][comparison.PARTITION]["source_status"] == "complete"
-    assert (
-        positive == 6
-    )
+    assert positive == 6
 
 
 def test_provisional_decision11_short_endpoints_and_full_denominators(

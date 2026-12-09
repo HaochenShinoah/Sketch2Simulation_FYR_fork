@@ -16,7 +16,7 @@ from sketch2sim.optim.settings import TEMPLATE_PATH
 from . import a_s1_helpers as h
 from . import fake_hysys as fake
 from . import standin_completed_case as st
-from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
+from .fake_hysys import no_real_hysys  # noqa: F401
 
 
 def refused(folder, *words):

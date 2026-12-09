@@ -138,7 +138,7 @@ class Guard:
         for session in sessions:
             try:
                 session.quit()
-            except BaseException as error:  # noqa: BLE001 - every one is kept
+            except BaseException as error:  # noqa: BLE001
                 problems.append(
                     ("hysys", f"the own HYSYS could not be ended: {_describe(error)}")
                 )
@@ -147,7 +147,7 @@ class Guard:
         for evaluator in evaluators:
             try:
                 evaluator.close()
-            except BaseException as error:  # noqa: BLE001 - every one is kept
+            except BaseException as error:  # noqa: BLE001
                 problems.append(
                     (
                         "evaluator",
@@ -173,7 +173,7 @@ class Guard:
         problems = list(problems)
         try:
             recorded = self.recorded_end()
-        except Exception as error:  # noqa: BLE001 - a recorded end cannot be ruled out
+        except Exception as error:  # noqa: BLE001
             problems.append(
                 "ended was not written: the run manifest could not be read: "
                 f"{_describe(error)}"
@@ -185,7 +185,7 @@ class Guard:
                 text += f" (problems: {'; '.join(problems)})"
             try:
                 self.run_folder.update_invocation(ended=text)
-            except Exception as error:  # noqa: BLE001 - kept on the ErrorExit
+            except Exception as error:  # noqa: BLE001
                 problems.append(f"ended could not be written: {_describe(error)}")
         return ErrorExit(kind, message, recorded_end=recorded, problems=problems)
 
@@ -241,14 +241,14 @@ def guarded_search(
         if observer is not None:
             try:
                 observer.close(search_returned=returned)
-            except Exception as error:  # noqa: BLE001 - A4 never stops a search
+            except Exception as error:  # noqa: BLE001
                 print(
                     f"A4: the observer could not be closed: {_describe(error)}",
                     file=sys.stderr,
                 )
         try:
             evaluator.close()
-        except Exception as error:  # noqa: BLE001 - kept for the guard's record
+        except Exception as error:  # noqa: BLE001
             guard.noted.append(
                 ("evaluator", f"an Evaluator could not be closed: {_describe(error)}")
             )
@@ -404,7 +404,7 @@ class CrashDrill:
                     "wait_s": round(max(0.0, clock() - begun), 3),
                 }
             )
-        except Exception as error:  # noqa: BLE001 - a log line never stops the drill
+        except Exception as error:  # noqa: BLE001
             observer._fault("crash_drill_ended line", error)
         return True
 
@@ -419,7 +419,7 @@ class CrashDrill:
                         "reason": reason,
                     }
                 )
-            except Exception as error:  # noqa: BLE001 - a log line never stops the drill
+            except Exception as error:  # noqa: BLE001
                 observer._fault("crash_drill_waiting line", error)
         return False
 
@@ -624,7 +624,7 @@ class A4Observer:
         for row in rows:
             try:
                 self._scan(row)
-            except Exception as error:  # noqa: BLE001 - as _after: never stops a search
+            except Exception as error:  # noqa: BLE001
                 self._fault(f"scan of row {row.get('eval_id')!r} on resume", error)
         closed = self.events.closed()
         logged = {line.get("trigger_id") for line in self.events.of("trigger")}
@@ -661,7 +661,7 @@ class A4Observer:
                     window=windows.get(tid, []),
                 )
             self._check_outcomes(end=False)
-        except Exception as error:  # noqa: BLE001 - a fault of A4 never stops a search
+        except Exception as error:  # noqa: BLE001
             self._fault("outcomes on resume", error)
 
     def _scan(self, row: Mapping[str, Any]) -> a4.Trigger | None:
@@ -692,7 +692,7 @@ class A4Observer:
                 self._pending = trigger
                 self._log_trigger(trigger)
             self._check_outcomes(end=False)
-        except Exception as error:  # noqa: BLE001 - a fault of A4 never stops a search
+        except Exception as error:  # noqa: BLE001
             self._fault("after a row", error)
 
     def _rows_by_id(self) -> dict[int, Mapping[str, Any]]:
@@ -769,7 +769,7 @@ class A4Observer:
             if record is not None and watched["call_id"]:
                 try:
                     record(watched["call_id"], {"action": watched["action"], **outcome})
-                except Exception as error:  # noqa: BLE001 - the harness's record
+                except Exception as error:  # noqa: BLE001
                     self._fault(f"record_outcome({watched['call_id']})", error)
         self._watched = waiting
 
@@ -789,7 +789,7 @@ class A4Observer:
             return
         try:
             self.on_restart(pid)
-        except Exception as error:  # noqa: BLE001 - the marker is the launcher's
+        except Exception as error:  # noqa: BLE001
             self._fault(f"on_restart({pid})", error)
 
     def _handle(self, trigger: a4.Trigger, request: Any = None) -> None:
@@ -797,7 +797,7 @@ class A4Observer:
         why_not = "not decided"
         try:
             decision, why_not = self._resolve(trigger, request)
-        except Exception as error:  # noqa: BLE001 - a fault in A4's own logging
+        except Exception as error:  # noqa: BLE001
             self._fault(f"trigger {trigger.kind}", error)
             decision, why_not = None, f"a4_error: {type(error).__name__}"
         if decision is None or decision.source != "llm":
@@ -869,7 +869,7 @@ class A4Observer:
                 called=True,
                 a4_s=round(spent, 3),
             )
-        except Exception as error:  # noqa: BLE001 - A4's own code: logged, never raised
+        except Exception as error:  # noqa: BLE001
             self._log(
                 "a4_error",
                 trigger,
@@ -1058,7 +1058,7 @@ class A4Observer:
                 before=before,
                 window=trigger.eval_ids,
             )
-        except Exception as error:  # noqa: BLE001 - a fault of A4 never stops a search
+        except Exception as error:  # noqa: BLE001
             self._fault("watch an outcome", error)
         if action == "restart":
             self._notify_restart(self.session.own_pid)
@@ -1077,7 +1077,7 @@ class A4Observer:
                     "the Morris-to-Sobol boundary has passed: E4 is chosen already"
                 )
             edit = a4.write_shrink(self.events_path.parent, trigger, decision)
-        except Exception as error:  # noqa: BLE001 - A4's own code: logged, never raised
+        except Exception as error:  # noqa: BLE001
             self._quiet_log(
                 "a4_error",
                 trigger,
@@ -1103,7 +1103,7 @@ class A4Observer:
                 before=before,
                 window=trigger.eval_ids,
             )
-        except Exception as error:  # noqa: BLE001 - a fault of A4 never stops a search
+        except Exception as error:  # noqa: BLE001
             self._fault("watch an outcome", error)
 
     def _log(self, event: str, trigger: a4.Trigger, **fields: Any) -> dict[str, Any]:
@@ -1119,7 +1119,7 @@ class A4Observer:
     def _quiet_log(self, event: str, trigger: a4.Trigger, **fields: Any) -> None:
         try:
             self._log(event, trigger, **fields)
-        except Exception as error:  # noqa: BLE001 - a fault of A4 never stops a search
+        except Exception as error:  # noqa: BLE001
             self._fault(f"log {event}", error)
 
     def _log_trigger(self, trigger: a4.Trigger) -> None:
@@ -1139,7 +1139,7 @@ class A4Observer:
     def _quiet_log_trigger(self, trigger: a4.Trigger) -> None:
         try:
             self._log_trigger(trigger)
-        except Exception as error:  # noqa: BLE001 - a fault of A4 never stops a search
+        except Exception as error:  # noqa: BLE001
             self._fault("log trigger", error)
 
     def _fault(self, where: str, error: BaseException) -> None:
@@ -1155,19 +1155,19 @@ class A4Observer:
         if search_returned:
             try:
                 self._check_outcomes(end=True)
-            except Exception as error:  # noqa: BLE001 - a fault of A4 never stops a search
+            except Exception as error:  # noqa: BLE001
                 self._fault("outcomes at the end", error)
         try:
             write_json_atomic(
                 self.events_path.with_name(a4.SUMMARY_FILE), self.summary()
             )
-        except Exception as error:  # noqa: BLE001 - a fault of A4 never stops a search
+        except Exception as error:  # noqa: BLE001
             self._fault("a4_summary.json", error)
 
     def _restart_limit_record(self) -> dict[str, Any]:
         try:
             value, source = session_restart_limit(self.session)
-        except Exception as error:  # noqa: BLE001 - a fault of A4 never stops a search
+        except Exception as error:  # noqa: BLE001
             return {"value": None, "source": f"unreadable: {type(error).__name__}"}
         return {"value": value, "source": source}
 

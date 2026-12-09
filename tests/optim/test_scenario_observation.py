@@ -558,9 +558,7 @@ def make_setup(
             _, widths, pairs, ready = _calibrate(
                 sources, checks, w.parse_variables(variables).outcome_constraints()
             )
-            assert (
-                ready == complete_economics
-            )
+            assert ready == complete_economics
             assert set(widths["nearest_rank"]) == set(
                 w.parse_variables(variables).outcome_constraints()
             )

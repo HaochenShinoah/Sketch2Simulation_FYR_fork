@@ -13,11 +13,11 @@ from sketch2sim.optim.spec_loop import values_agent as va
 from sketch2sim.optim.spec_loop.free_rounds import pass_column
 
 from . import test_spec_loop_stage as stage_tests
-from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
+from .standin_fork_build import no_real_hysys  # noqa: F401
 from .test_spec_loop_column_step import PARAMS, _lines, _PairColumn, _setup
 from .test_spec_loop_long_order import _run as long_run
-from .test_spec_loop_long_order import long_chain, stage_chain  # noqa: F401 - fixtures
-from .test_spec_loop_stage import chain  # noqa: F401 - the fixture
+from .test_spec_loop_long_order import long_chain, stage_chain  # noqa: F401
+from .test_spec_loop_stage import chain  # noqa: F401
 
 ROW_FACTOR = "COLUMN-REFLUX-RAISE"
 ROW_COUNT = "COLUMN-REFLUX-RAISES"
@@ -37,7 +37,7 @@ class _RaiseColumn(_PairColumn):
         )
         self.ratio_reach, self.start_limit = ratio_reach, start_limit
 
-    def Run(self):  # noqa: N802 - the COM name
+    def Run(self):  # noqa: N802
         ratio = self.specs["Reflux Ratio"].GoalValue
         self.reach_by["Reflux Ratio"] = self.ratio_reach(ratio)
         on_purity = self.specs["A Purity"].IsActive
@@ -229,7 +229,7 @@ def _keywords(monkeypatch):
 
 
 def test_t5_through_the_stage_a_column_that_needs_a_higher_reflux_ratio_ends_solved(
-    chain,  # noqa: F811 - the stage tests' fixture
+    chain,  # noqa: F811
     monkeypatch,
 ):
     _needs_a_higher_reflux_ratio(chain.fake)
@@ -320,7 +320,7 @@ def _row_value(monkeypatch, row, value):
     ],
 )
 def test_t6_a_bad_row_of_the_raise_ends_the_stage_before_hysys(
-    chain,  # noqa: F811 - the stage tests' fixture
+    chain,  # noqa: F811
     monkeypatch,
     row,
     value,
@@ -457,7 +457,7 @@ def test_g8b_a_call_whose_first_purity_pair_holds_the_distillate_rate():
 
 
 def test_g9_through_the_stage_the_long_orders_rule_calls_ask_no_raise(
-    long_chain,  # noqa: F811 - the long order tests' fixture
+    long_chain,  # noqa: F811
     monkeypatch,
 ):
     asked = _keywords(monkeypatch)

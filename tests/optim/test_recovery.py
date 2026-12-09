@@ -26,7 +26,7 @@ from sketch2sim.optim.settings import settings_sha256
 from sketch2sim.optim.variables import parse_variables
 
 from . import fake_hysys as fake
-from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
+from .fake_hysys import no_real_hysys  # noqa: F401
 
 LADDER_LABELS = tuple(
     label for label in FAILURE_LABELS if label not in ("timeout", "no_product")

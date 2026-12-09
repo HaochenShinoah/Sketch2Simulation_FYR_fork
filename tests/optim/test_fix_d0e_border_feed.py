@@ -30,7 +30,7 @@ from sketch2sim.optim.completion_run import (
 from sketch2sim.optim.run_folder import FORK_OUTPUT_DIR, RunFolder
 from tests.optim.standin_fork_build import (
     TEMPLATE_SPECS,
-    no_real_hysys,  # noqa: F401 - the autouse guard
+    no_real_hysys,  # noqa: F401
     standin_session,
 )
 

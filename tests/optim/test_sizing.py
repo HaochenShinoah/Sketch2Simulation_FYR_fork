@@ -44,9 +44,7 @@ class TestKernels:
         assert sizing.lmtd(1e-300, 1e300) == pytest.approx(1e300 / (600 * math.log(10)))
 
     def test_lmtd_is_the_log_mean(self):
-        assert sizing.lmtd(20.0, 10.0) == pytest.approx(
-            10.0 / math.log(2.0), rel=1e-12
-        )
+        assert sizing.lmtd(20.0, 10.0) == pytest.approx(10.0 / math.log(2.0), rel=1e-12)
 
     @pytest.mark.parametrize("dt", [0.0, -1.0, float("nan")])
     def test_lmtd_refuses_a_difference_at_or_below_zero(self, dt):
@@ -304,9 +302,7 @@ class TestCapex:
         b = metrics.purchased_cost(
             data, "Heat exchangers: Floating head", 50.0, "m2"
         ).cp0_USD
-        assert capex == pytest.approx(
-            1.18 * (a + b) * (1.63 + 1.66) / 1e6, rel=1e-12
-        )
+        assert capex == pytest.approx(1.18 * (a + b) * (1.63 + 1.66) / 1e6, rel=1e-12)
         assert set(by_unit) == {"X-1"}
         assert by_unit["X-1"]["bare_module"] == pytest.approx(
             (a + b) * 3.29 / 1e6, rel=1e-12

@@ -11,7 +11,7 @@ from sketch2sim.optim.engine.loop import ObjectiveMissing
 from sketch2sim.optim.engine.reference import Frame, ReferencePoint
 from sketch2sim.optim.engine.space import Candidate, ObjectiveSpec, SearchSpec, Space
 
-from .fake_hysys import no_real_hysys  # noqa: F401  (autouse native-dispatch guard)
+from .fake_hysys import no_real_hysys  # noqa: F401
 
 
 @pytest.fixture(scope="module")

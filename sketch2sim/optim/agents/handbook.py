@@ -1231,7 +1231,7 @@ class HandbookTool:
             return str(self.model)
         if self.embedder is not None:
             return "stand-in"
-        from sketch2sim import config  # noqa: PLC0415 - the fork's configuration, at the call
+        from sketch2sim import config  # noqa: PLC0415
 
         return str(config.EMBEDDING_MODEL)
 
@@ -1275,7 +1275,7 @@ class HandbookTool:
             problem = live_problem(ctx)
             if problem is not None:
                 return StageTwo(error=problem)
-            from sketch2sim import llm  # noqa: PLC0415 - the fork's call, only when live
+            from sketch2sim import llm  # noqa: PLC0415
 
             embedder = llm.embed_texts
         if log_dir is None:
@@ -1630,7 +1630,7 @@ def self_check(out: Callable[[str], None] = print) -> int:
     missing = [name for name in A1_SLOT_NAMES if name not in TABLES["a1"]]
     report(not missing, f"A1's slot names are in its table {missing or ''}")
     try:
-        from sketch2sim.optim.spec_loop import templates  # noqa: PLC0415 - B-S1's, not on every branch
+        from sketch2sim.optim.spec_loop import templates  # noqa: PLC0415
     except Exception as error:
         out(f"SKIP the builder's template slots: spec_loop not importable here ({type(error).__name__})")
     else:

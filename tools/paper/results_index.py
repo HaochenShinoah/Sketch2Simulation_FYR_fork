@@ -243,7 +243,7 @@ def index_row(path: str | Path, *, case: str | None = None) -> IndexRow:
     row = IndexRow(case=case or "unknown case", folder=path.name)
     try:
         return _index_row(path, row, case)
-    except Exception as error:  # noqa: BLE001 - a run is never dropped from the index
+    except Exception as error:  # noqa: BLE001
         row.outcome = f"unreadable: {type(error).__name__}: {error}"
         row.notes.append(row.outcome)
         return row

@@ -32,13 +32,13 @@ REACTIONS_FORMAT = _reactions.FORMAT
 NOT_GIVEN = _answers.NOT_GIVEN
 UNKNOWN = _basis.UNKNOWN
 DEFAULT_SOURCE = "DEFAULT"
-if DEFAULT_SOURCE not in _answers.SOURCES:  # pragma: no cover - a change of the loader
+if DEFAULT_SOURCE not in _answers.SOURCES:  # pragma: no cover
     raise ImportError("the loader's sources no longer hold DEFAULT")
 
 SPEC_QUANTITIES: tuple[str, ...] = tuple(_answers.SPEC_QUANTITIES)
 STAGE_QUANTITIES: tuple[str, ...] = tuple(_answers.STAGE_QUANTITIES)
 COMPOSITION = "composition"
-if COMPOSITION not in SPEC_QUANTITIES:  # pragma: no cover - a change of the loader
+if COMPOSITION not in SPEC_QUANTITIES:  # pragma: no cover
     raise ImportError("the loader's quantities no longer hold composition")
 
 NO_UNIT_QUANTITIES: tuple[str, ...] = tuple(
@@ -105,7 +105,7 @@ LIMIT_QUANTITIES = ("temperature", "pressure")
 LIMIT_BOUNDS = ("max", "min")
 LIMIT_UNITS = _units(*LIMIT_QUANTITIES)
 LIMIT_KIND = "unit"
-if LIMIT_KIND not in PLACE_KINDS:  # pragma: no cover - a change of the loader
+if LIMIT_KIND not in PLACE_KINDS:  # pragma: no cover
     raise ImportError("the loader's kinds no longer hold unit")
 
 ANSWERS_KEYS = (
@@ -605,7 +605,7 @@ SOURCE_FORMAT = _answers.SOURCE_FORMAT_ID
 QUANTITIES: tuple[str, ...] = tuple(_answers.QUANTITIES)
 SOURCE_CLASSES: tuple[str, ...] = tuple(_answers.SOURCE_CLASSES)
 TARGET_CLASS = "production target"
-if TARGET_CLASS not in SOURCE_CLASSES:  # pragma: no cover - a change of the loader
+if TARGET_CLASS not in SOURCE_CLASSES:  # pragma: no cover
     raise ImportError("the loader's classes no longer hold production target")
 READINGS = ("user",)
 FLAG_WORDS = (TRUE_WORD, FALSE_WORD)

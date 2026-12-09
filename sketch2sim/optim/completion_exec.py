@@ -159,7 +159,7 @@ def _place_side(
         try:
             value = getattr(op, port)
             stream = None if value is None else str(value.name)
-        except Exception as error:  # noqa: BLE001 - a first execution: kept, decided below
+        except Exception as error:  # noqa: BLE001
             gets[port] = f"raised {type(error).__name__}: {error}"
             unread.append(port)
             continue
@@ -830,7 +830,7 @@ def read_column_specs(session: HysysSession, column: str) -> dict[str, str]:
 def _attempt(call: Callable[[], Any]) -> str:
     try:
         call()
-    except Exception as error:  # noqa: BLE001 - recorded; the read-back decides
+    except Exception as error:  # noqa: BLE001
         return f"{type(error).__name__}: {error}"
     return "ok"
 
@@ -907,7 +907,7 @@ def _positive_seconds(name: str, value: Any) -> None:
 def _reaction_sets(fluid: Any) -> tuple[str, ...]:
     try:
         return tuple(_names(fluid.ReactionPackage.ReactionSets))
-    except Exception as error:  # noqa: BLE001 - the record of the error exit
+    except Exception as error:  # noqa: BLE001
         raise CompletionError(
             "the reaction sets of the fluid package could not be read before the"
             f" switch ({type(error).__name__}: {error})"

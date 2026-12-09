@@ -12,7 +12,7 @@ from sketch2sim.optim.spec_loop import __main__ as command
 from sketch2sim.optim.spec_loop import column_step
 from sketch2sim.optim.spec_loop import free_rounds as fr
 
-from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
+from .standin_fork_build import no_real_hysys  # noqa: F401
 from .test_spec_loop_free_rounds import Harness, _answer, _make, _rounds
 from .test_spec_loop_general_case import CONDENSER_GOAL_C, neutral_chain
 from .test_spec_loop_web_step import CONDENSER, ESTIMATE, SLOT, _web_run

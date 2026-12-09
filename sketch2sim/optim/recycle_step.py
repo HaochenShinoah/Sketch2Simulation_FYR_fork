@@ -644,7 +644,7 @@ def seed(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *,
         result["held_by_caller"] = held_by_caller
         record["result"] = result
         record["ok"] = True
-    except Exception as error:  # noqa: BLE001 - recorded; the caller decides
+    except Exception as error:  # noqa: BLE001
         _fail(record, io, error)
     record["seconds"] = round(clock() - begun, 6)
     return record
@@ -746,5 +746,5 @@ def _close(record: dict[str, Any], io: _Calls, *, op_name: str, uid: str, places
             "start": start, "release": release, "idle": idle,
         }
         record["ok"] = True
-    except Exception as error:  # noqa: BLE001 - recorded; the caller decides
+    except Exception as error:  # noqa: BLE001
         _fail(record, io, error)

@@ -670,7 +670,7 @@ def tree_registry() -> Any:
 
     try:
         return load_registry()
-    except Exception as error:  # noqa: BLE001 - RegistryError, OSError, a JSON error
+    except Exception as error:  # noqa: BLE001
         raise AcceptanceError(
             f"{MW_NOT_VERIFIED}: the registry cannot be read: {type(error).__name__}: {error}"
         ) from None
@@ -695,7 +695,7 @@ def session_failure(error: BaseException) -> bool:
 def no_verdict(error: BaseException) -> bool:
     try:
         from sketch2sim.optim.hysys.session import SessionError
-    except ImportError:  # pragma: no cover - the session module is part of this tree
+    except ImportError:  # pragma: no cover
         return session_failure(error)
     return isinstance(error, SessionError) or session_failure(error)
 
@@ -1428,7 +1428,7 @@ class LiveReader:
             try:
                 heat = self.lookup("energy_stream", energy).HeatFlow
                 raw = heat.GetValue("kW") if bool(heat.IsKnown) else None
-            except Exception as error:  # noqa: BLE001 - only a plain COM refusal is "not read"
+            except Exception as error:  # noqa: BLE001
                 if not self._refused(error):
                     raise
                 if errors is not None:
@@ -1453,7 +1453,7 @@ class LiveReader:
                 if known is None:
                     known = bool(stream.MolarFlow.IsKnown)
                 raw = list(stream.ComponentMolarFlowValue) if known else None
-            except Exception as error:  # noqa: BLE001 - only a plain COM refusal is "not read"
+            except Exception as error:  # noqa: BLE001
                 if not self._refused(error):
                     raise
                 if errors is not None:
@@ -1502,7 +1502,7 @@ class LiveReader:
             for name in components:
                 try:
                     component = package.Components.Item(name)
-                except Exception as error:  # noqa: BLE001 - only a plain COM refusal is "absent"
+                except Exception as error:  # noqa: BLE001
                     if not isinstance(getattr(error, "hresult", None), int) or session_failure(error):
                         raise
                     continue
@@ -1523,14 +1523,14 @@ class LiveReader:
             for column in places.columns:
                 try:
                     energy = self.lookup("column_flowsheet", column.name).EnergyStreams
-                except Exception as error:  # noqa: BLE001 - only a plain COM refusal is "absent"
+                except Exception as error:  # noqa: BLE001
                     if not self._refused(error):
                         raise
                     continue
                 for name in names:
                     try:
                         energy.Item(name)
-                    except Exception as error:  # noqa: BLE001 - only a plain COM refusal is "not there"
+                    except Exception as error:  # noqa: BLE001
                         if not self._refused(error):
                             raise
                         continue
@@ -1604,7 +1604,7 @@ def run_check(
         after = reader.read(places, benchmark_reads=False)
     except AcceptanceError:
         raise
-    except Exception as error:  # noqa: BLE001 - B5's failure is a verdict, with its reason
+    except Exception as error:  # noqa: BLE001
         if no_verdict(error):
             raise
         reopen_error = f"save, close and reopen failed: {type(error).__name__}: {error}"
@@ -1761,7 +1761,7 @@ def main(
         from sketch2sim.optim.hysys.session import SessionError, StartRefused
 
         start_refused, session_errors = (StartRefused,), (SessionError,)
-    except ImportError:  # pragma: no cover - the session module is part of this tree
+    except ImportError:  # pragma: no cover
         pass
     code, session = EXIT_ERROR, None
     pending = out_dir / PENDING_FILE
@@ -1779,7 +1779,7 @@ def main(
             first = census(table)
             if first.error is None:
                 before_start = frozenset(first.running | first.unreadable)
-        except Exception:  # noqa: BLE001 - then only the session's own id is checked
+        except Exception:  # noqa: BLE001
             before_start = None
     try:
         places = places_from(
@@ -1825,14 +1825,14 @@ def main(
     except session_errors as error:
         print(f"session error: {type(error).__name__}: {error}")
         code = EXIT_SESSION
-    except Exception as error:  # noqa: BLE001 - no verdict: named, exit 8
+    except Exception as error:  # noqa: BLE001
         print(f"error: {type(error).__name__}: {error}")
         code = EXIT_ERROR
     finally:
         if session is not None:
             try:
                 session.quit()
-            except Exception as error:  # noqa: BLE001 - its own exit code
+            except Exception as error:  # noqa: BLE001
                 print(f"HYSYS left behind: {error}")
                 code = EXIT_LEFT_BEHIND
         behind = rs.left_behind(table, before_start, [session] if session is not None else [])

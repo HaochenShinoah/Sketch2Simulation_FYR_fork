@@ -645,7 +645,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         temporary = out.with_name(out.name + ".tmp")
         temporary.write_text(json.dumps(result, indent=1, ensure_ascii=True, default=str) + "\n", encoding="utf-8")
         os.replace(temporary, out)
-    except Exception as error:  # noqa: BLE001 - every failure is exit 2
+    except Exception as error:  # noqa: BLE001
         kind = "" if isinstance(error, Refused) else f"{type(error).__name__}: "
         print(f"open-book audit refused: {kind}{error}", file=sys.stderr)
         return EXIT_REFUSED

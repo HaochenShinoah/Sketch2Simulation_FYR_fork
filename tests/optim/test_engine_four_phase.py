@@ -16,7 +16,7 @@ from sketch2sim.optim.engine.reference import search_reference
 from sketch2sim.optim.engine.space import SearchSpec, stream_seed
 from sketch2sim.optim.evaluator import SEARCH_ORIGINS, Ledger
 
-from .fake_hysys import no_real_hysys  # noqa: F401 (autouse native-dispatch guard)
+from .fake_hysys import no_real_hysys  # noqa: F401
 from .test_engine_backbone import IDS, _install_scripted_solver, _Problem
 
 SETTINGS = OptimizerSettings(80, 2, 1, 1.0, 30, 0, backbone_evals_per_run=1)

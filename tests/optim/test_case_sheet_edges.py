@@ -204,7 +204,7 @@ def test_the_converter_reads_json_as_strictly_as_the_loaders_do(tmp_path, data):
     path.write_bytes(data)
     try:
         theirs: tuple[Any, ...] = ("read", design_basis.load_json(path))
-    except Exception:  # noqa: BLE001 - any refusal of the loaders' reader
+    except Exception:  # noqa: BLE001
         theirs = ("refused",)
     try:
         ours: tuple[Any, ...] = ("read", commands.parse_json(data))

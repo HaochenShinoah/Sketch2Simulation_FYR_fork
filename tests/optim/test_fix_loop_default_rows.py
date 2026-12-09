@@ -22,7 +22,7 @@ from sketch2sim.optim.spec_loop.values_agent import (
     instances_for,
 )
 
-from .test_spec_loop_stage import ORACLE2, _log, chain  # noqa: F401 - the fixture
+from .test_spec_loop_stage import ORACLE2, _log, chain  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[2]
 ORACLE3 = ROOT / "docs" / "optimization" / "sprint" / "dev_cases" / "oracle3"

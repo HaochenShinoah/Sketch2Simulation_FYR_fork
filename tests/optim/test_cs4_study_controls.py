@@ -10,7 +10,7 @@ from sketch2sim.optim import cs4_study_controls as c
 from sketch2sim.optim.evaluator import Evaluator
 from sketch2sim.optim.variables import parse_variables
 
-from .fake_hysys import no_real_hysys  # noqa: F401  (autouse guard)
+from .fake_hysys import no_real_hysys  # noqa: F401
 
 
 def catalogue_data():
@@ -320,9 +320,7 @@ def test_signed_gap_no_interpolation_or_new_feasibility_rule(
     a = point(catalogue)
     port = Port(a)
     cmd = c.apply_held(a, port)
-    port.values[c.TOP] = (
-        251
-    )
+    port.values[c.TOP] = 251
     report = c.inspect_settled(
         cmd, port, tray=tray(a, lambda attempt: evidence(attempt, rec_pressure))
     )

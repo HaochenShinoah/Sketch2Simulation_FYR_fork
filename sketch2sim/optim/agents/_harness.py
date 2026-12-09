@@ -549,7 +549,7 @@ def _returned_seqs(returned: Any) -> tuple[int, ...]:
         seqs = returned.seqs
         if isinstance(seqs, (list, tuple)) and all(type(seq) is int for seq in seqs):
             return tuple(seqs)
-    except Exception:  # noqa: BLE001 - a retrieval of another shape keeps no seqs
+    except Exception:  # noqa: BLE001
         pass
     return ()
 
@@ -570,11 +570,11 @@ def retrieve_cards(
     try:
         retrieve = getattr(ctx, "handbook", None)
         if retrieve is None:
-            from sketch2sim.optim.agents import handbook  # noqa: PLC0415 - imported only when on
+            from sketch2sim.optim.agents import handbook  # noqa: PLC0415
 
             retrieve = handbook.retrieve
         return retrieve(ctx, agent, queries)
-    except Exception as error:  # noqa: BLE001 - every exception of a retrieval (the page, section 3, item 11)
+    except Exception as error:  # noqa: BLE001
         return failed_retrieval(error, len(queries))
 
 

@@ -21,7 +21,7 @@ from sketch2sim.optim.engine.harness.results import (
 )
 from sketch2sim.optim.engine.space import Candidate, ObjectiveSpec, SearchSpec
 
-from .fake_hysys import no_real_hysys  # noqa: F401 (autouse guard)
+from .fake_hysys import no_real_hysys  # noqa: F401
 
 
 @dataclass(frozen=True)

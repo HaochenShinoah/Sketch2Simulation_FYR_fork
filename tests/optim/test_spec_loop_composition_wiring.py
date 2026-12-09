@@ -5,7 +5,7 @@ import pytest
 from sketch2sim.optim.spec_loop import __main__ as command
 from sketch2sim.optim.spec_loop import stage
 
-from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
+from .standin_fork_build import no_real_hysys  # noqa: F401
 from .test_spec_loop_general_case import CONDENSER_GOAL_C, Z_TWO, neutral_chain
 from .test_spec_loop_web_step import (
     CONDENSER,

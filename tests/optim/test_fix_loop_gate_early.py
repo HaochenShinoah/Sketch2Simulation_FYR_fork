@@ -5,7 +5,7 @@ import json
 from sketch2sim.optim.spec_loop import __main__ as command
 
 from . import b_s1_helpers as helpers
-from .test_spec_loop_stage import ORACLE2, _log, chain  # noqa: F401 - the fixture
+from .test_spec_loop_stage import ORACLE2, _log, chain  # noqa: F401
 
 
 def test_a_claim_that_cannot_validate_stops_the_stage_before_its_first_round(  # noqa: F811

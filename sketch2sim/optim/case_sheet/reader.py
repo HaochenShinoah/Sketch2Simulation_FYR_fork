@@ -76,7 +76,7 @@ def _hidden_columns(ws: Worksheet) -> set[int]:
 
 
 def _held_cells(ws: Worksheet) -> list[Any]:
-    held = ws._cells  # noqa: SLF001 - the one way to read only the cells that exist
+    held = ws._cells  # noqa: SLF001
     return [held[key] for key in sorted(held)]
 
 
@@ -141,7 +141,7 @@ def read_workbook(source: str | Path | bytes,
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             wb = load_workbook(io.BytesIO(data), data_only=False, keep_links=False, rich_text=False)
-    except Exception:  # noqa: BLE001 - every file that openpyxl cannot read is refused alike
+    except Exception:  # noqa: BLE001
         return {}, [Problem("not_xlsx", file=WORKBOOK, where="file")]
     problems: list[Problem] = []
     tables: dict[str, Table] = {}

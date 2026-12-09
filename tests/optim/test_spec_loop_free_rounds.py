@@ -17,7 +17,7 @@ from sketch2sim.optim.spec_loop import templates as tpl
 from sketch2sim.optim.spec_loop.values_agent import UnitObjects, instances_for
 from sketch2sim.optim.spec_loop.writer import Door
 
-from .fake_hysys import no_real_hysys  # noqa: F401 - the autouse guard
+from .fake_hysys import no_real_hysys  # noqa: F401
 
 
 @dataclass

@@ -829,7 +829,7 @@ def test_the_utilities_table_is_the_workbooks():
     try:
         from sketch2sim.optim.settings import loader
         from sketch2sim.optim.settings.catalogue import UTILITY_RULES
-    except ImportError as error:  # pragma: no cover - the settings package is in place
+    except ImportError as error:  # pragma: no cover
         pytest.skip(f"the settings package is not in place: {error}")
     content = loader.read_workbook(loader.TEMPLATE_PATH)
     rows = {

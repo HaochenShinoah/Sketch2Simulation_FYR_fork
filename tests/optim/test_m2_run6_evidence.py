@@ -9,7 +9,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from .fake_hysys import no_real_hysys  # noqa: F401 - denies native activation
+from .fake_hysys import no_real_hysys  # noqa: F401
 from .test_m2_driver import guarded_m2_imports, save, synthetic_run3
 
 

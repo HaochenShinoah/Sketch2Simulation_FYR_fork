@@ -997,9 +997,7 @@ class TestSessionKAdditions:
 
     def test_ledger_derived_is_none_when_capex_or_opex_is_none(self, cs4):
         frozen = {**cs4, "sha256": settings_sha256(cs4)}
-        breakdown = {
-            "A": {"bare_module": 9.8 / 1.18, "base_bare_module": 7.0}
-        }
+        breakdown = {"A": {"bare_module": 9.8 / 1.18, "base_bare_module": 7.0}}
         assert (
             metrics.ledger_derived(
                 frozen,

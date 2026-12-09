@@ -204,14 +204,14 @@ class _SeenVariable:
         self._name, self._rec = name, rec
 
     @property
-    def IsKnown(self) -> Any:  # noqa: N802 (HYSYS's name)
+    def IsKnown(self) -> Any:  # noqa: N802
         return self._rec.call(
             f"{self._kind}.{self._member}.IsKnown.get",
             lambda: getattr(self._obj, self._member).IsKnown,
             name=self._name,
         )
 
-    def GetValue(self, unit: Any = None) -> Any:  # noqa: N802 (HYSYS's name)
+    def GetValue(self, unit: Any = None) -> Any:  # noqa: N802
         return self._rec.call(
             f"{self._kind}.{self._member}.GetValue.call",
             lambda: getattr(self._obj, self._member).GetValue(unit),

@@ -372,9 +372,7 @@ AGENT = "A4"
 SCHEMA_NAME = "a4_decision"
 MAX_REASON = 300
 MIN_SHRUNK_WIDTH = 0.5
-MAX_RELAX = (
-    0.10
-)
+MAX_RELAX = 0.10
 
 SCHEMA: dict[str, Any] = {
     "type": "object",

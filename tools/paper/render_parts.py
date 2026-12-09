@@ -230,7 +230,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not tables:
             raise Refused("PARTS.md holds no table")
         text, ok = render(tables, repo)
-    except Exception as error:  # noqa: BLE001 - every failure is exit 2
+    except Exception as error:  # noqa: BLE001
         kind = "" if isinstance(error, Refused) else f"{type(error).__name__}: "
         print(f"render_parts refused: {kind}{error}", file=sys.stderr)
         return 2

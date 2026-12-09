@@ -16,7 +16,7 @@ from sketch2sim.optim.spec_loop import status as st
 from sketch2sim.optim.spec_loop.proposals import Proposal
 from sketch2sim.optim.spec_loop.values_agent import FillResult
 
-from .fake_hysys import no_real_hysys  # noqa: F401 - the autouse guard
+from .fake_hysys import no_real_hysys  # noqa: F401
 from .fake_spec_flowsheet import COLUMN, COMPONENTS, FakeSpecFlowsheet
 
 UNITS = [

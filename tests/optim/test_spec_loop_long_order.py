@@ -17,7 +17,7 @@ from sketch2sim.optim.spec_loop import column_step, free_rounds, stage, step_cal
 from sketch2sim.optim.spec_loop.free_rounds import checkpoint_stem
 
 from . import test_spec_loop_stage as stage_tests
-from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
+from .standin_fork_build import no_real_hysys  # noqa: F401
 
 stage_chain = stage_tests.chain
 

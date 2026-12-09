@@ -13,7 +13,7 @@ from sketch2sim.optim.spec_loop import stage as stg
 from sketch2sim.optim.spec_loop.templates import load_defaults
 
 from . import test_spec_loop_general_case as general
-from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
+from .standin_fork_build import no_real_hysys  # noqa: F401
 
 BOTTOMS = "W5"
 NEUTRAL_SHEET = general.neutral_sheet

@@ -1095,7 +1095,7 @@ def main(argv: list[str] | None = None) -> int:
         result = audit(root, tokens, token_sha, args.run_folder)
         if out is not None:
             _write(out, result)
-    except Exception as error:  # noqa: BLE001 - every failure is exit 2
+    except Exception as error:  # noqa: BLE001
         kind = "" if isinstance(error, AuditError) else f"{type(error).__name__}: "
         text = f"{kind}{error}"
         print(f"audit_no_cs4 refused: {Matcher(tokens).mask(text) if tokens else text}", file=sys.stderr)

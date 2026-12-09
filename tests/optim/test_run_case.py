@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from tests.optim import c_r_helpers as helpers
-from tests.optim.fake_hysys import no_real_hysys  # noqa: F401 - the guard, autouse
+from tests.optim.fake_hysys import no_real_hysys  # noqa: F401
 
 run_case = helpers.load_run_case()
 

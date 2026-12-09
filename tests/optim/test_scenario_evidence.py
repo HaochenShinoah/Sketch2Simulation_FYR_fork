@@ -1407,9 +1407,7 @@ def test_sequential_startup_failure_is_observed_before_any_saved_output(
         return json.loads(path.read_bytes())["assessment"]
 
     result = read(failed, 1)
-    assert (
-        result["outcome"] == "unassessed"
-    )
+    assert result["outcome"] == "unassessed"
     assert all(x is None for x in result["values"].values())
 
     def substituted(ctrl, ob):

@@ -13,7 +13,7 @@ from sketch2sim.optim.spec_loop import status as st
 from sketch2sim.optim.spec_loop.proposals import Proposal
 from sketch2sim.optim.spec_loop.writer import write_held
 
-from .fake_hysys import no_real_hysys  # noqa: F401 - the autouse guard
+from .fake_hysys import no_real_hysys  # noqa: F401
 from .fake_spec_flowsheet import COLUMN, FakeSpecFlowsheet
 
 FRACTIONS = [
@@ -500,9 +500,7 @@ def test_the_settle_poll_ends_at_its_deadline_and_keeps_the_writes():
     assert result.timed_out and clock.now <= 31.0
     first, second = result.outcomes
     assert not first.ok and first.error["class"] == "NotUnderHold"
-    assert second.ok and looked == [
-        ("stream", "S1")
-    ]
+    assert second.ok and looked == [("stream", "S1")]
     events = [e for e, _ in log]
     assert events.index("write_begin") < events.index("write", 2)
     assert events[-1] == "release_timeout"
@@ -891,7 +889,7 @@ class _SolvingSession(_FreeSession):
 
         class _Solver:
             @property
-            def IsSolving(self):  # noqa: N802 - the COM name
+            def IsSolving(self):  # noqa: N802
                 outer.left -= 1
                 return outer.left > 0
 
@@ -976,10 +974,10 @@ class _UnsolvedGoal:
         outer = self
 
         class _Goal:
-            def SetValue(self, value, unit):  # noqa: N802 - the COM name
+            def SetValue(self, value, unit):  # noqa: N802
                 outer.written.append((value, unit))
 
-            def GetValue(self, unit):  # noqa: N802 - the COM name
+            def GetValue(self, unit):  # noqa: N802
                 raise RuntimeError("E_FAIL")
 
         self.Goal = _Goal()
@@ -1029,7 +1027,7 @@ class _DroppingTee:
         object.__setattr__(self, "writes", [])
 
     @property
-    def SplitsValue(self):  # noqa: N802 - the COM name
+    def SplitsValue(self):  # noqa: N802
         return (-32767.0, -32767.0) if self.split is None else tuple(self.split)
 
     def __setattr__(self, name, value):
@@ -1174,7 +1172,7 @@ class _ReleasingSession(_HoldingSession):
 
         class _Solver:
             @property
-            def IsSolving(self):  # noqa: N802 - the COM name
+            def IsSolving(self):  # noqa: N802
                 outer.reads += 1
                 return False
 
@@ -1192,10 +1190,10 @@ class _Stream:
         self.value = None
 
         class _T:
-            def SetValue(self, value, unit):  # noqa: N802 - the COM name
+            def SetValue(self, value, unit):  # noqa: N802
                 outer.value = value
 
-            def GetValue(self, unit):  # noqa: N802 - the COM name
+            def GetValue(self, unit):  # noqa: N802
                 return outer.value
 
         self.Temperature = _T()
@@ -1758,10 +1756,10 @@ class _BasisManager:
             Reactions=SimpleNamespace(Item=item)
         )
 
-    def StartBasisChange(self):  # noqa: N802 - the COM name
+    def StartBasisChange(self):  # noqa: N802
         pass
 
-    def EndBasisChange(self):  # noqa: N802 - the COM name
+    def EndBasisChange(self):  # noqa: N802
         if self.fails:
             self.fails -= 1
             raise RuntimeError("EndBasisChange failed")

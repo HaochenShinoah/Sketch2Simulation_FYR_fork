@@ -204,9 +204,7 @@ def test_the_coded_law_at_the_oracle_volume_as_20_segments(mixed):
     assert abs(result.outlet.T - 273.15 - 653.890) < 0.1
     assert result.outlet.P == pytest.approx(2400.0)
     assert len(result.temperatures) == 20
-    assert list(result.temperatures) == sorted(
-        result.temperatures
-    )
+    assert list(result.temperatures) == sorted(result.temperatures)
 
 
 def test_the_volume_for_75_percent_as_20_segments_and_as_plug_flow(mixed):
@@ -217,9 +215,7 @@ def test_the_volume_for_75_percent_as_20_segments_and_as_plug_flow(mixed):
         mixed, CODED, NIST, 0.75, pressure_drop=100.0, segments=None, volume_hint=100.0
     )
     assert v20 == pytest.approx(198.85, abs=0.005)
-    assert vpf == pytest.approx(
-        201.58, abs=0.01
-    )
+    assert vpf == pytest.approx(201.58, abs=0.01)
 
 
 def test_probe_10s_sweep_is_matched_as_20_segments_and_missed_as_plug_flow():
@@ -526,9 +522,7 @@ RPP = rx.HeatData(
     source="cat_bed.py's data",
 )
 S6 = stream((735.4, 317.3, 7.6, 144.0), 600.0, 2500.0)
-S7 = stream(
-    (25.2, 16.95, 0.37, 0.04), 41.0, 2450.0
-)
+S7 = stream((25.2, 16.95, 0.37, 0.04), 41.0, 2450.0)
 
 
 def test_cat_bed_desk_results_are_reproduced_on_its_data():

@@ -21,14 +21,14 @@ from sketch2sim.optim.evaluator import SEARCH_ORIGINS, EvaluatorStop, Ledger
 
 from . import a_s1_helpers as h
 from . import fake_hysys as fake
-from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
+from .fake_hysys import no_real_hysys  # noqa: F401
 
 rs = h.launcher()
 
 
 @pytest.fixture(autouse=True)
 def bench_costing_registered():
-    from sketch2sim.optim import metrics_engine  # noqa: F401  (registers on its first import)
+    from sketch2sim.optim import metrics_engine  # noqa: F401
 
 OBJECTIVES = ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t")
 HELD = ("purge", "H2_to_tol_fresh", "T101_rec", "T101_P", "R101_V1", "R101_V2")
@@ -233,7 +233,7 @@ class Case:
         )
         arguments.update(changes)
         if launcher is None and not (Path(arguments["base"]) / "handover.json").is_file():
-            from sketch2sim.optim import metrics_engine  # noqa: F401  (registers on its first import)
+            from sketch2sim.optim import metrics_engine  # noqa: F401
             from sketch2sim.optim import pareto_run
 
             arguments.setdefault("finish_bench", pareto_run.finish_nominal_search)
@@ -2006,6 +2006,7 @@ def test_a4_needs_a_s3s_observer_on_this_tree(tmp_path, chooser_hook, monkeypatc
     case.output.clear()
     assert case.run(arm="random", crash_drill_after=5) == 2
     assert any("A-S3's A4 observer is not on this tree" in o for o in case.output)
+
     def no_observer(guard, evaluator, search, /, **kwargs):
         raise AssertionError("not reached")
 

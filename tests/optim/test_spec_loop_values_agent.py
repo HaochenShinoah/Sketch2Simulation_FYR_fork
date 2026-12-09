@@ -475,9 +475,7 @@ def test_the_crop_sheets_pressures_convert_by_arithmetic_only():
     )
     assert va.to_slot_unit(entry, slot) == pytest.approx(entry["value"] * 100.0)
     gauge = dict(entry, pressure_basis="gauge")
-    assert (
-        va.to_slot_unit(gauge, slot) is None
-    )
+    assert va.to_slot_unit(gauge, slot) is None
 
 
 def test_a_mass_basis_composition_is_never_written_as_mole_fractions():

@@ -543,7 +543,7 @@ class WebWrapper:
         try:
             answer = self.transport.search(query)
             raw = list(answer)
-        except Exception as error:  # noqa: BLE001 - every failure is logged, then raised
+        except Exception as error:  # noqa: BLE001
             self._line(call_id=call_id, query=query, error=_error_text(error))
             raise WebUnavailable(f"the search failed: {type(error).__name__}") from error
         meta = getattr(answer, "meta", None)
@@ -575,7 +575,7 @@ class WebWrapper:
             raise refusal
         try:
             content, content_type, final_url = self.transport.fetch(url)
-        except Exception as error:  # noqa: BLE001 - every failure is logged, then raised
+        except Exception as error:  # noqa: BLE001
             self._line(call_id=call_id, url=url, error=_error_text(error))
             raise WebUnavailable(f"the fetch failed: {type(error).__name__}") from error
         final, content = str(final_url or url), bytes(content)

@@ -23,7 +23,7 @@ from .fake_hysys import (
     RPC_S_CALL_FAILED,
     FakeComError,
     hysys_error,
-    no_real_hysys,  # noqa: F401 - the autouse guard
+    no_real_hysys,  # noqa: F401
 )
 from .fake_spec_flowsheet import FakeSpecFlowsheet
 from .standin_fork_build import FakeClock, ManualTimers

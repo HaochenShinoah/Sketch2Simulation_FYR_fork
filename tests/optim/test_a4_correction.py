@@ -40,7 +40,7 @@ from .a_s3_helpers import (
     row,
     spending,
 )
-from .fake_hysys import no_real_hysys  # noqa: F401 (autouse guard: no real HYSYS)
+from .fake_hysys import no_real_hysys  # noqa: F401
 from .test_engine_backbone import _Problem
 from .test_engine_four_phase import (
     SETTINGS,
@@ -3653,7 +3653,7 @@ def test_an_open_that_fails_is_not_counted():
         session.open("other.hsc")
 
     class NotActivated:
-        def Activate(self):  # noqa: N802 - COM member name
+        def Activate(self):  # noqa: N802
             raise ComError("the case could not be activated")
 
     cases.Open = lambda path: NotActivated()

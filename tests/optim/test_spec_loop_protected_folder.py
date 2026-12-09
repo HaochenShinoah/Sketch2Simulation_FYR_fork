@@ -9,7 +9,7 @@ import pytest
 from sketch2sim.optim.spec_loop import __main__ as command
 
 from . import test_spec_loop_command as command_tests
-from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
+from .standin_fork_build import no_real_hysys  # noqa: F401
 
 setup = command_tests.setup
 

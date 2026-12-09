@@ -354,7 +354,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.out is not None and _inside(args.out, args.run_folder):
             raise Refused(f"the output folder {args.out} lies inside the run folder")
         report = check(args.run_folder, args.answers)
-    except Exception as error:  # noqa: BLE001 - every failure to read is exit 2
+    except Exception as error:  # noqa: BLE001
         kind = "" if isinstance(error, Refused) else f"{type(error).__name__}: "
         print(f"values by origin refused: {kind}{error}", file=sys.stderr)
         return 2

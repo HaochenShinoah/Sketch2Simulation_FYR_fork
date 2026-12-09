@@ -389,9 +389,7 @@ def test_unsupported_emissions_have_independent_visibility(reported):
         del r["metric_sources"][w9.OBJECTIVES[2]]
     out = reduce(report, variant, study)
     assert out["selections"]["tac"]["status"] == "robust_change"
-    assert (
-        out["selections"]["recommended"]["status"] == "robust_change"
-    )
+    assert out["selections"]["recommended"]["status"] == "robust_change"
     emission = next(p for p in out["pairs"] if p["metric"] == w9.OBJECTIVES[2])
     assert emission["status"] == "unresolved"
 
@@ -645,9 +643,7 @@ def test_estimate_and_exposure_must_actually_apply(reported, mutation):
     assert tac_pair(out)["status"] == "unresolved"
     assert out["selections"]["tac"]["status"] == "unresolved"
     if mutation in ("missing_exposure", "unaccounted_residual"):
-        assert (
-            out["selections"]["recommended"]["status"] == "robust_change"
-        )
+        assert out["selections"]["recommended"]["status"] == "robust_change"
 
 
 def test_contradictory_discarded_emissions_does_not_alter_cost_claim(reported):
@@ -752,9 +748,7 @@ def test_separate_capital_components_can_reverse_a_one_million_gap(reported):
     assert found["interval"]["nominal"] == [-3.5, 1.5]
     assert out["selections"]["tac"]["status"] == "unresolved"
     assert 3 in out["selections"]["tac"]["plausible_ids"]["nominal"]
-    assert (
-        out["selections"]["recommended"]["status"] == "robust_change"
-    )
+    assert out["selections"]["recommended"]["status"] == "robust_change"
 
 
 @pytest.mark.parametrize(

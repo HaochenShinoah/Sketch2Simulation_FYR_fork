@@ -18,7 +18,7 @@ from tests.optim.agents_guard import (
     ScriptedModel,
     no_live_llm,  # noqa: F401
 )
-from tests.optim.test_agents_cards import tool_module  # noqa: F401 - K-S1's tool, or its stand-in
+from tests.optim.test_agents_cards import tool_module  # noqa: F401
 
 pytestmark = pytest.mark.usefixtures("no_live_llm")
 

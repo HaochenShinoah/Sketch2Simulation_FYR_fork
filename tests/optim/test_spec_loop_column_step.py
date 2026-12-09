@@ -37,10 +37,10 @@ class _Goal:
     def __init__(self):
         self.value = None
 
-    def SetValue(self, value, unit):  # noqa: N802 - the COM name
+    def SetValue(self, value, unit):  # noqa: N802
         self.value = float(value)
 
-    def GetValue(self, unit):  # noqa: N802 - the COM name
+    def GetValue(self, unit):  # noqa: N802
         return -32767.0 if self.value is None else self.value
 
 
@@ -61,7 +61,7 @@ class _StepColumn(_Column):
         self.specs[name] = _StepSpec(name)
         return self.specs[name]
 
-    def Run(self):  # noqa: N802 - the COM name
+    def Run(self):  # noqa: N802
         self.runs += 1
         active = [n for n, s in self.specs.items() if s.IsActive]
         self.CfsConverged = len(active) == 3
@@ -74,7 +74,7 @@ class _PuritySpec(_StepSpec):
         self.column = column
 
     @property
-    def CurrentValue(self):  # noqa: N802 - the COM name
+    def CurrentValue(self):  # noqa: N802
         if self.column.purity is None:
             raise RuntimeError("a made-up E_FAIL: the column has not solved")
         return self.column.purity
@@ -89,7 +89,7 @@ class _RampColumn(_StepColumn):
         self.start_purity, self.step_limit, self.reach = start_purity, step_limit, reach
         self.purity, self.goals_run, self.spoil = None, [], spoil
 
-    def Run(self):  # noqa: N802 - the COM name
+    def Run(self):  # noqa: N802
         self.runs += 1
         active = [n for n, s in self.specs.items() if s.IsActive]
         self.DegreesOfFreedom = 3 - len(active)
@@ -456,21 +456,21 @@ def test_a_column_that_cannot_be_read_is_unread():
 
 class _UnreadGoalSpec(_PuritySpec):
     @property
-    def GoalValue(self):  # noqa: N802 - the COM name
+    def GoalValue(self):  # noqa: N802
         raise RuntimeError("a made-up E_FAIL on the goal's read")
 
     @GoalValue.setter
-    def GoalValue(self, value):  # noqa: N802 - the COM name
+    def GoalValue(self, value):  # noqa: N802
         self.__dict__["goal"] = value
 
 
 class _UnreadConvergence(_RampColumn):
     @property
-    def CfsConverged(self):  # noqa: N802 - the COM name
+    def CfsConverged(self):  # noqa: N802
         raise RuntimeError("a made-up E_FAIL on the convergence read")
 
     @CfsConverged.setter
-    def CfsConverged(self, value):  # noqa: N802 - the COM name
+    def CfsConverged(self, value):  # noqa: N802
         self.__dict__["converged"] = value
 
 
@@ -974,11 +974,11 @@ def test_a_set_back_that_does_not_take_runs_no_more_and_says_so():
 
     class _NoLower(type(spec)):
         @property
-        def GoalValue(self):  # noqa: N802 - the COM name
+        def GoalValue(self):  # noqa: N802
             return self.__dict__.get("goal")
 
         @GoalValue.setter
-        def GoalValue(self, value):  # noqa: N802 - the COM name
+        def GoalValue(self, value):  # noqa: N802
             held = self.__dict__.get("goal")
             if value is not None and held is not None and value < held:
                 raise RuntimeError("a made-up E_FAIL: the goal is not taken")
@@ -1024,7 +1024,7 @@ def test_a_step_that_the_door_refuses_is_not_written_and_stops_the_ramp(monkeypa
 
 def test_a_call_of_both_whose_start_half_fails_says_its_final_half_did_not_run():
     class _NoStart(_StepColumn):
-        def Run(self):  # noqa: N802 - the COM name
+        def Run(self):  # noqa: N802
             super().Run()
             self.CfsConverged = False
 
@@ -1278,11 +1278,11 @@ class _DroppedPurity(_PuritySpec):
         super().__init__(name, column)
 
     @property
-    def GoalValue(self):  # noqa: N802 - the COM name
+    def GoalValue(self):  # noqa: N802
         return self._goal
 
     @GoalValue.setter
-    def GoalValue(self, value):  # noqa: N802 - the COM name
+    def GoalValue(self, value):  # noqa: N802
         self.spoiled = self.spoiled or value == self.dropped
         self._goal = None if self.spoiled else value
 
@@ -1434,7 +1434,7 @@ class _LinearColumn(_RampColumn):
         super().__init__(names, **kwargs)
         self.move = move
 
-    def Run(self):  # noqa: N802 - the COM name
+    def Run(self):  # noqa: N802
         self.runs += 1
         active = [n for n, s in self.specs.items() if s.IsActive]
         self.DegreesOfFreedom = 3 - len(active)
@@ -1510,7 +1510,7 @@ class _PairColumn(_RampColumn):
         super().__init__(names, **kwargs)
         self.reach_by, self.start_again = reach_by, start_again
 
-    def Run(self):  # noqa: N802 - the COM name
+    def Run(self):  # noqa: N802
         held = [n for n in self.reach_by if self.specs[n].IsActive]
         self.reach = self.reach_by[held[0]] if held else 1.0
         on_purity = self.specs["A Purity"].IsActive
@@ -1734,7 +1734,7 @@ OFF = 1e-5
 
 class _OffPurity(_PuritySpec):
     @property
-    def CurrentValue(self):  # noqa: N802 - the COM name
+    def CurrentValue(self):  # noqa: N802
         return super().CurrentValue - OFF
 
 
@@ -1767,11 +1767,11 @@ def test_a_failed_switch_from_another_purity_pair_keeps_the_column_passing(in_or
 
 class _Stubborn(_StepSpec):
     @property
-    def IsActive(self):  # noqa: N802 - the COM name
+    def IsActive(self):  # noqa: N802
         return self.__dict__["on"]
 
     @IsActive.setter
-    def IsActive(self, value):  # noqa: N802 - the COM name
+    def IsActive(self, value):  # noqa: N802
         on, held = bool(value), self.__dict__
         if (not on and held.get("on") and held.get("no_off")) or (
             on and held.get("was_off") and held.get("no_on_again")
@@ -1803,11 +1803,11 @@ def test_a_later_switch_that_does_not_take_after_its_writes_says_the_case_change
 
 class _GoalSpec(_PuritySpec):
     @property
-    def GoalValue(self):  # noqa: N802 - the COM name
+    def GoalValue(self):  # noqa: N802
         return self.__dict__.get("goal")
 
     @GoalValue.setter
-    def GoalValue(self, value):  # noqa: N802 - the COM name
+    def GoalValue(self, value):  # noqa: N802
         held, takes = self.__dict__.get("goal"), self.__dict__.get("takes")
         if value is not None and takes is not None and not takes(held, value):
             raise RuntimeError("a made-up E_FAIL: the goal is not taken")

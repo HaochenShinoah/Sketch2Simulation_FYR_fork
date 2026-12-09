@@ -15,7 +15,7 @@ TEMPORARY = ".tmp"
 
 
 class _Parser(argparse.ArgumentParser):
-    def error(self, message: str) -> NoReturn:  # noqa: ARG002 - the message may echo input
+    def error(self, message: str) -> NoReturn:  # noqa: ARG002
         try:
             sys.stderr.write(self.format_usage())
         except (OSError, ValueError):
@@ -111,13 +111,13 @@ def run(args: argparse.Namespace) -> int:
     except build.NoPage as no:
         _print({"code": "no_page", no.kind: no.what})
         return NO_PAGE
-    except Exception:  # noqa: BLE001 - an error of the builder: its code word here, its traceback below
+    except Exception:  # noqa: BLE001
         _traceback()
         _print({"code": "internal"})
         return INTERNAL
     try:
         write_page(page, text)
-    except Exception:  # noqa: BLE001 - the page cannot be written there, also where a folder stands
+    except Exception:  # noqa: BLE001
         _traceback()
         _print({"code": "write_failed"})
         return INTERNAL
@@ -130,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
         return run(_parser().parse_args(argv))
     except KeyboardInterrupt:
         return INTERRUPTED
-    except Exception:  # noqa: BLE001 - any other error of the command: its code word, its traceback
+    except Exception:  # noqa: BLE001
         _traceback()
         _print({"code": "internal"})
         return INTERNAL

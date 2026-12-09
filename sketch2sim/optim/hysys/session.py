@@ -64,7 +64,7 @@ class _Alarm:
         self.fired = True
         try:
             self.result = self._action()
-        except Exception as error:  # noqa: BLE001 - kept for the record
+        except Exception as error:  # noqa: BLE001
             self.error = f"{type(error).__name__}: {error}"
 
     def start(self) -> None:
@@ -262,7 +262,7 @@ class HysysSession:
             return False
         try:
             return bool(self.processes.kill(pid, started))
-        except Exception:  # noqa: BLE001 - the table's kill never raises; read as failed
+        except Exception:  # noqa: BLE001
             return False
 
     def _make_sure_own_ended(

@@ -13,8 +13,8 @@ from sketch2sim.optim.spec_loop import d0_driver as drv
 from sketch2sim.optim.spec_loop import stage as stg
 
 from . import a_s2_helpers as h
-from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
-from .test_screening_engine import (  # noqa: F401 - frozen is a fixture
+from .fake_hysys import no_real_hysys  # noqa: F401
+from .test_screening_engine import (  # noqa: F401
     frozen,
     small_plan,
     small_raw,
@@ -220,7 +220,7 @@ def _same(cls, item, **changes):
     ids=["cost_engine", "metrics_engine"],
 )
 def test_a_column_condenser_on_the_refrigeration_row_is_sized_and_priced(
-    frozen,  # noqa: F811 - the engine tests' fixture
+    frozen,  # noqa: F811
     engine_module,
 ):
     base = small_plan()

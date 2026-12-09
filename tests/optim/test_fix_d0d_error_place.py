@@ -16,7 +16,7 @@ from tests.optim import c_r_helpers
 
 from .standin_fork_build import (
     ManualTimers,
-    no_real_hysys,  # noqa: F401 - the autouse guard
+    no_real_hysys,  # noqa: F401
 )
 from .test_spec_loop_fold_wiring import (
     RUN_ID,

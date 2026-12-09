@@ -1103,7 +1103,7 @@ def card_call(
     retrieval = None
     try:
         system = with_card_lines(SYSTEM_PROMPT, CARD_INSTRUCTIONS)
-        from sketch2sim.optim.agents import handbook  # noqa: PLC0415 - only when on (the page, section 3, item 11)
+        from sketch2sim.optim.agents import handbook  # noqa: PLC0415
 
         queries = list(
             handbook.a1_queries(
@@ -1116,7 +1116,7 @@ def card_call(
         shown = rows_shown | (set(related_ids) if related else set())
         ids = tuple(card_id for card_id in retrieval.ids if card_id in shown)
         return _on_call(data, slots, retrieval, related, ids, system)
-    except Exception as error:  # noqa: BLE001 - a retrieval never fails a run (the page, section 3, item 5)
+    except Exception as error:  # noqa: BLE001
         system = with_card_lines_where_read(SYSTEM_PROMPT, CARD_INSTRUCTIONS)
         return _on_call(data, slots, failed_retrieval(error, len(queries), retrieval), "", (), system)
 

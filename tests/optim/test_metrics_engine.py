@@ -17,7 +17,7 @@ from sketch2sim.optim.settings.catalogue import UTILITY_RULES
 
 from . import fake_hysys as fake
 from .conftest import FIXED_NOW
-from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
+from .fake_hysys import no_real_hysys  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[2]
 ORACLE = ROOT / "tools" / "hysys_probes" / "results" / "probe11_cs4_oracle.json"

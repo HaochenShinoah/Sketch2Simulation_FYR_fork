@@ -10,7 +10,7 @@ from sketch2sim.optim.agents._harness import CARD_INPUT_KEYS
 from tests.optim import test_agents_a1_offer as to
 from tests.optim import test_agents_cards as tc
 from tests.optim.agents_guard import no_live_llm  # noqa: F401
-from tests.optim.test_agents_cards import tool_module  # noqa: F401 - K-S1's tool, or its stand-in
+from tests.optim.test_agents_cards import tool_module  # noqa: F401
 
 pytestmark = pytest.mark.usefixtures("no_live_llm")
 

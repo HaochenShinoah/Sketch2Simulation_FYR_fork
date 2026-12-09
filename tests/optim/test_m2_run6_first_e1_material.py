@@ -8,7 +8,7 @@ from types import ModuleType, SimpleNamespace
 
 import pytest
 
-from .fake_hysys import no_real_hysys  # noqa: F401 - prohibit simulator activation
+from .fake_hysys import no_real_hysys  # noqa: F401
 from .test_m2_driver import guarded_m2_imports, save
 from .test_m2_run6_evidence import build_closed, fingerprint
 

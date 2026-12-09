@@ -15,7 +15,7 @@ from . import b_s1_helpers as helpers
 from .standin_fork_build import (
     STARTED,
     ManualTimers,
-    no_real_hysys,  # noqa: F401 - the autouse guard
+    no_real_hysys,  # noqa: F401
 )
 
 ROOT = Path(__file__).resolve().parents[2]

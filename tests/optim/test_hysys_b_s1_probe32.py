@@ -22,7 +22,7 @@ from .fake_hysys import (
     RPC_S_SERVER_UNAVAILABLE,
     FakeComError,
     UnverifiedMember,
-    no_real_hysys,  # noqa: F401 - the autouse guard
+    no_real_hysys,  # noqa: F401
 )
 from .fake_spec_flowsheet import FakeSpecFlowsheet, make_probe_session
 from .standin_fork_build import ManualTimers

@@ -120,13 +120,13 @@ class FakeSolver:
         self._can_solve = True
 
     @property
-    def CanSolve(self):  # noqa: N802 - COM member name
+    def CanSolve(self):  # noqa: N802
         raise AssertionError(
             "the session must not read CanSolve back (not a verified get)"
         )
 
     @CanSolve.setter
-    def CanSolve(self, value):  # noqa: N802 - COM member name
+    def CanSolve(self, value):  # noqa: N802
         self._log.append(("CanSolve", value))
         self._can_solve = value
 
@@ -169,11 +169,11 @@ class FakeApp:
         self.quit_calls = 0
 
     @property
-    def Visible(self):  # noqa: N802 - COM member name
+    def Visible(self):  # noqa: N802
         return self._visible
 
     @Visible.setter
-    def Visible(self, value):  # noqa: N802 - COM member name
+    def Visible(self, value):  # noqa: N802
         if self.fail_visible:
             raise ComError("Call was rejected by callee.")
         self._visible = value

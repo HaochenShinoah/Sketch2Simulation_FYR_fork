@@ -293,7 +293,7 @@ def main(argv: Sequence[str] | None = None, *, repo: Path | None = None) -> int:
     for stream in (sys.stdout,):
         try:
             stream.reconfigure(errors="replace")
-        except Exception:  # noqa: BLE001 - a captured stream
+        except Exception:  # noqa: BLE001
             pass
     print("\n".join(lines))
     return EXIT_OK

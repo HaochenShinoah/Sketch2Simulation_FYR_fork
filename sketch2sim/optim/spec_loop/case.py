@@ -240,7 +240,7 @@ def absolute_pressures(
                     float(entry["value"]), str(entry["unit"]), entry["pressure_basis"]
                 )
             )
-        except Exception as error:  # noqa: BLE001 - case_basis's named errors
+        except Exception as error:  # noqa: BLE001
             left.append({"id": ident, "why": f"{type(error).__name__}: {error}"})
             continue
         converted[ident] = {

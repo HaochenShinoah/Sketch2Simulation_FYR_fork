@@ -231,8 +231,7 @@ class Reading:
 
 class ControlPort(Protocol):
     @property
-    def attempt(self) -> StudyAttempt:
-        ...
+    def attempt(self) -> StudyAttempt: ...
 
     def read(self, attempt: StudyAttempt, phase: str, handle: Handle) -> Reading: ...
     def write_primary(

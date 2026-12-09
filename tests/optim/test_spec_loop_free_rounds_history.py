@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from sketch2sim.optim.spec_loop import free_rounds as fr
 
-from .fake_hysys import no_real_hysys  # noqa: F401 - the autouse guard
+from .fake_hysys import no_real_hysys  # noqa: F401
 from .test_spec_loop_free_rounds import (
     Harness,
     _answer,

@@ -10,7 +10,7 @@ from sketch2sim.optim.hysys import processes as pr
 from sketch2sim.optim.hysys.processes import WindowsProcessTable as RealTable
 from sketch2sim.optim.spec_loop import stage
 
-from .fake_hysys import no_real_hysys  # noqa: F401 - the autouse guard
+from .fake_hysys import no_real_hysys  # noqa: F401
 
 PID, STARTED = 4242, 133000000000000000
 
@@ -51,7 +51,7 @@ class _HungApp:
     def __init__(self, timers: _Timers) -> None:
         self.timers = timers
 
-    def Quit(self) -> None:  # noqa: N802 - the COM member's name
+    def Quit(self) -> None:  # noqa: N802
         self.timers.fire()
         raise OSError("the server ended while Quit waited")
 

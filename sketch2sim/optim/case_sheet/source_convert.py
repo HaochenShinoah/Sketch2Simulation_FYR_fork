@@ -154,7 +154,7 @@ class _SourceRows(_ToRows):
         elif isinstance(value, (dict, list)):
             if not id_refused and self.key_text(line_id, file, _at(where, "id")):
                 self.parts(line_id, value, file, at, _at(where, "id"))
-        else:  # pragma: no cover - JSON holds no other kind
+        else:  # pragma: no cover
             self.bad("shape", file, at)
 
     def parts(self, line_id: str, value: dict[str, Any] | list[Any], file: str, where: str, id_where: str) -> None:
@@ -193,7 +193,7 @@ class _SourceRows(_ToRows):
             self.put(row, "value", element, file, where)
         elif isinstance(element, str):
             self.put(row, "value_text", element, file, where)
-        else:  # pragma: no cover - JSON holds no other kind
+        else:  # pragma: no cover
             self.bad("shape", file, where)
         self.rows["parts"].append(row)
 

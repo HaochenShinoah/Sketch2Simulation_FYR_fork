@@ -926,9 +926,7 @@ class FakeSpecFlowsheet:
             )
         key = (var._name, var._member)
         if key in self.values and key not in self.specified:
-            raise hysys_error(
-                E_ACCESSDENIED
-            )
+            raise hysys_error(E_ACCESSDENIED)
         if var._member == "Goal":
             self.spec_put(var._name, "goal", float(value))
             return
@@ -979,9 +977,7 @@ class FakeSpecFlowsheet:
 
     def can_solve(self, flag: bool) -> None:
         if flag:
-            self.stall_point(
-                "solver.release"
-            )
+            self.stall_point("solver.release")
         self.held = not flag
         if flag:
             self.solve()

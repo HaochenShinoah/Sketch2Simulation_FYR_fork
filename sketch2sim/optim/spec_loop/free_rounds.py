@@ -680,9 +680,7 @@ class FreeRounds:
         if getattr(outcome, "source", None) != "llm" or outcome.value is None:
             return None, call_id, refused
         answer = dict(outcome.value)
-        if (
-            answer.get("action") == "write"
-        ):
+        if answer.get("action") == "write":
             answer["items"] = [
                 DoorItem(
                     _with_ref(i.proposal, call_id)
@@ -778,7 +776,7 @@ class FreeRounds:
             fatal = exc
             error = {"class": type(exc).__name__, "text": str(exc)[:300], "fatal": True}
             out = ({}, False, error)
-        except Exception as exc:  # noqa: BLE001 - recorded; the part's pass test decides
+        except Exception as exc:  # noqa: BLE001
             out = ({}, False, {"class": type(exc).__name__, "text": str(exc)[:300]})
         if fatal is not None:
             self._step_file(

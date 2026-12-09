@@ -38,7 +38,7 @@ from tests.optim.standin_fork_build import (
     StandinComError,
     StandinTable,
     load_inventory,
-    no_real_hysys,  # noqa: F401 - the autouse guard
+    no_real_hysys,  # noqa: F401
     refuse_real_hysys,
     standin_session,
 )

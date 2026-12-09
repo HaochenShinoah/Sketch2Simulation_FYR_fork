@@ -12,7 +12,7 @@ from sketch2sim.optim.spec_loop import __main__ as command
 from sketch2sim.optim.spec_loop import reflux_fold as rf
 from sketch2sim.optim.spec_loop import stage
 
-from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
+from .standin_fork_build import no_real_hysys  # noqa: F401
 from .test_spec_loop_fold_wiring import (
     FOLD_DIR,
     FOLD_RECORD,

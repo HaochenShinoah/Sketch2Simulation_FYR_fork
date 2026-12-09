@@ -190,7 +190,7 @@ def origin_rows(chain_runs: Sequence[Path], problems: list[str]) -> list[dict[st
             continue
         try:
             report = values_by_origin.check(run)
-        except Exception as error:  # noqa: BLE001 - the folder is listed with its reason
+        except Exception as error:  # noqa: BLE001
             row["checks"] = f"not read: {type(error).__name__}: {error}"
             problems.append(f"values by origin of {run.name}: {row['checks']}")
             rows.append(row)
@@ -615,7 +615,7 @@ def agent_rows(runs: Sequence[tuple[Path, str]], problems: list[str]) -> list[di
         done.add(here)
         try:
             found = load_run.chain_and_search_agents(run)
-        except Exception as error:  # noqa: BLE001 - the folder is reported, the tables go on
+        except Exception as error:  # noqa: BLE001
             problems.append(f"agent calls of {run.name}: not read ({type(error).__name__}: {error})")
             continue
         rows += [{"run_folder": run.name, **row} for row in found]
@@ -857,14 +857,14 @@ def handbook_rows(runs: Sequence[tuple[Path, str]], card_files: Sequence[Path], 
     held = []
     try:
         folders = _agents_folders(runs)
-    except Exception as error:  # noqa: BLE001 - reported; the other tables stand
+    except Exception as error:  # noqa: BLE001
         problems.append(f"handbook: the agents folders not listed ({type(error).__name__}: {error})")
         folders = []
     for run_name, side, search_run, folder in folders:
         label = run_name if search_run in (None, run_name) else f"{run_name}/{search_run}"
         try:
             got = _handbook_folder(folder, label, problems) if folder.is_dir() else None
-        except Exception as error:  # noqa: BLE001 - the folder is reported, the table goes on
+        except Exception as error:  # noqa: BLE001
             problems.append(f"handbook of {label}: not read ({type(error).__name__}: {error})")
             continue
         if got is not None:
@@ -874,7 +874,7 @@ def handbook_rows(runs: Sequence[tuple[Path, str]], card_files: Sequence[Path], 
     if wanted:
         try:
             counts = card_file_counts(wanted, card_files, problems)
-        except Exception as error:  # noqa: BLE001 - reported; the rows stand without their counts
+        except Exception as error:  # noqa: BLE001
             problems.append(f"handbook: the card files not counted ({type(error).__name__}: {error})")
     for sha in sorted(counts):
         inputs.append({"card_file": counts[sha][1], "sha256": sha, "cards": counts[sha][0]})
@@ -953,7 +953,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         for repo in {REPO.resolve(), render_parts.main_checkout(REPO).resolve()}:
             if _inside(args.out, repo):
                 raise Refused(f"the output {args.out} lies inside the repository {repo}")
-    except Exception as error:  # noqa: BLE001 - every refusal is exit 2
+    except Exception as error:  # noqa: BLE001
         kind = "" if isinstance(error, Refused) else f"{type(error).__name__}: "
         _say_err(f"paper_tables refused: {kind}{error}")
         return 2
@@ -1000,7 +1000,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             if not ok:
                 problems.append("PARTS.md: an evidence entry was not found")
             inputs.append({"parts": f"{args.parts_ref}:{render_parts.PARTS}", "commit": _git("rev-parse", args.parts_ref)[1].strip()})
-        except Exception as error:  # noqa: BLE001 - reported; the other tables stand
+        except Exception as error:  # noqa: BLE001
             problems.append(f"PARTS.md at {args.parts_ref}: not rendered ({type(error).__name__}: {error})")
     manifest = {
         "format": "s2s-paper-tables-1",

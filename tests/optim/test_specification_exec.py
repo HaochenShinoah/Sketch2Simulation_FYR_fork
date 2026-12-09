@@ -359,9 +359,7 @@ def test_a_column_that_fails_stops_the_protocol_with_no_retry(tmp_path, monkeypa
         "column_unconverged",
         "column_startup",
     )
-    assert (
-        world.runs == 1 and world.releases == 1
-    )
+    assert world.runs == 1 and world.releases == 1
     assert world.saves == [] and result.base_case is None
     assert "stopped" in load(result.d1_record)["blocks"][-1]["outcome"]
 
