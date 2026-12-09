@@ -1,13 +1,3 @@
-"""Stand-in tests of the command that checks an answer sheet (amendment 26, 26.8, item 7).
-
-``python -m sketch2sim.optim.spec_loop.answers check PATH`` runs the loader on the
-sheet at PATH and prints one JSON line ``{"code", "where"}`` for each problem, never a
-value of the sheet; stage ``checks`` of the chain command runs it as a child (26.8,
-item 8). The sheets are the made-up sheet of ``test_spec_loop_answers.py`` (names and
-numbers that belong to no case), changed per test; the distinctive values are made-up
-strings and numbers.
-"""
-
 from __future__ import annotations
 
 import json

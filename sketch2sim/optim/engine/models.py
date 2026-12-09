@@ -1,13 +1,3 @@
-"""Surrogate fits for decision-17 densification and its scalar analytical predecessor.
-
-Phase 3 fits one SingleTaskGP per observed objective or eligible scaled slack, using
-its own finite readings from converged search rows. The Bernoulli GP classifier
-uses all current-base search rows, including stage-1 failures. Inputs use the
-declared variable bounds. The objective targets and physical reference are mapped
-to the same frozen phase-3 frame and negated for BoTorch maximization. Check rows
-are excluded. The scalar harness retains its single-objective fit and baseline.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence

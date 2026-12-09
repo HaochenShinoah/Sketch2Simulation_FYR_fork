@@ -1,28 +1,3 @@
-"""A stand-in flowsheet for new unit types (stream B-S1): :class:`FakeSpecFlowsheet`.
-
-Built on ``tests/optim/fake_hysys.py``'s classes (the strict ``_Com`` objects,
-``RealVariable``, ``VirtualClock``, ``FakeProcessTable`` and the COM error helpers), which
-it imports and never edits. It has no physics and its numbers are fixtures, never HYSYS
-results. Units solve in the order they were added, once their feed is known and their
-degrees of freedom are written; until then their products read ``UNKNOWN`` (-32767) and
-``IsKnown`` False. A unit given two outlet specifications solves nothing (HYSYS shows a
-consistency error there). One column, ``T-101 Benzene Column``, sits in every case the
-fake opens; its active specifications decide whether ``Run`` converges.
-
-A Recycle (``recycle``) reads ignored until ``IsIgnored`` is put false; active, it writes
-its inlet into its outlet (the estimate stream) at each solve, and reads converged once
-its inlet is known and the iterations it needs (``recycle_needs``, by name; default
-:data:`RECYCLE_ITERATIONS`) fit within its cap (``MaximumIterationsValue``, default
-:data:`RECYCLE_CAP`), else it reads the cap reached. It has no physics: it never iterates
-the loop. A plug-flow bed (``pfreactorop``) passes its feed on to its product unchanged.
-
-Members are strict as in ``fake_hysys``: a member this module does not serve raises
-pywin32's ``AttributeError`` (a kind the registry does not know, such as the valve) or
-``UnverifiedMember``. ``unserved`` names members (``"heater.DutyValue"``) that refuse a
-put, so a test can see a probe log a failed member; ``stall`` names a call
-(``"column_flowsheet.Run"``) that waits until a deadline kills its process.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence

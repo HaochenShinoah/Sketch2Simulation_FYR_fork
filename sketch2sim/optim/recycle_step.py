@@ -1,28 +1,3 @@
-"""The general recycle step of the chain (STRUCTURE.md section 8).
-
-Mode ``seed`` writes the tear estimates under one hold, with no release: the caller's writes and its open-loop release
-follow, so the step returns with the solver held when it wrote. For each tear the builder agent either gives the
-estimate (temperature, pressure, molar flow, composition) or answers ``cold_seed``; for the answer ``cold_seed`` the
-step derives the estimate by the rule :func:`cold_seed` from the inlets that the flowsheet itself holds ("seed without
-an estimate"). Mode ``close`` activates one Recycle: its settings under a hold (the cap ``max_iterations``, the
-call's or else the row RECYCLE-CAP-DEFAULT of step_defaults.csv; the six sensitivities only when given, else HYSYS's
-own, read and logged), ``IsIgnored`` false, one release, the wait until the solver is idle, a test of every column
-(one more run of a column that is not converged), then the readings. HYSYS may make as many passes of the loop's units
-as the cap inside that one release, so the release, every wait before the readings (after a column's run too) and a
-column's own run have a deadline that grows with the cap (:func:`recycle_release_deadline`, set on the door by
-:func:`raised_release_deadline`; the run through the session's own deadline, amendment 87, 87.3). A closure that
-ends unconverged or at its cap is a result, not an error: the chain decides.
-
-The loop test (:func:`loop_through_column`, :func:`closing_order`) tells from the D0 record's connections whether a
-Recycle's loop passes through a column, so that the builder closes the loops without a column before the column's
-switch to its final pair and the loops through a column after it.
-
-The places (each Recycle with its estimate stream, every column, the units and their streams, the component order)
-come from the D0 record. Every COM use is named by its registry id and goes through the door's block
-(``block.call(label, fn, record)``, ``hold``, ``release``, ``wait_idle``). The call order is that of step D1's blocks
-``recycle_settings`` and ``close``, copied out. No case name, unit tag, component name or number of a case stands
-here."""
-
 from __future__ import annotations
 
 import math

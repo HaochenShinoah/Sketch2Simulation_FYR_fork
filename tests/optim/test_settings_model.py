@@ -1,5 +1,3 @@
-"""The pydantic model's ranges, unit allow-lists and relations (C0 row of plan section 5)."""
-
 from __future__ import annotations
 
 import pytest

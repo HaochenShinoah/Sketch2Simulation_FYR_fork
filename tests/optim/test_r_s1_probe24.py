@@ -1,6 +1,3 @@
-"""Stand-in tests of R-S1's probe 24 driver (task 7, part P9): its inputs, the light gate, the bench estimate read
-from the case, and the order seed, release, close around stubbed steps (no HYSYS)."""
-
 from __future__ import annotations
 
 import hashlib

@@ -1,9 +1,4 @@
-"""Read the first cs4 search's stored evidence for the two diagnostics in plan §7.1.
-
-Run with `python -B -m tools.optim.cs4_morris_diagnostic SEARCH_FOLDER
---run-id C0_ID --proposal-index N`. The index is zero-based within that invocation.
-The report goes to stdout. Neither diagnostic receives an evaluation or acquisition port.
-"""
+"""Read a search's stored evidence and print two diagnostics to stdout."""
 
 from __future__ import annotations
 

@@ -1,5 +1,3 @@
-"""Prove the one-study Run 6 ID and paid-ledger isolation entirely on the fake plant."""
-
 import hashlib
 import inspect
 import json

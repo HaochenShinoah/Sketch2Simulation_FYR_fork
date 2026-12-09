@@ -1,39 +1,3 @@
-"""The register of modelling choices: the one reader of ``modelling_register.json``.
-
-MANIFEST_SCHEMAS.md section 13 gives the file (W5): each modelling choice of a run,
-with its class, its source, what could be run in its place, the result of its check
-and the user's decision where one was asked. At M1 and M2 it is written by hand with
-the acceptance manifest (``tests/optim/fixtures/cs4_inputs/modelling_register.json``
-is the first version for cs4). The rules of the basis check C3.1 read it
-(``basis_check.py``).
-
-The renderings fixed here were approved by Haochen on 2026-11-27 (the brief of the
-basis check, points 1, 3, 6 and 7):
-
-* ``id`` is ``<class>:<object>:<key>``: its first two parts equal the entry's ``class``
-  and ``object``, its key holds no colon, and no two entries share an id.
-* ``alternatives`` is a list of ``{statement, needs}``, ``needs`` being ``HYSYS`` or
-  ``E2``.
-* ``invariant``, on a ``representation`` entry only, and required there: a pointer to
-  the terms D0 computed, ``{file: "d0_record.json", key}``, where the substitution is
-  on D0's closed list; prose where it is not (the letdown of V-103). A list item in
-  the key is named by its ``unit_id`` or, for an added outlet, by
-  ``<unit_id>:<port>`` (session B's address of an ``add_outlets`` entry).
-* ``reference_gap``: ``{quantity, model, reference, explanation, evidence, label}``;
-  ``label`` is ``unexplained`` or ``by_construction``; an explanation needs its
-  evidence, and only the label ``unexplained`` exempts a gap from its explanation.
-* ``check``: a list of items ``{trigger, status, found}``, one per trigger found,
-  with the status ``accepted``, ``stop`` or ``unknown``; with nothing found, one item
-  with no trigger, ``passed`` or ``not_checked``. So a check is never empty, names a
-  trigger once at most, and holds an item with no trigger only on its own. An item
-  with status ``stop`` also holds ``question``, the id its stop-(e) question would
-  have at M3. C3.1 writes it; at M1 it lives only in the validator's report.
-* ``decision``: ``{kind: "accept", trigger, parameter_set, fields, reason,
-  provenance: "user"}``. ``parameter_set`` is required for the four triggers on the
-  kinetics record and absent for ``invariant_failed``; ``fields`` lists what the
-  acceptance covers (:meth:`Decision.covers`).
-"""
-
 from __future__ import annotations
 
 import re

@@ -1,22 +1,3 @@
-"""Stand-in tests of stage ``loop``'s call of ``d0_driver.stop_on_fork_build`` (amendment
-26, 26.6, item 5; B-S1's part beside the third helper session's patch H11).
-
-One helper holds the named stops of the fork's build itself: ``fork_skipped``, then
-``drawn_recycle``. Stage ``d0`` calls it in ``d0_arguments`` (its tests are in
-``test_spec_loop_drawing_stops.py``). Stage ``loop`` calls it after it has read the fork
-record (:func:`stage.fork_record`: the build as stage ``d0`` checked it, through the fold)
-and before its session.
-
-The chain runs ``--stage fork`` and ``--stage d0`` on the crop-shaped stand-in (the fixture
-``chain`` of ``test_spec_loop_stage.py``). A direct ``--stage loop`` on an older folder
-takes the newest D0 record with no check of the build that made it (26.6, note 2). So two
-tests write the fork's script again after stage ``d0``, with what stage ``d0`` stops on: a
-Recycle block that the drawing holds, and a stream that the script skipped. Each such run
-ends at the exit ``named_stop`` with ``questions.json`` of stage ``loop``: the session
-factory is never called and no working copy is made. Neutral keys and names only (Q7, Q13;
-W9, W14, W15; U7, U13; N9, N14, N15). No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import json

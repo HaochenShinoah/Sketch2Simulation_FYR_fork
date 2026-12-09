@@ -1,9 +1,3 @@
-"""Stand-in test of the move of the oracle record's path out of ``spec_manifest`` (amendment 16B, H5): the chain's
-module keeps the attribute with no bench value, the bench module ``specification_exec`` holds the path, and the
-attribute in ``spec_manifest``, when a bench run driver sets it, still points step D1 at another record.
-
-Bench test: the bench path stands here (RULES.md rule 22 allows cs4 names in bench tests)."""
-
 from __future__ import annotations
 
 import ast

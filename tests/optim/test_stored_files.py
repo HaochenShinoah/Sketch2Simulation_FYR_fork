@@ -1,6 +1,3 @@
-"""``stored_files`` (brief A-S1, intake, task 3, point 6): the general helpers that the
-front and report code reads stored runs with. No HYSYS; made-up files."""
-
 from __future__ import annotations
 
 import os

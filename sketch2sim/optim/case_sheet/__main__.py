@@ -1,11 +1,3 @@
-"""The command line of the converter: ``python -m sketch2sim.optim.case_sheet COMMAND``.
-
-Each problem is printed as one JSON line on standard output. A usage error prints the
-fixed usage text and the line ``{"code": "usage"}`` (exit 2), and never echoes what was
-typed. No command prints a traceback: an error of the converter itself prints the line
-``{"code": "internal"}`` and ends with exit 5.
-"""
-
 from __future__ import annotations
 
 import argparse

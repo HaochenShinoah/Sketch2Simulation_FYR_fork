@@ -1,9 +1,3 @@
-"""The web wrapper ``sketch2sim/optim/web_wrapper.py`` (stream C-R, task 5, point 1).
-
-On a stand-in web: no network, made-up addresses and pages. The stand-in records every
-request, so that a page on the block list is shown to be refused before any request.
-"""
-
 from __future__ import annotations
 
 import datetime as dt

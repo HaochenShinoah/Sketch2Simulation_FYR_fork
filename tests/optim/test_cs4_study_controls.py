@@ -1,5 +1,3 @@
-"""X76 full-study controller stand-ins. All pressures, flows and readings here are synthetic."""
-
 import json
 import math
 from dataclasses import replace

@@ -1,26 +1,3 @@
-"""Stand-in tests of probe 32 (stream B-S1, H2): ``tools/hysys_probes/hysys_b_s1_probe32.py``.
-
-The probe runs against :class:`fake_spec_flowsheet.FakeSpecFlowsheet` in temporary
-folders. The stand-in's condenser and reboiler serve the put and, since this probe's run
-(registry section 33), the get of ``VesselPressureDropValue``; the tests give them
-made-up reads of ``VesselPressureDrop`` where a test needs them, and a get that is not
-served where a test needs every read to fail (``monkeypatch`` on ``COLUMN_PARTS``, before
-the probe's run the stand-in's only form), and a made-up ``Solver.IsSolving`` where a test
-needs a solve that takes time. Every number and name here is made up. The tests show that
-each read and write is recorded in order; that a write is made as the door makes it (the
-solver held, the part looked up, the put, a get under the hold, the release, the wait,
-``CfsConverged``, the part looked up again); that a read counts as verified only when at
-least two different values were written and counted and every one reads back through it;
-that a write whose solve did not settle is not counted; that a call that fails is
-recorded and the probe goes on; and that the light gate holds: refusals before HYSYS
-starts, the marker made exclusively and removed, the protected cases hashed and never
-opened, only a copy of the case opened, a stall ended by the session's deadline before the
-wall, the wall watchdog ending only the probe's own HYSYS, and every way a HYSYS may be
-left (a quit that failed, a start that failed before its process was known, a start still
-pending at the wall) keeping the marker. No test starts HYSYS
-(``fake_hysys.no_real_hysys``).
-"""
-
 from __future__ import annotations
 
 import hashlib

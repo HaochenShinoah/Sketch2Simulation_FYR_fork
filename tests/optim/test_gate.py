@@ -1,34 +1,3 @@
-"""Tests of D1.1, the two-stage gate (``sketch2sim.optim.gate``).
-
-Every read is fake. No test starts HYSYS: the gate takes a lookup and a solver object,
-and the tests pass plain stand-ins of the COM objects it reads (a strict fake object
-model: a member it does not have raises ``AttributeError``, as pywin32 does). An
-autouse guard makes the real COM factory and process table refuse for the length of
-every test, so that no test can start HYSYS even by mistake.
-
-The fake cases are built from recorded snapshots, never from a HYSYS run:
-
-* cs4 from probe 11's oracle (``tools/hysys_probes/results/probe11_cs4_oracle.json``,
-  ``snapshot``): the converged case at the old basis, both recycles converged at
-  sensitivity 1, T-101 converged;
-* cs5 from probe 12's drawn point (``probe12_cs5_a1.json``, ``drawn_streams``): no
-  recycle, two reactions that change the mole count.
-
-The stage-1 failures are edits of these cases. The two failed points of probe 11
-(its log ``probe11_20261113_011736.jsonl``, records ``E.fail``) give the shape of two
-of them: at purity 0.99999 T-101 failed, 4 streams read unknown and RCY-2 was
-unconverged; at tube length 0, 13 streams read unknown, T-101 and both recycles were
-unconverged. The log gives only the counts; which streams were unknown is a
-reconstruction (the streams downstream of the failed unit), marked as such.
-
-The catalogue entries are those of MANIFEST_SCHEMAS.md section 3, with shortened
-notes, as the constraint catalogue's own tests write them; the outlet entry follows the
-rule Haochen approved on 2026-11-27 (``constraints_outlet_brief.md``). The entries and
-names marked illustrative are test fixtures, not entries of any case. The renderings
-the gate codes were approved on 2026-11-27 (``d_gate_brief.md`` in the round's notes
-folder).
-"""
-
 from __future__ import annotations
 
 import contextlib

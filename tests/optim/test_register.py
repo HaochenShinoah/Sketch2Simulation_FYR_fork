@@ -1,11 +1,3 @@
-"""Tests of the register of modelling choices (``sketch2sim.optim.register``).
-
-The cs4 file is the first version of the hand-written register of M1
-(``tests/optim/fixtures/cs4_inputs/modelling_register.json``), which renders the cs4
-example of MANIFEST_SCHEMAS.md section 13 with the renderings Haochen approved on
-2026-11-27 (the brief of the basis check, points 1, 3, 6 and 7).
-"""
-
 from __future__ import annotations
 
 import copy

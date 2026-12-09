@@ -1,9 +1,3 @@
-"""Tests of tools/sprint/compare_oracle2.py (stream B-S1, step 10) on a synthetic record.
-
-The record and the snapshot are made up here; the probe-16 record is never read by a
-test (brief step 10).
-"""
-
 from __future__ import annotations
 
 import importlib.util

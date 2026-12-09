@@ -1,21 +1,3 @@
-"""Stand-in tests of ``d0_driver.check_column_feeds``, D0's own test of the columns'
-feeds as one public function (amendment 29, 29.4, item 2, on B-S2's request: 28.3, item
-4, condition 1).
-
-The rule: ``check_column_feeds(build)`` holds the lines of ``d0_arguments`` that test
-the columns' feeds. When a column of the fork's build has other than one feed, it raises
-the named stop ``two_column_feeds`` (:class:`d0_driver.TwoColumnFeeds`) with the text
-and the question that ``d0_arguments`` gave; else it returns None. ``d0_arguments``
-calls it where those lines stood: after its checks of the build's units, before each
-column's stage inputs. So stage ``basis``, which finds the function by its name before
-its paid call (B-S2's ``basis_agent.COLUMN_FEEDS_FUNCTION``), and stage ``d0`` run one
-test.
-
-On the neutral case of ``test_spec_loop_general_case.py`` (a heater Q2 and a column Q1;
-streams W1 to W5, their HYSYS names N1 to N5), read by ``d0_driver.read_fork_build``.
-No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import json

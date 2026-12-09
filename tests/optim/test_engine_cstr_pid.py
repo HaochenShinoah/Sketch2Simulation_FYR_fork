@@ -1,7 +1,4 @@
-"""Tests of the CSTR PID tuning problem of the M2 harness
-(sketch2sim.optim.engine.harness.cstr_pid).
-
-The independent check integrates the same equations, written again here from the
+"""The independent check integrates the same equations, written again here from the
 repository's ``CSTR_PID.py`` (OptiMaL-PSE-Lab/DDO-4-ChemEng at commit
 23331e55584070387e5e50fe2ba9440459ed6cab) with the PID laws in matrix form, by SciPy's
 DOP853 at rtol = atol = 1e-12 in place of odeint at its default tolerances.

@@ -1,18 +1,3 @@
-"""Stand-in tests of how the ``spec_loop`` command finds the protected cases' folder
-(``RULES.md`` section 5; P-S1's count of night build 4: B-S1's hit at
-``spec_loop/__main__.py:1454``, a bench folder joined from parts; amendment 28, 28.2).
-
-The rule: the command names no bench folder. Without a folder that a stand-in gives, it
-finds each protected name exactly once in a ``results`` folder one level under the main
-checkout's ``tools`` folder, all of them in one folder, as ``run_search``'s light gate
-finds them (A-S1's ``default_protected``). Any other finding refuses the command (exit
-``refused``) before its marker and before any stage. The gate then hashes the cases in
-that folder before and after every HYSYS stage, as before.
-
-Made-up file names, contents and folders in the test's own folder; no HYSYS, no model
-call.
-"""
-
 from __future__ import annotations
 
 import hashlib

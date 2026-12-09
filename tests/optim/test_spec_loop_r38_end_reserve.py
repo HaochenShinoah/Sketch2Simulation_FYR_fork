@@ -1,22 +1,3 @@
-"""Task H10 of B-S1's helper sessions (amendment 22, 22.8, items 4 and 9; 22.4, item 5):
-the stand-in test of ``stage.END_RESERVE_S``, and R38's three cases.
-
-The interface is B-S1's (``B-S1.md``, section H10, at cbd074b). The end reserve is what
-stage ``loop`` keeps from the wall deadline after the loop. It must cover the save of
-``built.hsc``, the close of the case, a worst quit of the session and the export, which has
-no deadline of its own. Each term is read from the code. The test reads the new constant
-``stage.EXPORT_MEASURED_S`` with ``getattr``, so on the code before it the test fails at
-its own assertion.
-
-R38 (REVIEW_C.md, at 182f17f of ``sprint/c-review``): no test failed when the read-back
-after the fold's removal of the stream, or step 7's ends check, was taken out of
-``reflux_fold.py``. Cases (a) and (b) run stage ``d0``'s structure step on a stand-in
-whose ``Remove`` makes only part of the removal; case (c) gives stage ``d0`` a step 7 with
-other ends of the returned stream. They use the stand-ins of
-``test_spec_loop_fold_wiring.py`` and ``test_spec_loop_reflux_fold.py``, imported, not
-edited. No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import inspect

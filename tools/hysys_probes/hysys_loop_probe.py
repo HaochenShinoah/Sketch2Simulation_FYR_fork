@@ -1,22 +1,3 @@
-"""HYSYS COM optimization-loop feasibility probe (planning aid for the s2s optimization layer).
-
-Starts its own Aspen HYSYS instance, builds a tiny flowsheet and measures what an
-optimizer-in-the-loop needs from the simulator:
-
-  1. setting stream conditions / compositions and unit specifications through COM
-  2. solving (automatic on set, or hold-and-release with Solver.CanSolve) and timing
-  3. detecting convergence / failure (IsKnown flags, column convergence members)
-  4. reading results (duties, flows, compositions)
-  5. column specifications (Specifications.Item(...).GoalValue, Run) and an infeasible spec
-  6. reaction-set COM members (introspection only; non-fatal)
-  7. reset cost: SaveAs a base case, Close, Open again
-  8. member tables of the objects an optimizer would touch (status-like members)
-
-Nothing in the Sketch2Simulation fork is touched. Every step is recorded as one JSON line
-in results/probe_<stamp>.jsonl, so a hang still leaves the partial record. A watchdog
-thread force-exits the process after PROBE_WATCHDOG seconds (default 900).
-"""
-
 from __future__ import annotations
 
 import json

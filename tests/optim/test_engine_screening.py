@@ -1,8 +1,3 @@
-"""Tests of phase 0's screening (sketch2sim.optim.engine.screening): the elementary
-effects, mu*, the normalization, the screening metrics and W8's ``one_signed`` (point 6
-(b) and (c) of ``orch_decisions_m_optimizer.md``), on hand-built Morris trajectories and
-plain rows in E1's shape whose metrics are known functions, so every effect is exact."""
-
 from __future__ import annotations
 
 import copy

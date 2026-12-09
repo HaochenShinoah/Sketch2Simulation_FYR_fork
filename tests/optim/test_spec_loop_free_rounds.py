@@ -1,10 +1,3 @@
-"""Stand-in tests of ``spec_loop.free_rounds`` (stream B-S1; BRIEF_B-S1_builder.md, task 3).
-
-A recording session (no HYSYS), the real door over made-up objects, and a fake harness
-with B-S2's ``run_agent`` signature that runs the caller's check on scripted tries.
-Every number is made up. No model call.
-"""
-
 from __future__ import annotations
 
 import json

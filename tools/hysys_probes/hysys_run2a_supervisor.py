@@ -1,5 +1,3 @@
-"""Private host for the one owner-issued cs4 Route A qualification. Importing it starts nothing."""
-
 from __future__ import annotations
 
 import hashlib

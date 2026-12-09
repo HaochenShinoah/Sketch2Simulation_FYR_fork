@@ -1,7 +1,3 @@
-"""Stand-in tests of R-S1's probe 26 driver (task 7, P9 on whole cs4, the advising session's cold-seed experiment):
-the cold-seed rule on a stand-in flowsheet, the cold run's order around stubbed steps, the reference mode, the distance,
-and a refusal of a wrong mode before the marker (no HYSYS)."""
-
 from __future__ import annotations
 
 import hashlib

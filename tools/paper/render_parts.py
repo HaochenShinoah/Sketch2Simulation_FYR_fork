@@ -1,28 +1,3 @@
-"""A renderer of PARTS.md with its evidence checked (sprint stream P-S1, task 4).
-
-Run from the repository with ``python -m tools.paper.render_parts [--ref REF]`` (or by its
-path). It reads ``docs/optimization/sprint/PARTS.md`` from the working tree, or from a ref
-(``--ref origin/sprint/dec7``: ``git show``), and prints each of its tables with one more
-column, "evidence checked". For every evidence entry of a row (the columns "Evidence",
-"Commit" and "Run folder"; entries are split at ";"):
-
-- a commit id (7 to 40 hex digits, with at least one digit and one letter; or 7 to 12
-  digits only, where the entry writes "at <id>" or "commit <id>") must exist:
-  ``git cat-file -e <id>^{commit}``;
-- a repository path in backticks (under ``docs/``, ``sketch2sim/``, ``tools/``, ``tests/``,
-  ``images/`` or ``benchmarks/``) must exist at that ref (or in the working tree without
-  ``--ref``);
-- a run folder in backticks (``runs/...``) is looked for on this machine, under the main
-  checkout's folder (``--runs-root``); when it is absent the entry reads "not on this
-  machine", which is not a failure;
-- a branch in backticks (``sprint/...``) is looked for among the remote and local branches.
-
-It writes nothing into the repository (``--out`` refuses a path inside it). Exit codes: 0
-every commit and repository path found; 1 one of them missing; 2 refused or an error (PARTS.md cannot
-be read, not a git repository). Git's output is read as UTF-8 (bad bytes replaced), whatever
-the machine's code page.
-"""
-
 from __future__ import annotations
 
 import argparse

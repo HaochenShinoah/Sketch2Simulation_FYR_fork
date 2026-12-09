@@ -1,25 +1,3 @@
-"""The registry of HYSYS COM members (``hysys_com_facts.json``; plan section 8, the M1 cell).
-
-The machine-readable form of what ``docs/optimization/HYSYS_COM_OPTIMIZATION_FACTS.md``
-records member by member: each entry names an object kind, a member, an access
-(``get``, ``put`` or ``call``), its status (``verified``: executed live with the stated
-result; ``negative``: executed and failed, or accepted with no effect; ``tlb``: in the
-type library only), the condition under which the result holds, a short result, the
-probes and the sections of the facts file. It is written for the validator, which is to
-import it so that a handle of a manifest or of ``variables.json`` that names a member
-no probe has verified is found before HYSYS runs; the validator is not built yet, and
-no module of the layer imports this one so far. The facts file holds a section
-rendered from it (:func:`render_markdown`) between the markers :data:`BEGIN` and
-:data:`END`, which must already be there: ``python -m sketch2sim.optim.hysys.com_facts
-render --facts PATH`` rewrites the section of the facts file ``PATH``, ``render --facts
-PATH --check`` reports whether it is current, and a test checks that the two agree. The
-module names no path of the facts file, a bench file (``STRUCTURE.md`` section 10;
-P-S1's count, amendment 28, 28.2): the command's caller names it.
-
-The registry records what the probes did on HYSYS V11 (build 110395) on this laptop; a
-member verified there is not thereby verified on another version.
-"""
-
 from __future__ import annotations
 
 import argparse

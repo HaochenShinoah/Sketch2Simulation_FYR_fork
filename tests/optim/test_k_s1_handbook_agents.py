@@ -1,12 +1,3 @@
-"""Stand-in tests of what each wired agent calls (stream K-S1, task 3; briefs/HANDBOOK_RAG_2026-12-04.md,
-section 5; amendment 121, section 4, items 2 and 3): basis_cards, reviewer_cards, a1_cards and builder_cards.
-
-The functions call the harness's retrieve_cards (B-S2's hook), which catches every exception of a
-retrieval and gives the harness's failed retrieval; the tests of an agent that is on run where the
-build has that hook and skip elsewhere. The cards are the module's made-up stand-in cards, which name
-no process, no product and no species; no service is called and no file is written, except where a
-test runs the tool over made-up files in its own temporary folder with the stand-in embedder."""
-
 from __future__ import annotations
 
 import json

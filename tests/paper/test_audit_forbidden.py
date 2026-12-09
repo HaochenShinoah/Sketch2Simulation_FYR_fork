@@ -1,9 +1,3 @@
-"""Stand-in tests of the anti-pre-feed audit (tools/paper/audit_forbidden.py).
-
-Every entry below is made up for this test; none is a value of any case. No HYSYS, no
-model call; the git repositories are throwaway folders under pytest's tmp_path.
-"""
-
 from __future__ import annotations
 
 import subprocess

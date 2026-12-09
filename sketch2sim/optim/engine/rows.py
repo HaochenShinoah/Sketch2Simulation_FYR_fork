@@ -1,25 +1,3 @@
-"""Read-only views of ledger rows for E3 (schemas section 7; plan section 5, row LED).
-
-E1 is the only writer of ``evaluations.jsonl`` (B1). E3 reads rows and never writes
-one: every function here takes rows as plain mappings and returns new lists or values;
-nothing is changed in place.
-
-What is decided and built here:
-
-* **Families** (B2): search rows have an origin of
-  :data:`~sketch2sim.optim.evaluator.SEARCH_ORIGINS` (``base``, ``screening``, ``init``,
-  ``backbone``, ``densify``), check rows one of :data:`~sketch2sim.optim.evaluator.CHECK_ORIGINS`. Only
-  search rows are counted, train a model or are archive members.
-* **One base case**: "the current base case" of A14a and B4 is the rows whose
-  ``base_case_id`` is the one given.
-* **The stage-1 label**: 1 when the row's gate record has ``status`` ``ok``, 0
-  otherwise; the classifier learns ``P(feasible | x)`` on "the 0/1 stage-1 label of every
-  search row" (plan section 7.1, "Failure handling inside the loop").
-
-What is not here: "feasible" and "least total violation" (point 9 of
-``m_optimizer_brief.md``).
-"""
-
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence

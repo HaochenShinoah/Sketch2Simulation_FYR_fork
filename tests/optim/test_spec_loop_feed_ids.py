@@ -1,28 +1,3 @@
-"""The feed's material id for any stream label (amendment 46, 46.3; Haochen's word of
-3 December, about 17:22, 46.1, item 2).
-
-``physical.json``'s ``feed_materials`` maps each purchased feed's label to its material
-id, and a row of the sheet ``prices`` prices that feed only when its ``material`` cell
-is the id (46.2: the loader puts the cell into lower case and refuses a cell outside the
-catalogue's pattern). Before this change the export wrote ``feed_`` and the label as it
-stands, so a label that is not digits (``W1``, ``F-1``) gave an id that no row can name,
-and that feed was left out of OpEx at every point. The rule of 46.3, item 1: the id is
-``feed_`` and the label in lower case, with every character other than ``a`` to ``z``,
-``0`` to ``9`` and ``_`` replaced by ``_``; two feeds of one case with one id stop the
-export with a named problem that names both labels. The keys stay the labels.
-
-The tests of 46.3, item 3, written before the code: (a) every id fits the catalogue's
-own pattern, imported from ``settings/catalogue.py``, not copied; (b) the amendment's
-three examples; (c) the stop; (d) a label of digits gives today's id, so that no base
-folder already written changes. One more, (e): stage loop on the neutral case of
-``test_spec_loop_general_case`` (its one purchased feed: label ``W1``, HYSYS name
-``N1``) writes the new id into ``export/physical.json``, through the real export. A
-name that the code does not have yet is read with ``getattr`` and falls back to today's
-rule, and a stop that is not raised gives None, so that each test fails at its own
-assertion before the change. Neutral labels, but for the amendment's own examples in
-(b). No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import json

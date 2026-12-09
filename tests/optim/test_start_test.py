@@ -1,28 +1,3 @@
-"""The start helper of a held-out test, tools/sprint/start_test.py (stream A-S3; the advising
-session's order of 5 December, about 17:00 UTC, amendment 180, its correction of about
-17:50 UTC, its order of about 19:17 UTC: the chain's census, the tag and the commit, the
-cards, the window's variables, at most three attempts; and its order of about 20:20 UTC: the
-tag's history, the main checkout and its .venv, git's and Python's variables, what follows a
-line that did not go through; and its order of about 21:32 UTC: the protected cases, the key,
-.env's settings, the package's place, more of the window's variables, texts, a Ctrl+C at a
-line's start, and this repository's .gitignore in a made-up clone).
-
-Stand-ins only. A test's files are empty files in a temporary folder; for the chain's own
-argument checks the two sheets hold an empty JSON object and the reaction sheet its format,
-which those checks read. The repository's root is a temporary folder with an empty stand-in
-of tools/sprint/run_case.py and an empty .git folder; the code that the helper reads
-(run_case.py and record_check.py) is this checkout's. The process table (given to the chain's
-own census), git, the node name, the checks of the Python and of the console, and the start
-of a line are stand-ins, except in the tests of those functions themselves, which give them
-stand-in answers; the working tree's check and the check of the tag and HEAD also meet git
-itself, in made-up repositories in temporary folders, after git's variables that name
-another repository, work tree or index are taken from the test's process; one test makes the
-temporary root itself such a repository and gives the process made-up places of git, which
-the helper's own git must not read. No HYSYS, no model call, no start of run_case.py and no
-file of any test: every label and name is made up. A .env is only ever a made-up file in a
-temporary folder.
-"""
-
 from __future__ import annotations
 
 import ast

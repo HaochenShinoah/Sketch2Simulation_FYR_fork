@@ -1,5 +1,3 @@
-"""Isolate first-E1 imports from the historical Run 3 producer and its checkout path."""
-
 import hashlib
 import importlib.abc
 import importlib.util

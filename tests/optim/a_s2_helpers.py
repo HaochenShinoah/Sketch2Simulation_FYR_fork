@@ -1,14 +1,3 @@
-"""Stand-in inputs for the screening CapEx tests (stream A-S2).
-
-Two D0-shaped records with made-up names and round, invented readings: no
-number of a test case or of the oracle (RULES.md section 3, rule 4). The first
-plant has the shape of the development case (a feed drum with a vent, a pump, a
-mixer, a steam heater, a fired heater, two reactor beds with a quench mixer, a
-compressor, two tees, two coolers, two flash drums, a feed heater, a column with
-a partial condenser and two recycles); the second is a small plant of another
-shape (feed pump, heater, valve, flash drum, compressor, cooler, one column).
-"""
-
 from __future__ import annotations
 
 import shutil

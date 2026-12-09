@@ -1,15 +1,3 @@
-"""Pre-evaluation source and input evidence for analytical benchmark runs.
-
-A fresh run claims its run.json exclusively before the solver starts. A completed
-record binds the inputs and output bytes. An unsuccessful attempt retains its folder.
-
-Analytical models declare their inputs in their search spec, instance/dataclass fields,
-Python callable bindings, and ordinary class or inherited data referenced by those
-methods. Directly referenced Python helper methods and property getters are followed
-within the same class hierarchy. Scalar and structured calibration is supported.
-Dynamic attribute lookup and opaque scientific descriptors cannot establish a replay.
-"""
-
 from __future__ import annotations
 
 import hashlib

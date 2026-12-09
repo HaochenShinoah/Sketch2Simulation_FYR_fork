@@ -1,13 +1,4 @@
-"""Published analytic test functions of the M2 harness (plan section 7.1, "Before HYSYS
-(M2 first week)": "a Branin / Hartmann with a masked 20–50 % crash region and a
-measurable constraint").
-
-Only the published functions are here, minimized on their published domains, with their
-published minimizers and optimal values. The crash regions, the measurable constraints,
-Hartmann's dimension in the harness and the cases at about 2 % and 0 % feasible are point
-14 of ``m_optimizer_brief.md`` and are not built until it is answered.
-
-Sources (the constants were checked against both):
+"""Sources (the constants were checked against both):
 
 * Surjanovic, S. & Bingham, D., *Virtual Library of Simulation Experiments: Test Functions
   and Datasets*, Simon Fraser University (``https://www.sfu.ca/~ssurjano/``), the pages
@@ -15,8 +6,6 @@ Sources (the constants were checked against both):
 * BoTorch 0.18.1, ``botorch/test_functions/synthetic.py``, classes ``Branin`` and
   ``Hartmann`` (``_optimal_value``, ``_optimizers``, ``ALPHA``, ``A``, ``P``), read in the
   fork's ``.venv`` on 2026-11-28.
-
-numpy only: no module of the optimizer's packages is imported here.
 """
 
 from __future__ import annotations

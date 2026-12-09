@@ -1,30 +1,3 @@
-"""Amendment 26, 26.9, item 4: ``stage.END_RESERVE_S`` covers each command of the process
-table on the worst path of the session's quit.
-
-Stage ``loop`` keeps ``END_RESERVE_S`` from the wall deadline after the loop. It covers the
-save of ``built.hsc`` and the close (each under ``stage.OPEN_S``), the export
-(``stage.EXPORT_MEASURED_S``) and the quit in the stage's ``finally``
-(``HysysSession.quit`` on its defaults, as the command builds the session). The quit's
-worst path:
-- ``Quit`` does not return. At ``quit_wait_s`` its watchdog kills the own process through
-  the table: ``Get-Process`` checks the identity, then ``taskkill``.
-- The process is still listed, so the session waits up to ``kill_wait_s`` for it to leave.
-  It looks every ``poll_s``; each look is a census, ``tasklist`` then ``Get-Process``.
-- It kills the process once more, two commands again, and waits as before.
-Each command may run up to the table's own timeout (``WindowsProcessTable.timeout_s``) and
-still answer.
-
-The test drives the real code of ``HysysSession`` and ``WindowsProcessTable`` on a
-stand-in clock, timer and ``subprocess.run``: no command runs, no process starts. Every
-command answers at its timeout and the process stays listed, so the run takes the path
-above and counts its commands. A wait can last longer than in this run: its last look
-may start up to ``poll_s`` after the wait has ended. So the bound adds each wait's own
-length and ``poll_s``.
-
-A stated limit stays: when the watchdog's kill fails while ``Quit`` does not return,
-nothing bounds the quit, and the wall ends the run (exit 11).
-"""
-
 from __future__ import annotations
 
 import inspect

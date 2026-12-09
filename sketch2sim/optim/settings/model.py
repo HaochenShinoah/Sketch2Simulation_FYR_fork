@@ -1,24 +1,3 @@
-"""Pydantic model of ``settings_resolved.json`` and its validation rules (C0).
-
-The model is generated from the catalogue, with ``extra='forbid'`` and strict
-types at every level, so a key the catalogue does not declare can never enter
-the file. After the structure, the root model's validator checks the values
-(MANIFEST_SCHEMAS.md section 10):
-
-* ranges: the ``min`` / ``max`` cells of each long-form row and the hard limits
-  of the catalogue (0 <= interest_rate < 1, operating_hours <= 8760, ...);
-* a unit allow-list per key, and the unit of each utility's price;
-* relations: n_dep <= n_life; cobyqa_radius_final < cobyqa_radius_init; the
-  weights are not all zero; one region across the prices and the grid
-  emission factor; the price method fixed per utility row; a declared
-  heating-value basis on every per-GJ fuel quantity, with the fuel's
-  ``ncv_over_gcv`` present.
-
-The same model re-validates the file once the Knowledge Agent C1.1 has added
-its fills; any problem is raised as :class:`SettingsError` (or
-:class:`FillError` for fills) with every problem listed.
-"""
-
 from __future__ import annotations
 
 from typing import Any

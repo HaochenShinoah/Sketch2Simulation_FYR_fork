@@ -1,36 +1,3 @@
-"""HYSYS COM probe 12 (P12): cs5 (formaldehyde) completed and solved; can the absorber's product meet purity_min,
-and which handle moves it? -- the second GUI afternoon of M1 (decision A1).
-
-Plan v0.6 (docs/optimization/AGENT_STRUCTURE_PLAN.md, section 8, M1; change list item A1) asks for a time-boxed
-afternoon in the GUI on the fork's cs5 case, which shows whether the absorber's product can meet purity_min and
-which handle moves it: cs5's product leaves the absorber A-101, which has no condenser or reboiler and so no
-specification to bind. Haochen asked (2026-11-13) for it to be done through COM first, with his manual check of
-the saved cases in the GUI afterwards.
-
-  input   runs/m1_cs5_a1/fork/outputs/Methanol_to_Formaldehyde_Absorption.hsc (copy of the cs5_updated build)
-  data    the drawing's own stream table (images/cs5.png, a 2020 Tribhuvan University design; its balances close);
-          purity_min: the 37 wt% formalin grade (methanol-free; Turton's formalin design project, Ullmann's
-          Table 9), which is 0.2606 apparent mole fraction formaldehyde in S13. The plan and C0 store purity_min
-          as a mole fraction, so P12 judges on the mole fraction and records the mass fraction beside it
-  thermo  HYSYS NRTL (library formaldehyde-water and formaldehyde-methanol pairs), ideal vapour; no hydration
-          chemistry exists in HYSYS V11, so the model is indicative: checked against two of Ullmann's VLE points
-
-Steps: complete (Peng-Robinson -> NRTL; add Formaldehyde, Hydrogen, Oxygen, Nitrogen; remove the Air pseudo
-component; two conversion reactions in one set, oxidation 77.8 % and dehydrogenation 22.2 % of the methanol fed,
-which reproduce the drawing's reactor outlet (no usable kinetics exist: decision 3's answered-conversion path);
-energy streams); specify from the drawing; solve once as the fork built the reactor (vapour outlet only, logged), then
-with a liquid outlet added (zero flow); sweep the absorber water rate
-S12; at the drawn rate and at the rate that meets purity_min, sweep the stage count (logging the stage pressures,
-the feed stages and the convergence flags after each resize), the system pressure, the gas inlet and water
-temperatures; at the rate that meets purity_min, sweep the feed water S1; read the phase split of the absorber's
-gas feed S11 (a standalone copy flashed at its T and P); check NRTL against two of Ullmann's VLE points; save the
-drawn point and a point that meets purity_min.
-
-Outputs in results/: probe12_<stamp>.jsonl, probe12_cs5_a1.json, probe12_cs5_drawn.hsc and
-probe12_cs5_at_purity.hsc (git-ignored; for the manual check in the GUI).
-Safety: refuses to start while any AspenHysys.exe runs; quits and kills only the process it started.
-"""
-
 from __future__ import annotations
 
 import json

@@ -1,23 +1,3 @@
-"""The case-free extract of the verified call list (``verified_calls.csv``).
-
-The builder agent's prompt and P-S1's string audit read it as text (amendment 12, 12.2,
-item 2; STRUCTURE.md section 12, point 8). It holds one row for each distinct (object
-kind, member, access, status) of the entries of the COM registry
-(``sketch2sim/optim/hysys/hysys_com_facts.json``, read by
-:func:`..hysys.com_facts.load_registry`), sorted, and nothing else of an entry: no id,
-condition, result, probe or section, so that the text names no case, no run and no
-probe. ``status`` keeps the registry's words: ``verified`` (executed live with the
-stated result), ``negative`` (executed and failed, or accepted with no effect) and
-``tlb`` (in the type library only). One member can stand in two rows when its entries
-hold two statuses (for example verified under one condition, negative under another).
-
-The file is generated from the registry by code and checked against it:
-``python -m sketch2sim.optim.spec_loop.verified_calls write`` writes it, ``check``
-prints each difference (exit 1) or none (exit 0). Whoever changes the registry runs
-``write`` and commits the CSV in the same commit; a stand-in test fails while the file
-and the registry disagree.
-"""
-
 from __future__ import annotations
 
 import argparse

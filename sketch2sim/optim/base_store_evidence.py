@@ -1,5 +1,3 @@
-"""Publish or reuse a permanent base using the independently verified Run 6 producer."""
-
 from __future__ import annotations
 
 import json

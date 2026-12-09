@@ -1,23 +1,3 @@
-"""The launcher's side of the planned HYSYS restart, the "recycle" (A-S1's proposal at
-a202393; A-S3's names at 1bff9c4, point 3; A-S2's four changes at 0040176). HELD on the
-local branch sprint/a-s1-recycle-held: it is pushed only after the advising session's line
-that the check on HYSYS has passed.
-
-The launcher needs no code for it. Its session is ``copy_session``'s ``CopySession``, a
-direct subclass of ``HysysSession`` that overrides ``start`` (the watchdog's start bound)
-and ``open`` (the working copy's guard) and nothing else. E1 holds that object itself: the
-search's E1 and F1's both come from ``start`` and ``build`` in ``run_search.run``. So the
-session's reopen count ``opens_since_start`` and its ``recycle()`` reach E1 as
-``HysysSession`` defines them. A recycle's ``self.start()`` runs under the watchdog's start
-bound. The new process id in its next record ``start`` reaches ``on_pid``, which writes it
-into the marker. The summary counts the records ``restart`` (G1's restarts) and never a
-``recycle``.
-
-Fake HYSYS only (``tests/optim/fake_hysys.py``); the autouse guard refuses a real start.
-The test of the session's own ``recycle()`` runs only on a tree that holds A-S3's session
-part; the others run on every tree.
-"""
-
 from __future__ import annotations
 
 import pytest

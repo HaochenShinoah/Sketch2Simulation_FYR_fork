@@ -1,10 +1,3 @@
-"""Stand-in tests of the case workbook, ``sketch2sim.optim.case_sheet``.
-
-Made-up values only: the package's examples (the example of ANSWERS_FORMAT.md and a
-made-up reactions file that uses every optional key) and made-up changes to them. No file
-of a development case is read or copied here. Each test writes only into its own tmp_path.
-"""
-
 from __future__ import annotations
 
 import hashlib

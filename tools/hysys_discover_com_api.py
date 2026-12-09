@@ -1,38 +1,4 @@
-"""Probe the Aspen HYSYS COM object model on a Windows machine with HYSYS.
-
-Why this exists
----------------
-The script template (``sketch2sim/instructions/hysys_template_base.py``)
-carries one verified HYSYS type string per equipment category (``TYPES``) and
-one verified COM member per connection role (``PORTS``). They were verified
-live on Aspen HYSYS V11 on 2026-10-22 (``docs/HYSYS_COM_FACTS.md``,
-``logs/hysys_com_discovery.md``). Run this tool to re-check them on another
-HYSYS version or installation. It
-
-* reads ``TYPES`` and ``PORTS`` from the template with ``ast`` (no import),
-* tries every type string with ``flowsheet.Operations.Add(name, type)``
-  (template candidates first, then a few extra spellings),
-* lists the stream-port members of every object HYSYS creates,
-* probes every port member with real streams and reads
-  ``AttachedFeeds.Names`` / ``AttachedProducts.Names`` back after each probe,
-  so the report separates "attached" from "accepted but not attached" (the
-  silent ``HeavyLiquidProduct`` no-op on a 2-phase vessel, for example),
-* loads the column template (``op.LoadColumnTemplate()``) on every column,
-  lists the sub-flowsheet operations and probes ``AddFeedStream``, the
-  ``Top*`` / ``Btm*`` feed and product members and ``AddDrawStream`` with
-  read-back,
-* starts its own HYSYS instance (``DispatchEx``), quits it at the end and
-  waits until that process has exited (only a process the tool created is
-  ever killed, and only if it is still alive 60 s after ``Quit()``).
-
-Usage (from the repository root, in the project's virtual environment)::
-
-    python tools/hysys_discover_com_api.py            # writes logs/hysys_com_discovery.{json,md}
-    python tools/hysys_discover_com_api.py --visible  # show the HYSYS window
-    python tools/hysys_discover_com_api.py --out-dir logs --progid HYSYS.Application
-
-The scratch case is never saved.
-"""
+"""Probe the Aspen HYSYS COM object model on a Windows machine with HYSYS."""
 
 from __future__ import annotations
 

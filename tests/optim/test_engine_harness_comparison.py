@@ -1,5 +1,3 @@
-"""Analytical tests for the decision-11 comparison on measured objective tuples."""
-
 from __future__ import annotations
 
 import copy

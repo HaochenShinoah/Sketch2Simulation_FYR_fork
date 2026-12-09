@@ -1,28 +1,3 @@
-"""The two PowerShell scripts of the folder ``case_studies`` (amendment 217, 217.2, items 5 to 7,
-with the advising session's points of 7 December). The run script takes its cases' folder from
-its own place, so that a byte copy in ``case_studies_excel`` runs that folder's cases (amendment
-226, 226.5 item 8).
-
-``run_case_study.ps1`` runs one case study by the two lines of the chain command and shows the
-progress in the window, stage by stage; ``show_runs.ps1`` shows where every run stands and
-writes nothing. Each test makes a made-up clone under pytest's temporary folder: a git checkout
-with one commit, holding the two scripts, a made-up case folder and a stand-in for
-``tools/sprint/run_case.py`` that writes the records of a run folder step by step, as its plan
-file says, and prints the chain's last line (no real case folder, no HYSYS, no model). The
-scripts are started as a user starts them: ``powershell.exe -NoProfile -NonInteractive
--ExecutionPolicy Bypass -File SCRIPT ...`` in the made-up clone, with no PYTHONPATH, no S2S_ name
-and a dummy OPENAI_API_KEY in the window; one test sends a real Ctrl+C to a console made without
-a window. Windows only: the scripts are for Windows PowerShell 5.1.
-
-The workbook form (amendment 226, 226.6 item 5; amendment 227, 227.3 items 4 to 6; amendment
-228, 228.3 items 5 to 8): a made-up case folder with made-up bytes in place of the two
-workbooks, and a stand-in for the package's command ``case-to-json`` in the made-up clone,
-which writes its files and its record as its plan says (no real workbook is read or written).
-The stand-in is a regular package ``sketch2sim`` at the clone's root, which is the line's folder
-and its PYTHONPATH, so Python finds it before the editable install of the real package, whose
-finder comes last.
-"""
-
 from __future__ import annotations
 
 import hashlib

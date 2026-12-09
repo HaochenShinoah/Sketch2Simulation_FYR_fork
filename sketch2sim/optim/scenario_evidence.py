@@ -1,5 +1,3 @@
-"""Isolated, report-only W9 evidence for verified designs. No simulator dispatch."""
-
 from __future__ import annotations
 
 import hashlib

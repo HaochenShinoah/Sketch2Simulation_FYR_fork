@@ -1,23 +1,3 @@
-"""What a search logs for the paper (sprint brief A-S1, section 6).
-
-Three files in the search folder, beside E1's ledger:
-
-* ``paper_ledger.jsonl``: one line per E1 row, joined on ``eval_id`` (:data:`FIELDS`):
-  the seed and arm, the evaluation index among the search rows, the wall time around
-  the ``evaluate`` call, convergence, feasibility, the failure class, the restarts, the
-  variable vector, the objectives, and the run's code and input hashes;
-* ``hv_curve.csv``: ``eval_index, hv_feasible_normalised, n_feasible``;
-* ``paper_summary.json``: the run's arm, seed, budget, rows, checks, stop rule, wall
-  time, restarts, feasible share, final hypervolume, front size and exit code; with the
-  handbook's switch ``--cards``, also the handbook's retrievals per agent and by mode
-  (:func:`handbook_counts`); and under ``front``, the counts of F1's delivered front
-  (:func:`front_counts`; ``STRUCTURE.md`` 4.10).
-
-The hypervolume frame has one definition only, A-S2's ``hv_frame`` module
-(``fixed_frame``, ``normalise``, ``hypervolume_curve``, ``write_frame``); this module
-calls it and never defines a normalisation or a reference of its own.
-"""
-
 from __future__ import annotations
 
 import hashlib

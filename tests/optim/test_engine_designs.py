@@ -1,8 +1,3 @@
-"""Tests of E3's two designs and its files (sketch2sim.optim.engine.designs and .record):
-the Morris trajectories and the Sobol design of points 6 and 7 of
-``orch_decisions_m_optimizer.md``, and the atomic files of the search folder (point 4).
-The SALib tests and the SciPy tests skip separately, each through its own fixture."""
-
 from __future__ import annotations
 
 import dataclasses

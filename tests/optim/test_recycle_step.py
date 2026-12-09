@@ -1,6 +1,3 @@
-"""Stand-in tests of the general recycle step (task 7): an invented case with two Recycles and its columns, the door's
-block as the step calls it (every label must be a registry id), and test (b) of task 2 on this step's code path."""
-
 from __future__ import annotations
 
 import inspect

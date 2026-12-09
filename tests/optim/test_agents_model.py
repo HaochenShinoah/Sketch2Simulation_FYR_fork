@@ -1,8 +1,3 @@
-"""The model of every agent (amendment 17; RULES.md, section 3, rules 10 and 14): the fork's
-model layer, ``sketch2sim/llm.py``, treats ``gpt-6.2-astra`` as it treated ``gpt-6-astra``,
-on each of its paths (the Responses API with and without background mode, and the Chat
-API). A fake client only: no model is called, and no key is used or sent."""
-
 from __future__ import annotations
 
 from types import SimpleNamespace

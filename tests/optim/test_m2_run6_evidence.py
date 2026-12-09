@@ -1,5 +1,3 @@
-"""Exercise M2's read-only Run 6 intake with a separately observed fake owner outcome."""
-
 import json
 import shutil
 import subprocess

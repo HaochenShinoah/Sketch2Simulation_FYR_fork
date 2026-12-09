@@ -1,27 +1,3 @@
-"""The plain base folder: one gated base case and the plain inputs a search needs.
-
-Sprint brief A-S1, section 7.1 (``docs/optimization/sprint/BASE_FOLDER.md``, binding for
-every stream once pushed). One folder, never edited after writing:
-
-* ``base.hsc``, the gated, saved base case;
-* ``plain_base.json``, the index (:data:`INDEX_KEYS`);
-* ``gate_inputs.json``, ``lookup.json``, ``physical.json``, ``spec_manifest.json``,
-  ``d0_record.json``, ``gate_record.json`` (:data:`FILES`);
-* ``base_reads.json`` (optional).
-
-:func:`write_plain_base` writes one (the spec loop of stream B-S1 calls it; the bench
-exporter of D1 folders calls it); :func:`check_folder` reads one back and refuses it on any
-problem (a changed hash, a missing or unknown key, a gate status other than ``ok``, a
-search and a reporting settings set that name different members ...).
-:meth:`PlainBase.lookup_plan` gives the two fields that ``base_lookup.case_lookup`` reads
-(``lookup_names`` and ``column``).
-
-The exporter of accepted D1 folders (bench) is ``plain_base_bench.export_from_d1``.
-
-No number of any case is written here: every value comes from the folder's files, except
-the named DEFAULT constants.
-"""
-
 from __future__ import annotations
 
 import copy

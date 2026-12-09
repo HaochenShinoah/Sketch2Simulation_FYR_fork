@@ -1,16 +1,3 @@
-"""Tables in memory, problem lines, and the rules of a cell's content.
-
-A :class:`Table` is one sheet as rows of cells: the reader makes it from a workbook, and
-``from-json`` makes it from the two JSON files before it writes the workbook. The rules of
-a cell's content (:func:`check_cells`) are the same for both, so ``from-json`` refuses
-what ``check`` would refuse, naming the same cell.
-
-A :class:`Problem` is one line of a command's output. It names a code and a place: a sheet
-and a cell, or a file and a key path, or both. It never holds a value, an id or a label of
-the sheet: a key path names a key of the two formats by its name and any other key (a
-component, a constant) by its position.
-"""
-
 from __future__ import annotations
 
 import datetime

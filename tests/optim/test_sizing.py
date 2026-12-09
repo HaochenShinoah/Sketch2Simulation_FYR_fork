@@ -1,12 +1,3 @@
-"""E2's sizing and the cs4 unit-to-correlation table (sketch2sim/optim/sizing.py).
-
-Test data: the shipped workbook; the cs4 manifest's unit ids; probe 11's oracle record
-(temperatures and duties at the reference feed, old basis, arithmetic data only);
-session G's test values for a floating-head exchanger (Turton's Table A.4 as session G
-read it for Example 7.10: B1 1.63, B2 1.66, F_M 1, tests/optim/test_metrics.py).
-Formulas over these inputs are identities and labelled so.
-"""
-
 from __future__ import annotations
 
 import json

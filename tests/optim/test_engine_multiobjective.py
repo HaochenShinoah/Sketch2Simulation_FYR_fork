@@ -1,10 +1,3 @@
-"""Tests of the multi-objective harness problems
-(sketch2sim.optim.engine.harness.multiobjective).
-
-numpy and the harness's stand-in; torch and BoTorch 0.18.1 (each test that needs them
-skips when absent) for the comparisons with BoTorch's own classes; SciPy and moocore
-(skipped when absent) for two checks of the module's claims. No HYSYS, no Evaluator."""
-
 from __future__ import annotations
 
 import dataclasses

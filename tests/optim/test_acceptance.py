@@ -1,6 +1,3 @@
-"""The acceptance checker's judgement on stand-in readings (brief A-S1, intake, task 2;
-ACCEPTANCE.md). No HYSYS; every name and number is made up."""
-
 from __future__ import annotations
 
 import contextlib

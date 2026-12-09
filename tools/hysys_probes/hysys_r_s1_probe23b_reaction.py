@@ -1,38 +1,3 @@
-"""R-S1 probe 23b (BRIEF_R-S1_steps.md, task 5; part P7): probe 23 (frozen at 71b31b6) with one change, the return
-fraction of the new tee (RETURN_FRACTION). The general reaction step on HYSYS, open loop, on a copy of the case of a
-passed D0 run. Bench driver (bench inputs and cs4 names stand here). Frozen once it has run on HYSYS.
-
-In order, each step recorded in <try folder>/probe23b_record.json, every COM call in d0_events-style lines of
-<try folder>/events.jsonl as it comes:
-  0. start: sketch2sim.__file__, this folder's commit and git status (RULES.md section 6).
-  1. inputs, read only: the D0 run folder (--d0-from: its d0/<run id>/d0_record.json and completed.hsc); the reactions and
-     limits (--reactions, read by reaction_step.read_reactions; --reactions-ref names the git commit it came from, and its
-     SHA-256 is recorded; a draft sheet makes this a part test); the bench manifest
-     tests/optim/fixtures/cs4_inputs/spec_manifest.json (the feeds S1 and S3 and the units upstream of the beds).
-  2. the bench writes, by code, before HYSYS (bench_writes): each with its origin. From the bench manifest (by "bench"):
-     the two feeds, V-101's pressure drop, P-101A/B's outlet pressure and efficiency, E-101's and H-101's pressure drop and
-     outlet temperature, C-101A/B's outlet pressure and efficiency, the splits of the compressor's tee. From the bench block
-     that D0 ran (its completion.tears, by "bench"): the estimates of RCY-1 and RCY-2. Allowed by the advising session (2 Dec,
-     about 08:25 UTC; "bench input chosen by R-S1, allowed by the advising session; no bench file holds it"): the new tee
-     after P-101A/B with all flow forward but RETURN_FRACTION (1e-6) to the return line (probe 23b's one change: in try
-     P7-1 HYSYS took the split (1.0, 0.0) without an error and both fractions then read back empty; the advising session
-     allowed 1e-6, 2 Dec, about 08:50 UTC); RCY-3's estimate at zero molar flow, first at the fresh toluene feed's
-     temperature and composition and P-101A/B's outlet pressure, then, after the first release, at the pump outlet's
-     temperature and pressure and the drum liquid's composition as HYSYS reads them.
-  3. the light gate: the marker first and exclusively, no other marker, the census, both protected oracle cases hashed;
-     the D0 case COPIED into the try folder, and only the copy opened.
-  4. HYSYS: the session's start check; open the copy; the bench writes under one hold, one release, the wait until
-     IsSolving reads false; RCY-3's estimate refined, one more release; every Recycle stays ignored; then
-     reaction_step.run(block, d0_record, reactions, {}, limits=limits) with a minimal block (call, hold, release,
-     wait_idle; every label must be a registry id with status verified or recorded); its record is
-     <try folder>/steps/1_reaction.json. No model call. The session quit; a wall deadline (default 30 min) ends only the
-     session's own HYSYS.
-  5. after: the census until no new AspenHysys.exe runs (at most 3 min), the protected hashes, the marker removed only when
-     clean, files_sha256.json.
-Exit codes: 0 the step's record reads ok; 1 the step ran and is not ok, or a write failed; 2 refused before HYSYS;
-5 a protected hash changed; 9 a HYSYS left or an error after the start (marker kept); 11 the wall deadline.
-"""
-
 from __future__ import annotations
 
 import argparse

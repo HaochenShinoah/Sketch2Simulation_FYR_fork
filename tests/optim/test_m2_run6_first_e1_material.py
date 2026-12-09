@@ -1,5 +1,3 @@
-"""Exercise the first-E1 historical custody in stand-ins without launching a process."""
-
 import hashlib
 import json
 import os

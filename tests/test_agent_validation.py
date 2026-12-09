@@ -1,5 +1,3 @@
-"""Structural validation of the coding agents' answers and .env parsing."""
-
 from __future__ import annotations
 
 import json

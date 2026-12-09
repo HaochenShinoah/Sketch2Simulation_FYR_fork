@@ -1,8 +1,3 @@
-"""The endpoint check ``tools/sprint/endpoint_check.py`` (stream C-R, task 3) on a stand-in
-client: no network, no key file, made-up answers and errors. The stand-in counts the calls,
-so that every case shows at most two calls, and keeps every request it got.
-"""
-
 from __future__ import annotations
 
 import importlib.util

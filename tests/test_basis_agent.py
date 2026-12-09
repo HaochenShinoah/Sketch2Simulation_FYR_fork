@@ -1,5 +1,3 @@
-"""Splicing the Basis agent's Steps 1-3 into the template."""
-
 from __future__ import annotations
 
 import pytest

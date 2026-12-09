@@ -1,11 +1,3 @@
-"""Tests of the design basis reader (``sketch2sim.optim.design_basis``).
-
-The cs4 file is the hand-written design basis of M1
-(``tests/optim/fixtures/cs4_inputs/design_basis.json``), whose values come from
-Turton's 4th edition and decision 15 (plan section 9.7). The renderings it tests were
-approved by Haochen on 2026-11-27 (the brief of the basis check, points 2 and 11).
-"""
-
 from __future__ import annotations
 
 import copy

@@ -1,32 +1,3 @@
-"""The deterministic settings loader C0 (plan section 5, row C0).
-
-C0 reads the settings workbook once per run, before HYSYS starts, so a bad
-workbook costs seconds:
-
-1. :func:`load_settings` reads the workbook's bytes once (:mod:`.workbook`
-   refuses every cell that could be read wrongly), checks each row, builds the
-   resolved settings and validates them with the pydantic model (:mod:`.model`).
-   A blank required row goes to ``blank_required`` for the Knowledge Agent
-   C1.1; a blank ``run_name`` is refused (decided 2026-11-12), because no source
-   can fill a folder name. A price dated outside the cost year is recorded in
-   ``basis_flags``, not refused.
-2. :func:`apply_fills` takes C1.1's fills (from M3) and re-validates them with
-   the same model; a fill that fails raises :class:`FillError` (C1.1's stop).
-3. :func:`freeze_settings` hashes the settings (canonical JSON of every key but
-   ``workbook``, ``workbook_sha256``, ``read_at`` and ``sha256``), writes
-   ``settings_resolved.json`` into the run folder and reports which settings
-   keys changed since the last frozen state and whether they start a new
-   search (A11c).
-
-Every list in the file has one canonical order (rows by their key, flags
-sorted), so re-sorting a Table in Excel changes neither the hash nor the report.
-
-:func:`run_c0` runs the three steps for one invocation: it resolves the run
-folder ``runs/<run_name>/``, refuses a changed image or Descriptor text under
-the same name (A11d), copies the workbook into the folder and freezes the
-settings.
-"""
-
 from __future__ import annotations
 
 import copy

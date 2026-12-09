@@ -1,22 +1,3 @@
-"""G2, the recovery ladder (sketch2sim/optim/recovery.py), and G1's error exit
-(sketch2sim/optim/monitor.py), on stand-ins and on the fake HYSYS backend.
-
-Every number is a fixture, never a HYSYS result. No test waits in real time: the backend's
-clock is virtual. No test can start HYSYS: the fake's guard is autouse, and every
-HysysSession comes from FakeHysys.session(). The renderings tested are those of
-orch_decisions_l_ladder.md (auto mode, for Haochen's confirmation).
-
-What no test here can show: that any rung cures a failed point on HYSYS. A failure region of
-the fake is deterministic in x and a Reset "cures nothing inside" it
-(orch_decisions_g_fake_backend.md, point 10). The cures shown below come from stand-ins
-marked SYNTHETIC: ScriptedContext (a scripted LadderContext) and PathFake (a fake whose
-failure depends on the path). No probe records any of their behaviours.
-
-The fake serves neither a bed's TubeDiameterValue, NumberOfTubes nor VoidFraction, so this
-file wraps the beds in a stand-in, as tests/optim/test_evaluator.py does (copied, not
-imported). TestItems checks session I's items I1 to I3, built in evaluator.py.
-"""
-
 from __future__ import annotations
 
 import ast

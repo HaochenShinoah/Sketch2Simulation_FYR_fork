@@ -1,31 +1,3 @@
-"""Held writes: a set of checked proposals written under the solver hold, then one release.
-
-Brief B-S1, step 6. :func:`write_held` writes every proposal inside the hold
-(``solver.CanSolve.put``: many writes, one solve on release), logs each write with its
-outcome, records a COM error on one write without stopping the others, releases under a
-deadline (``session.deadline``: the session kills only its own HYSYS when the release
-outlasts it) and waits for the solve to settle (``solver.IsSolving.get`` read until
-False, inside the same deadline). A release that outlasts its deadline is logged and its
-``SessionTimeout`` raised again, for the loop to decide.
-
-A proposal names its object by kind and HYSYS name; :data:`TARGET_WORDS` maps the kind
-to the lookup's word (a unit's kind goes to ``operation``). Its member is a dotted path:
-for ``put`` the last name is set, for ``call`` the last name is called with the value and
-the unit (``Temperature.SetValue(value, "C")``, ``ComponentMolarFraction.SetValues(list,
-"")``, ``Goal.SetValue(value, "kgmole/h")``).
-
-Each write is logged before it is made (``write_begin``), so a write that blocks leaves
-its proposal in the log. A member that HYSYS may drop under the hold
-(:data:`NOT_UNDER_HOLD`: ``NumberOfTrays`` is negative there, ``CondenserType`` untested)
-is never written here; it is recorded as a failed write, for the caller to write with
-the solver free. The settle poll checks its own time and leaves once the deadline has
-passed, so the session's deadline raises; when it does not, :class:`SessionTimeout` is
-raised here. A release that raises, whatever the error (a :class:`SessionError`, or a
-COM error once the wall watchdog has ended HYSYS), is logged as ``release_error`` and
-carries the :class:`WriteResult` as the error's ``write_result``, so the door logs the
-writes that were made as made.
-"""
-
 from __future__ import annotations
 
 import datetime as dt

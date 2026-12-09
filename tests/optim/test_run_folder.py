@@ -1,27 +1,3 @@
-"""The run folder runs/<run_name>/ and the bookkeeping of run_c0 and of ``run``.
-
-Pins (review findings in brackets):
-
-* a refused workbook writes nothing, through run_c0 and the ``run`` command
-  (exit 2) [28];
-* a refused image leaves every file of the folder as it was, even when the
-  workbook was edited too, through run_c0 and ``run`` (exit 4) [35];
-* the decided fork/ layout, stated with literal path parts [36];
-* the Descriptor text: once recorded, a missing or different text is refused
-  and nothing is written; RunFolder.record_input records it in the invocation
-  that wrote it and refuses a different one later [4, 6, 25];
-* settings/<sha256>.json is written once and never rewritten, and a damaged
-  one is reported as unreadable rather than crashing C0 [24, 45];
-* the fields each invocation leaves in run_manifest.json, including the stops
-  for blank required rows and for a failed C1.1 fill [45];
-* the manifest guards the folder: a manifest of another run, an unreadable
-  manifest and frozen settings without a manifest are refused, while a
-  hand-copied fork/ build is accepted [27, 45];
-* the workbook is read once: its copy, its recorded sha256 and the settings
-  come from the same bytes [10];
-* the ``run`` command survives text that its console cannot encode [15].
-"""
-
 from __future__ import annotations
 
 import datetime as dt

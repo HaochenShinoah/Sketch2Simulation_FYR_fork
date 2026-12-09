@@ -1,6 +1,3 @@
-"""Stand-in tests of the reaction step (R-S1, part P7). No HYSYS: the fake of
-``r_s1_helpers`` (a ``FakeHysys`` subclass) and the door's block as the step calls it."""
-
 from __future__ import annotations
 
 import ast

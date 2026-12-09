@@ -1,9 +1,3 @@
-"""The plain base folder (sprint brief A-S1, step 1; section 7.1): write one from the fake
-backend's synthetic inputs, read it back, and refuse every broken form.
-
-No HYSYS: the folder's ``base.hsc`` is a few synthetic bytes, never opened.
-"""
-
 from __future__ import annotations
 
 import copy

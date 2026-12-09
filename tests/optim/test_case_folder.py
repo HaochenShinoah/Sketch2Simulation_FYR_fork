@@ -1,18 +1,3 @@
-"""The folder ``case`` (amendment 251, 251.3 step 6): the seven case studies of the
-optimization layer, the development case cs4 and Test1 to Test6, each as its two workbooks
-with its settings workbook and its drawing, and the two scripts at the top. This file takes
-the tests of the two folders that ``case`` replaced, ``case_studies`` (the JSON form) and
-``case_studies_excel`` (the workbook form), where their claims hold on the new tree.
-
-These tests compare files with files: the workbooks of a case and their conversion with the
-chain's own checks, and cs4's with its JSON originals in
-``docs/optimization/sprint/dev_cases/cs4``. They copy no value of a case into this file. The
-contents of a case's files stay inside the helpers: what leaves a helper, and so what a test
-holds and what a failure prints, is a boolean, a count, a hash, a file's name, the name of a
-fact, or the code words and places of the package's lines, which name a sheet, a cell or a
-place and never a value. The files that git ignores in the folder (Excel's lock files
-``~$...``, ``Thumbs.db`` and ``desktop.ini``) are left out of every listing."""
-
 from __future__ import annotations
 
 import hashlib

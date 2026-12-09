@@ -1,5 +1,3 @@
-"""The thirteen approved OpEx inputs through C0, including fills and project copies."""
-
 from __future__ import annotations
 
 import json

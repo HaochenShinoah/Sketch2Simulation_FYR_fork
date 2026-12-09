@@ -1,17 +1,3 @@
-"""The spec loop: fill, check, write held, release, read what is unsolved, repair.
-
-Brief B-S1, step 8 (section 7 gives :func:`run_spec_loop`). Round 0 writes the filler's
-proposals under one hold, runs each column once and reads the status. While something
-is unsolved and fewer than ``max_rounds`` repairs were made, the filler's repair chooser
-picks one action of the closed menu (``values_agent.REPAIR_MENU``): change one value
-inside its range, switch the column's specification pair, reset and run the column,
-raise the column's cap once, or stop. A column started on its start pair is switched to
-its ``final_pair`` (purity with the reflux ratio) as soon as the start pair has solved,
-in a round of its own that is not a repair; the result names the pair active at the end. The chooser is part of the filler, so that stream
-A-S3 can pass its own without editing this file. Every round is a line of
-``rounds.jsonl`` and every proposal a line of ``proposals.jsonl`` in ``out_dir``.
-"""
-
 from __future__ import annotations
 
 import json

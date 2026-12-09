@@ -1,5 +1,3 @@
-"""Extractor Agent (A2): description (+ optional sketch) -> structured JSON IR."""
-
 from __future__ import annotations
 
 import json

@@ -1,6 +1,3 @@
-"""``base_lookup.case_lookup`` on a recording stand-in of the COM tree (brief A-S1, task 3,
-point 4). No HYSYS; the names are made up."""
-
 from __future__ import annotations
 
 from pathlib import Path

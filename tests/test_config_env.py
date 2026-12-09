@@ -1,5 +1,3 @@
-"""The .env reader must accept what Windows tools actually write."""
-
 from __future__ import annotations
 
 from sketch2sim import config

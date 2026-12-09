@@ -1,8 +1,3 @@
-"""A1 from the base folder's hand-over note (brief B-S2, task 2; STRUCTURE.md 4.8), on a
-made-up base folder: a pump, a heater, two plug-flow beds with a cold-shot mixer, two
-coolers, a flash drum, a tee, a Recycle, a compressor and a column; with and without
-``handover.json``. Every name and number here is made up and belongs to no case."""
-
 from __future__ import annotations
 
 import ast

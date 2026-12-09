@@ -1,25 +1,3 @@
-"""Stand-in tests of FIX-COND: the utility of a column's condenser at the export.
-
-A condenser is isothermal: the screening sizing takes it at one temperature, its top
-product's, against both ends of its utility (``screening_sizing._exchanger``), and the
-plan's own rule for a cooling duty takes cooling water only when both ends clear the
-cooling water's supply and its return by ``sizing.dT_min_C``
-(``screening_sizing.utility_for_duty``). The export chose the condenser's utility by
-``d0_driver.utility_for``, which tests the outlet end against the supply alone. So a
-condenser that lay less than ``dT_min`` above the cooling water's return kept cooling
-water in the base's manifest, and the search, which holds that one utility for every
-row, could not size the condenser in a row whose top drifted onto the return.
-
-``d0_driver.condenser_utility_for`` takes the plan's two-end rule for the condenser; the
-export calls it for the condenser and keeps ``utility_for`` for the reboiler, and
-``utility_for`` itself keeps its outlet rule for coolers and heaters. The utility rows
-are made up (cooling water from 30 to 40 C, a refrigeration row, a steam row; ``dT_min``
-10 K), and the column and its products have made-up names. The readers' follow-up adds
-two tests: the same rule on the rows read from the settings template, and the screening
-path of a column's condenser on the refrigeration row, on the small plant of the
-engine's tests. No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import dataclasses

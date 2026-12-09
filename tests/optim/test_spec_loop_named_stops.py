@@ -1,34 +1,3 @@
-"""Stand-in tests of two named stops before HYSYS (B-S1's helper, task H9; amendment 21A,
-section "REVIEW_C", items 20 and 22: the findings R24 and R26).
-
-R24, the stop ``fork_skipped`` of stage d0. The fork's script leaves a listed stream
-unconnected with its call ``skip(unit_key, stream_key, reason)``, which
-``d0_driver.read_fork_build`` reads into ``ForkBuild.skips``; D0 would build the case
-without that connection. ``d0_driver.d0_arguments`` raises ``ForkSkipped`` (a
-``D0DriverStop`` with the code ``fork_skipped``) when the folded build's ``skips`` is not
-empty: after the fold and the check of a drawn reflux return, before every other check.
-It asks one question per distinct skip, in the order of ``skips``; a pair skipped again
-for another reason takes a count in its id (B-S1's change after the review of its code).
-
-R26, the stop ``no_template`` of stage loop. ``stage.stop_on_other_order`` raises the
-``LoopStop`` ``no_template``, after its stops ``long_order`` and ``reaction_part``, when a
-unit of D0's record (``structure_operations``) has a type that is no key of
-``templates.TEMPLATES`` other than ``feed``, no member of ``stage.PLUG_FLOW_TYPES`` and not
-``recycle``. It asks one question per such unit, sorted by the unit's name.
-
-The interface is B-S1's (its message of 2 Dec, 22:58 UTC), and these tests come before its
-code: at 877380f each fails at its own assertion. A name the code does not have yet is read
-with ``getattr``, and a stop that is not raised gives None (:func:`_stop_of`), so that no
-test stops at collection or on an exception of its own.
-
-Neutral ids only. Stage d0's builds are the stand-in shapes of ``test_spec_loop_reflux_fold``
-(column Q1, tee Q2, ...; streams W1, ...; HYSYS names U1, ... and N1, ...), and stage d0
-runs as ``test_spec_loop_fold_wiring.run_stage_d0`` drives it. Stage loop runs on the
-neutral case of ``test_spec_loop_general_case`` (the heater N-Q2 and the column N-Q1), with
-D0's record edited as ``test_spec_loop_stage.test_a_d0_record_with_a_recycle_stops_before_hysys``
-edits it. No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import dataclasses

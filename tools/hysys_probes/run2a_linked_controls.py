@@ -1,10 +1,3 @@
-"""Run 2a's two linked point attempts on a caller-owned, authenticated case.
-
-The caller owns the held, release/quiescence and stage-1/settled deadlines. This
-module creates no case, application, worker or COM apartment. Each point retains
-only the controlling case identity across release. Object lookups start anew.
-"""
-
 from __future__ import annotations
 
 import hashlib

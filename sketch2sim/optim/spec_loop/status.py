@@ -1,20 +1,3 @@
-"""The open case's objects by name, and what is unsolved in it.
-
-Brief B-S1, step 6. :func:`make_lookup` is a generic form of the gate's lookup
-(``gate.Lookup``): ``lookup(word, name)`` with the gate's words ``stream``,
-``energy_stream``, ``column_flowsheet``, ``recycle`` and ``operation``, and the spec
-loop's own words for the parts of a column: ``column_specification``,
-``tray_section``, ``condenser`` and ``reboiler``, named ``<column>/<part>``. It does
-not import the bench planner (``specification_exec.case_lookup``).
-
-:func:`read_status` reads, per unit of the :class:`CasePlan`, whether its product
-streams' temperature, pressure and molar flow are known, and per column whether it
-converged, its degrees of freedom, ``IsValid`` and each active specification's error
-(registry: ``real_variable.IsKnown.get``, ``column_flowsheet.CfsConverged.get``,
-``DegreesOfFreedom.get``, ``IsValid.get``, ``column_specification.ErrorValue.get``). A
-read that fails counts as unknown and is kept with its error.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Mapping, Sequence

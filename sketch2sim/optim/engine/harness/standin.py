@@ -1,15 +1,3 @@
-"""A stand-in for E1 on the harness's analytic problems (point 14 of
-``orch_decisions_m_optimizer.md``: "The harness's stand-in evaluator applies E1's
-refusals: bounds, base row first, x naming exactly the candidates, and check subjects
-converged and of the allowed origins").
-
-It keeps its rows in memory (``rows``, the list the loop reads), serves a request that is
-already a row (same base case and x for a search row; same origin and ``verifies`` for a
-check row), raises E1's ``BudgetSpent`` when ``solve_budget`` search rows are stored, and
-writes each row in E1's shape. A crashed point is a stage-1 failure with the label
-``column_unconverged``; a check row of an analytic problem solves to the same values.
-"""
-
 from __future__ import annotations
 
 import copy

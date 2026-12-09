@@ -1,11 +1,3 @@
-"""Tests of tools/sprint/prompt_audit_aid.py, the aid of the reading of a chain run's prompt audit
-(amendment 150, 150.3, items 1 and 2; 150.4, item 1 (c); amendment 151, 151.1; amendment 160,
-160.3, items 3 and 4; amendment 169, 169.2, item 2), on a made-up run folder and a made-up git
-repository: its classes by code, its masked contexts, its check against the audit's own hit
-lines, its line that compares the two audits, its two outputs (in the counts alone, an audit's
-lines of a known form only and the files that hold fixed text), its refusals and errors, and
-that it writes nothing into the run folder. Every number, text and file here is made up."""
-
 from __future__ import annotations
 
 import hashlib

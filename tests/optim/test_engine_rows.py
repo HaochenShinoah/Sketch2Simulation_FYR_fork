@@ -1,5 +1,3 @@
-"""Tests of the read-only row views of E3 (sketch2sim.optim.engine.rows), on plain rows."""
-
 from __future__ import annotations
 
 import copy

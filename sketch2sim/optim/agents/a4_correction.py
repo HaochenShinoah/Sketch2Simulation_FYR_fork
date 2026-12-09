@@ -1,29 +1,3 @@
-"""Agent A4: the self-correction of a run (stream A-S3; ``BRIEF_A-S3_self_correction.md``).
-
-A4 reacts to three triggers that the observer of a run (``monitor.A4Observer``) finds in
-E1's rows: a crash of HYSYS (``crash``), a cluster of failed points (``cluster``) and a
-base case that does not converge (``base_unconverged``). It chooses one action from a
-closed menu; a check in code accepts or refuses the choice; code applies it. Tier 1 of
-the menu is ``continue``, ``reset``, ``restart`` and ``stop``, and it is what a run and
-the model check offer by default; ``stop`` is withheld once the search has reached the
-engine's last phase, and at a cluster it is offered only where the cluster is decided at
-a live search request of a phase before the last one (``withheld_case``).
-``shrink_bound`` (tier 2) is built and offered only
-when the observer is made with ``menu_tier=2``, and only before the Morris-to-Sobol
-boundary. ``relax_limit`` (tier 3) is not built and never offered.
-
-This module holds what both the observer and the agent use: the menu, the trigger and the
-decision, the actions available for a trigger (worked out in code), the labelled fallback
-and the events log of a search folder (``a4_events.jsonl``); and the agent itself: the
-strict schema, the prompt, the check in code and the decider (``make_decider``), which
-calls B-S2's harness. The harness is imported when a decider is made, never at module
-level, so the observer runs with the agents off and before B-S2's harness is merged.
-
-What reaches the model is built from fractions of an interval, counts and ids only: no
-value or bound in natural units, no drawing, no record file of the fork and no text of
-any case (amendment 6, list "A-S3", item 10; amendment 4, item 7; RULES.md rule 16).
-"""
-
 from __future__ import annotations
 
 import dataclasses

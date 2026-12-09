@@ -1,5 +1,3 @@
-"""Read the fixed Run 6 owner receipt and project its accepted producer evidence for M2."""
-
 from __future__ import annotations
 
 import hashlib

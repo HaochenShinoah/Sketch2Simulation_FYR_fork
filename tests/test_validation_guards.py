@@ -1,5 +1,3 @@
-"""Guards against gaming the validators: comments, roles, category and helper edits."""
-
 from __future__ import annotations
 
 import pytest

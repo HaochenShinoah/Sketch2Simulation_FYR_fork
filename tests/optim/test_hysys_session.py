@@ -1,15 +1,3 @@
-"""HysysSession and its start check (decision 16), against a stand-in object model.
-
-No HYSYS and no Windows process is touched: the process table, the COM factory, the
-clock and the timer are stand-ins, and the tests of the real table replace
-``subprocess.run``. The stand-in object model offers only the members the session uses,
-each verified live (facts file sections 1, 2 and 13). The stand-in table keeps a start
-time beside each thread count and kills as the real table does (the identity first);
-its actions can be put off to a later listing, so that a process can appear or leave
-some polls late. The stand-in timer fires only when a test fires it, inside a block or
-after it has ended (the alarm thread that had passed ``threading.Timer``'s own check).
-"""
-
 from __future__ import annotations
 
 import inspect

@@ -1,5 +1,3 @@
-"""Read-only proof of the C0 settings that produced a search ledger's invocations."""
-
 from __future__ import annotations
 
 import re

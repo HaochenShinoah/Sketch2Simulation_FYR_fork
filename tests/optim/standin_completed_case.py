@@ -1,39 +1,3 @@
-"""A strict stand-in of D0's completed cs4 case, and the guard against the real HYSYS.
-
-For the tests of D1 (``sketch2sim/optim/specification_exec.py``), as the orchestrator's
-answers of 2026-11-28 to session F2's brief name it (``orch_decisions_f2_d1.md``, point
-11). It is session F2's own: it imports nothing of session B's stand-in.
-
-**The guard.** :data:`no_real_hysys` is an autouse fixture: a test module that imports
-it by name gets it in each of its tests, and no ``conftest.py`` changes. For the length
-of each test it replaces the real ``DispatchEx`` and the real Windows process table in
-``sketch2sim.optim.hysys`` by :func:`refuse_real_hysys`, and puts them back afterwards.
-Importing this module changes nothing.
-
-**The stand-in.** :class:`CompletedCase` holds the inventory of
-``fixtures/cs4_completed/completed_case.json``: the operations and streams of the
-completed case as the tracked d0 record sample reads them, the SRK package with no
-reaction set, and T-101's column flowsheet after D0's resize.
-
-- It offers exactly the COM members D1, ``HysysSession`` and the gate use. Each use is
-  logged in :attr:`CompletedCase.accesses` in the registry's form
-  ``object.member.access``, the member path as the code calls it (a RealVariable's
-  ``Temperature.SetValue`` is ``material_stream.Temperature.SetValue.call``). Any other
-  member raises AttributeError, and so does a put on a member that is not writable.
-- It has no physics. A write is applied at once; a release or ``cf.Run()`` "solves":
-  the column converges when exactly its three specifications are active and both stage
-  pressures are written (or as ``column_converges`` says), an ignored recycle reads 2,
-  a closed one ``recycle_results`` (1 by default), and every stream takes its solved
-  value from :attr:`CompletedCase.values`: probe 11's oracle record
-  (``tools/hysys_probes/results/probe11_cs4_oracle.json``) for the streams and duties it
-  has, as the stand-in's solved state, not a prediction, and the two beds' streams
-  computed by the reactor module from a law the test gives (:func:`two_bed_values`).
-- ``fail_at`` makes a use raise a COM error: ``"raise"`` (DISP_E_EXCEPTION with E_FAIL),
-  ``"access_denied"`` (E_ACCESSDENIED) or ``"stall"`` (the running deadline's timer is
-  fired first, as a call does that HYSYS answers only when the session kills it).
-  ``ignore_writes`` names uses whose write HYSYS accepts without effect.
-"""
-
 from __future__ import annotations
 
 import copy

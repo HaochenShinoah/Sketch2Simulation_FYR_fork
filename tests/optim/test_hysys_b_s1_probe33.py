@@ -1,28 +1,3 @@
-"""Stand-in tests of probe 33 (stream B-S1, section H5 of its note):
-``tools/hysys_probes/hysys_b_s1_probe33.py``.
-
-The probe's parts run against a small structural stand-in written here (:class:`Case`):
-a main flowsheet with one column (its tray section, its flowsheet's copies of the feeds
-and products), a unit with one ``FeedStream`` fed by the column's distillate, streams that
-read known once their state is written or a unit calculates it, and tees that solve by a
-rule each test sets: a tee with one outlet solves as left, only after its split (1.0,), or
-never. ``DeleteFeedStream`` takes the exported stream out of the main flowsheet too, or
-(a test's rule) leaves it. The session is a stand-in too (:class:`Session`): its hold and
-release are the solver's ``CanSolve``, as ``HysysSession``'s. Every name and number is
-made up, and no id names a role.
-
-The tests show the three parts in order: the form the fork's template builds, read back;
-the structure step of ``reflux_fold`` made under the hold, its lines logged, whether
-``DeleteFeedStream`` alone took the stream out; the tee with one outlet judged on a known
-feed, and the split (1.0,) written with the solver free only when the tee did not solve as
-left. A failed call ends its part; a fold that leaves the tee with two outlets skips part
-``tee``; the template's renames that fail are recorded and the fold takes the name read
-back. And the light gate holds as in probe 32: refusals before HYSYS starts, the marker
-made and removed, the protected cases hashed, only a copy of the case opened and closed
-without a save, a quit that failed keeping the marker. No test starts HYSYS
-(``fake_hysys.no_real_hysys``).
-"""
-
 from __future__ import annotations
 
 import hashlib

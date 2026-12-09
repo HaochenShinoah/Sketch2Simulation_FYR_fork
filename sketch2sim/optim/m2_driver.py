@@ -1,10 +1,3 @@
-"""Admission of a checked cs4 D1 base and the common M2 first-base/search invocation.
-
-The ordinary commands currently have no host release or base-store binding. Their
-only execution port is the explicitly separate test harness. No module imports
-a COM factory. The registered Run 6 historical audit uses an isolated interpreter.
-"""
-
 from __future__ import annotations
 
 import argparse

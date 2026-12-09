@@ -1,11 +1,3 @@
-"""The status page ``tools/sprint/status.py`` (stream C-R, step 7).
-
-On a throwaway repository with a local bare ``origin`` and made-up progress notes: the
-last commit of each stream branch, the "Next step" line of the note that the branch owns,
-every request addressed to a named stream, ``--run`` and its ``status.jsonl``, and nothing
-written in the working tree.
-"""
-
 from __future__ import annotations
 
 import importlib.util

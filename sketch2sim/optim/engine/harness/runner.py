@@ -1,17 +1,3 @@
-"""The harness's single-objective runs (point 14 of ``orch_decisions_m_optimizer.md``):
-the base row, a Sobol design of 2 (d + 1) points over all d variables, the ε pairs, the
-frozen reference point, then phase 2 until a stop, at a budget of a given number of
-evaluations per variable. The empty phase 0 exists only here: the runner calls the
-shared initial design and its own qLogNEI predecessor. Production uses the four-phase
-configuration of decision 17.
-
-A run writes ``rows.jsonl``, ``summary.json`` and ``run.json`` (and E3's own
-``search.json``, ``optimizer_config.json`` and ``screening.json``) into its folder,
-``benchmarks/m2/<problem>/qlognei_b<budget>/seed_<k>/`` (the budget in evaluations per
-variable is part of the arm's folder, so that the runs at 10 and 25 per variable never share
-one). Re-entry verifies a complete record before serving it. Occupied or incomplete folders are refused.
-"""
-
 from __future__ import annotations
 
 import math

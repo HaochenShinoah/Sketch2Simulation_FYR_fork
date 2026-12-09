@@ -1,8 +1,3 @@
-"""The bench exporter of D1 folders (``plain_base_bench``; moved out of ``plain_base.py``
-by brief A-S1 (intake), task 3, point 5), on a synthetic D1-shaped folder over the suite's
-stand-in D0 record and manifest. No HYSYS.
-"""
-
 from __future__ import annotations
 
 import hashlib

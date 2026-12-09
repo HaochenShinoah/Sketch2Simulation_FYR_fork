@@ -1,22 +1,3 @@
-"""Stand-in tests of ``spec_loop.reflux_fold``: the fold of a drawn reflux return (amendment
-20, 20.2.2; helper tasks H5, H7 and H7b; a mixer with one inlet and one outlet on the way,
-amendment 24, 24.2, item 8).
-
-The fork's build is a small script written here in the form the fork's template gives it,
-with neutral ids (units Q1, Q2, ...; streams W1, W2, ...; HYSYS names U1, ... and N1, ...;
-no id names its role), and its ``step7_unit_view.json`` and ``step9_topology.json`` are
-worked out from that build. The structure step runs on a stand-in case of the members it
-calls, through the spec loop's lookup. The guard runs on the gates' fork records
-(``tests/optim/fixtures/fork_records``), read as they are. No HYSYS, no model call.
-
-These are the stand-in tests of 20.2.2, point 12. Each fails where its code is not there:
-without the module (as at 5da8789) the file stops at collection, and against a stub of the
-module's API that folds nothing every test fails (a test that expects nothing to change
-first checks that the same function folds the plain shape, :func:`live`). The tests of two
-other streams' code (stage basis, B-S2; ``record_check``, A-S1) are marked to fail while
-that code is not in the checkout (the section "point 12's tests of the other pieces").
-"""
-
 from __future__ import annotations
 
 import contextlib

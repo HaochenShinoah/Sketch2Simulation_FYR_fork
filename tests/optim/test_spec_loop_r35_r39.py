@@ -1,33 +1,3 @@
-"""Stand-in tests of R35 and R39 (amendment 22, 22.8, item 9; task H9 of ``B-S1.md``).
-
-**R35, the keys of the start pair.** ``stage.keys_of(component, boiling, feed_z)``: the
-light key is the product component. The heavy key is the component that boils next above
-it among the components present in the column's feed (``feed_z[c] > 0``, the column
-feed's mole fractions as the stage reads them before the start pair), as
-``start_rule.bottom_keys`` takes its keys. A component of the case that is absent from
-the feed (fraction 0, or not given) is never the heavy key. When no component of the
-feed boils above the product, the stop is ``no_heavy_key``, as before.
-
-**R39, the free rounds' try length.** ``stage.builder_try_s()`` is the harness pin's
-``deadline_s`` for ``builder``. When ``sketch2sim.optim.agents._harness`` cannot be
-imported, it raises ``stage.HarnessMissing``, a ``RuntimeError``: it returns 0.0 in no
-tree (the advising session's ruling of 2 Dec, about 23:59 UTC). ``LoopDeps.builder_try_s``
-(default None), when given, is the try length. When it is None and the agents are on,
-the stage asks ``builder_try_s()``. With the agents off, the try length is 0 and the
-harness is not read. ``__main__.agent_seam`` passes the pin's value.
-
-The tests follow B-S1's interface (``B-S1.md``, section H9, at ``cbd074b``) and come
-before B-S1's code. On the code of ``cbd074b`` each test fails at its own assertion of
-the new rule, after its controls pass. So a name that the code does not have yet is read
-with ``getattr``, and today's ``keys_of(component, boiling)`` is called without
-``feed_z``: no test fails at a ``TypeError`` or an ``AttributeError``.
-
-Stand-ins only: made-up components with neutral names and made-up boiling points; a
-stand-in harness put in ``sys.modules``; the stage on the stand-ins of
-``test_spec_loop_stage.py`` and ``test_spec_loop_general_case.py``, imported and not
-edited. No test needs the real harness pin, so none skips. No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import dataclasses

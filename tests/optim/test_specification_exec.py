@@ -1,11 +1,3 @@
-"""Tests of D1's COM side, ``sketch2sim/optim/specification_exec.py``, on the stand-in of
-D0's completed cs4 case (``standin_completed_case.py``; orch_decisions_f2_d1.md).
-
-Every ``HysysSession`` here gets the stand-in's process table and dispatch; the guard of
-the stand-in module makes the real ones refuse in every test. Files are written only
-under ``tmp_path``.
-"""
-
 from __future__ import annotations
 
 import copy

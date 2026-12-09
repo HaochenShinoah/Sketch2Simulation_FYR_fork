@@ -1,28 +1,3 @@
-"""A2, the strategy agent (stream B-S2; brief section 4, step 2).
-
-After the Morris screening (phase 0) the engine's E4 fixes two fields for the rest of
-the search: which searched variables stay active and which of them are searched on a
-log scale (``engine.config.E4Fields``; decision 17 fixes the four phases, so there is no
-other choice). ``default_e4`` decides them by rule. A2 lets the model decide them inside
-the same rules, from the screening's own numbers:
-
-- with d <= ``KEEP_DEFAULT`` searched variables, every one stays active;
-- with more, the model keeps 6, 7 or 8 of the default's ranked first ``E4_OFFER``
-  (fewer when fewer have a mu*), and always every variable the default must keep: one
-  with fewer than half of its r effects, or one with no mu* on any usable metric;
-- a log scale only for an active variable whose lower bound is above 0.
-
-Every rule is checked in code; a breach is fed back and the model tries again (three
-tries, the harness). The fallback is ``default_e4``'s choice, labelled ``source``
-"fallback" and ``rules["a2_fallback"]``. With no screening result, or no usable metric,
-A2 is not called and the default is returned as it is (``source`` "default") with
-``rules["a2_not_called"]``.
-
-The model sees variable ids, bounds, the screening's counts and normalized mu*, the
-default's ranking and its choice; no drawing, no case text and no hand-written bound
-(with a skeleton file the bounds are A1's too).
-"""
-
 from __future__ import annotations
 
 import math

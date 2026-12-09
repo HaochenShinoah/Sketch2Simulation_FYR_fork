@@ -1,9 +1,3 @@
-"""Stand-in tests of the table "values by origin" (tools/paper/values_by_origin.py).
-
-A made-up chain run folder in the fields of STRUCTURE.md 4.5 (the write log) and 4.8 (the
-hand-over note); every name and number is invented. No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import csv

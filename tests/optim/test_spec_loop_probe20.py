@@ -1,12 +1,3 @@
-"""Stand-in tests of probe 20 (stream B-S1, step 3): ``tools/hysys_probes/hysys_b_s1_probe20.py``.
-
-The probe's functions run against :class:`fake_spec_flowsheet.FakeSpecFlowsheet` in
-temporary folders: each part logs before and after, every part, every release and the
-whole run keep their deadlines, the light gate refuses before HYSYS starts, and no
-protected oracle case is ever opened or copied. No test starts HYSYS
-(``fake_hysys.no_real_hysys``).
-"""
-
 from __future__ import annotations
 
 import hashlib

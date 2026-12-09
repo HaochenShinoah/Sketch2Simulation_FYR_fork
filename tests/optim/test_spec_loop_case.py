@@ -1,14 +1,3 @@
-"""Stand-in tests of ``spec_loop.case`` (stream B-S1, steps 8 and 9).
-
-D0's record comes from the command's ``--stage fork`` and ``--stage d0`` with ``--fake``
-on the crop-shaped stand-in (``b_s1_helpers``); the answer sheet is the committed draft
-sheet of the development case Oracle 2. The expected slots follow from the sheet's
-answers by the module's rules (an exchanger's drop is the difference of two answered
-pressures, a flash drum's the difference through an unanswered drum at its DEFAULT 0 kPa,
-the column's top pressure the reflux drum's plus the condenser's DEFAULT drop). No
-HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import contextlib

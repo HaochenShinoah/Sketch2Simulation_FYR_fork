@@ -1,8 +1,3 @@
-"""Stand-in tests of the renderer of PARTS.md (tools/paper/render_parts.py).
-
-A made-up PARTS table in a throwaway git repository under tmp_path. No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import subprocess

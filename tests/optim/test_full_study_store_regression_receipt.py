@@ -1,5 +1,3 @@
-"""First E1 and full search publish distinct states in their normal C0 transactions."""
-
 from __future__ import annotations
 
 import json

@@ -1,12 +1,3 @@
-"""Tests of D0's entry point and records (sketch2sim.optim.completion_run), stage 2.
-
-On the stand-in (``standin_fork_build.py``) and the cs4 fixtures; no HYSYS and no
-Windows process is touched (the guard ``no_real_hysys`` is autouse here). Tests write
-only under ``tmp_path``. The renderings tested are the orchestrator's answers to session
-B's brief of stage 2 (``orch_decisions_b_stage2.md``, 2026-11-28), decided in auto mode
-for Haochen's confirmation; the points cited are that note's.
-"""
-
 from __future__ import annotations
 
 import copy

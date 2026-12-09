@@ -1,15 +1,3 @@
-"""NG1 (a)'s reading of round 0 (``TIMELINE.md``, section 2, row NG1; amendment 12,
-12.2, item 1): every line of part ``round0`` of ``write_log.jsonl`` reads ``ok`` and
-``read_back_ok`` true. The column's preparation (``stage.prepare_column``: the
-iteration cap, for a partial condenser the add of its temperature's specification and
-its stage, and the switch-offs, by rule) runs inside round 0's action, so that a reset
-to the checkpoint d0 repeats it; its lines are written under part ``column``, round 0,
-as on Wednesday's run. The add is a call that writes no value (``read_back_ok`` null
-by design, 12.2, item 1.3; ``test_spec_loop_stage.py`` holds its test), so it is no
-line of part ``round0`` (B-S1's request 4, option (a)). The stand-ins' columns already
-hold the specification, so the add itself is not written here. Made-up cases; no
-HYSYS, no model call."""
-
 from __future__ import annotations
 
 import json

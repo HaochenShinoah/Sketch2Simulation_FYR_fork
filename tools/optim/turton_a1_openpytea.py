@@ -1,14 +1,9 @@
 """Turton et al. (2018) Table A.1 purchased-cost coefficients, as transcribed by OpenPyTEA.
 
-Seed of the ``correlations`` sheet of the settings workbook template (plan section 7.3,
-decision 13). Every row of OpenPyTEA's ``src/openpytea/data/cost_correlations.csv`` whose
+Every row of OpenPyTEA's ``src/openpytea/data/cost_correlations.csv`` whose
 source is "Turton et al. (2018) Table A.1" (94 of its 430 rows), at commit
 f863c507377b0c4308041d1604be6ed3678f1aec (2026-11-09), read on 2026-11-12. Numbers are copied
-exactly as the CSV writes them; the size units are respelled (m^2 -> m2, m^3 -> m3). All rows:
-form log10 Cp0 = K1 + K2 log10 S + K3 (log10 S)^2, cost year 2001, carbon steel, ambient
-pressure. The CSV has no pressure factors (C1-C3), bare-module constants (B1, B2) or material
-factors (F_M): those are transcribed by hand from Turton's Tables A.2 to A.6, and every row is
-re-checked against the book (plan section 7.3).
+exactly as the CSV writes them; the size units are respelled (m^2 -> m2, m^3 -> m3).
 
 OpenPyTEA (https://github.com/pbtamarona/OpenPyTEA) is MIT-licensed, Copyright (c) 2025
 Panji Tamarona; the notice is in sketch2sim/optim/settings/THIRD_PARTY_NOTICES.md.

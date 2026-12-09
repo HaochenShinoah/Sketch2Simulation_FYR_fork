@@ -1,9 +1,3 @@
-"""CLI for the registered analytical harness arms.
-
-The legacy single command keeps its historical path and scalar method. New
-standalone COBYQA and VehicleSafety commands require an explicit output folder.
-"""
-
 from __future__ import annotations
 
 import argparse

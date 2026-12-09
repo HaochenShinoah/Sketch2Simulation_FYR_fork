@@ -1,6 +1,3 @@
-"""``b_s2_helpers.ObedientModel``: every agent accepts its answer on try 1, on the made-up
-cases of the agents' own tests."""
-
 from __future__ import annotations
 
 import json

@@ -1,17 +1,4 @@
-"""Command line of the settings loader C0.
-
-    python -m sketch2sim.optim.settings new my_run.xlsx
-        copy the shipped template to start a workbook
-    python -m sketch2sim.optim.settings check my_run.xlsx
-        read and validate a workbook; write nothing
-    python -m sketch2sim.optim.settings run sketch.png my_run.xlsx [--runs-root runs]
-        C0 for one invocation: resolve runs/<run_name>/, refuse a changed image
-        or Descriptor text, copy the workbook, freeze settings_resolved.json
-
-Exit codes: 0 done; 2 the workbook (or a fill) was refused; 3 required rows
-are blank (C1.1 fills them from M3; until then fill them in the workbook);
-4 the run folder refused the invocation.
-"""
+"""Start a settings workbook from the template, check one, or freeze one for a run."""
 
 from __future__ import annotations
 

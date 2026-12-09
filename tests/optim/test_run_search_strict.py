@@ -1,8 +1,3 @@
-"""The bench module of a search with the strict engine (``tools/bench/run_search_strict.py``;
-amendment 19, 19.3, D3), and its refusal of the full-study run name, which moved here from
-``plain_base.py`` with its tests (amendment 28, 28.2, item 1). Stand-ins only: no HYSYS, no
-search."""
-
 from __future__ import annotations
 
 import importlib

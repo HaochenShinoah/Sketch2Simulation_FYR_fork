@@ -1,11 +1,3 @@
-"""Stand-in tests of the handbook tool (stream K-S1; briefs/HANDBOOK_RAG_2026-12-04.md, section 3,
-items 2 to 9): the loader and its refusals, stage 1 and stage 2 over made-up files, the guard, the
-one batched call and its deadline, the pin, the caches and the log.
-
-No service is called: the embedder is the module's stand-in (made-up vectors), and the fork's
-``embed_texts`` is replaced in every test by a function that fails the test if it is called. The
-cards are the module's made-up fixture cards, which name no process, no product and no species."""
-
 from __future__ import annotations
 
 import csv

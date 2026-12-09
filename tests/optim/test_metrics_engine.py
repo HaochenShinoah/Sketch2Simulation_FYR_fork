@@ -1,12 +1,3 @@
-"""E2's engine, the callable E1 calls (sketch2sim/optim/metrics_engine.py).
-
-Test data: the shipped workbook frozen in memory (its sha256 from the settings
-package), the hand-written cs4 manifest, probe 11's oracle record (old basis,
-arithmetic data only), and the fake HYSYS backend (tests/optim/fake_hysys.py), whose
-numbers are fixtures, never HYSYS results. No test starts HYSYS: the fake's autouse
-guard refuses the real one.
-"""
-
 from __future__ import annotations
 
 import copy

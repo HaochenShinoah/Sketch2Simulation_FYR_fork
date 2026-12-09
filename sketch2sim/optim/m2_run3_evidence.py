@@ -1,5 +1,3 @@
-"""Repeat the cs4 Run 3 producer's comparison on host-authenticated artifacts."""
-
 from __future__ import annotations
 
 import hashlib

@@ -1,14 +1,3 @@
-"""Stand-in tests of the pin ``source_sheet_sha256`` of the case workbook (amendment 226,
-226.5 item 5; amendment 227, 227.3 items 1 to 3): ``to-json --source-sheet`` checks a typed
-pin and fills an empty one, and says which in its record; without a source file an empty
-pin stays a refusal, and a file that is not a source sheet fills no pin; ``from-json
---empty-pin`` and ``compare --empty-pin``; and the first way of ``case-to-json`` (the source
-stays JSON).
-
-Made-up values only: the package's examples. No file of a development case is read or
-copied here. Each test writes only into its own tmp_path.
-"""
-
 from __future__ import annotations
 
 import hashlib

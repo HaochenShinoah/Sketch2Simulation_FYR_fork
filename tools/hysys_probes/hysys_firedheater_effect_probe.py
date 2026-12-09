@@ -1,12 +1,3 @@
-"""HYSYS COM probe 6: does an unsolved dynamic fired heater stop the rest of the case from solving?
-
-Case A: the benzene/toluene column alone (the probe-2 recipe) -> expect CfsConverged True; read
-the column-internals tuples. Case B: the same column plus a dynamic fired heater built the way
-the fork builds it -> does the column still converge? Case C: a heaterop replacement for the
-fired heater in the same case -> everything solves? Also: compressor efficiency change with a
-CanSolve toggle, and energy-stream duty read timing after a solve.
-"""
-
 from __future__ import annotations
 
 import json

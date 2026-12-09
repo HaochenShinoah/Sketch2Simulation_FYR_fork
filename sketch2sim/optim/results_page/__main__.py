@@ -1,26 +1,3 @@
-"""The command of the results page: ``python -m sketch2sim.optim.results_page --run RUNFOLDER``.
-
-The page of the run folder is ``NAME.results.html`` beside it, NAME and its folder taken from
-the absolute path of ``--run`` without following a link. ``--out FILE`` writes the page
-elsewhere, never inside the run folder. Each outcome prints one JSON line on standard output,
-and none echoes what was typed or holds a value of the run: ``{"code": "written", "page":
-PATH}`` (exit 0); ``{"code": "usage"}``, with the parser's usage text on the error stream, or
-with the rule that the arguments break (exit 2; ``-h`` is no option and gives this too, and
-so does a run folder without a name, the root of a drive); ``{"code": "no_page", "missing":
-WHAT}`` or ``{"code": "no_page", "unreadable": WHAT}`` (exit 3), WHAT the file or the key;
-``{"code": "internal"}`` (an error of the builder or of the command, among them a template
-file that is not there) or ``{"code": "write_failed"}`` (the page cannot be written, also
-where a folder stands at its place) (exit 5), with the traceback on the error stream. Where
-standard output cannot be written, the exit code alone is the answer.
-
-The page is written as UTF-8 through a temporary file beside it, the page's name with the
-ending ``.tmp`` (a fixed name: one that a stopped build left is replaced by the next build),
-and one replace, so that a page is whole or absent. A Ctrl+C ends with exit 130 and prints
-nothing, and the temporary file is removed: where the Ctrl+C came before the replace, the
-page's place is as it was (an older page stays whole); where it came after the replace, the
-new page stands.
-"""
-
 from __future__ import annotations
 
 import argparse

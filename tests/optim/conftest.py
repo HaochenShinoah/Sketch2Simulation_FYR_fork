@@ -1,10 +1,3 @@
-"""Fixture workbooks for the settings loader C0.
-
-Every fixture starts from a copy of the shipped template, so the tests follow
-the template; a test edits its copy through :class:`WorkbookEditor` (openpyxl,
-the way a user's Excel edit would land in the file) and hands it to C0.
-"""
-
 from __future__ import annotations
 
 import datetime as dt

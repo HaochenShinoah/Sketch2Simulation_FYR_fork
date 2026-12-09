@@ -1,5 +1,3 @@
-"""F1 on a real E1-schema ledger with inert check requests. All cases use test temp files."""
-
 from __future__ import annotations
 
 import copy

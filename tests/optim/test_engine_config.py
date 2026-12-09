@@ -1,7 +1,3 @@
-"""Tests of E3's configuration (sketch2sim.optim.engine.config): the optimizer settings,
-E4's deterministic default and ``optimizer_config.json`` (points 4 and 5 of
-``orch_decisions_m_optimizer.md``), on constructed settings, specs and screening results."""
-
 from __future__ import annotations
 
 import copy

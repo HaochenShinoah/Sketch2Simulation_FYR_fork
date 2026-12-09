@@ -1,14 +1,3 @@
-"""Stand-in tests of the case workbook at its edges: paths, files that are not workbooks,
-texts that a cell cannot hold, keys given twice, rows that nothing names, and the places
-that a problem names (the findings of the three readers of W-S1's review); the refusals
-that the advising session's rulings keep, each with its place and rule; and the two kinds
-that a comparison lists apart with exit codes of their own (keys in another order: 6; a
-reactions file's missing limits: 7).
-
-Made-up values only, from the package's examples; no file of a development case is read
-or copied here. Each test writes only into its own tmp_path.
-"""
-
 from __future__ import annotations
 
 import hashlib

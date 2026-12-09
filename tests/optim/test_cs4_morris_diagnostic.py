@@ -1,5 +1,3 @@
-"""Exercise the offline diagnostic entirely on synthetic phase records."""
-
 import copy
 import json
 

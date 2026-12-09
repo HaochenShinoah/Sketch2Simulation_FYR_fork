@@ -1,14 +1,3 @@
-"""A1's record names each slot that its candidate list leaves out (amendment 164, 164.4, item 2).
-
-``a1_input.json`` gets the key ``not_offered`` only when the candidate list of amendment 159
-leaves a slot out: one entry per slot left out, in the slots' order, with its ``id``,
-``equipment``, ``quantity``, ``unit``, ``base_value`` and ``reason``. The prompt is not built from
-it, so the model is shown what it was shown before, and a base with nothing left out writes the
-bytes that it wrote before (the pins ``A1_INPUT_OFF_SHA256`` of ``test_agents_cards``).
-
-On the made-up base folders of ``test_agents_a1_note``, through the helpers of
-``test_agents_a1_offer``: every name and number here is made up and belongs to no case."""
-
 from __future__ import annotations
 
 import dataclasses

@@ -1,20 +1,3 @@
-"""R-S1: D0's package write in plain words, beside its raw result, on the stand-in.
-
-The advising session's ruling of Thu 3 Dec, 09:25 UTC (for the next amendment). On
-machine A, HYSYS refuses a write of the property package name that the fluid package
-already holds: ``com_error`` -2147352567 (DISP_E_EXCEPTION) with the inner code
--2147024809 (E_INVALIDARG). So a passed D0 record showed an error text under
-``basis_change.writes.package``. The record keeps that raw text and gains one field
-beside it, ``package_write_outcome``, which says in plain words what happened.
-
-The change is additive only. The field stands only beside an error text, so a record
-whose package write returned ``ok`` is unchanged (``d0_record_sample.json`` among
-them). No other key of the record changes, ``writes`` keeps its keys and texts, and
-the package is written every time (decision 15 (5)). No HYSYS and no Windows process
-is touched: the guard ``no_real_hysys``, imported by name below, is autouse in this
-module.
-"""
-
 from __future__ import annotations
 
 import json

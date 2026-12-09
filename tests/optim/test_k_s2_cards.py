@@ -1,12 +1,3 @@
-"""K-S2's checker of the handbook card files, ``tools/sprint/check_handbook_cards.py`` (the
-page ``briefs/HANDBOOK_RAG_2026-12-04.md``, section 7, K-S2's row, task (3)).
-
-The tests write made-up card files into a temporary folder and pass fixture lists in place of
-K-S1's closed lists, so they run on K-S2's branch, which does not hold K-S1's module. The two
-tests at the end run only where ``sketch2sim/optim/agents/handbook.py`` (K-S1's) can be
-imported: the command with K-S1's lists, and the tree's own three card files.
-"""
-
 from __future__ import annotations
 
 import csv

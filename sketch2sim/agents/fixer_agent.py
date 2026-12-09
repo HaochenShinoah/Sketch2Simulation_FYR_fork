@@ -1,12 +1,3 @@
-"""Fixer (B4.1): runtime-error-driven repair of the generated HYSYS script.
-
-The Fixer may change Steps 1-3 (basis values) and Steps 4-6 (units, streams,
-connections). The helper block (Step 3b) and the save step (Step 7) are owned by
-the template and are re-inserted by the merge step before every execution, so
-edits there are discarded. ``validate_fixed_script`` checks a Fixer answer
-against the structure and the unit view before it is accepted.
-"""
-
 from __future__ import annotations
 
 import json

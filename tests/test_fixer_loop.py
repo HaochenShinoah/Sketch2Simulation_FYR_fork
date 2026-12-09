@@ -1,10 +1,3 @@
-"""Step 9 offline: merge -> execute (COM stub) -> runtime fixer -> retry.
-
-The generated script runs in a subprocess against the fake win32com layer of
-test_generated_script_runs; STUB_REJECT makes the first attempt fail, the
-(fake) fixer call clears it, and the second attempt succeeds.
-"""
-
 from __future__ import annotations
 
 import json

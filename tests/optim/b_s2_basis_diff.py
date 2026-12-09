@@ -1,24 +1,4 @@
-"""Compare the basis agent's block with the bench block: a log tool (brief B-S2, task 5).
-
-    python tests/optim/b_s2_basis_diff.py --check-folder DIR [--bench PATH]
-
-It reads the block with the greatest run id under ``DIR/basis/`` (the stage's complete
-result, ``STRUCTURE.md`` 3.1) and the bench block (by default
-``tests/optim/fixtures/cs4/cs4_completion.json``, the hand-written block of a bench run),
-writes ``DIR/basis_diff.json`` and prints one line: the path and the SHA-256 of that file.
-It prints no count, no name and no value. The file stays unread by the stream that owns
-the agent until the last run of record; the advising session reads it for
-``KNOWLEDGE_FLOW.md``. No instruction text of any agent changes because of it.
-
-What it compares (the inner ``block`` of the agent's file against the bench block):
-the package (``property_package.to``); ``substitute_units`` by ``unit_id`` (``from``,
-``to`` as a list, ``streams``, the number of ``hysys_names``); ``tears`` by
-``stream_id``; ``energy_streams`` by ``unit_id``. The agent's ``required`` and
-``columns`` have no counterpart in a completion block and are listed as such.
-
-Exit codes: 0 written; 2 refused input (no block, an unreadable file, or a
-``basis_diff.json`` that is already there: the tool writes it once per check folder).
-"""
+"""Compare the basis agent's block with the bench block."""
 
 from __future__ import annotations
 

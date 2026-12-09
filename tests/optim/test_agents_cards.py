@@ -1,11 +1,3 @@
-"""The handbook hook of the agents' harness, the off pins of B-S2's three wired agents, and the
-steps that wire them (``briefs/HANDBOOK_RAG_2026-12-04.md``, sections 3 to 5; amendment 119,
-119.3, 123.3). A fake model and B-S2's own stand-in retrieval with made-up cards: no test calls
-the model or the embedding service. The steps that take K-S1's helpers (``agents.handbook``)
-get K-S1's module where it is in the tree (a build) and a made-up module in its place where it
-is not (B-S2's branch: the fixture ``tool_module``); the last tests pin B-S2's lines and that
-made-up module against K-S1's module, and skip where it is not in the tree."""
-
 from __future__ import annotations
 
 import argparse

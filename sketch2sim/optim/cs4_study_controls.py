@@ -1,12 +1,3 @@
-"""Pressure and quench controls for the full cs4 study, exercised through a supplied port.
-
-E1's future full-study caller creates one StudyAttempt per _solve_phase, including
-G2 rungs and cold retries. apply_held replaces its ordinary primary-write loop.
-inspect_settled consumes fresh reads after E1 releases, waits, checks the column and
-obtains a stage-1 pass. The caller owns deadlines, COM qualification, D15 admission
-and the ledger. This component has no native binding, solver or recovery operation.
-"""
-
 from __future__ import annotations
 
 import math

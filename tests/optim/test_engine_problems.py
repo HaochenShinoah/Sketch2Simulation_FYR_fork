@@ -1,7 +1,3 @@
-"""Tests of the analytic test functions of the M2 harness (sketch2sim.optim.engine.problems).
-
-numpy only; no HYSYS, no optimizer package."""
-
 from __future__ import annotations
 
 import math

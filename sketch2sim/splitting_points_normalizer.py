@@ -1,26 +1,3 @@
-"""Insert explicit tees where one outlet port feeds several streams.
-
-Counterpart of ``mixing_points_normalizer``: the paper's Normalization Agent
-"inserts explicit mixing or splitting units" wherever the sketch violates the
-simulator's port constraints. The released code only handled the mixing side;
-without this step a compressor that feeds both a recycle and a quench line, or
-a separator whose overhead gas is split into recycle and purge, leaves one of
-the streams without a port to attach to.
-
-Rules
------
-* Single-outlet units (pump, compressor, expander, valve, heater, cooler,
-  preheater, pipe): if more than one stream leaves the unit, a tee
-  ``TEE_FROM_<UNIT>`` is inserted after it and all outgoing streams are moved
-  to the tee.
-* Two-port vessels (separator, flash, drum, tank, vessel, settler, reactor):
-  if more than one stream leaves the same port (connect_point ``overhead`` or
-  ``bottom``), a tee ``TEE_FROM_<UNIT>_<PORT>`` is inserted for that port.
-
-Columns, mixers, tees and component splitters are never touched. Safe to run
-repeatedly.
-"""
-
 from __future__ import annotations
 
 from typing import Any

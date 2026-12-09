@@ -1,13 +1,3 @@
-"""The tag branch of the chain's freeze page (amendment 70, 70.6, item 2; point 8, step 1, of
-``briefs/FIRST_ATTEMPT_RISKS.md``).
-
-Every other test of the chain hands it a stand-in page (``Hooks.freeze_md``), so
-``freeze_page`` returns before it asks git for the tag. Here a made-up git repository in
-``tmp_path`` stands in for the checkout (``run_case.REPO``), with a made-up page at
-``docs/optimization/sprint/FREEZE.md`` and the tag ``test-freeze``, and no hooks, so the real
-``git`` answers. No file of a test is read, no HYSYS starts and no model is called.
-"""
-
 from __future__ import annotations
 
 import argparse

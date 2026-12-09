@@ -1,6 +1,3 @@
-"""Stand-in tests of ``spec_loop.components`` (stream B-S1, task 2): the component read
-through the members probe 20 verified. Every number is made up. No HYSYS."""
-
 from __future__ import annotations
 
 from types import SimpleNamespace

@@ -1,23 +1,3 @@
-"""The configuration of a search: the optimizer settings, E4's deterministic default and
-``optimizer_config.json`` (schemas section 5; points 4 and 5 of
-``orch_decisions_m_optimizer.md``, 2026-11-28, auto mode, for Haochen's confirmation).
-
-* **Settings.** :func:`optimizer_settings` reads the ``optimizer`` block of the frozen
-  ``settings_resolved.json`` (each leaf a setting ``{value, unit, ...}``, as E1 reads
-  them). E3 reads the three stop limits only to decide where the search ends.
-* **E4's default** (point 5): rank the searched candidates by their largest normalized
-  mu*; keep the :data:`KEEP_DEFAULT` highest (with d <= 6, all), ties by the order of
-  ``variables.json`` among the variables that have a mu*; keep as well every variable left
-  with fewer than half of its r effects, so the count can exceed 6; when no screening
-  metric is usable, keep every candidate (:data:`NO_METRIC_RULE`). A variable that has no
-  mu* on any usable metric although enough of its effects survived is kept too, since the
-  evidence cannot screen it out (:data:`NO_MU_RULE`; session M's rendering). Log flag:
-  lower > 0 and upper >= :data:`LOG_RATIO` x lower. For M3, E4 may keep 6, 7 or 8 of the
-  default's ranked first :data:`E4_OFFER`, always with the under-sampled ones.
-* **The file.** Decision 17 fixes four phases. E4 chooses only the active variables and
-  their log-scaling flags. The workbook and the approved sequence supply all other fields.
-"""
-
 from __future__ import annotations
 
 import math

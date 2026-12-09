@@ -1,11 +1,3 @@
-"""The bench script of the checker's bench test (``tools/bench/acceptance_bench.py``;
-ACCEPTANCE.md, section 6; brief A-S1, intake, task 2, point 5) on a stand-in session.
-
-No HYSYS. The stand-in "case file" is the JSON text of a made-up flowsheet state: opening
-it reads the state, the edits change it, ``SaveAs`` writes it, so each saved copy shows
-its one edit. The names and values are made up.
-"""
-
 from __future__ import annotations
 
 import contextlib

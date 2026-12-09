@@ -1,34 +1,3 @@
-"""Stand-in tests of an open-book run's web step in ``spec_loop --stage loop`` (the
-flag ``--web`` with ``--web-block-case PATH``; amendment 22, 22.6, B-S1's line;
-amendment 30, 30.7, item 4 (e); ``STRUCTURE.md`` section 9).
-
-The rules shown:
-
-- **The flags.** ``--web`` needs ``--web-block-case`` (the case part of the web block
-  list), the case part needs ``--web``, and ``--web`` needs ``--agents on`` (the
-  builder's two calls) and stage ``loop`` (or ``all``). Each is refused before the run
-  folder, as C-R's ``run_case.py`` refuses the first two.
-- **The wrapper.** The command builds C-R's web wrapper over the run folder with both
-  parts of the block list (the general part is the wrapper's own default,
-  ``web_block_general.txt``; the case part is ``--web-block-case``) before the marker
-  and before any stage; a part the wrapper refuses refuses the command. The case part's
-  SHA-256 goes into ``command.jsonl``.
-- **The web step.** After the fill and before round 0's write: the plan (one
-  ``builder`` call), the searches and fetches through the wrapper, and the values call
-  (one ``builder`` call). Its open slots are round 0's slots of one number that the
-  fill left open or filled with the model's own estimate (origin ``llm``); a kept value
-  that passes the door's own check takes that slot's place in round 0, with origin
-  ``web``, the page's SHA-256 as its ``ref``, by ``builder`` under the values call's
-  id. Both calls count among the build run's calls.
-- **gather.** A page that the block list refuses (``PageBlocked``) is no page fetched:
-  the next hit is asked. Only the addresses that a search returned are fetched.
-
-Made-up names, addresses, pages and numbers (the neutral case of
-``test_spec_loop_general_case.py``); no HYSYS, no model call, no network. Where the
-tree holds C-R's ``web_wrapper.py`` (a build), three tests also run against it;
-elsewhere they are skipped.
-"""
-
 from __future__ import annotations
 
 import hashlib

@@ -1,16 +1,3 @@
-"""Tests of the constraint catalogue (A8a; ``sketch2sim.optim.constraints``).
-
-Every read is fake: a dict stands for the HYSYS case (the fake backend), and the
-module never calls HYSYS. Where a value is a HYSYS read, it comes from the snapshot of
-probe 11's oracle (``tools/hysys_probes/results/probe11_cs4_oracle.json``,
-``snapshot.streams``), the converged cs4 case at the old basis.
-
-The entries are those of MANIFEST_SCHEMAS.md section 3, with shortened notes. They
-carry the renderings Haochen approved on 2026-11-27, so ``condenser_utility`` gains
-``"side": "above"``. The entries marked illustrative are test fixtures, not entries
-of any case.
-"""
-
 from __future__ import annotations
 
 import copy

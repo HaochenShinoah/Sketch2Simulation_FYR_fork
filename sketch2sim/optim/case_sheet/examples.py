@@ -1,16 +1,3 @@
-"""Made-up files for the self-check and the stand-in tests.
-
-The source sheet and the answer sheet are the examples of ``ANSWERS_FORMAT.md``: made-up
-names and numbers that belong to no case (``Comp-A`` to ``Comp-C`` stand where library
-names would go). A fuller made-up answer sheet and a made-up reactions file use every key
-of their formats: an answer at a unit's port, a stage count with its basis, a column's
-``not given``, answers to questions, a fitted range with bounds and other ranges, two
-parameter sets, a catalyst flag ``unknown``, a conversion reaction, and a limit with a
-pressure basis. A fuller made-up source sheet and a made-up drawing record use every key
-and shape that the source workbook holds. Each function returns a new object, so that a
-caller may change it.
-"""
-
 from __future__ import annotations
 
 import copy

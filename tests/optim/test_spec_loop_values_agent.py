@@ -1,10 +1,3 @@
-"""Stand-in tests of ``spec_loop.values_agent`` (stream B-S1, step 7; amendment 4, item 7).
-
-A fake harness with the signature of B-S2's ``run_agent`` (``_harness.py`` at its branch
-head): up to three tries, each checked by the caller's ``validate``, then the labelled
-fallback; only the agent ``reader`` may send an image. Every name and number is made up.
-"""
-
 from __future__ import annotations
 
 import json

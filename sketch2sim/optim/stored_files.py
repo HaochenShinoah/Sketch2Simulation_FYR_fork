@@ -1,17 +1,3 @@
-"""Reading the stored files of a run with their custody (brief A-S1, intake, task 3,
-point 6): the two helpers that the front and report code (``pareto_run.py``) used to take
-from a module written for one case's earlier runs, as general code.
-
-- :func:`single_invocation`: the one invocation of a run manifest with a given run id,
-  refused when the manifest is malformed or the id is missing or repeated.
-- :func:`stable_reader`: a file opened for reading with writes and replacement denied for
-  as long as it is open (Windows share-read), after :func:`plain_path` has checked the
-  path; the open file must be the file at the path.
-
-No name of any case or file is held here. Keeping protected files closed is the light
-gate's work, not this module's.
-"""
-
 from __future__ import annotations
 
 import os

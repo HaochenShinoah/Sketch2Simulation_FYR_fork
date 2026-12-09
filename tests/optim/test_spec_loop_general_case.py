@@ -1,29 +1,3 @@
-"""Stand-in tests of the general stage on a neutral case (B-S1's helper, task H8).
-
-The outside reviewer's finding R14 (amendment 21A, 21A.6, item 10): the general stage's
-tests ran only on a development case's section, with its bench sheet. These tests run
-the command (``python -m sketch2sim.optim.spec_loop --fake``, stages ``fork``, ``d0``
-and ``loop``) on a small case made up here, which belongs to no development case: one
-heater Q2 and one distillation column Q1 with a partial condenser; streams W1 to W5
-(their HYSYS names N1 to N5); components Alpha and Beta, and Gamma in the variant with
-two components heavier than the light key::
-
-    W1 (N1) -> Q2 -> W2 (N2) -> Q1 -> W3 (N3), the distillate: the product
-                                   -> W4 (N4), the overhead vapour
-                                   -> W5 (N5), the bottoms
-
-Each test names the rule of the stage it shows. Every number is made up here, and every
-expected value is worked by hand in a comment (``RULES.md`` rule 18). No HYSYS, no model
-call, no web request: D0 runs on ``standin_fork_build.StandinHysys``, the loop stage on
-``fake_spec_flowsheet.FakeSpecFlowsheet`` with the agents off (the fallback fill), and
-``case_basis`` is a stand-in whose arithmetic is made up (neither Underwood's nor the
-Trouton estimate).
-
-Not repeated here: the stop ``product_not_overhead`` (amendment 20, 20.3, R1 (a)) has its
-neutral tests in ``test_spec_loop_stage.py`` (B-S1, d70963e), and the empty ref of R21
-is B-S1's own (``test_spec_loop_templates.py``).
-"""
-
 from __future__ import annotations
 
 import hashlib

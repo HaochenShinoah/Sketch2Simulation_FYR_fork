@@ -1,5 +1,3 @@
-"""Test the approved cs4 workbook, historical identity, and C0 change reports."""
-
 from __future__ import annotations
 
 import copy

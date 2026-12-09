@@ -1,10 +1,3 @@
-"""Tests of the NSGA-II arm of the M2 harness (sketch2sim.optim.engine.harness.nsga2).
-
-pymoo and moocore are optional packages: every test that needs one skips without it. The
-test problem is ZDT1 (Zitzler, Deb and Thiele 2000) in d = 3 on [0, 1]^3 with a crash
-ball on the middle of its Pareto set, with or without one slack. No HYSYS and no E1: the
-NSGA-II rows never go through E1 or the stand-in."""
-
 from __future__ import annotations
 
 import json

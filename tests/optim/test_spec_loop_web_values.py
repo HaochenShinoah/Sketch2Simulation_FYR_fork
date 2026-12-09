@@ -1,16 +1,3 @@
-"""H3: the builder's web path in an open-book run (``spec_loop/web_values.py``, ``--web``).
-
-Stand-ins only. ``StandInHarness`` takes the keywords of B-S2's ``run_agent`` and applies
-the call's ``validate`` to its next answer, as the harness does. ``StandInWrapper`` has the
-names of C-R's ``web_wrapper.py`` (``search`` and ``fetch`` with ``call_id``, ``web``; the
-errors ``WebError``, ``WebCapReached``, ``WebUnavailable`` and ``PageBlocked``) and saves
-each page under ``web/pages/<sha256><suffix>`` as C-R's does. No test reaches the web,
-calls a model or starts HYSYS. Where the tree holds C-R's wrapper, B-S2's harness or P-S1's
-open-book audit (the integration branch), a test also runs against it; elsewhere that test
-is skipped. Every number below is made up; the guard list of the prompt test names the
-development cases, as a test may (RULES.md section 3, rule 22).
-"""
-
 from __future__ import annotations
 
 import ast

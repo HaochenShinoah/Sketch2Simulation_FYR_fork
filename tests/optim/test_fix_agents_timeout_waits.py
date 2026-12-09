@@ -1,18 +1,3 @@
-"""FIX-AGENTS, task 1: a request timeout of the transport gets the waits of a connection error.
-
-The fault (a search of record, amendment 203): the last agent call (A3) got three request timeouts
-in a row while the network path to the model's host was down, took its fallback, and the run ended
-not of record. The harness waited 120 s and 240 s only after the class ``APIConnectionError``,
-matched by name, so its subclass ``APITimeoutError`` (the SDK's error of a transport timeout, for
-example a connect timeout after the SDK's own retries) got no wait. The mend: such a timeout gets
-the same waits for A1, A2 and A3, and the try after it sends the same message again; the deadline
-per try, the number of tries and the record's fields stay as they were.
-
-No real sleep and no network: the harness's clock and sleep are replaced, and the calls are
-scripted. The errors are the SDK's own classes, raised as the SDK raises them
-(``raise APITimeoutError(request=request) from err``, with ``err`` an exception of the SDK's
-transport module). Every value here is made up for the test; no case is read."""
-
 from __future__ import annotations
 
 import json

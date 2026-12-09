@@ -1,14 +1,3 @@
-"""The audit's tokens against the package ``sketch2sim.optim.case_sheet``.
-
-It does for ``case_sheet`` what ``test_no_file_of_the_package_holds_a_token_of_the_audit`` of
-``tests/optim/test_results_page.py`` does for ``results_page``: every file of the package, line by
-line with its comments and docstrings, against the committed token list of
-``tools/paper/audit_no_cs4.py``, with that audit's own matcher, loaded as
-``tests/optim/r_s1_helpers.py`` loads it. The names of the package's files are fixed here, so that a
-new file cannot stay unseen. A hit names the file and the line, never the token. The audit tool and
-the package are not changed by this test.
-"""
-
 from __future__ import annotations
 
 from pathlib import Path

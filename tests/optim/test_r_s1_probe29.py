@@ -1,7 +1,3 @@
-"""Stand-in tests of R-S1's probe 29 driver (the whole order from cold: the loop without a column closed on the start-up
-set, the switch, then the loop through the column): the order, the snapshots, and no closure through the column when
-the final set does not converge (no HYSYS)."""
-
 from __future__ import annotations
 
 import importlib.util

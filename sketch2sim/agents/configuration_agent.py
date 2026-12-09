@@ -1,5 +1,3 @@
-"""Configuration Agent (B3): connect material streams to unit ports (Step 6)."""
-
 from __future__ import annotations
 
 import json

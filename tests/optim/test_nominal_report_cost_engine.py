@@ -1,7 +1,3 @@
-"""The nominal report without a strict cost module (amendment 19, 19.3, D3): it imports none,
-reads the study rule that a costing module outside the chain registers, and prints the purge
-figure of the chain's engine as null with its flag. Stand-ins only."""
-
 from __future__ import annotations
 
 import types

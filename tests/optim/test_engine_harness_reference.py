@@ -1,5 +1,3 @@
-"""Decision 11's post-run reporting from measured, authenticated analytic ledgers."""
-
 from __future__ import annotations
 
 import copy

@@ -1,15 +1,3 @@
-"""Stand-in tests of the start rule for a product at the bottom (task H6; amendment 20,
-20.3, R1 (b); the interface of ``progress/B-S1.md``, section "H6", with B-S1's answer to the
-helper's question 5).
-
-No HYSYS, no model call, no file of a case. Every expected number is worked by hand in the
-comments beside it, from made-up inputs: no number of a development case or of a test
-(``RULES.md`` rules 4 and 18). The components are named c1 to c6 and say nothing of their
-role. ``case_basis.py`` is not on B-S1's branch (it is in the builds of ``sprint/int-gen-1``):
-the tests that need it skip where it is absent; the others pass a stand-in that records its
-calls.
-"""
-
 from __future__ import annotations
 
 import ast

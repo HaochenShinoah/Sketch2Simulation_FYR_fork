@@ -1,29 +1,3 @@
-"""The degrees of freedom of each unit type: the slots the spec loop fills.
-
-Brief B-S1, step 5, with amendment 4, items 4 and 5. A template is the list of slots of
-one HYSYS type; a slot names the object it writes on (the unit itself, its feed or
-product stream, its energy stream, or a part of a column), the registry member and
-access, the unit of the value, its physical range, the ``defaults.csv`` row that may
-fill it, and its group: of the slots of one group exactly one is filled (a heater's
-outlet temperature or its duty). A slot whose member waits for a probe names it in
-``pending``; none does since probe 20 verified the valve's own pressure drop
-(``valve.PressureDrop.SetValue``, registry section 31).
-
-The column's start pair comes from code (:func:`start_pair`): the distillate rate from
-the feed and the purity target, the reflux ratio from ``case_basis.default_reflux``; the
-condenser is total when the fork's record shows no overhead vapour product
-(:func:`condenser_proposal`). The release deadline and the column's iteration cap come
-from ``defaults.csv`` by stage count (:func:`release_deadline_s`, :func:`column_cap`).
-
-An exchanger's pressure drop goes by service (amendment 22, 22.9, item 5): its slot
-takes the row ``HX-DP``, the middle of the handbook's range, and on a unit whose side
-boils or condenses the row ``HX-DP-PHASE``, the handbook's lower value. Code reads the
-service from the connections only: an exchanger whose product goes straight into a
-vapour-liquid separator changes the phase of its stream there (:func:`by_service`).
-Either row may be cited on any exchanger (:attr:`Slot.default_rows`), so a value
-that knows the service better than this rule stays possible.
-"""
-
 from __future__ import annotations
 
 import csv

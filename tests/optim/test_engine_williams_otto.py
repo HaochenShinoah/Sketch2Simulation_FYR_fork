@@ -1,10 +1,3 @@
-"""Tests of the Williams-Otto problem of the M2 harness
-(sketch2sim.optim.engine.harness.williams_otto): the balances against the repository's
-six lines, the steady state, the objective and the slacks by hand, the crash paths, the
-noise, the spec, the registry and the optimum constant.
-
-No HYSYS; SciPy for every solve (``pytest.importorskip`` at the top of those tests)."""
-
 from __future__ import annotations
 
 import dataclasses

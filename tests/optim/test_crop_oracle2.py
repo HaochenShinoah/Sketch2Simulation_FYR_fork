@@ -1,11 +1,3 @@
-"""Stand-in tests of tools/sprint/crop_oracle2.py (stream B-S1, step 1).
-
-A synthetic image checks that the box and the white rectangles are applied and
-that crop.json's hashes match the files. The last tests recompute the
-committed crop of the development drawing (Oracle 2) and compare it with the
-committed PNG and crop.json.
-"""
-
 from __future__ import annotations
 
 import hashlib

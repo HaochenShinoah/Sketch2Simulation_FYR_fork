@@ -1,5 +1,3 @@
-"""Offline T-101 hydraulics on synthetic, explicitly identified tray readings."""
-
 import json
 import math
 from dataclasses import replace

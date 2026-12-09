@@ -1,5 +1,3 @@
-"""Source-backed synthetic economic evidence on ordinary offline W9 reports."""
-
 import hashlib
 import json
 from copy import deepcopy

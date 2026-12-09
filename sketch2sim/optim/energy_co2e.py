@@ -1,34 +1,3 @@
-"""E2's energy and CO2e per tonne (plan section 7.3, rows "energy" and "CO2e per tonne").
-
-Session K, 2026-11-28, under ``orch_decisions_k_e2_part2.md`` (auto mode, for
-Haochen's confirmation; each default stands in one named constant below). Every
-physical number comes from E1's scaled raw results (duties and powers in kW, the
-product's mass flow); every other number from ``settings_resolved.json``.
-
-- Each load is classified by its utility row's family
-  (:data:`metrics.UTILITY_FAMILIES`), never by its sign (point 5). A negative
-  read is counted as its magnitude and flagged (:data:`metrics.FLAG_DUTY_SIGN`).
-- The fuel energy of a fired or a steam duty is the duty / its efficiency, on
-  the efficiency's declared basis, put on the factor's basis by the fuel's
-  ``ncv_over_gcv`` (plan 7.3, row CO2e: "every per-GJ fuel quantity declares
-  its basis"; plan 10.2). Steam is raised on site (plan 7.3).
-- ``energy_GJ_t`` is the primary energy per tonne of product, on the NCV basis
-  (point 11): fired fuel energy + steam fuel energy, each on NCV, +
-  electricity x ``sizing.primary_energy_factor_electricity``. Final thermal
-  (fired + steam duties) and final electrical (power drawn) are reported beside
-  it. Purchased electricity is shaft power divided by the drive efficiency.
-  A cooling-water duty enters no energy number and carries no CO2.
-- CO2e (point 12): scope 1 fired and steam at the fuel's combustion factor,
-  scope 2 at the region's grid factor; ``co2e_kg_t`` divides the sum by the
-  product mass flow read back, in t/h; ``co2e_annual_t_y`` = ``co2e_kg_t`` x
-  the target in t/y / 1000. Process CO2 stays outside ``co2e_kg_t``.
-- A refrigeration load is refused: its COP needs a hot-side temperature that
-  no row gives (point 9). cs4 has none.
-
-A row the settings lack leaves the metrics that need it ``None`` and names the
-row in ``missing``; nothing is guessed.
-"""
-
 from __future__ import annotations
 
 import math

@@ -1,30 +1,3 @@
-"""Phase 0, screening: the elementary effects of the Morris rows, mu*, and the flag
-``one_signed`` (plan 7.1, the engine table, row 0; point 6 of
-``orch_decisions_m_optimizer.md``, 2026-11-28, auto mode, for Haochen's confirmation).
-
-* **Effects** are computed by E3 from the trajectories and the returned rows: an effect
-  is (value at the high point - value at the low point) / Delta, as SALib signs it; an
-  effect with a failed endpoint is dropped ("a failure is a label, never a value"), and a
-  metric ``null`` at an endpoint gives no value for that metric. mu* of a metric is the
-  mean |effect| over the surviving ones, with their count.
-* **The screening metrics** are one named list, :data:`SCREENING_METRICS`: the five
-  metrics of plan 7.2 (CapEx, OpEx, CO2e per tonne, energy, purity), purity left out where
-  it is pinned, plus the scaled ``purity_min`` slack where no pin exists (A1).
-  :data:`RECORDED_EXTRAS` (``recovery``, ``co2e_annual_t_y``) are recorded, never ranked.
-  A metric ``null`` on every converged screening row, or whose range over them is 0, is
-  skipped and named. mu* is divided by the metric's range (max - min) over the converged
-  screening rows.
-* **The kept set** is E4's default (:mod:`sketch2sim.optim.engine.config`), over the
-  ranking this module gives: each variable's largest normalized mu*.
-* **``one_signed``** (W8): ``True`` only when each of the three objectives has a surviving
-  effect in every trajectory and all of them share one strict sign (in the minimization
-  convention: "no modelled penalty opposes it"); ``False`` when they are all present and
-  the signs differ or an effect is 0; otherwise ``None``, with "not evaluated:
-  <objectives> missing".
-
-numpy and the standard library only.
-"""
-
 from __future__ import annotations
 
 import math

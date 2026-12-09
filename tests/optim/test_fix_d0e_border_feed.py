@@ -1,28 +1,3 @@
-"""FIX-D0E, task 1 (Sunday 6 December 2026): D0 completes a column whose one feed comes
-straight from the border of the drawing, with no unit before it.
-
-Until this fix ``completion_exec.plan_build`` refused such a column ("is not the single
-product of a unit that stays"), and ``resize_column`` always put the re-created feed back
-on its source's port. A column alone, or a column whose only other unit is drawn after
-it, has no source for its feed.
-
-These stand-in tests build their own small made-up case: a distillation column, its feed
-from the border, its distillate and its bottoms to the border (and, for the pin of a
-refusal that stays, a tee before the column). No name, value or label of any case is
-used. A column fed by a unit keeps its tests in ``test_completion_exec.py`` and
-``test_completion_run.py``.
-
-What HYSYS does with such a feed was measured by probe 8 (29 October 2026,
-``tools/hysys_probes/results/probe8_20261029_052034.jsonl``, record
-``feed_stage.move``, the driver ``tools/hysys_probes/hysys_spec_bind_probe.py``): on a
-column whose feed had no unit before it, ``DeleteFeedStream(cf.FeedStreams.Item(name))``
-removed the feed and its main-flowsheet stream, and ``AddFeedStream(name, 7, False)``
-made a main-flowsheet stream of the same name again (no suffix), the column's only feed,
-with its state unknown. Nothing is put back: the stream stays a feed of the flowsheet.
-The fork's build writes no stream value (its script adds units, adds streams and
-connects them), so at D0 nothing of the feed is lost.
-"""
-
 from __future__ import annotations
 
 import copy

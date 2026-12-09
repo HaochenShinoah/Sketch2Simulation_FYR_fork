@@ -1,17 +1,3 @@
-"""Tests of D0's planning core (sketch2sim.optim.completion), without HYSYS.
-
-The cs4 fixtures in ``fixtures/cs4`` are copies of the fork's IR in
-``runs/m1_cs4_oracle/fork/logs`` (``step7_unit_view.json``,
-``step4B_coupled_structure.json``, ``step9_topology.json``), with LF line ends in place
-of the fork's CRLF (2026-11-28, so that their sha256 in ``d0_record_sample.json`` is the
-same on every checkout; the content is unchanged), a structural copy of
-the cs4 completion block of ``MANIFEST_SCHEMAS.md`` section 2
-(``completion_block.json``), whose lists serve only as expected values, and the
-fork's build as the executor will read it (``cs4_fork_build.json``, from the
-fork's build script). The renderings tested are those of the brief Haochen
-approved on 2026-11-27.
-"""
-
 from __future__ import annotations
 
 import ast

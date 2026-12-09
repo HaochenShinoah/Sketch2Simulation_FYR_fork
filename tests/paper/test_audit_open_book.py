@@ -1,11 +1,3 @@
-"""Stand-in tests of the audit of an open-book run (tools/paper/audit_open_book.py).
-
-Two made-up plant folders in the fields of STRUCTURE.md sections 4.5 and 9: in the first
-the planted number is written with origin web and must be traced to its saved page (check
-b); in the second the same number is written with origin llm and must be listed under
-check c. Every value, address and name is invented. No HYSYS, no model call, no web.
-"""
-
 from __future__ import annotations
 
 import hashlib

@@ -1,10 +1,3 @@
-"""Stand-in tests of the spec loop's command (stream B-S1, step 9; amendment 4, items 3 and 9).
-
-``python -m sketch2sim.optim.spec_loop`` with ``--fake``: the fork stage writes the
-crop-shaped stand-in build, and D0 runs on ``standin_fork_build.StandinHysys`` holding it.
-``--stage d0 --fake`` runs end to end before the loop exists. No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import hashlib

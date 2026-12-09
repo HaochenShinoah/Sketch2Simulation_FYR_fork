@@ -1,33 +1,3 @@
-"""Stand-in tests of the named stops of the fork's build itself (amendment 26, 26.6, items 4
-to 6, and 26.7, item 7; B-S1's message of 3 Dec, 03:59 UTC, to its third helper session).
-
-26.6, item 4, the stop ``drawn_recycle``. A Recycle block that the drawing itself holds is
-built by the fork as a unit of type ``recycle``. D0 places its own Recycle on every loop
-that it tears, so such a loop would hold two, and no order of the chain closes or reads
-the drawn one. ``d0_driver.d0_arguments`` raises ``DrawnRecycle`` (a ``D0DriverStop`` with
-the code ``drawn_recycle``, not ``long_order``) before the HYSYS session, with one question
-for each such unit: it names the block and its two streams and says what to change (draw
-the two streams as one, without the block). A loop that the drawing leaves to D0 holds no
-unit of type ``recycle`` in the fork's build, and passes.
-
-26.6, item 5: one helper, ``d0_driver.stop_on_fork_build(build)``, holds that stop and
-``fork_skipped`` (the skips first). ``d0_arguments`` calls it on the folded build, after the
-fold and the check of a drawn reflux return, before every other check. Stage loop's call
-(after it has read the fork record, before its session) is B-S1's, with its own test.
-
-26.6, item 6, and 26.7, item 7: the question texts of ``fork_skipped`` and of
-``two_column_feeds``.
-
-Each test fails at its own assertion on the code before the change (2122439): a name that
-the code does not have yet is read with ``getattr``, and a stop that is not raised gives
-None, so that no test stops at collection or on an exception of its own.
-
-Neutral ids only: the stand-in shapes of ``test_spec_loop_reflux_fold`` (column Q1, its tee
-Q2, ...; streams W1, ...; HYSYS names U1, ... and N1, ...), with the fork template's entry
-``"recycle": ["recycle"]`` added to the stand-in script's ``TYPES``, and stage d0 as
-``test_spec_loop_fold_wiring.run_stage_d0`` drives it. No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import dataclasses

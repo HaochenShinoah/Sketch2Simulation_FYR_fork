@@ -1,22 +1,3 @@
-"""Stand-in tests of the fold's wiring in stage d0 and stage loop (amendment 20, 20.2.2,
-points 4 to 9; 20.10, points 11 and 12 (a); B-S1's note, section H5).
-
-Stage d0 reads the fork's record through the one fold function (``d0_driver.fork_fold``,
-which is ``reflux_fold.fold_returns``) before any other check. On a fold it writes
-``fork/outputs/fold_<run id>/`` with the folded step 7 and step 9, makes the structure step
-on the fork's built case under the hold, in the form probe 33 showed, saves the folded copy
-there with the solver free, and gives D0 that copy and the folded files. Stage loop reads the
-fork's record through the same function and takes only a D0 record that names the same
-fold. The guard: on the gates' fork records nothing is folded, no fold folder is written and
-D0 gets the fork's own case and files.
-
-The fork's build is the neutral stand-in of ``test_spec_loop_reflux_fold`` (units Q1, Q2,
-...; streams W1, ...; HYSYS names U1, ... and N1, ...). The case is that file's stand-in of
-the members the structure step calls, with the solver's ``IsSolving`` and the column
-flowsheet's feed names added here. D0 itself is replaced by a recorder; its own tests are
-elsewhere. No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import contextlib

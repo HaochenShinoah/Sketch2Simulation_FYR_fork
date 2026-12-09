@@ -1,19 +1,3 @@
-"""Catalogue of the settings workbook: sheets, Tables, keys and columns.
-
-One catalogue describes ``optim_settings.xlsx`` (MANIFEST_SCHEMAS.md section
-10): every long-form key with its kind, the units its unit cell may hold,
-whether it is required and where it lands in ``settings_resolved.json``, and
-every column of the wide Tables. The reader (:mod:`.workbook`) refuses cells
-against it, the pydantic model (:mod:`.model`) is generated from it, and the
-template's ``readme`` sheet is rendered from it (:func:`readme_rows`).
-
-Nothing here is a default value: the shipped defaults live only in the
-template workbook (rule 7 of the plan). A key's ``lower`` / ``upper`` limits
-are the relations the plan fixes (0 <= interest rate < 1, operating hours <=
-8760) and the signs a quantity cannot change; the ranges a user may edit are
-the ``min`` / ``max`` cells of each long-form row.
-"""
-
 from __future__ import annotations
 
 import re

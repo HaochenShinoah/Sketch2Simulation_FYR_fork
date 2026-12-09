@@ -1,5 +1,3 @@
-"""Run 5 host custody, release and watchdog. No service or simulator starts at import."""
-
 from __future__ import annotations
 
 import ast

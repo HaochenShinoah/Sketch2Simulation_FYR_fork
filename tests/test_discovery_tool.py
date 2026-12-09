@@ -1,5 +1,3 @@
-"""The COM discovery tool must probe every category and role the script template uses."""
-
 from __future__ import annotations
 
 import importlib.util

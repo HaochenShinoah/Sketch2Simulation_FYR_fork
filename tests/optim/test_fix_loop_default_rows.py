@@ -1,32 +1,3 @@
-"""Stand-in tests of FIX-LOOP's task 1 (amendment 205, 205.3, item 2): a row of the user
-sheet that carries no value (a DEFAULT row).
-
-A DEFAULT row carries no ``value`` (``ANSWERS_FORMAT.md``: ``null``, and the loader takes
-an entry without the key too) but may carry a ``unit``: the user gives no value, and the
-DEFAULT rule applies (``ANSWERS_FORMAT.md``, the answer entry; ``USER_SHEET.md``, section
-4, point 7). Every reader of an entry's value in ``spec_loop/case.py``,
-``spec_loop/answers.py`` and ``spec_loop/stage.py`` reads such a row as no value. In
-``case.answers_by_slot`` it fills no slot, enters no derivation and counts as used: it is
-neither in ``by_slot`` nor in ``unmapped``, and the slot it names takes its own row of
-``defaults.csv`` in the fill (``values_agent.fallback_fill``), as a slot without an answer
-does.
-
-Before the mend: a row at a column's part ``condenser`` ended the mapping with a TypeError
-(``float(None)``: the condenser's drop beside the top, or added to the condenser's
-pressure where no top is answered); so did a row at a flash drum whose feed pressure is
-known (``derive_drops``); a row at a column's part ``reboiler`` stayed in ``by_slot``
-without a value, and the fill asked a question about it in place of taking the slot's own
-row.
-
-The sheets are this file's own: the answer sheet and the source sheet of the development
-case Oracle 3 (``docs/optimization/sprint/dev_cases/oracle3``) with DEFAULT rows put in;
-the stage's own tests run on the Oracle 2 crop's sheet with one DEFAULT row put in. The
-fork's build and the case of the readers' tests are a stand-in of Oracle 3's train with
-one flash drum of this file's own (``V-901``) between the bottoms pump and the bottoms
-cooler, so that the drum's feed pressure is known from the pump's answered outlet
-pressure. No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import json

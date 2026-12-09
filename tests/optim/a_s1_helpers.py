@@ -1,16 +1,3 @@
-"""Stand-in inputs of stream A-S1 (the search launcher), shared by its tests.
-
-A plain base folder over the fake backend's synthetic flowsheet
-(``tests/optim/fake_hysys.py``): the gate inputs, the settings sets, the bed
-cross-sections and the reference flow are the ones ``tests/optim/test_recovery.py`` wires
-E1 with (the fake's synthetic boxes); the manifest is a small SYNTHETIC one in the fake's
-names, with made-up feed flows. No number typed in this file is a value of a real case,
-but :func:`workbook` copies the cs4 bench workbook where the tree has it (its prices,
-heating values and scoped CapEx rows are cs4's) and fills conftest's illustrative cs4 run
-values: a test that runs on it uses bench input, so it is a bench part test under
-RULES.md rule 21 (amendment 23, R52; the list in A-S1's progress note).
-"""
-
 from __future__ import annotations
 
 import json

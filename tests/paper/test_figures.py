@@ -1,8 +1,3 @@
-"""Stand-in tests of the paper's figures (tools/paper/figures.py).
-
-Run folders from ``standin_run`` (made-up numbers). No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import csv

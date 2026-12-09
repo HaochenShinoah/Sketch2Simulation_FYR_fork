@@ -1,6 +1,3 @@
-"""Stand-in tests of R-S1's probe 22 driver (task 4): its plumbing around D0, with HYSYS, D0 and the census replaced
-by stubs (no HYSYS). Bench test: it builds a P1-like folder from the stored cs4 fork files of the fixtures."""
-
 from __future__ import annotations
 
 import hashlib

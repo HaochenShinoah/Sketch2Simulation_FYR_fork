@@ -1,22 +1,3 @@
-"""Stand-in models for tests of the agents' callers (stream B-S2's test helper).
-
-``ObedientModel`` stands in for ``llm.complete`` like ``agents_guard.ScriptedModel``, but
-needs no script: it reads the prompt of A1, A2 or A3 and answers so that the agent's
-checks in code accept the answer on try 1. It is for the stand-in tests of the code that
-calls the agents (A-S1's launcher hooks, A-S3's integration, B-S2's end-to-end test):
-pass it as ``AgentContext(call=ObedientModel())``. It makes no choice worth reporting:
-
-- A1: every variable that is not held is kept, opposed by the first two objectives; its
-  bounds are the base value +- 10 % (a split, a recovery or a fraction +- a twentieth,
-  a temperature +- 10 K); a structural entry gets the base value +- 2; class ``guess``.
-- A2: the first six of the ranked list plus the must-keep ones, or every variable when
-  d <= 6; no log scale.
-- A3: the selection's recommended point (else the first verified point), one trade-off
-  that cites one cell and writes no number, no relation.
-
-Any other agent gets an ``LLMError``, which the harness counts as a failed try.
-"""
-
 from __future__ import annotations
 
 import json

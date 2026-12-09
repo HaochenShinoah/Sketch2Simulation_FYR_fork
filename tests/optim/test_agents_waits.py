@@ -1,14 +1,3 @@
-"""The harness's waits after a connection error, and the cause of a try's error (amendment 140, 140.6,
-item 2 (3); the advising session's message of about 01:42 UTC on Sat 5 Dec, item 2 (a) to (d);
-Haochen's approval of about 02:07 UTC and amendment 146: the table ``CONNECTION_WAITS_S``, with
-120 s and 240 s for A1, A2 and A3 and no wait for any other agent).
-
-No real sleep and no network: the harness's clock and sleep are replaced (``FakeTime``), and the
-calls are scripted; the guard ``no_live_llm`` refuses a real wait in a test that does not replace
-the sleep. The connection errors are the SDK's own classes, raised as the SDK raises them
-(``raise APIConnectionError(request=request) from err``, with ``err`` an exception of the SDK's
-transport module: ``httpx2`` in openai 3.x, ``httpx`` before)."""
-
 from __future__ import annotations
 
 import json

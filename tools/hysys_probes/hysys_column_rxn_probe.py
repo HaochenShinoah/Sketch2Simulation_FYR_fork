@@ -1,14 +1,3 @@
-"""HYSYS COM probe 2: converging column, reaction sets, status read-back, Adjust, utilities, snapshots.
-
-Follows hysys_loop_probe.py (probe 1), which showed that stream/unit specification and
-solving work in ~30 ms per evaluation on a tiny flowsheet but left open: (a) a column that
-actually converges through COM (probe 1 never set a total condenser and read the wrong
-members), (b) the reaction-set path (it lives under BasisManager.ReactionPackageManager),
-(c) a status read path (SimulationCase.GetFlowsheetStatus), (d) Adjust for a production
-target, (e) utility cost / carbon tags on energy streams, (f) SaveSnapshotFile and solving
-after SimulationCases.Open. Every step is recorded as one JSON line; a watchdog force-exits.
-"""
-
 from __future__ import annotations
 
 import json

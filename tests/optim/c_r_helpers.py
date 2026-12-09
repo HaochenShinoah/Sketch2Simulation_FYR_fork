@@ -1,37 +1,3 @@
-"""Stand-ins of stream C-R's tests: the chain's children, a made-up case, a process table.
-
-Run as a script, this file is a stand-in child of ``tools/sprint/run_case.py``:
-
-    python tests/optim/c_r_helpers.py child <child> <plan.json> -- <the real child's argv>
-
-``<child>`` is a stage of the chain (``checks``, ``fork``, ``basis``, ``d0``, ``loop``,
-``accept``, ``export``, ``dry_run``, ``search``, ``audit``) or ``reviewer`` or
-``audit_open_book``. Unless the plan says ``"standard": false``, a child that ends with
-exit 0 writes the hand-over files of its stage in the forms of ``STRUCTURE.md`` section 4
-(made-up content), in a new run-id folder where the stage has one; each reads the newest
-complete result of the stage before it, as section 3.1 says ("Which result a stage
-reads"), and records that result's run id and SHA-256 under ``inputs``. The plan (written
-by the test) holds ``run_folder`` and, per child, ``exit`` (the exit code), ``sleep_s``,
-``spawn_s`` (a grandchild that sleeps this long; its process id goes into
-``grandchild_<child>.pid``), ``write`` (more files relative to the run folder, with their
-text), ``stderr`` (text written to the error output) and ``standard``. Every child appends
-its name, the real argv it got, its ``S2S_OPTIM_LIVE_LLM`` and its ``S2S_LLM_TIMEOUT`` to
-``<run folder>/children.jsonl``.
-
-Nothing here starts HYSYS, reads a test file or calls a model; the case of :func:`make_case`
-is made up and belongs to no case of the sprint.
-
-Imported by the tests (``from tests.optim import c_r_helpers``): :func:`make_case`,
-:func:`load_run_case`, :func:`hooks_for`, :func:`write_plan`, :func:`make_table` (a
-``FakeProcessTable`` that can start an AspenHysys.exe during a stage, extended by
-subclassing as RULES.md section 4 asks; ``fake_hysys.py`` is not edited),
-:func:`write_freeze_md`, :func:`freeze_sections_of` and :func:`write_structure_md`
-(stand-in pages for the checks of a test and for the bench list), :func:`reseal`,
-:func:`harness_record`, and :func:`read_parser` with :func:`command_problems` (a real child's
-argparse parser read from its module's text, and what it would refuse of the chain's command
-line; nothing of the child runs).
-"""
-
 from __future__ import annotations
 
 import ast

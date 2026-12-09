@@ -1,9 +1,3 @@
-"""The stage's wiring of a composition's checks (review of 7a63185, nit 7): stage ``loop``
-gives round 0's fill and the free rounds the same answers by slot and the case's component
-order (D0's ``component_order``). So a composition of any source that differs from its
-slot's answer is refused in a free round, as in round 0. The neutral case; no HYSYS, no
-model call."""
-
 from __future__ import annotations
 
 import pytest

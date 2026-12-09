@@ -1,6 +1,3 @@
-"""The log tool ``tests/optim/b_s2_basis_diff.py`` on made-up blocks (brief B-S2, task 5).
-Every name here is made up and belongs to no case."""
-
 from __future__ import annotations
 
 import hashlib

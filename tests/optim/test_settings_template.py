@@ -1,12 +1,3 @@
-"""The shipped template against MANIFEST_SCHEMAS.md section 10, written out here.
-
-The sheets, the Table columns and the bracketed defaults are literal data taken
-from the schemas (and the decisions of 2026-11-12), not read from the catalogue
-that the template builder also uses, so the template and the catalogue cannot
-drift together away from the contract. The two tray efficiencies of W13 (change
-list of 2026-11-26) are written out the same way, with what their sources say.
-"""
-
 from __future__ import annotations
 
 import openpyxl

@@ -1,12 +1,3 @@
-"""The model of ``spec_manifest.json`` (``sketch2sim/optim/spec_manifest.py``; M1, part 1).
-
-The renderings are the orchestrator's answers of 2026-11-28 (``orch_decisions_f_manifest.md``
-in the round's notes folder). The tests use their own data and the hand-written cs4 file
-(``tests/optim/fixtures/cs4_inputs/spec_manifest.json``). A test that imports another
-session's module is a contract test, skipped only on ``ImportError``. No test starts or
-needs HYSYS, and a test writes only under ``tmp_path``.
-"""
-
 from __future__ import annotations
 
 import ast

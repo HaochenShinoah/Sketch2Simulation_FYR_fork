@@ -1,39 +1,3 @@
-"""E2's OpEx: utilities + raw materials - by-product credits (plan section 7.3, row OpEx).
-
-Session K, 2026-11-28, under ``orch_decisions_k_e2_part2.md`` (auto mode, for
-Haochen's confirmation; each default stands in one named constant below). OpEx
-is the "variable operating cost per year at the workbook's operating hours:
-utilities + raw materials - by-product credits (decided)", in MUSD/y; it may be
-negative.
-
-- Steam, cooling water and refrigeration are priced by Ulrich-Vasudevan: price
-  = a x CEPCI + b x fuel price, a = a0 + a1 X^ax T^at, b = b0 + b1 Y^by T^bt
-  (schemas 10, sheet ``utilities``), with CEPCI = ``economics.cepci_target``, Y
-  the row's ``pressure_barg`` and T its ``supply_T_C`` in K. X is the plant's
-  capacity of the utility: one steam capacity across the three steam levels,
-  each level priced at its own Y; cooling water and refrigeration on their own
-  row's plant-wide load (point 8). An X outside [x_min, x_max] is computed and
-  flagged, never clamped or raised. The fuel price enters b as stored (HHV),
-  flagged (point 8 (3)).
-- Steam and cooling water need the duty in kg and m3 (point 7). The kernels
-  take the conversion properties from the resolved utility columns
-  :data:`STEAM_LATENT_HEAT`, :data:`CW_HEAT_CAPACITY` and :data:`CW_DENSITY`;
-  where a column is absent, OpEx is None with the column named in ``missing``.
-- Fired heat is the duty / the furnace efficiency, put on the fuel price's
-  basis by ``ncv_over_gcv``, at the region's fuel price (point 9). Electricity
-  is the shaft power divided by the resolved drive efficiency, times the
-  market price.
-- Raw materials: each feed stream's whole mass (its component flows times the
-  given molecular weights) at ``prices.<material>`` in USD/t (point 10). The
-  credit: each credited stream's heating value at the fuel price; until the
-  credited streams and the heating values exist (H2), OpEx is None with the
-  credit named, never a partial OpEx.
-- ``prices_used``: the sorted, de-duplicated settings paths of every dated
-  price that entered a non-zero term (point 17).
-
-A negative duty is counted as its magnitude and flagged (point 5).
-"""
-
 from __future__ import annotations
 
 import math

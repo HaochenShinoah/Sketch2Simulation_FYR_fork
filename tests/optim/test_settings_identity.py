@@ -1,23 +1,3 @@
-"""Hashing, canonical order, the search identity and the change report of C0.
-
-What this file pins (numbers of the C0 review findings in brackets):
-
-* the search identity leaves out exactly the keys MANIFEST_SCHEMAS.md section 12
-  lists, the identity payload M2 hashes agrees with that classification, and an
-  entry of ``blank_rows_filled_by_C11`` counts as the row it names (22, 29);
-* the settings hash leaves out exactly ``workbook``, ``workbook_sha256``,
-  ``read_at`` and ``sha256``, so an Excel re-save that changes the workbook's
-  bytes keeps it (26, 37);
-* neither the row order of a Table nor the order of C1.1's fills reaches the
-  hash, the identity or the change report, and a correlation's free-text note
-  stays out of the hash (2, 8, 13, 21);
-* the change report through ``run_c0``: first, unchanged, excluded keys only, a
-  new search, and settings that return to an earlier state re-enter its search,
-  as ``run_manifest.json`` records it (1, 45);
-* the report's baseline is the last state the manifest froze, checked against
-  its hash, never ``settings_resolved.json`` (24).
-"""
-
 from __future__ import annotations
 
 import json

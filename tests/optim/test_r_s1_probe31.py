@@ -1,10 +1,3 @@
-"""Stand-in tests of R-S1's probe 31 driver (the whole long order of STRUCTURE.md 6.1 through the steps' public
-functions): no private call of a step, the order of the parts around stubbed steps, each pass test, the refusals before
-the marker, and the loop test and the cold-seed walk of the general step on the topology of the bench D0 record (no
-HYSYS).
-
-Bench test: cs4 names stand here (RULES.md rule 22 allows them in bench tests)."""
-
 from __future__ import annotations
 
 import ast

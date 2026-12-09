@@ -1,7 +1,3 @@
-"""Tests of A15's reference point and the ideal-nadir frame of a search
-(sketch2sim.optim.engine.reference; point 13 of ``orch_decisions_m_optimizer.md``), on
-plain ledger rows in E1's shape."""
-
 from __future__ import annotations
 
 import copy

@@ -1,7 +1,3 @@
-"""Stand-in tests of R-S1's probe 25 driver (task 7, P9 on whole cs4): the downstream bench writes, the tee and the
-tear estimates by code; the column by D1's order on a stand-in column; the order of the whole try around stubbed
-steps; the column road closed (only RCY-1); a refusal before the marker (no HYSYS)."""
-
 from __future__ import annotations
 
 import hashlib

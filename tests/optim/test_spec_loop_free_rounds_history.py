@@ -1,15 +1,3 @@
-"""Stand-in tests of the builder's record of a part's earlier actions in the free rounds
-(stream B-S1; request 8, answered by amendment 62, 62.11, items 2 and 3).
-
-Each free round's prompt holds ``history``, the part's earlier actions since the part
-began, across resets, at most the last :data:`free_rounds.HISTORY_SHOWN`, and
-``last_step_result``, the result of the part's last step call that ran, kept across the
-builder's reset until the next step call that runs (R-S1's proposal 1), shown while the
-last action is another one. Each reactor bed of a step's result shows why its sizing
-search ended (``search_end``; R-S1's proposal 2). Every number is made up. No HYSYS and
-no model call.
-"""
-
 from __future__ import annotations
 
 import json

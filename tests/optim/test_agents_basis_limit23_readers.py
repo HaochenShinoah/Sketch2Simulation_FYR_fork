@@ -1,14 +1,3 @@
-"""Limit 23 (amendment 199, 199.4, item 5): a column's stage count that the user gives
-outside the range 10 to 100 of ``spec_loop/defaults.csv``, above it and below it, carried
-without HYSYS through what reads the count after stage ``basis``: D0's conversion of a
-theoretical count into the tray section (``d0_driver.hysys_stages``), A1's held structural
-entry on the tray section (``a1_variables.py``), and the tray count in the column's cost
-(``metrics.column_size``, then ``module_factors`` of ``capex_costing.py`` and of
-``cost_engine.py``).
-
-The two counts are the trial's (199.2, item 4): 150 and 5 theoretical stages. The settings
-rows, the bare-module factors and the A1 bounds are made-up round numbers, not a case's."""
-
 from __future__ import annotations
 
 import json

@@ -1,22 +1,3 @@
-"""A-S1's chain module ``sketch2sim/optim/chain_report.py`` (amendment 28, 28.2, item 2, parts
-(i) and (ii); amendment 29, 29.7, items 3 and 5 (a): way (a), the copies). It holds F1's part
-of ``pareto_run.finish_nominal_search`` with the 18 names that part reaches, and A-S1's chain
-report with the 40 names of ``nominal_report.py`` that it reaches, each a copy line for line,
-so that the launcher imports neither of the two modules of F2's bench report.
-
-- Each copied name equals its original by ``ast`` and by its text. These tests read the three
-  files by their paths and import none of them (29.7, item 3).
-- The module holds the copies and their imports only; every name that a copy uses is a copy,
-  an import or a builtin that its original's module does not bind at its top; it imports
-  neither module of the bench report.
-- Every name that the copies import is the very object that the original's module uses.
-- Both copies of F1, then both copies of the chain report, run on one stand-in search (a base
-  made by the chain, on the fake backend) and write the same files, byte for byte (28.2,
-  item 2).
-
-No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import ast

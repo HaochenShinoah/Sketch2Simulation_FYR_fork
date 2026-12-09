@@ -1,5 +1,3 @@
-"""F2's offline report from the cold-verified nominal front and frozen search evidence."""
-
 from __future__ import annotations
 
 import csv

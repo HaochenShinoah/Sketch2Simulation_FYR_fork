@@ -1,10 +1,3 @@
-"""F1 delivers a verified front and its cases without opening a simulator.
-
-A16d and MANIFEST_SCHEMAS §8 name a case by the *search* row whose cold
-verification saved it. Economics come from the reporting-tolerance row.
-Only F1/F2 presentation settings can change on a weight-only rerender.
-"""
-
 from __future__ import annotations
 
 import hashlib

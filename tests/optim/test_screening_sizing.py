@@ -1,10 +1,3 @@
-"""The screening CapEx by equipment class (sprint stream A-S2, steps 1 to 5).
-
-Stand-in readings only: round invented numbers, no oracle or test-case value.
-The hand check's numbers are written in ``docs/optimization/sprint/A-S2_hand_check.md``
-with their Turton tables and pages; the code must agree within 0.5 %.
-"""
-
 from __future__ import annotations
 
 import math

@@ -1,10 +1,3 @@
-"""The pressure record (amendment 30, 30.7, item 5 (d); C-R's request 1 (b)): after
-stage ``loop``, the ``export_parts`` event gives the pressure of the column's top stage
-and the pressure of each product that leaves at the top, as HYSYS gives them in the
-solved case, each under its own name, with the registry's word on its read. A value that
-cannot be read, or HYSYS's empty value, is null with why. Made-up cases; no HYSYS, no
-model call."""
-
 from __future__ import annotations
 
 from types import SimpleNamespace

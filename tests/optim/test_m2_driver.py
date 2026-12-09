@@ -1,5 +1,3 @@
-"""M2 input admission on independently recorded synthetic evidence, with no COM calls."""
-
 import hashlib
 import json
 from contextlib import contextmanager

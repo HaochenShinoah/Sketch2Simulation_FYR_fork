@@ -1,5 +1,3 @@
-"""Fired heaters and two-stream exchangers recognised from their streams."""
-
 from __future__ import annotations
 
 import copy

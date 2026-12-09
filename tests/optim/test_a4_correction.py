@@ -1,21 +1,3 @@
-"""Stream A-S3: the ``e4_chooser`` hook that agent A2 needs, agent A4 with the crash drill
-and the restart, the session's limit of restarts in a row, and the engine's opt-in after an
-unresolved backbone run.
-
-Stand-ins only: no test starts HYSYS (``fake_hysys.no_real_hysys``) and no test makes a
-live model call. Three kinds of input (the outside reviewer's R52, 2 December):
-
-- most tests run the analytic stand-in of the four-phase tests, three made-up candidates
-  on [0, 1] with made-up objectives: no number of a case;
-- the tests on E1 over FakeHysys take the evaluator tests' stand-in files: the cs4
-  fixture's variable handles (``cs4_json``) with the fake's own test boxes and base values;
-- the tests through A-S1's launcher (``_through_launcher``, the H1-shape tests and
-  ``test_the_rehearsals_profile_goes_on_to_phase_3_on_the_stand_in``) read A-S1's launcher
-  fixtures, whose workbook is a copy of the cs4 bench workbook where the tree has it
-  (``a_s1_helpers.workbook_source``): bench part tests under RULES.md rule 21, never a
-  result.
-"""
-
 from __future__ import annotations
 
 import hashlib

@@ -1,13 +1,3 @@
-"""The real agents A1, A2 and A3 through A-S1's launcher on the stand-in (brief B-S2
-section 4, step 5; the skeleton path, a bench test: the skeleton is given).
-
-One stand-in launcher run (A-S1's ``Case`` on the fake backend) with ``--agents on``,
-B-S2's own A1, A2 and A3 behind A-S1's seam and the fake model ``ObedientModel``; A4 is
-A-S1's stub. The test needs A-S1's launcher with its agent seam and its stand-in helpers,
-which reach this branch with the merges: until then it is skipped. A-S3's ``e4_chooser``
-hook and its observer are used where they are on the tree, else A-S1's test-only shims.
-"""
-
 from __future__ import annotations
 
 import dataclasses

@@ -1,15 +1,3 @@
-"""The search launcher on the stand-in (sprint brief A-S1, steps 4 and 5; milestone 1).
-
-Every run here goes through ``run_search.run`` (or its CLI) on the fake backend
-(``tests/optim/fake_hysys.py``) with the plain base folder of ``a_s1_helpers``: the base
-row, E1, the four-phase engine or a baseline arm, the stop rule, F1/F2, the paper ledger
-and the hypervolume curve. No HYSYS starts: the autouse guard refuses one.
-
-Two stand-ins live in this file only, as the brief asks: ``StandInEngine`` (E2 with its
-version set and three SYNTHETIC objectives from the fake's duties) and ``FrameStub``
-(the signatures of A-S2's ``hv_frame``, which is not on this branch yet).
-"""
-
 from __future__ import annotations
 
 import ast

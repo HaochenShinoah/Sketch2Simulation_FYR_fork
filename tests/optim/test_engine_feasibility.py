@@ -1,6 +1,3 @@
-"""Tests of feasibility and violation for E3 (sketch2sim.optim.engine.feasibility; point 9
-of the orchestrator's answers to session M), on plain rows in E1's shape."""
-
 from __future__ import annotations
 
 import copy

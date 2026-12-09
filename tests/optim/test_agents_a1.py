@@ -1,7 +1,3 @@
-"""A1, the variables agent, on its skeleton path (brief B-S2 section 4, step 3;
-amendment 6, B-S2 item 5). A made-up flowsheet (HX-1, FL-1, TEE-1, COL-1) with made-up
-names and round numbers, a made-up plain base folder and handbook table, a fake model."""
-
 from __future__ import annotations
 
 import copy

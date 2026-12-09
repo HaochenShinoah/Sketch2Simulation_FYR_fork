@@ -1,15 +1,3 @@
-"""A stand-in run folder of the search launcher, for the paper tools' tests.
-
-It follows the layout and the fields that the streams write (read at their branch heads
-on 2 Dec 2026): A-S1's run folder (``run_manifest.json``, ``search/<id>/`` with E1's
-``evaluations.jsonl``, ``paper_ledger.jsonl``, ``paper_summary.json``,
-``launcher_search.json``, ``hv_curve.csv``), A-S2's frame file and screening breakdown,
-F1's ``pareto_front.json``, F2's ``report.md`` and ``hv_history.csv``, B-S2's agents
-folder and A3's record, A-S3's A4 events. Every number is MADE UP: a two-variable
-problem with four invented cost items; no value of any case is used. No HYSYS, no
-model call.
-"""
-
 from __future__ import annotations
 
 import hashlib

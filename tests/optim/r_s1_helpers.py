@@ -1,12 +1,3 @@
-"""R-S1's stand-ins: a fake case with a reaction package and plug-flow beds, the door's
-block as the reaction step calls it, an invented case, and the stand-in token list.
-
-Bench test helper (RULES.md rule 22 allows cs4 names here). The fake extends
-``FakeHysys`` by subclassing (``StepFakeHysys``); ``fake_hysys.py`` is not edited. Its
-numbers are fixtures, not HYSYS results: a bed's exit temperature rises with its volume
-as ``T_in + DT * (1 - exp(-V / V_SCALE))``, so that the trial search can be tested.
-"""
-
 from __future__ import annotations
 
 import importlib.util

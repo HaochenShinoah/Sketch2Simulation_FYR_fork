@@ -1,5 +1,3 @@
-"""Edge cases of the template helpers against the fake COM layer."""
-
 from __future__ import annotations
 
 import textwrap

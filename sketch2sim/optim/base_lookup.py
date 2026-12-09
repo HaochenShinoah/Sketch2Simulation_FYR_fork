@@ -1,30 +1,3 @@
-"""The lookup of every evaluation over the open working copy of a base folder's case
-(STRUCTURE.md, section 3.2; brief A-S1, task 3, point 4).
-
-Built from ``plain_base.LookupPlan`` alone: the object words that the gate asks with
-(``gate.Lookup``: ``stream``, ``energy_stream``, ``column_flowsheet``, ``recycle``,
-``operation``) and only the names that the base folder's ``lookup.json`` lists for each
-word. Any other word or name raises ``LookupError``, the lookup's own error, which
-``gate.run_gate`` raises again (the error exit, with no gate record): a name the folder
-does not list is never guessed.
-
-How an object is reached, on the main flowsheet of the session's open case:
-
-- ``stream``: ``Flowsheet.MaterialStreams.Item(name)``;
-- ``energy_stream``: ``Flowsheet.EnergyStreams.Item(name)``, except a name listed under
-  ``column_energy_stream``, which lives in the column's own flowsheet and is reached as
-  ``Flowsheet.Operations.Item(<column>).ColumnFlowsheet.EnergyStreams.Item(name)``, the
-  column being the name's own (``LookupPlan.energy_columns``: the acceptance checker's
-  plan after its read of each column's flowsheet, amendment 23, R6 (b)) or else the
-  plan's one ``column``;
-- ``column_flowsheet``: ``Flowsheet.Operations.Item(name).ColumnFlowsheet``;
-- ``recycle`` and ``operation``: ``Flowsheet.Operations.Item(name)``.
-
-Each member used here is a verified entry of the registry
-``hysys/hysys_com_facts.json`` (checked by ``test_base_lookup.py``). The module holds no
-name of any case.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping

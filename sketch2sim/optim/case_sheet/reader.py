@@ -1,21 +1,3 @@
-"""The strict reader of the two workbooks (the case workbook and the source workbook, each
-by its catalogue's sheets), on openpyxl and the standard library.
-
-It reads with ``data_only=False`` and refuses, naming the sheet and the cell and never a
-value: a formula or an error value; a number format that shows a number other than it is
-(a percent, a number scaled by a thousand, a format that hides it, or a built-in format
-that openpyxl does not know, such as the date formats of East Asian locales); a date
-anywhere; merged cells; a hidden sheet, or a hidden row or column inside a table; an
-unknown or missing sheet or column, a column named twice, a cell outside a table. An
-unknown sheet is named by its position, an unknown column by its header's cell, never by
-the name that the workbook gives it. The rules of a cell's content (number text where a
-number belongs, a number where a text belongs, a word outside its list, a blank text)
-are those of :func:`.tables.check_cells`.
-
-Only the cells that the file holds are read: a far cell that holds nothing but a style
-costs nothing.
-"""
-
 from __future__ import annotations
 
 import datetime

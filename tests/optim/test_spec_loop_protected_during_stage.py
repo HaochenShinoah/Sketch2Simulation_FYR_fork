@@ -1,23 +1,3 @@
-"""Stand-in tests of the command's stop when a protected case changes during a HYSYS stage
-(REVIEW_C's R17; amendment 21A, 21A.6, item 13).
-
-``RULES.md``, section 5: the two protected cases are hashed before and after every HYSYS
-stage, and a mismatch stops the run. The command's gate hashes them before its first stage
-and holds them against the values it is given (a mismatch is refused before any stage).
-After the stages, a hash that changed is exit 5 (``hash_after``). R17: no test changed a
-protected file during a stage, so a ``Gate.hashes_after`` that always said "unchanged", or
-a ``main`` that did not turn a change into exit 5, passed every test.
-
-Here a stand-in changes a protected file while a stage runs: the fork's build, D0's
-session factory or the loop's session factory. Each test asserts exit 5 and no accepted
-record, that is, no later stage takes what that stage wrote:
-- in one invocation of ``--stage all`` the hashes are checked again after each HYSYS stage
-  that another follows, so the next stage does not start;
-- every later invocation on the folder is refused at the gate while the hash differs from
-  the given value, so no stage takes the record then either.
-Made-up protected files in the test's own folder; no HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import json

@@ -1,7 +1,3 @@
-"""Tests of the search space of E3 (sketch2sim.optim.engine.space): the seed streams,
-the one map between the unit cube and a variable's unit (orch_decisions_m_optimizer.md,
-point 6 (a)) and the searched, dropped and held candidates (point 8)."""
-
 from __future__ import annotations
 
 import copy

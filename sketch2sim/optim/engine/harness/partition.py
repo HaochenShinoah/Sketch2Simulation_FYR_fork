@@ -1,5 +1,3 @@
-"""Decision 11's analytical search-space partition, in minimization coordinates."""
-
 from __future__ import annotations
 
 import math

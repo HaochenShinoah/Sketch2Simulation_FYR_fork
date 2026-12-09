@@ -1,5 +1,3 @@
-"""The four-phase entry over guarded analytical ports and fake E1's ordinary ledger."""
-
 from __future__ import annotations
 
 import hashlib

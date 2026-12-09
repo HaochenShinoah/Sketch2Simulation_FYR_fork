@@ -1,32 +1,3 @@
-"""The catalogue of the two workbooks: their sheets, their columns and their closed lists.
-
-The case workbook ``case_CASE.xlsx`` holds ``answers.json`` and ``reactions.json``
-(:data:`SHEETS`); the source workbook ``source_CASE.xlsx`` holds ``source.json`` and the
-image's part of ``drawing.json`` (:data:`SOURCE_SHEETS`).
-
-Every sheet is one plain table: its header row is row 1, its rows start at row 2. The
-sheets of single cells (``case`` and ``product``; ``source``) hold exactly one row. An empty
-cell means that the key is absent; in the source workbook an empty unit cell is the empty
-text. Rows keep their order: it gives the order of a list and the order of the keys of a
-mapping that rows build (a composition, a stoichiometry, the orders, the constants of a set,
-the named parts of a source line's value). In the source workbook's sheet ``parts`` the
-positions alone give the order of a list's elements, never the order of the rows.
-
-The closed lists are imported, never copied: from the loader of the answer sheet
-(:mod:`sketch2sim.optim.spec_loop.answers`), from the Literal types and the fields of the
-models of :mod:`sketch2sim.optim.design_basis`, and from :mod:`sketch2sim.optim.reaction_step`.
-Three lists are the exceptions. Two lists of the limits: the reader ``read_reactions``
-holds them inside its function, with no module-level name to import, so they stand here
-(:data:`LIMIT_QUANTITIES`, :data:`LIMIT_BOUNDS`), and a stand-in test holds them against
-what the reader accepts and refuses. And the word of a source line's ``reading``
-(:data:`READINGS`), which the loader names inline in ``check_against_source``: the
-self-check and a stand-in test hold it against that check 2.
-
-The key orders of the two JSON formats are those of ``ANSWERS_FORMAT.md`` and of
-``USER_SHEET.md`` 2.2 (the answer sheet, the limits), and the field orders of the models of
-``design_basis.py`` (each record of a reaction), read from the models themselves.
-"""
-
 from __future__ import annotations
 
 import typing

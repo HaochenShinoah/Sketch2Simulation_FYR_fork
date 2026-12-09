@@ -1,5 +1,3 @@
-"""The registry of COM members (hysys_com_facts.json) and its rendering into the facts file."""
-
 from __future__ import annotations
 
 import copy

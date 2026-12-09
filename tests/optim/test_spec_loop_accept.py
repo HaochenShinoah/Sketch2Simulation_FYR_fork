@@ -1,13 +1,3 @@
-"""Stand-in tests of ``spec_loop.loop`` and ``spec_loop.accept`` (stream B-S1, step 8).
-
-A crop-like stand-in flowsheet on :class:`fake_spec_flowsheet.FakeSpecFlowsheet` (cooler,
-flash, tee, compressor, flash, heater, product cooler, and one column): accepted in round
-0; one seeded failure fixed in round 1; a failure that persists stops after round 3 with
-``accepted: false``. The export goes through a test-only stub of A-S1's
-``plain_base.write_plain_base`` and ``check_folder`` that follows BASE_FOLDER.md's
-section 7.1 (A-S1's module reaches this branch at merge 1). Every number is made up.
-"""
-
 from __future__ import annotations
 
 import hashlib

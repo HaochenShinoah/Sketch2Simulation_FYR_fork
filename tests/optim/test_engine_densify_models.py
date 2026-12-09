@@ -1,5 +1,3 @@
-"""Decision-17 phase-3 GP fits, noisy-HV baselines, ARD boxes and genuine bounded proposals."""
-
 from __future__ import annotations
 
 from copy import deepcopy

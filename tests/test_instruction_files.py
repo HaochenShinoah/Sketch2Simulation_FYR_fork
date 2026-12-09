@@ -1,5 +1,3 @@
-"""Consistency between the instruction files, the template helpers and the agents."""
-
 from __future__ import annotations
 
 import ast

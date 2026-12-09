@@ -1,7 +1,3 @@
-"""Stand-in tests of ``spec_loop.column_step`` (stream B-S1, task 8): the column step on a
-recording column (the stage tests' stand-in, with goals, errors and a run). Every number
-is made up. No HYSYS, no model call."""
-
 from __future__ import annotations
 
 import json

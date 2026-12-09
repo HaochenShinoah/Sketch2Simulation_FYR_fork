@@ -1,18 +1,3 @@
-"""Tests of the basis check C3.1 at M1 (``sketch2sim.optim.basis_check``).
-
-Every base-case read is fake: a dict stands for the case. The cs4 files are the
-hand-written inputs of M1 (``tests/optim/fixtures/cs4_inputs/``). The invariant terms
-are a frozen copy of the 14 cs4 terms in session B's approved note on their form
-(``b_invariant_term_form.md``, 2026-11-27), generated there by ``completion.py``. The
-only import of ``completion.py`` is the contract test at the end, which is skipped
-when that module cannot be imported.
-
-Values marked illustrative are test data, not reads of any case. Drum Liquid's flow,
-144.09946579485106 kgmole/h, is probe 11's oracle (``snapshot.streams``), and 0.0
-kgmole/h on V-101 Vent and 0.0 kW on a PFR with no energy stream are what probes 11,
-10 and 14 read.
-"""
-
 from __future__ import annotations
 
 import copy

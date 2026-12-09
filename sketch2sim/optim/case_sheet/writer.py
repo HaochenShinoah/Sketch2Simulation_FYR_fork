@@ -1,24 +1,3 @@
-"""The writer of the two workbooks, the case workbook and the source workbook: the empty
-templates (``new``, ``source-new``) and the case workbook that holds the JSON files
-(``from-json``), all from the catalogue in code; for the source workbook the writer takes
-the tables that :func:`source_convert.to_tables` builds.
-
-Each sheet gets its header row with a one-line note on every header cell, the text
-format '@' on every text column (so that a label stays a text and never turns into a
-number or a date), a dropdown on every column of a closed list, and its panes frozen at
-the sheet's cell (``Sheet.freeze``: below the header row, and in sheet lines of the source
-workbook also right of the columns id, quantity, kind and label). Audit columns stand at the
-right of each table, always visible, their headers shaded grey. No file of the template
-is shipped: the code writes it.
-
-The source workbook alone (amendment 231, 231.10: the one message on the layout, C) puts an
-auto filter on the sheets of many rows (``Sheet.auto_filter``), from column A to the last
-column and from row 1 to the last row written (row 1 when the sheet is empty), and lets a
-note box grow with its note (``Sheet.growing_notes``): 320 px wide, 60 px high, and 15 px
-more for each 45 characters, or part of 45, over 150. The case workbook keeps its first
-row frozen, no filter and note boxes of 60 px.
-"""
-
 from __future__ import annotations
 
 import io

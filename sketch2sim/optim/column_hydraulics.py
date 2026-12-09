@@ -1,12 +1,3 @@
-"""Candidate-specific T-101 sieve-tray diameter at 80% of flood.
-
-The capacity correlation is Lygeros and Magoulas (1986), as reproduced in
-Souza et al., Eq. 5, doi:10.1021/acs.iecr.4c03115. Surface tension, foaming,
-hole-area and downcomer corrections follow Seider et al., 4e, §13.6.
-Hardware limits are from Perry's, 7e, §14, Fig. 14-25. The caller supplies the
-authenticated tray order, section assignment and reference-feed observations.
-"""
-
 from __future__ import annotations
 
 import math

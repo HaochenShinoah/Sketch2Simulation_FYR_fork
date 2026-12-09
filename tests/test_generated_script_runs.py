@@ -1,18 +1,3 @@
-"""Execute the generated HYSYS script against a fake COM layer.
-
-This does not prove the COM member names are right (only HYSYS can), but it
-proves the helper layer, the agents' output format and the template splice
-produce a script that runs end to end, verifies every attachment by reading it
-back, reports failures and exits correctly.
-
-The fake models what the live HYSYS V11 experiments showed: property sets and
-collection Adds record attachments that AttachedFeeds / AttachedProducts read
-back; HeavyLiquidProduct on a 2-phase vessel is accepted but attaches nothing;
-a column has no ColumnFlowsheet until LoadColumnTemplate; AddFeedStream and
-AddDrawStream export main-flowsheet streams; a single-valued member assigned
-twice keeps only the last stream.
-"""
-
 from __future__ import annotations
 
 import json

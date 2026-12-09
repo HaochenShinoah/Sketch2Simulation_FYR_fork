@@ -1,5 +1,3 @@
-"""Capital recovery factor and payback charge (plan section 9.3); real trays (W13)."""
-
 from __future__ import annotations
 
 import math

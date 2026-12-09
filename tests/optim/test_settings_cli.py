@@ -1,5 +1,3 @@
-"""Command line of C0: python -m sketch2sim.optim.settings."""
-
 from __future__ import annotations
 
 from sketch2sim.optim.settings.__main__ import main

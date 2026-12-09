@@ -1,7 +1,3 @@
-"""Tests of the trust region of phase 2 (sketch2sim.optim.engine.trust_region): the
-counters, the lengths and the collapse, the box, the eligible rows, the centre and B4's
-success (point 10 of orch_decisions_m_optimizer.md), on plain rows of E1's shape."""
-
 from __future__ import annotations
 
 import copy

@@ -1,11 +1,3 @@
-"""Guarded replay of the VehicleSafety cap-25 constraint callback and its opt-in.
-
-Inputs are the fifth subproblem of the preserved cap-25/seed-0 request journal
-(SHA-256 848e2fdd06eafd23e7afe80f371a523e84c57ccf354eb999c80418c652e02fe4).
-The raw history here is reconstructed by normalizing the recorded physical
-coordinates. No scientific objective or native optimizer is called.
-"""
-
 import hashlib
 import json
 from copy import deepcopy

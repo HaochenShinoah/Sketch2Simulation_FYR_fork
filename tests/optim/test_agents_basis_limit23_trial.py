@@ -1,22 +1,3 @@
-"""The trial's sheets of amendment 199 (199.2, item 4; 199.4, item 6), under
-``tests/optim/data/limit23_trial/``: for each of the counts 150 (``above``) and 5
-(``below``), a copy of Oracle 3's ``answers.json``, ``source.json`` and ``drawing.json`` in
-which the column T-101 gives its stage count as theoretical stages. Its feed stage and its
-condenser type stay "not given".
-
-What changes from Oracle 3's files, and nothing else:
-- ``source.json``: the case label; one line classed specification for the count, marked
-  ``"reading": "user"`` as ``ANSWERS_FORMAT.md`` asks for a value that no published source
-  prints (a reading line is not printed, so the drawing does not change); the count's entry
-  leaves ``not_given``.
-- ``answers.json``: the case label; the column's ``stages`` as an entry with source
-  ``answer`` naming that line and ``stage_basis`` ``"theoretical"`` (the source line carries
-  no basis: ``run_case.answer_problems`` does not compare it); ``source_sheet_sha256``, the
-  SHA-256 of the new ``source.json``.
-- ``drawing.json``, which the chain's freeze check of a development case reads beside the
-  source sheet: the case label and the SHA-256 of the new ``source.json``. The images are
-  Oracle 3's own."""
-
 from __future__ import annotations
 
 import hashlib

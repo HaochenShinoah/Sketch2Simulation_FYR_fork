@@ -1,10 +1,3 @@
-"""The check command of a run of record (A-S1, step 7 part 3) on stand-in run folders.
-
-Every file is written here in the formats the launcher, B-S2's harness and A-S3's
-observer write (record names of amendment 6); B-S2's and A-S3's code is replaced by the
-stand-in seams below. No HYSYS, no model, no number of a test case.
-"""
-
 from __future__ import annotations
 
 import hashlib

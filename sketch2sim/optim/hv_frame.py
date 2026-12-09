@@ -1,19 +1,3 @@
-"""The paper's fixed hypervolume frame, one per case (sprint stream A-S2, step 7).
-
-The engine's own reference point and ideal-nadir frame (``engine/reference.py``)
-depend on the rows of each search, so they cannot compare arms or seeds. The
-paper uses one fixed frame per case instead, made once from the base row's
-metrics before any search arm or seed and written to ``hv_frame.json`` with its
-SHA-256; every arm and seed reads that same file. The engine's frame is left as
-it is.
-
-Rule, on each objective c of ``capex_MUSD``, ``opex_MUSD_y``, ``co2e_kg_t`` (all
-minimised): z_c = (f_c - f_base,c) / |f_base,c|, and the reference point is
-z = +margin on every axis. A base value of zero, or one that is missing or not
-finite, cannot scale its axis: the frame is refused (stop and ask Haochen). The
-margin 0.5 is proposed; Haochen confirms it before A-S1's milestone 4.
-"""
-
 from __future__ import annotations
 
 import hashlib

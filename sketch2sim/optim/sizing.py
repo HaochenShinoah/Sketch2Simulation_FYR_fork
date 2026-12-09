@@ -1,28 +1,3 @@
-"""E2's sizing from a solved case and the cs4 unit-to-correlation table (plan 7.3, row CapEx).
-
-Session K, 2026-11-28, under ``orch_decisions_k_e2_part2.md``, points 14 and 15
-(auto mode, for Haochen's confirmation; each default stands in one named
-constant below). Every size comes from a scaled HYSYS read or from E1's costed
-bed volumes; every constant from ``settings_resolved.json``.
-
-- Heaters, coolers and column duties (cs4 has no ``heatexop``): A = |Q| / (U F
-  dT_lm), dT_lm counter-current from the process ends (raw group
-  ``stream_T_C``) and the utility row's supply and return temperatures, a blank
-  return being a condensing utility at its supply temperature; F = 1
-  (:data:`F_UTILITY_EXCHANGER`, flagged); U from the hand-written service of
-  :data:`CS4_SERVICES`. A terminal difference at or below 0 gives no area.
-- The historical vessel and column sizes wait for inventory and diameter.
-  The optional cs4 assignments accept a supported separator inventory and
-  vapour-capacity check, or a per-point diameter from a verified sizing source.
-- Pumps take the power drawn as their shaft power; a compressor its fluid
-  power = the power drawn x the efficiency the manifest writes (C-101: 75 %),
-  flagged; the fired heater its duty.
-- R-101 is one vertical vessel holding both beds, costed at the written bed
-  volumes x scale_factor (A2): the sum of ``raw.bed_volumes_m3``.
-- The compressor and its drive are separate purchases, as are the column shell,
-  trays, condenser and reboiler. An installed spare (A/B) is not costed.
-"""
-
 from __future__ import annotations
 
 import math

@@ -1,5 +1,3 @@
-"""C0 for one invocation: run folder, first-use hashes, freeze, change report, fills."""
-
 from __future__ import annotations
 
 import datetime as dt

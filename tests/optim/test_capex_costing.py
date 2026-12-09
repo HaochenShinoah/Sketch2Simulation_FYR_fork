@@ -1,5 +1,3 @@
-"""Standalone E2 checks using synthetic point reads and the selected cs4 cost forms."""
-
 from __future__ import annotations
 
 import json

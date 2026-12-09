@@ -1,39 +1,3 @@
-"""The fake HYSYS backend of M2: a COM layer in-process, with a fault-injection contract.
-
-Plan section 8, the M2 cell: "a fake HYSYS backend ... with a fault-injection contract
-(seeded failure regions, timeouts, write refusals, partial ``IsKnown`` propagation) so
-the evaluator, the ladder and the stopping rules run in pytest without a licence".
-Built by session G and finished by session H under ``orch_decisions_g_fake_backend.md``
-(auto mode, for Haochen's confirmation).
-
-It has no physics. Its numbers are fixtures, never HYSYS results; its failures take the
-forms the facts file, the registry and the probe logs record, and a behaviour no probe
-records is refused (:class:`UnverifiedMember` for a member, :class:`UnrecordedInput` for
-a value) or built only as a kind marked ``synthetic``. It is never more forgiving than
-HYSYS. Nothing in ``sketch2sim/`` imports this module, and it imports no other session's
-test module.
-
-The fork's fake COM layer (``STUB`` in ``tests/test_generated_script_runs.py``) is not
-imported, wrapped or changed (what "extending" it means is held for Haochen). This module
-follows its conventions: objects are reached by name through collections, and units are
-attached by name. It differs where ``HysysSession`` and the gate need more: members are
-strict, ``SimulationCases.Open`` and ``Close(False)`` exist, errors carry ``hresult``,
-values carry ``IsKnown``, and a release solves.
-
-Strict members: a served member behaves as recorded; a member of the registry's
-``tlb`` status, or one the registry knows for another access only, or one the fake does
-not serve, raises :class:`UnverifiedMember`; a member the registry does not know on that
-kind of object, or records as not existing, raises pywin32's ``AttributeError``. An
-object keeps the process and the case it came from: after a kill, a quit or a reopen it
-reaches nothing in the new state (the post-kill forms of point 6, or
-:class:`UnverifiedMember` for a closed case's handle).
-
-Log citations are lines of ``tools/hysys_probes/results/*.jsonl`` (P1 is
-``probe_20261029_041746.jsonl``, P3 ``probe3_20261029_043116.jsonl``, P10
-``probe10_20261112_182030.jsonl``, P11 ``probe11_20261113_011736.jsonl``); a dotted id
-(``solver.CanSolve.put.3``) is an entry of the registry ``hysys_com_facts.json``.
-"""
-
 from __future__ import annotations
 
 import math

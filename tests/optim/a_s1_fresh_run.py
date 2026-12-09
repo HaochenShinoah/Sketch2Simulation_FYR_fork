@@ -1,22 +1,3 @@
-"""A-S1's driver of one stand-in launcher run in a fresh interpreter (amendment 19, 19.3, D3; the
-advising session's ruling (a) of 2 Dec 2026). The tests of ``test_run_search.py`` start it as
-
-    python -m tests.optim.a_s1_fresh_run <folder> <way>
-
-``way``: ``bench-alone`` (a flat bench base with F2's two hand-written files, the launcher
-alone), ``bench-flat`` (a flat bench base without them, the launcher alone; amendment 38,
-38.2 (i)), ``bench-module`` (a flat bench base with them, through
-``tools/bench/run_search_strict.py``, which loads the bench's engine and so registers the bench
-costing first) or ``chain`` (a base made by the chain, the launcher alone). The launcher alone
-is given to ``Case.run`` by name, as ``Case.run`` without a launcher registers the bench
-costing for a bench base. It prints one JSON line: the exit, the launcher's last lines, the
-strict cost modules loaded and whether a costing was registered at the start, after the set-up
-and at the end, the HYSYS sessions started, whether the run folder exists after the run, whether
-F2 wrote report.md, the front's report, and the modules of F2's bench report loaded at the end
-(amendment 28, 28.2, item 2 (iii): the launcher imports neither). The fake backend only: no
-HYSYS, no model call. Not a test file.
-"""
-
 from __future__ import annotations
 
 import importlib

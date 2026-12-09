@@ -1,23 +1,3 @@
-"""End-to-end orchestrator: process sketch -> executable Aspen HYSYS script.
-
-This module holds the nine-step workflow of the paper so that it can be run
-from the notebook (``run_workflow.ipynb``), from the command line
-(``python -m sketch2sim.pipeline images/cs1.png``) and from the offline tests.
-
-Steps
------
-1  Descriptor            image -> process description             (LLM, vision)
-2  Description Validator description -> quality verdict           (LLM)
-3  Extractor             description (+image) -> JSON structure   (LLM, vision)
-4A Mixing/splitting-points normalizer (explicit mixers and tees)  (rule-based)
-4B Coupling normalizer  (fold condenser/reboiler into columns)    (rule-based)
-5  Basis Agent           case, property package, components       (LLM + RAG)
-6  Instantiation Agent   unit operations + material streams       (LLM)
-7  Unit IN/OUT view                                               (rule-based)
-8  Configuration Agent   connect streams to unit ports            (LLM)
-9  Merge + execute, with runtime-driven fixing retries            (HYSYS COM)
-"""
-
 from __future__ import annotations
 
 import argparse

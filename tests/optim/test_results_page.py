@@ -1,15 +1,3 @@
-"""Tests of the results page, ``sketch2sim.optim.results_page`` (amendment 235, 235.3 items 4 to 6
-and 9 (b), (c); amendment 236, 236.3 items 7 and 9 to 19; amendment 237, 237.2 and 237.6).
-
-Every run folder here is made up by the test under pytest's temporary folder, with made-up names
-and numbers alone: a few points with a known plain set and known pair fronts. No file of a real
-run is read. The pins compare the package's copies with ``chain_report``, ``paper_log`` and
-``a3_tradeoff``, which the pin tests import inside themselves (236.3 item 17 (e)). Two more tests
-import inside themselves: the test of a cell of the report (``chain_report``, which writes the
-cell) and the test of the audit's tokens (``tests/optim/r_s1_helpers.py``, which loads the audit's
-matcher). Every other test needs the standard library, pytest and the package alone.
-"""
-
 from __future__ import annotations
 
 import ast

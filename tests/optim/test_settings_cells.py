@@ -1,27 +1,3 @@
-"""The cell reader of C0 (``workbook.py``): every cell as Excel stores it.
-
-Pins these findings of the C0 review (numbers of its summary):
-
-* Encodings only Excel writes (20), built by rewriting the saved file's XML: a
-  number under a bare East Asian date-format id (no format code in the file)
-  is a date, refused where a number belongs and converted on ``fx_date`` in the
-  workbook's own date system (12); a shared string that is empty or only spaces
-  is a blank cell (16, 46); shared, array and data-table formulas are formulas.
-* Number formats (14, 17, 41): a format that shows another number than the one
-  stored (percent, trailing scaling commas) is refused on a number, and only
-  on a number; a thousands separator alone scales nothing.
-* A cell holding only spaces is blank wherever it is (16, 46).
-* A hidden or very hidden data sheet is refused; the readme may be hidden (11).
-* An Excel error value is refused, in a text cell too (41).
-* The Table frame (41): an extra, a renamed and a duplicate column, a Table
-  moved to another sheet, an unknown Table.
-* ``fx_date`` (18): a year typed as a number reads as that year; a month or a
-  day that does not exist is refused; a period typed as text stays a period.
-* A formatted empty cell far away neither refuses the workbook nor slows it (19).
-* One pass per layer (43): every cell problem first; the row, range, unit and
-  relation problems once every cell reads.
-"""
-
 from __future__ import annotations
 
 import re

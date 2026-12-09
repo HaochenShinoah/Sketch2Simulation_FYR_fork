@@ -1,12 +1,3 @@
-"""Tests of D0's executor, stage 1 (sketch2sim.optim.completion_exec), on the stand-in.
-
-The stand-in (``standin_fork_build.py``) is the fork's unsolved cs4 build as HYSYS
-shows it when it is opened. No HYSYS and no Windows process is touched. The guard
-``no_real_hysys``, imported by name below, is autouse in this module: in each test
-the real ``DispatchEx`` and the real process table refuse. The renderings tested are
-those of the brief of D0's executor, stage 1, approved by Haochen on 2026-11-27.
-"""
-
 from __future__ import annotations
 
 import ast

@@ -1,7 +1,3 @@
-"""Stand-in tests of the handbook tool's contract (stream K-S1; briefs/HANDBOOK_RAG_2026-12-04.md,
-section 3, items 4, 10 and 11). No service is called and no file of a run is written: the
-cards are the module's made-up stand-in cards, which name no process and no species."""
-
 from __future__ import annotations
 
 import json

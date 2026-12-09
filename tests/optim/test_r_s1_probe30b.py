@@ -1,6 +1,3 @@
-"""Stand-in tests of R-S1's probe 30b driver (probe 30 with the sizing again before the switch): the upstream writes without tear
-estimates, and the order of the whole run around stubbed steps (no HYSYS)."""
-
 from __future__ import annotations
 
 import hashlib

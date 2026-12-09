@@ -1,13 +1,3 @@
-"""The chain command ``tools/sprint/run_case.py`` on stand-in children (stream C-R; brief
-BRIEF_C-R_chain.md, tasks 1 and 2; STRUCTURE.md sections 2 and 3).
-
-Each child is ``tests/optim/c_r_helpers.py`` run as a stand-in child: it writes the
-hand-over files of its stage in the forms of STRUCTURE.md section 4 (made-up content). The
-process census runs on ``FakeProcessTable``. No HYSYS, no model call, no test file: the case
-is made up (``c_r_helpers.make_case``), a test-kind run is checked against a stand-in
-freeze page, and the bench list comes from a stand-in page.
-"""
-
 from __future__ import annotations
 
 import argparse

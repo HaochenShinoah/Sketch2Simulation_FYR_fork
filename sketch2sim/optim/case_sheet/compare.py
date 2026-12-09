@@ -1,19 +1,3 @@
-"""The comparison of two contents of a JSON file, by the rules of ``roundtrip`` and
-``compare``.
-
-Numbers are compared by value (1 equals 1.0); a bool is not a number; an absent key is not
-null; a text is compared exactly; a list's items are compared in their order. Two kinds
-are no difference of value and are listed apart, each by its place, never by its value: a
-number whose type changed (a whole-valued float that came back as an int: ``number_type``)
-and an object whose keys stand in another order (``key_order``). One absence is listed
-apart too: a reactions file without ``limits`` against an empty list of limits
-(``absent_key``), which every reader of the key takes alike. The commands give the last
-two exit codes of their own, because the basis agent's prompt shows them.
-
-Each place is a key path of the file. A key of the formats is named; a key that names a
-component, a species or a constant is named by its position only.
-"""
-
 from __future__ import annotations
 
 from typing import Any

@@ -1,5 +1,3 @@
-"""Basis Agent (B1): case name, property package and component list (Steps 1-3)."""
-
 from __future__ import annotations
 
 import json

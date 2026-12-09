@@ -1,14 +1,3 @@
-"""Stand-in tests of the second way of ``case-to-json`` (amendment 226, 226.5 item 5 and 226.6
-item 6; amendment 227, 227.3 item 3; amendment 228, 228.3 item 4): from the case workbook, the
-source workbook and the image it writes ``source.json``, ``answers.json`` with the pin,
-``reactions.json`` where given and ``drawing.json``, in this order, and the record; a typed
-cell of the image's SHA-256 is checked and an empty one is filled; every refusal writes
-nothing; and the rule of the flags of the two ways.
-
-Made-up values only: the package's examples. No file of a case is read or copied here. Each
-test writes only into its own tmp_path.
-"""
-
 from __future__ import annotations
 
 import hashlib

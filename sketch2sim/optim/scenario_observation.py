@@ -1,11 +1,3 @@
-"""Capture one W9 observation on a separately owned session and in an exclusive attempt.
-
-Importing this module creates no session. The caller supplies the reviewed source
-pins, physical/economic inputs and an already running, otherwise idle session.
-W9 never starts a session, writes a nominal case or borrows the nominal ledger.
-An output control digest is an observation for the host's independent inventory.
-"""
-
 from __future__ import annotations
 
 import hashlib

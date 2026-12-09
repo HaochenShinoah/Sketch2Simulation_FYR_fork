@@ -1,5 +1,3 @@
-"""Exercise M2's Run 4 admission with synthetic, independently pinned records."""
-
 import builtins
 import io
 import json

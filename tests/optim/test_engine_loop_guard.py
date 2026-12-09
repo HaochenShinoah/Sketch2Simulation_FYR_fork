@@ -1,8 +1,3 @@
-"""The loop never runs on a null objective (the orchestrator's request of 2026-11-28,
-22:02): a converged row without the objective, or the metrics engine's ``missing``
-naming it, is the error exit; a row that failed stage 1 carries no objective by design
-and passes. numpy only: every refusal here comes before phase 0's design."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass, replace

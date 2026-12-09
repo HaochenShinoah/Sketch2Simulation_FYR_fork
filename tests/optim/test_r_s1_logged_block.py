@@ -1,22 +1,3 @@
-"""R18 (REVIEW_C; amendment 32, 32.2, item 8): the reaction step and the recycle step through
-B-S1's real door, ``writer.Door`` and its ``writer.LoggedBlock``
-(``sketch2sim/optim/spec_loop/writer.py``), on the stand-in fakes of ``r_s1_helpers`` and
-``test_recycle_step``. No HYSYS.
-
-Each step runs as B-S1's stage calls it (``spec_loop/step_calls.py``, ``spec_loop/stage.py``):
-one block of the door per step call, opened by the step's name with ``by`` ``step:<name>``;
-round 0's seed in the block of the door's write, under that write's own hold, before its one
-release (``Door.write``'s ``under_hold``). Then the same calls run through
-``r_s1_helpers.FakeBlock`` on a fresh fake: both runs must make the same calls in the same
-order, hold and release alike and give the same result. The door's write log must hold one
-line per call of the block (the writes and the steps' own GetValue reads), in seq order, each
-ok, and every written value read back equal.
-
-Skipped, with the reason, where B-S1's writer.py is not in this checkout (R-S1's own branch
-holds no ``spec_loop``; the builds of sprint/int-gen-1 hold it), as B-S2's tests of 8283bea
-skip without B-S1's function.
-"""
-
 from __future__ import annotations
 
 import itertools

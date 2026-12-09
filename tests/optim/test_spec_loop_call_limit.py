@@ -1,13 +1,3 @@
-"""The call limit of one run of stage ``loop`` (amendment 29, 29.3; capped by amendment
-31, 31.5): the calls made before the first round plus ``CALLS_PER_PART`` (a row of
-``defaults.csv``, 96 since amendment 200, 200.1, item 2, twice the 48 of amendment 137,
-137.3, item 3) times the parts of the run's order, one pool for the run, never above
-``CALL_LIMIT`` (110 since 200.1, item 2, twice the 55 of 137.3, item 3; before that 40,
-``RULES.md``, section 9). ``loop_result.json`` gives the limit
-and its terms. A development try may set the run's limit by its own line (amendment 96,
-96.4: ``S2S_LOOP_CALL_LIMIT``); a test and a run of record keep their build's default. A
-made-up case; no HYSYS, no model call."""
-
 from __future__ import annotations
 
 import json

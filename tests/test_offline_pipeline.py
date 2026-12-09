@@ -1,5 +1,3 @@
-"""Runs the whole pipeline (steps 1-8 + merge) with the fake LLM, no HYSYS."""
-
 from __future__ import annotations
 
 import ast

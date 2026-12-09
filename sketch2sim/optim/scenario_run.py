@@ -1,10 +1,3 @@
-"""Import isolated W9 observations and run admitted E2 tray recosts on a published F1 front.
-
-This offline entry accepts an existing FrontDelivery. It neither verifies a point again
-nor opens a simulator case. A packet's detached control digest comes from its trusted
-run inventory, independently of the two files being imported.
-"""
-
 from __future__ import annotations
 
 import json

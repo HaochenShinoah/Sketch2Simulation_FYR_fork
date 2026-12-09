@@ -1,9 +1,4 @@
-"""Bounded analytical diagnostics for the two decision-11 BO arms.
-
-One registered analytical problem is evaluated through the harness stand-in. Population
-choices are explicit experimental inputs. Each arm starts from its own paid design.
-Post-run pooling is the responsibility of harness.results.compare_multiobjective.
-"""
+"""Run bounded diagnostics of two Bayesian optimization arms on one analytical problem of the harness."""
 
 from __future__ import annotations
 

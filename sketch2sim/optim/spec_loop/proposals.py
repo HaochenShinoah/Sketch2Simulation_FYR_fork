@@ -1,15 +1,3 @@
-"""A proposed value for one slot, and its check against the registry and the template.
-
-Brief B-S1, step 5 (section 7 gives :class:`Proposal`). :func:`check_proposal` lists the
-problems of one proposal: the member must be verified in the COM registry for that kind
-of object and access (or the slot names the probe it waits for), the unit must be the
-slot's, the value must lie inside the slot's physical range, the source must be one of
-``drawing``, ``answer``, ``DEFAULT``, ``llm`` and ``repair``, and a DEFAULT must name a
-row of ``defaults.csv`` whose value it carries. Given the call id of the model call that
-gives the value, a value of source ``llm`` must name exactly that id as its reference
-(amendment 26, 26.5, item 6 (a)): the code sets it, never the model.
-"""
-
 from __future__ import annotations
 
 import math

@@ -1,7 +1,3 @@
-"""The reviewer agent (brief B-S2, task 3; ACCEPTANCE.md section 4, point 4, line M7) on a
-made-up check of a made-up chain run folder and a scripted model. Every name and number
-here is made up and belongs to no case."""
-
 from __future__ import annotations
 
 import hashlib

@@ -1,5 +1,3 @@
-"""Temporary analytical checks for the separate four-phase VehicleSafety command."""
-
 from __future__ import annotations
 
 import hashlib

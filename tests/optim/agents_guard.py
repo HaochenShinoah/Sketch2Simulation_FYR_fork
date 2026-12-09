@@ -1,20 +1,3 @@
-"""The guard of the agent tests (stream B-S2): no test calls the model.
-
-``no_live_llm`` replaces ``llm.complete``, ``llm.chat`` and ``llm.get_client`` with a
-function that raises ``AssertionError("live LLM call in a test")``, sets
-``OPENAI_API_KEY`` to a dummy and removes the live flag ``S2S_OPTIM_LIVE_LLM``. It also
-replaces the harness's sleep with one that refuses a real wait (A1, A2 and A3 wait 120 s and
-240 s after a connection error; a test of the waits replaces the sleep again with a fake
-clock). Every agent test module imports it and marks itself::
-
-    from tests.optim.agents_guard import no_live_llm  # noqa: F401
-    pytestmark = pytest.mark.usefixtures("no_live_llm")
-
-``ScriptedModel`` stands in for ``llm.complete``: it answers from a script, one item per
-try (a text, an ``LLMResult``, an exception to raise, or a callable), and records the
-arguments of every call. Pass it as ``AgentContext(call=...)``.
-"""
-
 from __future__ import annotations
 
 import json

@@ -1,28 +1,4 @@
-"""The bench price sheet of part P12b (sprint stream A-S2): the general template plus the
-case's rows of a bench workbook, with no value changed.
-
-A bench file (STRUCTURE.md, section 10): the chain never runs it. Brief A-S2 (cost
-general), task 4, point 3: the case's rows exactly as they stand in A-S1's bench workbook
-``runs\\cs4_inputs\\cs4_search.xlsx`` (read only), on the general template, written into
-``runs\\cs4_screening_p12b_inputs\\`` (git-ignored).
-
-    python tools/bench/p12b_price_sheet.py --general GENERAL.xlsx --case CASE.xlsx --out OUT.xlsx
-
-The case's rows: (1) every row of a long sheet (run, economics, sizing, optimizer)
-whose value, unit, min or max differs from the general template, copied with all of
-these and its source, source year and note (a row whose category or required flag
-differs is refused: those belong to the catalogue); (2) every row of a wide table that
-the general template lacks, copied whole, except the scoped CapEx rows of a study
-(``tbl_capex_items`` and the rows of ``tbl_capex_sizing`` whose scope is not
-``generic``), which the screening estimate never reads, so that the evaluation shows
-they are not needed. A wide row that both workbooks hold must have equal values in
-every column but the texts of ``TEXT_COLUMNS`` (the general template words its texts
-without the case); else the tool stops, except where a ruling changed a value of the
-general template while the bench keeps its own (``RULED_DIFFERENCES``): then the case's
-row is copied whole and the log names the ruling. It prints what it copied and what it
-left out.
-Exit 0 written; 2 refused.
-"""
+"""Write the general template plus the case's rows of a bench workbook, with no value changed."""
 
 from __future__ import annotations
 

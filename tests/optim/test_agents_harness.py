@@ -1,6 +1,3 @@
-"""The shared harness of the agents (stream B-S2, brief section 4 step 1; amendment 6,
-B-S2 item 3). A fake model only: no test calls the model (``no_live_llm``)."""
-
 from __future__ import annotations
 
 import fnmatch

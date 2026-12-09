@@ -1,35 +1,3 @@
-"""An offline check of the screening CapEx on stored rows (sprint stream P-S1, script 4).
-
-Run from the repository with
-``python -m tools.paper.reprice_sensitivity RUN --out DIR [--draws 1000] [--seed 1]``.
-
-The screening CapEx is a study estimate: the textbook gives about -25 % to +40 % on a
-plant total for an estimate of this kind (amendment 1). This script asks whether the
-delivered epsilon-front would change if the cost curves of whole equipment classes were off by
-that much. It reprices the rows that are stored, with no simulator and no model:
-
-- every item of a row keeps its stored bare-module cost (A-S2's
-  ``e2_breakdown.capex_screening_items``); an item's class is its ``equipment_class``;
-- a row's repriced CapEx is its own total-module factor (its stored CapEx over its
-  bare-module sum) times the sum of its items' costs, each scaled by its class's
-  factor; OpEx and CO2e stay as stored;
-- one class at a time is scaled by ``LOW`` and by ``HIGH``; then ``--draws`` random
-  draws scale every class independently, uniformly between ``LOW`` and ``HIGH``, from
-  a fixed seed;
-- the rows compared are the feasible converged search rows with the three objectives
-  and every item priced (the set F1 builds its front from), with their search values;
-  a front point "stays" in a draw when none of those rows dominates it after the
-  repricing (all objectives minimized). The share is also given against the front
-  points alone;
-- for each front point, the share of its CapEx that comes from items priced at the
-  edge of a cost curve, from items priced as parallel equal units, and from either.
-
-Outputs (``--out``, outside the run folder): ``reprice_points.csv`` (per front point:
-the shares that stay, the nominal check, the edge and parallel shares),
-``reprice_one_at_a_time.csv``, ``reprice_classes.csv``, ``reprice_report.md`` and
-``reprice_manifest.json`` (inputs, settings, outputs with SHA-256).
-"""
-
 from __future__ import annotations
 
 import argparse

@@ -1,6 +1,3 @@
-"""A1's slot path (a new case without a skeleton; ``a1_slots.py``), on a made-up
-flowsheet: a pump, a heater, a mixer, a flash drum, a tee, a valve and a column."""
-
 from __future__ import annotations
 
 import hashlib

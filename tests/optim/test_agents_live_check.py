@@ -1,5 +1,3 @@
-"""``live_check smoke`` (L0) on a fake model; the live path is refused before any call."""
-
 from __future__ import annotations
 
 import json

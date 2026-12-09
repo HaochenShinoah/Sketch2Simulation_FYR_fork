@@ -1,5 +1,3 @@
-"""The authenticated cs4 operating point for the isolated first E1 evaluation."""
-
 from __future__ import annotations
 
 import hashlib

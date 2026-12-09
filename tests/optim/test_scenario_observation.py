@@ -1,5 +1,3 @@
-"""W9 observations on an inert, file-backed process. No oracle or native dispatch."""
-
 from __future__ import annotations
 
 import hashlib

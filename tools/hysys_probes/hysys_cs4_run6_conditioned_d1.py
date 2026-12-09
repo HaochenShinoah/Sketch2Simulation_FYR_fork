@@ -1,9 +1,3 @@
-"""Scientific callbacks for one cs4 D1 conditioning and file-persistence experiment.
-
-The owner supervisor supplies an already opened case, locked inputs, the event
-journal and deadlines. This module neither launches HYSYS nor opens a case.
-"""
-
 from __future__ import annotations
 
 import ast

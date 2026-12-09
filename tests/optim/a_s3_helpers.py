@@ -1,7 +1,3 @@
-"""Stand-ins of stream A-S3 (agent A4 and the observer of a run): hand-made E1 rows, a
-fake ledger, Evaluator and session, and a scripted decider. No HYSYS and no model call;
-every number here is made up."""
-
 from __future__ import annotations
 
 import contextlib

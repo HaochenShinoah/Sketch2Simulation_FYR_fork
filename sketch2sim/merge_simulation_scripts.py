@@ -1,17 +1,3 @@
-"""Assemble the script that the executor runs.
-
-The configuration (or fixed) script carries the whole file, but four regions
-are owned by the template and must never come from a model: the file head and
-Step 1 (imports, HYSYS start-up with its retry and PID log, up to the
-``# === Step 2`` marker), the helper block (Step 3b, between the
-``# === Step 3b`` and ``# === Step 4`` markers) and the save step (from
-``# === Step 7`` to the end). They are taken from the basis output, which the
-Basis agent's safety belt copies verbatim from the template (only the case name
-is model-supplied), so a Fixer that edits them has no effect: it can change
-Steps 2-3 (property package, components) and Steps 4-6 (units, streams,
-connections).
-"""
-
 from __future__ import annotations
 
 from pathlib import Path

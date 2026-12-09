@@ -1,9 +1,3 @@
-"""Stand-in tests of the no-cs4 audit (tools/paper/audit_no_cs4.py).
-
-A made-up tree and a made-up token list in a temporary folder; every name and number below
-is invented for the test. No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import json

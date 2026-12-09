@@ -1,9 +1,3 @@
-"""Stand-in tests of the packing tool (tools/paper/pack_run.py; the outside reviewer's R31).
-
-A made-up run folder in a temporary folder; every name and byte is invented. No HYSYS, no model
-call. The archives go to the temporary folder, outside the repository.
-"""
-
 from __future__ import annotations
 
 import hashlib

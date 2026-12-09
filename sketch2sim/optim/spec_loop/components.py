@@ -1,16 +1,3 @@
-"""Each component's normal boiling point and molecular weight, read from the open case.
-
-The stage's ``properties`` (:class:`.stage.LoopDeps`): the boiling points order the keys
-of the column's split and give its relative volatility; the molecular weights go into
-the gate inputs. Every read goes through a member that probe 20 verified (registry
-section 31; :data:`READS`): the case's basis manager, its first fluid package (D0's case
-holds one), the package's component by name, then ``NormalBoilingPointValue`` (degrees
-C, HYSYS's internal unit) and ``MolecularWeightValue``. A read that raises, is not a
-finite number, or reads HYSYS's sentinel for an unknown value is left None, with the
-error kept beside it; the stage then stops by name (``boiling_points``,
-``molecular_weights``). No value is taken from a table or from a case.
-"""
-
 from __future__ import annotations
 
 import math

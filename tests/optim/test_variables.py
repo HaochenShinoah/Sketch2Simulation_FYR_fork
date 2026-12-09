@@ -1,13 +1,3 @@
-"""Tests of the variables of a search (``sketch2sim.optim.variables``).
-
-The cs4 file is the first version of the hand-written ``variables.json`` of M1
-(``tests/optim/fixtures/cs4_inputs/variables.json``). It is written from the example of
-MANIFEST_SCHEMAS.md section 3 with the orchestrator's answers of 2026-11-28
-(``orch_decisions_e_variables.md``, points 1 to 7), decided in auto mode for Haochen's
-confirmation. The fakes and the frozen data are this file's own. Nothing here starts
-HYSYS, and the tests write only under ``tmp_path``.
-"""
-
 from __future__ import annotations
 
 import copy

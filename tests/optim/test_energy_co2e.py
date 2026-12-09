@@ -1,13 +1,3 @@
-"""E2's energy and CO2e per tonne (sketch2sim/optim/energy_co2e.py).
-
-Test data: the shipped workbook (``load_settings(cs4_workbook).data``), probe 11's
-oracle record (``tools/hysys_probes/results/probe11_cs4_oracle.json``: duties in kW
-and the product's benzene flow at the reference feed, on the old basis, used as
-arithmetic data only), the cs4 manifest's utilities, and the EPA purchased-steam
-fixture of plan 7.3 (66.33 kg CO2/MMBtu = 53.06 / 0.80, HHV). Values written as a
-formula over these inputs are identities and labelled so.
-"""
-
 from __future__ import annotations
 
 import json

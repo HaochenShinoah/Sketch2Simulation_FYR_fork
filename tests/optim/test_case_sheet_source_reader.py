@@ -1,14 +1,3 @@
-"""Stand-in tests of the strict reader of the source workbook ``source_CASE.xlsx`` and of its two
-commands (amendment 226, 226.6 item 6; amendment 228, 228.3 item 4; amendment 231, 231.9 and
-231.10: the one message on the layout, B and C): ``source-from-json`` writes the workbook from
-``source.json`` and the image's part of ``drawing.json``, and ``source-compare`` holds a
-workbook against the files; the reader names each fault of the structure once, at its sheet
-and cell, and never a value.
-
-Made-up values only: the package's examples and made-up changes to them. No file of a case is
-read or copied here. Each test writes only into its own tmp_path.
-"""
-
 from __future__ import annotations
 
 import hashlib

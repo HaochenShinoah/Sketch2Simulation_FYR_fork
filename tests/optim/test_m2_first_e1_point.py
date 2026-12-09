@@ -1,5 +1,3 @@
-"""Guarded stand-ins for the one-point Run 6 capability and ordinary E1 calls."""
-
 from __future__ import annotations
 
 import hashlib

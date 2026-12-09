@@ -1,6 +1,3 @@
-"""Tests of the one-dimensional hypervolume, B4's rise and A14a's plateau arithmetic
-(sketch2sim.optim.engine.hypervolume)."""
-
 from __future__ import annotations
 
 from fractions import Fraction

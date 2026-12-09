@@ -1,5 +1,3 @@
-"""Exercise the third first-E1 registration against the public M2 and scientific entries."""
-
 import hashlib
 import importlib.util
 import json

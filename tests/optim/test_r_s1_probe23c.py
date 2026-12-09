@@ -1,7 +1,3 @@
-"""Stand-in tests of R-S1's probe 23c driver (task 5; probe 23b with one change, the new tee's split written last with
-the solver free; probe 23b: probe 23 with the new tee's return fraction): the bench writes by code, the minimal block, and the light gate
-around a stubbed reaction step (no HYSYS). Bench test: an invented D0 record with the shape of P1's."""
-
 from __future__ import annotations
 
 import hashlib

@@ -1,5 +1,3 @@
-"""Pre-solve provenance for the analytical harness. All outputs live in pytest temp directories."""
-
 from __future__ import annotations
 
 import copy

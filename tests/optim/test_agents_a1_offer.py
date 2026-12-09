@@ -1,12 +1,3 @@
-"""A1's candidate list agrees with its check (amendment 159, 159.2). A slot whose base value lies
-on the edge of the range that the check enforces for its kind is not offered to the model, and
-A1's result names it with the reason. The message after a rejected try says, for each rejected
-variable, that leaving it out of the search is allowed, and one general sentence of A1's
-instruction text says the same. The check's two rules and the fallback stay as they were.
-
-On the made-up base folders of ``test_agents_a1`` and ``test_agents_a1_note``: every name and
-number here is made up and belongs to no case."""
-
 from __future__ import annotations
 
 import json

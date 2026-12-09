@@ -1,11 +1,3 @@
-"""What the harness reports after its runs (point 13 of ``orch_decisions_m_optimizer.md``:
-"reported hypervolume curves are computed after the runs from the stored rows. They use
-one pooled A15 point per problem, taken over the base and initial-design rows of all
-seeds and arms, in one named harness function"; point 1: "The harness's multi-objective
-hypervolume sits in one named function: it uses BoTorch's exact ``Hypervolume`` until
-moocore is installed, then moocore"; moocore 0.3.2 was installed on 2026-11-28).
-"""
-
 from __future__ import annotations
 
 import json

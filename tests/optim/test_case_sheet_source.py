@@ -1,11 +1,3 @@
-"""Stand-in tests of the source workbook ``source_CASE.xlsx`` of ``sketch2sim.optim.case_sheet``.
-
-Made-up values only: the package's examples (the source sheet of ANSWERS_FORMAT.md, a fuller
-made-up source sheet that uses every key and shape, a made-up drawing record) and made-up
-changes to them. No file of a case is read or copied here. Each test writes only into its
-own tmp_path.
-"""
-
 from __future__ import annotations
 
 import io

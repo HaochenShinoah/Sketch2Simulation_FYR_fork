@@ -1,7 +1,3 @@
-"""Stage basis, the basis agent (brief B-S2, task 1; STRUCTURE.md 4.3), on a made-up
-drawing and a scripted model: a fired heater, a conversion reactor with a cold shot, one
-column and two cycles. Every name and number here is made up and belongs to no case."""
-
 from __future__ import annotations
 
 import dataclasses

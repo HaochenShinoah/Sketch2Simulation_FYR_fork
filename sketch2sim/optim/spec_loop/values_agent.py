@@ -1,30 +1,3 @@
-"""The value filler: a reader call that sees the drawing, a class filter in code, and a
-filler call that does not see it in a closed-book run (RULES.md rule 16; amendment 4,
-item 7; brief step 7; in an open-book run, rule 23 and ``STRUCTURE.md`` section 9).
-
-1. The reader (harness agent ``"reader"``, the one agent of a closed-book run that may
-   send an image) returns each printed value with its place, its quantity class
-   (``ANSWERS_FORMAT.md``), its value and its unit.
-2. :func:`filter_values` keeps the classes that FREEZE.md rule 5 names and drops every
-   other class: duty, power, reflux, boil-up, ``other``, and any flow or composition that
-   is not at a feed stream (the target product's flow included). What it drops goes to
-   ``dropped_drawing_values.json`` at the top of the run folder with its place, class,
-   unit and the reader's call id, never its value (:func:`write_dropped`).
-3. The filler (agent ``"builder"``; no image, but the drawing in an open-book run with
-   ``--drawing-to-builder``) sees the template slots of the case, the kept values, the
-   answer sheet's entries and ``defaults.csv``, and returns one proposal per slot with
-   its source and reason. Its check is :func:`validate_filler`:
-   ``check_proposal`` on each item, every slot filled once (one slot of each group), an
-   ``answer`` or ``drawing`` value equal to the line it cites, and no ``web`` or
-   ``user_added`` value, which round 0 has no line for (:func:`citation_problems`, which
-   the builder's free-round writes take too). Its fallback is
-   :func:`fallback_fill`: each slot from the answer sheet, then from a DEFAULT row, the
-   rest left as open questions; it never invents a value.
-
-In a repair round the filler's prompt adds the unsolved report and the closed repair
-menu (:data:`REPAIR_MENU`). No prompt holds a number that is not in its inputs.
-"""
-
 from __future__ import annotations
 
 import json

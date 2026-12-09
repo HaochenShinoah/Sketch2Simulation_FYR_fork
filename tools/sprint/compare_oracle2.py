@@ -1,21 +1,3 @@
-"""Compare the crop's base case (Oracle 2) with the probe-16 oracle record, stream by stream.
-
-Stream B-S1, step 10 (docs/optimization/sprint/briefs/BRIEF_B-S1_spec_loop.md). This is
-the one place that reads the oracle record ``tools/hysys_probes/results/probe16_cs4_oracle.json``,
-and it reads it only after a run. It writes ``oracle2_comparison.md`` into the run folder:
-per stream of the separation section, the temperature, pressure, molar flow and the
-product component's mole fraction of the crop's base against the record, with the
-relative deviation; duties and the reflux are listed for comparison only. Nothing of the
-record goes back into the run, a prompt or the code.
-
-The crop's values come from ``loop/base_snapshot.json`` in the run folder (the shape of
-the record's ``snapshot``: ``streams`` by HYSYS name with ``T_C``, ``P_kPa``,
-``F_kgmole_h`` and ``flows_kgmole_h``, ``duties_kW``, ``column``). Streams are matched by
-equal HYSYS name, or through ``--map`` (a JSON object, crop name to record name).
-
-    .venv\\Scripts\\python.exe tools\\sprint\\compare_oracle2.py runs\\new_oracle2\\<run_id>
-"""
-
 from __future__ import annotations
 
 import argparse

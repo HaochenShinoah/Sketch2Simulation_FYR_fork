@@ -1,7 +1,4 @@
-"""The CSTR PID tuning problem of the M2 harness: the 32 gains of two PID controllers on
-a jacketed CSTR, the reactor temperature's tracking error minimized, no constraint.
-
-Source. The repository was read on 2026-11-28, read only; nothing of it is imported or
+"""Source. The repository was read on 2026-11-28, read only; nothing of it is imported or
 run here, and this module is written on its own:
 
 * OptiMaL-PSE-Lab, ``DDO-4-ChemEng`` (https://github.com/OptiMaL-PSE-Lab/DDO-4-ChemEng),
@@ -19,93 +16,6 @@ run here, and this module is written on its own:
 * Neufang, M., Pajak, E., van de Berg, D., Lee, Y. S. & del Rio Chanona, E. A.,
   "Surrogate-based optimization techniques for process systems engineering",
   arXiv:2412.13948 (2024), the paper the repository's README links.
-
-The rules; each is the repository's unless it says "ours":
-
-1. **The reactor** (``cstr``): states x = (Ca, Cb, Cc, T, V); A -> B at
-   rA = k0_AB exp(-(E/R)_AB / T) Ca and B -> C at rB = k0_BC exp(-(E/R)_BC / T) Cb;
-   dCa/dt = (Fin Caf - Fout Ca) / V - rA, dCb/dt = rA - rB - Fout Cb / V,
-   dCc/dt = rB - Fout Cc / V, dT/dt = Fin / V (Tf - T) + (-dH_AB) / (rho Cp) rA +
-   (-dH_BC) / (rho Cp) rB + UA / V / rho / Cp (Tc - T) and dV/dt = Fin - Fout, with the
-   repository's constants and initial state (:data:`INITIAL_STATE`), T in K and t in
-   min. The species balances are kept as written: they leave out the dilution term
-   C (Fin - Fout) / V of a changing volume, which the energy balance has. Every
-   operation is the repository's, in its order, on Python floats, with ``math.exp`` in
-   place of ``numpy.exp`` (ours; at nine points checked on 2026-11-28 the objective came
-   out the same to the last bit with either).
-2. **The time grid** (``__init__``): t = linspace(0, 30, 101) min, 100 control intervals
-   of 0.3 min; Tc and Fin are held over each interval.
-3. **The integration** (``J_ControlCSTR``): ``scipy.integrate.odeint`` (LSODA) over each
-   interval [t_i, t_i+1] from the state at t_i, at its default tolerances
-   (rtol = atol = 1.49012e-8) and step limit; the state at t_i+1 is the last row with
-   every entry clipped at 0 from below (the repository's ``max(..., 0)``). Its noise
-   level is 0, so its normal draws, multiplied by 0, are left out. Where the outputs
-   oscillate, the objective depends on these tolerances (ours, 2026-11-28): at the six
-   of 300 random points of the box whose outputs left their limits most often, it
-   differed from a DOP853 integration at rtol = atol = 1e-12 by 3 to 17 %; at the base
-   point and at the tests' point, by about 1e-8.
-4. **The setpoints** (``__init__``, ``J_ControlCSTR``): Cb 0.2 throughout; T 330 K over
-   the first 50 intervals and 325 K over the last 50 (n_1 = int(101 / 2) = 50). The
-   setpoints of Ca, Cc and V are their values at t_i: in ``J_ControlCSTR`` the state
-   ``x`` and ``x0`` are one array, so ``[x0[0], Cb_des[i], x0[2], T_des[i], x0[4]]``
-   follows the state and those three errors are exactly 0 when the controller acts.
-5. **The errors**: at interval i the controller sees e_i = setpoint_i - x(t_i) and a
-   history H; after the step the row setpoint_i - x(t_i+1) joins H. For i >= 1, H holds
-   the rows of intervals 0 .. i-1; for i = 0 it is the one row (Ca0, 290, Cc0, 97, V0),
-   the repository's starting row (its second and fourth entries are the lower limits
-   of Tc and Fin, kept as written).
-6. **The PID laws** (``PID``): each output sums, over the states in the order Cb, T, Ca,
-   Cc, V, Kp e_i[s] + Ki sum(H[:, s]) + Kd (e_i[s] - H[-1, s]), adds its bias and is
-   clipped: Tc to [290, 302] K, Fin to [97, 105]. Fin's Cb term is the repository's as
-   written, Kp e_i[Ca] + Ki sum(H[:, Ca]) + Kd (e_i[Cb] - H[-1, Ca]). The gains are
-   x1..x16 for Tc (Kp, Ki, Kd of Cb, T, Ca, Cc and V, then the bias) and x17..x32 for
-   Fin in the same order. By rules 4 and 6 seven gains never act (:data:`INERT_GAINS`:
-   the Kp of Ca, Cc and V of both outputs, and Fin's Kp of Cb).
-7. **The objective** (``J_ControlCSTR``, minimized): the sum over the 100 intervals of
-   |T_des,i - T(t_i+1)|, plus 1/50 of the sum over the 99 changes of the outputs of
-   (dTc)^2 / 12^2 + (dFin)^2 / 8^2: the repository's ``error + u_cha``, summed with
-   ``numpy.sum`` as there. Its ``u_mag`` is computed there but not returned, and is not
-   here.
-8. **The bounds**: [-7, 7] for every gain, the box the repository's benchmark runs pass
-   to every solver (``utils.py``, ``ML4CE_uncon_eval``, line 143,
-   ``bounds_ = np.array([[-7,7] for i in range(N_x_)])``). In notebook 04's stored
-   coordinates, 274 COBYLA gain values, 82 CUATRO-pls values and two CUATRO values
-   lie outside those bounds. The class's other set, ``boundsK`` (``CSTR_PID.py``,
-   ``__init__``; :data:`BOUNDS_K`): for each output, [0, 5] for the six gains of Cb and
-   T, [-2, 2] for the nine of Ca, Cc and V, and [0, 290] for Tc's bias or [0, 97] for
-   Fin's; of the files read, only the commented example at the end of ``CSTR_PID.py``
-   passes it (to ``opt_Powell``). Haochen confirmed the benchmark's [-7, 7] box
-   on 2026-11-30.
-9. **The base point** (ours): 0 for every gain, the centre of the box. The repository's
-   start point (``test_function.py``, the ``cstr_pid_f`` ``x0``;
-   :data:`REPOSITORY_START`) lies outside the box (x16 = 183.52, x32 = 38.04; it lies
-   inside ``boundsK``), and only a solver called with ``has_x0=True`` uses it, which
-   ``utils.py`` never does. The runs start from random designs (a uniform random search
-   of max(d + 1, 0.05 x 150) = 33 points, pySOT's symmetric Latin hypercube of
-   2 (d + 1) points, TuRBO's Latin hypercube of 10, GPyOpt's random design), so they
-   have no common fixed start in the box. Haochen confirmed the centre as the project's
-   base point on 2026-11-30. At 0 both outputs sit at their lower limits.
-10. **The runs.** Cell 0 of notebook 04 sets d = 32, a budget of 150 evaluations and
-    one repetition. Cell 4 loads the saved 2024-07-12 run. Cell 6 shows ten repetitions
-    per solver in that run. It predates source commit ``1308394ef580`` of 2024-09-16.
-    The older PID law reused the temperature gains for Ca, Cc and V, leaving x7..x15
-    and x23..x31 unused. The project review reproduced the first three stored SnobFit
-    objectives with that older law to within 3e-8 relative error at the displayed
-    coordinates. Use those values as historical results for the older law. The
-    repository gives no optimum for this benchmark (``optimum`` is nan).
-11. **A crash** (ours): an integration ``odeint`` reports as failed (its
-    ``ODEintWarning``), an arithmetic error in the model, or a state, output or
-    objective that is not finite is ``Outcome(crashed=True)``: no objective, no slack.
-12. **The outcome** (ours): unconstrained, so ``slacks`` and ``scaled_slacks`` are empty
-    and the objective is ``objectives["f"]``; the spec lists no GP slack. ``evaluate``
-    checks no bound: the harness's stand-in refuses an x outside them, as E1 does.
-13. **Paper comparisons.** Neufang et al., section 5.1, describe a constant reactor
-    volume and a stochastic case. The source integrates a changing volume (rule 1)
-    with noise set to zero (rule 3). Their Figure 10 reports ten repetitions at a
-    budget of 150 evaluations. The figure leaves the controller revision unspecified.
-    Van de Berg et al., section 3.6.1, tune four PI gains for a two-state linear system.
-
-numpy and the standard library at module level; SciPy inside :func:`simulate`.
 """
 
 from __future__ import annotations

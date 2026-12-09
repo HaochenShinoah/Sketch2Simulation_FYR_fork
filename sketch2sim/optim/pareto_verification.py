@@ -1,5 +1,3 @@
-"""Nominal F1 verification from the E1 ledger and E3's frozen phase-1 evidence."""
-
 from __future__ import annotations
 
 import hashlib

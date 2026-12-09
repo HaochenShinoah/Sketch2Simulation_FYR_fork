@@ -1,33 +1,3 @@
-"""A bench run of the search launcher (amendment 19, 19.3, D3, and the advising session's
-ruling (a) of 2 Dec 2026; sprint stream A-S1).
-
-``run_search`` imports no strict cost module, and E1's search label depends on the costing
-registered in the process when it reads it. A bench run, whose F2 writes its report from
-the two hand-written files and so loads the bench costing, therefore runs through this
-module: it loads the bench's ``metrics_engine`` first, which registers the bench costing,
-so that the search keeps one label from its start to F2 (the launcher alone refuses such a
-run folder, exit 2). ``--bench-engine screening`` (the default) prices with the launcher's
-screening engine; ``--bench-engine strict`` with the strict engine of before the sprint,
-over the bench's own costing plan (the run's costing is then recorded as ``injected``). A
-bench tool, never a chain step:
-
-    python -m tools.bench.run_search_strict [--bench-engine screening|strict] <the launcher's arguments>
-
-Every other argument is the launcher's (``python -m sketch2sim.optim.run_search --help``).
-
-The launcher imports neither module of F2's bench report (amendment 28, 28.2, item 2 (iii)):
-this module hands it F1 and F2 of a bench base, ``pareto_run.finish_nominal_search``, which
-writes the bench report from the two hand-written files (the launcher refuses a bench base
-without them, exit 2). A base made by the chain takes the chain module's copy of F1 and the
-chain report whichever module starts the launcher.
-
-The bench's metrics engine takes its full-study engine on one run name,
-:data:`FULL_STUDY_NAME`, and no bench run of the launcher uses it: before it calls the
-launcher, this module refuses that name in its four places (:func:`full_study_refusal`).
-The name and these refusals moved here from ``plain_base.py`` (amendment 28, 28.2, item 1),
-so that the chain's modules hold no such name.
-"""
-
 from __future__ import annotations
 
 import argparse

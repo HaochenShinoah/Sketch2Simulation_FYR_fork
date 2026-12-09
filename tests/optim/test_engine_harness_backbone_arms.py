@@ -1,5 +1,3 @@
-"""Guarded analytical checks of the two X15 harness entries. All outputs are temporary."""
-
 from __future__ import annotations
 
 import json

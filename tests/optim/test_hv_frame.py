@@ -1,5 +1,3 @@
-"""The paper's fixed hypervolume frame (sprint stream A-S2, step 7), on made-up numbers."""
-
 from __future__ import annotations
 
 import json

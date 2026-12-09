@@ -1,16 +1,3 @@
-"""Stand-in tests of the reflux raise of the column step (FIX-D0E's second task, from the
-advising session on Haochen's approval of 6 December 2026): where a rule's call of half
-``both`` that asks for it (``reflux_raise``) has seen the ramp stop on purity with the
-reflux ratio and then on purity with the distillate rate, it puts the start pair on again
-with the reflux ratio's goal at its start goal times the row ``COLUMN-REFLUX-RAISE`` to the
-power k, runs it, and ramps purity with the reflux ratio once more, up to the row
-``COLUMN-REFLUX-RAISES`` times; else the call stops as before.
-
-The column is a stand-in whose reach on purity with the reflux ratio depends on the
-reflux ratio's goal (:class:`_RaiseColumn`); the stage's tests run on the stage tests'
-stand-in flowsheet. Every number is made up; the rows' values are the two that Haochen
-approved. No HYSYS, no model call."""
-
 from __future__ import annotations
 
 import json

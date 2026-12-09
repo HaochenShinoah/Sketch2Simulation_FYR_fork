@@ -1,5 +1,3 @@
-"""Permanent-store tests. All physical records and case bytes are stand-ins under tmp_path."""
-
 from __future__ import annotations
 
 import copy

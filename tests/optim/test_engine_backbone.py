@@ -1,5 +1,3 @@
-"""Decision 17 backbone tests with analytical objectives and guarded, in-process E1."""
-
 from __future__ import annotations
 
 import json

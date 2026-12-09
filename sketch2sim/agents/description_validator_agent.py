@@ -1,5 +1,3 @@
-"""Description Validator Agent (A1.1): sanity check of the descriptor output."""
-
 from __future__ import annotations
 
 import json

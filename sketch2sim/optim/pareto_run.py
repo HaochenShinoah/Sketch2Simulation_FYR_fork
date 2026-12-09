@@ -1,14 +1,3 @@
-"""Finish or re-render a nominal optimization from its own C0, E1 and E3 records.
-
-From the repository root run
-    python -m sketch2sim.optim.pareto_run runs/<name>/search/<id> --run-id <C0 invocation>
-
-The command never creates an evaluator. It can publish the first derived F1
-calibration and diagnostic or verified outputs. It cannot add a ledger row.
-A separately authorized in-process caller can lend its already-owned E1 to
-finish cold checks. Neither of the two existing M2 run purposes invokes this.
-"""
-
 from __future__ import annotations
 
 import argparse

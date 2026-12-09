@@ -1,8 +1,3 @@
-"""Tests of E3's models and acquisition and of the M2 harness by points 1 (imports), 14
-(problems, stand-in, runner), 13 (pooled point, curves) and 11 (models, acquisition) of
-orch_decisions_m_optimizer.md. Torch tests skip in their fixture; files go in tmp_path.
-"""
-
 from __future__ import annotations
 
 import ast

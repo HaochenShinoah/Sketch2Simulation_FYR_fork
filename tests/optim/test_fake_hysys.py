@@ -1,10 +1,3 @@
-"""The fake HYSYS backend of M2 (tests/optim/fake_hysys.py) against HysysSession and the gate.
-
-Every number is a fixture of the backend or comes from the facts file, the probe logs,
-the registry or the gate, as each comment says; none is a HYSYS result. No test waits in
-real time: the backend's clock is virtual.
-"""
-
 from __future__ import annotations
 
 import importlib

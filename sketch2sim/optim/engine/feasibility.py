@@ -1,18 +1,3 @@
-"""Feasibility and violation of a ledger row, for E3 (point 9 of
-``orch_decisions_m_optimizer.md``, 2026-11-28, auto mode, for Haochen's confirmation).
-
-* **Feasible** is one definition for E1 and E3: E1's :func:`~sketch2sim.optim.evaluator.
-  is_feasible` ("stage 1 ``ok`` and every slack at or above 0; a ``null`` slack is not
-  feasible"), imported here and nowhere redefined.
-* **Total violation** of a converged row is the sum of max(0, -scaled slack) over every
-  entry of ``scaled_slacks``, the completion outlets included (they count in "the trust
-  region's violation incumbent", ``constraints_outlet_brief.md``, point 5). It is +inf
-  when any entry of ``slacks`` or ``scaled_slacks`` is ``null`` (:func:`is_null`, the one
-  null test). A row that failed stage 1 has no violation (``None``) and is never a centre.
-* Scaled slacks, because "Everything the engine decides on is dimensionless" (plan 7.1,
-  "Scale discipline"); a scaled slack has its slack's sign (``slack_scale.value`` > 0).
-"""
-
 from __future__ import annotations
 
 import math

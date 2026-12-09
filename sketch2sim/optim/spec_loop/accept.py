@@ -1,22 +1,3 @@
-"""The acceptance of a base case and its export as a plain base folder.
-
-Brief B-S1, step 8, with amendment 4, item 7. All four rules must hold:
-
-1. gate stage 1 (``gate.run_gate(..., constraints=None)``) gives ``status: ok``: no
-   unknown, no sentinel, the balance within the gate's tolerance, the columns converged
-   with 0 degrees of freedom;
-2. the product stream's mole fraction of the product component is at or above the
-   answer sheet's purity;
-3. the case saved with the solver free (``accepted.hsc`` in the loop's folder), closed,
-   reopened and its gate streams read again: equal within 1e-6 relative;
-4. every written value has an allowed source, and none cites a value of a dropped
-   class (a ``drawing`` source must name a kept drawing value).
-
-:func:`export_base` then writes the plain base folder through A-S1's
-``plain_base.write_plain_base`` (``docs/optimization/sprint/BASE_FOLDER.md``), which
-reaches this branch at merge 1; until then the caller passes the module.
-"""
-
 from __future__ import annotations
 
 import math

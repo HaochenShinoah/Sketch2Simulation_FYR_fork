@@ -1,5 +1,3 @@
-"""F1 delivers only temporary text stand-ins for verified cases; no simulator opens."""
-
 from __future__ import annotations
 
 import copy

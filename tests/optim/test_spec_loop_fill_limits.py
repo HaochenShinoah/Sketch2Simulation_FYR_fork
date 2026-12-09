@@ -1,20 +1,3 @@
-"""Stand-in tests of the fill's request with the limits of the user's sheet (amendment 210,
-210.3, as the advising session's corrections after its readers' round give it; amendment
-211 is to carry them; FIX-LOOP's order 210.4, item 1).
-
-Where the case's reactions file gives limits (``plan.limits`` of the stage, read only where
-D0's record holds plug-flow beds), the user prompt of the stage's one fill call shows them:
-key ``limits``, each row with the six fields of R-S1's ``Limit`` under their own names
-(``id``, ``quantity``, ``unit_label``, ``bound``, ``value``, ``unit``) and never a
-provenance; key ``enters`` at each slot whose own stream (a feed's slot) or a product of
-whose unit (any other slot) is a feed of an operation of a limited unit (its operations as
-D0's handle table names them; the slot's unit not one of them): the limited unit's label,
-or the sorted list of the labels where it feeds more than one; and key ``limits_note`` with
-the fixed text. Without limits the request keeps its SHA-256 of ``1f0c308``: the guard,
-the one test of this file that passes at ``1f0c308`` too. Every label and number is made
-up. No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import hashlib

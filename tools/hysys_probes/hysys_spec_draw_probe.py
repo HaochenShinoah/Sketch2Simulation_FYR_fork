@@ -1,10 +1,3 @@
-"""HYSYS COM probe 9: bind a created component spec to its draw (the one open item of probe 8).
-
-Tries SpecifiedDraw with the column-internal stream objects (cf.MaterialStreams), the product
-block operations, and the FeedColumnStages / ColumnStages items, for both clmcomprecoveryspec
-and clmcompfracspec; reads SpecifiedDrawVar; runs the column after each successful bind.
-"""
-
 from __future__ import annotations
 
 import json

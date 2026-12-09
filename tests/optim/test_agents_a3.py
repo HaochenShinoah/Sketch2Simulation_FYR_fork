@@ -1,6 +1,3 @@
-"""A3, the trade-off agent (brief B-S2 section 4, step 4; amendment 6, B-S2 item 6), on a
-made-up front of four points and made-up screening rows, with a fake model."""
-
 from __future__ import annotations
 
 import hashlib

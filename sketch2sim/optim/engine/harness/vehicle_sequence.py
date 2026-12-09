@@ -1,5 +1,3 @@
-"""One analytical VehicleSafety run of the production four-phase optimizer (plan §7.1)."""
-
 from __future__ import annotations
 
 import os

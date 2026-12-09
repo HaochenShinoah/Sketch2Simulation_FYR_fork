@@ -1,15 +1,3 @@
-"""HYSYS COM probe 7: the three load-bearing calls the plan reviewers flagged as unverified.
-
-1. Creating a component-recovery and a component-fraction (purity) column specification through
-   ColumnFlowsheet.Specifications.Add(name, type) on the probe-2 column, wiring it to a product
-   stream and component, activating it in place of Distillate Rate, and re-running.
-2. Moving a column feed to another stage: reading tray.FeedStages, DeleteFeedStream +
-   AddFeedStream at a new stage, and what happens to the exported main-flowsheet stream.
-3. Inserting a Recycle operation into a loop that was wired directly (as the fork builds it):
-   detaching a mixer feed (Feeds.Remove), adding the recycle's product stream as the new feed.
-4. Adding a component to an existing fluid package after streams exist.
-"""
-
 from __future__ import annotations
 
 import json

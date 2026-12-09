@@ -1,17 +1,3 @@
-"""The sections of ``report.md`` that the results page copies, as HTML.
-
-``report.md`` is written by ``chain_report``: its cells hold ``<``, ``>`` and ``&`` as HTML
-entities and the characters of markdown behind a backslash (``chain_report._cell``). This
-module reads the forms that ``report.md`` uses: headings, paragraphs, tables, bullet lists,
-code spans, links and bold. Outside code spans it takes back what the escape of ``_cell``
-wrote, once (:func:`unescape_cell`: the three references ``&lt;``, ``&gt;`` and ``&amp;`` and
-no other), and escapes the text once. A link is kept only where its target is one that
-:func:`kept_target` keeps (letters, digits, ``_``, ``-``, ``.`` and ``/`` alone, no part ``..``,
-no leading ``/``) and a relative path leads from the page to the search folder; it then points
-there from the page, its ``href`` escaped once with quotes. Every other link shows its label
-alone: no ``href``, and no text of its target. The module imports the standard library alone.
-"""
-
 from __future__ import annotations
 
 import html

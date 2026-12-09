@@ -1,10 +1,3 @@
-"""Stand-in tests of the answer-sheet format (stream B-S1, step 2; amendment 4, item 1).
-
-The refusals use a made-up sheet in the shape of ANSWERS_FORMAT.md's example
-(names and numbers that belong to no case). The last tests check the committed
-sheets of the development case Oracle 2 (the cs4 crop).
-"""
-
 from __future__ import annotations
 
 import copy

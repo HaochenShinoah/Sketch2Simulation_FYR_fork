@@ -1,11 +1,3 @@
-"""Stand-in tests of ``spec_loop.writer`` and ``spec_loop.status`` (stream B-S1, step 6).
-
-On :class:`fake_spec_flowsheet.FakeSpecFlowsheet`: writes made in the hold are solved on
-release; a valve with no outlet specification leaves its product unknown and the report
-names it; one failed write does not stop the others; a release that outlasts its
-deadline raises ``SessionTimeout`` with a logged event. Numbers are made up.
-"""
-
 from __future__ import annotations
 
 import json

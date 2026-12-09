@@ -1,14 +1,3 @@
-"""Stand-in tests of the command's stage ``loop`` (``spec_loop.stage``; stream B-S1).
-
-``--stage fork`` and ``--stage d0`` run on the crop-shaped stand-in (``b_s1_helpers``);
-the loop stage then runs on :class:`fake_spec_flowsheet.FakeSpecFlowsheet`, seeded from
-D0's record (the crop's units by D0's names, the column wired to its feed and products),
-with a fake harness for the reader and A1 (A1 gives the tee's split, which the sheet does
-not answer), the ``case_basis`` stub and the stand-in's own component reads. The stage
-ends at ``built.hsc``, ``export/`` and ``loop_result.json`` (``STRUCTURE.md`` 4.6).
-Every number but the sheet's answers is made up. No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import hashlib

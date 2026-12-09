@@ -1,28 +1,3 @@
-"""The free rounds' end for the same stop again and again (FIX-AGENTS; the advising
-session's task of 6 December, on Haochen's approval of 17:38 UTC).
-
-The rule: in mode ``on`` the engine counts the builder's calls of step ``column`` in one
-part whose step record fails with the same error code as the builder's previous call of
-step ``column``. At :data:`free_rounds.SAME_STOP_LIMIT` (8) such calls in a row, the
-round's line is written as before and the build ends unsolved with the reason "the same
-stop N times in a row on part P: step column, CODE", logged as ``free_rounds_stop``. The
-stage reads it as it reads the call limit: outcome ``unsolved``, the command's exit 12,
-the launcher's class ``limit_reached``. The count starts again at a pass, at a call of
-step ``column`` with another code or none, and in the next part. Another action between
-two such calls (a write, a reset, a call of another step) leaves it as it is. Mode
-``off`` and ``switched_back`` count nothing: there every call is code's.
-
-T1 to T3 show the new end; the guards G1 to G5 give the record of a run that does not
-meet it, as before the change. The engine's tests run in the stand-in world of
-``test_spec_loop_free_rounds.py`` (a recording session, the real door over made-up
-objects, a fake harness with B-S2's ``run_agent`` signature) with a stand-in step
-``column`` that answers as the stage's call of ``column_step.run`` does, ``(result, ok,
-error)``: the error a stop under its code (``column_step.RAMP_STOPPED``, or a code made
-up here). T2 runs the neutral case of ``test_spec_loop_general_case.py`` through the
-command, with ``column_step.run`` a stand-in that stops every call. Every number is made
-up. No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import importlib.util

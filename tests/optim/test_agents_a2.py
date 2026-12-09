@@ -1,6 +1,3 @@
-"""A2, the strategy agent (brief B-S2 section 4, step 2), on made-up screening results
-and a fake model; and once inside the stand-in four-phase search."""
-
 from __future__ import annotations
 
 import inspect

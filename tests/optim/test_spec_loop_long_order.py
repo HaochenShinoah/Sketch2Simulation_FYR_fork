@@ -1,21 +1,3 @@
-"""Stand-in tests of the long order of the build (``STRUCTURE.md`` 6.1; task 11d, stream
-B-S1): the stage's parts with a Recycle and a plug-flow bed in D0's record.
-
-The crop's chain (``test_spec_loop_stage.chain``: stages ``fork`` and ``d0`` on their
-stand-ins), with D0's record edited as D0 would record a case with Recycles and a bed: a
-Recycle ``RCY-1`` on the compressor's gas, a Recycle ``RCY-2`` on the column's bottoms and
-a plug-flow bed ``R-1 Bed`` on the purge (each unit in ``structure_operations``, the
-Recycles in ``recycles`` and in the handle table, the bed in ``completion``'s
-substitution). The stand-in flowsheet builds them from the record (its ``Recycle`` and
-``PlugFlow``). R-S1's steps are stand-ins with R-S1's signatures (:class:`RecycleSteps`,
-:class:`ReactionSteps`; ``reaction_step`` and ``recycle_step`` are not on this branch):
-they act on the case only through the door's block, as R-S1's modules do. The seed writes
-a made-up estimate into each estimate stream under round 0's hold; a close puts
-``IsIgnored`` false through the block, releases and reads the Recycle's state; the
-reaction step reports its bed. Their closing order is given: ``RCY-1``'s loop without the
-column, ``RCY-2``'s through it. Every number is made up. No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import contextlib

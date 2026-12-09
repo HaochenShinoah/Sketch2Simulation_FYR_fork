@@ -1,9 +1,3 @@
-"""Stand-in tests of the run-folder reader (tools/paper/load_run.py).
-
-The run folders are written by ``standin_run`` with made-up numbers in the launcher's
-documented layout. No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import json

@@ -1,5 +1,3 @@
-"""Economic uncertainty of a frozen W9 comparison. All inputs are reporting data."""
-
 from __future__ import annotations
 
 import hashlib

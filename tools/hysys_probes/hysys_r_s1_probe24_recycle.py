@@ -1,28 +1,3 @@
-"""R-S1 probe 24 (BRIEF_R-S1_steps.md, task 7; part P9): the first bench try of the general recycle step on HYSYS,
-mode seed, then mode close for one Recycle, on a copy of the case a passed P7 try saved (p7_case.hsc). Bench driver
-(bench inputs and cs4 names stand here). Frozen once it has run on HYSYS. The light gate, the minimal block and the
-plumbing are probe 23c's (frozen at 38d3452), copied.
-
-In order, each step recorded in <try folder>/probe24_record.json, every COM call in d0_events-style lines of
-<try folder>/events.jsonl as it comes:
-  0. start: sketch2sim.__file__, this folder's commit and git status (RULES.md section 6).
-  1. inputs, read only: the P7 try folder (--p7-from: its probe23c_record.json must read exit 0 with the step ok, its
-     p7_case.hsc must be the case that record saved, and the D0 record it names must hash as it read it); the Recycle
-     (--recycle, default RCY-3: the one loop whose units all hold bench values in p7_case.hsc).
-  2. the light gate: the marker first and exclusively, no other marker, the census, both protected oracle cases hashed;
-     the P7 case COPIED into the try folder, and only the copy opened.
-  3. HYSYS: the session's start check; open the copy; the Recycle's bench estimate read from the case (the advising
-     session's allowed value of 2 Dec, about 08:25 UTC: zero molar flow at the pump outlet's temperature and pressure
-     and the drum liquid's composition); recycle_step.seed with that estimate (steps/1_recycle.json); the caller's
-     open-loop release; recycle_step.close for the Recycle, every setting left at HYSYS's own (steps/2_recycle.json);
-     p9_case.hsc saved when the Recycle reads converged. No model call. The session quit; a wall deadline (default
-     30 min) ends only the session's own HYSYS.
-  4. after: the census until no new AspenHysys.exe runs (at most 3 min), the protected hashes, the marker removed only when
-     clean, files_sha256.json.
-Exit codes: 0 the Recycle reads converged; 1 a step did not run or the Recycle did not converge; 2 refused before
-HYSYS; 5 a protected hash changed; 9 a HYSYS left or an error after the start (marker kept); 11 the wall deadline.
-"""
-
 from __future__ import annotations
 
 import argparse

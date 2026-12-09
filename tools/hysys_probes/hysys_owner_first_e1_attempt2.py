@@ -1,10 +1,3 @@
-"""Personal, one-use host for the first E1 evaluation of the saved Run 6 point.
-
-Importing this file performs no file, process, COM or network operation. The
-owner paste, supervisor and private worker each independently enforce the
-identity and time of the one registered attempt.
-"""
-
 from __future__ import annotations
 
 import contextlib

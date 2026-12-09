@@ -1,18 +1,3 @@
-"""Bench: the exporter of an accepted D1 folder into a plain base folder.
-
-Moved out of ``plain_base.py`` by brief A-S1 (intake), task 3, point 5: step D1 and its
-folders are bench (STRUCTURE.md, section 10; RULES.md, rule 21). The chain and the search
-never import this module. It serves part tests that take run 6's base as bench input, for
-example the re-export with base reads of task 3a.
-
-:func:`export_from_d1` writes a plain base folder from an accepted D1 folder and its D0
-folder: the gate inputs and the lookup from ``specification.plan_d1`` (or, if it refuses,
-from the plan-free functions), the settings sets from the D1 record's recycle writes plus
-the column caps (named DEFAULT constants), the bed cross-sections from the manifest's bed
-diameters, the void fractions from ``match_report.json`` and the reference flow from the
-manifest's fixed fresh feed. CLI: ``python -m sketch2sim.optim.plain_base_bench export-d1``.
-"""
-
 from __future__ import annotations
 
 import json

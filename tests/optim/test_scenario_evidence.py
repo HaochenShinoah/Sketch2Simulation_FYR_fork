@@ -1,5 +1,3 @@
-"""Offline W9 tests. All plant readings and case bytes here are stand-ins."""
-
 import hashlib
 import json
 from concurrent.futures import ThreadPoolExecutor

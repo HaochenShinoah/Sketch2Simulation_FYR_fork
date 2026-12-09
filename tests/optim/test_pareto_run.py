@@ -1,5 +1,3 @@
-"""Exercise the stored F1/F2 entry through stopped, source-bound inert E3 searches."""
-
 from __future__ import annotations
 
 import copy

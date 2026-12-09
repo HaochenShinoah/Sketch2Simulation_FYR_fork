@@ -1,27 +1,3 @@
-"""Stand-in tests of FIX-LOOP's task 3 (amendment 205, 205.3, item 2; the advising
-session's order): a sheet whose labels are not the fork's names, because the drawing
-prints none (``ANSWERS_FORMAT.md``, the location: ``label`` is "the label as the drawing
-prints it, or a name the source sheet gives where the drawing prints none").
-
-``case.answers_by_slot`` meets a sheet's label to the fork's build by ``match_unit`` (the
-build's key, or the first word of its name). Where the drawing prints no label on the
-column, the fork names it by words of its own, and a sheet's label of the column meets
-neither: every value at the column then filled no slot and was listed as unused, so the
-loop ran the column without the user's pressures. THE COLUMN'S FALL-BACK: a value at a
-column whose label meets no unit is at the case's column where the fork's build holds one
-column and the sheet one column entry, with this label (as D0 takes the sheet's column
-entry: ``d0_driver._column_answer``, amendment 70, 70.7, item 1 (d)).
-
-The sheet is the development case Oracle 3's own (``docs/optimization/sprint/dev_cases/
-oracle3``), loaded as in ``test_fix_loop_default_rows``; the build is the stand-in of
-Oracle 3's train there, with the column's key and name of this file's own, as the fork
-gives them to a column that the drawing does not label. The guards: with a label that
-meets the build, two columns, or no one column entry of this label, nothing changes; and
-the development cases map as at 9a0297f (Oracle 3 on the stand-in; cs4 on the fork's
-builds of cs4 that the repository keeps; the sheets of cs4's separation section on the
-crop's fork and D0). No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import json

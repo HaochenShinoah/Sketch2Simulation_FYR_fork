@@ -1,10 +1,3 @@
-"""Tests of D1's pure part, ``sketch2sim/optim/specification.py`` (orch_decisions_f2_d1.md).
-
-No HysysSession is made here, and nothing reads the real HYSYS: the guard of the
-stand-in module runs in every test. The data are the tracked cs4 files, the tracked d0
-record sample (B2's, with its stage-2b keys), and labelled test values.
-"""
-
 from __future__ import annotations
 
 import ast

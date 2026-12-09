@@ -1,5 +1,3 @@
-"""W9 offline workflow from a real stopped E3 search, F1, E2 and saved inert cases."""
-
 from __future__ import annotations
 
 import copy

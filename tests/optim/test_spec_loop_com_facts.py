@@ -1,10 +1,3 @@
-"""The registry takes probe 20's entries (stream B-S1; review 3, blocker 3).
-
-``com_facts._PROBE`` refused every probe from P20 on, and the section range ended at 30,
-so the P20 entries and facts section 31 would have made ``load_registry`` raise. The
-entry below is made up; it is not one of probe 20's results.
-"""
-
 from __future__ import annotations
 
 import json

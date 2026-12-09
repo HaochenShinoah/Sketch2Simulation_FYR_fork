@@ -1,5 +1,3 @@
-"""Process identity, exclusive records, absolute stage clocks and private Run 2a RPC."""
-
 from __future__ import annotations
 
 import contextlib

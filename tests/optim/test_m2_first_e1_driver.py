@@ -1,5 +1,3 @@
-"""Guarded first-E1 public boundaries on a disposable study and the project's fake plant."""
-
 import json
 from contextlib import ExitStack, contextmanager
 from dataclasses import asdict, fields, replace

@@ -1,5 +1,3 @@
-"""Offline F2 integration from E1-format observations, real F1 and an inert case save."""
-
 from __future__ import annotations
 
 import copy

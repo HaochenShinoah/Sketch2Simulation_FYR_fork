@@ -1,7 +1,3 @@
-"""Stand-in tests of R-S1's probe 28 driver (try A: the Recycles closed on the column's start-up specifications, the
-switch to the final ones after): the order, the beds read at three points, no switch after a failed closure, no closure
-after a failed start-up run (no HYSYS)."""
-
 from __future__ import annotations
 
 import importlib.util

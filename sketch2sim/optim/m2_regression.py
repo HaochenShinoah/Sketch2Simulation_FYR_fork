@@ -1,5 +1,3 @@
-"""The cs4 first-base vector, case-specific economics and measured E1/Run 3 comparison."""
-
 from __future__ import annotations
 
 import math

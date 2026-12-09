@@ -1,15 +1,3 @@
-"""Executor (B4): run the generated HYSYS automation script and log the result.
-
-Every attempt runs in a fresh ``AspenHysys.exe`` (the script uses DispatchEx).
-The script quits its own instance from an ``atexit`` handler, except after a
-success when ``S2S_HYSYS_KEEP_OPEN=1``. The executor records the HYSYS
-processes that appeared during an attempt, waits for that instance to exit
-before the next attempt starts (an instance that is still open or still
-exiting makes the next script attach to it instead of starting its own
-process, and ``SimulationCases.Add`` then fails), and kills the instance it
-created when the script times out.
-"""
-
 from __future__ import annotations
 
 import os

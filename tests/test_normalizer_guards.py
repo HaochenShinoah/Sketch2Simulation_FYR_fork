@@ -1,5 +1,3 @@
-"""Normalizer guards: multi-inlet units, burner-side streams, flue gas, pumparounds."""
-
 from __future__ import annotations
 
 import copy

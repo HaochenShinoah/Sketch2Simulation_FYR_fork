@@ -1,5 +1,3 @@
-"""Validate the two fixed first-E1 admission layouts with disposable registration records."""
-
 import hashlib
 import importlib.util
 import json

@@ -1,11 +1,3 @@
-"""Purchase-specific capital inputs and Turton 4e Appendix A cost factors.
-
-Factors use observed operating gauge pressure in bar. Unconverted measurements
-can be retained in their original units as partial evidence. The caller binds
-the side, representative reading and source for this point.
-The historical class-only settings path does not call this module.
-"""
-
 from __future__ import annotations
 
 import math

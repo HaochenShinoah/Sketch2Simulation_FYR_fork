@@ -1,11 +1,3 @@
-"""The door's check of a tee's split order (B-S1's answer to amendment 74, 74.2, item 5).
-
-A tee's ``SplitsValue`` takes its fractions in the order of the tee's products (registry
-``tee.SplitsValue.put``), and the fill and the builder give a value in the order of D0's
-record. Before such a write the door reads the tee's ``AttachedProducts.Names`` in the open
-case and refuses the write, naming both orders, when they differ. Stand-ins only: a tee
-whose products read back in a set order, and no HYSYS."""
-
 from __future__ import annotations
 
 from contextlib import contextmanager

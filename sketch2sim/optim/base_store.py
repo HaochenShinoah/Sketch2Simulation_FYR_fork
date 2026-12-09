@@ -1,5 +1,3 @@
-"""Versioned D0–D1.2 identity and exclusive storage of a verified base-case bundle."""
-
 from __future__ import annotations
 
 import hashlib

@@ -1,5 +1,3 @@
-"""Prepare the fixed-purpose cs4 M2 first-e1 gate. Native dispatch awaits Haochen."""
-
 import sys
 from pathlib import Path
 

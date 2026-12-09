@@ -1,16 +1,3 @@
-"""Limit 23 of STRUCTURE.md, section 11, the other way of amendment 27, 27.3, item 4
-(amendment 199, 199.1, item 2, and 199.4): a column's stage count that the USER gives is
-taken as given. "The user gives" is the sheet's own entry of the column (origin ``answer``)
-or an entry under ``answers_to_questions`` with the question's id (origin ``user_added``).
-Such a count is refused only where its tray section, after the conversion, holds fewer than
-2 trays: the named stop ``stage_range``, with its question. The basis agent's OWN count keeps
-the range.
-
-On the made-up drawing and the stand-in seam of ``test_agents_basis.py``: the stand-in range
-is 5 to 60, and the stand-in conversion gives a theoretical count n a tray section of n - 2
-trays, or n - 3 behind a partial condenser; a count on the trays basis is not converted. Every
-number here comes from that stand-in range and conversion, not from a case."""
-
 from __future__ import annotations
 
 import json

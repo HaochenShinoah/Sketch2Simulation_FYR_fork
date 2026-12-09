@@ -1,11 +1,3 @@
-"""The shared search phases and the production entry point for decision 17.
-
-A search emits the four-phase configuration in schemas section 5 after E4 fixes its
-variables. The normal entry coordinates E1's ledger, the five COBYQA subproblems
-and densification over the full feasible search archive. The analytical
-single-objective harness keeps its qLogNEI algorithm.
-"""
-
 from __future__ import annotations
 
 import hashlib

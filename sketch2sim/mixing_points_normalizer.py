@@ -1,21 +1,3 @@
-"""Insert explicit mixers where several streams enter a single-inlet unit.
-
-Two kinds of unit are treated specially:
-
-* Fired heaters: their burner-side streams (fuel, air) never join the process
-  tube pass. A fired heater is recognised by its name ("fired", "furnace") or
-  by its streams (a flue gas out or a fuel stream in, see
-  ``normalization_utils.mark_fired_heaters``). When fuel and air are both drawn
-  they are merged by a burner mixer into one "Burner feed" stream, because the
-  HYSYS fired heater has a single BurnerFeed port.
-* Two-stream exchangers drawn as a heater or cooler: a "Feed Preheater" that
-  the reactor effluent passes through (cs4) has two inlets and two outlets. It
-  is tagged "heat exchanger", the inlet whose name an outlet echoes
-  ("Reactor effluent" -> "Cooled reactor effluent") is left alone, and only the
-  remaining inlets are mixed. Without the tag the unit would get a mixer that
-  blends the effluent into the feed and a tee after it.
-"""
-
 from __future__ import annotations
 
 import re

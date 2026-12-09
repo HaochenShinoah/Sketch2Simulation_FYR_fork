@@ -1,10 +1,3 @@
-"""Stand-in tests of case_basis (stream C-CB; amendment 4).
-
-Every input is made up: components A, B and C with round molecular weights,
-round flows, fractions, pressures and boiling points that belong to no case.
-Each expected value is a hand calculation written beside it.
-"""
-
 from __future__ import annotations
 
 import ast

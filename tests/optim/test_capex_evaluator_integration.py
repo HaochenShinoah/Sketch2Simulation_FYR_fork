@@ -1,5 +1,3 @@
-"""The scoped E2 bindings and the E1 ledger, using only guarded stand-in cases."""
-
 from __future__ import annotations
 
 import hashlib

@@ -1,25 +1,3 @@
-"""Stand-in tests of FIX-D0D, task 2: the product trace behind the named stop
-``untraced_product`` (``d0_driver._column_draw``).
-
-The trace follows the answer sheet's product stream upstream to a product of the column.
-Two general defects of it, found by reading:
-
-(a) ``ForkBuild.column_products`` is keyed by role, so a column's second side draw
-    overwrites its first there, while ``product_places`` keeps both: a product traced to
-    the first side draw met "has no producer", and the stop's question left that draw out;
-(b) a unit with two sides (a heat exchanger, a fired heater) always has two inlets, so a
-    product that leaves one of its sides met "has 2 inlets, not one", though the inlet on
-    the same side is the one that the product comes from.
-
-The builds are small neutral scripts read by ``read_fork_build``; two tests run the
-crop-shaped stand-in of ``b_s1_helpers`` through ``d0_arguments``. No HYSYS, no model call.
-
-Correction A (the advising session's review of ``409ba76``): the loop stage's check before
-HYSYS, ``stage.overhead_draw``, read the draw's role from ``column_products`` alone, so a
-product from the first of two side draws, which D0 now traces, ended there with a
-``KeyError`` in place of the named stop ``product_not_overhead``.
-"""
-
 from __future__ import annotations
 
 import pytest

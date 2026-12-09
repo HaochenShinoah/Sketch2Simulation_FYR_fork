@@ -1,28 +1,3 @@
-"""The self-check of the converter: plain Python, everything in memory. It writes no file
-and starts nothing, so it may run while a marker of a HYSYS run stands.
-
-``python -m sketch2sim.optim.case_sheet self-check`` prints one line per failed check,
-``{"code": "self_check", "where": <the check's name>}``, and ends with exit 0 when every
-check passes, 5 otherwise. The checks: the catalogue's own form; its closed lists against
-the loaders' lists; its key lists against the loaders' keys; the made-up examples use every
-key; the empty workbook passes ``check``; the examples go through the workbook and back
-unchanged; what comes back passes the loaders' checks that run in memory; an empty
-source-line cell is filled as ``to-json --source-sheet`` fills it; the pin
-``source_sheet_sha256`` is checked where it is typed and filled where it is empty, as
-``to-json --source-sheet`` does both, a file that is not a source sheet fills no pin, and
-without a source file an empty pin stays a refusal of the loader; and a refusal never names
-a value. The same for the source workbook (``source_*``): its catalogue's form, its lists
-against the loader's, the word of a line's reading against the loader's check 2, the
-made-up source's keys and shapes, its empty template read back, the made-up source in its
-tables and through the writer and the reader, a refusal that never names a value, the
-made-up source and drawing record through the source workbook and back unchanged (as
-``source-from-json`` makes and reads it in memory), each fault of the source workbook's
-structure and cells refused by the strict reader at its cell, the source workbook's panes,
-filters and note boxes beside the case workbook's kept ones, and what the strict reader takes
-(a flag typed TRUE, a list's rows in another order with their positions, an empty sheet
-not_given).
-"""
-
 from __future__ import annotations
 
 import io

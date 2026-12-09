@@ -1,39 +1,3 @@
-"""Stand-in tests of the start rule for a product drawn at the bottom, wired into stage
-``loop`` (B-S1's helper, task H6; amendment 20, 20.3, R1 (b); amendment 30, 30.7, item 4
-(e); amendment 32, 32.6, item 4).
-
-The rule is ``start_rule`` (H6), tested alone in ``test_spec_loop_start_rule.py``. These
-tests show its wiring into ``stage.py``, as the helper's note ``B-S1_H3.md`` sets it out
-(section "How B-S1 wires H6"):
-
-1. The check before HYSYS (``stage.overhead_draw``) passes a product drawn at the bottom
-   and returns its role, ``bottoms``. A product at the top passes as before, and a side
-   draw or a water draw is still the named stop ``product_not_overhead``.
-2. The column part, for a product at the bottom: the keys by ``start_rule.bottom_keys``
-   (the product is the heavy key) on the column feed's whole composition, the sides by
-   ``start_rule.bottom_sides``, alpha from ``case_basis.alpha_from_boiling_points`` on the
-   two keys at the top pressure, and the start by ``start_rule.bottom_start``. The start
-   goals are its reflux ratio and its distillate rate, on the start pair as before (the
-   reflux ratio and the distillate rate), with the rule's texts as their refs, and the
-   top rule is not called. ``start_pair.json`` holds the bottom side's record.
-3. A stop of the rule (``start_rule.StartRuleError``) is the named stop of its code, with
-   one question for the start goals. An error of ``case_basis`` stays ``start_pair_basis``.
-4. ``column_step.fallback_params`` takes the start goals it is given (``goals``), and then
-   it does not call ``templates.start_pair``.
-
-The interface is the helper's note, and these tests come before the code: at ff8e30c each
-fails at its own assertion. A keyword the code does not take yet gives None, and so does a
-stop that is not raised, so that no test stops at collection or on an exception of its
-own.
-
-Neutral ids only: the neutral case of ``test_spec_loop_general_case`` (H8: the heater N-Q2
-and the column N-Q1 with a partial condenser; streams W1 to W5, their HYSYS names N1 to
-N5; components Alpha, Beta and Gamma), with its sheet's product moved from W3, the
-distillate, to W5, the bottoms. Every number is made up there or here, and every expected
-value is worked by hand in a comment (``RULES.md`` rule 18). No HYSYS, no model call, no
-web request.
-"""
-
 from __future__ import annotations
 
 import json

@@ -1,20 +1,3 @@
-"""The conversion between the two JSON files and the tables of the case workbook.
-
-:func:`to_tables` (the way of ``from-json``) puts every key of ``answers.json`` and
-``reactions.json`` into its one cell. It refuses a key or a shape that the sheets cannot
-hold, so that nothing is dropped: an unknown key, a null where an empty cell would mean an
-absent key, an empty text, a list or a mapping where a cell belongs, a mapping keyed by
-names that has no rows, and the like. Each refusal names the file and the key path; a
-refusal of the tables' rules names the cell too.
-
-:func:`from_tables` (the way of ``to-json``, ``check`` and ``compare``) builds the two
-files from the tables, with the keys in the order of ``ANSWERS_FORMAT.md``,
-``USER_SHEET.md`` 2.2 and ``design_basis.py``. A version, a stage count and a feed stage
-are written as int. It names the cell of every reference that names no row, of every key
-given twice, of every required cell that is empty, and of every row of a column's value
-that no column names.
-"""
-
 from __future__ import annotations
 
 import dataclasses

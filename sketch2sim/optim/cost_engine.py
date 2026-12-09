@@ -1,37 +1,3 @@
-"""The chain's cost engine: E2 of a chain base in the screening scope, with the general
-kernels it prices by.
-
-Amendment 19, 19.3, decision D1 (ruled by the advising session on 2 December 2026;
-sprint stream A-S2): a copy of the screening scope of ``metrics_engine.py`` at commit
-2252847, with the general kernels that it and ``screening_sizing`` take from
-``sizing.py`` and ``capex_costing.py`` at commit cfd9cc3, and :func:`plan_from_manifest`
-without the bench's costing binding, full study and purge identification. From the commit
-that adds this file, the four strict modules (``metrics_engine.py``, ``sizing.py``,
-``capex_costing.py``, ``column_hydraulics.py``) are bench modules and stay unchanged; nothing
-here imports them. A test runs both engines on the development-shaped plant and on a stored
-bench point and asserts equal outputs (``tests/optim/test_screening_engine.py``).
-
-Where this engine differs from its source, each by a decision:
-
-- D6: the combustion potential of a purge is not computed. ``co2e_kg_h.purge_combustion``
-  is null, flagged :data:`FLAG_PURGE_NOT_COMPUTED`; the CO2e objective never held it.
-- The strict class path beside the screening value is a bench path: ``capex_strict_MUSD``
-  is null here, with :data:`FLAG_STRICT_NO_TABLE`.
-- The plan holds no costing binding and no purge stream, and the engine knows only the
-  screening scope (any other ``costing_scope`` is refused); so its configuration hash is
-  not the bench engine's, while its version stays :data:`SCREENING_VERSION`.
-  :func:`scaled_costing` is kept for the evaluator's study path, which reads it here.
-
-Call shape, as the source's::
-
-    engine = MetricsEngine(settings=<frozen settings>, plan=plan_from_manifest(...),
-                           cost_table=screening_sizing.build_cost_table(...),
-                           costing_scope="screening")
-    out = engine(results=<raw, scaled>, utilities=<the manifest's utility per key>,
-                 settings=<frozen settings>, scale_factor=<the point's scale factor>)
-    # out has exactly the keys metrics, e2_breakdown, prices_used and flags.
-"""
-
 from __future__ import annotations
 
 import hashlib

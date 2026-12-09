@@ -1,10 +1,3 @@
-"""Stand-in tests of the paper tables (tools/paper/paper_tables.py; task 6).
-
-Made-up run folders (the chain's from ``test_values_by_origin``, the launcher's from
-``standin_run``) and made-up campaign pages in a temporary folder; every name and number is
-invented. No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import csv

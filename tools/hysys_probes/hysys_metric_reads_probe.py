@@ -1,13 +1,3 @@
-"""HYSYS COM probe 4: the read paths the metrics engine needs, plus Recycle and Adjust semantics.
-
-Covers what probes 1-3 and the literature left open: fired-heater duty (the fork's facts say
-dynamicfiredheaterop has no EnergyStream member), air-cooler duty, compressor and pump power,
-heat-exchanger UA / duty / LMTD reads, material-stream enthalpy flow (HeatFlow) for energy
-balances, the column-internals utility object (diameter), the Recycle sensitivity members'
-default values (multipliers or absolute?), and whether an Adjust block re-solves on its own
-when its target changes. One JSON line per step in results/probe4_<stamp>.jsonl.
-"""
-
 from __future__ import annotations
 
 import json

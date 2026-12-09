@@ -1,8 +1,3 @@
-"""Stand-in tests of the results index (tools/paper/results_index.py).
-
-Run folders from ``standin_run`` (made-up numbers). No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import hashlib

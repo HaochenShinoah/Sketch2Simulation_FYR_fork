@@ -1,5 +1,3 @@
-"""Step 1 of the generated script is template-owned whatever the Basis model wrote."""
-
 from __future__ import annotations
 
 import re

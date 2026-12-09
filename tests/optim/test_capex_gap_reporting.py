@@ -1,5 +1,3 @@
-"""C3.1, W9, F2 and stopped reports for a cost limitation in the source search."""
-
 import hashlib
 import json
 import shutil

@@ -1,15 +1,3 @@
-"""The settings' row order does not matter on rows that are no study's own (review R47,
-REVIEW_C at 182f17f; the advising session's word of 2 Dec 2026, about 23:58, item 2).
-
-The frozen ``test_capex_settings.py::test_table_row_order_is_irrelevant`` shows the
-property on the cs4 bench workbook, because the general template holds one row or none in
-its three scoped CapEx tables. Here the shipped general template gets two made-up rows in
-each of ``tbl_capex_items``, ``tbl_capex_pressure`` and ``tbl_capex_sizing``; it is loaded,
-each of the three tables has its rows reversed, and it is loaded again: both hashes of the
-settings are equal. Every name and number of the made-up rows and of the run inputs is
-invented; none is a row, a name or a value of a case.
-"""
-
 from __future__ import annotations
 
 import datetime as dt

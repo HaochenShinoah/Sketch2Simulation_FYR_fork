@@ -1,26 +1,3 @@
-"""The harness's single-objective problems (point 14 of ``orch_decisions_m_optimizer.md``,
-2026-11-28, auto mode, for Haochen's confirmation).
-
-* **Branin** (d = 2) with Gelbart et al.'s disc constraint, (x1 - 2.5)^2 + (x2 - 7.5)^2 <=
-  50 (Gelbart, Snoek & Adams, UAI 2014, section 4.1): slack 50 - that sum, scale 50. It
-  removes two of the three minima: the constrained optimum is 5 / (4 pi) at (pi, 2.275).
-* **Hartmann-6** with BoTorch's ``ConstrainedHartmann`` constraint, ||x||_2 <= 1 (after
-  Letham et al. 2019): slack 1 - ||x||, scale 1; the minimizer has ||x|| = 0.9463, so the
-  constrained optimum is -3.32237.
-* **Crash regions** (a stage-1 failure: no objective, no slack): outside a central ball
-  of the unit cube, ||u - 0.5|| > r_c, with r_c set for a crash share of 20 % or 50 %
-  (:data:`CRASH_RADIUS`, by session M's Monte Carlo of 2 x 10^6 seeded points).
-* **About 2 % feasible** (with the 20 % crash region): Branin, a disc of radius
-  sqrt(4.5 / pi) around (pi, 2.275); Hartmann-6, slack 0.4242 - ||x - z||. The optimum is
-  unchanged.
-* **0 % feasible**: slack -0.1 - ||u - u0|| with u0 = 0.6 in every coordinate (it does not
-  crash): nothing is ever feasible, the least violation is 0.1 at u0.
-* **The base point** is u = 0.25 in every coordinate: it converges in every case, and is
-  feasible in the main cases only.
-
-numpy and the standard library only.
-"""
-
 from __future__ import annotations
 
 import math

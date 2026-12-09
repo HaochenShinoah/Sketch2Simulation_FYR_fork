@@ -1,11 +1,3 @@
-"""Shared fixtures: a deterministic fake of the OpenAI layer.
-
-No network access and no API key are needed to run the test-suite. The fake
-LLM answers each agent from fixtures (case study 1, the desalting process) or
-by deterministic generation from the prompt contents, which also exercises the
-prompt/response contracts (markers, code fences, JSON) of every agent.
-"""
-
 from __future__ import annotations
 
 import hashlib

@@ -1,8 +1,3 @@
-"""Stand-in tests of the offline reprice check (tools/paper/reprice_sensitivity.py).
-
-Made-up rows only. No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import csv

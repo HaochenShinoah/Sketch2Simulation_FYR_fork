@@ -1,7 +1,3 @@
-"""Stand-in tests of R-S1's probe 27 driver (task 7, P9 on whole cs4, the cold seeds in the chain's order): the order
-seed, downstream writes and column setup under the same hold, release, column, closures; a column that fails on the
-cold open loop stops the closures; the beds' outlet check; a cold run without its reactions file is refused (no HYSYS)."""
-
 from __future__ import annotations
 
 import hashlib

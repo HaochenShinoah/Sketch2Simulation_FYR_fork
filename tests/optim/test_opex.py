@@ -1,14 +1,3 @@
-"""E2's OpEx (sketch2sim/optim/opex.py).
-
-Test data: the shipped workbook; probe 11's oracle record (duties and the purge S16 at
-the reference feed, old basis, arithmetic data only); schemas 10's illustrative prices
-(toluene 950, hydrogen 2000 USD/t); Turton et al., 4th ed. (2012), read in the text
-extracted under orch_rules.md rule 6, physical PDF pages: Example 8.9 (a) to (f),
-pp. 268-269, and Example 8.8, p. 266 (toluene 1.033 USD/kg in its arithmetic). The
-historical conversion fixture preserves K's original by-hand steam and cooling-water
-values. Tests of missing settings remove the relevant entries from their resolved copy.
-"""
-
 from __future__ import annotations
 
 import copy

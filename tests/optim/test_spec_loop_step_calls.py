@@ -1,12 +1,3 @@
-"""H4: the calls of R-S1's steps in the long order (``spec_loop/step_calls.py``).
-
-Stand-in modules with the signatures of R-S1's ``reaction_step`` and ``recycle_step``
-record each call. The tests against R-S1's real modules skip on a tree that lacks them
-(B-S1's branch); on an integrated tree they run. The flowsheet of the D0 record below is
-invented (a mixer, a reactor, a flash, a tee, a column, two Recycles); it holds no name
-or number of a case. No test starts HYSYS.
-"""
-
 from __future__ import annotations
 
 import ast

@@ -1,12 +1,3 @@
-"""C0 refuses every cell that could be read wrongly (MANIFEST_SCHEMAS.md section 10).
-
-The plan's fixture workbook (section 7.3) holds a formula cell, a
-percent-formatted cell, a unit typed into the value cell of a numeric key, a
-number stored as text, a merged and a hidden row inside a Table, a duplicate
-key differing only in case or whitespace and a blank required row; each must
-be refused or routed.
-"""
-
 from __future__ import annotations
 
 import datetime as dt

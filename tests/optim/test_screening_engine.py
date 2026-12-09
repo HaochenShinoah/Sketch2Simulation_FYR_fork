@@ -1,11 +1,3 @@
-"""The engine's screening scope (sprint stream A-S2, step 6) on stand-ins.
-
-Two plants: a small plant of another shape, and a plant of the development
-case's shape whose unit ids are those of the shipped cs4 fixture manifest (so
-the strict class path runs beside it). Every reading is a round invented
-number; no oracle or test-case value is used.
-"""
-
 from __future__ import annotations
 
 import json

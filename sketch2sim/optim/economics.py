@@ -1,17 +1,3 @@
-"""Capital-recovery helpers for the derived reporting columns (decision 12).
-
-The optimizer never sees these numbers: CapEx stays the total module cost in
-the cost year and OpEx the annual variable operating cost. The annualized
-CapEx, the straight-line charge, TAC and the cost per tonne are derived columns
-that E2 computes for every converged point and F1 recomputes for every
-verified point; C0 stores the capital recovery factors of the workbook's
-interest rates in ``settings_resolved.json`` (plan section 9.3).
-
-:func:`real_trays` is the one sizing helper here: the tray count E2 costs a
-column with (W13). It is not a derived column, since the column's cost is part
-of CapEx; the rest of E2 is built at M2.
-"""
-
 from __future__ import annotations
 
 import math

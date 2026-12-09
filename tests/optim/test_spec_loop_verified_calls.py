@@ -1,12 +1,3 @@
-"""H1: the case-free extract of the verified call list (``spec_loop/verified_calls.py``).
-
-The extract holds one row for each distinct (object kind, member, access, status) of the
-registry's entries and nothing else of an entry. The guard list below names the
-development case (its name, unit tags, component names and run ids: the four classes of
-B-S1's task 5 (j) check); a test may name it (RULES.md section 3, rule 22). No test starts
-HYSYS, and no test writes the shipped file.
-"""
-
 from __future__ import annotations
 
 import csv

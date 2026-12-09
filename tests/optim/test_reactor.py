@@ -1,14 +1,3 @@
-"""The reactor module beside HYSYS (W10; plan sections 7.6 and 9.7).
-
-The numbers it must reproduce are the desk calculations of 2026-11-26
-(``docs/optimization/desk_checks_2026-11-26/``; facts file sections 15.3, 15.4 and
-17.5) and, where HYSYS is quoted, the verified results of probes 10 and 11. Probe 13
-is not reproduced: its volume steps at 40 and 80 segments fall more slowly than these
-equations' 1/n (facts file section 16), so a test at a segment count other than 20
-checks the module against the desk models, not against HYSYS. A match with HYSYS shows
-that two codes solve the same equations, not that a law fits the equipment (W10).
-"""
-
 from __future__ import annotations
 
 import ast

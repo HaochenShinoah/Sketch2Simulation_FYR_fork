@@ -1,14 +1,3 @@
-"""Oracle 3's inputs (stream C-R, brief step 1) and its drawing (step 2).
-
-Step 1: ``source.json`` and ``answers.json`` in ``docs/optimization/sprint/dev_cases/oracle3``
-carry the fields of ``ANSWERS_FORMAT.md``; every line of the source sheet has a class; every
-answer that is not DEFAULT points to a specification line of the source sheet and matches it;
-the production-target line is not in the answer sheet; no printed label names a component;
-the workbook loads.
-
-No HYSYS and no model call: the checks read files only.
-"""
-
 from __future__ import annotations
 
 import hashlib

@@ -1,9 +1,3 @@
-"""Validate the scoped equipment, pressure and sizing inputs frozen by C0.
-
-The stored coefficients and their provenance travel with the study. The
-downstream metrics code applies a factor only to an identified physical case.
-"""
-
 from __future__ import annotations
 
 from collections import defaultdict

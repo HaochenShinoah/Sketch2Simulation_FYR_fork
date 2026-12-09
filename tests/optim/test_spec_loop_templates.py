@@ -1,8 +1,3 @@
-"""Stand-in tests of ``spec_loop.templates`` and ``spec_loop.proposals`` (stream B-S1, step 5;
-amendment 4, items 4 and 5). The registry is the real ``hysys_com_facts.json``; every
-number is made up for the test.
-"""
-
 from __future__ import annotations
 
 from types import SimpleNamespace

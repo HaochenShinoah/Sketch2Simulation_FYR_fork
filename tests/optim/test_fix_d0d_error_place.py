@@ -1,26 +1,3 @@
-"""Stand-in tests of FIX-D0D, task 1: stage d0 logs the place of a raise.
-
-The chain's public stop record of a stopped stage (``tools/sprint/run_case.py``,
-``error_class_and_code``) names the code file and its line from the last ``File "...",
-line N`` that the stage's own log lines carry. Before this mend two ends of stage d0 logged
-a text alone, so the record named the command's module and no line:
-
-- the event ``d0_error`` (a ``CompletionError`` of D0) logged the error's text alone;
-- a fold whose structure step did not hold logged ``fold_failed`` with a text alone, and an
-  error that the step caught (a COM error of a call or of a read) was kept as a text alone.
-
-Now ``d0_error`` carries the spec loop's ``error_record`` (class, text, traceback) with the
-whole text, ``fold_failed`` carries the class, the text and the traceback of the line that
-found the part that did not hold, and each error that the step catches keeps its traceback
-beside its text. The fork's build and the session are the neutral stand-ins of
-``test_spec_loop_fold_wiring`` and ``test_spec_loop_reflux_fold``. No HYSYS, no model call.
-
-Correction B (the advising session's review of ``6c17360``): the one read whose failure the
-fold tolerates, the tray section's ``FeedStages``, keeps its text alone, as at the ruled
-commit. Else a stage that ends with an exit that logs no traceback of its own (``stop_b``)
-would take the place of that read as its code place.
-"""
-
 from __future__ import annotations
 
 import json

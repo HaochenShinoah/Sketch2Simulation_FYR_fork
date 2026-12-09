@@ -1,11 +1,3 @@
-"""Stand-in tests of ``spec_loop.d0_driver`` (stream B-S1, step 9; amendment 4, items 3, 4, 6, 7).
-
-The fork's build is the crop-shaped stand-in script of ``b_s1_helpers``; the answer sheet
-is the committed draft sheet of the development case Oracle 2 (its labels match the
-stand-in's unit and stream keys). ``case_basis`` is the stub of ``b_s1_helpers`` until
-merge 1. No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import copy

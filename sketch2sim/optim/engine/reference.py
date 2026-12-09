@@ -1,24 +1,3 @@
-"""The reference point and the ideal-nadir frame of a search (point 13 of
-``orch_decisions_m_optimizer.md``, 2026-11-28, auto mode, for Haochen's confirmation).
-
-* **The point** is A15's rule over E1's :func:`~sketch2sim.optim.evaluator.reference_rows`
-  (the rows of origin ``base``, ``screening`` and ``init`` before the first backbone
-  or densification row; the feasible ones when at least 10 are feasible, else the converged ones): per
-  objective, the worst value plus :data:`REFERENCE_MARGIN` x the range (max - min over the
-  same rows), "an additive margin, because OpEx can be negative" (plan 7.2). It is frozen
-  when phase 1 ends and each search (each seed) uses its own point in the loop.
-* **The frame** is the ideal and the nadir over the same rows of phases 0 and 1 and the
-  base row, from the converged rows when fewer than :data:`FRAME_MIN_FEASIBLE` are
-  feasible (B5, as plan 9.6 keeps it), fixed when phase 2 starts. An objective whose range
-  is 0 is not normalized (divisor 1), which the frame records.
-* **No converged row when phase 1 ends**: no point and no frame; the first converged row
-  of phase 2 sets both by these rules (:func:`from_rows` over that one row), and they are
-  frozen from then on.
-
-Values are in each objective's own unit; :func:`minimized` turns a ``max`` objective
-into the minimization convention the rules use. numpy-free; the standard library only.
-"""
-
 from __future__ import annotations
 
 import math

@@ -1,18 +1,3 @@
-"""Stand-in test of FIX-LOOP's task 2 (amendment 205, 205.3, item 2): the claim's gate
-inputs checked before the first round.
-
-The release builds the claim's gate inputs (``gate.GateInputs``) and stops with the named
-stop ``gate_inputs_invalid`` where they do not validate. Inputs that cannot validate from
-the start (a sheet's product that the drawing sends on to another unit: the gate takes the
-product among the streams that no operation takes in) passed every earlier step and
-stopped the stage only at release, after the whole loop. The same inputs are now built and
-checked once before the first round, with the same named stop.
-
-The stand-in is the stage's own: the crop's chain (``test_spec_loop_stage.chain``), its
-sheet's product moved to the column's top product, which the crop's drawing sends on to
-its product cooler. No HYSYS, no model call.
-"""
-
 from __future__ import annotations
 
 import json

@@ -1,15 +1,3 @@
-"""E2's settled arithmetic (plan section 7.3; schemas sections 7, 8 and 10).
-
-Every number comes from the plan, the schemas, the shipped workbook, the facts
-file, an existing test or the orchestrator's answer
-(``orch_decisions_g_metrics.md``); an arithmetic identity is labelled as such,
-and a size taken from a row's own range is read from the row. The book numbers
-are session G's reading of Turton et al., 4th ed. (2012), on 2026-11-28, checked
-by its reviewer against the extracted text, with the physical page of
-``docs/optimization/Turton's Fourth Edition.pdf``; the orchestrator adopted
-them as test data (points 5 and 6) without opening the book.
-"""
-
 from __future__ import annotations
 
 import ast

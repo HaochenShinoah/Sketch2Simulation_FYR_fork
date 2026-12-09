@@ -1,13 +1,3 @@
-"""HYSYS COM probe 8: bind the created column specs and move the feed stage (clean re-run of probe 7 items 1-2).
-
-1. clmcomprecoveryspec / clmcompfracspec: SpecifiedDraw (the product stream), IncludedComponents.Add,
-   Phase / FlowBasis / FractionBasis read-back, activate instead of Distillate Rate, Run, read the
-   product composition and the spec's Current / Error.
-2. Feed stage: read tray.FeedStages, SpecifyFeedLocation variants, DeleteFeedStream + AddFeedStream
-   at another stage, what the exported stream is called, re-specify, Run.
-3. Add a component to the package and confirm the column re-converges with the template specs.
-"""
-
 from __future__ import annotations
 
 import json

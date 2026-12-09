@@ -1,10 +1,3 @@
-"""Route A worker and independent science replay for the owner's private Run 2a host.
-
-Importing this module starts nothing. The host supplies an authenticated process-bound
-control channel, the G1 session factory and the externally enforced absolute clocks.
-The two entry points never write an owner receipt, manipulate a marker or publish a base.
-"""
-
 from __future__ import annotations
 
 import hashlib

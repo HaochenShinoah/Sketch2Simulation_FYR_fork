@@ -1,10 +1,3 @@
-"""Analytical COBYQA comparisons using the same native call/constraint binding as E3.
-
-The scalar arm is one subproblem at the problem's declared start. The
-VehicleSafety diagnostic ends at phase 2. The standalone four-phase entry uses
-the same role adapter. Both retain the native objective order in their ledgers.
-"""
-
 from __future__ import annotations
 
 import hashlib
