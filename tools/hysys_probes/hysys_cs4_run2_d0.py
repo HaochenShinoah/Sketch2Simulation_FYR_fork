@@ -1,3 +1,156 @@
+"""Run 2 of docs/optimization/M1_RUN_PLAN.md (section 3.1, the entry of 2026-11-28): D0, the case completion, on the real cs4 build.
+
+D0 (sketch2sim/optim/completion.py, completion_exec.py and completion_run.py) completes the fork's unsolved build of Turton's
+toluene hydrodealkylation plant (cs4_v12): the package to SRK with its components (decision 15 (5), W16.3), H-101's fired
+heater as a heater, R-101 as two beds and a quench mixer (decision 15 (1), without their reaction set and geometry, which D1
+writes), V-101's vapour outlet, the seven energy streams with their utility tags, the Recycles RCY-1 and RCY-2 with empty
+estimate streams and IsIgnored True, T-101 at 25 stages with its feed at stage 12 and its purity and recovery specifications
+created inactive; then it checks the completed inventory against its own plan, saves the case and writes d0_record.json. It
+was built and reviewed on its stand-in (tests/optim/standin_fork_build.py; sessions B, B2 and B3) and has never run on HYSYS.
+This run is its first. D0 opens, completes, saves and closes the case itself, and every COM call it makes runs in one of its
+deadline blocks (D0Timeouts) and is logged as soon as it returns. This driver owns what D0 does not (orch_decisions_b_stage2.md,
+point 17): the input checks, the census, the copy of the build into the run folder, the start, run_id, the log, D0's timeouts
+and a watchdog above their sum, the monitor, the end checks, the exit codes, and the comparison of the result with its
+reference while no oracle exists. Its own COM calls are HysysSession's: the start (DispatchEx and the write of Visible) and the
+quit.
+
+Inputs (read only): the fork's build C:/work/Archive/outputs/cs4_v12/ (Toluene Hydrodealkylation.hsc, sha256
+e4286f9f...d2ec, the build probe 11 completed: its copy in runs/m1_cs4_oracle/fork/outputs/ has the same sha256) and its IR,
+C:/work/Archive/logs/cs4_v12/ (step7_unit_view.json, step9_topology.json and step1_descriptor_result.txt, pinned by sha256:
+SOURCE_SHA256); the hand-written design basis (tests/optim/fixtures/cs4_inputs/design_basis.json: components.required and
+property_package.name), the completion block (tests/optim/fixtures/cs4/cs4_completion.json), the manifest
+(tests/optim/fixtures/cs4_inputs/spec_manifest.json, through spec_manifest.d0_arguments: T-101's two specifications, its
+stage count 25 and feed stage 12, and the seven units' utilities with their names), the settings workbook's utilities
+(sketch2sim/optim/settings/optim_settings.xlsx, tbl_utilities: each utility's hysys_utility_tag, with the catalogue's
+needs_tag, as tests/optim/test_completion_run.py's workbook_utilities builds the table), the tracked sample of D0's record
+(tests/optim/fixtures/cs4/d0_record_sample.json, the reference below), these five pinned by the sha256 the review and the
+go-ahead saw (INPUT_SHA256); and the probe-11 oracle (its sha256 only, before and after; it is never opened).
+
+The steps (each reached step gets an outcome in the summary's "outcomes", written to the log as soon as it is known):
+  0.inputs     every input read and checked before anything is copied or started: the probe-11 oracle's sha256 is the
+               recorded one (else exit 6; missing or unreadable, exit 5); the source build's pinned files are there with
+               their recorded sha256; the five other inputs at their pinned sha256; the design basis, the block and the
+               manifest read by their strict readers; the manifest checked against the block (spec_manifest.check_completion);
+               D0's arguments made (spec_manifest.d0_arguments, which refuses a unit with no utility); D0's own checks of
+               its step 0 run on the sources' IR (ir_graph, topology_energy, check_arguments); every input's sha256 recorded.
+               Every check runs, so that one refusal lists every problem. A failure is exit 5
+  0.census     the census of decision 16 (sketch2sim.optim.hysys.census): it must print running [] and may_start True, else
+               exit 4 and nothing is copied or started
+  0.copy       the run folder runs/m1_cs4/ (git-ignored; the one place outside the results that the run writes, by session
+               A5's task): every file of the source build's two folders copied once into fork/outputs/ and fork/logs/ (the
+               decision of 2026-11-12: the run folder holds the fork's IR and .hsc under fork/), each copy's sha256 equal to
+               its source's; when fork/ exists already, nothing is copied and every file there must equal its source (same
+               names, same sha256). Then the Descriptor text's sha256 is recorded in run_manifest.json
+               (RunFolder.record_input, as the run folder's docstring asks of the stage that copies a build in), and the IR
+               is read from the copy (completion_run.load_ir). A failure is exit 5
+  1.start      HysysSession (visible False), its start check, DispatchEx under its start timer (300 s); PID and start time
+               recorded; the monitor starts
+  2 (D0)       completion_run.run_d0 on the copy, with run_id (run_folder.new_run_id), the driver's log and D0Timeouts below.
+               The driver follows D0's own log to name the step that runs (D0Tracker): D0 logs a step when it ends, and the
+               step after it is the one that runs. The steps: d0.inputs (D0's step 0), d0.open, d0.read (the case and the
+               columns' specification names), d0.plan (P1, P2, P4), d0.build (the check of the block's given lists, then the
+               planning), d0.basis_change, d0.basis_release, d0.verdict (the basis change's read-back checks after its
+               release, the package and the removals, then P3), d0.structure, d0.structure_release, d0.tags, d0.column,
+               d0.specs, d0.read_completed, d0.inventory (step 9: a note that lists problems ends the step as failed),
+               d0.save (the handle table and d0/<run_id>/ made, then SaveAs), d0.save_wait, d0.close, d0.record; at stop
+               (b), d0.close (unsaved) and d0.stop_b. A deadline's step is named when the session logs its timeout record,
+               as the block ends and before D0 logs anything after it (name_deadline): after a kill each later call of
+               the block fails at once, so the block that was cut keeps its name; four blocks log their step's last record
+               inside their own deadline (d0.read, d0.basis_change, d0.save, d0.close: INSIDE_BLOCK), and when such a
+               block's last call returns as the kill acts, the deadline is named by the bound in the timeout record and
+               the step named after it gets "not entered". The same naming holds for a deadline whose kill could not end
+               HYSYS (exit 1) and for stop (b)'s Close, which D0 records and goes past (exit 7)
+  3.quit       the session's own HYSYS quit (killed by its PID and start time only when it does not end)
+  3.checks     the census again (no AspenHysys.exe of this run left, one whose thread count cannot be read counted as
+               running), the oracle's sha256 again (read up to 5 more times 1 s
+               apart before it counts as unreadable), the sources' sha256 again, the run folder's fork/ again (D0 never writes
+               fork/: every file there equal to its source, none added, the added names listed; not judged when the session's
+               own HYSYS could not be ended, since it may hold the copy open), the other inputs' sha256 again (recorded only:
+               D0 was given their values at 0.inputs, and another session may edit a fixture), and D0's outputs: for a
+               completed run d0/<run_id>/d0_record.json, read strictly, with its completed_case equal to completed.hsc's size
+               and sha256 and its run_id this run's; at stop (b), also when run_d0 raised after D0 logged its stop (b) note
+               (a Close that raised), questions.json and report.md at the folder's root, questions.json naming this run_id,
+               and no d0/<run_id>/. D0's small outputs are copied into tools/hysys_probes/results/
+               (run2_<stamp>_d0_record.json, _questions.json, _report.md); the case stays in the run folder
+  3.reference  what the run is checked against while no oracle exists (P16 has not built one): D0's own step 9 (inside D0:
+               the completed inventory against its plan; any difference is D0's error exit), and here the run's
+               d0_record.json against the tracked sample, the record the same D0 code writes on the cs4 stand-in. Up to 300
+               differences are listed, each value cut at 300 characters, the count always given. Those the sample's notes
+               name as stand-in artefacts (E-103's test utility, the stand-in's feed stage after the resize, its unknown stage
+               pressures) are marked expected, and so is a list that differs only in order (D0's step 9 compares sorted
+               lists: HYSYS's order of names is not recorded); the others are findings about the stand-in against HYSYS.
+               Recorded, never judged: no difference changes the exit code. Section 3's check against run 1's oracle needs
+               the oracle's inventory (each operation's type and ports); P16's record, as planned, holds operation names
+               only, so the check needs either such an inventory in P16's record or a later run that reads the oracle
+
+The bounds. D0's twelve deadlines (D0Timeouts, seconds): open 120, read 120 (each of the two reads), change 120 (the whole basis
+change, from the first read of the basis, the components, to the read-backs after EndBasisChange: run 1a's write of the
+package waited on a box), basis_release 330, structure 120, structure_release 330, tags 120, column 330, specs 330, save 120,
+save_wait 30 (a file check, not a COM call), close 120. 120 s is the probes' bound for a block of calls (probe 11's phase A
+made the same kinds of calls on this build, on Peng-Robinson, in about 1.1 s: its log probe11_20261113_011736.jsonl, from the
+open's record at t = 27.24 s to A.column's at 28.36 s, the basis change about 0.8 s of it). 330 s, the approved bound of a
+release (run plan section 2.2), is given to the two releases and to the column and specification blocks, whose writes change
+the column with the solver free and may start a solve (the tags are written with the solver free too, and are not expected to
+start one). Their sum for one column, total(1), is 2310 s. The watchdog is 3100 s, above its floor of 2830 s: total(1), the
+start timer (300 s), the wait for the new PID (10 s) and the worse of two ends, the quit after D0's last block (Quit up to
+quit_wait_s, 90 s, the wait for the process to leave up to 90 s, then a kill and kill_wait_s, 30 s: 210 s) or a deadline's
+kill (two waits of kill_wait_s, 60 s; no Quit is made after it). The 270 s left cover the driver's own work, the
+process-table commands (each up to 60 s) and the write of Visible after the start, which only the watchdog bounds. The driver
+refuses to start when the watchdog is below the floor plus 200 s (exit 2, before anything is written). This departs from run
+plan section 1 ("twice the estimated time", about 4 minutes here), as point 17 of orch_decisions_b_stage2.md decides: "a
+watchdog above the sum of all D0's deadlines". The monitor is probe 19's (the same samples, rule, verdicts and per-interval
+series, and the sqlservr.exe processes listed again before each release); its step names and its window baselines come from
+D0's log. It samples the session's own AspenHysys.exe every 5 s from the start to the quit: its CPU seconds, whether it has
+exited, its working set, its top-level windows and the texts of a dialog's or a new window's children. It never calls HYSYS.
+The step a deadline ended is classified from its own samples by probe 15's rule: "solving" at 0.5 CPU s per s or more over
+the last 60 s; below 0.05, "waiting: a dialog (#32770)", "waiting: a new window of another class" or "waiting: no new window";
+else "unclear". The window baseline is the sample taken when D0 has opened the case (after the start, if the open stalls).
+The watchdog, when it fires, kills the session's own HYSYS, writes the summary (the steps reached, the running step's outcome,
+the classification, the oracle, the sources, fork/ unless its kill failed, the other inputs, D0's files checked and copied
+as far as D0 wrote them) and ends the process with exit 6 when the oracle, a source or fork/ changed, else 3. A Ctrl+C
+during the end steps (the quit, the census after, the oracle, the end checks, the summary) is counted by a SIGINT handler
+and recorded, never raised, so that every end step runs; the run then ends with exit 1. A source folder or a folder of
+fork/ that cannot be listed is a problem of the end checks (exit 6), not an error of the driver.
+
+Exit codes: 0 D0 completed (run_d0 returned "completed": the case saved, d0_record.json written) and the end checks passed;
+7 D0 stopped (b) (questions.json and report.md written; P1, P2 or P4 failed before the basis change, or P3 after it); a
+deadline that ends stop (b)'s unsaved Close leaves the stop standing (exit 7), and the Close is named in deadline_step and
+classified; 8 a deadline of D0 ended a block (HysysSession's SessionTimeout; deadline_step names the block, the monitor
+classifies it); 9 D0's error exit: a CompletionError (a read-back or the inventory not as planned, a reaction set attached
+before the switch, a name that does not resolve) or a COM error D0 let propagate (pywintypes.com_error, pywin32's
+AttributeError forms, an RPC code of a server gone). The log keeps the failed call and every earlier result (point 16), and
+D0 makes no further release, save or Close after it; an exit 9 at the wait for the saved file or at the Close of the completed
+case leaves d0/<run_id>/ (with completed.hsc when the save wrote it) and no d0_record.json, and at stop (b) a Close that raises
+comes after questions.json and report.md; 10 any other exception out of run_d0 (a defect of D0's code, an error of its file
+writes, or a call the session refused: the traceback names it), or D0's files not as its result says; 1 a fault of this
+driver, the start failing other than by the start check, the session's own HYSYS not ended (by a quit, or by a deadline's
+kill: a SessionError that says it "could not be ended"), or Ctrl+C (recorded; the end steps still run); 2 bad arguments, a
+stamp whose files exist, or the watchdog below its floor plus 200 s; 3 the watchdog; 4 the start check refused (the census
+before the copy, or HysysSession's own check, also just after DispatchEx when no single new process can be told its own);
+5 an input missing, unreadable, not at its pinned sha256 or failing its check, or the copy not equal to its source; 6 the
+probe-11 oracle not the recorded one before the start, or changed or unreadable at the end, or a source file or a file of
+the run folder's fork/ changed or unreadable during the run. 6 outranks the watchdog's 3 and a failed quit's 1.
+
+Its purpose (the auto-mode rule of two runs in a row that stop short): D0 opened the case on HYSYS and every reached step has
+a recorded outcome. A run that ends with exit code 0, 7, 8, 9 or 10, with d0.open reached and an outcome for every step it
+reached (the summary's "purpose_met"), has met its purpose, whatever D0's result: a stop (b), a deadline, an error exit or a
+defect of D0 is what the run is there to find. It stops short on exit 1 to 6, and when D0 ended before it opened the case.
+
+Files: tools/hysys_probes/results/run2_<stamp>.jsonl (the log: every record of D0, of the session and of the monitor, one JSON
+line each, written as it comes; a record that cannot be written there is printed on stderr), run2_<stamp>_summary.json, and
+the copies of D0's small outputs; the stdout and the stderr are redirected by the command line to run2_<stamp>_stdout.txt
+and _stderr.txt. The run folder runs/m1_cs4/ holds fork/ (the copies), run_manifest.json, and D0's
+d0/<run_id>/completed.hsc and d0_record.json (or questions.json and report.md).
+
+  --check-inputs   step 0.inputs only, against the real inputs: prints D0's arguments, the timeouts, the watchdog and its
+                   floor, and the hashes; starts no HYSYS and writes no file (exit 0 when every check passes, 5 or 6 when
+                   one fails, 2 when the watchdog is below its floor plus 200 s)
+
+Run (Git Bash, from the fork's root; the go-ahead first, then --check-inputs, the census and the marker note):
+  stamp=$(date +%Y%m%d_%H%M%S); .venv/Scripts/python.exe -X utf8 tools/hysys_probes/hysys_cs4_run2_d0.py --stamp $stamp \\
+      > tools/hysys_probes/results/run2_${stamp}_stdout.txt 2> tools/hysys_probes/results/run2_${stamp}_stderr.txt
+"""
+
 from __future__ import annotations
 
 import argparse

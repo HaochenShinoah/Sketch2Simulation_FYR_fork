@@ -1,3 +1,29 @@
+"""R-S1 probe 22 (BRIEF_R-S1_steps.md, task 4; part P3, bench half): D0 on whole cs4, on P1's fork build, with the
+hand-written completion block. Bench driver (it reads bench inputs; cs4 names stand here). Frozen once it has run.
+
+What it does, in order, each step recorded in <run folder>/probe22_record.json:
+  0. start: sketch2sim.__file__ and this folder's commit and git status (RULES.md section 6); refuses unless sketch2sim
+     resolves under this script's own repository folder.
+  1. inputs, read only, no HYSYS: the completion block (default tests/optim/fixtures/cs4/cs4_completion.json, or a copy
+     given with --block whose only changes are ids and names), tests/optim/fixtures/cs4_inputs/design_basis.json
+     (components.required, property_package.name), tests/optim/fixtures/cs4_inputs/spec_manifest.json through
+     spec_manifest.d0_arguments, the settings workbook's utilities (as run 2's driver builds them); --package replaces
+     only the package (the design basis's and the block's property_package.to), for task 5. Every input hashed.
+  2. the fork folder: P1's fork/ copied into <run folder>/fork/, every file checked against P1's files_sha256.json;
+     the descriptor text recorded (RunFolder.record_input, as run 2 did); the IR loaded (completion_run.load_ir).
+  3. D0's own offline checks of its step 0 (read_block, ir_graph, check_arguments), so that a block that does not fit
+     the build stops here, before HYSYS. --check-only ends here (exit 0 or 2).
+  4. the light gate: the marker created first and exclusively; no other marker; the census (decision 16) lists no
+     running AspenHysys.exe; the protected oracle cases hashed (never opened).
+  5. HysysSession started (its start check), completion_run.run_d0 with run 2's D0 timeouts, the session quit; a wall
+     deadline (default 20 min) after which only the session's own HYSYS is ended (its PID and start time) and the
+     driver leaves with exit 11.
+  6. after: the census until no new AspenHysys.exe runs (at most 3 min), the protected hashes again, the marker removed
+     only when clean, files_sha256.json of the run folder.
+Exit codes: 0 D0 completed; 1 D0 stopped (stop (b)) or raised; 2 refused before HYSYS; 5 a protected hash changed;
+9 a HYSYS left or an error after the start (marker kept); 11 the wall deadline.
+"""
+
 from __future__ import annotations
 
 import argparse

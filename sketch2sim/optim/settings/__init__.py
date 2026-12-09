@@ -1,3 +1,15 @@
+"""The settings workbook and its deterministic loader C0 (decision 13).
+
+Every number a user may set lives in one workbook, ``optim_settings.xlsx``;
+the template ships here (:data:`TEMPLATE_PATH`) and is copied per project.
+C0 reads it once per run, refuses anything that could be read wrongly,
+validates it with a pydantic model, hands blank required rows to the
+Knowledge Agent C1.1, and freezes ``settings_resolved.json`` in the run folder
+``runs/<run_name>/`` before HYSYS starts.
+
+Command line: ``python -m sketch2sim.optim.settings --help``.
+"""
+
 from __future__ import annotations
 
 from sketch2sim.optim.run_folder import RunFolder, RunFolderError

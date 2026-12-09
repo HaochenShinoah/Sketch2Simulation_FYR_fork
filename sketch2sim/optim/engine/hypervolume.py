@@ -1,3 +1,21 @@
+"""Exact hypervolume for phase 3, the scalar predecessor, and B4/A14a arithmetic.
+
+Decided and built here:
+
+* :func:`hypervolume_1d`: on one minimized objective, the hypervolume of a set of feasible
+  values against a reference value is ``max(0, reference - min(values))``, and 0 for no
+  value.
+* :func:`raises_hypervolume`: B4's test "raises the current base case's hypervolume by
+  more than a relative 1e-3 or from zero" (:data:`B4_RELATIVE_RISE`).
+* :func:`plateau`: A14a's arithmetic. "The improvement is the rise in hypervolume across
+  the window, relative to its value before the window. A rise from zero counts as
+  improving. Zero before and after the window is a plateau"; it is tested "not before
+  ``hv_window`` of them exist" (plan section 9.4, row A14).
+
+Not here: which rows the hypervolume is computed over, and the reference point itself
+(points 10 and 13 of ``m_optimizer_brief.md``). The callers give the values.
+"""
+
 from __future__ import annotations
 
 import math

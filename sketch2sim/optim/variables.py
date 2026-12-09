@@ -1,3 +1,51 @@
+"""The variables of a search (C3 -> E4/E3/E1): the one reader of ``variables.json``.
+
+MANIFEST_SCHEMAS.md section 3 gives the file: the candidate variables, the structural
+tier, the constraints by class, the objectives and the reference-point policy. C3
+writes it from M3. At M1 it is written by hand
+(``tests/optim/fixtures/cs4_inputs/variables.json``), and code reads ``initial`` back
+(A8b) and writes the entry of each outlet that D0 added (W16.1). The renderings below
+were decided by the orchestrator on 2026-11-28 in auto mode, for Haochen's
+confirmation (``orch_decisions_e_variables.md`` in the round's notes folder, points 1
+to 7). Each default stands in one named place.
+
+* **What is typed** (point 1). ``variables`` and ``structural_tier`` (:class:`Variable`,
+  with its :class:`Handle`), ``constraints`` (one model per ``kind``:
+  :class:`Outcome`, :class:`CheckEntry`, :class:`HiddenEntry`,
+  :class:`EqualityEntry`), ``objectives`` (:class:`Objective`) and ``reported``. An
+  unknown slot or top-level key is refused. ``identifier_rule`` and
+  ``reference_point`` are kept as plain JSON copies, unchecked. An outcome entry's own
+  slots are ``id``, ``kind``, ``class`` and ``note``; its other five fields are the
+  catalogue's (:data:`~sketch2sim.optim.constraints.CONSTRAINT_FIELDS`), handed to
+  :func:`~sketch2sim.optim.constraints.parse_constraint`.
+* **Bounds** (points 1 and 1a). A bound is a number or exactly :data:`WAITING_BOUND`
+  ("…", as the schemas' example writes the bed volumes' bounds). A bound that waits is
+  never compared. ``lower`` and ``upper`` stand together, and two numbers must have
+  ``lower < upper``. ``lower < initial < upper`` is a problem :func:`check_bounds`
+  returns, not a refusal: the probe-11 base case fails it on three variables.
+* **What waits** (point 2). The first cs4 file leaves out what waits for the gated base
+  case or for M2. :func:`waiting` lists it per entry, and
+  :func:`check_ready_for_search` refuses the file while anything waits (E1 calls it at
+  M2).
+* **Kinds, classes and ids** (point 3): :data:`KINDS`, :data:`CLASS_OF_KIND`,
+  :data:`VARIABLE_KIND_OF_LIST`, :data:`VARIABLE_CLASSES`; an id holds none of
+  :data:`ID_FORBIDDEN` and is unique across the five typed lists; the prefix
+  :data:`OUTLET_PREFIX` is reserved for the outlets' entries (:func:`outlet_id`).
+* **The outlet entry's writer** (point 4): :func:`outlet_entry` and
+  :func:`outlet_entries`, over the ``completion.add_outlets`` items of
+  ``d0_record.json`` and a base-case reader; :func:`check_outlets` checks a file
+  against those items. The factor of tau comes from the term (session B's
+  ``RELATIVE_TOLERANCE``); this module holds none.
+* **``initial`` read back** (point 5): :func:`read_initial` and :func:`with_initial`.
+* **The checks against the manifest** (point 6): :func:`check_against_manifest`, over
+  session F's per-mark records as plain mappings.
+
+The checks that C3's rules pass makes against D0's handle table and the registry of
+verified COM members are not built at M1 (plan section 9.4, row A8: "M3 for (c)");
+when they are built, they live here. This module reads no file but ``variables.json``
+and writes none: a caller writes what it returns.
+"""
+
 from __future__ import annotations
 
 import math

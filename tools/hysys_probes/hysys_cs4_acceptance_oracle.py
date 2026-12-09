@@ -1,3 +1,94 @@
+"""HYSYS COM probe 14 (P14): the acceptance oracle of D1 at the basis of decision 15, built on a copy of the cs4 oracle.
+
+Run 1 of docs/optimization/M1_RUN_PLAN.md, approved by Haochen on 2026-11-27 ("Approve run 1") once this script has
+passed its review against a stand-in object model; the three amendments that review led to (AMENDMENT below and in the
+code) were approved by him on 2026-11-27 ("I approve these amendments"; the run plan's section 2.1), with three first
+executions in parts 4 and 6 that the run plan's COM-path column had called verified (the feed re-created under the
+hold straight after the resize; IsIgnored = True on a converged recycle, with the tears written again when they read
+unknown; TubeLengthValue on the beds). It follows decisions 15 and 16 of 2026-11-26 (plan section 9.7): R-101 is Turton's
+catalytic reactor of his Problem 13.11, two adiabatic beds with Quench Gas as the cold shot of the second and 655 C at
+the exit of each (decision 15 (1)); T-101 at 25 stages with the feed at stage 12 (3); SRK (5); V-103 at 2.8 bar (6);
+D1's acceptance target is the oracle this probe saves (4). HYSYS is started through HysysSession, whose start check is
+decision 16's rule (sketch2sim/optim/hysys).
+
+The parts run in order (the run plan's table, section 2):
+  0  the catalytic law in a standalone PFR first, in a new case: SRK (the package read back before anything is
+     judged); Hydrogen, Methane, Benzene, Toluene; the kinetic reaction of Problem 13.11; one PFR fed the probe-11
+     oracle's Heated Feed, 2.3 m, 20 segments, 50 kPa, at the volume the reactor module gives for 655 C at its exit.
+     AMENDMENT: both bases are solved and recorded, the molar-concentration basis first and then, in the same
+     reaction, the partial-pressure basis (A / R^1.5, beta -1.5), each checked against the module at the same feed and
+     volume, within 1 K and 0.5 points of conversion (the plan tried the second basis only when the first failed).
+     AMENDMENT: on SRK the concentration basis takes the package's vapour density, so its rate is the ideal-gas rate
+     times Z^-1.5 (Z about 1.008 here: 0.67 points by itself); it passes on either of two checks, at Z = 1 or with
+     A x Zbar^-1.5, Zbar from HYSYS's MolarDensity at the PFR's feed and outlet (a read no probe has made, taken only
+     between 1.0027 and 1.0127) or else a desk SRK value, said so; both checks are recorded. The oracle takes the
+     concentration basis if it passes, else the partial-pressure basis if that passes; if neither passes the run stops
+     before the flowsheet is touched
+  1  a work copy of the probe-11 oracle opened and read as saved
+  2  the property package to SRK, inside one basis change on the live package; the reaction set's association read
+     back; T-101 run; the recycles let close
+  3  V-103 at 2.8 bar: its VesselPressureDrop = the pressure of V-102's liquid - 280 kPa
+  4  T-101 at 25 stages (cap 1000, NumberOfTrays with the solver running, both stage pressures written again, the feed
+     re-created at stage 12 under the hold straight after the resize, cf.Run() when needed, cap restored)
+  5  under one hold, in the converged closed-loop case: the catalytic reaction (the basis part 0 chose) in a new
+     reaction set associated with the package; the PFR R-101 removed; R-101 Bed 1, R-101 Quench Mixer and R-101 Bed 2
+     added (names of MANIFEST_SCHEMAS.md v0.9), each bed 2.3 m, 50 kPa, no energy stream, at the length of its
+     predicted volume; released and let close; the connections, the mixer's mass balance, the association and
+     VoidFraction read back (1 expected: rate_basis bed_volume)
+  6  the two recycles held as fixed feeds (IsIgnored); each bed's exit tuned to 655 C in this open loop (a bracketed
+     Illinois search on the tube length at the fixed diameter, probe 11's search); RCY-1 then RCY-2 closed (W16.10);
+     both beds tuned again in the closed loop until both exits are within 0.05 K of 655 C. AMENDMENT: both lengths
+     together, by Broyden's method, since the two exits are coupled through the toluene recycle (on the stand-in one
+     bed after the other oscillated); when it ends beyond 0.05 K, the plan's way (bed 1, then bed 2, bracketed, in
+     sweeps) is tried. The searches stop at 0.02 K, the low end of the closed loop's derived exit noise (0.02 to
+     0.09 K, from probe 11's conversion spread), so they may end on their budgets; the 0.05 K check decides
+  7  the final state checked by a guard; saved with the solver free as results/probe14_cs4_oracle.hsc, the case closed,
+     hashed, and its record results/probe14_cs4_oracle.json written
+  8  repeatability on a reopened copy of the new oracle (probe 11's moves: the heater outlet 605, 600, 595, 600 C,
+     then both bed volumes x1.02, x1, x0.98, x1; AMENDMENT: the moves made twice), at recycle sensitivity 1 and at 10:
+     the observed range of every reading at the oracle's inputs, from which D1's match tolerance is fixed (W16.7)
+  9  optional (--skip-part-9 leaves it out): a failed column point timed as E1 meets it, at the column caps 10,000
+     and 1000, at 25 stages
+After each of parts 1 to 7 a snapshot of the flowsheet is kept, and as parts 2 to 4 and 7 end the effect of each
+change on the case before it is written: effect numbers for the register's alternatives (W5, W9).
+
+Numbers that are predictions come from the reactor module (sketch2sim/optim/reactor.py, W10) at the feeds this probe
+reads; a prediction is what HYSYS is checked against, never a result. Stops (run plan section 1): a step that does not
+converge after its stated retries ends the run with exit code 7; the log records the state, nothing is saved as an
+oracle, and the parts after it do not run. No value of class uncertain_physics is changed to make something converge.
+
+Files. The probe-11 oracle (results/probe11_cs4_oracle.hsc) is used as a file only: it is copied to
+results/probe14_work_<tag>_<stamp>.hsc and only copies are opened; its sha256 is taken before the first copy and again
+after HYSYS has gone, and a difference ends the run with exit code 6. The new oracle is written once, by SaveAs of the
+work copy's case, and only when SaveAs returned; its case is closed before the file is hashed; it is never opened again
+(part 8 opens a copy of it) and its sha256 is checked at the end. The probe refuses to start when a probe-14 oracle or
+its record exists already. The records are written through a temporary file and os.replace, so an interruption never
+leaves a truncated one, except on the logged in-place fallback (os.replace refused for 2 s by another process holding
+the file), which truncates the file before writing it.
+
+COM members. Every call is one that probes 3 to 13 or docs/optimization/HYSYS_COM_OPTIMIZATION_FACTS.md show working
+(the registry sketch2sim/optim/hysys/hysys_com_facts.json; docs/HYSYS_COM_FACTS.md for the mixer and for AttachedFeeds
+and AttachedProducts, which probes 7 and 10 read); the helpers are copies of probe 13's and probe 11's (their origin is
+named where they are defined; nothing is imported from another probe). Uses that no probe has made are marked FIRST
+EXECUTION where they stand; reads no probe has made are marked UNVERIFIED MEMBER and only logged, with one exception:
+MolarDensity, whose Z enters part 0's check at Zbar (AMENDMENT), with a desk value when it fails:
+  FIRST EXECUTION  PropertyPackageName = "SRK": on a new package (part 0; P10 wrote "PengRob" so) and on the live
+                   package of the converged closed-loop case (part 2; P12 wrote "NRTL" on an unsolved case)
+  FIRST EXECUTION  Basis 3 (molar concentration) on a vapour-phase kinetic reaction that is solved (P10 solved Basis 2)
+  FIRST EXECUTION  Basis 3 -> 2 and ForwardTemperatureExponent -1.5 on a solved reaction, in a second basis change
+  FIRST EXECUTION  a kinetic reaction and its set built in the converged closed-loop case (part 5)
+  FIRST EXECUTION  Operations.Add(..., "mixerop") in the converged closed-loop case (part 5; P3 and P7 built mixers in
+                   new cases)
+  FIRST EXECUTION  TubeLengthValue on the beds of R-101 (P10 and P11 wrote it on one PFR)
+  FIRST EXECUTION  IsIgnored = True on a recycle that has converged (part 6; P11 ignored recycles before their first
+                   solve), and, when a product reads unknown after it, its values written again as probe 11 wrote the
+                   estimates
+  FIRST EXECUTION  T-101's feed re-created under the hold straight after the resize (probe 13 ran the column first)
+  UNVERIFIED MEMBER (read)  MolarDensity of a stream (part 0's Z); VesselPressureDrop read back on V-103; Product of
+                            the quench mixer (logged only: the mixer's links are judged by AttachedFeeds and
+                            AttachedProducts)
+"""
+
 from __future__ import annotations
 
 import argparse

@@ -1,3 +1,9 @@
+"""Run 5. One temperature return on a private copy of the Run 4 mismatch.
+
+The registered host is the only native entry. Importing this module performs no
+COM, child-process, hardware, historical probe or filesystem operations.
+"""
+
 from __future__ import annotations
 
 import math

@@ -1,30 +1,10 @@
-"""The status page: one screen for every stream branch and, with --run, one run folder.
-
-    python tools/sprint/status.py [--no-fetch] [--remote origin] [--run <run folder>]
-
-After ``git fetch <remote>`` (skipped with --no-fetch) it prints, for each branch under
+"""After ``git fetch <remote>`` (skipped with --no-fetch) it prints, for each branch under
 ``<remote>/sprint/``: its last commit (hash, time, subject); for the progress notes that
 the branch owns (``docs/optimization/sprint/progress/<stream>.md``, read at the head of
 the newest branch whose name holds the stream's name and that holds the note), the first
 line of the section "Next step"; and every request addressed to a named stream or to the
 custodian, from the section "Requests to other streams" of each note and the section
-"Requests" of ``REHEARSALS.md``. At the end
-it lists the requests again by the stream they are addressed to. With --run it prints the
-stage lines of ``<run folder>/status.jsonl`` (stage, start, end, exit code, deadline), and
-whether the folder is an attempt (amendment 96, 96.6, item 1): the key "attempt" of the
-end line after the last start line of its ``run_case_log.jsonl``, else the key "attempt"
-of its ``level.json``; when that start line has no end line after it, that the command
-still runs or ended without its records (an exit 1, or a process ended from outside),
-which counts once it has ended so; for a --search-only line, that the folder counts as one
-attempt (a search command adds none: amendment 111, 111.5, item 1; 117.6, item 3). It
-flags a folder whose ``run_case_log.jsonl`` holds more than one start line where a later one
-is not a --search-only line: two commands wrote into one folder (one command per folder:
-amendment 117, 117.6, item 2 (d)). It also prints the stop record's stage and class, read
-from ``stop_record_public.json`` alone (``stop_record.json`` is only named), and after a
-stage line marked INTERRUPTED with exit 0 that the stage stopped (amendment 94, 94.3).
-
-It writes nothing in the working tree (git fetch updates the remote-tracking refs only),
-and it reads every note at its branch head only (RULES.md section 3, rule 15).
+"Requests" of ``REHEARSALS.md``.
 
 Exit codes: 0 done; 2 git failed, or --run names a folder with neither status.jsonl nor
 run_case_log.jsonl.

@@ -1,63 +1,14 @@
-"""The answer sheet and the source sheet of a new case.
+"""python -m sketch2sim.optim.spec_loop.answers check PATH
 
-The format is ``docs/optimization/sprint/ANSWERS_FORMAT.md`` (``s2s-answers-1``
-and ``s2s-source-1``). Stream B-S1's ``d0_driver`` and value agent read an
-answer sheet only through :func:`load_answers` (amendment 4, item 1), which
-refuses a sheet that breaks the format with a named error:
-
-- :class:`UnitNotAllowed`: a unit outside the page's list for its quantity;
-- :class:`MissingSource`: an entry without ``source``, with an unknown one, or
-  a ``drawing``/``answer`` entry without ``source_ref``;
-- :class:`ComparisonOnly`: a quantity class that is comparison only, or a flow
-  or composition at a stream that is not a feed;
-- :class:`BadBasis`, :class:`BadLocation`, :class:`BadValue`,
-  :class:`BadDefaultRow`, and :class:`AnswerFormatError` for the rest.
-
-An entry of quantity ``stage_count`` or ``feed_stage`` may carry ``stage_basis``,
-``"trays"`` or ``"theoretical"``; without it the count is read as trays, as before; any
-other value, or the key on an entry of another quantity, is a :class:`BadBasis`
-(amendment 23, point 10; the page's check 6).
-
-:func:`check_against_source` makes checks 1 to 6 of the page against the
-machine-readable source sheet. The chain command makes the same checks before
-a run (``answer_check.txt``); this copy lets a development case's sheet be
-checked on the stand-in. Pure functions of the two files: no HYSYS, no model.
-
-The command ``check`` (amendment 26, 26.8, item 7), which stage ``checks`` of the
-chain command runs as a child (26.8, item 8)::
-
-    python -m sketch2sim.optim.spec_loop.answers check PATH
-
-It calls :func:`load_answers` with the path alone and writes nothing to stderr. A sheet
-that loads and gives a property package is then held against
-:func:`.d0_driver.resolve_package`, the function by which stage basis and D0 read the
-package (:func:`package_resolves`; amendment 70, 70.7, item 1 (a)): a package that it
-does not resolve refuses the sheet with the one line ``{"code": "value", "where":
-"property_package"}``, so the chain stops at stage checks, before the fork, and not at
-stage basis after it.
-
-- Exit 0: the sheet loads (and its package resolves, when it gives one). Nothing is
-  printed.
 - Exit 3 (:data:`CHECK_REFUSED`): the sheet does not load, or it gives a package
   that :func:`package_resolves` refuses. Each line of stdout is one JSON object, one
   for each problem, with exactly the keys ``code`` and ``where``, in that order:
   ``{"code": "basis", "where": "values[1]"}``.
-- Exit 2: a usage error, argparse's own, with its message on stderr.
 
 ``code`` is the problem's code, a key of :data:`ERRORS` (``format``, ``unit``,
 ``source``, ``comparison_only``, ``basis``, ``location``, ``value``, ``default``),
 or one of the command's own two: ``unreadable`` for a file that cannot be read
 (missing, a folder, no access), and ``internal`` for any other error of the loader.
-``where`` is a place in the loader's own names (:func:`problem_where`): a top-level
-key such as ``format`` or ``values``; ``product.purity``, ``product.stream`` or
-``product.component``; an entry by its list and index, such as ``values[1]``,
-``components[0]``, ``columns[0].stages`` or ``answers_to_questions[2]``; ``sheet``
-for the sheet as a whole; ``file`` for a file that cannot be read (code
-``unreadable``) or is not JSON in UTF-8 (code ``format``); ``loader`` with code
-``internal``. A line holds no value of the sheet, no entry's id, no key that the
-sheet names and no path. The loader's texts can hold them (an entry's value that
-does not fit, its id), so the command prints no text of the loader, no position of
-a JSON error and no traceback.
 """
 
 from __future__ import annotations

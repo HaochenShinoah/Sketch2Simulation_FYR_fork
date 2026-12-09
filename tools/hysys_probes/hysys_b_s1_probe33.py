@@ -1,4 +1,92 @@
-"""Run the fold's structure step on HYSYS and check whether a tee left with one outlet solves."""
+"""Probe 33 (stream B-S1; section H5 of its note): the fold's structure step on HYSYS, and
+whether a tee left with one outlet solves.
+
+Amendment 20, 20.2.2, point 4, and 20.10, points 10 and 12 (b). The fold of a drawn
+reflux return (``sketch2sim/optim/spec_loop/reflux_fold.py``) takes the returned stream
+out of the fork's case and leaves the tee with its onward outlet. Its structure step,
+``reflux_fold.structure_calls`` and ``reflux_fold.apply_structure``, calls and reads only
+members that the registry holds as verified, and it has never run on HYSYS. The probe runs
+it there, reads back what the step reads, and records whether the tray section's
+``DeleteFeedStream`` alone takes the stream out of the main flowsheet too (registry
+``tray_section.DeleteFeedStream.call``) and whether the tee with one outlet solves.
+
+The probe copies D0's completed case (``--case``) into its own run folder and opens only
+the copy. ``--column`` names the column (its HYSYS name), ``--distillate`` the column's
+distillate on the main flowsheet and ``--next-unit`` the unit with one ``FeedStream`` that
+the distillate feeds. Three parts:
+
+1. ``build``: the drawn return in the form the fork's template builds it
+   (``sketch2sim/instructions/hysys_template_base.py``, read and not imported: at import
+   it starts HYSYS), with the solver held as the template holds it while it builds:
+   ``Operations.Add`` of a tee (``teeop``), ``MaterialStreams.Add`` of its onward stream,
+   the next unit's ``FeedStream`` put on the onward stream, the tee's ``FeedStream`` put
+   on the distillate, ``Products.Add`` of the onward stream; the tray section's
+   ``AddFeedStream(<tmp>, 1, False)``, ``MaterialStreams.Item(<tmp>)``, ``Products.Add`` of
+   that stream, its name put to the returned stream's name (``name``, else ``Name``) and
+   the column flowsheet's copy renamed the same (``connect_column_feed`` and
+   ``_swap_stream``, in the template's order when the column's connections come before
+   the tee's; the template's placeholder stream, made and removed again, is left out:
+   the end state is the same. When the template attaches the tee's outlets first, the
+   tee holds three outlets for a moment, until the placeholder's removal, so its split
+   vector got to the same end another way). Read back under the hold, released,
+   settled, read again: with the return on the column, the case is not expected to
+   solve.
+2. ``fold``: with the solver held, ``apply_structure`` on the calls that
+   ``structure_calls`` gives for a fold of these names (each line logged as
+   ``fold_structure``), released, settled, read again. The part counts as reached only
+   when the hold was taken. When the step's second line is not made for
+   ``reflux_fold.GONE_BEFORE`` and reads back as expected, ``DeleteFeedStream`` alone took
+   the stream out; when the main flowsheet still listed the stream before the removal, it
+   did not. The step is made under the hold here; stage d0 must make it the same way for
+   the result to carry over.
+3. ``tee``, only when the tee reads one outlet after the fold: the tee as the fold left
+   it, given a new feed. With the solver held, a new stream with a known state
+   (:data:`FEED_STATE` and an equal share of each component of D0's record next to the
+   case) put on the tee's ``FeedStream``, released, settled, read. The tee is judged only
+   when the release returned, the solve settled, the feed reads known and the tee reads
+   that feed and the one outlet: it solves as the fold leaves it (form ``as_left``) when
+   its outlet's temperature, pressure and molar flow read known and its flow equals the
+   feed's. When it does not, and ``Solver.CanSolve`` reads the solver free,
+   ``SplitsValue = (1.0,)`` is written (as the door writes a split, with the solver free:
+   R-S1's fact F1), settled and read again (form ``split_one``).
+
+The block ``answers`` of the result gives each answer only where part ``build`` read back
+the template's form and the structure step was made (:func:`answers`); else null. The
+case's own names come only from the arguments; the probe's objects carry its own names
+(:data:`TEE`, :data:`ONWARD`, :data:`RETURNED`, :data:`TMP`, :data:`FEED`). Each call's
+value, error and time go to ``probe33_log.jsonl`` in the run folder; the calls and the
+verdicts go to ``probe33_result.json`` there and, once the gate is passed, to
+``tools/hysys_probes/results/probe33_<stamp>.jsonl``. The copy is closed without a save.
+No model call; nothing of the case enters a prompt. The file is frozen once run.
+
+The light gate (``RULES.md`` section 5) is the spec loop command's own
+(``sketch2sim.optim.spec_loop.__main__``), as in probe 32: its ``Gate`` (the marker made
+exclusively, no other marker in its folder, the protected cases' SHA-256 before and after,
+hashed and never opened) and its ``Watchdog`` (the wall deadline: it kills only the
+session's own AspenHysys.exe, by its PID and start time, writes what may be left to
+``hysys_left.json`` and keeps the marker then). HYSYS starts through ``HysysSession``,
+whose own start timer is set to the wall deadline. The probe quits its HYSYS whatever
+happened after the start was tried; a quit that failed, and a start that failed before its
+process was identified, keep the marker and name what may be left in ``hysys_left.json``
+(exit 9).
+
+Usage (one command line):
+
+    python tools/hysys_probes/hysys_b_s1_probe33.py --case <completed.hsc>
+        --column "<the column's HYSYS name>" --distillate "<its distillate's name>"
+        --next-unit "<the unit the distillate feeds>"
+        --run-folder <main checkout>/runs/new_probe33_<stamp>
+        --marker <main checkout>/logs/notes_B/HYSYS_IN_USE_B-S1.md
+        --account <account> --deadline-min 20
+
+Exit codes, the spec loop command's (``EXIT``): 0 the probe ran to its end with part
+``fold`` reached (whatever it found), 2 refused before HYSYS, 3 the start refused, 4 a
+session error, 5 a protected hash changed (over any other code, 9 included), 8 an error,
+or part ``fold`` not reached, 9 a HYSYS may be left, 11 the wall deadline or too little
+time left after the start. The wall deadline ends the command through the watchdog
+(``os._exit``, as in probe 32): no ``probe33_result.json`` and no results line then; the
+log holds every call made.
+"""
 
 from __future__ import annotations
 

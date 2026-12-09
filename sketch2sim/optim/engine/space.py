@@ -1,3 +1,27 @@
+"""The search space of E3: the candidates, the held values, the one map between the unit
+cube and a variable's own unit, and the one source of the seeds.
+
+The renderings are the orchestrator's answers to session M's brief
+(``orch_decisions_m_optimizer.md``, 2026-11-28, auto mode, for Haochen's confirmation):
+
+* **Searched and held** (points 8 and 6 (d)). A candidate of ``variables.json`` whose
+  ``opposed_by`` list is empty is "not searched: no modelled trade-off" (W8): it is held
+  at its ``initial`` in every request, Morris rows included, and is left out of d for
+  Morris, Sobol, the trust region and the model inputs. A candidate with no
+  ``opposed_by`` at all is refused: the file still waits (``variables.waiting``). A
+  dropped variable (screened out) is held at its ``initial`` too, the value E1's
+  ``base_request`` sends (A8b: "code reads it back from the gated base case").
+* **The map** (point 6 (a)). :func:`to_x` maps a unit coordinate u to a variable's own
+  unit, linear or log; it clips to [lower, upper] and returns exactly ``lower`` at u = 0
+  and exactly ``upper`` at u = 1, because E1 refuses any x outside the bounds and that
+  refusal is the error exit. Morris, Sobol and the acquisition all go through it.
+* **Seeds** (point 6). :func:`stream_seed` derives every seed from ``optimizer.seed``
+  with numpy's ``SeedSequence``, one stream per phase (:data:`SEED_STREAMS`), so that a
+  re-entered search with the same seed rebuilds the same requests (A12d).
+
+numpy and the standard library only.
+"""
+
 from __future__ import annotations
 
 import math

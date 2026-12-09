@@ -1,3 +1,45 @@
+"""The basis check C3.1 (W6): its rules, run at M1 as the validator of the hand-written files.
+
+C3.1 checks the modelling choices recorded in the register against the design basis,
+the manifest and the base case (MANIFEST_SCHEMAS.md section 13; plan section 7.6).
+Here, at M1, its rules validate the hand-written cs4 files: :func:`validate` returns a
+:class:`Report` and writes nothing. The stop itself, stop (e), and its questions are
+built at M3. The renderings were approved by Haochen on 2026-11-27 (the brief of the
+basis check, points 4, 5, 7, 8 and 12), and the terms of an invariant follow session
+B's approved note on their form.
+
+The five triggers, a closed list:
+
+* ``regime_mismatch``: a law of regime ``homogeneous_gas`` bound to a reactor with
+  ``catalyst`` true, or a ``heterogeneous_catalytic`` law bound to one with ``catalyst``
+  false.
+* ``rate_basis_mismatch``: the ``rate_basis`` does not match the void fraction of a bed
+  (:func:`rate_basis_matches`, point 4). The void fractions arrive as values, by
+  reactor and bed, since no model of the manifest is built at M1.
+* ``basis_unknown``: ``regime``, ``rate_basis``, ``catalyst`` or the nominal set's
+  ``fitted_range`` is ``unknown`` on a law that sizes costed equipment, which is every
+  law of a ``kinetic`` reaction (point 8).
+* ``range_exceeded_at_base``: a base-case read lies outside the nominal set's
+  ``fitted_range`` (point 5).
+* ``invariant_failed``: a term of a substitution's invariant fails at the base case
+  (point 12).
+
+A finding is accepted when the entry's ``decision`` covers it
+(:meth:`~sketch2sim.optim.register.Decision.covers`): it is then recorded and does not
+stop. Otherwise its status is ``stop``, with the id its question would have at M3.
+
+Base-case reads go through a reader of the catalogue (:data:`~sketch2sim.optim.
+constraints.Reader`). A read whose value is HYSYS's unknown sentinel, -32767
+(:data:`SENTINEL`), or None makes its check ``unknown``, never ``passed``: stage 1 of
+the gate may not have covered that read when the base case was built. The module
+defines no tolerance of its own: an invariant term carries its own.
+
+Bad input raises :class:`BasisCheckError` (the error exit): a void fraction that is
+missing or outside (0, 1], a read in another unit than its range, a malformed term, a
+key of the register that the terms' record does not hold, or a kinetic reaction whose
+entry the register lacks.
+"""
+
 from __future__ import annotations
 
 import hashlib

@@ -1,3 +1,12 @@
+"""Errors of the settings loader C0.
+
+C0 lists every problem of one layer before it refuses a workbook: first every
+cell problem (formulas, formats, text in number cells, merged or hidden rows,
+unknown or duplicate keys), then, once every cell reads, every row, range, unit
+and relation problem. Each problem names the cell (``sheet!B7``) or the
+settings path (``run.purity_min``) it is about.
+"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass

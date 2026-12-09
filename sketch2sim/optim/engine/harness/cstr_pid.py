@@ -16,6 +16,24 @@ run here, and this module is written on its own:
 * Neufang, M., Pajak, E., van de Berg, D., Lee, Y. S. & del Rio Chanona, E. A.,
   "Surrogate-based optimization techniques for process systems engineering",
   arXiv:2412.13948 (2024), the paper the repository's README links.
+
+The rules; each is the repository's unless it says "ours":
+
+Every
+operation is the repository's, in its order, on Python floats, with ``math.exp`` in
+place of ``numpy.exp`` (ours; at nine points checked on 2026-11-28 the objective came
+out the same to the last bit with either).
+Where the outputs
+oscillate, the objective depends on these tolerances (ours, 2026-11-28): at the six
+of 300 random points of the box whose outputs left their limits most often, it
+differed from a DOP853 integration at rtol = atol = 1e-12 by 3 to 17 %; at the base
+point and at the tests' point, by about 1e-8.
+9. **The base point** (ours): 0 for every gain, the centre of the box.
+11. **A crash** (ours): an integration ``odeint`` reports as failed (its
+    ``ODEintWarning``), an arithmetic error in the model, or a state, output or
+    objective that is not finite is ``Outcome(crashed=True)``: no objective, no slack.
+12. **The outcome** (ours): unconstrained, so ``slacks`` and ``scaled_slacks`` are empty
+    and the objective is ``objectives["f"]``; the spec lists no GP slack.
 """
 
 from __future__ import annotations

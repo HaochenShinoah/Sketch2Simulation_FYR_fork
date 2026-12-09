@@ -1,3 +1,25 @@
+"""The designs of phases 0 and 1: Morris trajectories and the scrambled Sobol design, on
+the unit cube (points 6 and 7 of ``orch_decisions_m_optimizer.md``, 2026-11-28, auto
+mode, for Haochen's confirmation).
+
+* **Morris** (point 6): SALib 1.6.0's ``SALib.sample.morris.sample`` with
+  :data:`MORRIS_LEVELS` = 4 levels, so the step is Delta = p / (2 (p - 1)) = 2/3
+  (:data:`MORRIS_DELTA`), and r random trajectories with no optimal selection; every
+  coordinate lies in {0, 1/3, 2/3, 1}. SALib gets a plain int seed (it spawns its own
+  generator from ``default_rng(seed)``). SALib's ``analyze`` is not used: E3 computes the
+  effects itself (:mod:`sketch2sim.optim.engine.screening`), because "an elementary
+  effect with a failed endpoint is dropped" and SALib has no missing-value handling.
+* **Sobol** (point 7): ``scipy.stats.qmc.Sobol(d, scramble=True, rng=<int>)`` and
+  ``random(n)`` with n = ``sobol_factor`` x (d_kept + 1), never rounded to a power of two;
+  SciPy's warning about that is filtered by its message in one place
+  (:data:`SOBOL_POWER_OF_TWO_WARNING`). The keyword is ``rng=``: the same int under the
+  old ``seed=`` gives another scramble.
+
+SALib and SciPy are imported inside the two functions (point 1). The points are unit
+coordinates; :meth:`~sketch2sim.optim.engine.space.Space.x_from_unit` maps them through
+the one clipping map.
+"""
+
 from __future__ import annotations
 
 import numbers

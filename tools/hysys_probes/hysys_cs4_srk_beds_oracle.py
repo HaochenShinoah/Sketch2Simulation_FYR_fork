@@ -1,3 +1,245 @@
+"""HYSYS COM probe 16 (P16): the acceptance oracle of D1 on SRK with the two catalytic beds, built on a copy of the cs4 oracle.
+
+Run 1e of docs/optimization/M1_RUN_PLAN.md (its section 2.6, to come), the oracle probe that follows run 1a, written on
+the orchestrator's answers in auto mode (orch_decisions_a4_p16.md, under Haochen's delegation of 2026-11-27, for his
+confirmation); it runs only on the orchestrator's later go-ahead. Haochen's decision of 2026-11-28 ("1. I accept.", on
+the orchestrator's recommendation): the oracle probe skips the old reactor on SRK. It removes HDA Set, switches the
+package to SRK and goes straight to building the two catalytic beds with their own set, which decision 15 has it do
+anyway; the snapshot "SRK at the old reactor" of the approved order is dropped. So P16 does not re-create HDA Set,
+attaches nothing to the old R-101 and does not converge the loop at the old reactor on SRK. The same day he decided that
+V-103's and T-101's changes come after the beds, on SRK ("Yes, after the beds"). The ground (facts file sections 20 to
+22): in runs 1b to 1d the removal of HDA Set by name took the set out of the case, and in runs 1c and 1d HDA with it
+(inferred; run 1b did not read the reactions), and in run 1d the release after the switch, with the old R-101 in place
+and no reaction, returned with R-101 converting no toluene (1.9e-16), T-101 failing at its cap on both sets of
+specifications and RCY-2 unconverged.
+
+The script is probe 14's (hysys_cs4_acceptance_oracle.py, run 1, which stopped in its part 2: facts file section 18)
+copied, every probe14_ prefix renamed to probe16_, with probe 19's harness (hysys_cs4_srk_release_watch.py, run 1d:
+facts file section 22). It follows decisions 15 and 16 of 2026-11-26 (plan section 9.7): R-101 is Turton's catalytic
+reactor of his Problem 13.11, two adiabatic beds with Quench Gas as the cold shot of the second and 655 C at the exit of
+each (decision 15 (1)); T-101 at 25 stages with the feed at stage 12 (3); SRK (5); V-103 at 2.8 bar (6); D1's acceptance
+target is the oracle this probe saves (4). HYSYS is started through HysysSession, whose start check is decision 16's
+rule (sketch2sim/optim/hysys).
+
+The parts run in the order of PART_ORDER, one constant: 0, 1, 2 (part 5 merged into it), 3, 4, 6, 7, 8, 9 (Haochen,
+"Yes, after the beds"). The alternative order of session A4's brief, 0, 1, 3, 4, 2, 6, 7, 8, 9, is the same constant
+with parts 3 and 4 before part 2; any order keeps part 0 first, part 1 second and parts 6 to 9 last (order_problem).
+  0  the catalytic law in a standalone PFR first, in a new case (probe 14's part 0 as approved, run plan section 2.1,
+     item 1; executed in P14, facts file section 18): SRK (the package read back before anything is judged); Hydrogen,
+     Methane, Benzene, Toluene; the kinetic reaction of Problem 13.11; one PFR fed the probe-11 oracle's Heated Feed,
+     2.3 m, 20 segments, 50 kPa, at the volume the reactor module gives for 655 C at its exit. AMENDMENT: both bases are
+     solved and recorded, the molar-concentration basis first and then, in the same reaction, the partial-pressure
+     basis (A / R^1.5, beta -1.5), each checked against the module at the same feed and volume, within 1 K and 0.5
+     points of conversion. AMENDMENT: on SRK the concentration basis takes the package's vapour density, so its rate is
+     the ideal-gas rate times Z^-1.5 (Z about 1.0077 by the review's desk calculation, 0.67 points by itself; P14
+     measured Zbar 1.00654 and a gap of 0.572 points: facts file section 18); it passes on either of two checks, at Z = 1
+     or with A x Zbar^-1.5, Zbar from HYSYS's MolarDensity at the PFR's feed and outlet (taken only between 1.0027 and
+     1.0127) or else a desk SRK value, said so; both checks are recorded. The oracle takes the concentration basis if it
+     passes, else the partial-pressure basis if that passes; if neither passes the run stops before the flowsheet is
+     touched
+  1  a work copy of the probe-11 oracle opened and read as saved
+  2  SRK and the two catalytic beds at their predicted volumes, part 5 merged into it (orch_decisions_a4_p16.md points
+     1, 3 and 4): probe 19's caps under the hold (T-101 1000, both recycles 20), read back, a baseline release and E1's
+     follow-up; the reads before the hold, judged (the case as runs 1b to 1d found it); one hold; inside one basis
+     change (ONE_BASIS_CHANGE; False: two, option (b), the removal and the switch in the first), each call in its own
+     block and recorded as it returns: HDA Set removed from the package's sets (by name; by position only if that
+     raises, with the process there and HDA Set still listed), the package to SRK, the catalytic reaction (the basis
+     part 0 chose) in its own set built by probe 14's add_kinetic in probe 10's order, AssociateFluidPackage,
+     EndBasisChange; with the solver still held, the reads after it (judged; the law recorded only), R-101 removed,
+     R-101 Bed 1, R-101 Quench Mixer and R-101 Bed 2 added (names of MANIFEST_SCHEMAS.md v0.9), each bed on the new set
+     through the handle ReactionSets.Add returned, 2.3 m, 20 segments, 50 kPa, no energy stream, at the tube length of
+     its predicted volume (a write that raised: a stop before the release); a window sample; the first release on SRK;
+     the beds' sets read through fresh handles and the recycles' iterations against their caps; probe 14's part-2
+     sequence in probe 19's three blocks (cf.Run() and the settle passes; the one stated retry from the start-up
+     specifications; the settle passes after it); the reads after it (the beds' sets, the law against the law written,
+     the beds, the mixer, the links: the state at the caps); probe 11's caps (10,000; 100) written back under the hold,
+     read back and released; the snapshot; then the verdict, every check evaluated and every failure listed: each bed
+     converting more than 1 % of its feed's toluene, the beds' sets as read before the release, after it and after the
+     sequence, part 2's rule on the state after the caps' restore, and part 5's checks as approved
+  3  V-103 at 2.8 bar (on SRK with the beds): its VesselPressureDrop = the pressure of V-102's liquid - 280 kPa
+  4  T-101 at 25 stages (on SRK with the beds): cap 1000, NumberOfTrays with the solver running, both stage pressures
+     written again, the feed re-created at stage 12 under the hold straight after the resize, cf.Run() when needed, cap
+     restored
+  6  the two recycles held as fixed feeds (IsIgnored); each bed's exit tuned to 655 C in this open loop (a bracketed
+     Illinois search on the tube length at the fixed diameter, probe 11's search); RCY-1 then RCY-2 closed (W16.10);
+     both beds tuned again in the closed loop until both exits are within 0.05 K of 655 C. AMENDMENT: both lengths
+     together, by Broyden's method, since the two exits are coupled through the toluene recycle; when it ends beyond
+     0.05 K, the plan's way (bed 1, then bed 2, bracketed, in sweeps) is tried. The searches stop at 0.02 K, the low end
+     of the closed loop's derived exit noise, so they may end on their budgets (TUNE_TRIES, EXPANSIONS, CLOSED_SOLVES,
+     SWEEPS = 14, 4, 16, 6); the 0.05 K check decides. Stricter (orch_decisions_a4_p16.md point 4): a closed-loop point
+     whose recycles do not both read Converged (1) is not usable: it enters no arithmetic (no Jacobian column, no
+     Broyden update, no bracket move) and is never the best point; it ends Broyden's search, which hands over to the
+     sweeps, and in a sweep it ends the sweeps. Open-loop points are unaffected
+  7  the final state checked by a guard (part 7's own, with T-101's cap at 10,000 and both recycles' at 100 read back);
+     each bed's set and the law read once more, a law member whose read returns other than the number written (the
+     -32767 sentinel included) a stop, one whose read raises recorded only; the case's inventory read by D0's own
+     reader (sketch2sim/optim/completion_exec: read_case, structure_operations; P9 of a4_p16_impl_spec.md, the
+     orchestrator's addition, for run 2's check; its port gets are first executions, below), recorded, a read that
+     raises recorded as its error and no stop; saved with the solver free as
+     results/probe16_cs4_oracle.hsc, the case closed, hashed, and its record results/probe16_cs4_oracle.json written
+  8  repeatability on a reopened copy of the new oracle (probe 11's moves: the heater outlet 605, 600, 595, 600 C,
+     then both bed volumes x1.02, x1, x0.98, x1; AMENDMENT: the moves made twice), at recycle sensitivity 1 and at 10:
+     the observed range of every reading at the oracle's inputs, from which D1's match tolerance is fixed (W16.7)
+  9  optional (--skip-part-9 leaves it out): a failed column point timed as E1 meets it, at the column caps 10,000
+     and 1000, at 25 stages
+After each of parts 1 to 4, 6 and 7 a snapshot of the flowsheet is kept, and parts 2, 3, 4 and 7 take the effect of
+their change on the snapshot of the part run before them among parts 1, 2, 3, 4 and 7 (previous_snapshot: part 6's
+search is not a change of its own), effect numbers for the register's alternatives (W5, W9): in the order run, SRK and
+the two beds at their predicted volumes (part 2 on part 1), V-103 at 2.8 bar (part 3 on part 2), T-101 at 25 stages
+(part 4 on part 3), the beds sized to 655 C (part 7 on part 4). The effect of SRK alone and of the beds alone is not
+measured.
+
+Numbers that are predictions come from the reactor module (sketch2sim/optim/reactor.py, W10) at the feeds this probe
+reads; a prediction is what HYSYS is checked against, never a result. Stops (run plan section 1): a step that does not
+converge after its stated retries, or a case not in the state the next step needs, ends the run with exit code 7; the
+log records the state, nothing is saved as an oracle before part 7's save, and the parts after it do not run. No value
+of class uncertain_physics is changed to make something converge.
+
+The harness is probe 19's (probes 15, 17 and 18 and their fix rounds), adapted in names:
+  - every COM block runs in a deadline block of its own, call_block(session, label, seconds): 120 s (CALL_DEADLINE_S)
+    for single calls and reads, 330 s (DEADLINE_S) for each block that releases the solver, runs the column, saves or
+    reopens a case (run 1a's run-plan values, section 2.2, not defaults of HysysSession). A deadline kills the
+    session's own HYSYS (by its PID and start time) and ends the run with exit 8: deadline_step names the block, and
+    its outcome carries the monitor's classification and the windows new since the baseline; a deadline in the final
+    close is the run's deadline too (exit 8, deadline_step "close", its classification in the close's outcome), the
+    run's own end kept in its status; when that deadline's kill does not end the session's own HYSYS (the session's
+    SessionError, not a SessionTimeout), deadline_step is "close" and the close's outcome "deadline" all the same, and
+    the run ends in the error exit, 1, as at any other block, its status "<the run's end>; then a deadline in close,
+    the session's own HYSYS not ended: ..." (records-1 of the review's pass 2b). Each result is logged inside its
+    block as soon as it is known: every write made under the hold (or inside part 0's basis changes) is logged as it
+    returns, before the release (probe 15's amendment), and that release (or EndBasisChange) is made only while the
+    process is there, so that after a deadline's kill a release on the dead server cannot take the place of the write
+    that was pending. An outcome is
+    written for each fixed label after its block, only while the process is there (CLASSIFIED lists the labels that
+    need one when reached; the numbered labels of part 6's search points, part 8's moves and part 9's points get one
+    only from a deadline or a stop). Labels with no COM call and no deadline: 2.verdict, 7.record and the window samples
+    (*.baseline_windows, 2.pre_release_windows)
+  - the time budget (orch_decisions_a4_p16.md point 8; its margin widened by session A4, for Haochen's confirmation): a
+    block is entered only when the time since the watchdog's start, the block's deadline and the end margin stay under
+    the watchdog (WATCHDOG_SECONDS, 1800 s); otherwise the block gets the outcome "time budget" and the run stops (exit
+    7). The end margin is what the run's end can take after any block: the final close's deadline (CALL_DEADLINE_S,
+    120 s) and the session's worst-case quit (HysysSession.quit: Quit under its watchdog of quit_wait_s, then up to
+    quit_wait_s more for the process to leave, then a kill and up to kill_wait_s: 2 x 90 + 30 = 210 s), 330 s in all;
+    the polls that end those waits and the monitor's join, seconds, are not counted. A block of 330 s is so entered only
+    before about 1140 s, one of 120 s before about 1350 s, and part 7's save is begun only when the save, the close and
+    the hash fit together (before about 1010 s). The final close is never refused by the time budget: it is always
+    attempted, under its own deadline
+  - the monitor thread (Win32 only, never COM) samples the session's own process every 5 s, from just after HYSYS's
+    start (before part 0) to the last close (before Quit): its CPU seconds, working set and top-level windows (with the
+    child texts of a dialog, class #32770, or of a window new since the baseline), and the CPU of each sqlservr.exe. A
+    window baseline is taken before part 0, after part 1's open and before part 2's hold; the sample before part 2's
+    release becomes the baseline for the rest of part 2. The block a deadline ended is classified from its own samples:
+    "solving" at 0.5 CPU s per s or more over the last 60 s; below 0.05, "waiting: a dialog (#32770)", "waiting: a new
+    window of another class" or "waiting: no new window"; else "unclear" (derived from the samples, not a HYSYS
+    reading). If a box appears, the record keeps whether it reads visible and its text
+  - a stop writes its outcome first, then takes one window sample (record "stop.windows"), then ends the run (exit 7);
+    before part 7's save, a COM error at a call not made through safe() gives the block that was running its outcome
+    ("raised: ...", or "the process went away (...)") and ends the run as a stop (exit 7); an error that is not a COM
+    error gives "raised (not a COM error): ..." and the error exit (exit 1); once a COM error has said that the process
+    is gone with no deadline acting, no block is entered (end_if_gone) and every reached block without an outcome gets
+    "the process went away (gone at ...)"; RPC_S_CALL_FAILED_DNE counts as the process gone
+  - values that are not plain are recorded as their repr(), never through str() (a COM call)
+After the save, parts 8 and 9 keep probe 14's rule as the approved exit codes give it (orch_decisions_a4_p16.md point 7:
+an error in part 8 or 9 after the save is exit 1): an error there that is not the session's own, a COM error and the
+process gone included, is logged ("8-9.error"), the block that was running gets its outcome classified as above
+("raised: ...", "raised (not a COM error): ..." or "the process went away (...)"), part 9 is left out after an error in
+part 8, and the run goes on to its end with exit 1, the oracle staying saved with its record. The session's
+SessionError passes through to run() and main: a deadline there (SessionTimeout) ends the run with exit 8
+(a4_p16_impl_spec.md section 4), and the session's own HYSYS not ended after a deadline's kill goes through run()'s
+catch-all ("raised (not a COM error): SessionError ...") to the error exit, 1. The time budget's stop there ends the run
+with exit 7 (point 7). Probe 14 took every error there to exit 1; the deadline and the time budget are the two approved
+exceptions. The oracle stays saved with its record either way.
+
+Files. The probe-11 oracle (results/probe11_cs4_oracle.hsc) is used as a file only: its sha256 must read the recorded
+one (ORACLE11_SHA256) before HYSYS starts (else exit 6); it is copied to results/probe16_work_main_<stamp>.hsc and only
+copies are opened; its sha256 is taken again after HYSYS has gone. The new oracle is written once, by SaveAs of the work
+copy's case, and only when SaveAs returned; its case is closed before the file is hashed; it is never opened again (part
+8 opens a copy of it, results/probe16_work_R_<stamp>.hsc) and its sha256 is checked at the end; its record is written
+at part 7's save and completed in place by parts 8 and 9. An oracle that cannot be read at the end is read again up to
+5 times, 1 s apart, before it counts as changed or unreadable (exit 6). A deadline or an error inside part 7's save,
+close or hash leaves a file that is not an oracle: the summary says what the file is, and the next P16 refuses to start
+while it exists. The probe refuses to start when the new oracle or its record exists (exit 5), and refuses a stamp
+whose log, summary, part 0's case or work copy (main or R) exists (exit 2). Part 0's case is saved as
+results/probe16_part0_<stamp>.hsc. The log and the summary are results/probe16_<stamp>.jsonl and
+probe16_<stamp>_summary.json; stdout and stderr go, by the shell's redirection, to probe16_<stamp>_stdout.txt and
+probe16_<stamp>_stderr.txt. The records are written through a temporary file and os.replace, so an interruption never
+leaves a truncated one, except on the logged in-place fallback (os.replace refused for 2 s by another process holding
+the file), which truncates the file before writing it.
+
+Exit codes (orch_decisions_a4_p16.md point 7): 0 the run reached its end with the oracle saved (part 9 run or skipped);
+7 a stop (nothing saved as an oracle when before part 7's save), before the save a COM error at a call and the process
+gone with no deadline acting, and the time budget at any time; 8 a deadline ended a block, the final close's included
+(deadline_step names it; after the save the oracle stays); 1 an error that is not a COM error (a fault of the probe, or
+a HYSYS failure the probe judged and raised: SimulationCases.Add refused 12 times, part 7's SaveAs or hash, part 8's
+reopened copy), HysysSession's start failing (its own timeout included), the session's own HYSYS not ended (after a
+deadline's kill, the final close's included: deadline_step "close"), or an error in part 8 or 9 after the save, a COM
+error and the process gone included (probe 14's rule); 2 bad arguments, or a
+stamp whose log, summary, part 0's case or work copy exists; 3 the watchdog; 4 the start check refused; 5 an input
+missing or unreadable, the monitor's Win32 calls not loading, or a probe-16 oracle or record existing; 6 the probe-11
+oracle not the recorded one before the start, or an oracle file changed (probe 11's at any time, the new one after its
+save).
+
+Its purpose (for the auto-mode rule of two runs in a row that stop short), computed apart from the exit code: the new
+oracle saved (SaveAs returned, the case closed, the file hashed) with its record, and part 8's acceptance tolerance in
+that record; part 9 does not count, so an error in part 9 after a complete part 8 gives exit 1 with the purpose met.
+The summary's purpose_met ({"met": ..., "why": ...}) says whether it was met; the watchdog computes it as entry() does
+(purpose()), so a watchdog's kill after a complete part 8 still meets the purpose.
+
+COM members. Every call of the probe's own, but the uses marked below, is one that probes 3 to 19 or
+docs/optimization/HYSYS_COM_OPTIMIZATION_FACTS.md show working (the registry sketch2sim/optim/hysys/hysys_com_facts.json;
+docs/HYSYS_COM_FACTS.md for the mixer and for AttachedFeeds and AttachedProducts, which probes 7 and 10 read); the
+reads of D0's reader in 7.inventory are D0's (sketch2sim/optim/completion_exec, whose MEMBERS table gives each one's
+status, with the registry's entries of run 2). The helpers are copies of probe 14's and probe 19's (their origin is
+named where they are defined; nothing is imported from another probe). The uses no probe has made in the state P16
+makes them (orch_decisions_a4_p16.md point 6, with D0's first executions of P9 and the removal by position of probe 19)
+are marked FIRST EXECUTION where they stand:
+  FIRST EXECUTION  ReactionSets.Remove by position on the package's collection (part 2; only if Remove by name raises,
+                   with the process there and HDA Set still listed; runs 1b to 1d removed by name: probe 19's line,
+                   run plan sections 2.4 and 2.5)
+  FIRST EXECUTION  the catalytic reaction and set (Problem 13.11's law on part 0's basis, the new names) built after
+                   the removal of HDA Set and the switch, on the live SRK package (part 2; runs 1c and 1d built HDA's
+                   set and law there, every write read back)
+  FIRST EXECUTION  Operations.Remove("R-101 Reactor") on the PFR whose set was deleted, after the switch, under the
+                   hold (part 2; P6 and P11 removed units of unsolved builds)
+  FIRST EXECUTION  two new PFRs and a mixer added after the switch, each bed's set written with the handle
+                   ReactionSets.Add returned (part 2; P14's part 0 wrote a new PFR so in a new SRK case, and it read
+                   back and reacted)
+  FIRST EXECUTION  the release with the new package and the new reactor (part 2; run 1d's release returned in 28.96 s
+                   with R-101 not reacting)
+  FIRST EXECUTION  the beds' sets read through fresh handles after a release (part 2; the law after a release: P19,
+                   HDA's)
+  FIRST EXECUTION  the release after probe 11's caps are written back, on SRK with the beds (part 2; its writes are
+                   verified)
+  FIRST EXECUTION  T-101's feed re-created under the hold straight after the resize (part 4)
+  FIRST EXECUTION  TubeLengthValue on the beds of R-101 (parts 2 and 6; P10 and P11 wrote it on one PFR)
+  FIRST EXECUTION  IsIgnored = True on a recycle that has converged (part 6), and, when a product reads unknown after
+                   it, its values written again as probe 11 wrote the estimates
+  FIRST EXECUTION  option (b) only (ONE_BASIS_CHANGE False): an EndBasisChange on SRK with no reaction set in the case
+  FIRST EXECUTION  the reads of D0's read_case in 7.inventory, on the oracle's case before its save (P9): the port
+                   gets, each with its .name, that D0's MEMBERS table marks first_execution: T-101's TopVapourProduct,
+                   TopLiquidProduct, TopWaterProduct (empty on cs4) and BtmLiquidProduct, and LiquidProduct on V-101
+                   (tankop), V-102 and V-103 (flashtank), with VapourProduct (MEMBERS: recorded on a filled port,
+                   probe 11, and a first execution on an empty one; the three vessels' vapour ports are filled
+                   here). Run 2 made them, by D0, on the fork's
+                   unsolved cs4 build and its completed case (facts file section 23; the registry's column.*Product.get
+                   and vessel.*Product.get entries): an occupied port's get returned its stream, and the get of an
+                   empty port (T-101's TopWaterProduct; V-101's VapourProduct on the unsolved build) raised com_error
+                   E_FAIL, which D0 records in the operation's gets as raised and places by elimination, as empty, so
+                   its read goes on. On the solved oracle case P16 makes them first; the get of T-101's empty
+                   TopWaterProduct may raise there too. Each operation's gets, a raised one included when the
+                   operation's read completes, are in the log's 7.inventory.read records and in the record's
+                   first_executions. A get that raises on an occupied port, or stalls, makes D0 raise CompletionError
+                   for that operation, and that error, which names the unread ports but not their errors, is then the
+                   read's recorded error; a read that raises is recorded and is no stop; a stall is a deadline (exit
+                   8, nothing saved)
+  FIRST EXECUTION  only when a new PFR's default differs (it never did in P10 or P14): NumberOfTubes = 1 and
+                   PressureDropType = 0 written by bed_geometry (parts 0 and 2)
+Part 0's uses that probe 14 marked FIRST EXECUTION (SRK on a new package, Basis 3 solved, Basis 3 -> 2 and beta -1.5 on
+a solved reaction, MolarDensity) were executed in P14 (facts file section 18). Reads no probe has made are marked
+UNVERIFIED MEMBER and only logged: VesselPressureDrop read back on V-103; Product of the quench mixer (the mixer's links
+are judged by AttachedFeeds and AttachedProducts).
+"""
+
 from __future__ import annotations
 
 import argparse

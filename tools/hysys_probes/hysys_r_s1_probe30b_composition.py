@@ -1,3 +1,28 @@
+"""R-S1 probe 30b: probe 30 (frozen at 22c61dd) with one change (try P9Z-1 stopped at the switch: the beds sized on
+the cold open loop came out small, 4.65 and 0.05 m3, ran at 610 and 597 C once the gas loop closed, and the column's
+final specifications did not converge on that feed): the reaction step's own sizing runs once more right after the
+Recycles without a column are closed and before the switch (resize_beds); the final sizing after the last closure
+stays. Probe 30 was: the composition run the advising session asked for (2 Dec,
+about 10:30 UTC), from a fresh copy of the passed D0 case, with no bed volume taken from an earlier closed loop. In
+order, a snapshot after each step (the column's state, each Recycle's state and iterations, each bed's volume and outlet
+temperature against the sheet's limit):
+  1. the bench values upstream of the beds under one hold (probe 23c's, without its tear estimates);
+  2. the cold seeds of RCY-1, RCY-2 and RCY-3 (probe 26's rule), written by recycle_step.seed under that hold; the release;
+     the new tee's split with the solver free (fact F1);
+  3. the reaction step (it builds the set and sizes the beds on the cold open loop, with its own first-volume rule);
+  4. the bench values downstream of the beds and the column's setup under one hold; the release; the tee after V-102
+     with the solver free;
+  5. the column on its start-up set; the Recycles whose loops hold no column closed (RCY-1, RCY-3); the column switched
+     to its final set; the Recycle through the column closed (RCY-2);
+  6. the reaction step's own sizing again on the closed loop (its trial search, its default rows, the same limit, on the
+     set and beds it built; resize_beds);
+  7. the column and the Recycles checked once more.
+At the end: the distance of the tears to probe 25's (--reference-record) and of the bed volumes to the P7 try's that
+probe 25's case carried (--reference-beds). A step that fails ends the run there, recorded. Bench driver (bench inputs and
+cs4 names stand here; it reads the bench manifest itself). Frozen once run. The gate, the block and the pieces are
+probe 29's and probe 23c's, copied.
+"""
+
 from __future__ import annotations
 
 import argparse

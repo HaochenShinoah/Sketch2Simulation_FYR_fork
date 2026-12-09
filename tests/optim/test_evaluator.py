@@ -1,3 +1,15 @@
+"""E1, the evaluator (sketch2sim/optim/evaluator.py), on the fake HYSYS backend.
+
+Every number is a fixture of the fake backend or of this file, never a HYSYS result. No test
+waits in real time: the backend's clock is virtual. No test can start HYSYS: the guard is
+autouse, and every HysysSession comes from FakeHysys.session(). The renderings tested are
+those of orch_decisions_i_e1.md and orch_decisions_i_e1_2.md (auto mode, for Haochen's
+confirmation) and the fixes of the review of E1 (i_e1_review_note.md, by finding id).
+
+The fake serves neither a bed's TubeDiameterValue, NumberOfTubes nor VoidFraction (its owner
+keeps them unserved), so this file wraps the beds in a stand-in (BedStandIn) that adds them.
+"""
+
 from __future__ import annotations
 
 import builtins

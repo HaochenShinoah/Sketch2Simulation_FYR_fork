@@ -1,3 +1,15 @@
+"""The files E3 writes into a search folder: ``search.json``, ``optimizer_config.json`` and
+``screening.json`` (schemas sections 5 and 12; points 4 and 6 of
+``orch_decisions_m_optimizer.md``, 2026-11-28, auto mode, for Haochen's confirmation).
+
+E3 writes each file atomically (a temporary file beside it, flushed and fsynced, then
+``os.replace``). ``search.json`` gets each part when it arises: the search id and the seed
+when E3 first enters the search, E4's two fields after phase 0, the reference point and
+the frame with their rules when phase 1 ends, the stop rule at the end (ε and ε_g are
+F1's, M4). ``screening.json`` is a code-side file of the search folder (point 6), the one
+place to move when plan 9.4 item (7) is settled at M4. E1's ledger is never written here.
+"""
+
 from __future__ import annotations
 
 import json

@@ -1,3 +1,23 @@
+"""Single entry point for every language-model call in the pipeline.
+
+All agents (descriptor, validator, extractor, basis, instantiation,
+configuration, fixer) and the RAG embeddings go through this module, which
+wraps the official ``openai`` Python SDK. Two transports are supported:
+
+* ``responses`` (default): the OpenAI Responses API, which supports every
+  current model, image input, Structured Outputs and reasoning controls.
+* ``chat``: the Chat Completions API, useful for OpenAI-compatible gateways.
+
+The transport is selected with ``S2S_OPENAI_API_MODE`` (see ``config.py``).
+
+Decoding parameters are not supported uniformly across models (for example
+reasoning models reject ``temperature``). Instead of hard-coding a matrix per
+model, :func:`complete` sends the configured parameters and, when the API
+answers with an *unsupported parameter / unsupported value* error, drops the
+offending parameter, remembers that for the model and retries. The parameters
+that were dropped are recorded in the call log so a run stays auditable.
+"""
+
 from __future__ import annotations
 
 import json

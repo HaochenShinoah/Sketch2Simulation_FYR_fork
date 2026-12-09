@@ -1,3 +1,31 @@
+"""Reader of the settings workbook: the one module that opens the ``.xlsx``.
+
+openpyxl in normal mode (Excel Tables need it; ``data_only`` stays False so a
+formula is seen as a formula, never as a cached value), no pandas. The workbook
+is read from one byte string, so the settings, the recorded sha256 and the copy
+in the run folder come from the same save. Every cell inside a Table is
+converted according to the catalogue, and every way a wrong number could be
+read silently is refused (MANIFEST_SCHEMAS.md section 10):
+
+* a formula cell, an Excel error value;
+* a number shown through a format that scales it: percent (10 % is written
+  0.10 in a General cell) or a trailing-comma thousands / millions format;
+* a non-numeric cell under a numeric key or column (a unit typed into the
+  value cell), a number stored as text, a number in a text cell, a date
+  (including the East Asian date formats openpyxl does not recognise) or a
+  TRUE / FALSE where a number belongs;
+* a merged or hidden row (or a hidden column) inside a Table, a hidden data
+  sheet, a Table with a totals row or without a header row;
+* a duplicate key after whitespace and case normalization, an unknown key, a
+  key row that is missing, a row without a key;
+* an unknown or missing sheet, Table or column, and any value outside a Table
+  (a value typed below a Table that did not grow would never be read).
+
+A cell holding only spaces, or an empty string, counts as blank everywhere.
+Every cell problem of the workbook is listed in one pass; the row, range, unit
+and relation checks follow once the cells read (:mod:`.loader`, :mod:`.model`).
+"""
+
 from __future__ import annotations
 
 import datetime as dt

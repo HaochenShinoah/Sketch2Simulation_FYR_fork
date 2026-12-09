@@ -1,3 +1,49 @@
+"""The design basis (C1 -> C1.1): the one reader of ``design_basis.json``.
+
+MANIFEST_SCHEMAS.md section 1 gives the file. At M1 it is written by hand for cs4
+(``tests/optim/fixtures/cs4_inputs/design_basis.json``), and from M3 C1 and C1.1
+write it. This module types the parts that M1 needs, as approved by Haochen on
+2026-11-27 (the brief of the basis check, points 2 and 11):
+
+* ``components``: ``required``, the species the case must hold (D0 compares them with
+  the package's names, W16.3), and the optional lists ``feeds``, ``reaction_species``,
+  ``products`` and ``combustion``, with a ``note``;
+* ``property_package``: the ``name`` of the package D0 sets, its ``provenance`` and a
+  ``note`` (decision 15 (5));
+* ``reactions``: each with its ``name``, ``type`` (``kinetic`` or ``conversion``),
+  ``stoichiometry``, ``base_component``, the typed kinetics record (W4) and the
+  reference ``conversion``;
+* ``case``, an optional name.
+
+The other keys of section 1 (:data:`UNTYPED_KEYS`) are allowed and kept as plain JSON,
+unchecked, until C1 is built (M3). A key that section 1 does not name is refused, and so
+is an unknown slot inside a typed part.
+
+The kinetics record (:class:`Kinetics`; W4) holds ``form``, the law in prose;
+``orders``, each component's exponent, a slot approved on 2026-11-27 because D1 and
+the reactor module need the orders as numbers; ``regime``; ``rate_basis``;
+``reactor``, the reactor the law is bound to, with its ``catalyst`` flag; ``nominal``,
+the id of the set the manifest writes; and ``parameter_sets``. A set has an ``id``, a
+``role``, its ``constants`` (each a ``value`` and a ``unit`` in the source's own units,
+named as ``form`` names them), its ``fitted_range`` and its ``provenance``. A fitted
+range is ``"unknown"``, or ``temperature``, ``pressure`` and ``other`` ranges with the
+``note`` that holds the range's source. ``unknown`` is a value of ``regime``,
+``rate_basis``, ``catalyst``, a set's ``role`` and ``fitted_range``, never a missing
+entry: the basis check C3.1 reads it (W6).
+
+Cross-checks:
+
+* each reaction's stoichiometry, base component and orders name species of
+  ``components.required``;
+* the orders name species of their reaction, and the base component is a reactant;
+* ``nominal`` names a set of its record, the ids of a record's sets are distinct, and
+  every set has the constants that ``form`` names;
+* ``required`` names at least one species and none twice (compared without case).
+
+A provenance is one of the forms of MANIFEST_SCHEMAS.md (its provenance vocabulary).
+The module converts nothing: values keep the units their source gives.
+"""
+
 from __future__ import annotations
 
 import copy

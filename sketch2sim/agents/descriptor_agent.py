@@ -1,3 +1,5 @@
+"""Descriptor Agent (A1): multimodal description of the process sketch."""
+
 from __future__ import annotations
 
 import base64

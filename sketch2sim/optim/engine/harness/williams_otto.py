@@ -1,8 +1,4 @@
-"""The Williams-Otto reactor of the M2 harness: the feed of B and the temperature of a
-CSTR, the negative profit minimized under two limits on the outlet's mass fractions,
-every evaluation a steady state solved with SciPy.
-
-Source. The repository was read on 2026-11-28, raw files, read only; nothing of it is
+"""Source. The repository was read on 2026-11-28, raw files, read only; nothing of it is
 imported or run here, and this module is written on its own:
 
 * OptiMaL-PSE-Lab, ``DDO-4-ChemEng`` (https://github.com/OptiMaL-PSE-Lab/DDO-4-ChemEng),
@@ -29,107 +25,6 @@ imported or run here, and this module is written on its own:
   arXiv:2602.24252 (2026), eqs. (26a-f).
 
 The rules; each is the repository's unless it says "ours":
-
-1. **The reactor** (``WO.py``, ``DAE_system``): A + B -> C (1), B + C -> P + E (2) and
-   C + P -> G (3) in a CSTR of mass holdup M_t = 2105.2 kg at T_R, fed with A at
-   F_A = 1.8275 kg/s and with B at F_B; the states are the outlet's mass fractions
-   X = (X_A, X_B, X_C, X_E, X_P, X_G), in the repository's order. k_i = A_i
-   exp(-B_i / (T_R + 273.15)) with A = (1.6599e6, 7.2117e8, 2.6745e12) 1/s and
-   B = (6666.7, 8333.3, 11111) K, T_R in deg C; F_R = F_A + F_B; r1 = k1 X_A X_B M_t,
-   r2 = k2 X_B X_C M_t and r3 = k3 X_C X_P M_t (kg/s). The six balances, each divided by
-   M_t (1/s, zero at the steady state): F_A - r1 - F_R X_A, F_B - r1 - r2 - F_R X_B,
-   2 r1 - 2 r2 - r3 - F_R X_C, 2 r2 - F_R X_E, r2 - r3 / 2 - F_R X_P and
-   3 r3 / 2 - F_R X_G. They are built here from one table of the mass-based
-   coefficients (:data:`STOICHIOMETRY`, ours), each of whose columns sums to 0, so the
-   fractions of a steady state sum to 1. The repository states these numbers without
-   units; the units above are Woelk et al.'s.
-2. **The steady state** (ours; the repository's is CasADi's ``rootfinder('solver',
-   'newton', ...)`` from one fixed guess): ``scipy.optimize.root`` with method ``hybr``
-   (MINPACK's ``hybrj``, Powell's hybrid method: dogleg steps between the Newton and the
-   steepest-descent step in a trust region, the Jacobian updated by Broyden's rank-one
-   formula), given the analytic Jacobian, from the repository's initial guess
-   (:data:`INITIAL_GUESS`, the ``w0`` of every ``WO_system`` method), at
-   ``xtol`` = 1e-12 and at most 700 evaluations (SciPy's default with a Jacobian,
-   100 (n + 1) for n = 6). A plain Newton iteration from the same guess reaches the same
-   root, to 3e-14, at every point of a 121 x 121 grid on the box (checked on
-   2026-11-28; the tests check ten points).
-3. **Convergence** (ours): MINPACK's own flag judges its steps, not the balances, and is
-   not used. A solve has converged when every fraction is finite and every balance
-   closes to 1e-10 of the throughput: max_i |R_i| M_t / F_R <= 1e-10 (kg/s of imbalance
-   per kg/s fed, :attr:`SteadyState.closure`).
-4. **A crash** (ours): a fraction that is not finite, a solve that has not converged
-   (rule 3) or a negative fraction is ``Outcome(crashed=True)``: no objective, no slack;
-   :attr:`SteadyState.failure` names the first of the three that holds, in that order.
-   None lies in the box: on rule 12's 301 x 301 grid every solve converged, the largest
-   imbalance was 1.1e-13 and the least fraction 0.0074 (X_C at F_B = 7 kg/s and
-   T_R = 100 deg C).
-5. **The variables** (notebook 03, cell 1, ``bounds = np.array([[4., 7.], [70.,
-   100.]])``; del Rio-Chanona et al.'s eq. (16) has the same): x1 = F_B in [4, 7] kg/s
-   and x2 = T_R in [70, 100] deg C.
-6. **The base point** (6.9, 83): ``Test_function.x0`` of ``WO_f`` is (6.9, 83) at its
-   indices 0 to 29, and the notebook's 10 repetitions start each solver at
-   ``f.x0[i_rep]`` (``COBYLA.py`` and ``COBYQA.py``: ``x_start =
-   f.x0[i_rep].flatten()``). Both slacks are met there.
-7. **The objective** (``WO_obj_sys_ca_noise_less``, minimized, the id ``f``):
-   f = -(1043.38 X_P F_R + 20.92 X_E F_R - 79.23 F_A - 118.34 F_B), the negative of the
-   profit, noiseless in both problems: the wrapper's ``fun_test`` calls
-   ``WO_obj_sys_ca_noise_less`` (its call of ``WO_obj_sys_ca``, which adds
-   0.5 N(0, 1), is commented out).
-8. **The constraints** (``WO_con1_sys_ca``, ``WO_con2_sys_ca``: g1 = X_A - 0.12 <= 0 and
-   g2 = X_G - 0.08 <= 0): two slacks, ``xa_max`` = 0.12 - X_A and ``xg_max`` =
-   0.08 - X_G, met at 0 or above (E1's one feasibility rule), each scaled by its limit
-   (ours). The repository's ``vio = 0.001`` (``test_function_constr.py``) is a
-   threshold of its statistics only (a g above it counts as a violation in
-   ``ML4CE_con_table``) and is not applied (ours).
-9. **The noise** (``williams_otto_noisy``): the wrapper's ``con_test``,
-   ``WO_con1_test`` and ``WO_con2_test`` call ``WO_con1_sys_ca`` and ``WO_con2_sys_ca``,
-   which add 5e-4 N(0, 1) to each g, so here each slack is its noiseless value less
-   5e-4 z_i (and its scaled slack that value over its limit). z is drawn from x (ours;
-   the repository's ``np.random.normal`` draws anew on every call, unseeded): the
-   SHA-256 digest of :data:`NOISE_KEY` and x's two values as little-endian float64
-   gives two 53-bit uniforms u_i in (0, 1), and z_i = Phi^-1(u_i)
-   (``statistics.NormalDist``). The same x always gives the same noise, whatever the
-   run's seed, so E1's lookup stays exact and a check row of the stand-in, which solves
-   the same x again, gets the same values. ``williams_otto`` is noiseless.
-10. **The problems**: ``williams_otto`` and ``williams_otto_noisy`` (rule 9), one spec:
-    x1 and x2 on rule 5's bounds, initial at rule 6's base point, both searched; ``f``
-    minimized; the GP slacks ``xa_max`` and ``xg_max``. ``evaluate`` refuses an x that
-    is not two finite values but checks no bound: the harness's stand-in refuses an x
-    outside them, as E1 does.
-11. **The runs** (notebook 03, cell 1): d = 2, 20 evaluations per run
-    (``f_eval_l = [20]``), 10 repetitions (``reps = 10``), COBYLA and COBYQA. The
-    harness's budget is its runner's ``--budget-per-variable``.
-12. **The optimum** (ours, :func:`compute_optimum`), of the noiseless problem:
-    f = -75.8199532 at F_B = 4.3893580 kg/s and T_R = 80.494819 deg C
-    (:data:`OPTIMUM_VALUE`, :data:`OPTIMUM_POINT`), where both limits hold with equality
-    (X_A = 0.12, X_G = 0.08; del Rio-Chanona et al. report both constraints active at
-    the optimum). Method: every point of a 301 x 301 grid on the bounds (the best
-    feasible, -75.643 at (4.41, 80.6)), then SLSQP from that point under the two scaled
-    slacks and the bounds, kept when its scaled slacks are met to 1e-9 and its value is
-    lower. Haochen confirmed this noiseless reference for ``williams_otto_noisy`` on
-    2026-11-30. Its signed gap is the best observed feasible objective less this value.
-    A point admitted by the noisy constraints can fall below the reference. The report
-    retains that negative gap and labels it as constraint noise.
-13. **The open papers**, where they differ (the repository's values are used): Woelk et
-    al. (eqs. (26a-f), the rate constants under them and their table 4) take
-    W = 2500 kg and F_A = 3.5 kg/s (here M_t = 2105.2 kg and F_A = 1.8275 kg/s) and the
-    activation temperatures 6666.67 K and 8333.33 K (here 6666.7 K and 8333.3 K), with
-    the same balances, the same pre-exponential factors and 11111 K. Del Rio-Chanona et
-    al.'s eq. (16) writes "min G0" of the profit G0 while its text maximizes the profit
-    (here the repository's f = -profit), gives neither F_A nor the holdup (its model is
-    Mendoza et al.'s, 2016), and has the repository's constraints, bounds and noise
-    (sigma_G0 = 0.5, sigma_G1 = sigma_G2 = 5e-4). Van de Berg et al., section 3.3,
-    use the bounds in rule 5 and the start in rule 6. Their standard deviations are
-    0.05 for the objective and 5e-4 for the constraints. The source's optional objective
-    noise has standard deviation 0.5, and the wrapper here uses a noiseless objective
-    (rule 7). Their Table 3 reports a mean best value of -75.820 for local CUATRO on
-    the deterministic RTO case, matching the computed value in rule 12 to three
-    decimal places. Neufang et al. (figure 12) run 10
-    repetitions "from 10 different starting points"; at this commit all 10 start at
-    (6.9, 83).
-
-numpy and the standard library at module level; SciPy inside :func:`steady_state` and
-:func:`compute_optimum`.
 """
 
 from __future__ import annotations

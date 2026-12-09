@@ -1,3 +1,62 @@
+"""G2, the recovery ladder of M2, with G1's table of labels (plan section 5, rows G1 and G2;
+section 7.5; ``orch_decisions_l_ladder.md``).
+
+The ladder serves search rows only. A check row (``verify``, ``eps_pair``,
+``drift_check``; A16a), a point labelled ``no_product`` (B1) and a point labelled
+``timeout``, which has had its one retry from a reopened base (B7), get no ladder (row G2;
+the pseudo-code of plan section 7.1: "if stage1.failed and stage1.label is not timeout and
+request is a search row"). :func:`ladder_applies` is that rule. E1 holds the same rule in
+its hook condition; here it guards against a call E1 should not make.
+
+:class:`Ladder` is G2's callable for E1's hook (``Evaluator(..., ladder=Ladder(...))``;
+``i_reply_to_l.md``). E1 calls it once per search row whose last attempt failed stage 1
+with another label and did not time out, with a ``LadderContext``. The ladder climbs row
+G2's four rungs in order (:data:`RUNG_NAMES`, by number) and returns the rung that cured
+the point (0 for none) and the history E1 writes into the row's code-side slot
+``recovery``. It uses only the context's two calls, ``solve`` and ``reopen``, so every COM
+member a rung uses is E1's, except those :data:`RUNGS` names. The rungs, in COM terms:
+
+1. ``resolve``: ``solve(start_x)`` (the restore of the last converged point), then, if
+   that passed stage 1, ``solve(x)``.
+2. ``halve``: ``solve(start_x)``, then ``2 ** HALVINGS`` equal steps along the segment to
+   x, the last at exactly x; with one halving, the midpoint and then x. Continuous
+   candidates only.
+3. ``column``: ``solve(x, reset_columns=...)``: E1 writes x and releases, then runs
+   ``cf.Reset()`` and ``cf.Run()`` on each column that failed by itself in the failed
+   attempt's record. The other column actions of row G2 (clear estimates, lower damping,
+   switch algorithm) and the choice among them by chapter 8's cases are named entries of
+   :data:`RUNGS`, refused with their registry reason.
+4. ``reopen``: ``reopen()``, then ``solve(x)`` from the base's stored solution.
+
+Rules between the steps: a restore, or a step of rung 2 before x, that fails stage 1 ends
+that rung (``failed``), and no step at x is made in it. A step at x that passes stage 1 is
+the cure: it is the ladder's last call. A step at x labelled ``no_product`` ends the ladder
+with rung 0 (``no_product`` gets no ladder, B1), and the result names that step
+(``row_step``, item I2). A step that timed out ends the ladder at once, with no further
+call on the context. Rungs 1 and 2 are skipped at the base row, whose x is the start
+point. Rung 4 is skipped when the failed attempt started from a reopened ``base.hsc``. In
+cold-per-evaluation mode only :data:`COLD_MODE_RUNGS` run. A rung whose action is not built
+(:data:`RUNGS`) is refused.
+
+The renderings are the orchestrator's answers to session L's brief
+(``orch_decisions_l_ladder.md``, points 1 to 4), taken in auto mode for Haochen's
+confirmation; each default stands in one named place below. The cold-mode ladder, the label
+table and the budgets are set apart for his confirmation. Session L's own renderings, inside
+those answers, are marked "(session L's rendering)" where they are coded: the
+``hysys_gone`` probe, the version's integer-id suffix, the midpoint's clamp, the history's
+shape and the ``ended`` values. Built and tested on the fake HYSYS backend and on stand-ins
+only: no HYSYS run has used this module, and no probe has shown a rung curing a failed
+point.
+
+Item I4: any change of the ladder's rungs, order, budgets or label table changes
+``Ladder.version``, which E1 hashes into ``evaluator_inputs_sha256``, and goes with a hand
+bump of E1's ``EVALUATION_CODE_VERSION``, which gives the search a new identity (schemas
+section 12: "The two version constants are bumped by hand when a code change can change a
+row or a base case"). :func:`table_digest` hashes the table, and
+``tests/optim/test_recovery.py`` pins it against the pair of versions, so a change of the
+table without its bumps fails a test.
+"""
+
 from __future__ import annotations
 
 import hashlib

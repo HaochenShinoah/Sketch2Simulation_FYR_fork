@@ -1,19 +1,4 @@
-"""The chain command: one launch builds a case from its drawing and user sheet to an
-accepted base folder (and, for a test, searches on from it).
-
-    python tools/sprint/run_case.py --kind {development,test} --case LABEL --image PNG
-        --workbook XLSX --answers JSON --source-sheet JSON [--reactions JSON]
-        --run-folder DIR --marker MD --deadline-min N [--agents {off,on}] [--live-llm]
-        [--cards AGENTS] [--fork-from DIR] [--remark TEXT] [--account LABEL] [--free-rounds {on,off}]
-        [--drawing-to-builder] [--web --web-block-case PATH]
-        [--stop-after STAGE | --search-only] [--solve-budget N] [--morris-r N] [--backbone-evals N] [--seed N]
-        [--variables JSON] [--search-nets {kind,test}]
-
-Stream C-R (BRIEF_C-R_chain.md, task 1; STRUCTURE.md, sections 2 and 3). Run it from the
-repository's root (the folder that holds the key file). Each stage is a child process with
-its deadline; the chain stops at the first exit code that is not zero. The stages, in
-this order:
-
+"""
   checks   freeze_check.txt and answer_check.txt, with the workbook's own check
            (python -m sketch2sim.optim.settings check WORKBOOK), then B-S1's loader on
            the answer sheet (python -m sketch2sim.optim.spec_loop.answers check ANSWERS;
@@ -32,9 +17,7 @@ this order:
   accept   python -m sketch2sim.optim.acceptance --run-folder DIR --answers JSON --marker
            MD --deadline-min N; then, whenever accept/<run_id>/acceptance.json exists,
            python -m sketch2sim.optim.agents.reviewer --run-folder DIR [--live-llm]
-           [--cards reviewer]. The stage's exit code is the checker's: 0 accepted and
-           searchable; 13 not accepted and 14 accepted, not searchable, each a stop before
-           export
+           [--cards reviewer].
   export   python -m sketch2sim.optim.plain_base export-chain --run-folder DIR --case LABEL
            --kind KIND --image PNG --answers JSON --workbook XLSX [--reactions JSON]
   dry_run  python -m sketch2sim.optim.plain_base check <run folder>/base (the folder check)
@@ -64,21 +47,7 @@ this order:
            parts of the web block list that the run used) when it ran with --web; then
            the chain's own prompt_audit.txt and level.json
 
-A development run ends after dry_run (then audit). A test runs on to search, unless
---stop-after dry_run makes it a base-case attempt (TEST_STOP_AFTER), which ends with an
-accepted, exported and checked base (then audit). The source sheet is never passed
-to a child and never copied into the run folder: only the checks and the prompt audit
-read it.
-
-The search of a finished base-case attempt runs as its own command (amendment 18, K6;
-ruled by the advising session on 2 December, about 18:50): the attempt's line with
---search-only in place of --stop-after dry_run, the same --run-folder, and the search's
-own --deadline-min. It refuses (exit 2, before any stage) unless the run folder holds a
-finished base-case attempt of the same command: run_case_command.json with the same kind,
-case and commit, the same --search-nets in its command line (amendment 217, 217.2, item 9;
-amendment 220, 220.7), the same SHA-256 of every file a flag names, and dry_run as its last
-stage before audit; status.jsonl with dry_run exit 0 and no line of search; no stop
-record. The one exception is the retry (amendment 96, 96.6, item 2): a search that stopped
+The one exception is the retry (amendment 96, 96.6, item 2): a search that stopped
 before its child process started may be started again in the same folder, by a
 --search-only line that passes the other checks above and is the stopped command's own
 line: its flags but --deadline-min, and git status, as run_case_command_search.json holds
@@ -90,161 +59,24 @@ whose stop record is the search's, of a class of BEFORE_CHILD (no time left, a m
 the census, a child that could not start) and without a child's result, and whose lines
 of search in status.jsonl, one for each search command, all have "child_started": false
 (a folder of a build before this rule has no such key, so its search is never retried).
-An interrupt is no such stop: the chain cannot tell one outside its wait from one in the
-instant after the child's start, so one Ctrl+C in the search stage spends the search even
-where its child had not started (the safe side). The retry first moves the stopped
-command's records into a new folder search_stopped_<n> (STOPPED_SEARCH_FILES, under their
-own names), so that the attempt's own records stay as they are; a move that fails ends
-the command with exit 1 and spends the folder (its start line has no end line after it).
 The retry's use_beside_limits.json holds each stopped command's own entries after the
-attempt's, each "what" marked with that command's folder, as "search_stopped_1 search". A
---search-only command that does not end with exit 0 says in its last line ("note")
-whether a retry may follow, after "An AspenHysys.exe may be left: check Task Manager. " where a
-census left one.
+attempt's, each "what" marked with that command's folder, as "search_stopped_1 search".
 
-It runs no check and no stage before search; search gets all of --deadline-min but the
-audit's reserve (the stage's cap of 1785 does not cut it; a test's search line takes
---deadline-min 1800, so that its search gets those 1785: amendment 100, 100.2, item 2, with
-the numbers of amendment 179, 179.8, item 5, and amendment 181, 181.2, item 11; it
-is refused with any other, a retry included: amendment 117, 117.6, item 2 (c)); then audit
-runs again over the whole folder. The attempt's run_case_command.json stays as it is.
+--agents on needs --live-llm: without it no child gets
+the switch and every agent call ends in llm_disabled, so the chain
+refuses it before any stage (amendment 27, 27.2, item 5)
 
-Flags:
-  --kind               development (a development case) or test (a frozen test case)
-  --case               the case's label; equal to the label of its answer and source sheets
-  --image              the drawing
-  --workbook           the settings workbook
-  --answers            the answer sheet (ANSWERS_FORMAT.md; the package may be "not given")
-  --source-sheet       the machine-readable source sheet (required for both kinds)
-  --reactions          reactions.json (USER_SHEET.md, section 2.2), when the drawing has a
-                       reactor; passed to basis, loop, export and search (the search forms
-                       its constraint entries of the sheet's limits from it: amendment 121,
-                       121.3, item 3)
-  --run-folder         a new run folder: one that does not exist yet, or an empty one. One
-                       command per run folder (amendment 117, 117.6, item 2 (d)): a command
-                       takes a new folder by creating its run_case_log.jsonl, which may not
-                       exist yet, in one step of the file system, so that of two commands
-                       started into one new folder exactly one goes on and the other is
-                       refused (exit 2) before it writes anything. Each command holds a lock
-                       on that file while it runs, which the operating system lets go when
-                       the process ends (a crash included); a --search-only line takes it
-                       before it reads the folder, and is refused while another command of
-                       the folder holds it
-  --marker             logs/notes_<machine>/HYSYS_IN_USE_<stream>.md, passed to the stages
-                       that start HYSYS, which write and remove it; the chain itself holds
-                       no marker
-  --deadline-min       the wall deadline of the whole chain, in minutes; for a development
-                       command at least its least deadline (below, after "Deadlines"); a
-                       test's --search-only line takes 1800 exactly (above)
-  --agents, --live-llm passed to basis (--live-llm), loop, the reviewer (--live-llm) and
-                       search. With --live-llm these four children, and no other, get
-                       S2S_OPTIM_LIVE_LLM=1 (the chain removes it from every other child,
-                       and from all of them without --live-llm); loop and search get
-                       --live-llm and the switch only with --agents on, since they have
-                       no agent without it (spec_loop refuses --live-llm alone). A chain
-                       run with --agents off is a part test; a test needs --agents on
-                       --live-llm. --agents on needs --live-llm: without it no child gets
-                       the switch and every agent call ends in llm_disabled, so the chain
-                       refuses it before any stage (amendment 27, 27.2, item 5)
-  --cards              the agents whose handbook cards are on: a comma-separated list of
-                       basis, a1, reviewer and builder, each once, in any order (the switch
-                       of briefs/HANDBOOK_RAG_2026-12-04.md, sections 1 and 4; amendments
-                       119.3, 121.4, items 1, 4, 5 and 8, and 122.2). Left out, it names no
-                       agent: every child's command line is today's, and the two command
-                       records hold "cards": null. Each child gets --cards with its own names
-                       only, and only when the list holds one (CARDS_CHILD): the basis child
-                       --cards basis, the reviewer --cards reviewer, the search --cards a1
-                       (a --search-only line may name the others too, by the chain's own
-                       rule: they reach no child there). Refused (exit 2) before anything
-                       is written: a name that is not one of the four, a name given twice,
-                       an empty list or name, the switch without --agents on --live-llm (as
-                       the open-book switches without --agents on), and builder: its child,
-                       stage loop, takes --cards only by B-S1's flag on python -m
-                       sketch2sim.optim.spec_loop, which no build holds yet, so until one
-                       does the chain refuses the name and passes nothing to loop. Name an
-                       agent only once its step (the page, section 5) is in the build, not
-                       only its child's flag: before step 3 the reviewer refuses its own
-                       name (exit 2), so the chain records reviewer_exit 2 on accept's line,
-                       no review.json is written, and the run may still end 0 at dry_run;
-                       before step 2 A1's call site ignores the switch; before step 1 the
-                       basis agent refuses its own name (exit 2), and the chain stops at
-                       basis
-  --fork-from         development only: a fork folder of an earlier run, with its
-                       fork_input.json; copied instead of running the fork; refused when
-                       its image hash differs from --image or it has no fork_input.json
-  --remark             copied into run_case_command.json (export copies it into
-                       handover.json)
-  --account            the account that the session running the chain works under, as a
-                       label (letters, digits, '.', '_', '-'; never an address), passed to
-                       fork, d0 and loop, which write it into the marker (RULES.md section
-                       5) and into command.jsonl; without it their marker reads "account:
-                       not given". Copied into run_case_command.json (key "account")
-  --free-rounds        on or off, passed to loop
-  --drawing-to-builder, --web
-                       development only: the open-book switches, passed to loop; either
-                       one makes the book "open" (run_case_command.json, key "book");
-                       each needs --agents on, as loop does: --drawing-to-builder for the
-                       builder, --web for the builder's plan and values calls (loop's web
-                       step, B-S1's 41e88dd)
-  --web-block-case     with --web, and only with it: the case part of the web block list
-                       (amendment 22, 22.6; format s2s-web-block-1), such as the file
-                       web_block.txt of a development case's folder. Before any stage the
-                       web wrapper's own reader reads both parts in a child process of
-                       their own: the general part sketch2sim/optim/web_block_general.txt
-                       of this checkout and this case part; a part that is missing, cannot
-                       be read or is not well formed refuses the command (the reason names
-                       the part and the line, never an entry). The case part goes to loop;
-                       both parts go to the open-book audit as --block-list; both SHA-256
-                       values go into run_case_command.json (key "web_block")
-  --stop-after         the last stage before audit: for a development case any stage from
-                       checks to search (default dry_run); for a test only dry_run (a
-                       base-case attempt; TEST_STOP_AFTER)
-  --search-only        the search of the finished base-case attempt in --run-folder, as
-                       its own command (above); not with --stop-after or --fork-from, and
-                       not with an open book
-  --search-nets        kind (the default) or test (amendment 217, 217.2, item 9). With kind
-                       every line is built as before the switch: a test's search line
-                       carries A4's caps and the restart pair (TEST_A4_CAPS, SEARCH_RESTART),
-                       a development case's line neither. With test a development case's
-                       search line carries both, exactly as a test's line does and at the
-                       same places, and the chain's wait for the search child is counted at
-                       the restart pair (below, "The search child's wait"). Refused (exit 2)
-                       before anything is written: test with --kind test (a test's line
-                       carries the nets by its kind), and test on a line without --agents on
-                       --live-llm (the launcher refuses A4's caps without A4's observer). On
-                       a line that never reaches the search (--stop-after dry_run) the
-                       switch is recorded and changes nothing there; the attempt's
-                       --search-only line must carry the same value (refused otherwise,
-                       exit 2; amendment 220, 220.7), and a retry's line the stopped search
-                       command's value (only --deadline-min is free)
-  --solve-budget, --morris-r, --backbone-evals, --seed (default 1), --variables
-                       passed to search (--variables: development only)
-  --fake               stand-in children; accepted only when a test hands the chain its
-                       stand-ins (main(argv, hooks=...))
+Before any stage the
+web wrapper's own reader reads both parts in a child process of
+their own: the general part sketch2sim/optim/web_block_general.txt
+of this checkout and this case part; a part that is missing, cannot
+be read or is not well formed refuses the command (the reason names
+the part and the line, never an entry). The case part goes to loop;
+both parts go to the open-book audit as --block-list; both SHA-256
+values go into run_case_command.json (key "web_block")
 
-The bench list: the paths in back quotes in the first column of the first table of
-STRUCTURE.md, section 10 (this checkout's page, else its copy at origin/sprint/dec7): a
-path from the checkout root; a name after "with" or in parentheses, or a bare file name,
-inside the folder of the path before it; an extension alone, the files of that extension
-beside the files before it in the cell; a name after "on" is a branch, not a path. Each
-path under this checkout and under the main checkout. The run folder, every file a flag
-names and --fork-from must lie outside it; a page that cannot be read refuses the command.
-The chain reads the page, never a bench file.
-
-Deadlines (minutes): checks 5, fork 95, basis 30, d0 50, loop 180, accept 30 (the reviewer
-then gets up to 15 more), export 10, dry_run 10, search 1785; fork 95 and d0 50 for every
-case, the tests too (amendment 22, 22.4, items 1 and 3). No stage gets more than what
-is left of --deadline-min after a reserve of 15 for the audit (the log says which rule set
-each deadline); a stage with no time left is not started, and a reviewer with no time left
-is skipped. The audit always gets its own 15. A child that keeps its own --deadline-min
-(fork, d0, loop, accept, search) gets a grace of 5 minutes more; then the chain ends the
-child and every process the child started after its own start (psutil), but never an
-AspenHysys.exe (only the census below ends one) and never an older process.
-
-The search child's wait (amendment 117, 117.6, item 2 (a); rule 24). The launcher may start
-its cold verification F1 at any time before its own deadline, and arms F1, from F1's start,
-for WATCH_F1_MIN plus one evaluation's overrun of its deadline; so the chain waits for the
-search child its deadline, then WATCH_F1_MIN and that overrun, then the grace. The figures
+The search child's wait (amendment 117, 117.6, item 2 (a); rule 24).
+The figures
 are the launcher's own, in sketch2sim/optim/run_search.py of this checkout: WATCH_F1_MIN,
 and overrun_s at the fixed flag's eval_timeout_s=120, at the restart limit and wait step
 that the search's line passes and at the HYSYS session's longest wait: a test's line
@@ -252,209 +84,29 @@ passes the restart pair of SEARCH_RESTART (amendment 180, 180.5, item 4), and so
 development line with --search-nets test (amendment 217, 217.2, item 9 (b)), whose wait
 is then counted as a test's; a development line without it passes no restart flag, so
 that its overrun is counted at the session's restart defaults
-(session_restart_defaults). They are read in a child process when the search stage
-begins, before its marker check and its census (the chain imports nothing of the
-pipeline); with WATCH_F1_MIN 375 (amendment 181, 181.2, item 11), 375 and 31 min for a
-development line without --search-nets test, so the chain waits the search's deadline and
-411 min; 375 and 461 min for a test's line and a development line with --search-nets test,
-so 841 min (836 and the grace of 5). A figure that cannot be read stops the
-stage before its
-child (exit 4; after a --search-only command, a --search-only retry may follow). The launcher's own deadline and nets are unchanged and
-end the run; what the launcher does after F1 (its report, A3, its own audit) has only the
-grace. A search that ends after the chain's --deadline-min but within this wait is no
-stop: no time left is asked only before a stage starts, search is the last stage before
-the audit, and the audit always gets its own 15.
+(session_restart_defaults).
 
 The least --deadline-min of a development command (amendment 22, 22.4, item 13): the cap
 of checks, plus the caps of the stages it runs after checks, plus the reviewer's 15 when
 accept runs, plus the reserve of 15, plus the grace of 5 for each of those stages whose
-child keeps its own deadline; a fork copied with --fork-from counts nothing. A command
-below it is refused (exit 2): 460 from checks to dry_run, 360 with --fork-from, 120 with
---stop-after fork, 2250 through search (the loop's 180 since amendment 201, 201.1, item 2;
-370, 270 and 2160 with its 90 before). The search's wait for F1 (above) adds nothing: it
-comes after the last stage before the audit and shortens no stage's cap. A test (its
-deadline is Haochen's word at the tag) and --search-only have no such least deadline; a
-test's --search-only line takes --deadline-min 1800 exactly (117.6, item 2 (c); 179.8, item
-5; 181.2, item 11).
+child keeps its own deadline; a fork copied with --fork-from counts nothing.
 
 The model client's limit (amendment 22, 22.4, item 16): the basis child and the reviewer
 child get S2S_LLM_TIMEOUT set to their agent's deadline per try in the harness's pin,
 pin_entry_for(agent).deadline_s of sketch2sim/optim/agents/_harness.py (today 600 s and
-300 s), never a number of the chain's own. The search child, when it runs live with the
-agents on, gets the longest deadline per try over the whole pin (AGENT_PIN; today 600 s):
-the bound to which the launcher holds a live run's client limit (it refuses a longer one
-with exit 2); way (a) of C-R's request 4, amendment 52, 52.7. The chain reads it in a
-child process of its own (the chain itself loads nothing of the pipeline), within the
-stage's deadline, and logs it ("client_timeout"). When the pin cannot be read, basis and
-a live search are not started (exit 4) and the reviewer is skipped. Every other child
-keeps the session's S2S_LLM_TIMEOUT.
+300 s), never a number of the chain's own.
 
-HYSYS: around fork (when it runs), d0, loop, accept and search the chain takes a process
-census (sketch2sim.optim.hysys.processes.census). The chain reads markers where the search
-child's light gate reads them: in the marker's folder and its notes_* siblings (amendment
-81, 81.2, item 2). Before the stage it goes on only when no AspenHysys.exe runs and no
-HYSYS_IN_USE_*.md lies in those folders. Right after the
-stage's HYSYS child, before anything else (the reviewer too), and also when that child
-could not be started, it takes the second census. It may end only an AspenHysys.exe whose
-process id is new in that second census, by that id and its recorded start time, and logs
-it. It ends nothing, and stops with exit 6, when the second census fails, when another
-stream's HYSYS_IN_USE_*.md lies in those folders (the chain's own marker is one path), or
-when the stage refused before starting HYSYS (exit 2 or 3, also as an interrupted child's
-own exit code, or a child that could not be started): a new process may then be another
-run's. It never touches any other process. A
-HYSYS stage's child that the
-chain ended at its deadline cannot remove its marker: the chain removes the marker that it
-passed when that child has exited, its second census left no HYSYS and no other stream's
-marker lies in those folders, and otherwise keeps it (a HYSYS left behind keeps the marker); the
-log says which, and why. A child that ends by itself removes its own marker; a marker that it leaves stays, and
-the next HYSYS stage does not start.
-
-One Ctrl+C (amendment 81, 81.2, item 1). While the chain waits for a child, the interrupt
-ends the child's tree as at a deadline; on Windows it reaches the chain only once the child
-has exited, and the child's own exit code counts as after any end. A further Ctrl+C while
-the tree is ended is the same request. In a stage the chain then takes the second census
-(it ends the stage's new AspenHysys.exe as at a deadline, but nothing after a refusal
-before HYSYS; a Ctrl+C in the census itself counts as a failed census), writes a stop
-record of class interrupted (first, so that the attempt is spent whatever follows), keeps
-or removes the marker as at a deadline, and writes the stage's line (with "interrupted");
-a further Ctrl+C in these records, or between the stage's end and them, is the same
-request (amendment 94, 94.3, item 1). An interrupt in the stage outside
-the chain's wait for its child has no result, so nothing is ended as the stage's own and
-the marker stays. In the reviewer after the checker, a stop record of stage accept, the
-reviewer's use and accept's line (with "reviewer_interrupted"); elsewhere (a child of the
-checks, between children) the stop record is the chain's, and a further Ctrl+C while the
-chain writes it, its log line or its notice is the same request (94.3, item 1). An
-interrupt in the audit or
-the records writes no stop record, as an audit that does not end with 0 writes none. Then
-the audit and the records follow (a Ctrl+C there too is recorded), and a last line
-{"exit": null, "interrupted": ..., "run_folder": ..., "note": ...} says what the folder
-still takes: after --search-only the folder holds a search command, so every retry is
-refused and the attempt's search is spent, unless the search had stopped before its
-child started, the Ctrl+C came in the audit or the records after it, and the end line was
-written (the retry, above);
-a stop record refuses the same line and its
---search-only; without one, an attempt whose dry_run ended with exit 0 may still take its
---search-only. The line adds "exit_before" (the exit code that the stages had reached)
-when the interrupt came in the audit or the records, and "hysys_left": true when any
-stage's second census failed or did not end a new AspenHysys.exe. Then a plain
-KeyboardInterrupt is raised: the process ends as an interrupted one, with no exit code of
-the chain. A closed window or a killed chain leaves HYSYS and the marker.
-
-Every child gets
-S2S_HYSYS_KEEP_OPEN=0 and PYTHONPATH set to this checkout. A fork stage that exits 0
-without an .hsc in <run folder>/fork/outputs is a stop.
-
-The checks. A test: each file's SHA-256 is looked up in FREEZE.md as it stands at the tag
-test-freeze (this checkout's page while that tag does not exist): the drawing's and the
-workbook's in the one section above the table "Development cases" whose heading holds
---case as a word, the other files' anywhere above that table. A development case:
-drawing.json beside the source sheet must hold the drawing's SHA-256 under "images" and
-the source sheet's under "source_sheet", "sha256". answer_check.txt: checks 1 to 8 of
-ANSWERS_FORMAT.md, and each problem of B-S1's loader as "format (loader): <code>,
-<where>" (its code and its place only, never a value of the sheet); the rule of a
-DEFAULT row is "defaults.csv row <id>" or "step_defaults.csv row <id>" (an id of such a
-table under sketch2sim), or
-"<module>.<function>" (a function of a module under sketch2sim/optim).
-
-Files written into the run folder:
-  run_case_command.json    the command line, the commit, git status, the machine, the path of
-                           the sketch2sim package, "book", "remark", "account", "fork_from",
-                           "cards" (the names of --cards in the switch's order basis, a1,
-                           reviewer, builder, or null without it; 121.4, items 1 and 4),
-                           "search_nets" (the value of --search-nets, "kind" without it;
-                           amendment 217, 217.2, item 9 (d) and (e)),
-                           "web_block" (with --web the SHA-256 of the general and of the
-                           case part of the web block list, else null), the page of the
-                           bench list, and under "inputs" the path and
-                           SHA-256 of every file a flag names (links 1, 2 and 9 of the hash
-                           chain, STRUCTURE.md 3.3)
-  freeze_check.txt         one line per file, "<name>: sha256 <hex>: <where found>"; the
-                           page read, the commit, git status, the machine, the HYSYS build;
-                           "result: pass" or "result: FAILED"
-  answer_check.txt         checks 1 to 8 of ANSWERS_FORMAT.md, and B-S1's loader (26.8)
-  status.jsonl             one line per stage: stage, start, end, exit_code, deadline_s,
-                           timed_out, run_id (the newest run-id folder the stage made under
-                           <stage>/, or null), mode ("run" or "copied"), and the exit code of
-                           a second child (loader_exit, reviewer_exit, open_book_audit_exit)
-                           where there is one; "child_started": true when the chain holds
-                           the result of the stage's child, false when the stage stopped
-                           before it (no time left, a marker, the census, a child that could
-                           not start) or has none (a copied fork), null after one Ctrl+C
-                           outside the chain's wait (not known: amendment 96, 96.6, item 2);
-                           "interrupted": true on the line of a stage
-                           that one Ctrl+C ended, "reviewer_interrupted": true on accept's
-                           line when it ended the reviewer; on the search's line
-                           "verify_wait_s", the part of its wait (deadline_s, the whole wait)
-                           for the launcher's cold verification (117.6, item 2 (a), where its
-                           figures were read). After --search-only the lines go
-                           on: one line of search and one of audit for each search command,
-                           a retry's included; the last line of search is the folder's search
-  run_case_log.jsonl       first a start line ("event": "start", the process id, the kind,
-                           the case, "search_only"), written right after the command has
-                           taken the folder (--run-folder; 117.6, item 2 (d)) and before
-                           anything that can fail with exit 1 (amendment 96, 96.6, item 1);
-                           then the census before and after each HYSYS stage, every process
-                           the chain ended (id and start time) and every new one it did not
-                           end, with the reason, the deadline rule of each stage, the search
-                           child's wait ("search_wait": its deadline, the part for F1 and
-                           the figures it rests on, the grace, the whole wait; 117.6, item
-                           2 (a)), the source folder of --fork-from; last an end line ("end",
-                           its exit, or null and where one Ctrl+C came, and "attempt": the
-                           verdict of level.json's key, made again from the final state,
-                           so that it stands also where level.json could not be written).
-                           A start line with no end line after it: the command still runs,
-                           or it ended without its records (an exit 1, or a process ended
-                           from outside)
-  stage_<child>.out.txt, stage_<child>.err.txt   each child's output
-  stop_record.json         on a stop: everything the chain knows about it; written right
-                           after stop_record_public.json, which comes first, so that a stop
-                           never lacks its public class (amendment 94, 94.3, item 2)
   stop_record_public.json  on a stop: the keys stage, error_class, code_file and line (a
                            string of digits, or null); no message text and no number; a
                            named stop's error_class is named_stop:<code>, the code read
                            from the stage's questions file (only lower-case letters
                            joined by underscores; else named_stop)
-  prompt_audit.txt         every logged prompt (the strings of each llm_calls.jsonl, and the
-                           transcript of each agents/*.json record, under the run folder) and
-                           the fork's script (fork/outputs/*.py), searched for each value of
-                           the source sheet classed comparison only or production target, and
-                           for each provenance text and citation of the sheet files; a hit is
-                           named by the line's id, or by the file and key, never by its value.
-                           Hits in the drawing reader's answer and in the fork's script are
-                           reported apart from hits in a prompt; one there whose text the
-                           drawing prints (under the source sheet's drawing.printed) is
-                           marked "printed on the drawing". Two parts are records and no
-                           prompt: the cause of an error that a line of llm_calls.jsonl
-                           names (key error_cause, which the model never sees; amendment
-                           146, 146.4, item 4), and the strings of the handbook's vector
-                           cache agents/handbook_vectors.json (amendment 151, 151.1). A hit
-                           in either takes that record's mark ("in an error's cause" or
-                           "in the vector cache"), stands under a heading of its own and
-                           does not count (amendment 150, 150.4, item 1 (a)). The lines
-                           "hits: " and "hits not ..." and the result line (the last line
-                           that begins with "result: ") rest on the other hits, those in a
-                           prompt, inside a card block or reported apart: the result is
-                           HITS where one of these bears no mark; where every hit bears a
-                           mark, it is "no hit that is not" and the marks that the hits
-                           bear, a record's mark too; where none stands, "no hit". The
-                           handbook's cards (the page, section 6, item 5; 121.4, item 5): a
-                           card block runs from its first line (BLOCK_HEADING or
-                           RELATED_HEADING of sketch2sim/optim/agents/handbook.py) to the
-                           next last line (BLOCK_END), read from that module's text, which
-                           never runs (a line says so where it cannot be read, and then no
-                           block is taken); hits inside a block of a prompt are listed
-                           apart under a heading of their own, keep their marks and count
-                           toward the result (in the reader's answer and the fork's script
-                           they stay with the hits reported apart). A book title (column
-                           source) or a locator (locator, locator_prefix) of the card files
-                           under sketch2sim/optim/agents/ found in a part, or in a harness
-                           record's strings outside its transcript, is a hit, named by file,
-                           column and row, never by its text, with no mark but a record's
-                           (in an error's cause or in the vector cache it takes that
-                           record's mark, stands under that record's heading and does not
-                           count): a text that ends in a digit never inside a longer
-                           number, and at one place only the longest listed text (a missing
-                           file is said and skipped)
+
+Hits in the drawing reader's answer and in the fork's script are
+reported apart from hits in a prompt; one there whose text the
+drawing prints (under the source sheet's drawing.printed) is
+marked "printed on the drawing".
+
   level.json               the level of RULES.md section 2.1 that the evidence shows (key
                            "level": "L0" to "L4", or null), each stage's evidence read from
                            the run id that status.jsonl gives for it; key
@@ -465,44 +117,8 @@ Files written into the run folder:
                            except a refusal (exit 2) before any HYSYS stage had started
                            HYSYS; {"counts", "why", "exit" (null after an interrupt),
                            "interrupted" (where), "hysys_stages" (those whose child ran, by
-                           status.jsonl)}. An exit 1 writes no level.json: its start line
-                           with no end line after it stands for the verdict (it counts).
-                           With --search-only the folder stays its attempt's: the folder
-                           counts as one attempt (a search command adds none: 111.5, item
-                           1; 117.6, item 3)
-  use_beside_limits.json   each child's minutes beside its cap (amendment 23, 23.1, point 6;
-                           rule 24), written on every end, a stop included: a list of
-                           {"what", "use", "limit", "unit": "min", "given"}, one entry per
-                           line of status.jsonl that the command wrote ("what" its stage; with
-                           --search-only after the entries of the commands before it, marked:
-                           below), the loader, the reviewer
-                           and the open-book audit after their stage's entry where they ran,
-                           and last "chain" (with --search-only "chain_search_only"): the
-                           command's minutes beside --deadline-min. "use" is the child's
-                           minutes from its start to its end (to 0.01 min); "limit" the cap
-                           it had (null for a copied fork); "given" the deadline it got,
-                           less than the cap where --deadline-min left less
-  run_case_command_search.json   with --search-only: the record of the search's own command
-                           (the keys of run_case_command.json, and "search_only" true). The
-                           attempt's audit/no_cs4_audit.json, prompt_audit.txt, level.json and
-                           use_beside_limits.json are first kept as
-                           audit/attempt_no_cs4_audit.json, attempt_prompt_audit.txt,
-                           attempt_level.json and attempt_use_beside_limits.json, then
-                           written again (use_beside_limits.json with the attempt's entries
-                           first, each "what" marked "attempt ", as "attempt audit"; in a
-                           retry then each stopped search command's own entries, each "what"
-                           marked with its folder's name, as "search_stopped_1 search"; so
-                           that no "what" stands twice); status.jsonl and
-                           run_case_log.jsonl go on
-  search_stopped_<n>/      with a retry of a search that stopped before its child started
-                           (amendment 96, 96.6, item 2): the stopped command's records, moved
-                           here under their own names before the retry writes its own: its
-                           run_case_command_search.json, stop records, level.json,
-                           use_beside_limits.json, prompt_audit.txt,
-                           audit/no_cs4_audit.json and the output files of its search and
-                           audit (n counts from 1)
+                           status.jsonl)}.
 
-Exit codes:
   0 done: every stage up to the last one, and the audit, exited 0
   2 refused before any stage: flags, files, the bench list, --fork-from, a run folder that
     is not new or that another command took first or still runs in, a part of the web
@@ -522,15 +138,6 @@ Exit codes:
     another run's): check Task Manager
   7 every stage ran, but the audit stage did not end with 0 (audit/no_cs4_audit.json)
   8 an error of the chain itself (stop_record.json)
-  One Ctrl+C has no exit code of the chain: its records, its last line, then the interrupt
-  raised again (above, "One Ctrl+C")
-
-The chain holds no path, name or value of any case; it imports nothing of the pipeline but
-the process table (sketch2sim.optim.hysys.processes; the harness's pin, the web block list
-and the launcher's figures are read in child processes of their own; the lines of a card
-block are read from the text of the handbook tool's module with ast, and the card files
-with csv, so nothing of them runs), and it reads no bench file: the bench list comes from
-STRUCTURE.md itself.
 """
 
 from __future__ import annotations

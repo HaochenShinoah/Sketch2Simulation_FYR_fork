@@ -1,3 +1,12 @@
+"""Decision 17 phase 2, on E1's sequential request/lookup port.
+
+Only rows returned to this entry of phases 0–2 enter the frames, warm starts and
+front. The stored ledger checks the prefix identity and numbers drift checkpoints.
+COBYQA works in kept, normalized variables. Its constraint callbacks share the
+objective's E1 row, including null measurements and terminal stage-1 failures.
+See decision 17 (plan §7.1), schemas §5 and orch_decisions_X10_backbone.md.
+"""
+
 from __future__ import annotations
 
 import copy

@@ -1,3 +1,58 @@
+"""D0's entry point and its records: D0's executor, stage 2 (milestone M1).
+
+Plan section 5, row D0; ``M1_RUN_PLAN.md`` section 3 (run 2). The renderings follow the
+orchestrator's answers to session B's brief of stage 2 (``orch_decisions_b_stage2.md``,
+2026-11-28), decided in auto mode under Haochen's delegation of 2026-11-27 and for his
+confirmation. Each default they fix stands in one named place: the constants of this
+module and of :mod:`~sketch2sim.optim.completion_exec`. The documents record them once
+Haochen confirms them.
+
+:func:`run_d0` is D0's entry point (point 10). It takes a started ``HysysSession`` with
+no case open, the path of the build's copy, and point 13's plain arguments, and it opens
+the case itself. Its steps (point 6):
+
+0. before the case opens: the log, the timeouts and the session checked, an existing
+   ``d0/<run_id>/`` refused (point 7), the build's copy required under the run folder's
+   ``fork/outputs/``, the block read (:func:`read_block`), the data checks
+   (:func:`check_arguments`: check (i) of point 15, the seven utilities of point 3,
+   T-101's two specifications and counts, the topology's form), the inputs hashed
+   (:func:`input_hashes`);
+1. the open, the read and the plan (P1, P2, P4), nothing written: a failed P1, P2 or P4
+   is stop (b) at once, with P3 not evaluated (point 14); then the three D0 lists of a
+   block that holds them must equal the plan's (point 9), and the write side is planned
+   (:func:`~sketch2sim.optim.completion_exec.plan_build`), every name fixed;
+2. the basis change (:func:`~sketch2sim.optim.completion_exec.change_basis`);
+3. P3 and the verdict; a failure is stop (b);
+4. the one structural hold (:func:`~sketch2sim.optim.completion_exec.build_structure`);
+5. its release, with the wait for ``IsSolving`` False and the Recycles read
+   (:func:`~sketch2sim.optim.completion_exec.release_structure`);
+6. the tags (:func:`~sketch2sim.optim.completion_exec.tag_energy_streams`);
+7. the columns' stage count and feed
+   (:func:`~sketch2sim.optim.completion_exec.resize_column`);
+8. the columns' specifications
+   (:func:`~sketch2sim.optim.completion_exec.create_column_specs`);
+9. the completed case read and compared with the plan, the whole inventory
+   (:func:`~sketch2sim.optim.completion_exec.inventory_diff`);
+10. the handle table, the save, the wait for the file, the Close, the hash and
+    ``d0_record.json`` (:func:`_complete`).
+
+Its files (point 7), below the run folder: ``d0/<run_id>/d0_record.json``
+(:func:`completed_record`, written by :func:`write_record`) with the completed case
+``d0/<run_id>/completed.hsc``; at stop (b), ``questions.json`` and ``report.md`` at the
+folder's root (:func:`write_stop_b`), and nothing under ``d0/``. It deletes nothing and
+never writes ``fork/``.
+
+An error exit raises :class:`~sketch2sim.optim.completion.CompletionError` (or
+``SessionTimeout`` when a deadline ended HYSYS, or the error a COM call raised) and
+writes nothing more: no release, no save, no Close; the driver ends the session's HYSYS
+(point 16). Two exits come after a write of D0's own files, and the driver acts on the
+error they raise: at stop (b), a Close that raises otherwise is raised after
+``questions.json`` and ``report.md`` are written (rendering 13 of task 1); after the
+save, an error (no file, a Close that fails or times out) leaves ``completed.hsc`` and
+writes no ``d0_record.json``. The record is the commit point: a run is completed only
+when ``d0/<run_id>/d0_record.json`` exists.
+"""
+
 from __future__ import annotations
 
 import copy

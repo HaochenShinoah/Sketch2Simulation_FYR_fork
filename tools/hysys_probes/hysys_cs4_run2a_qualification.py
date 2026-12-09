@@ -1,3 +1,11 @@
+"""Route A science for a single owner-launched qualification of the full cs4 study.
+
+An external reviewed host registers and opens both independent copies, authenticates
+the COM identities and enforces the stage clocks. This module cannot launch HYSYS.
+The three public operations are prepare_inputs, build_producer, and qualify_reopening.
+verify_qualification replays the reports without a simulator or a paid evaluation.
+"""
+
 from __future__ import annotations
 
 import hashlib

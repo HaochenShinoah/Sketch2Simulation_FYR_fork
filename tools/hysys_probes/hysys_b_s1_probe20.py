@@ -1,3 +1,58 @@
+"""Probe 20 (stream B-S1): COM members that a new flowsheet's units need, on a copy of run 6.
+
+Brief B-S1, step 3 (docs/optimization/sprint/briefs/BRIEF_B-S1_spec_loop.md). It runs on
+a copy of run 6's base.hsc in ``runs/new_probe20/<run_id>/work.hsc`` and never opens,
+copies to or saves on a protected oracle case. Each part has its own deadline, is
+logged before and after, and records every COM call (its value, or its error with the
+HRESULT and the inner scode) as one JSON line in
+``tools/hysys_probes/results/probe20_<stamp>.jsonl``. Each alternative member is tried
+on a unit of its own, written in one hold with the unit's feed, so that no record of a
+member depends on an Erase or on a value calculated before it (review of 2 December):
+
+(a) valve: ``Operations.Add(name, "valveop")`` three times, each with a new feed of known
+    T, P, flow and composition and a new product stream: the outlet pressure on the
+    product stream; the valve's ``PressureDrop.SetValue``; its ``PressureDropValue`` put;
+    each product's IsKnown, T and P after the release;
+(b) heater duty: two heaters with energy streams: ``energy_stream.HeatFlow.SetValue``;
+    ``heater.DutyValue`` put; the outlet temperature after the release;
+(c) pump and compressor outlet: two pumps and two compressors: the product stream's
+    ``Pressure.SetValue``; the unit's ``ProductPressureValue`` put;
+(d) T-101's starting specifications on the copy: the reflux ratio and the distillate
+    rate (goals read live from the converged copy, used only when above zero) made
+    active in place of the two specifications D0 binds (types ``clmcompfracspec`` and
+    ``clmcomprecoveryspec``), every other active specification (run 6's partial
+    condenser keeps its condenser temperature) left on; cap 1000; ``DegreesOfFreedom``
+    after the release, ``Run``, ``CfsConverged``, ``RefluxRatio``; then switched back
+    and run again;
+(e) molecular weight and normal boiling point: reads on a stream and on the fluid
+    package's components; a name works only when it reads a finite number that is not
+    -32767;
+(f) an unsolved signal: a valve whose outlet is left unspecified; the product's IsKnown
+    and the -32767 value after the release;
+(g) the conversion-reactor reads of the plan are optional and not made: run 6 has no
+    conversion reactor, and adding one is not a read.
+
+The light gate (RULES.md section 5; brief section 5) is checked by the script: the
+protected oracle cases' SHA-256 before and after (hashed, never opened), no other
+``HYSYS_IN_USE_*.md`` in the marker's folder, the marker written and removed, the base's
+SHA-256 before the copy, a deadline on every part and every release, and a hard wall
+deadline (30 minutes by default): a watchdog that, when it fires, kills only the
+session's own HYSYS (its PID and start time, never a process whose start is still
+pending), hashes the protected cases, writes ``probe20_gate.json``, removes the marker
+when no own HYSYS remains, and ends the probe. The parts end a reserve before it, for
+the Close and the Quit. HYSYS starts only through ``HysysSession``, whose start check of
+decision 16 must pass. Every kill is logged. The probe writes nothing into the run-6
+folder and saves no case; it closes the case unsaved before it quits.
+
+Run (from the checkout that holds this script; the run folder, the base and the
+protected cases are found in the main checkout; the marker's path is absolute):
+
+    .venv\\Scripts\\python.exe tools\\hysys_probes\\hysys_b_s1_probe20.py --marker C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_B\\HYSYS_IN_USE_B-S1.md --account <account>
+
+The values the probe writes are its own round test numbers; it reads T-101's start
+pair from the copy itself. Frozen once it has run: a fix is a new probe file.
+"""
+
 from __future__ import annotations
 
 import argparse

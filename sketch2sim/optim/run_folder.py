@@ -1,3 +1,35 @@
+"""The run folder ``runs/<run_name>/`` (A11d; MANIFEST_SCHEMAS.md section 12).
+
+One folder per ``run_name``; every invocation in it has a ``run_id``. The
+folder records the sha256 of the image and of the Descriptor text at first use
+and refuses a changed one under the same name. Decided on 2026-11-12 (Haochen):
+the folder holds the fork's IR and ``.hsc`` themselves, under ``fork/`` (the
+fork's ``--log-dir`` is ``fork/logs`` and its ``--output-dir`` ``fork/outputs``),
+built there once or copied in once from an existing build, so nothing outside
+the folder can change what the base key hashes.
+
+This module fixes the parts of the layout that C0 writes (milestone M1):
+
+``run_manifest.json``
+    ``run_name``, the first-use hashes of the image and the Descriptor text, and
+    one entry per invocation (``run_id``, start time, workbook and settings
+    sha256, the settings keys that changed and whether they start a new search,
+    and how the invocation ended when C0 stopped it). Later stages add their own
+    entries. It is the folder's only record of the first-use hashes, so it is
+    never removed: a folder whose manifest is lost is refused.
+``optim_settings.xlsx``, ``settings_resolved.json``
+    The workbook as the latest invocation read it (the same bytes C0 parsed and
+    hashed) and the settings as it froze them.
+``settings/<sha256>.json``
+    Every frozen settings state, written once and never overwritten, so the
+    settings sha256 a ledger row records always resolves to its file.
+
+The stage that builds the fork's IR in ``fork/`` (or copies an existing build
+in) records the Descriptor text's hash with :meth:`RunFolder.record_input` in
+the same invocation; C0 then compares it on every later invocation and refuses
+a changed or missing text.
+"""
+
 from __future__ import annotations
 
 import datetime as dt

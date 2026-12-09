@@ -1,3 +1,32 @@
+"""E1, the Evaluator of M2 (plan section 5, row E1; section 7.1, the evaluation).
+
+E1 is the only path from the search to HYSYS and the only writer of the search's ledger
+``evaluations.jsonl`` (B1). For one request it looks the request up in the ledger, checks
+the budget, writes the request's values through their handles with the solver held,
+releases it, waits for quiescence, runs each column that did not converge, gates the point
+in two stages with the exact feed scaling to the production target between them, calls
+E2's engine when one is given, and appends one row for every point it solves, failures
+included.
+
+The renderings are the orchestrator's answers to session I's briefs, taken in auto mode for
+Haochen's confirmation: ``orch_decisions_i_e1.md`` (points 1 to 14, cited "point n") and
+``orch_decisions_i_e1_2.md`` (the second task, cited "second task, point n"), both in the
+round's notes folder (2026-11-28), with the fixes of the review of E1
+(``i_e1_review_note.md``, cited by finding id). Each default stands in one named place
+below. Built and tested on the fake HYSYS backend (``tests/optim/fake_hysys.py``) only: no
+HYSYS run of E1 has been made.
+
+Not built here: the structural write (``T101_N``, point 6), G2's ladder itself (it is
+injected, ``ladder``: session L's note, ``i_reply_to_l.md``) and E2 itself (an engine is
+injected, second task point 1; its shape is provisional until session K's hand-back).
+
+Code-side slots and files, which the schemas do not hold: the row's ``settings_sha256``,
+``evaluator_inputs_sha256``, ``warm_start_noise``, ``e2_flags`` and ``recovery``, the whole
+gate record in
+``gate``, ``raw.outlet_flows_kgmole_h`` (:data:`CODE_SIDE_SLOTS`), and the lock file
+:data:`LOCK_NAME` beside the ledger.
+"""
+
 from __future__ import annotations
 
 import copy

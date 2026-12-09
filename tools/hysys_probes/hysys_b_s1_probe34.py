@@ -1,4 +1,93 @@
-"""Run the closed loop after single bed writes on HYSYS, with no model call."""
+"""Probe 34 (stream B-S1; amendment 109, 109.4, items 2 to 5; the panel's N9): the
+closed loop after single bed writes on HYSYS, about nine releases, no model call.
+
+From the checkpoint of part ``recycle:RCY-2`` of a try (``--checkpoint``, inside the
+try's run folder ``--try-folder``), each arm from a fresh reopen of its own copy, with
+the loop read after every release:
+
+- arm ``0``: a release with no write;
+- arm ``A``: the first bed at twice its start length, then the start length written
+  back;
+- arm ``B``: the first bed at the square root of two times its start length, in one
+  write;
+- arm ``C``: the first bed to the same length in four writes of an eighth of a doubling;
+- arm ``D``: the second bed at twice its start length, alone.
+
+How it is read (109.4, item 3; the probe only records): arm 0 falls, the reopen itself
+is the matter and nothing else is read; A falls and B holds, the size of the move; B
+falls and C holds, the path; B and C both fall, the end state; D falls, the second bed's
+trials matter; arm A's write-back says whether a fallen loop comes back.
+
+The code is a build's (``--code``: the build for the try, or the last build with a
+clean entry, amendment 111, 111.4, item 1); this file gives only the probe. The
+case's objects come from the try's own records, as the stage builds them: D0's record
+(``stage.find_d0_record``), the fork's record (``stage.fork_record``), the answer sheet
+and the reactions file of the try's command line (``run_case_command.json``, read
+against ``--code``), ``case.case_from_d0``, R-S1's steps (``stage.r_s1_steps``) and the
+long order's plan (``stage.long_order_plan``: its Recycles). The beds are R-S1's
+``reactor_beds`` of the one reactor, in flow order. Each bed's start length is read from
+the case at its arm's start; the code holds no value of the case. The try's folder is
+read and never written.
+
+Each arm runs in one block of the door (``writer.Door``, as the stage makes it, with the
+door's release deadline of the column's trays), as the reaction step makes a trial: the
+solver held (``block.hold``), ``pfr.TubeLengthValue.put`` and its get, the release
+(``block.release``: its settle seconds), then the loop read that the stage asks for
+after each release inside a call of ``reaction`` (``after_release``:
+``column_step.column_state`` and ``stage.recycle_reads``), which the door logs as
+``block_after_release`` with the seconds the read took. Where the build's door makes no
+such read (a build before B-S1's landing, as 69fe5de), the probe makes the same read
+itself as soon as the release returns, timed the same way, and logs it as
+``probe_after_release`` (amendment 111, 111.4, item 1); each arm's ``reads_by`` says
+which. At the arm's start, after the
+open's solve has settled (``block.wait_idle``), the same read is made once with no
+release before it. A loop is whole where the column reads converged and every Recycle of
+the plan reads ``converged`` and not ignored (as part ``reaction_closed`` reads it); it
+is left open (None) where any of these was not read. An arm that ends early (a call or
+a release that raises, a release past its deadline, HYSYS gone) keeps what it recorded,
+with its error's class on the line of the release it ended, and the next arm starts
+from a fresh reopen: where the arm left no HYSYS (a deadline's kill ended it) or one
+that is gone, the session's own process is ended and HYSYS started again first. Each
+arm runs under its own deadline of the session, the wall's time left less the end's
+reserve.
+
+The record: ``probe34_log.jsonl`` (every event, the door's included),
+``probe34_result.json`` (each arm with its lengths and reads) and
+``probe34_lines.jsonl``, one line per release with the arm, the write (the bed by its
+place, ``first`` or ``second``, and the move in doublings), the settle seconds, the loop
+read reduced to the column's ``converged`` and ``active_pair`` and each Recycle's id,
+state and ``ignored``, the read's seconds, whether the loop is whole, whether the write
+read back as written (``write_taken``) and the class of an error that ended the arm: no
+length and no HYSYS name, for the note. All in the probe's own run folder
+(``--run-folder``, a new folder ``runs\\new_probe34_<stamp>``); nothing of it is
+committed. Each copy is closed without a save.
+
+The light gate (``RULES.md`` section 5) is the spec loop command's own, as in probes 32
+and 33: its ``Gate`` (the marker made exclusively, the protected cases' SHA-256 before
+and after) and its ``Watchdog`` (the wall deadline: it ends only the session's own
+AspenHysys.exe). HYSYS starts through ``HysysSession``; the probe quits it whatever
+happened after the start was tried; a quit that failed keeps the marker and names what
+may be left in ``hysys_left.json`` (exit 9).
+
+Usage (one command line, from any folder):
+
+    python tools/hysys_probes/hysys_b_s1_probe34.py --code C:\\work\\wt_b_runs
+        --try-folder <main checkout>\\runs\\<the try's folder>
+        --checkpoint <the try's folder>\\loop\\<run>\\checkpoints\\recycle_RCY-2.hsc
+        --run-folder <main checkout>\\runs\\new_probe34_<stamp>
+        --marker <main checkout>\\logs\\notes_B\\HYSYS_IN_USE_B-S1.md
+        --account <account> --deadline-min 30
+
+``--plan-only`` loads the case's objects and prints the plan (the counts, the Recycles'
+ids, the arms' moves), with no gate and no HYSYS.
+
+Exit codes, the spec loop command's (``EXIT``): 0 every arm was tried (whatever it
+found, an arm that ended early included), 2 refused before HYSYS (the try's answers or
+reactions file under ``--code`` not the one the try read, by its SHA-256 in
+``run_case_command.json``, among others), 3 a start refused (the first, or one after an
+arm that ended HYSYS), 4 a session error (a start that failed, a process that could
+not be ended), 5 a protected hash changed, 8 an error, 9 a HYSYS may be left, 11 the
+wall deadline, or too little time left before an arm."""
 
 from __future__ import annotations
 

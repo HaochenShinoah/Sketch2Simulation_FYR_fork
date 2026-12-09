@@ -2,6 +2,11 @@
 ``VehicleSafety``, ``BraninCurrin``, ``DTLZ``, ``DTLZ2`` and ``C2DTLZ2``) and
 ``botorch/test_functions/synthetic.py`` (``Branin``), read in the fork's ``.venv`` on
 2026-11-28; MIT licence, copyright Meta Platforms, Inc. and affiliates.
+
+* **VehicleSafety** (d = 5 on [1, 3]^5; f1, f2, f3): BoTorch's three polynomials
+  (:data:`VEHICLE_SAFETY_POLYNOMIALS`); BoTorch cites R. Tanabe and H. Ishibuchi, "An
+  easy-to-use real-world multi-objective optimization problem suite", Applied Soft
+  Computing 89, 2020.
 """
 
 from __future__ import annotations

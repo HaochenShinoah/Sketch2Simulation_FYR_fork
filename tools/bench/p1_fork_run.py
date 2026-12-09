@@ -1,3 +1,20 @@
+"""R-S1 part P1: the one fork re-run of the pipeline on a drawing, under the light gate.
+
+Starts ``python -m sketch2sim.pipeline <image> --output-dir <run>/fork/outputs --log-dir
+<run>/fork/logs`` from the main checkout (its own code), with a process census before and
+after, a wall deadline that ends only the pipeline's own process tree, the protected
+hashes before and after, the marker file, and the run's record. Then it writes
+``fork/fork_input.json`` (written_by "hand") from that record, and the SHA-256 of every file
+of the run folder. It never ends an AspenHysys.exe: a HYSYS left behind keeps the marker.
+
+Order: the marker is made first (exclusively), then the other markers are looked for again,
+then the census; so no other stream can pass its own marker check while this run starts.
+
+Exit codes: 0 pipeline exit 0 and clean; 1 pipeline exit not 0; 2 refused before the start;
+5 a protected hash changed; 9 a HYSYS left behind or an error after the start (marker kept);
+11 the wall deadline.
+"""
+
 from __future__ import annotations
 
 import argparse

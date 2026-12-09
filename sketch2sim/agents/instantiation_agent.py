@@ -1,3 +1,5 @@
+"""Instantiation Agent (B2): unit operations and material streams (Steps 4-5)."""
+
 from __future__ import annotations
 
 import json

@@ -1,3 +1,5 @@
+"""One dedicated cs4 first E1 may bind the accepted Run 6 producer without a permanent D15 store."""
+
 from __future__ import annotations
 
 import json

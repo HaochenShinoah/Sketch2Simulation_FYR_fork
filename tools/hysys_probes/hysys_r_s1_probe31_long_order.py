@@ -1,3 +1,45 @@
+"""R-S1 probe 31: one bench run of the whole long order of STRUCTURE.md 6.1 (amendment 11, 11.3, item 4) through the
+general steps' public functions only: recycle_step.seed (the answer cold_seed for every tear, under round 0's hold),
+recycle_step.closing_order (the loop test), recycle_step.close, and reaction_step.run in mode build and in mode
+closed_loop. No private function of a step is called from here.
+
+On a fresh copy of the passed D0 case (no bed volume from an earlier closed loop), the parts in their fixed order, each
+with its pass test; a part that fails its pass test ends the run there, recorded (a bench driver has no free rounds):
+  1. round0: under one hold every slot value but the column's specifications, the tee splits and the tears' estimates
+     (the bench manifest's values upstream and downstream of the beds, the column's stage pressures), every column
+     specification made inactive (a bench difference: 6.1's round 0 leaves the specifications alone; this is the
+     bench's stand-in for rule 16's deactivation of the fork's specifications, so that the reaction step's releases
+     run with the column at rest; part 3 makes the start pair active); then under the same hold recycle_step.seed with
+     the answer cold_seed for every Recycle (held_by_caller); one release; then each tee's split with the solver free
+     (fact F1). Pass: every write reads back, the seed step reads ok and found a seed for every Recycle, every split
+     reads back.
+  2. reaction: reaction_step.run, mode build (the set, the beds sized on the open loop). Pass: every bed solved, met.
+  3. column_start: the column on its start pair only (the bench manifest's start-up specifications and goals, D1's
+     order), one release, the run. Pass: converged, the degrees of freedom read 0, every product's flow known.
+  4. open_loop: no action. Pass (the bench's stand-in for status.read_status): the column converged, every Recycle
+     ignored, every bed's outlet known.
+  5. recycle:<name> for each loop without a column (closing_order's without_column, in the tears' order):
+     recycle_step.close. Pass: this Recycle and every earlier one converged; the column converged.
+  6. reaction_resize: reaction_step.run, mode closed_loop, max_passes 1. Pass: every bed solved, each bed's own sizing
+     met (sizings_met).
+  7. column_final: the switch to the final pair and a run (the bench manifest's final specifications; D1's retry from
+     the start pair once; a bench difference: as in probe 30c and D1, the switch's writes are made with the solver
+     free, where the builder's column step holds them). Pass: converged, the degrees of freedom read 0, every
+     product's flow known, the final pair active.
+  8. recycle:<name> for each loop through a column (closing_order's through_column): recycle_step.close. Pass as 5.
+  9. reaction_closed: reaction_step.run, mode closed_loop (its cap BED-PASSES-MAX); then the column and every Recycle
+     read once more. Pass: the step's met (its end snapshot), the column converged, every Recycle converged.
+ 10. done: the case saved with the solver free (the bench's stand-in for loop_result.json: the saved file's hash).
+After each part a snapshot (the column, each Recycle's state and iterations, each bed's volume and outlet against the
+sheet's limit); no checkpoint case per part (a bench driver). At the end the distance of the tears to probe 25's
+(--reference-record) and of the bed volumes to the P7 try's (--reference-beds). Bench driver: the bench inputs and cs4
+names stand here (it reads the bench manifest itself); the steps get none of them but the close settings that probes
+25 to 30c used (sensitivity 1, the manifest's value, and the cap 50). Before the marker: the inputs, the loop test
+over every Recycle, a temperature limit at the reactor, and each step's own parameter check for every call the run
+makes. Frozen once run. The gate, the block and the bench pieces are probe 30c's, copied; probe 30c's driver-side cold
+seed, resize and outer pass are gone (the steps hold them now).
+"""
+
 from __future__ import annotations
 
 import argparse

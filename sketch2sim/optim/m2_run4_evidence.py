@@ -1,3 +1,5 @@
+"""Reconstruct the released Run 4 comparison from its registered terminal evidence."""
+
 from __future__ import annotations
 
 import json

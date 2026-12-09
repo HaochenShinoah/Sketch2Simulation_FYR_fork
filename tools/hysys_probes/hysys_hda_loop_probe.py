@@ -1,3 +1,15 @@
+"""HYSYS COM probe 3: an HDA-like recycle flowsheet as an optimizer black box.
+
+Builds, through COM only, the skeleton of the toluene hydrodealkylation case (cs4):
+feeds -> mixer (+ recycle gas) -> heater -> conversion reactor (reaction set built through
+COM) -> cooler -> separator -> tee (purge / recycle) -> Recycle op -> mixer; separator liquid
+-> valve -> distillation column (total condenser). Then measures what the optimization loop
+needs: time per evaluation with the recycle and the column, convergence signals (Recycle
+RecycleConvergence enum, ColumnFlowsheet.CfsConverged, -32767 sentinels), a deliberately
+unconvergeable case (no purge), an Adjust block for a production target, a conversion change
+in the reaction set, and the kinetic reaction type string. Records one JSON line per step.
+"""
+
 from __future__ import annotations
 
 import json

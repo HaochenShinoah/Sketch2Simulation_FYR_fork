@@ -1,3 +1,211 @@
+"""HYSYS COM probe 19 (P19): probe 18's re-creation of HDA Set on SRK, then the release and probe 14's sequence, read.
+
+Run 1d of docs/optimization/M1_RUN_PLAN.md (section 2.5), decided on 2026-11-28 by the orchestrator in auto mode, under
+Haochen's delegation and for his confirmation. On 2026-11-28 probe 18 (hysys_cs4_srk_recreate_watch.py, run 1c) removed
+HDA Set from the live package of the converged closed-loop cs4 case (the reads after the removal read the case's reactions
+empty: that HDA went with the set is inferred, facts file section 21), switched the package to SRK, re-created the set and
+the reaction by probe 11's build, associated the set and ended the basis change. Then, outside the basis change with the
+solver still held, HDA's stoichiometry read -32767 and its six Arrhenius parameters and its heat of reaction raised
+E_FAIL (probe 18 recorded these reads, never as a stop), and R-101's ReactionSet, whose write returned, did not read back:
+probe 18 stopped on that read-back by its rule, before the release (facts file section 21). Whether these reads need a
+release or a solve is untested. In probe 14's part 0, in a new SRK case, after EndBasisChange and before any solve, the
+law read through the handle Reactions.Add returned read as written, and only its heat of reaction raised (its record
+0.basis); the heat read -41,952 only after the PFR was solved (0.rewrite; facts file section 18). No probe has released
+the closed loop after this sequence. Probe 19 makes probe 18's sequence again, records R-101's read-back instead of
+stopping on it, reads the law after EndBasisChange through the handle the build used as well (which separates the handle
+from the state), and goes on: the release, probe 14's sequence after it, and the same reads after each (which test the
+solve); nothing is saved. Its purpose (the rule of two runs in a row that stop short): every step it reaches ends with a
+classified outcome, in the summary's "outcomes" and the log's "outcome" records (3.pre_release_windows is a window sample,
+not a classified step: it has a record, and an outcome only when it stops the run), and three questions are answered or
+classified as not reached, in the summary's "questions": do the reaction's reads come back after the release; does R-101
+read the new set then; does the closed loop converge on SRK with the re-created set.
+
+The steps, on a copy of the probe-11 oracle (results/probe19_work_main_<stamp>.hsc; the oracle itself is never opened):
+  1  as probe 18's: the copy opened and checked as probe 14's part 1 checked it (on a subset of its reads): a stop (exit
+     7) if it does not read as the oracle
+  2  as probe 18's: probe 15's caps under the hold (T-101 1000, the recycles 20), read back; one release (the baseline)
+     and, when T-101 then reads unconverged or its products unknown, one cf.Run() (E1's follow-up): a stop if a cap does
+     not read back or the case is not converged after them. The caps hold to the end (nothing is saved)
+  3  probe 18's sequence, each step in its own deadline block of 120 s, each call recorded as soon as it returns, with no
+     retry of the same call:
+       3.before, 3.hold, 3.start_basis_change, 3.remove, 3.switch, 3.recreate, 3.associate, 3.end_basis_change
+                         as probe 18's, with its judged reads and its stops: outside a basis change, the case as run 1b
+                         found it; the hold; inside one basis change with the solver held, HDA Set removed from the
+                         package's sets (by name; by position only after a COM error that is not a wait), the package to
+                         SRK, HDA Set (and HDA, when it went with the set) built by probe 11's build in its order, the new
+                         set associated with the package; EndBasisChange. Probe 18's stops in 3.remove stand: HDA Set by
+                         name in the case and R-101's set through a fresh handle stop the run when they still find HDA
+                         Set; both Counts, the old handle's reads, the package's sets after ReactionSets.Add and the law's
+                         comparisons never stop it
+       3.after_reads     outside the basis change, the solver still held: probe 18's judged reads, with their stops
+                         (CanSolve still held; the package SRK; HDA Set on the package; the case's sets exactly
+                         ["HDA Set"]; HDA among the case's reactions and active in HDA Set). Recorded only, never a stop,
+                         as in probe 18: the caps (read, never written), R-101's set through the handle taken before the
+                         hold, and HDA's law, read through rpm.Reactions.Item (as probe 18 read it: 3.after_reads.law)
+                         and, new, through the handle the build used (the one Reactions.Add returned; on the kept path the
+                         one Reactions.Item gave inside the basis change: 3.after_reads.law_build_handle), each compared
+                         with 3.before's. P19 fix round 1 (M-c): a process gone in these reads gives the step "the process
+                         went away (...)", never "ok"
+       3.r101_set        as probe 18's: R-101's ReactionSet written once, always, with the case's HDA Set, through a
+                         handle taken in this block (probe 11's order and way). The write refused, or not attempted
+                         because R-101 or the set could not be read, is a stop, as in probe 18 (in run 1c the write
+                         returned). Changed: its read-back, through that handle and through the handle taken before the
+                         hold, is recorded only, never a stop (probe 18 stopped on it); a process gone in it gives the
+                         step "the process went away (...)" and ends the run as a stop (P19 fix round 1, M-c)
+       3.pre_release_windows   as probe 18's: one monitor sample (Win32 only), not a classified step; a dialog (#32770)
+                         that reads visible and is new since the step-3 baseline is a stop, with its title and child texts;
+                         any other new window is recorded, never a stop; a window read that failed is recorded as failed.
+                         P19 fix round 1 (M-a): when it passes, its sample becomes the window baseline for 3.release and
+                         step 4 (their classification, their stops' windows and the deadline's outcome), and the record
+                         3.pre_release_windows.baseline says so: in run 1c five windows were new since the step-3 baseline
+                         by 3.r101_set, none of class #32770 (facts file section 21), and against that baseline a stall
+                         with no new window would read "waiting: a new window of another class"
+       3.release         as probe 18's: the release under the deadline of 330 s; its write raising, or a wait for
+                         IsSolving that does not end normally, is a stop; its outcome carries CanSolve's read-back (P19
+                         fix round 1, M-f)
+  4  after the release, each part in its own deadline block. The reads and the results of step 4 are recorded, never
+     judged; a COM error raised outside the guards (at a call of probe 14's sequence that is not made through safe()), or
+     the process gone with no deadline acting, ends the run as a stop (exit 7), as in every step (P19 fix round 1, M-h):
+       4.reads_after_release   (120 s) the reads below, right after the release
+       4.after_release   (330 s) probe 14's part 2 after its release: cf.Run(), up to two settle passes, the state
+       4.retry           (330 s) only when T-101 then reads unconverged or its products unknown: probe 14's one stated
+                         retry, T-101 from its start-up specifications, then on its three final specifications again
+       4.after_retry     (330 s) after the retry: up to two settle passes, the state
+       4.reads_after_sequence  (120 s) the reads below again, after probe 14's sequence
+     The reads, in three parts, each recorded as soon as it returns and kept for the questions (the summary's "reads")
+     only when it returned while the process was there (P19 fix round 1, F4): the law, HDA's law through
+     rpm.Reactions.Item (the lookup apart from the member reads) and through the handle the build used, one record each,
+     each compared with 3.before's (for the record) and with the law probe 19 writes (for the question), its heat of
+     reaction read with them, never compared; the links, R-101's set through a fresh handle, its three calls apart (the
+     lookup, ReactionSet, name), and through the handle taken before the hold, HDA Set's active reactions, and the
+     package's and the case's sets (two reads the decision does not name: added); the state, probe 14's state, in safe()
+     (the package, T-101's flag, iterations and products, both recycles' RecycleConvergence and iterations, the unknown
+     streams and the conversion over R-101, probe 11's definition), and every stream's molar flow read again, kept apart
+     from the unknown streams (a value, the sentinel, or the raise). Then one window sample (Win32 only; its new windows in
+     the step's record and outcome, never a stop: M-b). Probe 18's step 4 read no duty, and none is read
+The case is closed without saving.
+
+How this run differs from probe 18's (run 1c): R-101's read-back after its write no longer stops the run (probe 18
+recorded the law's reads after EndBasisChange too, never as a stop: run 1c stopped only on R-101's read-back); HDA's law
+is read through the handle the build used as well; step 4 reads the law, R-101's set and the state after the release and
+again after probe 14's sequence, and each of its parts runs in its own deadline block (probe 18 ran its step 4 in one
+block of 330 s), so that the retry and the settle passes after it get their own bound and a stall is named by the part
+it came in (the column run and the first settle passes share 4.after_release's block); the window baseline is taken again
+before the release (M-a); the watchdog is 1800 s (probe 18's 1200 s), above the sum of the start-up, the open, the
+release, step 4's three blocks of 330 s and the quit, about 1500 s (77 + 10 + 4 x 330 + 90), so that four long blocks that
+each return before their deadlines are not cut by it; the summary answers the three questions. Steps 1 and 2, probe 18's
+step 3 up to 3.end_basis_change and its judged reads after it, the monitor, the deadlines of steps 1 to 3 and the rule
+that nothing is saved are probe 18's.
+
+The harness is probe 18's, as amended in its fix rounds 1 and 2 (2026-11-28): a stop writes its outcome first, then takes one monitor
+sample and keeps the windows new since the baseline, with their texts (or the failed window read), in a record
+"stop.windows" merged into that outcome, and the monitor's summary classifies the step that stopped (also when the close
+was ended by its deadline after the stop); an exception at a call (one not made through safe()) gives the step that was
+running its outcome: a COM error (pywintypes.com_error, an error whose text carries an RPC_GONE code, an AttributeError
+whose text starts with "<unknown>.", pywin32's form for a member lookup that failed on a server that has gone (P19 fix
+round 1, M-d: facts file section 19), or any error once a COM error has said that the process is gone) "raised: ..." (or
+"the process went away (...)"), and the run ends as a stop (exit 7), every reached step classified; an error that is not
+a COM error (a bug of the probe, or the session's error when its own HYSYS could not be ended after a deadline) "raised
+(not a COM error): ...", and the run ends in the error exit as before (exit 1); once a COM error has said that the
+process is gone with no deadline acting (a crash),
+no step is entered, and after step 4's last block the run does not go on: every reached step without an outcome gets "the
+process went away (gone at <step>)" and the run ends as a stop (exit 7); RPC_S_CALL_FAILED_DNE counts as the process
+gone (RPC_E_DISCONNECTED does not: a live server can give it for one disconnected object); before HYSYS starts, the
+probe-11 oracle's sha256 must be the recorded one (exit 6), and a stamp whose log, summary or work copy exists is
+refused (exit 2); the summary keeps the session's exit record (quit, killed), and classifies 3.release only when it was
+reached; the sample before the release gives the windows only, no CPU verdict; values that are not plain are recorded
+as their repr(), never through str() (a COM call). P19 fix round 1 (M-e): at the end an oracle that cannot be read is read
+again, up to 5 times 1 s apart, before it counts as changed or unreadable (exit 6).
+
+What is measured outside COM, by the monitor thread every 5 s from just after the start to the close (it never calls HYSYS): the CPU
+seconds of the session's own AspenHysys.exe and whether it has exited, its working set, its top-level windows
+(handle, class, title, visible) and, for a dialog of class #32770 or a window new since the baseline, its child
+windows' texts; the CPU seconds of each sqlservr.exe. The step a deadline ended is classified from its own samples by
+probe 15's rule: "solving" at 0.5 CPU s per s or more over the last 60 s; below 0.05, "waiting: a dialog (#32770)",
+"waiting: a new window of another class" or "waiting: no new window"; else "unclear". If a box appears, the record
+keeps whether it reads visible and its text. The classification is derived from the samples, not a HYSYS reading.
+
+Exit codes: 0 the release after the re-creation returned and step 4 ran (whatever the state); 7 a stop: a step's
+outcome is not the one the next step needs (the summary's outcomes name it), a COM error at a call or the process gone
+with no deadline included; 8 a deadline ended a step (deadline_step names it); 1 an error that is not a COM error (a bug
+of the probe, the step's outcome "raised (not a COM error): ...", the traceback in the record; or the session's error
+when its own HYSYS could not be ended); 2 bad arguments, or a stamp already used; 3 the run's watchdog; 4 the start
+check refused; 5 an input is missing or unreadable; 6 the probe-11 oracle changed or could not be read at the end (read
+again up to 5 times, 1 s apart), or is not the recorded one. The run meets its purpose when it ends with 0, 7 or 8, every
+step it reached has an outcome and each of the three questions is answered ("yes" or "no") or classified as not reached
+("not reached: ...") (the summary's "purpose_met" and "questions").
+
+The three questions (the summary's "questions"), each answered from its own part of step 4's reads (the summary's
+"reads"), whatever the reads step's outcome, and only from reads that were made (P19 fix round 1: F2 to F5):
+  law_after_release     do the reaction's reads come back after the release: from the law part of 4.reads_after_release,
+                        the read through rpm.Reactions.Item: "yes" when the eight members of HDA's law that run 1c could
+                        not read after EndBasisChange read back: the stoichiometry and the six Arrhenius parameters as
+                        probe 19 writes them (probe 11's definition, within REL_TOL; not 3.before's read, so that a law
+                        that could not be read before the hold cannot make the answer "no"), and the heat of reaction as a
+                        real number (read, never compared; the sentinel tested exactly, never through num()); "no"
+                        otherwise, with the members that do not (a read that raised E_FAIL, as in run 1c, counts so);
+                        "not reached: the lookup raised (...)" when rpm.Reactions.Item itself raised, and "not reached:
+                        ..." when a member's read was not made: rejected (RPC_E_CALL_REJECTED), a disconnected object
+                        (RPC_E_DISCONNECTED), the process gone (an RPC_GONE code), or a member lookup that failed
+                        (pywin32's AttributeError "<unknown>.X", the form probe 15 recorded after its kill). Given with it: the same through the handle the build used (build_handle),
+                        the heat of reaction as read, and both after probe 14's sequence (after_sequence and
+                        build_handle_after_sequence)
+  r101_after_release    does R-101 read the new set then: from the links part, R-101's set through a fresh handle, its
+                        three calls apart (the lookup, ReactionSet, name): "yes" when the name reads "HDA Set" (this rests
+                        on the name only: the name cannot tell the new set from the old one, facts file section 21; the
+                        conversion over R-101, given with loop_converges, shows whether R-101 reacts); "no" when
+                        ReactionSet or name raised (E_FAIL, as in run 1c) or the name differs; "not reached: ..." when the
+                        lookup raised, or a read was not made (as for law_after_release). Given with it: which call
+                        raised, the read through the handle taken before the hold, and the answer after the sequence
+  loop_converges        does the closed loop converge on SRK with the re-created set: from the state part of
+                        4.reads_after_sequence: "yes" when T-101's CfsConverged read True, both recycles'
+                        RecycleConvergence read 1 (Converged) and every stream read a flow; "no" when all of these were
+                        read and one is not so (T-101 False, a recycle another value, a stream at the sentinel); "not
+                        reached: ..." when the state could not be read or one of these reads raised (each named). Given
+                        with it: the conversion over R-101 (a converged loop with R-101 converting no toluene is "yes"
+                        with that conversion: run plan section 2.5 says what it bears on), T-101's and the recycles'
+                        flags, probe 14's unknown streams and the streams' reads
+  A question whose part did not return while the process was there is "not reached: ..." with that reads step's outcome:
+  "<step> ended with '<status>'", "<step> not entered (<status>)" for a step that was refused, "<step> reached, ended
+  without an outcome (<the run's status>)", or "the run ended before <step> (<the run's status>)".
+
+COM members. The calls are probe 18's, with these additions: HDA's law read after EndBasisChange through the handle
+the build used; after the release and after probe 14's sequence, the reads of step 4 (HDA's law through
+rpm.Reactions.Item and through that handle, its heat of reaction, R-101's set through a fresh handle (the lookup
+case.Flowsheet.Operations.Item, ReactionSet and name, each apart) and through the handle taken before the hold,
+rpm.ReactionSets.Item("HDA Set").ActiveReactions.Names, the package's and the case's sets, probe 14's state, every
+stream's MolarFlow again); and probe 14's part-2 sequence after the release (probe 18's step 4, which run 1c did not
+reach). The return values of StartBasisChange, Remove, AssociateFluidPackage and EndBasisChange are recorded.
+The helpers are probe 18's (probe 17's, probe 15's and probe 14's, amended), named where they are defined; probe 11's
+constants A1 and E1 are copied with their derivation. Nothing is imported from another probe.
+  FIRST EXECUTION  the release after the switch and the re-creation (run 1c stopped before it; probe 14's release after
+                   its switch did not return; probes 15 and 17 never reached one)
+  FIRST EXECUTION  probe 14's sequence after that release, on SRK (cf.Run(), the settle passes, the retry from the
+                   start-up specifications; the retry on the closed loop is a first execution on any package: probe 11
+                   switched the specifications on the open loop)
+  FIRST EXECUTION  HDA's law read after EndBasisChange through the handle the build used, a first execution in this
+                   state (run 1c read it there only through rpm.Reactions.Item; probe 14's part 0 read its law through
+                   the handle Reactions.Add returned after EndBasisChange, in a new SRK case: facts file section 21).
+                   Unconditional, and before the release, on a handle that may be stale: a crash there is bounded and
+                   classified, and costs the release
+  FIRST EXECUTION  HDA's law, its heat of reaction, R-101's set, HDA Set's active reactions and the two lists of sets
+                   read after a release and after a solve of this case (the heat of reaction's earlier reads: facts
+                   file sections 12 and 18)
+  FIRST EXECUTION  Remove by position on the package's collection (only if Remove by name raises a COM error that is not
+                   a wait; run 1c removed by name)
+  FIRST EXECUTION  the activation of a kept HDA in the new set (only if HDA stays in the case; in run 1c it did not)
+Run 1c made probe 18's other first executions (facts file section 21): the Counts of both lists of sets, rpm.Reactions,
+the set by name after the removal, R-101's set through a fresh handle, the switch with no set listed, ReactionSets.Add
+of the removed set's name, the build and the association on the live SRK package, EndBasisChange after them,
+ActiveReactions.Names of the re-created set, and R-101's write after EndBasisChange (it returned, its effect unknown).
+Section 21 records HDA's law after EndBasisChange and R-101's read-back after its write as negative. Known limits: the
+reads of step 4 take new handles through rpm.Reactions.Item, rpm.ReactionSets.Item, Operations.Item (as 3.after_reads
+did through the first three) and probe 14's state(), and read through the handles taken before the hold (the package's, the reaction
+manager's, R-101's old one) and the handle the build used, so that a handle gone stale shows as a read that raised;
+BaseComponent reads as a COM object, which the law's comparison writes as its repr(): the comparison of that member
+compares two reprs, not two components (a limit kept from probe 18).
+"""
+
 from __future__ import annotations
 
 import argparse

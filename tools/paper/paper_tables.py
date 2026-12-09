@@ -1,128 +1,27 @@
-"""The paper tables (sprint stream P-S1, task 6 of BRIEF_P-S1_audits.md; stage N6).
+"""The chain waits for the search child the deadline it gave it (``given``),
+plus ``verify_wait_s``, plus its grace of 5 minutes (C-R's ``child``): beyond the search's
+limit by ``verify_wait_s`` plus the grace where ``given`` equals the limit, and by less
+where the command's time left less.
 
-One command writes every table of the paper that P-S1 owns, each as Markdown and CSV, with a
-manifest of its inputs::
-
-    python -m tools.paper.paper_tables --out DIR
-        [--chain-run DIR ...] [--search-run DIR ...]
-        [--parts-ref REF] [--campaign FILE ...] [--campaign-ref REF:PATH ...]
-        [--test-limits FILE] [--card-file FILE ...]
-
-1. ``values_by_origin``: per chain run folder (``--chain-run``), the case and the count of
-   each origin of ``tools/paper/values_by_origin.py`` (the row "section feed from the
-   published solution" in a section run, the cold seeds), and whether its checks pass; a run
-   that stopped before its base reads "no base".
-2. ``audit_counts``: per run folder (chain and search), the no-cs4 audit's file
-   ``audit/no_cs4_audit.json`` (hits, import and string hits, comment mentions, listed,
-   allowed by class, registry and fork text mentions, the commit and the token list's
-   SHA-256) and, when present, the open-book audit's file ``audit/open_book_audit.json``
-   (passed, values of origin web, check (f) run or not); "no audit file" when it is absent.
-   Per chain run folder, the prompt audit's file ``prompt_audit.txt`` (C-R): its result
-   line, and its hits by place as the file lists them: in a prompt outside its card blocks;
-   inside a card block of a prompt; in the drawing reader's answer or the fork's script.
-   Then the hits that the result rests on (marked neither "also a value of the sheet" nor
-   "printed on the drawing"), in all places and inside a card block. The hits inside card
-   blocks stand apart from the other hits (amendment 133, 133.4, item 6 (c)); they count
-   toward the result as the file counts them, so a run with the cards on whose counted hits
-   all lie inside card blocks is read by these columns, not by its result alone (133.4,
-   item 5 (b)). A count is of the file's hit lines (one per line id or text, place and
-   mark). The file's own counts are checked against its hit lines (each place's heading, the
-   line of all hits, and the line of the hits that the result rests on against the hit lines
-   with no mark): a difference is a problem. "no prompt audit file" where it is absent; a
-   search run folder holds none, and its cells stay empty. A file of a build before 8b509906
-   (2 Dec, 21:19 UTC) lists its hits by no place: its result is read, and that is reported
-   as a problem. With ``--search-only`` the folder's own file is read, which searches every
-   logged prompt under the folder (the attempt's kept file is not read).
-3. ``parts``: ``PARTS.md`` rendered with its evidence checked (``render_parts.py``), at
-   ``--parts-ref`` (default ``origin/sprint/dec7``); skipped with ``--parts-ref none``.
-4. ``campaign``: every started run of the campaign, from ``REHEARSALS.md``, from the sections
-   of progress notes whose heading (level 2 or lower) begins with "Rehearsal", and, for the
-   tests, from ``ATTEMPTS_B.md`` and ``ATTEMPTS_C.md`` (``--campaign FILE`` or
-   ``--campaign-ref REF:PATH``). Every row of a table whose header has a column that begins
-   with "Level" is one started run; rows after a blank line under the same heading continue
-   the table. A run is counted once: a row that names a run folder already counted (column
-   "Run folder"), and a source whose bytes were read already, are dropped and reported. The
-   level is the first ``L0`` to ``L5`` in the row's level cell (a cell with two different
-   levels is reported). The columns follow RULES.md section 2.1: started (every row); built
-   (L1); converged and accepted (L2: the base case runs, accepted and searchable); search ran
-   (L3); front and report (L4). Only the case, the level and the source of a row are used.
-5. ``agent_calls``: per run folder, the agent calls of the chain (``basis``, ``reader``,
-   ``builder``, ``reviewer``) beside those of the search (A1 to A4), from the harness's files
-   (``load_run.chain_and_search_agents``): calls, tries, accepted tries, fallbacks, tokens. A
-   search folder that lies inside a chain folder given too is read once.
-6. ``use_beside_limits``: one budget rule for every case (Haochen's word of 3 Dec, about
-   00:01, point 6; R41): each run's use beside its limits, and beside the limits of the
-   tests' command lines (``--test-limits FILE``). The search side is the key ``USE_KEY`` of
-   ``paper_summary.json`` in each ``search/<id>/`` of a launcher's run folder (A-S1); the chain
-   side is the file ``CHAIN_USE_FILE`` of a chain run folder (C-R). Both are read in one form:
-   a list of ``{"what", "use", "limit", "unit"}``, or a mapping from ``what`` to ``{"use",
-   "limit", "unit"}`` (``used``/``value`` read as ``use``; ``cap``/``budget``/``deadline`` as
-   ``limit``). The key and the file are named as A-S1 (a8d9fb5, f967e96) and C-R (09f6fb0)
-   built them, both in the list form. A ``limit`` may be null (A-S1's entries; C-R's for a
-   copied fork): such a row has no ``share_of_limit``. C-R's entries carry one more key,
-   ``given``: the minutes a stage was given to run (below its cap where the command's own
-   time left less; 0 for a stage not started for want of time; null for a copied fork),
-   shown in its own column beside the limit and never read as one. Values are shown as the
-   records hold them (C-R writes minutes to 4 places, so 0 shows as ``0.0``).
-   On the chain's rows of the search, ``verify_wait_s`` is the key of the search's line of
-   the chain's ``status.jsonl`` (amendment 117, 117.6, item 2 (a); a name that
-   ``STRUCTURE.md`` is to take, amendment 133, 133.4, item 7): the part of the chain's wait
-   for the launcher's cold verification, in seconds whatever the row's unit (divide it by 60
-   to compare it with ``limit`` and ``given``), shown beside the search's limit (133.4, item
-   6 (a)). The chain waits for the search child the deadline it gave it (``given``),
-   plus ``verify_wait_s``, plus its grace of 5 minutes (C-R's ``child``): beyond the search's
-   limit by ``verify_wait_s`` plus the grace where ``given`` equals the limit, and by less
-   where the command's time left less. The lines of the search in ``status.jsonl`` and the
-   entries of the search in the file (``search``, and in a retry ``search_stopped_<n>
-   search`` before it) are paired in their order. Where their numbers differ, only the entry
-   ``search`` gets the key, from the last line of the search (the folder's own search); where
-   a line of ``status.jsonl`` cannot be read or is torn, no entry gets it; either is reported
-   as a problem. Empty where the line holds no such key, and where the folder holds no
-   ``status.jsonl`` (reported as a problem, amendment 144, 144.3).
-   ``--test-limits`` is a file ``{"format": "s2s-test-limits-1", "limits": {what: {"limit",
-   "unit"}}}`` taken from the tests' command lines once they are fixed at the tag: limits
-   only, never a value of a test.
-7. ``handbook``: the handbook cards of each agent whose cards were on (amendment 119; the
-   page ``briefs/HANDBOOK_RAG_2026-12-04.md``, section 7, P-S1's row, and section 10, item
-   6), one row per agents folder (as in ``agent_calls``) and agent, named as the switch names
-   it (the harness's ``A1`` is ``a1``). Cards in the file: the rows below the header of each
-   card file whose SHA-256 the call records' ``retrievals`` or the log's lines name
-   (``card_file_sha256``), found among ``--card-file``, the repository's
-   ``handbook_cards.csv`` and its versions in git; the rows as written, beside the count that
-   the tool's loader refused (``cards_refused`` of the log). Retrievals: the lines of
-   ``agents/handbook_log.jsonl`` (K-S1's log, one line per query), in all, by ``mode`` and by
-   the ``stage`` of the cards each returned. Cards shown: the ids in each call record's
-   ``retrievals.ids``, for the calls that sent a prompt, never read from the log (amendment
-   133, 133.4, item 6 (b)); A1's ids include the returned cards that stand as handbook rows
-   shown, not in its card block, and they count as shown (the page, section 5, step 2, as
-   amended at 128.5). Cards named: the ids under a key
-   ``cards`` in the accepted answer of each call record (the basis agent's ``package.cards``
-   and ``column.cards``, A1's ``cards`` per variable, a remark's, a proposal's), with those
-   named but not shown in the same call. A record whose ``retrievals`` names an
-   ``error_class`` or holds no list of ids is a retrieval that failed (amendment 121, 121.4,
-   item 3): the record of the harness's ``failed_retrieval`` (amendment 123, 123.3 (a)); the
-   record of an unexpected error of K-S1's tool, outside its stage 2, which the tool absorbs:
-   mode ``exact_only``, an ``error_class``, its seqs, and the card file's SHA-256 where the
-   file had loaded (the advising session's ruling of Fri 4 Dec, 20:49); and any other record
-   without a list of ids. Its seqs and its card file are read where it holds them; its call
-   shows no card, whatever the log's lines under its seqs list (133.4, item 6 (b)), and every
-   card its answer names is named and not shown. A failure of the
-   tool's stage 2 (the embedding call's deadline or error, a pin mismatch) gives mode
-   ``exact_only`` with the exact cards and no ``error_class``: a call that showed those cards.
-   From B-S2's 263ae15a on (the page, section 3, item 11, as amended at 128.5), a failed
-   record keeps the seqs of a retrieval that had returned before the exception at the call
-   site, so its log lines stand in its call record; a failed record of an earlier build holds
-   no seqs, and its lines are among those that the row's note counts as lines in no call
-   record. A retrieval with an empty list of ids and no ``error_class`` is a call that showed
-   no card. An agents folder with no log line and no record with ``retrievals`` gives no row
-   (every agent's cards off).
-
-It reads run folders, committed pages and the card files only, writes nothing but ``--out``
-and never reads a test's run folder or test inputs. Refused (exit 2): a run folder or campaign file under a
-test's run folder (``new_test_*``, ``c_test*``) or a folder named ``test sets``; a run whose
-``run_case_command.json`` records ``--kind test``; an output inside a run folder or inside the
-repository (the worktree or its main checkout). Exit codes: 0 every table written with no
-problem; 1 written, with problems (each in ``paper_tables_manifest.json``); 2 refused.
+Cards shown: the ids in each call record's
+``retrievals.ids``, for the calls that sent a prompt, never read from the log (amendment
+133, 133.4, item 6 (b)); A1's ids include the returned cards that stand as handbook rows
+shown, not in its card block, and they count as shown (the page, section 5, step 2, as
+amended at 128.5).
+A record whose ``retrievals`` names an
+``error_class`` or holds no list of ids is a retrieval that failed (amendment 121, 121.4,
+item 3): the record of the harness's ``failed_retrieval`` (amendment 123, 123.3 (a)); the
+record of an unexpected error of K-S1's tool, outside its stage 2, which the tool absorbs:
+mode ``exact_only``, an ``error_class``, its seqs, and the card file's SHA-256 where the
+file had loaded (the advising session's ruling of Fri 4 Dec, 20:49); and any other record
+without a list of ids. Its seqs and its card file are read where it holds them; its call
+shows no card, whatever the log's lines under its seqs list (133.4, item 6 (b)), and every
+card its answer names is named and not shown.
+From B-S2's 263ae15a on (the page, section 3, item 11, as amended at 128.5), a failed
+record keeps the seqs of a retrieval that had returned before the exception at the call
+site, so its log lines stand in its call record; a failed record of an earlier build holds
+no seqs, and its lines are among those that the row's note counts as lines in no call
+record.
 """
 
 from __future__ import annotations

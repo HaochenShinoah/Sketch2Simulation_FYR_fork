@@ -1,3 +1,13 @@
+"""HYSYS COM probe 5: clean follow-up of probe 4.
+
+Each unit gets its own small, fully specified flowsheet so that a solve failure of one unit
+cannot hide the reads of another. Checks: material-stream HeatFlow read; heater with a duty
+spec; Adjust re-solve behaviour; heat-exchanger specs and UA / duty / LMTD / area reads;
+air-cooler duty by enthalpy difference and OveralUA; the dynamic fired heater in steady state
+versus a heater with fuel accounting; compressor efficiency and head members; Recycle
+sensitivity defaults; the column-internals utility reads on a converged column.
+"""
+
 from __future__ import annotations
 
 import json

@@ -1,3 +1,46 @@
+"""An adiabatic plug-flow reactor beside HYSYS (W10; plan sections 7.6 and 9.7).
+
+A small model with its own enthalpy balance, solved as N well-mixed segments in
+series (the scheme inferred for HYSYS from fits at 20 segments; see below) and as the
+plug-flow limit, for one reaction with a power-law rate on partial pressures or on
+concentrations. Beds can be chained with a side feed mixed in adiabatically between
+them (the two catalytic beds of R-101 with Quench Gas as the cold shot of the second,
+decision 15 (1)), and :func:`close_recycle` is the one-line recycle closure for
+what-ifs.
+
+Its three uses (W10): the fixture that checks a kinetic reactor block when D1
+builds it (units, rate basis, energy balance, segment scheme); the starting volume
+of C2's sizing rule (:func:`volume_for_conversion`, :func:`volume_for_outlet_temperature`
+and, for beds sized by a stated maximum temperature such as Problem 13.11's
+655 C, :func:`size_beds_to_temperature`); and effect numbers for the register and
+the what-if pass. What it never gives: a metric, a bound, an optimum, or a
+judgement on whether a law fits the equipment. A number computed here never
+replaces a HYSYS result in a metric or in the ledger (rule 2 of the plan); nothing
+here costs, optimizes or rates anything, and no function chooses a law.
+
+The physics, stated so that a difference from HYSYS can be read: an ideal-gas
+mixture; enthalpies from the standard enthalpy of formation at 298.15 K plus the
+integral of the ideal-gas heat capacity (:class:`HeatData`); adiabatic, no work; a
+pressure falling linearly with the volume. In the segment scheme each segment is a
+well-mixed tank whose rate is evaluated at its own outlet state, its outlet pressure
+included: the scheme with which three desk models matched HYSYS on probe 10's sweep at
+20 segments within about 0.05 points of conversion, inferred from those fits (facts
+file section 15.4). Probe 13 showed on HYSYS itself that the result depends on the
+segment count, but its volume steps for 75 % at 40 and 80 segments (1.27 and 0.88 m3)
+fall more slowly than 1/n, where these equations halve theirs (1.34 and 0.69 m3): the
+plug-flow limit of these equations (201.6 m3 for the coded law) is not confirmed as
+HYSYS's, and a number at a segment count other than 20 is this module's, not a HYSYS
+value (facts file section 16). The plug-flow limit integrates the extent along the
+volume (classic fourth-order Runge-Kutta). The rate law gives the rate of consumption
+of the reaction's base component per unit of the volume it is written on, in
+kmol/(m3 s); the volume of a :class:`Bed` is that volume (for cs4's catalytic law, the
+bed volume: rate basis ``bed_volume``; a void fraction of 1 in HYSYS).
+
+Units: flows in kmol/h (HYSYS's kgmole/h), temperatures in K, pressures in kPa,
+volumes in m3, enthalpies in kJ/kmol, heat capacities in kJ/(kmol K). Standard
+library only.
+"""
+
 from __future__ import annotations
 
 import math

@@ -1,3 +1,35 @@
+"""The trust region for phase 3 and the scalar predecessor (plan 7.1, B4/A14b; point
+10 of ``orch_decisions_m_optimizer.md``, 2026-11-28, auto mode, for Haochen's
+confirmation).
+
+Decided and built here:
+
+* **Counters** (B4): "success tolerance 3 and failure tolerance max(4, d) are TuRBO's
+  published constants and stay in code"; the failures are consecutive (A14b: "each
+  after max(4, d) consecutive failures at q = 1"), so a success sets the failure count to
+  zero and a failure the success count, as TuRBO's own code does.
+* **Lengths**, on the unit cube of the kept variables: the length starts at
+  :data:`INITIAL_LENGTH` (0.8) and is halved after max(4, d) consecutive failures; a
+  halving below :data:`MIN_LENGTH` (0.5^7) is a collapse (A14b: "seven halvings from 0.8
+  to below 0.5^7"). It is doubled (:data:`EXPANSION_FACTOR`) after 3 consecutive
+  successes, up to :data:`MAX_LENGTH` (1.6): TuRBO's values (Eriksson et al. 2019,
+  Appendix D), not the plan's. d is the kept count.
+* **A collapse**: "the length returns to its initial value and the counters to zero, the
+  centre is chosen again ... and the models keep every row" (A14b); a collapse during
+  which no new row was written ends the loop (B4). A served proposal is a failure (B4).
+* **The box** is TuRBO-1's: centred on the centre, side L x w_i with w_i = lambda_i /
+  (prod lambda_j)^(1/d) from the objective GP's ARD lengthscales over the kept variables
+  (geometric mean 1, so the volume stays L^d), clipped to the unit cube.
+* **The centre and B4's success** are read on the 1-D hypervolume of the eligible rows
+  (:data:`ELIGIBLE_ORIGINS`: ``base``, ``init``, ``backbone``, ``densify``; B3). Centre: the feasible
+  eligible row with the lowest objective; with none feasible, the converged one with the
+  least total violation, ties by the objective (SCBO's rule); with none converged, the
+  base row. Success: the first feasible eligible row, a feasible row that raises the
+  eligible rows' hypervolume by more than a relative 1e-3 or from zero, or, while none is
+  feasible, a row that lowers their least total violation. A14a's plateau reads the same
+  hypervolume (:func:`incumbent`).
+"""
+
 from __future__ import annotations
 
 import math

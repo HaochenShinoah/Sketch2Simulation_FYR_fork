@@ -1,3 +1,12 @@
+"""Sequential acquisitions for decision-17 densification and the scalar analytical harness.
+
+Phase 3 combines qLogNEHVI with the log probability of passing stage 1. A
+ModelListGP supplies the normalized objectives and measured slack models. Missing
+startup evidence leaves the classifier term alone. The scalar predecessor uses
+qLogNEI with its original defaults. Both use the same seeded, single-candidate
+optimizer inside the supplied trust-region box with dropped inputs held.
+"""
+
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping

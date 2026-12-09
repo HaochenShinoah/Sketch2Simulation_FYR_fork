@@ -1,3 +1,19 @@
+"""Retrieval over the HYSYS pure-component list and the mixture recipes.
+
+The Basis Agent asks this module for the HYSYS component names that match a
+feed material (for example ``"Crude oil"`` or ``"Fresh water"``). Retrieval is
+hybrid, as in the original work:
+
+1. exact lookup over the key fields (HYSYS name, full name, formula, mixture
+   name and aliases), then
+2. vector similarity over OpenAI text embeddings (``S2S_EMBEDDING_MODEL``,
+   default ``text-embedding-3-small``).
+
+Document embeddings are computed once and cached under ``RAG/cache/``; the
+cache key covers the embedding model and the full document text, so editing
+``components_list.xlsx`` or ``mixture_recipes.txt`` rebuilds it automatically.
+"""
+
 from __future__ import annotations
 
 import hashlib

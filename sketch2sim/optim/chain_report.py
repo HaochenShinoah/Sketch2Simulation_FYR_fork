@@ -1,27 +1,4 @@
-"""A-S1's chain report and F1 of a chain run (amendment 28, 28.2, item 2, parts (i) and (ii);
-amendment 29, 29.7, items 3 and 5 (a): way (a), the copies, on Haochen's word of 3 Dec 2026).
-
-A base made by the chain takes F1 (the front's verification, its delivery and the front's
-files) and the chain report, never F2's bench report. Both stood in the two modules of the
-bench report, ``pareto_run.py`` and ``nominal_report.py``, which the launcher therefore
-imported. This module holds copies of what they use, so that the launcher imports neither
-module (part (iii): F1 and F2 of a bench base reach the launcher from the bench module, as a
-hook). It holds:
-
-- from ``pareto_run.py``: F1's part of ``finish_nominal_search``, up to its return for
-  ``bench_report=False``, and the 18 names that this part reaches;
-- from ``nominal_report.py``: the chain report (``CHAIN_LEFT_OUT``,
-  ``chain_basis_section``, ``_removals_section`` and ``write_chain_report``) and the 40
-  names that it reaches.
-
-Each block is a copy line for line, with no reworking, made by a script from the two
-modules' ``ast`` line ranges; the two modules themselves stay byte for byte.
-``tests/optim/test_chain_report.py`` holds each copy equal to its original (by ``ast`` and by
-its text, reading both files by their paths), holds this module to the copies and their
-imports, and runs both copies on one stand-in search. F1's copy is called with
-``bench_report=False`` only: F2's part of the original is not copied, so with True the copy
-returns None after the delivery. This module imports neither of the two modules.
-"""
+"""The chain report and F1 of a chain run."""
 
 from __future__ import annotations
 
