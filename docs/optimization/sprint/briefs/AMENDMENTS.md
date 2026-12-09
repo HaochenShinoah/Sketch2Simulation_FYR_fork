@@ -15783,3 +15783,53 @@ W is that of 251.3; the walls and the rules at the head of 251.3 stand. It takes
 
 1. The advising session runs its proof on the final commit and reads the lines of item 5 (b) by eye. The upload follows when that proof and the suite both hold.
 2. `RULES.md` and `STRUCTURE.md` of `release-cleanup` then differ from those of `sprint/dec7` in pointers; the advising session carries the lines over later.
+
+## 260. Wednesday 9 December, 05:28: after 259: THE HEAD TEXTS ARE UPLOADED (the fourth public commit, `adbab9a`); HAOCHEN'S WORDS of about 05:00 and 05:10 UTC (every comment shall go from the code; a text that the code uses is no comment); THE MAP (six readers); THE DECISIONS; THE ORDER FOR REL-S2, part 10: the comments of the 396 files; the suite on machine A; what follows
+
+Written by the advising session on machine A. This commit changes this file alone.
+
+### 260.1 The fourth upload (a record)
+
+1. REL-S2 made the order of 259.3 in one commit, `db4a630` (03:25 UTC). My proof held for its 396 changed `.py` files. The whole suite on it ended at 04:23 UTC with the 24 failed tests of 255.1 and no other (13620 passed, 6 skipped).
+2. At 04:24 UTC the advising session pushed the tree of `db4a630` as one plain commit, `adbab9a`, on top of the public `main` (five commits; one branch, no tag). A fresh clone showed the same tree, 764 files, and 393 of the 539 `.py` files beginning with code. The install lines and the README's own lines had run in a clone of that commit with the exit codes of the third upload.
+
+### 260.2 Haochen's words (typed, 9 December)
+
+About 05:00 UTC, with a picture of `sketch2sim/optim/acceptance.py` in the public repository that shows string statements after assignments: "Thank you, a new task: can you actually remove all the comments in our code, like these in screenshot. Thank you and take your time"
+
+About 05:10 UTC, word for word: `comments means comments in the code, not those things like source "xxxx", just to make sure: )`
+
+How I read them. What goes is what the code never uses: every `#` comment, every docstring of a class and a function, and every string statement that stands alone. A text that the code assigns or passes on is a value and stays. I told him what stays (the record files; lines that a tool reads; statements of source or licence; a text that the code prints as help or that a test reads; only `.py` files), and his second message corrects none of it.
+
+### 260.3 The map (a workflow of the advising session, 05:05 to 05:27 UTC; six readers; their files stand in `C:\work\s2s_comments_check`)
+
+1. THE SET THAT CHANGES is the 396 `.py` files whose head went on 9 December: `git diff --name-only 34ba821 db4a630 -- '*.py'`. The other 143 keep their bytes. They hold every record, among them 13 files that only a hash of their CRLF bytes or a hash prefix in a page pins, the template of the upstream pipeline (its agents find the step marks in its comments by text), six more pipeline files, three fork records and two fork tests.
+2. In the 396 files stand 10665 comments (6396 on a line of their own, 4269 after code), 757 docstrings of classes, 4501 of functions and 1391 other lone string statements: about 27000 lines. 104 bodies hold strings alone.
+3. Ties that the removal would break: two tests read four texts (three in `tools/sprint/run_case.py`, one in `sketch2sim/optim/specification.py`); one test compares `chain_report.py` with `pareto_run.py` and `nominal_report.py` line for line; 16 of the 22 kept heads are read by code or by tests; two live line pointers of pages go into `session.py`; one line of `DATA.md` counts files by a path that stands in a docstring; three sentences of pages speak of the comments of the code. No doctest runs, and no hash pins a file of the 396.
+4. `F_rules.md` of that folder (129 lines) holds the rules and the steps. Its items are cited below by their numbers.
+
+### 260.4 THE DECISIONS (the advising session's, on the points that `F_rules.md` leaves to a person)
+
+1. The comments that a tool reads stay (item 17: `noqa`, `fmt: skip`, `type: ignore`, `pragma: no cover`), as Haochen was told.
+2. The statements of source stay where they stand, word for word (item 18: 11 texts in 7 files), and with them the one comment of `williams_otto.py` that marks a rule as ours.
+3. The five marks DEFAULT that stand only in comments stay (item 33), so that the rule of the pages on defaults stays true. The notes that a copy must equal its twin go.
+4. The 22 heads stay as they are (item 15), and the four texts that two tests read (item 16).
+5. No string that the code assigns, passes on or returns is touched, whatever its name.
+
+### 260.5 THE ORDER for REL-S2, part 10: the comments of the 396 files
+
+W is that of 251.3; the walls and the rules at the head of 251.3 stand. Never open or search `FREEZE.md`. ONE commit of `release-cleanup` on top of `db4a630`, by path. Read first `F_rules.md` and the five findings files of `C:\work\s2s_comments_check`; test a finding before you act on it.
+
+1. THE START. In W at `db4a630`, with nothing uncommitted.
+2. THE SET: the 396 files of 260.3, item 1, and no other `.py` file. After the change the blob ids of the other 143 are those of `db4a630`.
+3. WHAT GOES, by tokens and the syntax tree, never by a text pattern (items 19 to 23): every comment token, every docstring of a class and a function, every other string statement that stands alone. A comment after code goes with the blanks before it. A body that is left empty gets `pass`. A run of blank lines that the removal leaves is cut to the count that stood around it before (at most two at the top level, at most one inside a body). Write UTF-8 without a mark at the start and with LF.
+4. WHAT STAYS (260.4): the first statement of a module when it is a string; the four texts of the two tests, found by their anchors; the tool comments; the 11 statements of source and the comment of `williams_otto.py`; the five marks DEFAULT. Search also for a setting or a library that reads the string after an attribute (for example an option of a model class that takes descriptions from such strings); where one is in use, those strings stay, and you tell me.
+5. ONE RUN, ONE RULE SET for all 396 files, so that the three report modules of 260.3, item 3, stay equal line for line.
+6. THE PAGES (items 9 to 13): the two pointers into `session.py` are found again by their statements; the numbers of `DATA.md`; the wording of `README.md` and `ORIGIN.md` where they speak of the comments of the code; one new paragraph in `ORIGIN.md` (date, rule, files changed, lines gone, texts kept by kind, the checks, and that the audit of the code's comments now counts fewer). The numbers of the README's paragraph on the suite change only if the suite's numbers change. No name of a session, no praise word.
+7. THE PROOF, by a script of your own that is not committed (items 24 to 28): every changed `.py` file compiles; its syntax tree equals that of the old file once the lone string statements are taken out of both and an emptied body holds `pass`; no comment is left but the kept ones, and every kept text is found byte for byte; the other 143 blobs are unchanged; the hash scan gives the same matches as before; the help of the 12 commands of item 7 prints as before; the generated block of the COM facts page still passes its check.
+8. TESTS ON MACHINE A, on Wednesday 9 December between 05:45 and 14:00 UTC, pytest alone, no HYSYS, no model call, after the marker look of 258.3, item 7. First the test files that the map names and those of the changed tools; then commit, push and tell me in at most eight lines (the commit and the tree id; the counts of what went and what stayed, by kind; what you changed in pages); then the whole suite on that commit. It must end with the 24 failed tests of 255.1 and no other, and with the same count of passed tests. If another test fails, tell me its name and what it reads; where it reads a text that went, that one text comes back, unchanged, in a second commit, and the test runs again.
+
+### 260.6 What follows
+
+1. The advising session runs its own proof on the commit (`verify_comments.py`: the syntax trees, the kept texts, the comments that are left), has readers look at the kept texts and at the new words of the pages, and tries the install lines in a clone. The upload follows when the proof, the suite and the trial hold: one plain commit on top of `adbab9a`.
+2. Owed from 259.4, item 2: two pointers of pages that are corrected in `release-cleanup` still stand uncorrected in the pages of `sprint/dec7`, where the files keep their texts and the right numbers are others.
