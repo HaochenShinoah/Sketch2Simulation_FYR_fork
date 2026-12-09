@@ -15887,3 +15887,37 @@ W is that of 251.3; the walls and the rules at the head of 251.3 and of 261.3 st
 ### 262.3 What follows
 
 As 261.4. The advising session's proof takes the 27 files by their syntax trees and comments, and every other changed file by its tokens too.
+
+## 263. Wednesday 9 December, 10:17: after 262: THE COMMENTS ARE UPLOADED (the fifth public commit, `f35e623`); HAOCHEN'S QUESTION of about 10:10 UTC (can the work since the seven runs change a run by mechanism?); what an exact comparison shows; THE ORDER FOR REL-S2, part 12: A CHECK WITHOUT A COMMIT (the conversion of the seven case folders against the JSON of `9f6b2e6`, and the lines of the two scripts); what follows
+
+Written by the advising session on machine A. This commit changes this file alone.
+
+### 263.1 The fifth upload (a record)
+
+1. REL-S2 made the order of 261.3 with 262.2 in one commit, `e836cbb` (08:14 UTC): 358 tool comments cut to their directive, one blank line put back, 27 files formatted. My second proof held for its 154 `.py` files. The whole suite on it ended at 09:12 UTC with the 24 failed tests of 255.1 and no other, 13620 passed, 6 skipped. The install lines and the README's own lines ran in a clone with this tree, with the exit codes of the fourth upload.
+2. At 09:12 UTC the advising session pushed the tree of `e836cbb` as one plain commit, `f35e623`, on top of the public `main` (six commits; one branch, no tag). A fresh clone showed the tested tree. The report went to Haochen at about 09:15 UTC.
+
+### 263.2 Haochen's words (typed, 9 December)
+
+About 08:55 UTC he asked for the limit of calls of COBYQA; the answer from the tree: 24 per run of the backbone in the runs as `case/run_case_study.ps1` starts them, and 30 as the default of the settings workbook.
+
+About 10:10 UTC, word for word: "Can you make sure that our work done, after our 7 tests, including the converter, the html page, and clean up, does not affect our original run by mechanism right? My newest test on the code are a bit difference with preivous test, but reasonable"
+
+### 263.3 What an exact comparison shows (a script of the advising session: `9f6b2e6`, the commit of the seven runs, against `e836cbb`)
+
+1. Of the 514 `.py` files that both trees hold, 143 have the same bytes and 360 the same parsed code (comments, docstrings and layout alone differ). Eleven differ for real: nine test files; `tools/sprint/run_case.py` in two message texts; `sketch2sim/optim/engine/harness/runner.py` in one note text of a benchmark harness.
+2. New: the converter (`sketch2sim/optim/case_sheet/`, 12 files), the results page (`sketch2sim/optim/results_page/`, 3 files and a template), nine test files. Changed files that a run may read: `sketch2sim/optim/web_block_general.txt` (two addresses added: the public repository and its project page) and the two scripts of the case folder, which also moved. The seven settings workbooks and the seven drawings moved with the same bytes. The pinned requirements are equal but for one comment line.
+3. What this comparison cannot show: whether the workbooks of `Test1` to `Test6` convert to the JSON that the runs read (the tree tests this for `cs4` alone), and whether the new script starts the same chain with the same flags. Four readers and a skeptic of the advising session read the scripts, the new packages, the files of a run and the inputs of `cs4` (their files stand in `C:\work\s2s_mech_check`). The rest is the order below.
+
+### 263.4 THE ORDER for REL-S2, part 12: a check without a commit
+
+W is that of 251.3; the walls and the rules at the head of 251.3 stand. Never open or search `FREEZE.md`. Change no tracked file of W and make no commit of `release-cleanup`: work in a scratch folder outside W and remove it afterwards. No HYSYS, no model call, no pytest.
+
+1. THE CONVERSION. For each of the seven case folders at the head of `release-cleanup` (`cs4`, `Test1` to `Test6`): run the converter as `case/run_case_study.ps1` runs it, into the scratch folder. Compare each JSON file that it writes (`answers.json`, `drawing.json`, `source.json`, and `reactions.json` where it is written) with the file of the same name of `9f6b2e6` (in `case_studies/` there): the same bytes; or the same values after parsing; or different. For a file that has not the same bytes, name what differs in form (the order of keys, spacing, line ends, the form of numbers). For a difference by value, name the keys and never a value. Name also each file of `9f6b2e6` that has no partner at the head, and the reverse.
+2. THE RECORD OF THE TIME. Say from your note how the workbooks were made from the JSON files, and how that was proven then: which command, which exit codes, for which cases.
+3. THE TWO SCRIPTS. Export `9f6b2e6` into the scratch folder and print the lines that its `case_studies/run_case_study.ps1` would run for `cs4` and for one test label (the mode that prints and starts nothing); print the same at the head with `case/run_case_study.ps1`. Compare flag by flag: which flags and values of the chain line and of the search line are equal and which differ (the paths of the inputs will), and whether a default of the script changed: the budget, `--morris-r`, `--backbone-evals`, `--seed`, `--search-nets`, a deadline, the cards, the agents.
+4. YOUR WORD to me in at most ten lines: per case and file the verdict of item 1 (as counts where they are equal); item 2 in two lines; item 3 in three lines. No value of a set in it.
+
+### 263.5 What follows
+
+The advising session reads the verdict of its readers and the word of REL-S2 and answers Haochen. Still owed from 259.4, item 2: the two pointers in the pages of `sprint/dec7`.
