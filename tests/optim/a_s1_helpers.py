@@ -17,15 +17,9 @@ WITHOUT_COST_ENGINE = (
     "A-S2's sketch2sim/optim/cost_engine.py is not on this tree, and the launcher imports it "
     "(amendment 19, 19.3, D3): this file skips here as a whole and runs in the build"
 )
-"""The reason of the skip of :func:`require_cost_engine`."""
 
 
 def require_cost_engine() -> None:
-    """Skip the calling test module as a whole where the tree has no A-S2's
-    ``sketch2sim/optim/cost_engine.py``, which the launcher imports (amendment 19, 19.3,
-    D3; the advising session's ruling of 2 Dec 2026): on ``sprint/a-s1-launcher`` alone the
-    files that need the launcher skip, with :data:`WITHOUT_COST_ENGINE`, and the build runs
-    them."""
     import importlib.util
 
     import pytest
@@ -35,7 +29,6 @@ def require_cost_engine() -> None:
 
 
 def launcher() -> Any:
-    """The launcher module ``run_search``, after :func:`require_cost_engine`."""
     require_cost_engine()
     from sketch2sim.optim import run_search
 
@@ -49,8 +42,6 @@ AREAS = {
     / fake.BASE_LENGTHS_M[bed]
     for bed, variable in fake.BED_VOLUMES.items()
 }
-"""The fake's base volume over its base length, m2, from the fake's own constants (as
-test_recovery.AREAS, by bed); no number is typed here."""
 
 PRODUCT = {"stream_id": "P1", "stream": "Benzene", "component": "Benzene"}
 FEED_MATERIALS = {"F1": "toluene", "F2": "hydrogen"}
@@ -77,7 +68,6 @@ GATE_INPUTS = gate.GateInputs(
 
 
 def lookup_json() -> dict[str, Any]:
-    """Every name the fake serves, by the gate's lookup words."""
     return {
         "names": {
             "stream": list(fake.STREAMS),
@@ -98,8 +88,6 @@ def lookup_json() -> dict[str, Any]:
 
 
 def physical_json(*, search_cap: int = 1000, reporting_cap: int = 10000) -> dict:
-    """test_recovery's two settings sets, its bed cross-sections and reference flow."""
-
     def rows(cap: int) -> list[list[Any]]:
         return [
             ["column_flowsheet", fake.COLUMN, "MaximumIterations", cap],
@@ -126,8 +114,6 @@ def physical_json(*, search_cap: int = 1000, reporting_cap: int = 10000) -> dict
 
 
 def manifest_json(*, stage: str = "d1") -> dict[str, Any]:
-    """A SYNTHETIC manifest in the fake's names with the keys ``plan_from_manifest``
-    reads; its ``manifest_sha256`` follows the producer's rule."""
     rest = {
         "streams": {
             "F1": {
@@ -180,9 +166,6 @@ STRUCTURE_OPERATIONS = {
     fake.COLUMN: {"type": "distillation", "feeds": [], "products": list(fake.COLUMN_PRODUCTS)},
     **{name: {"type": "recycle", "feeds": [], "products": []} for name in fake.RECYCLES},
 }
-"""The fake's operations by HYSYS name and TypeName, as a D0 record lists them
-(``specification.read_d0_record``'s ``structure_operations``): B-S2's A1 checks a tee
-split and a bed length against it."""
 
 D0_RECORD = {
     "run_name": "a_s1_standin",
@@ -202,8 +185,6 @@ def write_base(
     image: Path | None = None,
     **changes: Any,
 ) -> Path:
-    """Write the stand-in plain base folder under ``tmp_path``; ``changes`` replace any
-    keyword of :func:`plain_base.write_plain_base`."""
     tmp_path = Path(tmp_path)
     sources = tmp_path / f"{name}_sources"
     sources.mkdir(parents=True, exist_ok=True)
@@ -228,7 +209,7 @@ def write_base(
         notes=["a test folder over the fake's synthetic flowsheet"],
         fork_root=tmp_path if kind == "development" else None,
     )
-    if stage == pb.CHAIN_STAGE:  # a chain base carries the checker's record and the note
+    if stage == pb.CHAIN_STAGE:
         arguments["acceptance"] = acceptance_json(pb.sha256_file(base_hsc))
         arguments["handover"] = handover_json(kind=kind)
     arguments.update(changes)
@@ -236,7 +217,6 @@ def write_base(
 
 
 def acceptance_json(base_sha256: str, **changes: Any) -> dict[str, Any]:
-    """A stand-in ``acceptance.json`` of an accepted case (ACCEPTANCE.md, section 5)."""
     data = {
         "format": pb.ACCEPTANCE_FORMAT,
         "run_id": "20261202T060000Z-acc001",
@@ -257,7 +237,6 @@ def acceptance_json(base_sha256: str, **changes: Any) -> dict[str, Any]:
 
 
 def handover_json(*, kind: str = "development", **changes: Any) -> dict[str, Any]:
-    """A stand-in ``handover.json`` (STRUCTURE.md, 4.8) with made-up hashes and values."""
     data = {
         "format": pb.HANDOVER_FORMAT,
         "book": "closed",
@@ -290,8 +269,6 @@ def handover_json(*, kind: str = "development", **changes: Any) -> dict[str, Any
 
 
 def rewrite(folder: Path, name: str, data: Any, *, rehash: bool = True) -> None:
-    """Replace one file of a written folder, and (``rehash``) its hash in the index, so
-    that a check reaches the content."""
     folder = Path(folder)
     (folder / name).write_bytes(
         (json.dumps(data, indent=1, ensure_ascii=False) + "\n").encode("utf-8")
@@ -308,14 +285,10 @@ def read(folder: Path, name: str) -> Any:
     return json.loads((Path(folder) / name).read_text(encoding="utf-8"))
 
 
-# -- variables (test_recovery's pattern: the fixture's handles, the fake's boxes) ---------
-
 BOXES = {v.id: v for v in fake.CS4_VARIABLES}
 
 
 def variables_json(*, held: tuple[str, ...] = ()) -> dict[str, Any]:
-    """The cs4 fixture's handles with the fake's test boxes as bounds and its base values
-    as initial; ``held`` ids get an empty ``opposed_by`` (held at initial)."""
     data = json.loads(CS4_FILE.read_text(encoding="utf-8"))
     for v in data["variables"]:
         box = BOXES[v["id"]]
@@ -330,7 +303,7 @@ def variables_json(*, held: tuple[str, ...] = ()) -> dict[str, Any]:
         )
         v["class"] = "heuristic"
     for v in data["structural_tier"]:
-        v.update(lower=15, upper=45, initial=25)  # the schemas example (section 3)
+        v.update(lower=15, upper=45, initial=25)
     return data
 
 
@@ -339,17 +312,10 @@ def variables(**kwargs: Any):
 
 
 def bed_diameter(area_m2: float) -> float:
-    """The tube diameter whose pi/4 x D^2 is ``area_m2`` (one tube)."""
     return math.sqrt(4.0 * area_m2 / math.pi)
 
 
-# -- the launcher's stand-ins: session, lookup, workbook ------------------------------------
-
-
 class BedStandIn:
-    """A bed as the fake gives it, plus the three reads the fake does not serve (the
-    pattern of test_recovery.BedStandIn), sized from the plain base's cross-section."""
-
     def __init__(self, pfr, diameter: float, void: float) -> None:
         object.__setattr__(self, "_pfr", pfr)
         object.__setattr__(self, "TubeDiameterValue", diameter)
@@ -364,10 +330,6 @@ class BedStandIn:
 
 
 class StandIn:
-    """The launcher's two HYSYS seams over one FakeHysys: ``session(copy_path)`` (the
-    fake holds the copied case) and ``lookup(session, base)`` (the names of the plain
-    base's lookup plan only, as ``case_lookup`` serves them)."""
-
     def __init__(self, backend: fake.FakeHysys | None = None, *, on_session=None) -> None:
         self.backend = backend or fake.FakeHysys()
         self.sessions: list[Any] = []
@@ -400,19 +362,9 @@ class StandIn:
 CS4_BENCH_WORKBOOK = (
     Path(__file__).resolve().parents[2] / "tools" / "bench" / "cs4_settings" / "optim_settings.xlsx"
 )
-"""The cs4 bench workbook (part P12b; A-S2's switch b94b87c): the template as it stood before
-the split, with the rows written for cs4 (the prices of toluene and hydrogen, the four heating
-values, the scoped purchases and sizing inputs of the strict CapEx), as A-S2's bench build
-writes it (its bytes are not those of the template before the switch; its rows are meant to
-be). Since the switch the shipped template is the general one and holds none of them."""
 
 
 def workbook_source() -> Path:
-    """The workbook that :func:`workbook` copies: the cs4 bench workbook, because the
-    stand-in bases here are cs4-shaped and the stand-in engine reports the price of toluene
-    (as amendment 16B, 16B.7, point 4, gave A-S2's tests their bench workbook). FALLBACK: a
-    tree without A-S2's switch b94b87c (this branch before the merge) has no bench workbook,
-    and its shipped template still holds those rows, so the shipped template is copied."""
     from sketch2sim.optim.settings import TEMPLATE_PATH
 
     return CS4_BENCH_WORKBOOK if CS4_BENCH_WORKBOOK.is_file() else Path(TEMPLATE_PATH)
@@ -427,9 +379,6 @@ def workbook(
     backbone: int = 5,
     name: str = "search.xlsx",
 ) -> Path:
-    """A copy of :func:`workbook_source` (the cs4 bench workbook where the tree has it) with
-    the run sheet filled (conftest's illustrative cs4 run values) and a small optimizer
-    block. A test that needs no row written for cs4 copies the shipped template itself."""
     import shutil
 
     from .conftest import CS4_RUN, WorkbookEditor
@@ -452,15 +401,10 @@ def write_variables(tmp_path: Path, *, held: tuple[str, ...], name="variables.js
     return path
 
 
-# -- a plain base with no reactor and no recycle (amendment 3, item 4) ----------------------
-
 FLAT_DROPPED = ("R101_V1", "R101_V2", "H2_to_tol_fresh")
-"""The reactor's bed volumes and the ratio to a reference feed: not in a flat case."""
 
 
 def flat_variables_json(*, held: tuple[str, ...] = ()) -> dict[str, Any]:
-    """The fixture's handles without the reactor's variables and limits: stream
-    temperatures, the tee split and the column's recovery and pressure remain."""
     data = variables_json(held=held)
     data["variables"] = [v for v in data["variables"] if v["id"] not in FLAT_DROPPED]
     data["constraints"] = [
@@ -471,8 +415,6 @@ def flat_variables_json(*, held: tuple[str, ...] = ()) -> dict[str, Any]:
 
 
 def write_flat_base(tmp_path: Path, name: str = "flat_base") -> Path:
-    """A plain base folder with ``beds: []``, no recycle in ``lookup.json`` or in the gate
-    inputs, and no reference flow: the shape of a new case without reactor or recycle."""
     lookup = lookup_json()
     lookup["names"]["recycle"] = []
     lookup["names"]["operation"] = [TEE, *fake.HEATERS, fake.COLUMN]

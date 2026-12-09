@@ -84,9 +84,6 @@ class FSpecs:
 
 
 class FColumnFlowsheet:
-    """A stand-in column: its template and D0's specifications; a run converges when the start-up or the final set is
-    active, unless ``never`` is set."""
-
     def __init__(self, never: bool = False) -> None:
         self.Specifications = FSpecs(["Reflux Ratio", "Distillate Rate", "Ovhd Vap Rate", "Benzene Purity", "Benzene Recovery"])
         tray = SimpleNamespace(TopStagePressure=Var(), BottomStagePressure=Var())

@@ -46,7 +46,6 @@ def _catalogue() -> bool:
             return False
         flags = [column.audit for column in sheet.columns]
         if flags != sorted(flags):
-            # an audit column stands at the right of its table
             return False
         for column in sheet.columns:
             if column.kind not in cat.KINDS:
@@ -191,11 +190,6 @@ def _fill() -> bool:
 
 
 def _pin() -> bool:
-    """Both ways of the pin, as ``to-json --source-sheet`` takes them: a typed pin is checked
-    and kept, and one that differs is refused at its cell with nothing changed; an empty pin
-    (``from-json --empty-pin``) is filled at its place of the key order, so that the file
-    comes back byte for byte; a file that is not a source sheet fills no pin; without a
-    source file an empty pin stays a refusal of the loader."""
     original = examples.answers_example()
     sha = original[commands.PIN]
     data, out, kinds, code = commands.hold(original, ABSENT)
@@ -207,7 +201,6 @@ def _pin() -> bool:
     pin, problem = commands.apply_pin(typed, "0" * 64)
     if pin is not None or problem is None or problem.code != "source_sheet":
         return False
-    # the cell by the catalogue's column order, not by the reader's own map of the header
     cell = make_table(cat.sheet("case"), ()).cell(2, commands.PIN)
     if (problem.sheet, problem.cell) != ("case", cell) or typed.answers[commands.PIN] != sha:
         return False
@@ -222,7 +215,6 @@ def _pin() -> bool:
         return False
     if commands.apply_pin(empty, sha) != ("filled", None):
         return False
-    # the source format's check that a file must pass before it fills a pin
     if commands._source_problems(examples.source_sheet()) or not commands._source_problems(original):
         return False
     return commands.dump(empty.answers) == commands.dump(original)
@@ -248,8 +240,6 @@ def _messages() -> bool:
     return len(lines) >= 3 and _MARK not in text and "7731" not in text
 
 
-# -- the source workbook --------------------------------------------------------------------
-
 _SOURCE_SHEET_NAMES = ("source", "lines", "parts", "not_given")
 
 
@@ -261,7 +251,6 @@ def _source_catalogue() -> bool:
             return False
         flags = [column.audit for column in sheet.columns]
         if flags != sorted(flags):
-            # an audit column stands at the right of its table
             return False
         for column in sheet.columns:
             if column.kind not in (cat.TEXT, cat.WORD, cat.NUMBER, cat.COUNT):
@@ -294,9 +283,6 @@ def _source_lists() -> bool:
 
 
 def _source_readings() -> bool:
-    """Each word of the reading list is the loader's word for the user's reading: a drawing
-    entry that names a line marked with it fails the loader's check 2, and passes it when the
-    line has no reading."""
     answers = examples.answers_example()
     sha = answers["source_sheet_sha256"]
     drawn = [entry for _, entry in _answers.iter_entries(answers) if entry.get("source") == "drawing"]
@@ -318,7 +304,6 @@ def _source_readings() -> bool:
 
 
 def _shapes(value: Any) -> set[str]:
-    """The shapes of a line's value that the source workbook holds, as names."""
     if isinstance(value, Mapping):
         found = {"object"}
         for part in value.values():
@@ -393,8 +378,6 @@ def _source_messages() -> bool:
     drawing = examples.drawing_example()
     drawing["case"] = _MARK
     lines = [p.line() for p in source_convert.to_tables(source, drawing)[1]]
-    # the cells' own rules, which run only where the structure holds: a number in a text
-    # cell, a word outside its list, a name with a space at its end
     cells = examples.source_full()
     cells["values"][0]["quantity"] = 7731.5
     cells["values"][0]["class"] = _MARK
@@ -406,9 +389,6 @@ def _source_messages() -> bool:
 
 
 def _source_round_trip() -> bool:
-    """The fuller made-up source sheet and its drawing record through the source workbook,
-    made and read back in memory as ``source-from-json`` does: every key, every shape of a
-    value, both flags and the image's two cells come back exactly, in the format's order."""
     source = examples.source_full()
     drawing = examples.drawing_example(source)
     data, out, kinds, code = commands.source_hold(source, drawing)
@@ -428,14 +408,10 @@ def _copy(tables: Mapping[str, Table]) -> dict[str, Table]:
 
 
 def _row(table: Table, text: str, column: str = "id") -> tuple[int, dict[str, Any]]:
-    """The first row of ``table`` whose cell ``column`` holds ``text``."""
     return next((number, row) for number, row in table.rows if row.get(column) == text)
 
 
 def _faults() -> list[Callable[[dict[str, Table]], tuple[str, str, str]]]:
-    """Each fault of the source workbook's structure, made in a copy of the made-up source's
-    tables: the code, the sheet and the cell that the reader must name."""
-
     def two_values(t: dict[str, Table]) -> tuple[str, str, str]:
         number, row = _row(t["lines"], "p01")
         row["value_text"] = _MARK
@@ -472,7 +448,6 @@ def _faults() -> list[Callable[[dict[str, Table]], tuple[str, str, str]]]:
         return "empty", "lines", t["lines"].cell(number, "id")
 
     def position(t: dict[str, Table]) -> tuple[str, str, str]:
-        # a list of three elements has no position 4
         number, row = [(n, r) for n, r in t["parts"].rows if r["line_id"] == "p17"][1]
         row["position"] = 4
         return "position", "parts", t["parts"].cell(number, "position")
@@ -483,7 +458,6 @@ def _faults() -> list[Callable[[dict[str, Table]], tuple[str, str, str]]]:
         return "duplicate", "parts", t["parts"].cell(number, "position")
 
     def name_listed_and_not(t: dict[str, Table]) -> tuple[str, str, str]:
-        # the second element of a named list loses its position
         number, row = [(n, r) for n, r in t["parts"].rows if r["line_id"] == "p16"][1]
         del row["position"]
         return "empty", "parts", t["parts"].cell(number, "position")
@@ -524,7 +498,6 @@ def _faults() -> list[Callable[[dict[str, Table]], tuple[str, str, str]]]:
         return "not_number", "lines", t["lines"].cell(number, "value")
 
     def float_text(t: dict[str, Table]) -> tuple[str, str, str]:
-        # a text that only float reads as a number
         number, row = _row(t["lines"], "p10")
         row["value_text"] = "nan"
         return "number_like", "lines", t["lines"].cell(number, "value_text")
@@ -535,14 +508,12 @@ def _faults() -> list[Callable[[dict[str, Table]], tuple[str, str, str]]]:
         return "two_values", "parts", t["parts"].cell(number, "value_text")
 
     def key_twice(t: dict[str, Table]) -> tuple[str, str, str]:
-        # p02 is an object of three named values, none of them a list
         rows = [(n, r) for n, r in t["parts"].rows if r["line_id"] == "p02"]
         number, row = rows[1]
         row["key"] = rows[0][1]["key"]
         return "duplicate", "parts", t["parts"].cell(number, "key")
 
     def two_targets(t: dict[str, Table]) -> tuple[str, str, str]:
-        # p09 is the production target; a later line of that class is named at its class cell
         number, row = _row(t["lines"], "p12")
         row["class"] = cat.TARGET_CLASS
         return "duplicate", "lines", t["lines"].cell(number, "class")
@@ -563,7 +534,6 @@ def _faults() -> list[Callable[[dict[str, Table]], tuple[str, str, str]]]:
 
 
 def _source_reader() -> bool:
-    """The strict reader names each fault of the structure at its cell, once, and no value."""
     source = examples.source_full()
     tables, problems = source_convert.to_tables(source, examples.drawing_example(source))
     if problems or check_cells(tables) or source_convert.from_tables(tables).problems:
@@ -573,7 +543,6 @@ def _source_reader() -> bool:
         copied = _copy(tables)
         expected = fault(copied)
         found = check_cells(copied) + source_convert.from_tables(copied).problems
-        # one fault, one problem, at its cell
         if [(p.code, p.sheet, p.cell) for p in found] != [expected]:
             return False
         lines += [p.line() for p in found]
@@ -582,11 +551,6 @@ def _source_reader() -> bool:
 
 
 def _source_handling() -> bool:
-    """The handling of the source workbook (amendment 231, 231.10: the one message on the
-    layout, C): the panes of sheet lines frozen at E2 and of the others at A2; an auto filter on
-    lines, parts and not_given from A1 to the last column and the last row written (row 1 when
-    the sheet is empty), none on sheet source; note boxes of 320 px that grow with their notes
-    from 60 px. The case workbook keeps its panes at A2, no filter and note boxes of 60 px."""
     source = examples.source_full()
     tables, problems = source_convert.to_tables(source, examples.drawing_example(source))
     if problems:
@@ -620,10 +584,6 @@ def _source_handling() -> bool:
 
 
 def _source_takes() -> bool:
-    """What the strict reader takes (amendment 231, 231.9, B): the flag typed as a real TRUE
-    or FALSE or as its word in any case of letters, read as the boolean; the rows of a list in
-    another order with their positions, and the rows of a named list apart, read as the same
-    value; an empty sheet not_given, read as an empty list."""
     source = examples.source_full()
     drawing = examples.drawing_example(source)
     tables, problems = source_convert.to_tables(source, drawing)
@@ -643,7 +603,6 @@ def _source_takes() -> bool:
             return False
     copied = _copy(tables)
     rows = copied["parts"].rows
-    # the rows of each list reversed and the rows of the named list set apart, each keeping its position
     p16 = [row for _, row in rows if row["line_id"] == "p16"]
     p17 = [row for _, row in rows if row["line_id"] == "p17"]
     others = [row for _, row in rows if row["line_id"] not in ("p16", "p17")]
@@ -684,7 +643,6 @@ CHECKS: tuple[tuple[str, Callable[[], bool]], ...] = (
 
 
 def run() -> tuple[int, list[dict[str, str]]]:
-    """Run every check; the exit code and one line per failed check."""
     lines = []
     for name, check in CHECKS:
         try:

@@ -35,7 +35,6 @@ KINETICS_ID = "uncertain_physics:HDA:kinetics"
 KINETICS = ("reactions", 0, "kinetics")
 BEDS = {"R-101": {"R-101 Bed 1": 1, "R-101 Bed 2": 1}}
 
-# The 14 cs4 terms of session B's note, section 5, one per line, in its order.
 CS4_TERMS_JSONL = r"""
 {"id": "H-101:heater:connections", "kind": "structure", "form": "connections", "object": "operation", "name": "H-101 Feed Heater", "feeds": ["Preheated Feed"], "products": ["Heated Feed"], "when": ["base_case"]}
 {"id": "H-101:heater:energy_stream", "kind": "structure", "form": "energy_stream", "object": "operation", "name": "H-101 Feed Heater", "attached": true, "when": ["base_case"]}
@@ -54,11 +53,10 @@ CS4_TERMS_JSONL = r"""
 """
 CS4_TERMS = [json.loads(line) for line in CS4_TERMS_JSONL.strip().splitlines()]
 
-DRUM_LIQUID_KGMOLE_H = 144.09946579485106  # probe 11's oracle
-QUENCH_GAS_KGMOLE_H = 180.0  # illustrative
-BED_1_OUTLET_KGMOLE_H = 1205.47  # illustrative (probe 14 fed 1205.47 to its PFR)
+DRUM_LIQUID_KGMOLE_H = 144.09946579485106
+QUENCH_GAS_KGMOLE_H = 180.0
+BED_1_OUTLET_KGMOLE_H = 1205.47
 
-# The base case, by (name, member): illustrative where not marked above.
 BASE_READS: dict[tuple[str, str], Any] = {
     ("H-101 Feed Heater", "DutyValue"): 8400.0,
     ("R-101 Bed 1", "HeatFlow"): 0.0,
@@ -70,7 +68,6 @@ BASE_READS: dict[tuple[str, str], Any] = {
     ("Drum Liquid", "MolarFlow"): DRUM_LIQUID_KGMOLE_H,
 }
 
-# The completed case read back, keyed by HYSYS name (session B's note, section 4).
 OPERATIONS: dict[str, Any] = {
     "H-101 Feed Heater": {
         "type": "heaterop",
@@ -111,8 +108,6 @@ OPERATIONS: dict[str, Any] = {
 
 
 class FakeCase:
-    """The fake backend: values by (name, member)."""
-
     def __init__(self, values: dict[tuple[str, str], Any]):
         self.values = values
 
@@ -121,7 +116,6 @@ class FakeCase:
 
 
 def d0_record(terms: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    """A d0_record.json holding the cs4 terms, at session B's addresses."""
     terms = copy.deepcopy(CS4_TERMS if terms is None else terms)
     return {
         "completion": {
@@ -190,7 +184,6 @@ def accept(
 def full_check(
     reads: dict | None = None, operations: dict | None = None, **kw: Any
 ) -> Report:
-    """The cs4 files with a base case: every check that M1 can run."""
     return validate(
         kw.pop("basis", None) or basis(),
         kw.pop("register", None) or register(),
@@ -204,9 +197,6 @@ def full_check(
 
 def items(report: Report, entry_id: str) -> list[tuple[Any, str]]:
     return [(i.trigger, i.status) for i in report.checks[entry_id]]
-
-
-# -- the cs4 files (the done criteria of the task) ----------------------------------------
 
 
 def test_basis_unknown_is_found_on_the_cs4_set_and_accepted():
@@ -271,7 +261,6 @@ def test_the_full_cs4_check_on_a_fake_base_case_passes():
 
 
 def test_the_outlet_s_tolerance_is_its_term_s_rule():
-    # tau = 1e-6 x 144.099... = 1.441e-4 kgmole/h; a flow just above it fails.
     reads = {**BASE_READS, ("V-101 Vent", "MolarFlow"): 1.45e-4}
     report = full_check(reads)
     (item,) = report.checks["representation:V-101:add_outlets"]
@@ -287,7 +276,6 @@ def test_the_outlet_s_tolerance_is_its_term_s_rule():
 
 
 def test_regime_mismatch_fires_on_the_plan_s_test_case():
-    # Plan section 8, M3: a law of regime homogeneous_gas bound to catalyst true.
     report = validate(basis(regime="homogeneous_gas"), register(), void_fractions=BEDS)
     assert items(report, KINETICS_ID) == [
         ("regime_mismatch", "stop"),
@@ -314,9 +302,6 @@ def test_rate_basis_mismatch_fires_on_a_void_fraction_below_1():
     assert report.checks[KINETICS_ID][0].found == (
         "rate_basis bed_volume does not match the void fraction 0.4 of 'R-101 Bed 2'"
     )
-
-
-# -- the rules, one by one ----------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -481,9 +466,6 @@ def test_when_nothing_is_found_the_kinetics_entry_says_what_was_compared():
     )
 
 
-# -- range_exceeded_at_base on fake reads ---------------------------------------------------
-
-
 def _read(name: str, member: str, unit: str) -> dict[str, str]:
     return {"object": "stream", "name": name, "member": member, "unit": unit}
 
@@ -624,9 +606,6 @@ def test_other_ranges_are_not_checked_at_m1():
         "range_exceeded_at_base: the range of 'H2 to toluene ratio' is not checked at "
         "M1 (no read stands for it); compared: "
     )
-
-
-# -- invariant_failed on fake reads ---------------------------------------------------------
 
 
 def _term(term_id: str) -> Any:
@@ -801,9 +780,6 @@ def test_terms_no_register_entry_points_to_are_listed_as_not_checked():
     )
 
 
-# -- the terms and their addresses ----------------------------------------------------------
-
-
 def test_the_frozen_cs4_terms_parse():
     terms = parse_terms(CS4_TERMS)
     assert [t.id for t in terms] == [t["id"] for t in CS4_TERMS]
@@ -899,9 +875,6 @@ def test_a_register_key_the_record_does_not_hold_stops_the_validator():
         full_check(record=record)
 
 
-# -- the report ---------------------------------------------------------------------------
-
-
 def test_the_report_is_plain_json_with_its_triggers():
     report = full_check({**BASE_READS, ("R-101 Bed 2", "HeatFlow"): 12.5})
     data = json.loads(json.dumps(report.as_json()))
@@ -916,7 +889,6 @@ def test_the_report_is_plain_json_with_its_triggers():
     ]
     beds = data["checks"]["representation:R-101:two_beds"][0]
     assert list(beds) == ["trigger", "status", "found", "question"]
-    # each check is a valid check of the register's model
     for entry_id, check in data["checks"].items():
         register_data = load_json(REGISTER)
         entry = next((e for e in register_data["entries"] if e["id"] == entry_id), None)
@@ -986,9 +958,6 @@ def test_a_component_read_with_an_unknown_component_is_unknown():
     assert check_term(term, case, None).status == "unknown"
 
 
-# -- the contract with session B's completion.py -------------------------------------------
-
-
 def test_the_frozen_terms_are_terms_of_completion_py():
     completion = pytest.importorskip("sketch2sim.optim.completion")
     for prefix in ("H-101", "R-101", "V-101"):
@@ -999,9 +968,6 @@ def test_the_frozen_terms_are_terms_of_completion_py():
         if (t.get("tolerance") or {}).get("rule") == "relative"
     }
     assert factors == {completion.RELATIVE_TOLERANCE}
-
-
-# -- the review of 2026-11-27 ------------------------------------------------------------
 
 
 def test_an_empty_term_list_is_not_checked():
@@ -1230,9 +1196,6 @@ def test_the_report_s_checks_are_read_only():
     report = full_check()
     with pytest.raises(TypeError):
         report.checks["x"] = ()
-
-
-# -- the review of 2026-11-28 (session E, of session C's round-2 fixes) -------------------
 
 
 def _prose_only_register():

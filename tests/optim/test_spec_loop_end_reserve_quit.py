@@ -13,7 +13,6 @@ from sketch2sim.optim.spec_loop import stage
 from .fake_hysys import no_real_hysys  # noqa: F401 - the autouse guard
 
 PID, STARTED = 4242, 133000000000000000
-"""A made-up PID and start time (a Windows FILETIME) of the session's own process."""
 
 
 def _default(callable_: object, name: str) -> float:
@@ -32,9 +31,6 @@ class _Clock:
 
 
 class _Timers:
-    """``threading.Timer`` of the stand-in: it is made and started, and fires only when
-    the stand-in HYSYS lets it (``fire``), at its own time on the stand-in clock."""
-
     def __init__(self, clock: _Clock) -> None:
         self.clock, self.made = clock, []
 
@@ -52,9 +48,6 @@ class _Timers:
 
 
 class _HungApp:
-    """``Quit`` does not return until its watchdog has acted, then raises, as a call on a
-    killed server does."""
-
     def __init__(self, timers: _Timers) -> None:
         self.timers = timers
 
@@ -65,8 +58,6 @@ class _HungApp:
 
 @pytest.fixture
 def worst_quit(monkeypatch):
-    """The quit on its worst path: the commands it ran, the time it took on the stand-in
-    clock, and the session's defaults."""
     clock = _Clock()
     timeout = _default(RealTable.__init__, "timeout_s")
     commands: list[str] = []
@@ -77,11 +68,11 @@ def worst_quit(monkeypatch):
         )
         assert kind in ("tasklist", "Get-Process", "taskkill"), command
         commands.append(kind)
-        clock.t += timeout  # each command answers at its timeout
+        clock.t += timeout
         out = {
             "tasklist": f'"{pr.IMAGE}","{PID}","Console","1","1,234 K"\r\n',
             "Get-Process": f"{PID},57,{STARTED}\r\n",
-            "taskkill": "",  # reported done; the process stays listed (the worst path)
+            "taskkill": "",
         }[kind]
         return subprocess.CompletedProcess(command, 0, out.encode("mbcs"), b"")
 
@@ -102,8 +93,6 @@ def worst_quit(monkeypatch):
 
 
 def test_a26_the_worst_quit_runs_eight_commands_of_the_process_table(worst_quit):
-    """The worst path of the quit, as the code runs it: the watchdog's kill (Get-Process,
-    taskkill); a wait (tasklist, Get-Process); a second kill; a second wait."""
     commands, seconds, timeout, defaults = worst_quit
     kill, look = ["Get-Process", "taskkill"], ["tasklist", "Get-Process"]
     assert commands == kill + look + kill + look
@@ -111,9 +100,6 @@ def test_a26_the_worst_quit_runs_eight_commands_of_the_process_table(worst_quit)
 
 
 def test_a26_the_end_reserve_covers_each_command_of_the_worst_quit(worst_quit):
-    """26.9, item 4: the reserve covers the save and the close, the export, and the worst
-    quit with each command of the table at its timeout. Each of the two waits may run its
-    own length and ``poll_s`` before its last look starts."""
     commands, seconds, timeout, defaults = worst_quit
     waits = 2 * (defaults["kill_wait_s"] + defaults["poll_s"])
     quit_s = seconds + waits

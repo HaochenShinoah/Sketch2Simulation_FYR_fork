@@ -103,7 +103,6 @@ def test_five_native_subproblems_frames_starts_caps_and_physical_front():
                 v for i, v in enumerate(vals) if i != index
             )
 
-        # Subsequent anchors may warm-start from a preceding anchor's returned rows.
         available = [
             r
             for r in result.archive
@@ -137,9 +136,6 @@ def test_gap_uses_full_three_objective_front_then_normalized_mst_midpoint_and_ti
             "metrics": dict(zip(IDS, (cost, opex, carbon), strict=True)),
         }
 
-    # All four corners survive in three dimensions. In the cap projection alone
-    # the lower-left point would dominate the remainder. Unequal physical units
-    # become a unit square after normalization.
     rows = [
         row(1, 10, 5, 100),
         row(2, 10, 4, 300),
@@ -200,7 +196,6 @@ def test_null_or_tiny_negative_slack_is_never_a_feasible_archive_point(missing):
 
 
 def test_real_solver_enforces_completion_outlet_even_though_it_is_absent_from_gp():
-    # The unconstrained anchor is at 0. The native completion outlet requires x >= 0.35.
     problem = _Problem(
         values=lambda x: (1 + x[0], 1 + x[0], 1 + x[0]),
         slacks=lambda x: {OUTLET: x[0] - 0.35},
@@ -213,8 +208,6 @@ def test_real_solver_enforces_completion_outlet_even_though_it_is_absent_from_gp
 
 
 def test_real_solver_can_recover_from_null_without_inventing_a_measurement():
-    # The first interpolation points reach a measurable interval. Nulls are data
-    # about those individual rows, with no promise that a solver always recovers.
     problem = _Problem(
         values=lambda x: (1 + (x[0] - 0.4) ** 2,) * 3,
         slacks=lambda x: {OUTLET: None if x[0] < 0.25 else x[0] - 0.30},
@@ -323,7 +316,6 @@ def test_refuse_reordered_objectives_even_if_the_data_storage_has_all_three():
 
 
 def test_unchanged_log_start_uses_stored_physical_x_and_changed_bound_start_is_counted():
-    # This binary64 value loses a bit in the log round trip on [0.125,9].
     variable = Candidate("x", 0.125, 9.0, 1.234567891234)
     port, space, prefix = _fixture(_Problem(candidates=(variable,)), log=("x",))
     unit = space.unit_inputs(prefix[0]["x"])
@@ -344,9 +336,6 @@ def test_unchanged_log_start_uses_stored_physical_x_and_changed_bound_start_is_c
 
 
 def test_five_moved_starts_can_spend_150_rows_and_leave_155_from_400(monkeypatch):
-    # Use the plan's counting example with 95 distinct design rows. The scripted
-    # solver moves every first request. The stand-in uses E1's lookup and budget
-    # rules for all 400 rows.
     port, space, prefix = _fixture(
         initial=[{"x": i / 1024} for i in range(1, 15)],
         screening=[{"x": i / 1024} for i in range(800, 880)],
@@ -456,8 +445,6 @@ def result_ids(rows):
 
 
 def _install_scripted_solver(monkeypatch, solver, *, documented_protocol=True):
-    # These fixtures explicitly supply the native callback or returned-filter events
-    # whose consumer they test. Negative source cases exercise the real check.
     monkeypatch.setattr("scipy.optimize.minimize", solver)
     if documented_protocol:
         monkeypatch.setattr(backbone, "_authenticated_native", lambda *_: True)
@@ -499,7 +486,6 @@ def test_latches_hidden_failure_even_if_callback_reports_previous_incumbent(
     def scripted(fun, x0, *, callback, constraints, **kw):
         fun(x0)
         assert np.isnan(fun(np.array([0.7])))
-        # A native wrapper could probe again before handing the previous best to callback.
         assert np.isnan(fun(np.array([0.9])))
         for con in constraints:
             assert np.isnan(con.fun(np.array([0.9]))).all()
@@ -542,28 +528,14 @@ def test_real_solver_stops_after_terminal_first_moved_point_and_retains_no_fabri
     assert len(port.rows) == 2
 
 
-# -- a start set aside after a hidden failure inside the initial set (amendment 175) -------
-#
-# A later run passes over a start from which an earlier run ended on ``hidden_failure``
-# inside COBYQA's initial interpolation set (its first 2n + 1 calls) while another
-# eligible start remains: from that start SciPy builds the same set in the same order, and
-# E1 would serve the later run the same failed row at the same call. With no other
-# eligible start a run takes the start as before. A run's report names the starts that it
-# passed over, under ``skipped_start_eval_ids``, only where it passed over one.
-
 SKIPPED = "skipped_start_eval_ids"
 
 
 def _rising(x):
-    # Every objective rises with x: the row nearest the lower bound ranks first in every
-    # subproblem.
     return (2 + x[0], 1 + x[0], 3 + x[0])
 
 
 def _shared_failed_start(allowance=4):
-    """The base row at 0.04 ranks first in every subproblem. COBYQA moves it to the bound,
-    where the stand-in fails: the first point of the initial set. One converged init row
-    at 0.7 is the second eligible start."""
     port, space, prefix = _fixture(
         _Problem(
             values=_rising,
@@ -580,11 +552,6 @@ def _reports(result):
 
 
 def test_a_start_whose_initial_set_failed_is_passed_over_while_another_remains():
-    """(a) Before the rule all five runs took the base row and were served its failed first
-    point: five ``hidden_failure`` runs and one new backbone row. Now run 1 ends so, and
-    runs 2 to 5 pass over the base row; run 2 starts from the init row, and each later run
-    makes rows of its own. Run 5 starts 0.1 above the bound, so its own initial set meets
-    the failed point, and it is served that row: the rule sets starts aside, not points."""
     port, space, prefix, settings = _shared_failed_start()
     base, second = (row["eval_id"] for row in prefix)
     result = _run(port, space, prefix, settings=settings)
@@ -610,14 +577,6 @@ def test_a_start_whose_initial_set_failed_is_passed_over_while_another_remains()
 
 
 def test_one_run_passes_over_two_starts_and_names_both_in_the_order_passed_over():
-    """(a2) 177.2, item 3 (a): two eligible starts each lead into the failed point at the
-    bound inside their initial set: the base row at 0.04 is moved onto the bound (call 1),
-    and an init row at 0.08 is moved to 0.1, whose set (0.1, 0.2 and 0.0) meets the bound
-    at call 3. Run 3 passes over both, and its report names both in the order the run
-    passes over them (STRUCTURE.md, 4.9; 178.1, item 5 (b)). It starts from run 2's row
-    at 0.1, whose initial set meets the failed point too, so runs 4 and 5 pass over
-    three starts. Run 4 fails after its initial set (call 4), so run 5 takes run 4's
-    start again: the rule sets aside only a start whose initial set failed."""
     port, space, prefix = _fixture(
         _Problem(
             values=_rising,
@@ -656,10 +615,6 @@ def test_one_run_passes_over_two_starts_and_names_both_in_the_order_passed_over(
 def test_with_one_eligible_start_each_run_takes_it_as_before_and_names_no_skip(
     monkeypatch,
 ):
-    """(b) The base row is the only eligible start (the case of the test above at 534):
-    each run takes it as before, and no report holds the key. 177.2, item 3 (b): after
-    each run the rule sets the start aside (its decision, read as the backbone makes it),
-    and the next run takes it all the same, since no other eligible start remains."""
     decided = []
     rule = backbone._initial_set_failure
 
@@ -689,11 +644,6 @@ def test_with_one_eligible_start_each_run_takes_it_as_before_and_names_no_skip(
 def test_only_a_failure_inside_the_initial_set_sets_the_start_aside(
     threshold, calls, set_aside
 ):
-    """(c) From the base row at 0.5 (n = 1: an initial set of three points, 0.5, 0.6 and
-    0.4) run 1 moves down until the stand-in fails below the threshold. A failure at the
-    set's last point, call 3, sets the base row aside. A failure at the first point after
-    the set, call 4, does not: run 2 takes the base row again, as before, since a run's
-    own steps after its initial set differ."""
     port, space, prefix = _fixture(
         _Problem(
             values=lambda x: (2 + x[0], 1 + (x[0] - 0.5) ** 2, 3 - x[0]),
@@ -718,13 +668,6 @@ def test_only_a_failure_inside_the_initial_set_sets_the_start_aside(
 def test_a_healthy_backbone_writes_the_same_bytes_with_and_without_the_rule(
     monkeypatch,
 ):
-    """(d) With no hidden failure inside an initial set the rule never acts: the reports
-    and the rows are byte-equal with the rule switched off. 177.2, item 3 (c): the healthy
-    half can fail, since the same healthy case writes other bytes where the rule is forced
-    to set aside each run's start (a later run then passes over an earlier run's start);
-    so the equality says that the rule did not act there. The control of the switch: on
-    the case of (a) it does change the reports."""
-
     def healthy():
         port, space, prefix = _fixture(initial=[{"x": 0.15}, {"x": 0.8}])
         return port, space, prefix, SETTINGS
@@ -748,9 +691,6 @@ def test_a_healthy_backbone_writes_the_same_bytes_with_and_without_the_rule(
 
 
 def test_a_replay_over_the_same_ledger_serves_every_call_and_repeats_each_decision():
-    """(e) Run again over the same ledger, the backbone is served every call and passes
-    over the same start: each report repeats, apart from its counts of new and served
-    calls."""
     port, space, prefix, settings = _shared_failed_start()
     first = _reports(_run(port, space, prefix, settings=settings))
     solves = port.solves
@@ -770,8 +710,6 @@ def test_a_replay_over_the_same_ledger_serves_every_call_and_repeats_each_decisi
 
 
 def _held_screening_case():
-    # Phase 0 can measure a lower CapEx by moving a subsequently dropped variable.
-    # After screening, run 4 must hold y at its base value.
     problem = _Problem(
         values=lambda p: (2 + p[0] ** 2 - 2 * p[1], (p[0] - 0.5) ** 2, 4),
         candidates=(Candidate("x", 0, 1, 0.5), Candidate("y", 0, 1, 0.0)),
@@ -808,8 +746,6 @@ def test_native_radius_shortfall_reports_observed_rows_and_allows_the_next_run()
 
 def test_drift_counts_persisted_failures_and_repairs_interrupted_checkpoint_on_replay():
     port, space, prefix = _fixture(_Problem(crash=lambda x: x[0] > 0.55))
-    # These are past optimization rows for the same base. None is in this entry's
-    # returned phase-0/1 prefix. Their IDs matter only to the drift count.
     for value in np.linspace(0.01, 0.3, 24):
         port.evaluate(Request(x={"x": float(value)}, origin="backbone"))
 
@@ -877,7 +813,6 @@ def test_guarded_e1_uses_fake_lookup_and_ledger_across_all_five_runs(tmp_path):
     class FixtureMetrics(StubEngine):
         def __call__(self, **kwargs):
             out = super().__call__(**kwargs)
-            # The fake test's price/CapEx and carbon numbers are fixtures only.
             out["metrics"]["co2e_kg_t"] = 3.0
             return out
 
@@ -1001,7 +936,6 @@ def test_fourth_runs_returned_point_changes_the_fifth_gap_caps(monkeypatch):
         port, space, prefix, settings=replace(SETTINGS, backbone_evals_per_run=2)
     )
     assert result.runs[3].caps == {IDS[0]: 20.0}
-    # In the normalized diagonal, (0.3,0.3) to (1,1) is now the longest MST edge.
     assert result.runs[4].caps == {
         IDS[0]: pytest.approx(23.0),
         IDS[2]: pytest.approx(115.0),
@@ -1016,8 +950,6 @@ def test_replayed_drift_subject_cannot_postdate_the_checkpoint(monkeypatch):
     checkpoint = port.evaluate(Request(x={"x": 0.65}, origin="backbone")).row
     newer = port.evaluate(Request(x={"x": 0.9}, origin="backbone")).row
 
-    # Re-entry served the later row earlier. It was unavailable at row 25 and
-    # cannot repair that checkpoint even though it has a better objective.
     def scripted(fun, x0, *, callback, **kw):
         for point in (x0, np.array([0.9]), np.array([0.65])):
             fun(point)
@@ -1036,7 +968,6 @@ def test_replayed_drift_subject_cannot_postdate_the_checkpoint(monkeypatch):
 
 
 def test_fourth_run_new_converged_row_requires_all_three_objectives(monkeypatch):
-    # The fourth run asks for OpEx under a CapEx cap, but carbon must still exist.
     p = _Problem(
         values=lambda v: (10 + v[0], 3 - v[0], None if v[0] == 0.3 else 4),
         slacks=lambda v: {"s": v[0] - 0.4},
@@ -1218,7 +1149,6 @@ def _scripted_points(
         for coords in [x0, *points]:
             point = np.array(coords, dtype=float)
             value = fun(point)
-            # This is an explicitly paired native-style request for the very point.
             if documented_protocol:
                 for c in constraints:
                     c.fun(point)
@@ -1566,7 +1496,6 @@ def test_cached_and_clipped_raw_points_bound_every_call_before_projection():
     calls.objective(endpoint)
     calls.constraints(endpoint)
     calls.callback(endpoint)
-    # Both direct and raw reads now use the PreparedConstraint cache at the endpoint.
     calls.objective(endpoint)
     calls.callback(endpoint)
     assert calls.raw_complete and calls.confirmed_calls == 3
@@ -1574,10 +1503,8 @@ def test_cached_and_clipped_raw_points_bound_every_call_before_projection():
         backbone._key(np.array([-1.25])),
         backbone._key(endpoint),
     }
-    # An off-key probe inside the enclosure projects to the same measured endpoint.
     charges = port.solves
     assert calls.constraints(np.array([-1.25 - 2**-50]))[0] == 1
-    # A much larger raw excursion would look identical if projected too early.
     with pytest.raises(backbone._UnknownPoint, match="no certified finite") as caught:
         calls.constraints(np.array([-2.5]))
     assert caught.value.diagnostic.candidate_eval_ids == () and port.solves == charges
@@ -1587,7 +1514,6 @@ def test_missing_raw_history_cannot_use_a_projected_endpoint_or_reach_e1():
     port, calls = _solver_calls()
     zero = np.array([0.0])
     calls.objective(zero)
-    # Simulate loss of the raw-cache evidence before the genuine evaluation's callback.
     calls.callback(zero)
     before = port.solves
     assert not calls.raw_complete and calls.confirmed_calls == 0
@@ -1764,8 +1690,6 @@ def test_serialized_equivalents_keep_prefix_order_stored_payload_and_fresh_looku
     archive[3]["metrics"][IDS[0]] = -42.0
     assert port.rows[2]["metrics"][IDS[0]] == supplied[0]["metrics"][IDS[0]] == 2.8
 
-    # Rows record the invocation that wrote them, even when a later invocation
-    # reuses them. The current E1 decides which new requests it serves.
     port.run_id = "next invocation"
     responses = []
 

@@ -60,7 +60,7 @@ PLOT = "plots/fronts.html"
 
 
 class ReportError(ValueError):
-    """The supplied evidence cannot be joined or published as one report."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -73,13 +73,8 @@ class ReportFiles:
 
 
 class ReportSourcesUnavailable(ReportError):
-    """The named physical inputs cannot be established for this search."""
-
     def __init__(self, issues, *, binding=None, anchors=None, producer_sha256=None):
         self.issues = tuple(issues)
-        # Only an authenticated context with missing file evidence supplies these
-        # fields. A scenario consumer can compare an independently proved register
-        # against the actual producer digest before using its own scoped inventory.
         self.binding = binding
         self.anchors = anchors
         self.producer_sha256 = dict(producer_sha256 or {})
@@ -88,8 +83,6 @@ class ReportSourcesUnavailable(ReportError):
 
 @dataclass(frozen=True)
 class ReportSources:
-    """A bound set of physical inputs, carried between investigation and publication."""
-
     binding: dict
     documents: dict
     anchors: dict
@@ -107,7 +100,6 @@ class ReportSources:
 
     @property
     def register_origin(self):
-        """The producing register's raw file identity, including an unavailable legacy path."""
         doc = self.documents["modelling_register.json"]
         return {"path": doc.get("origin_path"), "sha256": doc["sha256"]}
 
@@ -157,10 +149,6 @@ def _show(v):
 
 
 def _full_study_selected(settings: Any) -> bool:
-    """Whether the settings select a study's workbook, by the rule that a costing module
-    outside the chain registers (``metrics.registered_costing``, amendment 19, 19.3, D2 and
-    D3): this module imports no strict cost module, and a chain process registers no rule,
-    so its workbook selects no study."""
     from sketch2sim.optim import metrics
 
     registered = (getattr(metrics, "registered_costing", None) or (lambda: None))()
@@ -210,7 +198,6 @@ def _relation(a, b):
 
 
 def design_diagnostics(rows: Sequence[Mapping], base_case_id: str) -> dict:
-    """Correlations and the five-to-three dominance relation on the same measured cohort."""
     import numpy as np
     from scipy.stats import rankdata
 
@@ -343,7 +330,6 @@ def _bounds(point, variables, screening):
 
 
 def _estimate_section(estimate):
-    """Display supplementary estimate evidence without assigning an official class."""
     basis = _mapping(estimate) if estimate else {}
     bounds = basis.get("accuracy_bounds") or {}
     if not isinstance(bounds, Mapping):
@@ -435,7 +421,6 @@ def format_basis(
     recommended=(),
     estimate=None,
 ):
-    """Pure W11 opening, also callable by the owner of an upstream stop."""
     accepts, gaps, checks, packages, parameters = [], [], [], [], []
     costing_gaps = []
     reactor_representation = []
@@ -443,7 +428,6 @@ def format_basis(
     if _full_study_selected(settings):
         _, show_bed_representation = _shell_register_evidence(register)
     else:
-        # Earlier searches report their own recorded representation and source.
         show_bed_representation = any(
             e.get("id") == _SHELL_GAP
             and e.get("class") == "costing_gap"
@@ -927,7 +911,6 @@ def _constraint_diagnostic(diag):
 
 
 def _estimator_section(disclosure):
-    """Disclose both classifications on exactly the cold observations delivered by F1."""
     heading = "### Nearest-rank 95th percentile and linear interpolation"
     if not disclosure:
         return (
@@ -1165,13 +1148,10 @@ _TWO_BEDS = "representation:R-101:two_beds"
 
 
 def _shell_register_evidence(register):
-    """Authenticate X86's approved statement and citation in the producing register."""
     entries = {entry["id"]: entry for entry in register.get("entries", ())}
     gap = entries.get(_SHELL_GAP, {})
     representation = entries.get(_TWO_BEDS, {})
 
-    # The gap is a complete entry. The hydraulic statement and its citation were
-    # appended to an existing representation that also documents the two PFRs.
     def evidence(entry, kind, statement_start, source_start, expected):
         if entry.get("class") != kind or entry.get("object") != "R-101":
             return None
@@ -1205,7 +1185,6 @@ def _shell_register_evidence(register):
 
 
 def _reactor_shell_comparison(verification, settings, sources):
-    """Show recorded R-101 estimates even when a different purchase has no price."""
     from sketch2sim.optim.scenario_evidence import _paid_costing_operands
 
     if not _full_study_selected(settings):
@@ -1494,8 +1473,6 @@ def _verification_section(v, delivery, record):
         ),
         {},
     )
-    # The front counts of the launcher's summary (STRUCTURE.md 4.10; amendment 177, 177.1,
-    # item 3): printed, never checked, so a failed count is named and stops nothing.
     try:
         from sketch2sim.optim.paper_log import front_counts
 
@@ -1620,7 +1597,6 @@ def _flags_section(findings):
 
 
 def _scenario_estimates(out):
-    """Present W9's already assessed alternative under every relevant calibration convention."""
     coverage, winners, limits, bands = [], [], [], []
     for variant in out["variants"]:
         methods = variant.get("estimator_comparison") or {}
@@ -1820,8 +1796,6 @@ def _qualify_scenarios(report):
 
     for variant in report["variants"]:
         if "materiality" not in variant:
-            # A new report from an earlier W9 reader contains arithmetic choices.
-            # The pure calculation can identify missing evidence without a study.
             variant["materiality"] = variant_materiality(report, variant)
             continue
         qualified = variant["materiality"]
@@ -2353,7 +2327,6 @@ document.getElementById('reset').addEventListener('click',()=>{resetters.forEach
 
 
 def _plots(points: Sequence[Mapping], *, status=None) -> tuple[str, str]:
-    """Create a standalone local HTML document. No external script or style request."""
     data = []
     ids = set()
     for point in points:
@@ -2453,8 +2426,6 @@ def _plots(points: Sequence[Mapping], *, status=None) -> tuple[str, str]:
             dict(label=LABELS[k], values=[p["values"][k] for p in complete])
             for k in METRICS
         ]
-        # Plotly's constraint brushes work on the individual axes. Equal-valued
-        # dimensions stay in the trace and retain the actual measurement.
         parallels = go.Figure(
             go.Parcoords(
                 ids=[str(p["id"]) for p in complete],
@@ -2561,7 +2532,6 @@ def _source_file(folder, pin):
 
 
 def _physical_json(raw):
-    # Share the design-basis file reader's duplicate-key and finite-number rules.
     return json.loads(
         raw.decode("utf-8"),
         object_pairs_hook=_pairs,
@@ -2625,7 +2595,6 @@ def _saved_generation(folder):
 
 
 def report_status(search_folder, *, settings_sha256=None, presentation_run_id=None):
-    """Compare the published front with the last fully attributed F2 files without a solve."""
     path = Path(search_folder)
     front_pin = report_pin = None
     try:
@@ -2701,8 +2670,6 @@ def report_status(search_folder, *, settings_sha256=None, presentation_run_id=No
                 "the F1 index and report identify different verified sources"
             )
         observed = index.get("observed_cases_sha256")
-        # Earlier F2 receipts already pin the entire F1 index, including its
-        # original observations. New receipts also record these case hashes directly.
         if (
             not isinstance(observed, dict)
             or record.get("verified_source_cases", observed) != observed
@@ -2773,15 +2740,11 @@ def _newer_sibling(folder, entries, base_position):
             if not isinstance(row, dict):
                 return True
         except (OSError, ValueError):
-            # Unreadable sibling provenance cannot authenticate mutable root
-            # inputs. Independently pinned or archived sources still qualify.
             return True
         if (
             row.get("origin") == "base"
             and positions.get(row.get("run_id"), -1) > base_position
         ):
-            # A newer E1 base attributes the sibling search even on early C0
-            # records that did not yet record search_id or base_case_id.
             return True
     return False
 
@@ -2876,10 +2839,6 @@ def _source_context(folder, verification, requested=_PHYSICAL_NAMES):
                     present.pop(key, None)
             claims[rid] = present
         elif i > base_position:
-            # Even an invocation that ends before E1 can have replaced either
-            # mutable run-root document. A settings digest (including a weight
-            # change) does not attest the physical bytes. C0 source pins or a
-            # committed F2 input receipt still establish each document separately.
             later = True
     if set(claims) != producers:
         raise ReportError("a contributing C0 invocation is missing from the run")
@@ -2900,7 +2859,6 @@ def _source_context(folder, verification, requested=_PHYSICAL_NAMES):
                 != binding["manifest_sha256"]
             )
         except (TypeError, ValueError, RecursionError):
-            # An unavailable current manifest cannot stand in for an older base.
             later = True
     return run, binding, claims, later or _newer_sibling(folder, entries, base_position)
 
@@ -2909,8 +2867,6 @@ def _candidate_bytes(path, filename, run):
     path = Path(path)
     if not path.is_absolute():
         path = run.path / path
-    # Old pointers name data, never commands. Restrict them to the actual
-    # project or nominated runs root and the exact declared artifact name.
     if (
         path.name != filename
         or ".." in path.parts
@@ -2924,7 +2880,6 @@ def _candidate_bytes(path, filename, run):
 
 
 def _register_receipt(prior, w9_source):
-    """Combine positive F2 and W9 evidence without assigning a path to a legacy receipt."""
     if w9_source is None:
         return prior
     archive, origin = w9_source
@@ -2958,13 +2913,6 @@ def bind_report_sources(
     source_paths=None,
     required_documents: Sequence[str] = _PHYSICAL_NAMES,
 ):
-    """Resolve physical inputs against C0 pins, F2 sources and authenticated W9 assessments.
-
-    An initial legacy report uses the run-root files while the recorded context
-    still identifies this base/search. Explicit candidate paths require independent
-    producer or archived-byte corroboration. A scenario reader may name only
-    modelling_register.json. Its resulting proof covers that document alone.
-    """
     from sketch2sim.optim.pareto_verification import assert_verification_current
     from sketch2sim.optim.scenario_run import authenticated_register_source
 
@@ -3153,8 +3101,6 @@ def _store_sources(folder, sources):
         if previous != body:
             raise ReportError("the immutable report source receipt changed")
         return pin
-    # F2 has the search's presentation lock. Neither interleaved generation
-    # nor a crashed write can overwrite an existing immutable object.
     with tempfile.TemporaryDirectory(dir=target.parent, prefix=".f2-inputs-") as temp:
         staged = Path(temp) / "source.json"
         with staged.open("xb") as file:
@@ -3162,7 +3108,6 @@ def _store_sources(folder, sources):
             file.flush()
             os.fsync(file.fileno())
         try:
-            # Windows rename refuses an existing destination atomically; on POSIX use a no-replace link.
             if os.name == "nt":
                 os.rename(staged, target)
             else:
@@ -3174,8 +3119,6 @@ def _store_sources(folder, sources):
 
 
 def _retire(pending):
-    # Once the directory has a fresh temporary name, a killed cleanup cannot
-    # leave a half-deleted journal that the next invocation mistakes for live.
     with tempfile.TemporaryDirectory(
         dir=pending.parent, prefix=".nominal-retired-"
     ) as stage:
@@ -3218,7 +3161,6 @@ def _rollback(folder):
 
 
 def _publish(folder: Path, contents: Mapping[str, str], *, validate=None) -> None:
-    """Under F1's publication lock, replace report.md last and recover interrupted writes."""
     if not set(contents) <= _OUTPUTS or not contents:
         raise ReportError("unexpected nominal report output")
     _rollback(folder)
@@ -3373,12 +3315,6 @@ def write_report(
     presentation_run_id: str | None = None,
     validate_run_records=None,
 ) -> ReportFiles:
-    """Regenerate F2 artifacts from a completed nominal delivery and established evidence.
-
-    The caller owns the frozen D1.2 edits, unused answers, design basis and
-    modelling register for this invocation. A changed presentation first
-    regenerates F1's delivery. Passing an earlier delivery is refused.
-    """
     from sketch2sim.optim.pareto_delivery import (
         finance_sensitivities,
         plausibility_findings,
@@ -3527,8 +3463,6 @@ def write_report(
         estimates, charts_table = _scenario_estimates(scenarios)
         if charts_table:
             chart = chart.replace("</main>", charts_table + "</main>", 1)
-        # The optional evidence source is read-only. The immutable receipt is
-        # always published alongside this search's own report.
         receipt_root = folder / "report_evidence"
         for part in (
             receipt_root,
@@ -3541,8 +3475,6 @@ def write_report(
             .relative_to(folder)
             .as_posix()
         )
-        # Formula/ranking still belongs to F1. F2 uses verified values and
-        # does not run a solver, an economic reassessment or a narrative model.
         diagnostic = _verification_section(verification, delivery, record)
         results = _front_section(
             delivery, settings, finance_sensitivities(delivery, settings), variables
@@ -3650,8 +3582,6 @@ def write_report(
     )
 
 
-# -- F2 for a base made by the chain (brief A-S1, intake, task 5; additive) -------------------
-
 CHAIN_LEFT_OUT: tuple[tuple[str, str], ...] = (
     (
         "Reactor shell costing comparison",
@@ -3669,14 +3599,9 @@ CHAIN_LEFT_OUT: tuple[tuple[str, str], ...] = (
         "a base made by the chain does not have.",
     ),
 )
-"""The sections of :func:`write_report` that only a case's hand-written files can give,
-each with the one line that says why it is left out of :func:`write_chain_report`."""
 
 
 def chain_basis_section(basis: Mapping, variables: Mapping) -> str:
-    """The basis of a chain run, from its base folder (the hand-over note and the gate
-    inputs): the label, the package and the components, the values by origin, the agents'
-    choices, and the searched variables with their bounds."""
     choices = [c for c in basis.get("choices") or () if isinstance(c, Mapping)]
     rows = [
         (v.get("id"), v.get("lower"), v.get("initial"), v.get("upper"), "held" if v.get("opposed_by") == [] else "searched")
@@ -3711,9 +3636,6 @@ def chain_basis_section(basis: Mapping, variables: Mapping) -> str:
 
 
 def _removals_section(basis: Mapping) -> str:
-    """One line per unit whose drawn energy stream D0 removed with a substitution of its
-    closed list (the hand-over note's ``d0_removed_energy_streams``, amendment 23, R40); a
-    unit built adiabatic (a reactor built as adiabatic beds) says so."""
     title = "### Energy streams removed by D0\n\n"
     removed = basis.get("d0_removed_energy_streams")
     if not isinstance(removed, list):
@@ -3745,14 +3667,6 @@ def write_chain_report(
     screening: Mapping | None = None,
     search_record: Mapping | SearchRecord | None = None,
 ) -> ReportFiles:
-    """F2's four views for a run on a base made by the chain, without
-    ``design_basis.json`` and ``modelling_register.json``: ``report.md``,
-    ``basis_sheet.md``, ``hv_history.csv`` and the plots. The basis section takes the
-    package, the components and the agents' choices from the base folder (``basis``, made
-    by the caller from ``handover.json`` and the gate inputs); the sections of
-    :data:`CHAIN_LEFT_OUT` are left out, each with one line that says why. The front, the
-    verification, the flags, the engineering and design sections and the hypervolume
-    history are :func:`write_report`'s own. Nothing is solved."""
     from sketch2sim.optim.pareto_delivery import (
         finance_sensitivities,
         plausibility_findings,

@@ -41,7 +41,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-if __package__ in (None, ""):  # run as a file: make ``tools.paper`` importable
+if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.paper import load_run, render_parts, values_by_origin  # noqa: E402
@@ -55,7 +55,6 @@ LEVEL_COLUMNS = (
     ("search ran (L3)", 3),
     ("front and report (L4)", 4),
 )
-"""The columns of the campaign table and the level each needs (RULES.md section 2.1)."""
 CAMPAIGN_NOTE = (
     "A started run is a row of a table with a column Level; its level is the first L0 to L5 in that cell. "
     "Levels as RULES.md section 2.1: L1 the build ran; L2 the base case runs (accepted and searchable), read "
@@ -67,32 +66,22 @@ _FENCE = re.compile(r"^\s*(```|~~~)")
 NO_CS4 = Path("audit") / "no_cs4_audit.json"
 OPEN_BOOK = Path("audit") / "open_book_audit.json"
 PROMPT_AUDIT = "prompt_audit.txt"
-"""The chain's prompt audit in a chain run folder (C-R, ``tools/sprint/run_case.py``): every
-logged prompt searched for the source sheet's values and texts and for the card files' book
-titles and locators; its hits listed by place, each place under a heading with its count, then
-the count of the hits that the result rests on, then the result line."""
 PROMPT_PLACES = (
     ("prompt_hits_in_prompt", "hits in a prompt: "),
     ("prompt_hits_in_card_blocks", "hits inside a card block, listed apart: "),
     ("prompt_hits_reported_apart", "hits in the drawing reader's answer or the fork's script, reported apart: "),
 )
-"""Each place's column and the heading of ``prompt_audit.txt`` that counts its hit lines, which
-follow it, each indented by two spaces (C-R's ``prompt_audit`` at 413532e). A file of a build
-before the cards has no card blocks: no line "card blocks: " and no heading of them."""
 PROMPT_BLOCKS_LINE = "card blocks: "
 PROMPT_BLOCKS_NOT_READ = "card blocks: not read"
 _PROMPT_COUNTED = re.compile(r"^hits not .+ and not .+: (\d+)$")
-"""The line of the hits that the result rests on: those marked neither way."""
 _UNMARKED_HIT = re.compile(r": \d+$")
-"""A hit line with no mark ends in its count; a marked one in the mark, in brackets."""
 
 
 class Refused(Exception):
-    """A refusal (exit 2)."""
+    pass
 
 
 def _say(text: str) -> None:
-    """Print, never failing on a console that cannot show a character."""
     encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
     print(text.encode(encoding, errors="replace").decode(encoding, errors="replace"))
 
@@ -186,9 +175,6 @@ def _case_of(run: Path) -> str | None:
     return str(data.get("case")) if isinstance(data, Mapping) and data.get("case") else None
 
 
-# -- 1 values by origin ------------------------------------------------------------------------
-
-
 def origin_columns() -> list[str]:
     return ["run_folder", "case", *(s for s, _ in values_by_origin.ORIGINS), "not on the list",
             values_by_origin.SECTION_ROW, "cold seeds", "values", "checks"]
@@ -230,9 +216,6 @@ def origin_rows(chain_runs: Sequence[Path], problems: list[str]) -> list[dict[st
     return rows
 
 
-# -- 2 audit counts ------------------------------------------------------------------------------
-
-
 AUDIT_COLUMNS = ("run_folder", "kind", "no_cs4", "hits", "import_hits", "string_hits", "comment_mentions", "listed",
                  "allowed_hash_only", "allowed_own_name", "registry_mentions", "fork_text_mentions", "code_commit",
                  "token_list_sha256", "open_book", "web_values", "check_f", "prompt_audit",
@@ -256,12 +239,6 @@ AUDIT_NOTES = (
 
 
 def prompt_audit_cells(path: Path) -> tuple[dict[str, Any], list[str]]:
-    """The cells of a chain run folder's ``prompt_audit.txt``, and what in it is not of the form
-    read here: the result line (the last line that begins with "result: "), the hit lines
-    under each heading of ``PROMPT_PLACES``, the count of the hits that the result rests on, and
-    those of them inside a card block (the hit lines there with no mark). The file's own counts
-    are checked against its hit lines: each heading's, the line of all hits ("hits: ") and the
-    line of the hits that the result rests on (C-R writes both as the sums of its places)."""
     lines = path.read_text(encoding="utf-8").splitlines()
     results = [line[len("result: "):] for line in lines if line.startswith("result: ")]
     cells: dict[str, Any] = {"prompt_audit": results[-1] if results else "no result line"}
@@ -274,7 +251,7 @@ def prompt_audit_cells(path: Path) -> tuple[dict[str, Any], list[str]]:
     for column, heading in PROMPT_PLACES:
         at = [k for k, line in enumerate(lines) if line.startswith(heading)]
         if len(at) != 1:
-            if at or blocks or column != "prompt_hits_in_card_blocks":  # a build before the cards has none
+            if at or blocks or column != "prompt_hits_in_card_blocks":
                 issues.append(f"the heading '{heading.rstrip(': ')}' stands {len(at)} time(s)")
             continue
         count = lines[at[0]][len(heading):]
@@ -297,7 +274,7 @@ def prompt_audit_cells(path: Path) -> tuple[dict[str, Any], list[str]]:
         cells["prompt_hits_counted"] = counted[0]
     else:
         issues.append(f"the line of the hits that the result rests on stands {len(counted)} time(s)")
-    if len(listed_by) == (len(PROMPT_PLACES) if blocks else len(PROMPT_PLACES) - 1):  # every place read
+    if len(listed_by) == (len(PROMPT_PLACES) if blocks else len(PROMPT_PLACES) - 1):
         hit_lines = [line for listed in listed_by.values() for line in listed]
         totals = [line[len("hits: "):] for line in lines if line.startswith("hits: ")]
         if len(totals) == 1 and totals[0] != str(len(hit_lines)):
@@ -355,7 +332,7 @@ def audit_rows(runs: Sequence[tuple[Path, str]], problems: list[str]) -> list[di
                     cells, issues = prompt_audit_cells(prompt)
                     row.update(cells)
                     problems.extend(f"prompt audit of {run.name}: {issue}" for issue in issues)
-                except (OSError, ValueError) as error:  # a UnicodeDecodeError is a ValueError
+                except (OSError, ValueError) as error:
                     row["prompt_audit"] = f"unreadable ({type(error).__name__})"
                     problems.append(f"prompt audit of {run.name}: {row['prompt_audit']}")
             else:
@@ -364,12 +341,7 @@ def audit_rows(runs: Sequence[tuple[Path, str]], problems: list[str]) -> list[di
     return rows
 
 
-# -- 4 the campaign --------------------------------------------------------------------------------
-
-
 def tables_with_headings(text: str) -> list[tuple[list[tuple[int, str]], list[str], list[list[str]]]]:
-    """Each Markdown table with the stack of headings (level, text) it stands under; rows after
-    blank lines under the same heading continue the table; fenced code is skipped."""
     out: list[tuple[list[tuple[int, str]], list[str], list[list[str]]]] = []
     stack: list[tuple[int, str]] = []
     lines = text.replace("\r\n", "\n").split("\n")
@@ -397,7 +369,6 @@ def tables_with_headings(text: str) -> list[tuple[list[tuple[int, str]], list[st
                     rows.append(render_parts.split_cells(lines[i]))
                     i += 1
                     continue
-                # blank lines, then more rows with no new header: the same table goes on
                 j = i
                 while j < len(lines) and not lines[j].strip():
                     j += 1
@@ -414,7 +385,6 @@ def tables_with_headings(text: str) -> list[tuple[list[tuple[int, str]], list[st
 
 
 def campaign_runs(label: str, text: str, problems: list[str]) -> list[dict[str, Any]]:
-    """The started runs of one source, as (source, case, level, run folder)."""
     name = label.rsplit("/", 1)[-1].upper()
     attempts = name.startswith("ATTEMPTS")
     note = not (name.startswith("REHEARSALS") or attempts)
@@ -504,26 +474,10 @@ def _read_campaign(files: Sequence[Path], refs: Sequence[str], problems: list[st
     return runs
 
 
-# -- the command ------------------------------------------------------------------------------------
-
-
 USE_KEY = "use_beside_limits"
-"""The key of ``paper_summary.json`` that holds a search's use beside its limits, as A-S1 built
-it (a8d9fb5, f967e96; Haochen's point 6 of 3 Dec): a list of ``{"what", "use", "limit",
-"unit"}``, ``limit`` a number or null."""
 CHAIN_USE_FILE = "use_beside_limits.json"
-"""The file of a chain run folder that holds each stage's minutes beside its cap, as C-R built
-it (09f6fb0): the same list, each entry with one more key, ``given`` (the minutes the stage
-was given to run)."""
 CHAIN_STATUS_FILE = "status.jsonl"
-"""The chain's file of its stages (C-R): one line per stage; the search's line holds
-``verify_wait_s``, the part of the chain's wait for the launcher's cold verification, in
-seconds (amendment 117, 117.6, item 2 (a); a name that ``STRUCTURE.md`` is to take: amendment
-133, 133.4, item 7)."""
 SEARCH_STAGE = "search"
-"""The stage of the search: the last word of its entries' ``what`` in ``CHAIN_USE_FILE``
-(``search``, and in a retry ``search_stopped_1 search``; the attempt that a ``--search-only``
-command takes up holds no line of the search) and its lines' ``stage``."""
 USE_COLUMNS = ("run_folder", "side", "search_run", "what", "use", "limit", "verify_wait_s", "given", "unit", "share_of_limit",
                "test_limit", "share_of_test_limit")
 _USE_ALIASES = ("use", "used", "value")
@@ -535,7 +489,6 @@ def _first(entry: Mapping[str, Any], names: Sequence[str]) -> Any:
 
 
 def use_entries(data: Any) -> list[dict[str, Any]]:
-    """The entries of a use record, in either form; an entry without ``what`` is skipped."""
     if isinstance(data, Mapping):
         data = [{"what": k, **(v if isinstance(v, Mapping) else {"use": v})} for k, v in data.items()]
     out = []
@@ -556,12 +509,6 @@ def _share(use: Any, limit: Any) -> str | None:
 
 
 def search_waits(run: Path, run_name: str, entries: Sequence[dict[str, Any]], problems: list[str]) -> None:
-    """``verify_wait_s`` of the lines of the search in the chain's ``status.jsonl`` on the entries
-    of the search in its use record, paired in their order (amendment 133, 133.4, item 6 (a)).
-    Where their numbers differ, on the entry ``search`` alone, from the last line (the folder's
-    own search); where a line of the file cannot be read or is torn, or the file itself cannot
-    be read, on none; each is reported. Nothing where the record holds no search; a missing
-    status file is reported."""
     searches = [e for e in entries if e["what"].rsplit(" ", 1)[-1] == SEARCH_STAGE]
     path = run / CHAIN_STATUS_FILE
     if not searches:
@@ -595,8 +542,7 @@ def search_waits(run: Path, run_name: str, entries: Sequence[dict[str, Any]], pr
 
 
 def use_rows(runs: Sequence[tuple[Path, str]], test_limits: Mapping[str, Any], problems: list[str]) -> list[dict[str, Any]]:
-    """Each run's use beside its limits and beside the tests' limits (one budget rule)."""
-    records: list[tuple[str, str, str | None, Path, str | None]] = []  # (run, side, search run, file, key)
+    records: list[tuple[str, str, str | None, Path, str | None]] = []
     for run, kind in runs:
         if kind == "chain":
             records.append((run.name, "chain", None, run / CHAIN_USE_FILE, None))
@@ -665,7 +611,7 @@ def agent_rows(runs: Sequence[tuple[Path, str]], problems: list[str]) -> list[di
     for run, kind in runs:
         here = run.resolve()
         if here in done or (kind == "search" and any(_inside(here, c) for c in chains)):
-            continue  # read once: a search folder inside a chain folder given too comes with it
+            continue
         done.add(here)
         try:
             found = load_run.chain_and_search_agents(run)
@@ -676,22 +622,13 @@ def agent_rows(runs: Sequence[tuple[Path, str]], problems: list[str]) -> list[di
     return rows
 
 
-# -- 7 the handbook cards (amendment 119) ------------------------------------------------------
-
 HANDBOOK_LOG = "handbook_log.jsonl"
-"""The handbook tool's log in an agents folder: one line per retrieval (one query), with ``seq``,
-``agent`` (the switch's name), ``mode``, ``returned`` (each card's ``card_id``, ``stage`` and
-``score``), ``card_file_sha256`` and ``cards_refused`` among the fields of K-S1's ``LOG_FIELDS``
-(the page ``briefs/HANDBOOK_RAG_2026-12-04.md``, section 3, item 7)."""
 HANDBOOK_VECTORS = "handbook_vectors.json"
-"""The tool's vector cache in an agents folder: no record, so it is not read."""
 CARD_FILE = "sketch2sim/optim/agents/handbook_cards.csv"
 HANDBOOK_MODES = ("embedding", "exact_only")
 HANDBOOK_STAGES = ("exact", "nearest")
 SWITCH_NAME = {"A1": "a1"}
-"""The harness calls A1 ``A1``; the switch, the tool and its log call it ``a1``."""
 MAX_CARD_FILE_COMMITS = 500
-"""The most commits of the card file's history read when a digest is looked for."""
 NOT_FOUND = "not found"
 UNREADABLE = "unreadable"
 HANDBOOK_COLUMNS = (
@@ -732,10 +669,6 @@ HANDBOOK_NOTES = (
 
 
 def _agents_folders(runs: Sequence[tuple[Path, str]]) -> list[tuple[str, str, str | None, Path]]:
-    """``(run folder, side, search run, agents folder)`` as ``agent_calls`` reads them
-    (``load_run.chain_and_search_agents``): a launcher's run folder is a search; a chain folder's
-    own agents are the chain's and each ``search/<run_id>/`` a search; a search folder that lies
-    inside a chain folder given too comes with that chain, once."""
     chains = [run.resolve() for run, kind in runs if kind == "chain"]
     done: set[Path] = set()
     out: list[tuple[str, str, str | None, Path]] = []
@@ -755,8 +688,6 @@ def _agents_folders(runs: Sequence[tuple[Path, str]]) -> list[tuple[str, str, st
 
 
 def named_cards(answer: Any) -> list[str]:
-    """The card ids that an answer names: each string of a list under a key ``cards``, at any
-    depth, in order."""
     found: list[str] = []
 
     def walk(item: Any) -> None:
@@ -775,8 +706,6 @@ def named_cards(answer: Any) -> list[str]:
 
 
 def count_cards(data: bytes) -> int:
-    """The cards of a card file: its rows below the header that hold a cell (``csv.Error`` where
-    the file is no CSV that can be read)."""
     rows = list(csv.reader(io.StringIO(data.decode("utf-8-sig", errors="replace"), newline="")))
     return sum(1 for row in rows[1:] if any(cell.strip() for cell in row))
 
@@ -790,10 +719,6 @@ def _git_bytes(*args: str) -> bytes | None:
 
 
 def _card_file_versions() -> Iterator[tuple[bytes, str]]:
-    """The card file's versions in git, newest first: one ``git log --all --full-history
-    --no-merges --raw`` names the blob that each commit wrote (at most ``MAX_CARD_FILE_COMMITS``
-    commits; a version that only a merge wrote, a resolved conflict, is not read), and each blob
-    is read once, when the caller asks for it."""
     listing = _git_bytes("log", "--all", "--full-history", "--no-merges", f"--max-count={MAX_CARD_FILE_COMMITS}",
                          "--no-abbrev", "--raw", "--format=commit %H", "--", CARD_FILE)
     commit, seen = "", set()
@@ -811,9 +736,6 @@ def _card_file_versions() -> Iterator[tuple[bytes, str]]:
 
 
 def card_file_counts(wanted: set[str], card_files: Sequence[Path], problems: list[str]) -> dict[str, tuple[int | None, str]]:
-    """``{sha256: (cards, where)}`` for each wanted digest found: the files given first, then the
-    repository's card file, then its versions in git; ``cards`` is None where the file is no CSV
-    that can be read (a problem)."""
     found: dict[str, tuple[int | None, str]] = {}
 
     def take(data: bytes, where: str) -> None:
@@ -841,9 +763,6 @@ def _int(value: Any) -> int | None:
 
 
 def _read_jsonl(path: Path) -> tuple[list[dict[str, Any]], int, bool]:
-    """``(lines, unreadable, torn)``: one object per readable line; a line that is no JSON object
-    is counted and not read; a last line without its line end (a stop during a write) is left
-    out as torn."""
     data = path.read_bytes()
     end = data.rfind(b"\n") + 1
     lines: list[dict[str, Any]] = []
@@ -863,8 +782,6 @@ def _read_jsonl(path: Path) -> tuple[list[dict[str, Any]], int, bool]:
 
 
 def _handbook_folder(folder: Path, label: str, problems: list[str]) -> dict[str, Any] | None:
-    """What one agents folder holds of the handbook, per agent (by the switch's names), or None
-    when no agent's cards were on there."""
     notes: list[str] = []
     lines: list[dict[str, Any]] | None = None
     if (folder / HANDBOOK_LOG).is_file():
@@ -895,7 +812,7 @@ def _handbook_folder(folder: Path, label: str, problems: list[str]) -> dict[str,
             continue
         retrievals = payload.get("retrievals")
         if not isinstance(retrievals, Mapping):
-            continue  # a call whose agent's cards were off
+            continue
         entry = of(payload.get("agent"))
         entry["calls"] += 1
         seqs = retrievals.get("seqs")
@@ -907,14 +824,9 @@ def _handbook_folder(folder: Path, label: str, problems: list[str]) -> dict[str,
         failed = (isinstance(error_class, str) and bool(error_class)) or not isinstance(ids, list)
         unsent = _int(payload.get("tries")) == 0
         if failed:
-            # the retrieval failed and the call ran with no card: the record of the harness's
-            # failed_retrieval names the error's class (amendment 123, 123.3 (a)), and so does
-            # the record of an unexpected error that K-S1's tool absorbs (the advising session's
-            # ruling of Fri 4 Dec, 20:49); a record without a list of ids counts the same
-            # (amendment 121, 121.4, item 3)
             entry["failed"] += 1
         elif unsent:
-            entry["unsent"] += 1  # no try: no prompt, so no card was shown (a fallback such as llm_disabled)
+            entry["unsent"] += 1
         shown = [] if failed or unsent else [i for i in ids if isinstance(i, str)]
         entry["shown"] += len(shown)
         entry["shown_ids"].update(shown)

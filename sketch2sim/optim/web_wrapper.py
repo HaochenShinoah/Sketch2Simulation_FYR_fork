@@ -57,29 +57,18 @@ WEB_DIR = "web"
 LOG_FILE = "web_log.jsonl"
 PAGES_DIR = "pages"
 FETCH_FIELDS = ("seq", "time_utc", "call_id", "url", "final_url", "page_file", "sha256", "blocked", "block_reason", "error")
-"""The fields of a fetch line of web_log.jsonl, in order (STRUCTURE.md section 9; amendment 22,
-22.6, sentences 7 and 8)."""
 SEARCH_FIELDS = ("seq", "time_utc", "call_id", "query", "page_file", "sha256", "blocked", "dropped", "error")
-"""The fields of a search line of web_log.jsonl, in order."""
 LOG_FIELDS = ("seq", "time_utc", "call_id", "query", "url", "final_url", "page_file", "sha256", "blocked",
               "block_reason", "dropped", "error")
-"""Every field of a line of web_log.jsonl: a line has ``query`` for a search and ``url`` for a
-fetch, never both, and the fields of its kind (``SEARCH_FIELDS``, ``FETCH_FIELDS``)."""
 MAX_SEARCHES = 5
-"""Searches per build run (one run folder); each is one model call."""
 MAX_FETCHES = 10
-"""Pages fetched per build run (one run folder)."""
 MAX_HITS = 10
-"""Hits kept from one search."""
 SEARCH_TIMEOUT_S = 300.0
 SEARCH_EFFORT = "low"
-"""The reasoning effort of a search call (sent only to a reasoning model)."""
 SEARCH_MAX_OUTPUT_TOKENS = 8000
 FETCH_TIMEOUT_S = 30.0
 MAX_PAGE_BYTES = 10_000_000
 LIVE_ENV = "S2S_OPTIM_LIVE_LLM"
-"""The live switch: a live search or fetch needs it at "1" (the chain gives it to the loop only
-with --agents on --live-llm)."""
 USER_AGENT = "Mozilla/5.0 (compatible; sketch2sim-web-wrapper/1)"
 ACCEPT = "text/html,application/xhtml+xml,application/pdf,text/plain;q=0.9,*/*;q=0.5"
 SOURCES_INCLUDE = "web_search_call.action.sources"
@@ -88,16 +77,12 @@ SEARCH_PROMPT = (
     "each with its address and its title.\n\nQuery: {query}"
 )
 GENERAL_PART = Path(__file__).resolve().with_name("web_block_general.txt")
-"""The general part of the web block list (amendment 22, 22.6, sentences 1 and 2): C-R's, in
-the repository; it names no case, no source and no value."""
 BLOCK_FORMAT = "s2s-web-block-1"
 BLOCK_KINDS = ("general", "case")
 BLOCK_RECORD = "block_list.json"
 BLOCK_RECORD_FORMAT = "s2s-web-block-record-1"
 NOT_CHECKABLE = "not_checkable"
 FILE_ENDINGS = frozenset("html htm shtml php asp aspx jsp cgi pdf json xml txt csv png jpg jpeg gif svg css js zip".split())
-"""Last labels that read as a file's ending, not a host's: a name in a path or a query that ends
-so is no carried address (the list of P-S1's check (f))."""
 _REFUSAL_STATUS = (400, 422)
 _CAP_ERROR = "WebCapReached"
 _SUFFIX = {"text/html": ".html", "application/json": ".json", "text/plain": ".txt", "application/pdf": ".pdf"}
@@ -120,14 +105,12 @@ _TAGS = re.compile(r"<(script|style)\b.*?</\1\s*>|<[^>]+>", re.IGNORECASE | re.D
 _BACKSLASH = chr(92)
 _BOM = chr(0xFEFF)
 _MINUS = chr(0x2212)
-_DOTS = (chr(0x3002), chr(0xFF0E), chr(0xFF61))  # ideographic, full-width and half-width ideographic full stops
+_DOTS = (chr(0x3002), chr(0xFF0E), chr(0xFF61))
 _NOT_IN_A_HOST = frozenset(" /:#" + _BACKSLASH)
 _SKIP = object()
 
 
 def _error_text(error: BaseException) -> str:
-    """The ``error`` field of a failed request: the class and the text, with every key-like
-    text removed; only the class for an error of authentication or permission."""
     name = type(error).__name__
     if getattr(error, "status_code", None) in _AUTH_STATUS or name in _AUTH_CLASSES:
         return name
@@ -136,53 +119,44 @@ def _error_text(error: BaseException) -> str:
 
 
 class WebError(RuntimeError):
-    """A refusal or a failure of the web wrapper."""
+    pass
 
 
 class BlockListRefused(WebError):
-    """The wrapper refuses to start for its block list. ``part`` is the part's kind ("general"
-    or "case") and ``line`` the line number of a malformed entry (None when no line is
-    named); the message names no entry."""
-
     def __init__(self, message: str, *, part: str | None = None, line: int | None = None):
         super().__init__(message)
         self.part, self.line = part, line
 
 
 class BlockListMissing(BlockListRefused):
-    """A part of the block list was not given, is not a file, cannot be read as UTF-8, or
-    holds no entry."""
+    pass
 
 
 class BlockListMalformed(BlockListRefused):
-    """A part of the block list is not well formed: its first line, or the entry on ``line``."""
+    pass
 
 
 class PageBlocked(WebError):
-    """The page is on the block list: its address, the address a redirect led to, or a
-    ``text:`` entry in its text."""
+    pass
 
 
 class WebUnavailable(WebError):
-    """The transport could not make the request (no transport, or a failed request)."""
+    pass
 
 
 class WebCapReached(WebError):
-    """The build run has made its searches or fetched its pages (``MAX_SEARCHES``,
-    ``MAX_FETCHES``); the request was refused before the transport was asked."""
+    pass
 
 
 class Transport(Protocol):
     def search(self, query: str) -> Sequence[Mapping[str, str]]:
-        """Hits of a web search: each with ``url``, ``title`` and ``snippet``."""
+        pass
 
     def fetch(self, url: str) -> tuple[bytes, str, str]:
-        """The page's content, its content type and its final address after redirects."""
+        pass
 
 
 class NoTransport:
-    """The transport until one is chosen: every request is refused."""
-
     def search(self, query: str) -> Sequence[Mapping[str, str]]:
         raise WebUnavailable("no web transport is configured")
 
@@ -220,30 +194,21 @@ class Page:
         return self.content.decode("utf-8", "replace")
 
 
-# ---------------------------------------------------------------- the web block list (amendment 22, 22.6)
-
-
 @dataclass(frozen=True)
 class BlockEntry:
     line: int
     kind: str
-    """host, label, prefix, text or none"""
     value: str
-    """normalized: a host, a label, an address's key, squashed words, or empty"""
 
 
 @dataclass(frozen=True)
 class BlockPart:
     kind: str
-    """general or case"""
     sha256: str
-    """of the part's bytes as they stand"""
     entries: tuple[BlockEntry, ...]
 
 
 def _decoded(text: str, *, plus: bool = False) -> str:
-    """Percent-encoding undone until nothing changes; with ``plus``, "+" reads as a space (a
-    query). It ends: each round that changes the text makes it shorter or leaves fewer "+"."""
     while True:
         done = unquote_plus(text) if plus else unquote(text)
         if done == text:
@@ -252,16 +217,11 @@ def _decoded(text: str, *, plus: bool = False) -> str:
 
 
 def _squash(text: str) -> str:
-    """Text for a ``text:`` entry: NFKC, the minus sign read as "-", lower case, every run of
-    white space one space."""
     text = unicodedata.normalize("NFKC", str(text)).replace(_MINUS, "-")
     return " ".join(text.split()).lower()
 
 
 def _clean_host(raw: str) -> str | None:
-    """A host in ASCII and lower case, without a final dot or a leading ``www.``; None when it
-    is no host name and no IP address (percent-encoding undone, NFKC, the full-width and
-    ideographic dots read as dots, an IDN encoded)."""
     host = unicodedata.normalize("NFKC", _decoded(raw))
     for dot in _DOTS:
         host = host.replace(dot, ".")
@@ -281,8 +241,6 @@ def _clean_host(raw: str) -> str | None:
 
 
 def _clean_path(path: str) -> str:
-    """A path decoded and in lower case, repeated slashes, "." and ".." resolved; "/" at least;
-    a final slash kept."""
     segments: list[str] = []
     for segment in _decoded(path).lower().split("/"):
         if segment in ("", "."):
@@ -297,10 +255,6 @@ def _clean_path(path: str) -> str:
 
 
 def normalize_address(url: str) -> tuple[str, str] | None:
-    """``(host, key)`` of an address, or None when it cannot be checked (sentence 5). The key
-    is the host (with a port other than 80 and 443), the resolved path and the decoded query,
-    in lower case; http and https alike; a user and a fragment dropped. One slash after the
-    scheme, as a path joined to another gives it, reads as two."""
     text = str(url).strip()
     if _ONE_SLASH.match(text):
         text = text.replace(":/", "://", 1)
@@ -322,10 +276,6 @@ def normalize_address(url: str) -> tuple[str, str] | None:
 
 
 def carried_addresses(url: str) -> list[str]:
-    """The addresses that an address carries in its path or query: anything in the decoded
-    path and query that reads as a host name (its last label letters, and no file ending),
-    with or without a scheme, after a slash, an "=" or a word and a colon (such as
-    "cache:"), with the path that follows it; each as ``http://<host><path>``."""
     try:
         parts = urlsplit(str(url).strip())
     except ValueError:
@@ -341,8 +291,6 @@ def carried_addresses(url: str) -> list[str]:
 
 
 def _read_entry(line: str, kind: str) -> Any:
-    """One stripped line of a part: ``_SKIP`` (blank or a comment), ``(entry kind, value)``,
-    or None when it is not a well-formed entry of a part of this kind."""
     if not line or line.startswith("#"):
         return _SKIP
     if "*" in line:
@@ -366,10 +314,6 @@ def _read_entry(line: str, kind: str) -> Any:
 
 
 def read_block_part(path: Path | str | None, kind: str) -> BlockPart:
-    """One part of the web block list, format ``s2s-web-block-1``, given as the ``kind`` part
-    ("general" or "case"): its first line must name that kind. A part that is not given, not a
-    file, not UTF-8 or without an entry raises ``BlockListMissing``; a line that is not a
-    well-formed entry raises ``BlockListMalformed`` naming its number, never its text."""
     if kind not in BLOCK_KINDS:
         raise ValueError(f"a part of the block list is general or case, not {kind!r}")
     name = f"the {kind} part of the block list"
@@ -404,8 +348,6 @@ def read_block_part(path: Path | str | None, kind: str) -> BlockPart:
 
 
 def _pick(reasons: Iterable[str]) -> str | None:
-    """The one ``block_reason`` that a line names: ``not_checkable`` alone; else the case
-    part's lowest line, else the general part's."""
     reasons = list(reasons)
     if not reasons:
         return None
@@ -415,8 +357,6 @@ def _pick(reasons: Iterable[str]) -> str | None:
 
 
 class BlockList:
-    """The two parts of the web block list and its matching (module docstring)."""
-
     def __init__(self, general: BlockPart, case: BlockPart):
         if (general.kind, case.kind) != BLOCK_KINDS:
             raise ValueError("a block list is a general part and a case part")
@@ -428,14 +368,12 @@ class BlockList:
         return cls(read_block_part(general, "general"), read_block_part(case, "case"))
 
     def record(self) -> dict[str, Any]:
-        """``web/block_list.json``: each part's kind, SHA-256 and entry count (sentence 8)."""
         return {
             "format": BLOCK_RECORD_FORMAT,
             "parts": [{"kind": part.kind, "sha256": part.sha256, "entries": len(part.entries)} for part in self.parts],
         }
 
     def _direct(self, url: str) -> set[str] | None:
-        """The entries that the address itself matches, or None when it cannot be checked."""
         normal = normalize_address(url)
         if normal is None:
             return None
@@ -455,9 +393,6 @@ class BlockList:
         return found
 
     def reasons(self, url: str) -> list[str]:
-        """Why an address is on the list (``general:N``, ``case:N``, or ``not_checkable``
-        alone), sorted; empty when it is not. Each carried address is checked too, and the
-        addresses it carries (each is shorter than the one that carries it)."""
         url = str(url)
         found = self._direct(url)
         if found is None:
@@ -477,34 +412,24 @@ class BlockList:
         return sorted(found)
 
     def reason(self, url: str) -> str | None:
-        """The ``block_reason`` of an address, or None when it is not on the list."""
         return _pick(self.reasons(url))
 
     def blocks(self, url: str) -> bool:
         return bool(self.reasons(url))
 
     def text_reasons(self, text: str) -> list[str]:
-        """The ``text:`` entries that a text holds."""
         low = _squash(text)
         return sorted({f"{part.kind}:{e.line}" for part in self.parts for e in part.entries if e.kind == "text" and e.value in low})
 
     def page_reasons(self, content: bytes) -> list[str]:
-        """The ``text:`` entries that a page holds, in its text without tags or in its raw text
-        (an attribute such as a meta tag's content counts), HTML entities undone."""
         raw = bytes(content).decode("utf-8", "replace")
         return sorted(set(self.text_reasons(html.unescape(_TAGS.sub(" ", raw))) + self.text_reasons(html.unescape(raw))))
 
     def hit_reason(self, url: str, title: str = "", snippet: str = "") -> str | None:
-        """The ``block_reason`` of a search hit: its address, else a ``text:`` entry in its
-        title or snippet; None when the hit is kept."""
         return self.reason(url) or _pick(self.text_reasons(title) + self.text_reasons(snippet))
 
 
-# ---------------------------------------------------------------- the log and the wrapper
-
-
 def read_log(run_folder: Path | str) -> list[dict[str, Any]]:
-    """The lines of ``<run folder>/web/web_log.jsonl`` (empty when there is none)."""
     path = Path(run_folder) / WEB_DIR / LOG_FILE
     if not path.is_file():
         return []
@@ -512,10 +437,6 @@ def read_log(run_folder: Path | str) -> list[dict[str, Any]]:
 
 
 def _was_request(line: Mapping[str, Any], kind: str, block_list: BlockList) -> bool:
-    """Whether a line of the log is a request that reached the transport (``kind`` "query"
-    or "url"): not a refusal by a cap, and for a fetch not a refusal by the block list before
-    the request (it has no ``final_url``; a line written before amendment 22 is read by its
-    address)."""
     if kind not in line or str(line.get("error") or "").startswith(_CAP_ERROR):
         return False
     if kind == "query" or not line.get("blocked"):
@@ -526,8 +447,6 @@ def _was_request(line: Mapping[str, Any], kind: str, block_list: BlockList) -> b
 
 
 class WebWrapper:
-    """The one path to the web of a run folder (module docstring)."""
-
     def __init__(
         self,
         run_folder: Path | str,
@@ -570,7 +489,6 @@ class WebWrapper:
         self._fetches = sum(1 for line in existing if _was_request(line, "url", self.block_list))
 
     def _take(self, kind: str) -> bool:
-        """Count one request of a kind ("search" or "fetch"); False when its cap is reached."""
         with self._lock:
             if kind == "search":
                 if self._searches >= self.max_searches:
@@ -581,8 +499,6 @@ class WebWrapper:
                     return False
                 self._fetches += 1
             return True
-
-    # -- the record ---------------------------------------------------------------
 
     def _line(self, *, call_id: str | None, query: str | None = None, url: str | None = None,
               final_url: str | None = None, page_file: str | None = None, sha256: str | None = None,
@@ -614,16 +530,12 @@ class WebWrapper:
         return digest, path.relative_to(self.web).as_posix()
 
     def page_path(self, sha256: str) -> Path:
-        """The saved page with this SHA-256."""
         found = sorted(self.pages.glob(f"{sha256}.*"))
         if not found:
             raise WebError(f"no saved page {sha256}")
         return found[0]
 
-    # -- the two requests ---------------------------------------------------------
-
     def search(self, query: str, *, call_id: str | None = None) -> SearchResult:
-        """One web search; the hits on the block list are dropped, the rest saved and returned."""
         if not self._take("search"):
             refusal = WebCapReached(f"at most {self.max_searches} searches per build run")
             self._line(call_id=call_id, query=query, error=_error_text(refusal))
@@ -653,9 +565,6 @@ class WebWrapper:
         return SearchResult(query=query, hits=tuple(kept), sha256=digest, page_file=page_file, dropped=len(dropped))
 
     def fetch(self, url: str, *, call_id: str | None = None) -> Page:
-        """One page: refused before any request when its address is on the block list;
-        saved and returned otherwise, unless a redirect led to an address on the list or the
-        page's text holds a ``text:`` entry (then it is dropped unsaved)."""
         reason = self.block_list.reason(url)
         if reason is not None:
             self._line(call_id=call_id, url=url, blocked=True, block_reason=reason)
@@ -688,14 +597,7 @@ class WebWrapper:
         )
 
 
-# ---------------------------------------------------------------- the endpoint transport (point 7)
-
-
 class SearchHits(list):
-    """The hits of one search (a list of {"url", "title", "snippet"}) with ``meta``: how the
-    search was made (the transport, the model, the response id, the route of the hits, the
-    number of web-search calls, the usage). ``meta`` holds no address."""
-
     def __init__(self, hits: Sequence[Mapping[str, str]] = (), meta: Mapping[str, Any] | None = None):
         super().__init__(hits)
         self.meta: dict[str, Any] = dict(meta or {})
@@ -704,8 +606,6 @@ class SearchHits(list):
 def live_refusal(
     what: str, *, environ: Mapping[str, str] | None = None, under_pytest: bool | None = None
 ) -> str | None:
-    """Why a live request (``what``: "search" or "fetch") is refused, or None: never under
-    pytest, and only with the live switch ``S2S_OPTIM_LIVE_LLM=1``."""
     env = os.environ if environ is None else environ
     if under_pytest is None:
         under_pytest = "pytest" in sys.modules or "PYTEST_CURRENT_TEST" in env
@@ -717,8 +617,6 @@ def live_refusal(
 
 
 def default_model(table: Mapping[str, str]) -> str:
-    """The one model id that the fork's configuration names for its language-model roles
-    (``sketch2sim.config.model_table()``, the embeddings left out)."""
     ids = sorted({str(model) for role, model in table.items() if role != "embeddings" and model})
     if len(ids) != 1:
         raise WebUnavailable(
@@ -728,8 +626,6 @@ def default_model(table: Mapping[str, str]) -> str:
 
 
 def _is_reasoning_model(model: str) -> bool:
-    """The fork's own test (``sketch2sim.llm.is_reasoning_model``), repeated so that the module
-    needs no import of the fork's client module."""
     name = (model or "").lower().rsplit("/", 1)[-1]
     for prefix in ("azure-", "openai-", "oai-"):
         if name.startswith(prefix):
@@ -740,8 +636,6 @@ def _is_reasoning_model(model: str) -> bool:
 
 
 def search_request(model: str, query: str, *, sources: bool = True) -> dict[str, Any]:
-    """The one request of a search: the endpoint's web-search tool and no other, no stored
-    response; the sources asked for unless ``sources`` is False."""
     request: dict[str, Any] = {
         "model": model,
         "input": SEARCH_PROMPT.format(query=query),
@@ -764,10 +658,6 @@ def _get(obj: Any, name: str, default: Any = None) -> Any:
 
 
 def read_search(raw: Any, *, max_hits: int = MAX_HITS) -> SearchHits:
-    """The hits of one answered search call: the sources of its web-search calls, each once and
-    in their order, else the addresses of the answer's URL citations; at most ``max_hits``.
-    A hit's title is that of the answer's first citation of its address ("" without one); a
-    hit has no snippet (the answer's text is the model's)."""
     calls = 0
     sources: list[str] = []
     titles: dict[str, str] = {}
@@ -805,15 +695,12 @@ def read_search(raw: Any, *, max_hits: int = MAX_HITS) -> SearchHits:
 
 
 def _refuses_sources(error: BaseException) -> bool:
-    """Whether the endpoint refused the request for its ``include`` (the sources)."""
     if getattr(error, "status_code", None) not in _REFUSAL_STATUS:
         return False
     return getattr(error, "param", None) == "include" or "include" in str(error).lower()
 
 
 class _HttpOnlyRedirect(urllib.request.HTTPRedirectHandler):
-    """Follows a redirect only to an http or https address."""
-
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         scheme = urlsplit(newurl).scheme.lower()
         if scheme not in ("http", "https"):
@@ -822,8 +709,6 @@ class _HttpOnlyRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def http_opener() -> urllib.request.OpenerDirector:
-    """The opener of a live fetch: http and https only (no file, ftp or data handler), and no
-    redirect away from them."""
     opener = urllib.request.OpenerDirector()
     for handler in (
         urllib.request.ProxyHandler(),
@@ -839,10 +724,6 @@ def http_opener() -> urllib.request.OpenerDirector:
 
 
 class EndpointTransport:
-    """The transport of STRUCTURE.md section 12, point 7 (module docstring): a search is one
-    call of the endpoint's web-search tool through the fork's client; a page is fetched with
-    the standard library."""
-
     def __init__(
         self,
         *,
@@ -859,14 +740,11 @@ class EndpointTransport:
         self.max_page_bytes, self.max_hits = int(max_page_bytes), int(max_hits)
 
     def _endpoint(self) -> tuple[Any, str]:
-        """The client and the model of a search; the fork's own on the live path (no client
-        given), which needs the live switch and is never taken under pytest."""
         client, model = self.client, self.model
         if client is None:
             refusal = live_refusal("search")
             if refusal:
                 raise WebUnavailable(refusal)
-            # the live path only: this import reads the key
             from sketch2sim import config, llm
 
             mode = str(config.OPENAI_API_MODE or "responses").lower()

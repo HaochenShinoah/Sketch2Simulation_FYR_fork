@@ -25,7 +25,6 @@ pytestmark = pytest.mark.usefixtures("no_live_llm")
 
 
 def real_agents(model: ObedientModel) -> rs.AgentHooks:
-    """A-S1's default seam with B-S2's real modules, the fake model in the context."""
     return dataclasses.replace(
         rs.default_agent_hooks(),
         context=lambda log_dir, live: h.AgentContext(log_dir=log_dir, live=live, call=model),
@@ -38,7 +37,7 @@ def test_the_real_agents_drive_a_stand_in_run_on_the_skeleton_path(tmp_path, cho
     code = case.run(
         arm="engine",
         agents=True,
-        variables=case.variables,  # the skeleton path (a bench test)
+        variables=case.variables,
         agent_hooks=real_agents(model),
         a4_hooks=t_rs.StubA4().hooks(),
         verify_front=True,
@@ -47,7 +46,6 @@ def test_the_real_agents_drive_a_stand_in_run_on_the_skeleton_path(tmp_path, cho
     (run,) = [p for p in case.runs.iterdir() if (p / "agents").is_dir()]
     agents = run / "agents"
 
-    # A1: once, from the model; its input holds no bound; the skeleton's held variables stay held
     (a1_record,) = [r for r in h.read_records(agents) if r["agent"] == "A1"]
     assert a1_record["source"] == "llm" and a1_record["accepted_try"] == 1
     a1_input = json.loads((agents / a1.INPUT_FILE).read_text(encoding="utf-8"))
@@ -60,15 +58,11 @@ def test_the_real_agents_drive_a_stand_in_run_on_the_skeleton_path(tmp_path, cho
     assert all(v["provenance"].startswith(("derived:a1 ", "default:")) for v in written["variables"])
     assert not any(v["provenance"] == a1.FALLBACK_PROVENANCE for v in written["variables"])
 
-    # A2: E4's fields from the model, linked to its record
     record = json.loads((case.search_dir() / "search.json").read_text(encoding="utf-8"))
     assert record["e4"]["source"] == "llm" and record["e4"]["rules"]["kept"].startswith("A2:")
     (a2_record,) = [r for r in h.read_records(agents) if r["agent"] == "A2"]
     assert a2_record["source"] == "llm" and record["e4"]["rules"]["a2_call_id"] == a2_record["call_id"]
 
-    # A3: the launcher calls the real A3 after F1. On this stand-in F1 verifies no point (its
-    # status is insufficient_calibration), so A3 refuses before any model call and the
-    # launcher records it as not run. A3's answer on a verified front: test_agents_a3.py.
     front = json.loads((case.search_dir() / a3.FRONT_FILE).read_text(encoding="utf-8"))
     if any(p.get("verified") is True for p in front["points"]):
         a3_out = json.loads((case.search_dir() / a3.OUTPUT_JSON).read_text(encoding="utf-8"))
@@ -82,7 +76,6 @@ def test_the_real_agents_drive_a_stand_in_run_on_the_skeleton_path(tmp_path, cho
         assert not (case.search_dir() / a3.OUTPUT_JSON).exists()
         expected = {"A1": 1, "A2": 1}
 
-    # one call each, every try logged, counted by summarize as the launcher writes it
     summary = h.summarize(agents)["agents"]
     assert {a: summary[a]["calls"] for a in expected} == expected
     assert all(summary[a]["fallbacks"][r] == 0 for a in expected for r in h.FALLBACK_REASONS)

@@ -26,8 +26,6 @@ __all__ = ["ABSENT", "Built", "from_tables", "text_problem", "to_tables"]
 
 
 class _Absent:
-    """The mark of an absent key (an empty cell)."""
-
     __slots__ = ()
 
     def __repr__(self) -> str:
@@ -39,7 +37,6 @@ ABSENT: Any = _Absent()
 ANSWERS = "answers"
 REACTIONS = "reactions"
 COLUMN_QUANTITIES = frozenset(cat.COLUMN_QUANTITY.values())
-"""The quantities whose entries a column holds (stage count, feed stage, condenser type)."""
 
 
 def _at(where: str, key: str) -> str:
@@ -47,13 +44,9 @@ def _at(where: str, key: str) -> str:
 
 
 def _name(where: str, key: Any, position: int) -> str:
-    # a key of the formats by its name; any other key by its position only
     if isinstance(key, str) and key in cat.FORMAT_KEYS:
         return _at(where, key)
     return f"{where}[{position}]"
-
-
-# -- from the JSON files to the tables -----------------------------------------------------
 
 
 class _ToRows:
@@ -62,24 +55,18 @@ class _ToRows:
         self.problems: list[Problem] = []
         self.case_row: dict[str, Any] = {}
         self.case: Any = ABSENT
-        # the key path of each filled cell, by the row's identity; the rows that carry
-        # marks are kept alive, so that no identity is used twice
         self.origin: dict[int, dict[str, tuple[str, str]]] = {}
         self._marked: list[dict[str, Any]] = []
-
-    # helpers
 
     def bad(self, code: str, file: str, where: str, rule: str | None = None) -> None:
         self.problems.append(Problem(code, file=file, where=where or "file", rule=rule))
 
     def mark(self, row: dict[str, Any], column: str, file: str, where: str) -> None:
-        """Note the key path that a cell holds, for a problem found in the tables."""
         if id(row) not in self.origin:
             self._marked.append(row)
         self.origin.setdefault(id(row), {})[column] = (file, where or "file")
 
     def move(self, cells: dict[str, Any], key: str, row: dict[str, Any], column: str) -> None:
-        """Put a cell of an entry's cells into a row under another column, with its mark."""
         row[column] = cells[key]
         origin = self.origin.get(id(cells), {}).get(key)
         if origin is not None:
@@ -91,7 +78,6 @@ class _ToRows:
                 self.bad("unknown_key", file, _name(where, key, position))
 
     def put(self, row: dict[str, Any], column: str, value: Any, file: str, where: str) -> None:
-        """Put a scalar of JSON into a cell, or refuse what a cell cannot hold."""
         if value is ABSENT:
             return
         if value is None:
@@ -114,7 +100,6 @@ class _ToRows:
         self.put(row, column, value, file, where)
 
     def key_text(self, value: Any, file: str, where: str) -> bool:
-        """A text that other rows name (an id, a reaction's name, a set's id)."""
         if not isinstance(value, str):
             self.bad("shape", file, where)
             return False
@@ -132,7 +117,6 @@ class _ToRows:
 
     def value_cell(self, cells: dict[str, Any], entry: Mapping[str, Any], file: str, where: str,
                    kind: str, column: str = "value") -> None:
-        """The value of an entry: a cell, or on a DEFAULT row an empty cell for null."""
         value = entry.get("value", ABSENT)
         default = entry.get("source") == cat.DEFAULT_SOURCE
         if value is None:
@@ -141,15 +125,12 @@ class _ToRows:
             return
         if value is ABSENT:
             if default:
-                # an empty value cell on a DEFAULT row reads back as null
                 self.bad("shape", file, _at(where, "value"), RULE_DEFAULT_VALUE)
             return
         if kind == cat.COUNT:
             self.put_count(cells, column, value, file, _at(where, "value"))
         else:
             self.put(cells, column, value, file, _at(where, "value"))
-
-    # the answer sheet
 
     def answers(self, data: Any) -> None:
         f = ANSWERS
@@ -186,7 +167,6 @@ class _ToRows:
         questions = data.get("answers_to_questions", ABSENT)
         if questions is not ABSENT:
             if not isinstance(questions, list) or not questions:
-                # an empty list reads back as no key
                 self.bad("shape", f, "answers_to_questions")
             else:
                 for i, item in enumerate(questions):
@@ -194,8 +174,6 @@ class _ToRows:
 
     def fixed_entry(self, entry: Any, file: str, where: str, *, quantity: str, location: Mapping[str, Any],
                     unit: str, basis: Any = ABSENT, kind: str) -> dict[str, Any] | None:
-        """An entry whose quantity, location, unit (and basis) the sheet fixes: its cells
-        are the value and the four audit cells (id, source, source_ref, rule)."""
         if not isinstance(entry, dict):
             self.bad("shape", file, where)
             return None
@@ -282,7 +260,6 @@ class _ToRows:
         self.rows["product"].append(row)
 
     def entry(self, entry: Any, file: str, where: str) -> dict[str, Any] | None:
-        """An answer entry of sheet values or answers_to_questions: every key in a cell."""
         if not isinstance(entry, dict):
             self.bad("shape", file, where)
             return None
@@ -306,7 +283,6 @@ class _ToRows:
             self.value_cell(cells, entry, file, where, kind)
         unit = entry.get("unit", ABSENT)
         if quantity in cat.NO_UNIT_QUANTITIES:
-            # the unit of a count or a text is the empty text: an empty cell
             if unit is ABSENT:
                 self.bad("shape", file, _at(where, "unit"))
             elif unit != "":
@@ -352,7 +328,6 @@ class _ToRows:
                 self.mark(row, key, file, place)
                 continue
             if not isinstance(value, dict):
-                # a text other than 'not given' would read back as the id of a row
                 self.bad("shape", file, place)
                 continue
             entry_id = value.get("id", ABSENT)
@@ -378,7 +353,6 @@ class _ToRows:
         self.keys(item, cat.QUESTION_KEYS, file, where)
         row: dict[str, Any] = {}
         if "id" not in item:
-            # ANSWERS_FORMAT.md: each answered question has its id and its answer
             self.bad("shape", file, _at(where, "id"), RULE_QUESTION)
         self.put(row, "question_id", item.get("id", ABSENT), file, _at(where, "id"))
         answer = item.get("answer", ABSENT)
@@ -399,8 +373,6 @@ class _ToRows:
             return
         self.rows["answers_to_questions"].append(row)
 
-    # the reactions file
-
     def reactions(self, data: Any) -> None:
         f = REACTIONS
         if not isinstance(data, dict):
@@ -410,11 +382,9 @@ class _ToRows:
         if data.get("format") != cat.REACTIONS_FORMAT:
             self.bad("format", f, "format")
         if data.get("case", ABSENT) != self.case:
-            # one case cell holds the label of both files
             self.bad("shape", f, "case")
         version = data.get("version", ABSENT)
         if version is ABSENT:
-            # USER_SHEET.md 2.2: the file counts its own version (ruling N14)
             self.bad("shape", f, "version", RULE_VERSION)
         else:
             self.put_count(self.case_row, "reactions_version", version, f, "version")
@@ -426,8 +396,6 @@ class _ToRows:
             for i, reaction in enumerate(reactions):
                 self.reaction(reaction, f, f"reactions[{i}]")
         if limits is ABSENT:
-            # no key: the limits sheet stays empty and reads back as an empty list, which
-            # roundtrip and compare list apart (absent_key, exit 7; the ruling of 21:11)
             pass
         elif not isinstance(limits, list):
             self.bad("shape", f, "limits")
@@ -449,8 +417,6 @@ class _ToRows:
 
     def record(self, row: dict[str, Any], record: Any, columns: Mapping[str, str], allowed: tuple[str, ...],
                file: str, where: str) -> bool:
-        """A record of a reaction held in cells of one row; False when it is not an object
-        or is empty (an empty record reads back as no key)."""
         if not isinstance(record, dict) or not record:
             self.bad("shape", file, where)
             return False
@@ -463,7 +429,6 @@ class _ToRows:
                     self.mark(row, column, file, _at(where, key))
                     continue
                 if value in (cat.TRUE_WORD, cat.FALSE_WORD):
-                    # the words true and false read back as the two booleans
                     self.bad("shape", file, _at(where, key))
                     continue
             self.put(row, column, value, file, _at(where, key))
@@ -544,7 +509,6 @@ class _ToRows:
             self.mark(row, "fitted_range", file, place)
             self.fitted_range(name, set_id, row, fitted, file, place)
         elif fitted == cat.RANGES_WORD:
-            # the word ranges reads back as an object of ranges
             self.bad("shape", file, place)
         else:
             self.put(row, "fitted_range", fitted, file, place)
@@ -572,7 +536,6 @@ class _ToRows:
         other = fitted.get("other", ABSENT)
         if other is not ABSENT:
             if not isinstance(other, list) or not other:
-                # an empty list reads back as no key
                 self.bad("shape", file, _at(where, "other"))
             else:
                 for k, bounds in enumerate(other):
@@ -583,7 +546,6 @@ class _ToRows:
                     self.keys(bounds, cat.OTHER_BOUNDS_KEYS, file, place)
                     quantity = bounds.get("quantity", ABSENT)
                     if quantity in cat.OWN_RANGE_SLOTS:
-                        # such a row reads back as the range's own slot
                         self.bad("shape", file, _at(place, "quantity"))
                         continue
                     rrow = {"reaction": name, "set_id": set_id}
@@ -616,7 +578,6 @@ class _ToRows:
         self.rows["limits"].append(row)
 
     def places(self, tables: Mapping[str, Table]) -> dict[tuple[str, str], tuple[str, str]]:
-        """Each filled cell of the tables with the file and the key path that it holds."""
         out: dict[tuple[str, str], tuple[str, str]] = {}
         for sheet in cat.SHEETS:
             table = tables[sheet.name]
@@ -637,14 +598,6 @@ def _precision(tables: Mapping[str, Table]) -> list[Problem]:
 
 
 def to_tables(answers: Any, reactions: Any = ABSENT) -> tuple[dict[str, Table], list[Problem]]:
-    """The tables that hold the two files; the problems of what they cannot hold.
-
-    ``reactions`` is ABSENT when the case has no ``reactions.json``. When the files can be
-    held, the tables are checked as ``check`` checks a workbook: the cells' contents,
-    the references, the keys given twice, and each number's precision in a cell. Such a
-    problem names the cell of the workbook that would be written and, where the cell holds
-    a key of a file, that file and the key's path.
-    """
     rows = _ToRows()
     rows.answers(answers)
     if reactions is not ABSENT:
@@ -663,15 +616,8 @@ def to_tables(answers: Any, reactions: Any = ABSENT) -> tuple[dict[str, Table], 
     return tables, problems
 
 
-# -- from the tables to the JSON files -----------------------------------------------------
-
-
 @dataclass
 class Built:
-    """The two files built from the tables; ``reactions`` is ABSENT when the workbook holds
-    no reaction. ``places`` maps a place of a file (``values[2]``, ``reactions[0]``) to its
-    sheet and row; ``refs`` maps an entry's place to the address of its source_ref cell."""
-
     answers: dict[str, Any]
     reactions: Any
     problems: list[Problem] = field(default_factory=list)
@@ -702,7 +648,6 @@ class _FromRows:
         self.problems.append(table.problem(code, number, column, rule))
 
     def single(self, name: str) -> tuple[int, dict[str, Any]] | None:
-        """The one row of a single sheet, row 2; any other row is named once."""
         if name in self.singles:
             return self.singles[name]
         table = self.t[name]
@@ -724,14 +669,11 @@ class _FromRows:
         return ok
 
     def unique(self, table: Table, number: int, row: Mapping[str, Any], column: str, seen: set[Any]) -> None:
-        """Name a key cell whose text an earlier row of the table holds already."""
         value = row.get(column)
         if isinstance(value, str):
             if value in seen:
                 self.bad(table, "duplicate", number, column)
             seen.add(value)
-
-    # the answer sheet
 
     def build_answers(self) -> dict[str, Any]:
         case = self.single("case")
@@ -761,7 +703,6 @@ class _FromRows:
         if questions:
             out["answers_to_questions"] = questions
         self.check_compositions()
-        # the top-level keys, for a problem that a loader names by its key
         case = self.t["case"]
         for key, column in (("case", "case"), ("version", "answers_version"), ("status", "status"),
                             ("source_sheet_sha256", "source_sheet_sha256")):
@@ -782,7 +723,6 @@ class _FromRows:
         return location
 
     def index_entries(self) -> None:
-        """Every entry's id with its row: a repeated id is named at its later cell."""
         self.entry_rows: dict[str, list[tuple[str, int, dict[str, Any]]]] = {}
         seen: dict[str, bool] = {}
 
@@ -897,7 +837,6 @@ class _FromRows:
         for key in ("stream", "component"):
             if key in row:
                 out[key] = row[key]
-        # the places of the product's keys, also of an empty cell that a loader names
         self.places["product.purity"] = ("product", table.cell(number, "purity"))
         for key in ("stream", "component"):
             self.places[f"product.{key}"] = ("product", table.cell(number, key))
@@ -947,7 +886,6 @@ class _FromRows:
                 column["label"] = row["label"]
             for key in cat.COLUMN_QUANTITY:
                 place = f"columns[{index}].{key}"
-                # the column's own cell, also when it is empty; a row of values once found
                 self.places[place] = ("columns", table.cell(number, key))
                 if key not in row:
                     continue
@@ -974,8 +912,6 @@ class _FromRows:
             if number in self.taken:
                 continue
             if row.get("quantity") in COLUMN_QUANTITIES:
-                # a column's stage count, feed stage or condenser type belongs to the row
-                # of sheet columns that names it; no column names this one
                 self.bad(table, "orphan", number, "quantity", RULE_COLUMN_ROW)
             place = f"values[{len(out)}]"
             self.places[place] = ("values", table.cell(number, "quantity"))
@@ -995,7 +931,6 @@ class _FromRows:
                 item["id"] = row["question_id"]
                 self.unique(table, number, row, "question_id", ids)
             else:
-                # ANSWERS_FORMAT.md: each answered question has its id and its answer
                 self.bad(table, "empty", number, "question_id", RULE_QUESTION)
             given = [c for c in _ENTRY_CELLS if c in row]
             if row.get("answer") == cat.NOT_GIVEN:
@@ -1010,8 +945,6 @@ class _FromRows:
             out.append(item)
         return out
 
-    # the reactions file
-
     def holds_reactions(self) -> bool:
         return "reactions_version" in self.case_cells or any(self.t[s].rows for s in cat.REACTION_SHEETS)
 
@@ -1022,7 +955,6 @@ class _FromRows:
         if "reactions_version" in self.case_cells:
             out["version"] = self.count(self.case_cells["reactions_version"])
         else:
-            # USER_SHEET.md 2.2: reactions.json counts its own version (ruling N14)
             self.bad(self.t["case"], "empty", self.case_number, "reactions_version", RULE_VERSION)
         self.index_reactions()
         out["reactions"] = self.reactions()
@@ -1034,8 +966,6 @@ class _FromRows:
 
     def grouped(self, sheet: str, keys: tuple[str, ...], unique: str | None, known: set[Any],
                 required: tuple[str, ...]) -> dict[Any, list[tuple[int, dict[str, Any]]]]:
-        """The rows of a sheet grouped by the key cells that name their record; a key
-        that names no record, or a row's unique cell given twice in a record, is named."""
         table = self.t[sheet]
         groups: dict[Any, list[tuple[int, dict[str, Any]]]] = {}
         seen: set[Any] = set()
@@ -1193,7 +1123,6 @@ class _FromRows:
 
 
 def from_tables(tables: Mapping[str, Table]) -> Built:
-    """The two files that the tables hold, with the problems of their structure."""
     rows = _FromRows(tables)
     answers = rows.build_answers()
     reactions = rows.build_reactions() if rows.holds_reactions() else ABSENT

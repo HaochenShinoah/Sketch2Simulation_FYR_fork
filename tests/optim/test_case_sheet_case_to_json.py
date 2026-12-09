@@ -46,9 +46,6 @@ def _record(folder: Path) -> dict[str, Any]:
 
 def _case(tmp_path: Path, capsys: pytest.CaptureFixture[str], *, empty_pin: bool = True, answers: Any = None,
           reactions: Any = None) -> tuple[Path, Path, Path]:
-    """The made-up case in the workbook form: the case workbook (its pin left empty, or as the
-    answers give it), the source workbook of the made-up source sheet with its drawing record,
-    and the image."""
     source = examples.source_sheet()
     src = _write(tmp_path / "source.json", source)
     drw = _write(tmp_path / "drawing.json", examples.drawing_example(source))
@@ -70,16 +67,12 @@ def _convert(capsys: pytest.CaptureFixture[str], case_book: Path, source_book: P
                 "--image", image)
 
 
-# -- the files and the record ------------------------------------------------------------------
-
-
 def test_the_second_way_writes_the_files_in_order_with_the_pin_filled(tmp_path, capsys):
     case_book, source_book, image = _case(tmp_path, capsys)
     out = tmp_path / "made" / "out"
     assert _convert(capsys, case_book, source_book, image, out) == (0, [])
     assert sorted(path.name for path in out.iterdir()) == WRITTEN
     source = examples.source_sheet()
-    # the converter's layout; the pin is the SHA-256 of the source file written, at its place
     assert (out / "source.json").read_bytes() == commands.dump(source)
     assert (out / "answers.json").read_bytes() == commands.dump(examples.answers_example())
     assert (out / "drawing.json").read_bytes() == commands.dump(examples.drawing_example(source))
@@ -87,7 +80,6 @@ def test_the_second_way_writes_the_files_in_order_with_the_pin_filled(tmp_path, 
     assert record["command"] == "case-to-json"
     assert [entry["file"] for entry in record["outputs"]] == ["source.json", "answers.json", "drawing.json"]
     assert all(entry["sha256"] == _sha(out / entry["file"]) for entry in record["outputs"])
-    # the SHA-256 of every workbook and of the image read
     assert record["workbook"] == {"file": "case.xlsx", "sha256": _sha(case_book)}
     assert record["source_workbook"] == {"file": "source_book.xlsx", "sha256": _sha(source_book)}
     assert record["image"] == {"file": "image.png", "sha256": IMAGE_SHA}
@@ -103,12 +95,10 @@ def test_the_written_files_pass_the_loaders_checks_and_the_three_rules_of_the_fr
     sheet = answers_loader.load_answers(out / "answers.json").data
     source = json.loads((out / "source.json").read_bytes())
     assert answers_loader.check_source(source) == []
-    # the loader's checks against the source come out as for the made-up JSON case: with no problem
     original = examples.source_sheet()
     expected = answers_loader.check_against_source(examples.answers_example(), original,
                                                    hashlib.sha256(commands.dump(original)).hexdigest())
     assert answers_loader.check_against_source(sheet, source, _sha(out / "source.json")) == expected == []
-    # the three rules of the chain's freeze check (227.3 item 8), copied
     drawing = json.loads((out / "drawing.json").read_bytes())
     assert isinstance(drawing, dict)
     assert _sha(image) in [value for value in drawing["images"].values() if isinstance(value, str)]
@@ -125,7 +115,6 @@ def test_an_empty_cell_of_the_images_sha256_is_filled_from_the_image(tmp_path, c
 
 
 def test_a_typed_pin_is_checked_against_the_source_file_written_and_kept(tmp_path, capsys):
-    # the made-up answers pin the bytes that the converter writes for the made-up source
     case_book, source_book, image = _case(tmp_path, capsys, empty_pin=False)
     out = tmp_path / "out"
     assert _convert(capsys, case_book, source_book, image, out) == (0, [])
@@ -144,8 +133,6 @@ def test_a_typed_pin_of_other_bytes_is_refused_at_its_cell_and_nothing_is_writte
 
 
 def test_a_typed_pin_in_upper_case_letters_is_refused_at_its_cell(tmp_path, capsys):
-    # the compare of a typed hash stays exact, as the chain's is: a hash is written in lower-case
-    # letters (amendment 234, 234.4 item 6 (d))
     case_book, source_book, image = _case(tmp_path, capsys, empty_pin=False)
     _set(case_book, "case", "source_sheet_sha256", 2, examples.answers_example()["source_sheet_sha256"].upper())
     out = tmp_path / "out"
@@ -155,8 +142,6 @@ def test_a_typed_pin_in_upper_case_letters_is_refused_at_its_cell(tmp_path, caps
 
 
 def test_a_typed_image_hash_in_upper_case_letters_is_refused_at_its_cell(tmp_path, capsys):
-    # the same for the cell image_sha256, whose rule says how a hash is written (amendment 234, 234.4
-    # item 6 (d))
     case_book, source_book, image = _case(tmp_path, capsys)
     _set(source_book, "source", "image_sha256", 2, IMAGE_SHA.upper())
     out = tmp_path / "out"
@@ -200,9 +185,6 @@ def test_an_empty_source_ref_is_filled_from_the_source_workbook(tmp_path, capsys
     assert wanted and _record(out)["filled_source_ref"] == wanted
 
 
-# -- the refusals: each writes nothing ----------------------------------------------------------
-
-
 def _other_image(case_book: Path, source_book: Path, image: Path) -> None:
     image.write_bytes(b"another made-up image")
 
@@ -223,8 +205,6 @@ def _other_image(case_book: Path, source_book: Path, image: Path) -> None:
         (lambda c, s, i: _set(s, "lines", "value_text", 2, "a made-up text"),
          {"code": "two_values", "sheet": "lines", "cell": "J2", "file": "source_workbook",
           "rule": source_convert.RULE_ONE_VALUE}),
-        # one production target at most: the reader names the second one in the order of the rows
-        # at its class cell (p09, the made-up target, stands in row 10)
         (lambda c, s, i: _set(s, "lines", "class", 2, "production target"),
          {"code": "duplicate", "sheet": "lines", "cell": "H10", "file": "source_workbook",
           "rule": source_convert.RULE_TARGET}),
@@ -245,20 +225,15 @@ def test_the_second_way_refuses_at_the_place_and_writes_nothing(tmp_path, capsys
 @pytest.mark.parametrize(
     ("spoil", "cell", "where", "loader_code"),
     [
-        # p04 in row 5 made a converted line of p03 without its arithmetic
         (lambda s: _set(s, "lines", "converted_from", 5, "p03"), "O5", "values[3]", "format"),
-        # p01 in row 2: a stream without its role, and a stream with a port
         (lambda s: _set(s, "lines", "role", 2, None), "E2", "values[0]", "location"),
         (lambda s: _set(s, "lines", "port", 2, "inlet"), "F2", "values[0]", "location"),
-        # p07 in row 8: a duty is never a specification
         (lambda s: _set(s, "lines", "class", 8, "specification"), "H8", "values[6]", "comparison_only"),
     ],
     ids=["converted_line_without_arithmetic", "stream_without_role", "port_on_a_stream", "duty_as_specification"],
 )
 def test_the_source_formats_check_names_the_cell_of_the_column_at_fault(tmp_path, capsys, spoil, cell, where,
                                                                        loader_code):
-    # the loader's check of the source format on the file written; its line names the cell of the
-    # column that its text names, and the loader's code word, never its text
     case_book, source_book, image = _case(tmp_path, capsys)
     spoil(source_book)
     out = tmp_path / "made" / "out"
@@ -286,9 +261,6 @@ def test_a_file_of_a_fixed_name_in_the_folder_is_refused_in_the_second_way_too(t
     (out / "drawing.json").write_bytes(b"{}\n")
     assert _convert(capsys, case_book, source_book, image, out) == (3, [{"code": "exists", "where": "drawing.json"}])
     assert sorted(path.name for path in out.iterdir()) == ["drawing.json"]
-
-
-# -- the flags of the two ways ---------------------------------------------------------------
 
 
 @pytest.mark.parametrize(

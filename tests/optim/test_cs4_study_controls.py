@@ -14,8 +14,6 @@ from .fake_hysys import no_real_hysys  # noqa: F401  (autouse guard)
 
 
 def catalogue_data():
-    # The checked-in cs4 catalogue supplies the physical handle shape. Give this
-    # synthetic full-study copy the approved ranges and distinct S7 branch.
     raw = json.loads(
         (Path(__file__).parent / "fixtures/cs4_inputs/variables.json").read_bytes()
     )
@@ -49,8 +47,6 @@ def point(catalogue, *, p=250.0, q=c.QUENCH_BASE, n=25):
 
 
 class Port:
-    """Freshly read physical values are separate from any calls to setters."""
-
     def __init__(self, attempt):
         self.attempt = attempt
         self.events = []
@@ -102,7 +98,6 @@ class Port:
     def write_primary(self, attempt, variable, value):
         self.events.append(("primary", variable.id, value))
         if variable.id == "quench":
-            # Exercise the normal E1 two-port writer on an inert stand-in tee.
             stub = SimpleNamespace(
                 _kinds={"quench": "tee_split"}, _resolve=lambda h: self.tee
             )
@@ -326,7 +321,7 @@ def test_signed_gap_no_interpolation_or_new_feasibility_rule(
     port = Port(a)
     cmd = c.apply_held(a, port)
     port.values[c.TOP] = (
-        251  # An independent target discrepancy does not erase physical measurements.
+        251
     )
     report = c.inspect_settled(
         cmd, port, tray=tray(a, lambda attempt: evidence(attempt, rec_pressure))

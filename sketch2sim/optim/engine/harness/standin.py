@@ -18,12 +18,9 @@ from sketch2sim.optim.evaluator import (
 __all__ = ["CRASH_LABEL", "StandInEvaluator"]
 
 CRASH_LABEL = "column_unconverged"
-"""The stage-1 label of a crashed point."""
 
 
 class StandInEvaluator:
-    """E1's refusals, lookup and budget over one harness problem."""
-
     def __init__(
         self,
         problem: HarnessProblem,
@@ -39,8 +36,6 @@ class StandInEvaluator:
         self.run_id = run_id
         self.rows: list[dict[str, Any]] = []
         self.solves = 0
-
-    # -- E1's refusals --------------------------------------------------------------------
 
     def _check(self, request: Request) -> None:
         ids = {c.id for c in self.spec.candidates}
@@ -82,8 +77,6 @@ class StandInEvaluator:
             ):
                 return row
         return None
-
-    # -- one evaluation -------------------------------------------------------------------
 
     def evaluate(self, request: Request) -> Evaluation:
         self._check(request)

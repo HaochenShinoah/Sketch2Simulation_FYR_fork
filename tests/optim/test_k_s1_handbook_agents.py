@@ -30,7 +30,7 @@ def test_an_agent_that_is_off_gets_none_and_nothing_is_called(agent):
     for ctx in (context(), context(*others)):
         assert ALL_QUERIES[agent](ctx) is None
         assert ctx.handbook.calls == []
-    assert ALL_QUERIES[agent](types.SimpleNamespace(log_dir=None)) is None  # a context with no switch
+    assert ALL_QUERIES[agent](types.SimpleNamespace(log_dir=None)) is None
 
 
 BAD_ARGUMENTS = {
@@ -52,7 +52,6 @@ def test_an_agent_that_is_off_reads_no_argument(agent):
 @needs_hook
 @pytest.mark.parametrize("agent", sorted(BAD_ARGUMENTS))
 def test_a_bad_argument_raises_only_when_the_agent_is_on(agent):
-    # The call site's own try takes it (the page, section 3, item 11); the tool is not called.
     call, error = BAD_ARGUMENTS[agent]
     ctx = context(agent)
     with pytest.raises(error):
@@ -97,7 +96,7 @@ def test_basis_cards_of_the_parts_that_are_asked():
 @needs_hook
 def test_reviewer_cards():
     got = ALL_QUERIES["reviewer"](context("reviewer"))
-    assert got.ids == ("SI-01", "SI-02", "SI-03", "SI-04", "SI-06", "SI-05")  # not SI-07, of the topic sizing
+    assert got.ids == ("SI-01", "SI-02", "SI-03", "SI-04", "SI-06", "SI-05")
     assert got.numbers == (2.0, 0.4, 0.6, 1.1, 1.6, 10.0, 300.0)
     assert dict(got.fields) == {}
     assert got.schema() == {"type": "array", "items": {"type": "string", "enum": list(got.ids)}}
@@ -113,12 +112,12 @@ def test_reviewer_cards_take_the_air_cooler_as_its_kind():
 @needs_hook
 def test_a1_cards_keep_the_rows_shown_out_of_the_related_block():
     got = ALL_QUERIES["a1"](context("a1"))
-    assert got.ids == ("SI-05", "SI-06")  # the enum: the row shown and the related card
+    assert got.ids == ("SI-05", "SI-06")
     assert dict(got.fields) == {"related": ("SI-06",)}
     lines = got.block.splitlines()
     assert lines[0] == hb.RELATED_HEADING and lines[-1] == hb.BLOCK_END and len(lines) == 3
     assert json.loads(lines[1])["card_id"] == "SI-06"
-    assert got.numbers == (10.0,)  # the numbers of the block's cards only
+    assert got.numbers == (10.0,)
     every_row = hb.a1_cards(context("a1"), [("heater", "heaterop", "outlet_temperature")], ["SI-05", "SI-06"])
     assert every_row.block == "" and every_row.ids == ("SI-05", "SI-06") and every_row.numbers == ()
 
@@ -154,9 +153,6 @@ def raising(error):
     [(raising(RuntimeError("a made-up failure")), "RuntimeError"), (raising(KeyError("x")), "KeyError")],
 )
 def test_a_retrieval_that_fails_gives_the_harness_failure_and_no_block(agent, handbook, name):
-    # Since B-S2's change of amendment 123, section 3, item 3a (in build 7f2b498), the harness
-    # checks no shape of what the callable returns, so only a raising callable is its failure
-    # here; a return of another shape is the next test's.
     got = ALL_QUERIES[agent](context(agent, handbook=handbook))
     assert got.error == name
     assert got.retrieval is not None and got.record == dict(got.retrieval.record)
@@ -168,10 +164,6 @@ def test_a_retrieval_that_fails_gives_the_harness_failure_and_no_block(agent, ha
 @needs_hook
 @pytest.mark.parametrize("agent", hb.AGENTS)
 def test_a_return_of_another_shape_shows_no_card_or_raises_into_the_call_sites_try(agent):
-    """A callable that returns an object without a retrieval's attributes: a harness that
-    checks the shape gives its failed retrieval (no block); one that checks none (after B-S2's
-    change of amendment 123, section 3, item 3a) lets the function raise, and the call site's
-    own try catches it (the page, section 3, item 11). Either way no card is shown."""
     try:
         got = ALL_QUERIES[agent](context(agent, handbook=lambda ctx, agent, queries: object()))
     except AttributeError:
@@ -229,7 +221,7 @@ def test_with_cards_field():
     got = hb.with_cards_field(schema, ["SI-02", "SI-03"])
     assert got["properties"]["cards"] == {"type": "array", "items": {"type": "string", "enum": ["SI-02", "SI-03"]}}
     assert got["required"] == ["value", "cards"] and got["additionalProperties"] is False
-    assert json.dumps(schema) == before  # the given schema is never changed
+    assert json.dumps(schema) == before
     plain = hb.with_cards_field(schema, [])
     assert plain == schema and plain is not schema
     read_only = types.MappingProxyType(

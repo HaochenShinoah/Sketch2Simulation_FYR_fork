@@ -34,7 +34,6 @@ from .run_folder import RunFolder, write_json_atomic
 
 _RUNS = run6.ROOT / "runs"
 _D0_JOURNAL = run6.ROOT / "tools/hysys_probes/results/run2_20261128_223209.jsonl"
-# The original journal at cef9fd9, both its Git blob's LF bytes and its CRLF checkout.
 _JOURNAL_DIGESTS = frozenset(
     {
         "a28301e8516409ed9e6415acaaab950fce88d1196536d7fd1aa27c646a566dd6",
@@ -57,8 +56,6 @@ def _json(raw):
 
 
 class _Sources:
-    """Track source fingerprints while their original handles deny changes."""
-
     def __init__(self, held):
         self.held = held
         self.sources = {}
@@ -80,7 +77,6 @@ class _Sources:
 
 
 def _published_manifest(study, held):
-    """Read the consuming fingerprint from published entries, independent of today's key."""
     root = safe(study / "base")
     try:
         entries = sorted(root.iterdir())
@@ -89,7 +85,7 @@ def _published_manifest(study, held):
     baseline = None
     for entry in entries:
         if not re.fullmatch(r"[0-9a-f]{64}", entry.name):
-            continue  # Publication stages have private, non-key names.
+            continue
         index_path = safe(entry / "custody.json")
         try:
             stream = held.enter_context(stable_reader(index_path))
@@ -126,14 +122,11 @@ def _published_manifest(study, held):
 
 
 def _unreadable_manifest(path, error, prior):
-    """Preserve the open's observation before consulting a possibly restored path."""
     if isinstance(error, FileNotFoundError) and (
         error.filename is None or Path(error.filename) in (path, *path.parents)
     ):
         return {"path": str(path), "state": "missing"}
     if isinstance(error, MissingSource):
-        # These are the exact path-specific custody failures from safe() and
-        # stable_reader(). An unrelated validation refusal proves no change.
         condition, _, filename = str(error).partition(": ")
         if filename and Path(filename) in (path, *path.parents):
             if condition == "changed identity":
@@ -173,9 +166,6 @@ def _answered_manifest(study, src):
             observed = _unreadable_manifest(
                 path, exc, src.sources.get("study/answered_manifest")
             )
-        # The successful read handle stays held by the caller through publication
-        # or C0 commit. Inspect the index after taking that handle so a concurrent
-        # first publication cannot hide a prior generation.
         baseline = _published_manifest(study, src.held)
         if baseline is not None:
             key, expected = baseline
@@ -195,7 +185,6 @@ def _answered_manifest(study, src):
 
 
 def _opening(raw, original, d0_path, fork_path):
-    """Identify the one pre-completion read in the recorded D0 execution."""
     require(store._sha(raw) in _JOURNAL_DIGESTS, "unverified Run 2 opening journal")
     rows = [_json(line) for line in raw.splitlines()]
     events = {}
@@ -229,7 +218,6 @@ def _qualified(study):
     study = safe(study)
     m1 = _RUNS / "m1_cs4"
     hosts = run6.HOST_LOGS
-    # Native entry has no caller-supplied audit, stand-in or alternative storage path.
     with ExitStack() as held:
         src = _Sources(held)
         requested = _answered_manifest(study, src)
@@ -320,8 +308,6 @@ def _qualified(study):
         )
         fork = m1 / _FORK
         src.read("fork_case", fork, digest=hashes["case"])
-        # Check the calling study's own fork. Successful historical evidence alone
-        # cannot assert that a different study contains those same original inputs.
         for path, role in (
             (_FORK, "case"),
             (_UNIT_VIEW, "unit_view"),
@@ -355,8 +341,6 @@ def _qualified(study):
             and base.path == m1 / "d1" / d1_id / "base.hsc",
             "registered D1 original or host location differs",
         )
-        # closed_material checked both measured endpoints and verified the independent
-        # owner publication. Retain fingerprints of the actual records of that execution.
         for leaf in (
             "registration.json",
             "verified_closeout.json",
@@ -424,8 +408,6 @@ def _qualified(study):
                 str(path): dict(item) for path, item in base.profile.files.items()
             },
         }
-        # A zero-row history gives F2 an available history. Its execution state is
-        # attested separately above by this M1 profile, which did not run D1.2.
         yield store._Bundle(
             key,
             custody,
@@ -439,26 +421,20 @@ def _qualified(study):
 
 
 def publish_run6_base(run_name: str) -> store.StoredBase:
-    """Verify original native acceptance and publish exclusively in this study's base/."""
     study = store._study(_RUNS, run_name)
     with _qualified(study) as bundle, ExitStack() as held:
         return store._use(study, bundle, publish=True, held=held)
 
 
 def lookup_run6_base(run_name: str) -> store.StoredBase:
-    """Requalify the original build and recheck all stored files before reuse."""
     study = store._study(_RUNS, run_name)
     with _qualified(study) as bundle, ExitStack() as held:
         return store._use(study, bundle, publish=False, held=held)
 
 
-# These are read-side projections of the fields M2 actually emits. A legacy
-# receipt may omit fields. Present fields must have their original JSON types.
 _Name = Annotated[str, Field(pattern=r"\S")]
 _Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 _STOPS = (STOP_BUDGET, STOP_COLLAPSE, STOP_PLATEAU)
-# BackboneRun.completed distinguishes these five terminal dispositions from the
-# incomplete paths assigned in engine.backbone._solve and run_backbone.
 _COMPLETED_RUN = {
     "call_limit",
     "allowance_spent",
@@ -598,7 +574,6 @@ class _Subproblem(_Record, total=False):
 
 
 class _BlockingRun(_Record, total=False):
-    # E3 enumerates the five backbone runs. Every emitted blocker names its run.
     subproblem: Required[Annotated[int, Field(ge=1, le=5)]]
     name: Required[_Name]
     reason: Required[_Name]
@@ -612,7 +587,6 @@ class _DriftCounts(_Record, total=False):
 
 
 class _Event(TypedDict, total=False):
-    # E3 allows a proposer to add its own diagnostics to a proposal event.
     __pydantic_config__ = ConfigDict(extra="ignore")
     backbone_run: PositiveInt
     name: _Name
@@ -673,8 +647,6 @@ class _Event(TypedDict, total=False):
 
 
 class _M2Receipt(TypedDict, total=False):
-    # Preserve extensions in the original C0 object. The projection tells us
-    # which established account fields were actually declared.
     __pydantic_config__ = ConfigDict(extra="ignore")
     base_key: _Digest
     base_case_id: _Digest
@@ -788,7 +760,6 @@ def _check_gate(gate):
 
 
 def _regression_unit(key):
-    # The reading names are constructed in m2_regression.comparison.
     if re.fullmatch(r"duty_kW:.+", key):
         return m2_driver.metrics_engine.READ_MEMBERS["duties_kW"][2]
     if re.fullmatch(r"bed_exit_T_C:.+|stream:.+:T_C", key):
@@ -838,7 +809,6 @@ def _check_regression(regression):
 
 
 def _check_blocking_summary(receipt, markers, runs):
-    """Compare the unfinished-loop event with the other reports E3 and M2 supplied."""
     require(
         len(markers) == 1
         and "backbone_run" not in markers[0]
@@ -868,7 +838,6 @@ def _check_blocking_summary(receipt, markers, runs):
     )
     for block in blocks:
         reason = block["reason"]
-        # A global budget refusal leaves the loop by exception before this list.
         require(
             reason in _INCOMPLETE_RUN and reason != STOP_BUDGET,
             "M2 blocking run does not have an unfinished backbone reason",
@@ -930,8 +899,6 @@ def _check_search_account(entry, receipt):
             "inconsistent M2 paid counts",
         )
         if before is not None and here is not None:
-            # _at_paid_extent requires every row after 'before' to belong to this
-            # writer. The same invocation can also own rows from an earlier attempt.
             require(
                 after - before <= here,
                 "M2 paid counts cannot cover the new ledger rows",
@@ -988,8 +955,6 @@ def _check_search_account(entry, receipt):
         and "incomplete_subproblems" in receipt
         and (runs or not markers)
     ):
-        # A partial unfinished account can carry only its blocking summary.
-        # If native rows are available, compare their counts and solver status too.
         require(
             search_evidence._events_agree(
                 {"events": runs, "incomplete_subproblems": partial}
@@ -999,7 +964,6 @@ def _check_search_account(entry, receipt):
 
 
 def _check_m2_receipt(entry):
-    """Check declarations at bind time. M2 still authenticates output against the ledger."""
     shared = {
         "purpose": get_args(m2_driver.Purpose).__contains__,
         "evidence": ("stand-in", m2_driver._FIRST_EVIDENCE).__contains__,
@@ -1044,7 +1008,6 @@ def _check_m2_receipt(entry):
 
 
 def bind_run6_invocation(folder: RunFolder) -> store.StoredBase:
-    """Attach a requalified store key and M2 identity to the active consuming C0 record."""
     require(
         type(folder) is RunFolder
         and safe(folder.path) == store._study(_RUNS, folder.run_name),
@@ -1058,8 +1021,6 @@ def bind_run6_invocation(folder: RunFolder) -> store.StoredBase:
             "manifest_sha256": stored.binding.manifest_sha256,
         }
         with own_invocation(folder) as active, active.manifest_transaction():
-            # Pin one file generation for strict JSON and the ordinary C0 metadata
-            # checks. The transaction stays locked when the handle closes for replace.
             with stable_reader(active.manifest_path) as stream:
                 manifest = _json(stream.read())
                 require(

@@ -10,8 +10,6 @@ from openpyxl.utils import get_column_letter, range_boundaries
 
 from sketch2sim.optim.settings import TEMPLATE_PATH
 
-# The run inputs a project fills in its copy of the template (cs4, toluene HDA;
-# illustrative values of MANIFEST_SCHEMAS.md section 10).
 CS4_RUN = {
     "run_name": "cs4_v12",
     "production_target": 100000,
@@ -22,8 +20,6 @@ FIXED_NOW = dt.datetime(2026, 11, 12, 12, 0, 0, tzinfo=dt.timezone.utc)
 
 
 class WorkbookEditor:
-    """Open a workbook, edit cells of its Tables by key, save on exit."""
-
     def __init__(self, path: Path):
         self.path = Path(path)
 
@@ -35,8 +31,6 @@ class WorkbookEditor:
         if exc_type is None:
             self.wb.save(self.path)
         self.wb.close()
-
-    # -- locating ------------------------------------------------------------
 
     def table(self, name: str):
         for ws in self.wb.worksheets:
@@ -71,8 +65,6 @@ class WorkbookEditor:
             for row in range(min_row + 1, max_row + 1)
         ]
 
-    # -- editing ---------------------------------------------------------------
-
     def set(
         self,
         sheet: str,
@@ -93,7 +85,6 @@ class WorkbookEditor:
         return cell
 
     def clear_row(self, table_name: str, match: dict) -> int:
-        """Blank every cell of one Table row (a row deleted by hand)."""
         ws, _, (_, min_row, _, max_row), headers = self._frame(table_name)
         for row in range(min_row + 1, max_row + 1):
             if all(ws.cell(row, headers[k]).value == v for k, v in match.items()):
@@ -103,7 +94,6 @@ class WorkbookEditor:
         raise KeyError(f"{table_name} {match}")
 
     def add_row(self, table_name: str, values: dict) -> int:
-        """Append a row directly below a Table and grow the Table over it."""
         ws, table, (min_col, min_row, max_col, max_row), headers = self._frame(
             table_name
         )
@@ -133,8 +123,6 @@ def fill_run(path: Path, **overrides) -> Path:
 
 @pytest.fixture
 def cs4_workbook(tmp_path: Path) -> Path:
-    """The cs4 bench workbook (part P12b: the template before the split, with the rows written
-    for cs4) with its run sheet filled for cs4: C0 accepts it as is."""
     path = tmp_path / "optim_settings.xlsx"
     shutil.copyfile(
         Path(__file__).resolve().parents[2]

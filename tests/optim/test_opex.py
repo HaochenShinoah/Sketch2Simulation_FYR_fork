@@ -28,7 +28,6 @@ CS4_STREAMS = {
     "T-101/reb": ("Q-Reboiler", "MP Steam"),
 }
 USED = sorted({u for _, u in CS4_STREAMS.values()})
-# specification.FORMULAS x ATOMIC_WEIGHTS (C 12.011, H 1.008), as E1 uses them
 MW = {
     "Toluene": 7 * 12.011 + 8 * 1.008,
     "Hydrogen": 2 * 1.008,
@@ -36,7 +35,6 @@ MW = {
     "Benzene": 6 * 12.011 + 6 * 1.008,
 }
 COMPONENTS = ("Toluene", "Hydrogen", "Methane", "Benzene")
-# Turton's stream factor 0.95: 24 x 365 x 0.95 hours a year (Example 8.9)
 TURTON_HOURS = 24 * 365 * 0.95
 GJ_H_TO_KW = 1e6 / 3600
 
@@ -52,7 +50,6 @@ def cs4(cs4_workbook: Path) -> dict:
 
 
 def _set_test_price(wb: WorkbookEditor, row: dict) -> None:
-    """Set an illustrative price in a test copy of either workbook generation."""
     match = {"material": row["material"], "region": row["region"]}
     try:
         wb.wide_cell("tbl_prices", match, "value")
@@ -64,7 +61,6 @@ def _set_test_price(wb: WorkbookEditor, row: dict) -> None:
 
 
 def _with_prices(path: Path) -> dict:
-    """The workbook copy with schemas 10's illustrative toluene and hydrogen rows."""
     with WorkbookEditor(path) as wb:
         for material, value, year in (("toluene", 950, 2026), ("hydrogen", 2000, 2025)):
             _set_test_price(
@@ -84,7 +80,6 @@ def _with_prices(path: Path) -> dict:
 
 
 def _with_h1_h2(data: dict) -> dict:
-    """K's historic arithmetic fixture, including its original MP/LP steam and water inputs."""
     out = copy.deepcopy(data)
     for name, value in (
         ("HP Steam", 1699.3),
@@ -141,26 +136,20 @@ def _credited(oracle: dict, scale: float = 1.0) -> list[opex.Credited]:
 
 class TestKernels:
     def test_steam_for_e101_is_turtons_example_8_9a(self):
-        # Turton, Example 8.9(a), p. 268: 15.19 GJ/h at 1699.3 kJ/kg is 8939 kg/h
         assert opex.steam_kg_h(15.19 * GJ_H_TO_KW, 1699.3) == pytest.approx(
             8939, abs=0.5
         )
 
     def test_cooling_water_for_e102_is_turtons_example_8_9b(self):
-        # Example 8.9(b), p. 269: 46.66 GJ/h at 4.18 kJ/kg K and 10 K is 1,116,270
-        # kg/h; with a density of 1 kg/m3 (an identity) the m3/h equal the kg/h.
         kg = opex.cooling_water_m3_h(46.66 * GJ_H_TO_KW, 4.18, 10.0, 1.0)
         assert kg == pytest.approx(1_116_270, abs=5)
 
     def test_fired_heat_for_h101_is_turtons_example_8_9c(self):
-        # Example 8.9(c), p. 269: 27 GJ/h at 90 % and 11.10 USD/GJ is $2,771,000/y over
-        # 24 x 365 x 0.95 h; Turton converts no heating value (both on one basis).
         gj_h = opex.fired_fuel_GJ_h(27 * GJ_H_TO_KW, 0.90, "NCV", "NCV", 0.9025)
         assert gj_h == pytest.approx(30.0)
         assert gj_h * 11.10 * TURTON_HOURS == pytest.approx(2_771_000, abs=500)
 
     def test_fired_fuel_moves_to_the_price_basis(self):
-        # identity: NCV fuel energy / 0.9025 on HHV
         ncv = opex.fired_fuel_GJ_h(1000.0, 0.85, "NCV", "NCV", 0.9025)
         assert opex.fired_fuel_GJ_h(
             1000.0, 0.85, "NCV", "HHV", 0.9025
@@ -173,8 +162,6 @@ class TestKernels:
     def test_electric_drives_are_turtons_example_8_9d_and_f(
         self, shaft_kW, efficiency, turton_usd_y
     ):
-        # Example 8.9(d) and (f), p. 269: C-101 49.1 kW at 90 %, P-101 14.2 kW at 86 %,
-        # 0.06 USD/kWh; Turton prints the cost to three figures.
         usd_y = opex.electricity_kWh_h(shaft_kW, efficiency) * 0.06 * TURTON_HOURS
         assert usd_y == pytest.approx(turton_usd_y, rel=3e-3)
 
@@ -195,7 +182,6 @@ class TestKernels:
             opex.uv_coefficient(0.0, 2.7e-5, 0.0, -0.9, None, 0.0)
 
     def test_the_uv_steam_price_is_its_formula(self, cs4):
-        # identity on the shipped MP Steam row at X = 1 kg/s, CEPCI 800.2, fuel 3.72
         row = cs4["utilities"]["MP Steam"]
         constants = {
             k: row[k] for k in ("a0", "a1", "ax", "at", "b0", "b1", "by", "bt")
@@ -228,7 +214,7 @@ class TestKernels:
         price = opex.uv_price(
             constants, x=100.0, y=None, t_k=t, cepci=800.2, fuel_price=3.72
         )
-        expected = 0.6 * 100.0**-0.9 * t**-3 * 800.2 + 1.1e6 * t**-5 * 3.72  # identity
+        expected = 0.6 * 100.0**-0.9 * t**-3 * 800.2 + 1.1e6 * t**-5 * 3.72
         assert price == pytest.approx(expected, rel=1e-12)
 
     @pytest.mark.parametrize("kernel", [opex.stream_mass_kg_h, opex.credit_GJ_h])
@@ -284,9 +270,9 @@ class TestShippedWorkbook:
             rows, _loads(oracle), feeds=[], credited=[], molecular_weights=MW
         )
         d = oracle["duties_kW"]
-        fired = d["Q-H-101"] * 0.0036 / 0.85 / 0.9025 * 3.72 * 8000 / 1e6  # identity
+        fired = d["Q-H-101"] * 0.0036 / 0.85 / 0.9025 * 3.72 * 8000 / 1e6
         assert r.utility_cost_by_unit_MUSD_y["H-101"] == pytest.approx(fired, rel=1e-12)
-        power = d["Q-P-101AB"] * 0.0813 * 8000 / 1e6  # identity, drive efficiency 1.0
+        power = d["Q-P-101AB"] * 0.0813 * 8000 / 1e6
         assert r.utility_cost_by_unit_MUSD_y["P-101A/B"] == pytest.approx(
             power, rel=1e-12
         )
@@ -362,7 +348,7 @@ class TestWithTheProposedRows:
             rows, [], feeds=_feeds(oracle), credited=[], molecular_weights=MW
         )
         h = oracle["streams"]["Hydrogen"]["flows_kgmole_h"]
-        mass = sum(h[c] * MW[c] for c in h)  # H2 and CH4 together (point 10)
+        mass = sum(h[c] * MW[c] for c in h)
         assert r.raw_material_cost_MUSD_y["S3"] == pytest.approx(
             mass / 1000 * 2000 * 8000 / 1e6, rel=1e-12
         )
@@ -394,8 +380,6 @@ class TestWithTheProposedRows:
         )
 
     def test_the_toluene_cost_is_turtons_example_8_8(self, cs4_workbook):
-        # Example 8.8, p. 266: 10,000 kg/h at 1.033 USD/kg over 24 x 365 x 0.95 h is
-        # $85,967,000/y. A copy holds toluene at 1033 USD/t and Turton's hours.
         with WorkbookEditor(cs4_workbook) as wb:
             _set_test_price(
                 wb,
@@ -434,7 +418,7 @@ class TestWithTheProposedRows:
             "Benzene": 3300.9,
             "Toluene": 3957.0,
         }
-        gj_h = sum(flows[c] * hhv[c] for c in flows) / 1000  # identity
+        gj_h = sum(flows[c] * hhv[c] for c in flows) / 1000
         assert r.credit_MUSD_y["S16"] == pytest.approx(
             gj_h * 3.72 * 8000 / 1e6, rel=1e-12
         )
@@ -610,7 +594,6 @@ class TestWithTheProposedRows:
         data = _with_h1_h2(cs4)
         cepci = data["economics"]["cepci_target"]["value"]
         hp = data["utilities"]["HP Steam"]
-        # The HP tariff is 1 USD/kg when constant, or X USD/kg when it uses X.
         hp.update(
             a0=0 if a1_active else 1 / cepci,
             a1=1 / cepci if a1_active else 0,
@@ -635,7 +618,6 @@ class TestWithTheProposedRows:
         if mp_duty is None and a1_active and ax != 0:
             assert hp_cost is None
         else:
-            # 2000 kW / 2000 kJ/kg = 1 kg/s; 8000 h/y at 1 USD/kg.
             assert hp_cost == pytest.approx(28.8)
         range_flags = [
             f
@@ -661,13 +643,13 @@ class TestWithTheProposedRows:
         d = oracle["duties_kW"]
         x = (
             d["Q-E-101"] / 1699.3 + d["Q-Reboiler"] / 2000.3 + d["Q-E-103"] / 2085.4
-        )  # kg/s
+        )
         hp = data["utilities"]["HP Steam"]
         constants = {k: hp[k] for k in ("a0", "a1", "ax", "at", "b0", "b1", "by", "bt")}
         price = opex.uv_price(
             constants, x=x, y=41.0, t_k=None, cepci=800.2, fuel_price=3.72
         )
-        e101 = price * d["Q-E-101"] * 3600 / 1699.3 * 8000 / 1e6  # identity
+        e101 = price * d["Q-E-101"] * 3600 / 1699.3 * 8000 / 1e6
         assert r.utility_cost_by_unit_MUSD_y["E-101"] == pytest.approx(e101, rel=1e-12)
 
     def test_a_capacity_above_its_range_is_computed_and_flagged(

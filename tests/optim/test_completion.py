@@ -41,11 +41,6 @@ from sketch2sim.optim.completion import (
 
 FIXTURES = Path(__file__).parent / "fixtures" / "cs4"
 
-# The eight component names probe 11 read back from the fork's cs4 package, and
-# the four after its one basis change (tools/hysys_probes/results/
-# probe11_20261113_011736.jsonl, step A.basis: components_before and
-# components_after); the design basis's components.required (MANIFEST_SCHEMAS.md
-# section 1).
 CS4_PACKAGE_NAMES = [
     "Toluene",
     "Hydrogen",
@@ -59,9 +54,6 @@ CS4_PACKAGE_NAMES = [
 CS4_PACKAGE_AFTER = ["Toluene", "Hydrogen", "Methane", "Benzene"]
 CS4_REQUIRED = ["Hydrogen", "Methane", "Benzene", "Toluene"]
 
-# The energy streams probe 11 created for the seven units of the completion
-# block's energy_streams (step A.substituted, the read-backs), and the products
-# of its two recycles (step A.tears).
 CS4_ENERGY = {
     "P-101A/B": "Q-P-101AB",
     "E-101": "Q-E-101",
@@ -73,9 +65,6 @@ CS4_ENERGY = {
 }
 CS4_TEAR_PRODUCTS = ["Separator Gas RCY", "Column Bottoms RCY"]
 
-# The stream roles of R-101's two-bed entry: the typed field the approved brief
-# adds to the schemas' entry, whose layout names them in prose (Heated Feed,
-# S6; Quench Gas, S7; Reactor Effluent, S9).
 R101_STREAMS = {"feed": "S6", "cold_shot": "S7", "product": "S9"}
 
 
@@ -84,7 +73,6 @@ def load(name: str):
 
 
 def with_roles(block):
-    """The schemas' completion block with the approved typed roles of R-101."""
     block = copy.deepcopy(block)
     for entry in block["substitute_units"]:
         if entry["unit_id"] == "R-101":
@@ -93,7 +81,6 @@ def with_roles(block):
 
 
 def unit_view(units, streams):
-    """A unit view in the shape of step 7 from units and (id, name, from, to)."""
     records = []
     for unit_id in units:
         ins = [
@@ -166,9 +153,6 @@ def test_module_imports_only_the_standard_library():
     assert roots <= set(sys.stdlib_module_names) | {"__future__"}, roots
 
 
-# -- the IR graph ---------------------------------------------------------------
-
-
 def test_cs4_graph_has_the_units_and_streams_of_the_unit_view(cs4_graph):
     assert len(cs4_graph.units) == 16
     assert list(cs4_graph.units)[:2] == ["V-101", "P-101A/B"]
@@ -206,8 +190,6 @@ def test_cs4_tears_each_cut_a_cycle_and_cut_every_cycle(cs4_graph, cs4_completio
 
 
 def test_the_coupled_structure_gives_the_same_tear_verdict(cs4_graph):
-    # step 4B has no tees: S8 runs from V-102 to C-101A/B, and S5 and S7 leave
-    # C-101A/B; the cycles are the same three.
     graph = ir_graph_from_structure(load("step4B_coupled_structure.json"))
     assert len(graph.units) == 14 and len(simple_cycles(graph)) == 3
     verdict = check_tears(graph, ["S8", "S11"])
@@ -216,7 +198,6 @@ def test_the_coupled_structure_gives_the_same_tear_verdict(cs4_graph):
 
 
 def test_a_tear_off_its_cycle_is_rejected(cs4_graph):
-    # Benzene product runs from T-101 to E-105 and lies on no cycle.
     verdict = check_tears(cs4_graph, ["S8", "S11", "Benzene product"])
     assert not verdict.every_tear_cuts_a_cycle
     assert verdict.off_cycle == ("Benzene product",)
@@ -266,9 +247,6 @@ def test_disagreeing_stream_records_are_refused(view):
         ir_graph({"units": []})
 
 
-# -- the built case and the name map ----------------------------------------------
-
-
 def test_the_build_fixture_agrees_with_the_forks_read_back(built, topology):
     energy = {e for _, e in topology["energy"]}
     assert energy == set(built.energy_streams) == {"E-R-101 Reactor"}
@@ -304,8 +282,6 @@ def test_cs4_names_resolve_by_the_rules(names):
     assert names.units["P-101A/B"] == "P-101AB Toluene Feed Pumps"
     assert names.units["TEE_FROM_C-101A/B"] == "Tee from C-101AB"
     rules = {s: m.rule for s, m in names.streams.items()}
-    # the fork stored the burner's fuel and the purge, both "Fuel Gas" in the
-    # IR, as "Fuel gas" and "S16": each is its IR id
     assert names.streams["Fuel gas"].hysys_name == "Fuel gas"
     assert names.streams["S16"].hysys_name == "S16"
     assert {s for s, r in rules.items() if r != "exact"} == {"Fuel gas", "S16"}
@@ -315,8 +291,6 @@ def test_cs4_names_resolve_by_the_rules(names):
 
 
 def test_a_mangled_name_resolves_by_the_code_page_rule():
-    # cs8 (logs/cs8_1/step9_topology.json) reads "Fresh Feed CO₂" back as
-    # "Fresh Feed CO?", and keeps both ends of "CO₂ Gas" the same way.
     graph = ir_graph(
         unit_view(
             ["K-1", "M-1"],
@@ -377,17 +351,11 @@ def test_names_that_cannot_be_told_apart_are_refused():
 
 
 def test_an_exported_column_stream_resolves_with_its_suffix():
-    # HYSYS names an exported column stream name_2 when the name is taken
-    # (docs/HYSYS_COM_FACTS.md section 3.3: AddFeedStream('Feed A', ...) gave
-    # 'Feed A_2').
     assert resolve_name("Column Feed", ["Column Feed_2", "Liquid Feed"]) == (
         completion.NameMatch("Column Feed_2", "suffix_2")
     )
     assert resolve_name("Column Feed", ["Column Feed", "Column Feed_2"]).rule == "exact"
     assert resolve_name("Column Feed", ["Liquid Feed"]) is None
-
-
-# -- P1: the units of a column's overhead or bottoms ------------------------------
 
 
 def test_cs4_has_no_unit_of_a_column_left_outside_it(cs4_graph, built):
@@ -396,10 +364,6 @@ def test_cs4_has_no_unit_of_a_column_left_outside_it(cs4_graph, built):
 
 
 def cs8_like():
-    """cs8's T-100 as the fork built it (logs/cs8_1: step7_unit_view.json and the
-    build script): the column in two-unit loops with Condenser 1 (sep3op) and
-    Reboiler 1 (flashtank), which the fork did not fold, since its normalizer
-    finds a column only by the words column, tower or distillation."""
     units = ["Flash Drum", "T-100", "Condenser 1", "Reboiler 1"]
     streams = [
         ("S14", "Flash Feed", None, "Flash Drum"),
@@ -460,16 +424,11 @@ def test_a_long_loop_or_one_through_a_reactor_is_no_condenser():
         "V-1": "flashtank",
         "P-1": "pumpop",
     }
-    # four units besides the column: beyond the chain the fork folds
     assert check_column_units(graph, {**types, "X-1": "teeop"}).passed
-    # three units, one a reactor: no condenser system
     short = [s for s in chain if s[0] not in ("D", "R")] + [("R", "back", "P-1", "T-1")]
     graph = ir_graph(unit_view(["T-1", "E-1", "V-1", "P-1"], short))
     assert not check_column_units(graph, types).passed
     assert check_column_units(graph, {**types, "V-1": "conversionreactorop"}).passed
-
-
-# -- step 3 and P3: the component sets of W16.3 ----------------------------------
 
 
 def test_cs4_component_sets_come_from_the_read_back(cs4_completion):
@@ -489,7 +448,6 @@ def test_component_sets_after_the_basis_change_are_empty():
 
 
 def test_component_names_match_on_the_key_after_the_exact_match():
-    # HYSYS read Components.Add("Biphenyl") back as "BiPhenyl" (probe 10)
     sets = component_sets(["Benzene", "Biphenyl", "n-Butane"], ["BiPhenyl", "nButane"])
     assert sets.present == {"Biphenyl": "BiPhenyl", "n-Butane": "nButane"}
     assert sets.add == ("Benzene",) and sets.remove == ()
@@ -536,9 +494,6 @@ def test_component_order_follows_the_names_read_back():
         component_order([*CS4_PACKAGE_AFTER, "Air"], CS4_REQUIRED)
 
 
-# -- step 4: D0's closed list of substitutions ------------------------------------
-
-
 def test_the_closed_list_has_four_members():
     assert list(CLOSED_LIST) == [
         "fired_heater_as_heater",
@@ -559,7 +514,6 @@ def test_h101_is_planned_as_a_heater_with_its_burner_removed(plan):
         "feeds": ["Preheated Feed"],
         "products": ["Heated Feed"],
     }
-    # what probe 11 removed for the heater (step A.removed)
     assert heater.remove_units == ("H-101", "MIXER_TO_H-101_BURNER")
     assert heater.remove_operations == ("H-101 Feed Heater", "Burner mixer to H-101")
     assert heater.remove_streams == (
@@ -594,8 +548,6 @@ def test_r101_is_planned_as_two_beds_and_a_mixer(plan):
         ("quench_mixer", "R-101 Quench Mixer", "mixerop"),
         ("bed_2", "R-101 Bed 2", "pfreactorop"),
     ]
-    # probe 14's renderings (tools/hysys_probes/hysys_cs4_acceptance_oracle.py,
-    # BED1_OUT and BED2_IN)
     assert beds.internal_streams == (
         ("bed_1_outlet", "R-101 Bed 1 Outlet"),
         ("bed_2_inlet", "R-101 Bed 2 Inlet"),
@@ -617,13 +569,10 @@ def test_r101_is_planned_as_two_beds_and_a_mixer(plan):
         assert terms[f"R-101:{bed}:energy_stream"]["attached"] is False
         adiabatic = terms[f"R-101:{bed}:adiabatic"]
         assert adiabatic["form"] == "zero" and adiabatic["read"]["member"] == "HeatFlow"
-        # point 1 of the stage-1 brief: absolute 0.0 kW (probe 10 and probe 14's
-        # part 0 read exactly 0.0 kW on a PFR with no energy stream)
         assert adiabatic["tolerance"] == {"rule": "absolute", "value": 0.0}
     balance = terms["R-101:quench_mixer:balance"]
     assert balance["total"]["name"] == "R-101 Bed 2 Inlet"
     assert [p["name"] for p in balance["parts"]] == ["R-101 Bed 1 Outlet", "Quench Gas"]
-    # relative to the mixer's outlet flow, probe 14's part 5 test
     assert balance["tolerance"] == {
         "rule": "relative",
         "factor": 1e-6,
@@ -691,9 +640,6 @@ def test_a_substitution_off_the_closed_list_or_off_the_case_is_refused(
         plan_substitutions([heater, heater], built, names)
 
 
-# -- step 5: the outlets D0 adds, then P2 ------------------------------------------
-
-
 def test_v101_vent_is_the_only_outlet_added_on_cs4(plan, cs4_completion):
     (vent,) = plan.outlets
     (expected,) = cs4_completion["add_outlets"]
@@ -707,8 +653,6 @@ def test_v101_vent_is_the_only_outlet_added_on_cs4(plan, cs4_completion):
         "unit": "kgmole/h",
     }
     assert no_flow["when"] == ["base_case", "every_point"]
-    # the outlet slack's brief, points 2 and 6: tau = 1e-6 x the base-case flow of
-    # the drawn outlet, the one the fork attached (Drum Liquid)
     assert vent.drawn == "Drum Liquid"
     assert no_flow["tolerance"] == {
         "rule": "relative",
@@ -721,16 +665,12 @@ def test_v101_vent_is_the_only_outlet_added_on_cs4(plan, cs4_completion):
         },
     }
     check_invariant(vent.invariant())
-    # the manifest's entry names the rule; the record holds the terms
     assert vent.entry()["invariant"] == "no_flow"
     assert vent.record() == {**vent.entry(), "invariant": list(vent.invariant())}
     assert plan.port_check.passed and plan.port_check.questions == ()
 
 
 def test_the_substitution_plan_comes_before_the_outlets(built, names):
-    # R-101 was built with its effluent on VapourProduct and an empty
-    # LiquidProduct (the build script, line 959); only its substitution keeps it
-    # from being a candidate.
     outlets, check = plan_ports(built, (), names)
     assert [(o.unit_id, o.port, o.hysys_name) for o in outlets] == [
         ("V-101", "VapourProduct", "V-101 Vent"),
@@ -756,10 +696,6 @@ def test_ports_d0_does_not_repair_stop_the_run(build_data, names, plan):
     assert [o.unit_id for o in outlets] == ["V-101"]
     assert check.passed is False
     by_id = {q["id"]: q for q in check.questions}
-    # V-102's two streams stay attached at the units they feed, so only
-    # Benzene (S15), whose one unit lost its product port, is attached to none.
-    # Each phase outlet that point 5 does not cover gets the boolean target
-    # (d0_brief.md section 7, P2), V-102's two as well (review finding D2).
     assert list(by_id) == [
         "D0:spec_manifest:completion.add_outlets.V-102.VapourProduct",
         "D0:spec_manifest:completion.add_outlets.V-102.LiquidProduct",
@@ -788,9 +724,6 @@ def test_a_column_needs_one_top_product(build_data, names):
     _, check = plan_ports(built_case(data), (), names)
     ids = [q["id"] for q in check.questions]
     assert "D0:spec_manifest:units.T-101.ports.TopVapourProduct/TopLiquidProduct" in ids
-
-
-# -- step 7: the verdict, or stop (b) ----------------------------------------------
 
 
 def test_the_cs4_preflight_passes(plan):
@@ -837,11 +770,7 @@ def test_a_failed_preflight_writes_the_questions_of_stop_b(plan):
     json.dumps(document, ensure_ascii=False)
 
 
-# -- step 8: the handle table and d0_record.json -----------------------------------
-
-
 def completed_case(built, plan):
-    """The names and TypeNames read back once the executor has done the plan."""
     removed_ops = {o for p in plan.substitutions for o in p.remove_operations}
     removed_streams = {s for p in plan.substitutions for s in p.remove_streams}
     operations = {
@@ -979,8 +908,6 @@ def test_the_d0_record(built, names, plan, cs4_completion):
         "base_case_id",
     ]
     assert record["preflight"]["passed"] and record["base_case_id"] is None
-    # the typed terms lie under completion.substitute_units[i].invariant and
-    # completion.add_outlets[i].invariant, each id unique in the record
     terms = [
         t
         for key in ("substitute_units", "add_outlets")
@@ -992,9 +919,6 @@ def test_the_d0_record(built, names, plan, cs4_completion):
     assert "V-101:VapourProduct:no_flow" in ids and "R-101:quench_mixer:balance" in ids
     check_invariant(terms)
     json.dumps(record, ensure_ascii=False)
-
-
-# -- the invariants as data ----------------------------------------------------------
 
 
 def test_a_malformed_invariant_term_is_refused():
@@ -1059,13 +983,13 @@ def test_a_tolerance_is_a_rule_of_the_approved_form():
     }
     assert absolute_tolerance(0) == {"rule": "absolute", "value": 0.0}
     bad_tolerances = [
-        {"rule": "relative", "factor": 1e-5, "of": drawn},  # another factor
+        {"rule": "relative", "factor": 1e-5, "of": drawn},
         {"rule": "relative", "factor": True, "of": drawn},
         {"rule": "absolute", "value": -1.0},
         {"rule": "absolute", "value": float("nan")},
         {"rule": "absolute", "value": True},
         {"rule": "scaled", "value": 0.0},
-        {**relative_tolerance(drawn), "unit": "kgmole/h"},  # an unknown slot
+        {**relative_tolerance(drawn), "unit": "kgmole/h"},
     ]
     refused = [
         ("needs a tolerance rule", {**zero, "tolerance": None}),
@@ -1079,12 +1003,7 @@ def test_a_tolerance_is_a_rule_of_the_approved_form():
             check_invariant([term])
 
 
-# -- the findings of the review of 2026-11-27 ----------------------------------------
-
-
 def test_a_name_two_ir_streams_share_at_one_side_goes_to_the_one_not_stored_by_id():
-    # B1: the fork stores the later of two same-named streams under its id; the
-    # recycle compressor is listed first, as the fork's builder may list it
     streams = [
         ("S4", "Hydrogen", "C-1", "M-1"),
         ("S1", "Hydrogen", None, "M-1"),
@@ -1106,7 +1025,6 @@ def test_a_name_two_ir_streams_share_at_one_side_goes_to_the_one_not_stored_by_i
 def test_an_ir_stream_the_fork_left_unattached_is_stop_b(
     cs4_graph, topology, build_data, cs4_completion
 ):
-    # D1: Flash Gas (S17) built but attached at no unit
     readback = copy.deepcopy(topology["units"])
     readback["V-103"]["products"].remove("Flash Gas")
     data = copy.deepcopy(build_data)
@@ -1124,7 +1042,6 @@ def test_an_ir_stream_the_fork_left_unattached_is_stop_b(
         CS4_REQUIRED,
         CS4_PACKAGE_NAMES,
     )
-    # no vent where the IR has a stream; P2 stops on the port and on the stream
     assert [o.unit_id for o in plan.outlets] == ["V-101"]
     by_id = {q["id"]: q for q in plan.port_check.questions}
     assert list(by_id) == [
@@ -1135,8 +1052,6 @@ def test_an_ir_stream_the_fork_left_unattached_is_stop_b(
 
 
 def test_a_subscript_matches_its_digit():
-    # B6, fixed as Haochen decided on 2026-11-27: CO₂ (cs8's IR) is HYSYS's CO2,
-    # so D0 neither removes CO2 nor adds CO₂
     sets = component_sets(["CO₂", "Methanol"], ["CO2", "Methanol"])
     assert (sets.add, sets.remove) == ((), ())
     assert completion.component_key("CO₂") == completion.component_key("co2")
@@ -1147,7 +1062,6 @@ def test_a_subscript_matches_its_digit():
 
 
 def test_a_candidate_name_taken_by_any_species_is_not_offered():
-    # B2: Benzene is the stored name of Benzene, whatever the order of the species
     required = ["Unobtainium", *CS4_REQUIRED]
     sets = component_sets(required, CS4_PACKAGE_NAMES)
     check, added = check_species(sets, CS4_PACKAGE_NAMES, CS4_PACKAGE_AFTER)
@@ -1157,8 +1071,6 @@ def test_a_candidate_name_taken_by_any_species_is_not_offered():
 
 
 def test_a_unit_removed_by_another_substitution_is_refused_in_either_order():
-    # B3: a conversion reactor whose one product feeds the burner mixer of a
-    # fired heater: the heater's member removes it with the mixer
     built = built_case(
         {
             "units": {
@@ -1196,7 +1108,6 @@ def test_a_unit_removed_by_another_substitution_is_refused_in_either_order():
 
 
 def test_a_none_end_must_agree_with_the_other_record():
-    # B4: A says S1 goes to B; B says S1 comes from nowhere
     view = {
         "units_unit_view": [
             {"unit_id": "A", "streams_out": [{"id": "S1", "to_unit": "B"}]},
@@ -1208,7 +1119,6 @@ def test_a_none_end_must_agree_with_the_other_record():
 
 
 def test_a_malformed_input_is_a_completion_error():
-    # B5: no KeyError or TypeError escapes the readers
     with pytest.raises(CompletionError, match="malformed"):
         ir_graph({"units_unit_view": [{"streams_in": []}]})
     with pytest.raises(CompletionError, match="malformed"):
@@ -1218,7 +1128,6 @@ def test_a_malformed_input_is_a_completion_error():
 
 
 def test_a_filled_answer_changes_no_other_document(built, names, plan):
-    # N2: questions are deep copies
     data = copy.deepcopy(load("cs4_fork_build.json"))
     data["units"]["E-105"]["ports"]["ProductStream"] = []
     _, check = plan_ports(built_case(data), plan.substitutions, names)
@@ -1229,15 +1138,11 @@ def test_a_filled_answer_changes_no_other_document(built, names, plan):
 
 
 def test_the_stand_in_guard_puts_the_real_names_back_after_a_test():
-    # This module does not import the guard as a fixture, so the real names are
-    # visible here. The guard is driven as pytest drives the fixture of the
-    # executor's tests: patch, the test, then the teardown.
     import importlib
 
     from sketch2sim.optim.hysys import HysysSession, processes, session
     from tests.optim import standin_fork_build as standin
 
-    # importing the stand-in changed nothing: these are the package's own objects
     assert session._dispatch_ex.__module__ == "sketch2sim.optim.hysys.session"
     assert (
         processes.WindowsProcessTable.__module__ == "sketch2sim.optim.hysys.processes"
@@ -1259,13 +1164,12 @@ def test_the_stand_in_guard_puts_the_real_names_back_after_a_test():
         with pytest.raises(standin.RealHysysRefused):
             HysysSession()
     finally:
-        next(guard, None)  # the fixture's teardown
+        next(guard, None)
     for (module, name), obj in real.items():
         assert getattr(importlib.import_module(module), name) is obj
 
 
 def test_the_relative_factor_has_one_home():
-    # the stage-1 brief, point 1: the constant lives in completion.py only, once
     assert RELATIVE_TOLERANCE == 1e-6
     source = Path(completion.__file__).read_text(encoding="utf-8")
     assert source.count("1e-6") == 1
@@ -1273,8 +1177,6 @@ def test_the_relative_factor_has_one_home():
 
 
 def test_every_read_of_the_cs4_invariants_is_a_catalogue_read(plan):
-    # skipped only when the module is absent: an error raised inside it fails here
-    # (session E's brief, point h)
     import importlib.util
 
     if importlib.util.find_spec("sketch2sim.optim.constraints") is None:
@@ -1294,7 +1196,6 @@ def test_every_read_of_the_cs4_invariants_is_a_catalogue_read(plan):
             tolerance = term.get("tolerance") or {}
             if tolerance.get("rule") == "relative":
                 reads.append(tolerance["of"])
-    # 7 checked reads, and the two reads a relative tolerance scales by
     assert len(reads) == 9
     for read in reads:
         Read(**read)

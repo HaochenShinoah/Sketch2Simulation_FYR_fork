@@ -22,7 +22,6 @@ FOAM = Foaming("nonfoaming", "fixture service evidence")
 
 
 def tray(name, *, ratio=1.62, vapour_kg_s=1.0):
-    # At rho_v/rho_l = .01, the first fixture's flow parameter is 0.162.
     liquid = PhaseLoad(
         POINT,
         "T-101",

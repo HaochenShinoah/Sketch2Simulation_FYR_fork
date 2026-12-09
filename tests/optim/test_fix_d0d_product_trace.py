@@ -24,7 +24,6 @@ HEAD = """TYPES = {
 
 
 def _read(tmp_path, *lines: str) -> drv.ForkBuild:
-    """A neutral build: the column ``C1`` with its feed ``N0``, and the lines given."""
     script = [
         HEAD,
         "add_unit('C1', 'Column one', TYPES['column_distillation'])",
@@ -40,8 +39,6 @@ def _read(tmp_path, *lines: str) -> drv.ForkBuild:
 def _draw(build: drv.ForkBuild, label: str) -> str:
     return drv._column_draw(build, "C1", drv.match_stream(build, label), label)
 
-
-# -- (a) a column with two side draws ----------------------------------------------------------
 
 SIDE_DRAWS = (
     "add_stream('N1', 'Top one')",
@@ -64,8 +61,6 @@ SIDE_DRAWS = (
 
 
 def test_the_reader_keeps_both_side_draws_by_stream_and_one_by_role(tmp_path):
-    # the build as the reader gives it, unchanged by the mend: the role table holds the
-    # last side draw, the table of places holds both
     build = _read(tmp_path, *SIDE_DRAWS)
     assert build.column_products["C1"]["side_draw"] == "N3"
     assert {s: p["role"] for s, p in build.product_places["C1"].items()} == {
@@ -93,7 +88,6 @@ def test_a_product_traced_to_the_second_side_draw_is_drawn_from_it_as_before(tmp
 def test_each_product_of_a_column_has_the_column_as_its_producer(tmp_path):
     build = _read(tmp_path, *SIDE_DRAWS)
     assert [build.producer(s) for s in ("N1", "N2", "N3", "N4")] == ["C1"] * 4
-    # a stream that the build makes nowhere still has none
     assert build.producer("N0") is None
 
 
@@ -125,7 +119,6 @@ def test_a_product_of_another_column_is_still_a_named_stop(tmp_path):
 
 
 def test_d0_takes_the_draw_of_the_first_of_two_side_draws(tmp_path, sheet, utilities):
-    """The crop-shaped stand-in with two side draws; its product cooler takes the first."""
     build = _build(
         tmp_path,
         extra_lines=(
@@ -143,9 +136,6 @@ def test_d0_takes_the_draw_of_the_first_of_two_side_draws(tmp_path, sheet, utili
     assert {s["draw"] for s in args.columns["T-101"]["specs"]} == {"Side Draw A"}
 
 
-# -- correction A: the loop stage's check before HYSYS on a column with two side draws ---------
-
-
 def _side_product(stream: str) -> dict:
     return {"stream": stream, "component": "Beta", "purity": {"value": 0.99}}
 
@@ -154,10 +144,6 @@ def _side_product(stream: str) -> dict:
 def test_a_product_from_the_first_of_two_side_draws_is_the_loop_stages_named_stop(
     tmp_path, label
 ):
-    """``stage.overhead_draw`` takes the role of the draw that D0's trace gives. With (a)
-    a product from the first of two side draws is drawn from it; its role is
-    ``side_draw``, so the check before HYSYS ends with the named stop
-    ``product_not_overhead``, not with a ``KeyError``."""
     build = _read(tmp_path, *SIDE_DRAWS)
     with pytest.raises(stg.LoopStop) as stop:
         stg.overhead_draw(build, "C1", _side_product(label))
@@ -185,8 +171,6 @@ def test_a_product_from_the_second_side_draw_is_the_named_stop_as_before(tmp_pat
     assert stop.value.questions[0]["draw"] == "Side two"
 
 
-# -- (b) a unit with two sides on the way ------------------------------------------------------
-
 SIDED = [
     pytest.param("heat_exchanger", ("tube_in", "tube_out"), ("shell_in", "shell_out"), id="tube_side"),
     pytest.param("heat_exchanger", ("shell_in", "shell_out"), ("tube_in", "tube_out"), id="shell_side"),
@@ -195,8 +179,6 @@ SIDED = [
 
 
 def _sided(tmp_path, kind, product_side, other_side, *extra: str) -> drv.ForkBuild:
-    """The column's distillate ``N1`` leaves through one side of ``X1`` as ``N5``; the
-    other side takes ``N6`` in and gives ``N7`` out."""
     (side_in, side_out), (other_in, other_out) = product_side, other_side
     return _read(
         tmp_path,
@@ -244,8 +226,6 @@ def test_a_product_further_on_is_traced_through_that_side(
 def test_a_product_of_the_other_side_is_not_traced_across_to_the_column(
     tmp_path, kind, product_side, other_side
 ):
-    # the other side's outlet comes from the other side's inlet, a stream that the build
-    # makes nowhere: the trace follows that inlet and stops there, never at the column
     build = _sided(tmp_path, kind, product_side, other_side)
     with pytest.raises(drv.UntracedProduct, match="'N6' has no producer"):
         _draw(build, "N7")
@@ -299,16 +279,12 @@ def test_a_mixer_with_two_inlets_is_still_a_named_stop(tmp_path):
 
 
 def test_the_trace_takes_the_sides_that_the_basis_agent_takes():
-    # added with the change (commit 2): one table of sides for the trace and the basis
-    # agent's walk, so that the two never disagree about a unit's sides
     from sketch2sim.optim.agents import basis_agent
 
     assert drv.TWO_SIDES == basis_agent.TWO_SIDES
 
 
 def test_d0_takes_the_draw_through_a_two_sided_exchanger(tmp_path, sheet, utilities):
-    """The crop-shaped stand-in with an exchanger between the column's top product and
-    the product cooler: the top product on the tube side, a coolant on the shell side."""
     build = _build(tmp_path)
     build.units["X-1"] = drv.ForkUnit("X-1", "X-1 Exchanger", "heatexop")
     build.streams.update(

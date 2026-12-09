@@ -77,7 +77,6 @@ def test_an_unverified_member_refuses_the_read_before_any_call():
 
 
 def test_a_real_run_of_the_loop_stage_takes_the_read(monkeypatch):
-    """The command wires the read for a run without stand-ins (``hooks`` None)."""
     seen = {}
 
     def fake_stage(folder, sheet, log, *, run_id, deps, watchdog, on_left):

@@ -33,10 +33,10 @@ from sketch2sim.optim.engine.record import (
     write_json_atomic,
 )
 
-GRID = (0.0, 1 / 3, 2 / 3, 1.0)  # the four Morris levels in unit coordinates (point 6)
+GRID = (0.0, 1 / 3, 2 / 3, 1.0)
 BAD_COUNTS = [0, -1, True, np.True_, 2.0, "2", None]
 BAD_SEEDS = [-1, True, False, np.True_, 1.5, "0", None]
-BAD_ARGS = (  # refused (count, count, seed): below the minimum, a bool, no integer
+BAD_ARGS = (
     [(c, 1, 0) for c in BAD_COUNTS]
     + [(1, c, 0) for c in BAD_COUNTS]
     + [(1, 1, s) for s in BAD_SEEDS]
@@ -45,19 +45,15 @@ BAD_ARGS = (  # refused (count, count, seed): below the minimum, a bool, no inte
 
 @pytest.fixture
 def salib():
-    """SALib's Morris sampler; the SALib tests alone skip without it."""
     return pytest.importorskip("SALib.sample.morris")
 
 
 @pytest.fixture
 def qmc():
-    """SciPy's quasi-Monte Carlo module; the SciPy tests alone skip without it."""
     return pytest.importorskip("scipy.stats.qmc")
 
 
 def _suspected(why: str) -> pytest.MarkDecorator:
-    """A case this file's author found as a suspected bug, fixed in the module since:
-    the mark expects no failure any more (it never skips)."""
     return pytest.mark.skipif(False, reason=f"fixed: {why}")
 
 
@@ -76,9 +72,6 @@ def _global_state_kept(before: tuple) -> bool:
     return np.array_equal(before[1], after[1]) and before[2:] == after[2:]
 
 
-# -- Morris (point 6) -------------------------------------------------------------------
-
-
 @pytest.mark.parametrize(("d", "r"), [(1, 1), (2, 3), (6, 4)])
 def test_r_trajectories_of_d_plus_one_points_on_the_grid(salib, d, r) -> None:
     trajectories = morris_trajectories(d, r, 11)
@@ -88,10 +81,10 @@ def test_r_trajectories_of_d_plus_one_points_on_the_grid(salib, d, r) -> None:
         near = np.isclose(t.points[..., None], GRID, rtol=0.0, atol=1e-12)
         assert near.any(axis=-1).all()
         assert isinstance(t.moved, tuple) and all(type(i) is int for i in t.moved)
-        assert sorted(t.moved) == list(range(d))  # every variable once
+        assert sorted(t.moved) == list(range(d))
         for k, i in enumerate(t.moved):
             step = t.points[k + 1] - t.points[k]
-            assert np.flatnonzero(step).tolist() == [i]  # exactly one variable moves
+            assert np.flatnonzero(step).tolist() == [i]
             assert step[i] == (MORRIS_DELTA if t.step_is_up(k) else -MORRIS_DELTA)
 
 
@@ -101,14 +94,14 @@ def test_a_morris_seed_repeats_exactly_another_differs_all_levels_occur(salib) -
     assert _same(first, morris_trajectories(4, 10, 2))
     assert _same(first, morris_trajectories(np.int64(4), np.int32(10), np.int64(2)))
     assert not _same(first, morris_trajectories(4, 10, 0))
-    assert _same(morris_trajectories(2, 2, 0), morris_trajectories(2, 2, 0))  # seed 0
-    assert len(morris_trajectories(2, 1, 2**32 - 1)) == 1  # a stream seed is 32-bit
-    assert _global_state_kept(state)  # SALib draws from its own default_rng(seed)
+    assert _same(morris_trajectories(2, 2, 0), morris_trajectories(2, 2, 0))
+    assert len(morris_trajectories(2, 1, 2**32 - 1)) == 1
+    assert _global_state_kept(state)
     values = np.concatenate([t.points.ravel() for t in first])
     for level in GRID:
         assert np.isclose(values, level, rtol=0.0, atol=1e-12).any()
     ups = [t.step_is_up(k) for t in first for k in range(4)]
-    assert 0 < sum(ups) < len(ups)  # both directions
+    assert 0 < sum(ups) < len(ups)
 
 
 def test_salib_gets_four_levels_unit_bounds_no_selection_and_an_int_seed(
@@ -116,7 +109,7 @@ def test_salib_gets_four_levels_unit_bounds_no_selection_and_an_int_seed(
 ) -> None:
     assert MORRIS_LEVELS == 4
     assert MORRIS_DELTA == pytest.approx(2 / 3, rel=0, abs=1e-15)
-    assert salib._compute_delta(MORRIS_LEVELS) == MORRIS_DELTA  # SALib 1.6.0's Delta
+    assert salib._compute_delta(MORRIS_LEVELS) == MORRIS_DELTA
     real, calls = salib.sample, []
 
     def spy(problem, N, **kwargs):
@@ -129,12 +122,12 @@ def test_salib_gets_four_levels_unit_bounds_no_selection_and_an_int_seed(
     assert problem["num_vars"] == 3 and problem["bounds"] == [[0.0, 1.0]] * 3
     assert len(set(problem["names"])) == 3 and n == 2
     assert kwargs["num_levels"] == MORRIS_LEVELS
-    assert kwargs["optimal_trajectories"] is None  # r random trajectories, no selection
+    assert kwargs["optimal_trajectories"] is None
     assert type(kwargs["seed"]) is int and kwargs["seed"] == 7
 
 
 _D = 2 / 3
-BROKEN = {  # SALib outputs for d = 2, r = 1 that are no Morris trajectory
+BROKEN = {
     "two_rows_not_three": [[0.0, 0.0], [_D, 0.0]],
     "two_moved": [[0.0, 0.0], [_D, _D], [_D, 0.0]],
     "none_moved": [[0.0, 0.0], [0.0, 0.0], [_D, 0.0]],
@@ -161,7 +154,7 @@ def test_step_is_up_reads_the_moved_variable() -> None:
     t = Trajectory(np.array([[1 / 3, 1.0], [1.0, 1.0], [1.0, 1 / 3]]), (0, 1))
     assert t.step_is_up(0) is True and t.step_is_up(1) is False
     assert Trajectory(np.array([[2 / 3], [0.0]]), (0,)).step_is_up(0) is False
-    with pytest.raises(DesignError):  # past the last step (session M's fix)
+    with pytest.raises(DesignError):
         t.step_is_up(2)
     with pytest.raises(dataclasses.FrozenInstanceError):
         t.moved = (1, 0)  # type: ignore[misc]
@@ -169,7 +162,7 @@ def test_step_is_up_reads_the_moved_variable() -> None:
 
 @_suspected("step_is_up(-1) compares the first and the last point, no refusal")
 def test_step_is_up_refuses_a_negative_step() -> None:
-    t = Trajectory(np.array([[0.0], [2 / 3]]), (0,))  # its one step goes up
+    t = Trajectory(np.array([[0.0], [2 / 3]]), (0,))
     with pytest.raises((IndexError, DesignError)):
         t.step_is_up(-1)
 
@@ -177,19 +170,16 @@ def test_step_is_up_refuses_a_negative_step() -> None:
 def test_salib_and_scipy_are_imported_inside_the_two_functions(monkeypatch) -> None:
     names = [v.__name__ for v in vars(designs).values() if type(v) is types.ModuleType]
     assert not [n for n in names if n.split(".")[0] in ("SALib", "scipy")]
-    for name in ("SALib", "SALib.sample", "scipy", "scipy.stats"):  # blocked imports
+    for name in ("SALib", "SALib.sample", "scipy", "scipy.stats"):
         monkeypatch.setitem(sys.modules, name, None)
-    with pytest.raises(DesignError):  # the refusal comes before the import
+    with pytest.raises(DesignError):
         morris_trajectories(0, 1, 0)
     with pytest.raises(DesignError):
         sobol_points(1, 0, 0)
-    with pytest.raises(ImportError):  # the package is imported at the call
+    with pytest.raises(ImportError):
         morris_trajectories(1, 1, 0)
     with pytest.raises(ImportError):
         sobol_points(1, 1, 0)
-
-
-# -- Sobol (point 7) --------------------------------------------------------------------
 
 
 def _fake_sobol(short: int = 0, warn: tuple[str, ...] = ()) -> type:
@@ -208,16 +198,16 @@ def _fake_sobol(short: int = 0, warn: tuple[str, ...] = ()) -> type:
 def test_n_sobol_points_never_rounded_and_no_warning_escapes(qmc) -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        points = sobol_points(14, 6, 3)  # sobol_factor 2 x (d 6 + 1): no power of two
+        points = sobol_points(14, 6, 3)
         single = sobol_points(1, 1, 0)
         prefix = sobol_points(5, 6, 3)
     assert [str(w.message) for w in caught] == []
     assert points.shape == (14, 6) and single.shape == (1, 1)
     assert points.dtype == np.float64
-    assert (points >= 0.0).all() and (points < 1.0).all()  # in [0, 1)
-    assert np.array_equal(prefix, points[:5])  # the first n of one scrambled sequence
-    assert np.any(points[0] != 0.0)  # scrambled: the first point is not the origin
-    with warnings.catch_warnings(record=True) as caught:  # SciPy's own warning
+    assert (points >= 0.0).all() and (points < 1.0).all()
+    assert np.array_equal(prefix, points[:5])
+    assert np.any(points[0] != 0.0)
+    with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         qmc.Sobol(d=6, scramble=True, rng=3).random(14)
     assert [w.category for w in caught] == [UserWarning]
@@ -236,7 +226,7 @@ def test_only_the_power_of_two_warning_is_filtered_and_filters_are_restored(
         assert list(warnings.filters) == before
     assert [str(w.message) for w in caught] == ["another warning"]
     monkeypatch.setattr(qmc, "Sobol", _fake_sobol(short=1))
-    with pytest.raises(DesignError):  # SciPy's points of another shape are refused
+    with pytest.raises(DesignError):
         sobol_points(4, 2, 0)
 
 
@@ -246,14 +236,14 @@ def test_a_sobol_seed_repeats_exactly_and_rng_is_the_keyword(qmc) -> None:
     assert np.array_equal(first, sobol_points(7, 3, 11))
     assert np.array_equal(first, sobol_points(np.int64(7), np.int64(3), np.int64(11)))
     assert not np.array_equal(first, sobol_points(7, 3, 12))
-    assert np.array_equal(sobol_points(3, 2, 0), sobol_points(3, 2, 0))  # seed 0
-    assert sobol_points(3, 2, 2**32 - 1).shape == (3, 2)  # a stream seed is 32-bit
+    assert np.array_equal(sobol_points(3, 2, 0), sobol_points(3, 2, 0))
+    assert sobol_points(3, 2, 2**32 - 1).shape == (3, 2)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         assert np.array_equal(first, qmc.Sobol(d=3, scramble=True, rng=11).random(7))
-        try:  # the same int under the old seed= gives another scramble (point 7)
+        try:
             old = qmc.Sobol(d=3, scramble=True, seed=11).random(7)
-        except TypeError:  # a later SciPy without seed=
+        except TypeError:
             old = None
     assert old is None or not np.array_equal(first, old)
     assert _global_state_kept(state)
@@ -264,8 +254,6 @@ def test_sobol_refuses_bad_counts_and_seeds(qmc, args) -> None:
     with pytest.raises(DesignError):
         sobol_points(*args)
 
-
-# -- the files (point 4) ----------------------------------------------------------------
 
 DATA = {
     "seed": 7,
@@ -282,14 +270,14 @@ def test_write_json_atomic_writes_lf_ascii_json_and_replaces(tmp_path) -> None:
     path = tmp_path / "out.json"
     write_json_atomic(str(path), DATA)
     raw = path.read_bytes()
-    raw.decode("ascii")  # ensure_ascii
+    raw.decode("ascii")
     assert raw.endswith(b"\n") and b"\r" not in raw
     back = read_json(path)
-    assert back == DATA and list(back) == list(DATA)  # the order of the parts is kept
+    assert back == DATA and list(back) == list(DATA)
     assert type(back["seed"]) is int and math.copysign(1.0, back["numbers"][4]) == -1
     write_json_atomic(path, {"seed": 2})
     assert read_json(str(path)) == {"seed": 2}
-    assert _names(tmp_path) == ["out.json"]  # no temporary file is left
+    assert _names(tmp_path) == ["out.json"]
 
 
 @pytest.mark.parametrize("bad", REFUSED)
@@ -321,7 +309,7 @@ def test_each_record_write_is_fsynced_beside_its_file_then_replaced(
 
     def replace(src, dst):
         src, dst = Path(src), Path(dst)
-        assert src.parent == dst.parent and src != dst  # a temporary file beside it
+        assert src.parent == dst.parent and src != dst
         events.append(dst.name)
         held.append(json.loads(src.read_text(encoding="utf-8")))
         real_replace(src, dst)
@@ -341,7 +329,7 @@ def test_each_record_write_is_fsynced_beside_its_file_then_replaced(
     monkeypatch.setattr(os, "replace", refuse)
     with pytest.raises(PermissionError):
         record.set("seed", 4)
-    assert read_json(tmp_path / SEARCH_JSON) == {"seed": 3}  # a failed replace keeps it
+    assert read_json(tmp_path / SEARCH_JSON) == {"seed": 3}
 
 
 @pytest.mark.parametrize(
@@ -382,32 +370,32 @@ def test_a_record_without_a_folder_stays_in_memory(tmp_path, monkeypatch) -> Non
 def test_set_writes_search_json_and_a_new_record_reads_it_back(tmp_path) -> None:
     limits = {"solve_budget": 400, "hv_plateau_pct": 1.0, "hv_window": 25}
     record = SearchRecord(str(tmp_path))
-    assert _names(tmp_path) == []  # opening an empty folder writes nothing
-    assert read_json(tmp_path / SEARCH_JSON) is None  # a missing file
+    assert _names(tmp_path) == []
+    assert read_json(tmp_path / SEARCH_JSON) is None
     assert read_json(tmp_path / "no_folder" / SEARCH_JSON) is None
     record.set("search_id", "bc-1/s0")
     record.set("seed", 0)
-    record.set("stop_limits", limits)  # the shape of OptimizerSettings.stop_limits()
+    record.set("stop_limits", limits)
     record.set("stop_rule", None)
-    record.set("stop_rule", "solve_budget")  # set again: replaced in its place
+    record.set("stop_rule", "solve_budget")
     stored = read_json(tmp_path / SEARCH_JSON)
     assert list(stored) == ["search_id", "seed", "stop_limits", "stop_rule"]
     before = (tmp_path / SEARCH_JSON).read_bytes()
     again = SearchRecord(tmp_path)
-    assert (tmp_path / SEARCH_JSON).read_bytes() == before  # opening only reads
+    assert (tmp_path / SEARCH_JSON).read_bytes() == before
     assert again.data == record.data == stored
-    assert type(again.get("seed")) is int and again.get("seed") == 0  # point 4
-    assert again.get("stop_limits") == limits  # A12c compares this after reopening
+    assert type(again.get("seed")) is int and again.get("seed") == 0
+    assert again.get("stop_limits") == limits
     assert again.get("e4") is None
-    assert _names(tmp_path) == [SEARCH_JSON]  # E1's ledger is never written here
+    assert _names(tmp_path) == [SEARCH_JSON]
 
 
 def test_write_config_and_write_screening_write_their_own_files(tmp_path) -> None:
     record = SearchRecord(tmp_path)
     config = MappingProxyType({"engine": "e", "objectives": ["opex_MUSD_y"]})
-    record.write_config(config)  # any Mapping
+    record.write_config(config)
     record.write_screening({"not_searched": [], "kept": ["u0", "u1"]})
-    record.write_screening({"kept": ["u2"]})  # replaced
+    record.write_screening({"kept": ["u2"]})
     with pytest.raises(ValueError):
         record.write_config({"engine": math.nan})
     assert read_json(tmp_path / CONFIG_JSON) == dict(config)
@@ -421,7 +409,7 @@ def test_a_missing_folder_or_a_file_is_refused(tmp_path) -> None:
     missing = tmp_path / "search"
     with pytest.raises(RecordError):
         SearchRecord(missing)
-    assert not missing.exists()  # the caller makes the folder
+    assert not missing.exists()
     a_file = tmp_path / "a_file"
     a_file.write_text("{}", encoding="utf-8")
     with pytest.raises(RecordError):

@@ -81,7 +81,6 @@ def run_columns(
     *,
     deadline_s: float = COLUMN_RUN_S,
 ) -> None:
-    """``cf.Run()`` on each column once, under a deadline (``column_flowsheet.Run.call``)."""
     for column in plan.columns:
         with session.deadline(deadline_s):
             lookup("column_flowsheet", column).Run()
@@ -89,7 +88,6 @@ def run_columns(
 
 
 def as_names(value: Any) -> tuple[str, ...]:
-    """A collection's ``Names`` as a tuple of texts (none when it returns nothing)."""
     if value is None:
         return ()
     if isinstance(value, str):
@@ -98,13 +96,10 @@ def as_names(value: Any) -> tuple[str, ...]:
 
 
 def every_spec(lookup: Any, column: str) -> tuple[str, ...]:
-    """Every specification of the column (``column_flowsheet.Specifications.Names.get``),
-    the template's own among them."""
     return as_names(lookup("column_flowsheet", column).Specifications.Names)
 
 
 def active_specs(lookup: Any, column: str) -> tuple[str, ...]:
-    """The active ones (``column_flowsheet.ActiveSpecifications.Names.get``)."""
     return as_names(lookup("column_flowsheet", column).ActiveSpecifications.Names)
 
 
@@ -121,10 +116,6 @@ def switch_pair(
     keep: Sequence[str] = (),
     every: Sequence[str] = (),
 ) -> list[Proposal]:
-    """IsActive writes that leave exactly ``pair`` (and ``keep``, the partial condenser's
-    temperature) active: on every specification of the column (``every``, its
-    ``Specifications.Names``, the template's other specifications among them: review 3,
-    blocker 1) and on the known ones."""
     wanted = wanted_specs(pair, spec_names, keep)
     return [
         Proposal(
@@ -143,8 +134,6 @@ def switch_pair(
 
 
 def columns_converged(report: Any) -> bool:
-    """Every column of the report has converged with no degree of freedom left (and the
-    report has at least one column)."""
     columns = dict(getattr(report, "columns", {}) or {})
     return bool(columns) and all(
         c.get("converged") is True and c.get("degrees_of_freedom") == 0
@@ -174,12 +163,6 @@ def run_spec_loop(
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
 ) -> SpecLoopResult:
-    """Fill, check, write held, release, read status; switch to ``final_pair`` once the
-    start pair (``start_pair``, active when the loop begins) has solved; repair at most
-    ``max_rounds`` times. ``case_path`` is opened when no case is open. ``every`` gives
-    each column's specifications by name: a pair switch writes them all, and the active
-    list read back after it must equal the wanted set, else the loop stops. Every write
-    goes through ``door`` (``writer.Door``; one is made when none is given)."""
     for pair in (start_pair, final_pair):
         if pair is not None and pair not in SPEC_PAIRS:
             raise ValueError(f"{pair!r} is not a specification pair of {SPEC_PAIRS}")
@@ -206,7 +189,7 @@ def run_spec_loop(
     proposals: list[Proposal] = []
     repairs: list[RepairAction] = []
     cap_raised = False
-    final_cap = column_cap(door.defaults, final=True)  # COLUMN-CAP-FINAL
+    final_cap = column_cap(door.defaults, final=True)
     active = start_pair
     final_pending = final_pair is not None and final_pair != start_pair
 
@@ -218,7 +201,6 @@ def run_spec_loop(
         )
 
     def switch(pair: tuple[str, str], round_: int) -> str | None:
-        """Write the pair on every column; the problem when an active list differs."""
         for column in plan.columns:
             names = (every or {}).get(column, ())
             write(
@@ -250,8 +232,6 @@ def run_spec_loop(
         call_id: str | None = None,
         held: bool = True,
     ) -> Any:
-        """Through the door: code's values (sources rule and repair) are by rule. Returns
-        the door's result."""
         items = [
             DoorItem(
                 p,
@@ -300,8 +280,6 @@ def run_spec_loop(
             call_id=fill.call_id,
         )
         if first.failed or first.refused:
-            # a value of round 0 did not land: the round fails its pass test
-            # (STRUCTURE.md 6.1; review 4, item 3), and the loop ends unsolved
             report = status(
                 0,
                 {
@@ -323,10 +301,6 @@ def run_spec_loop(
         round_ = 0
         while True:
             if final_pending and columns_converged(report):
-                # the final pair when every column has solved (STRUCTURE.md section 8,
-                # the column step: "when it has solved"), not only when the whole
-                # flowsheet has (P8's first HYSYS run: a tee left open by the agents
-                # being off kept a converged column from its final pair)
                 final_pending = False
                 problem = switch(final_pair, round_)
                 if problem:
@@ -367,7 +341,7 @@ def run_spec_loop(
                     with session.deadline(COLUMN_RUN_S):
                         with door.block(
                             "reset and run", part="column", round_=round_, by="rule"
-                        ) as block:  # through the door (review 4)
+                        ) as block:
                             block.call(
                                 "reset",
                                 cf.Reset,

@@ -75,72 +75,46 @@ __all__ = [
     "t_setpoint",
 ]
 
-# -- the states (rule 1) ---------------------------------------------------------------------
-
 N_STATES = 5
 CA, CB, CC, TEMP, VOL = range(N_STATES)
-"""The state indices: Ca, Cb, Cc, T and V."""
 
 INITIAL_STATE: tuple[float, ...] = (0.87725294608097, 0.0, 0.0, 324.475443431599, 100.0)
-"""x(0): Ca0, Cb0, Cc0, T0 (K) and V0 (``CSTR_PID.py``, ``__init__``)."""
-
-# -- the reactor's constants (rule 1; ``cstr``) ----------------------------------------------
 
 FEED_T = 350.0
-"""Tf, the feed temperature (K)."""
 FEED_CA = 1.0
-"""Caf, the feed's concentration of A."""
 F_OUT = 100.0
-"""Fout, the outlet flow."""
 RHO = 1000.0
 CP = 0.239
 UA = 5e4
 MINUS_DH_AB = 5e4
-"""The repository's ``mdelH_AB``: minus the heat of reaction of A -> B."""
 E_OVER_R_AB = 8750.0
 K0_AB = 7.2e10
 MINUS_DH_BC = 5e4
-"""The repository's ``mdelH_BC``: minus the heat of reaction of B -> C."""
 E_OVER_R_BC = 10750.0
 K0_BC = 8.2e10
 
-# ``mdelH / (rho * Cp)`` of the energy balance, computed once: the same doubles as there
 _RISE_AB = MINUS_DH_AB / (RHO * CP)
 _RISE_BC = MINUS_DH_BC / (RHO * CP)
 
-# -- the time grid and the setpoints (rules 2 and 4) -----------------------------------------
-
 T_START = 0.0
 T_FINAL = 30.0
-"""The control horizon (min): ``Tf_c``."""
 N_TIMES = 101
-"""The grid's points: ``n_c``."""
 N_INTERVALS = N_TIMES - 1
 CB_SETPOINT = 0.2
 T_SETPOINT_FIRST = 330.0
 T_SETPOINT_SECOND = 325.0
 SETPOINT_SWITCH = N_TIMES // 2
-"""The first interval at 325 K: ``n_1 = int(n_c / 2)`` = 50."""
-
-# -- the outputs and the PID laws (rules 5 and 6) --------------------------------------------
 
 TC_MIN = 290.0
 TC_MAX = 302.0
-"""Tc's limits (K): ``Tc_lb``, ``Tc_ub``."""
 FIN_MIN = 97.0
 FIN_MAX = 105.0
-"""Fin's limits: ``Fin_lb``, ``Fin_ub``."""
 
 PID_STATE_ORDER: tuple[int, ...] = (CB, TEMP, CA, CC, VOL)
-"""The states in the order of each output's gains (``PID``)."""
 TERMS_PER_STATE = 3
-"""Kp, Ki and Kd."""
 GAINS_PER_OUTPUT = TERMS_PER_STATE * len(PID_STATE_ORDER) + 1
-"""Fifteen gains and the bias: 16."""
 N_OUTPUTS = 2
-"""Tc and Fin."""
 N_GAINS = N_OUTPUTS * GAINS_PER_OUTPUT
-"""32: x1..x16 act on Tc, x17..x32 on Fin."""
 
 FIRST_HISTORY_ROW: tuple[float, ...] = (
     INITIAL_STATE[CA],
@@ -149,27 +123,17 @@ FIRST_HISTORY_ROW: tuple[float, ...] = (
     FIN_MIN,
     INITIAL_STATE[VOL],
 )
-"""H at i = 0 (rule 5): ``[[x0[0], Tc_lb, x0[2], Fin_lb, x0[4]]]``."""
 
 INERT_GAINS: tuple[str, ...] = ("x7", "x10", "x13", "x17", "x23", "x26", "x29")
-"""The gains that never act (rule 6): KpCaT, KpCcT, KpVT, KpCbF, KpCaF, KpCcF, KpVF."""
-
-# -- the objective (rule 7) ------------------------------------------------------------------
 
 MOVE_SCALE_TC = 12.0
 MOVE_SCALE_FIN = 8.0
-"""The literals 12 and 8 of ``u_cha`` (Tc's and Fin's ranges)."""
 MOVE_DIVISOR = 50.0
-"""``u_cha / 50``."""
-
-# -- the bounds and the base point (rules 8 and 9) -------------------------------------------
 
 SOLVER_BOUND = 7.0
-"""utils.py's box [-7, 7] for every gain."""
 LOWER: tuple[float, ...] = (-SOLVER_BOUND,) * N_GAINS
 UPPER: tuple[float, ...] = (SOLVER_BOUND,) * N_GAINS
 BASE_POINT: tuple[float, ...] = (0.0,) * N_GAINS
-"""The centre of the box (rule 9)."""
 
 _BOUNDS_K_CB_T = (0.0, 5.0)
 _BOUNDS_K_CA_CC_V = (-2.0, 2.0)
@@ -183,7 +147,6 @@ BOUNDS_K: tuple[tuple[float, float], ...] = (
     + (_BOUNDS_K_CA_CC_V,) * _N_CA_CC_V_GAINS
     + ((0.0, FIN_MIN),)
 )
-"""The class's ``boundsK`` (rule 8), (lower, upper) per gain: recorded, not used."""
 
 REPOSITORY_START: tuple[float, ...] = (
     4.46715341e-05,
@@ -219,33 +182,23 @@ REPOSITORY_START: tuple[float, ...] = (
     -1.54164575e00,
     3.80361850e01,
 )
-"""``test_function.py``'s ``x0`` of ``cstr_pid_f`` (rule 9): outside [-7, 7], unused."""
 
 ODEINT_MXSTEP = 0
-"""odeint's step limit per interval: 0 is its own default (500), as the repository's."""
 
 
 class SimulationFailure(RuntimeError):
-    """A failed integration, an arithmetic error in the model, or a value that is not
-    finite (rule 11)."""
-
-
-# -- the model -------------------------------------------------------------------------------
+    pass
 
 
 def time_grid() -> np.ndarray:
-    """The 101 points of rule 2 (min)."""
     return np.linspace(T_START, T_FINAL, N_TIMES)
 
 
 def t_setpoint(interval: int) -> float:
-    """T's setpoint over one interval (rule 4): 330 K before interval 50, 325 K after."""
     return T_SETPOINT_FIRST if interval < SETPOINT_SWITCH else T_SETPOINT_SECOND
 
 
 def reactor_rhs(state: np.ndarray, t: float, tc: float, fin: float) -> list[float]:
-    """dx/dt of rule 1 at the state (Ca, Cb, Cc, T, V), an array, with the outputs held
-    at ``tc`` and ``fin``; ``t`` is not used (the model is autonomous, as ``cstr``)."""
     ca, cb, cc, temp, vol = state.tolist()
     ra = K0_AB * math.exp(-E_OVER_R_AB / temp) * ca
     rb = K0_BC * math.exp(-E_OVER_R_BC / temp) * cb
@@ -268,12 +221,10 @@ def _law(
     history_last: Sequence[float],
     fin_law: bool,
 ) -> float:
-    """One output before its clipping (rule 6): the five state terms in the order of
-    :data:`PID_STATE_ORDER`, each added to the sum as one group, then the bias."""
     u = 0.0
     for group, s in enumerate(PID_STATE_ORDER):
         kp, ki, kd = gains[TERMS_PER_STATE * group : TERMS_PER_STATE * (group + 1)]
-        k = CA if fin_law and s == CB else s  # Fin's Cb term as the repository has it
+        k = CA if fin_law and s == CB else s
         u += kp * error[k] + ki * history_sum[k] + kd * (error[s] - history_last[k])
     return u + gains[GAINS_PER_OUTPUT - 1]
 
@@ -284,8 +235,6 @@ def pid_outputs(
     history_sum: Sequence[float],
     history_last: Sequence[float],
 ) -> tuple[float, float]:
-    """Tc and Fin of rule 6 from the 32 gains, the error e_i, the column sums of the
-    history H and its last row, each clipped to its limits (``min(max(u, lb), ub)``)."""
     if len(gains) != N_GAINS:
         raise ProblemError(f"the PID laws take {N_GAINS} gains, not {len(gains)}")
     tc = _law(gains[:GAINS_PER_OUTPUT], error, history_sum, history_last, False)
@@ -295,9 +244,6 @@ def pid_outputs(
 
 @dataclass(frozen=True, eq=False)
 class Trajectory:
-    """One closed-loop run (rules 2 to 7): the grid, the states at its points, the two
-    outputs and the T errors over its intervals, and the objective's two parts."""
-
     t: np.ndarray = field(repr=False)
     states: np.ndarray = field(repr=False)
     tc: np.ndarray = field(repr=False)
@@ -308,7 +254,6 @@ class Trajectory:
 
     @property
     def objective(self) -> float:
-        """The repository's ``error + u_cha`` (rule 7)."""
         return self.tracking + self.moves
 
 
@@ -327,8 +272,6 @@ def _finite(values: Sequence[float], what: str) -> None:
 
 
 def simulate(x: object, *, mxstep: int = ODEINT_MXSTEP) -> Trajectory:
-    """The closed-loop run of the 32 gains ``x`` (rules 1 to 7); raises
-    :class:`SimulationFailure` on a crash (rule 11)."""
     from scipy.integrate import ODEintWarning, odeint
 
     gains = _gains(x)
@@ -382,15 +325,8 @@ def simulate(x: object, *, mxstep: int = ODEINT_MXSTEP) -> Trajectory:
     )
 
 
-# -- the harness problem ---------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class CstrPidProblem:
-    """The CSTR PID tuning problem of the harness: 32 gains, one minimized objective
-    ``f``, no slack (rules 8 to 12). ``mxstep`` is odeint's step limit per interval: 0,
-    its default, in the problem the harness runs (the tests set 1 to force a crash)."""
-
     name: str = "cstr_pid"
     lower: tuple[float, ...] = LOWER
     upper: tuple[float, ...] = UPPER
@@ -407,12 +343,9 @@ class CstrPidProblem:
 
     @property
     def dim(self) -> int:
-        """The number of gains: 32."""
         return N_GAINS
 
     def spec(self) -> SearchSpec:
-        """The search spec: x1..x32 on the bounds, initial at the base point, all searched;
-        the objective ``f`` minimized; no GP slack."""
         candidates = tuple(
             Candidate(f"x{i + 1}", lo, up, b, True)
             for i, (lo, up, b) in enumerate(
@@ -422,7 +355,6 @@ class CstrPidProblem:
         return SearchSpec(candidates, (ObjectiveSpec(OBJECTIVE_ID, "min"),), ())
 
     def evaluate(self, x: np.ndarray) -> Outcome:
-        """The outcome at the gains x: crashed (rule 11) or the objective (rule 12)."""
         try:
             run = simulate(x, mxstep=self.mxstep)
         except SimulationFailure:
@@ -433,7 +365,5 @@ class CstrPidProblem:
 
 
 CSTR_PID = CstrPidProblem()
-"""The problem on the box [-7, 7] with the base point at its centre."""
 
 PROBLEMS: dict[str, CstrPidProblem] = {CSTR_PID.name: CSTR_PID}
-"""The harness problems of this module by name (``all_problems`` reads it)."""

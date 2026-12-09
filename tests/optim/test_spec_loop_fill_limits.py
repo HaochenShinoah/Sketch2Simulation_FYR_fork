@@ -18,11 +18,8 @@ from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
 
 stage_chain = stage_tests.chain
 long_chain = long_tests.long_chain
-"""The stage test's chain and the long order's chain, as fixtures of this module."""
 
 TOKENS = Path(__file__).resolve().parents[2] / "tools" / "paper" / "no_cs4_tokens.txt"
-"""The no-cs4 audit's token list (read by the note's test; no word of it is written
-here)."""
 
 NOTE = (
     "A unit with a stated limit must be able to work inside it. When you choose a value"
@@ -40,15 +37,8 @@ NOTE = (
     " everything that a recycle returns to it: it can be much smaller than for the"
     " fresh feed alone."
 )
-"""The fixed text of ``limits_note`` (amendment 210, 210.3, item 1 (c)), with the
-sentences that amendment 214 (part B) appends after its two sentences."""
 NEW_KEYS = ("limits", "limits_note")
 ROW_KEYS = ["id", "quantity", "unit_label", "bound", "value", "unit"]
-
-# -- a made-up flowsheet. A cooler feeds a heater, the heater the first bed of a reactor
-# that D0 builds of three operations (two beds, a mixer between them); into that mixer go
-# a cooler's product, a feed stream and one product of a tee whose other product feeds a
-# cooler with a limit of its own; after the reactor one more cooler
 
 UNITS = [
     va.UnitObjects("C-1 Cooler", "coolerop", "C-1", ("Feed A",), ("Cold A",), "Q-C-1"),
@@ -88,7 +78,6 @@ HANDLES = {
     "C-5": {"hysys_name": "C-5 Cooler"},
 }
 RECORD = {"handle_table": {"units": HANDLES}}
-"""D0's record as far as it names each unit's operations (its handle table)."""
 PART_SLOT = tpl.Slot(
     "made_up_value", "unit", "unit", "MadeUp", "SetValue", "", "made_up", 0.0, 1.0
 )
@@ -100,7 +89,6 @@ PART_INSTANCES = [
         ("Q-7 Bed 2", "pfreactorop"),
     )
 ]
-"""A made-up slot at each operation of the reactor (no template gives one there)."""
 Q_TEMP = rs.Limit("lim-1", "temperature", "Q-7", "max", 512.5, "C")
 Q_PRESS = rs.Limit("lim-2", "pressure", "Q-7", "max", 3456.0, "kPa")
 C5_MIN = rs.Limit("lim-3", "temperature", "C-5", "min", -12.5, "C")
@@ -126,7 +114,6 @@ def _enters(payload: dict) -> dict:
 
 
 def _shown_at(payload: dict, unit_or_stream: str) -> list:
-    """``enters`` at each slot of one unit (by its HYSYS name) or of one feed stream."""
     shown = _enters(payload)
     found = [shown[i.id] for i in _instances() if i.unit == unit_or_stream]
     assert found, unit_or_stream
@@ -160,21 +147,19 @@ def test_a_unit_whose_product_feeds_the_mixer_between_the_beds_gets_enters():
 def test_a_feed_slot_gets_enters_where_its_own_stream_feeds_the_limited_unit():
     payload = _payload((Q_TEMP,))
     assert set(_shown_at(payload, "Feed C")) == {"Q-7"}
-    assert set(_shown_at(payload, "Feed A")) == {None}  # it feeds the first cooler
+    assert set(_shown_at(payload, "Feed A")) == {None}
 
 
 def test_only_a_direct_product_counts():
     payload = _payload((Q_TEMP,))
-    # the first cooler feeds the heater, which feeds the reactor
     assert set(_shown_at(payload, "C-1 Cooler")) == {None}
-    # the cooler after the reactor feeds no limited unit
     assert set(_shown_at(payload, "C-4 Cooler")) == {None}
 
 
 def test_a_unit_that_feeds_two_limited_units_gets_the_sorted_list_of_their_labels():
     payload = _payload((Q_TEMP, C5_MIN))
     assert _shown_at(payload, "T-3 Tee") == [["C-5", "Q-7"]]
-    assert set(_shown_at(payload, "C-5 Cooler")) == {None}  # the limited unit itself
+    assert set(_shown_at(payload, "C-5 Cooler")) == {None}
 
 
 def test_two_limits_on_one_unit_give_two_rows_and_one_enters():
@@ -216,7 +201,7 @@ def test_a_limit_on_a_label_that_no_unit_has_gives_its_row_and_no_enters():
     assert [row["id"] for row in payload["limits"]] == ["lim-4"]
     assert payload["limits_note"] == NOTE
     assert not any(_enters(payload).values())
-    payload = _payload((Q_TEMP,), record={})  # a record without a handle table
+    payload = _payload((Q_TEMP,), record={})
     assert payload["limits"] and not any(_enters(payload).values())
 
 
@@ -225,21 +210,15 @@ def test_limits_note_is_the_fixed_text_character_for_character():
 
 
 def test_the_note_is_plain_ascii():
-    """Amendment 214, B1: the note, with the sentences that it appends, is plain ASCII."""
     assert va.LIMITS_NOTE == NOTE
     assert va.LIMITS_NOTE.isascii()
 
 
 def test_the_note_holds_no_digit():
-    """Amendment 214, B1: the note holds no digit, so the prompt audit's aid needs no row
-    for it."""
     assert not re.search(r"[0-9]", va.LIMITS_NOTE)
 
 
 def test_the_note_holds_no_word_of_the_no_cs4_token_list():
-    """Amendment 214, B1: the note holds no word of ``tools/paper/no_cs4_tokens.txt``
-    (each token that is not a number, as a whole word, in any case). A token is named by
-    its line in the list, never by its text."""
     lines = TOKENS.read_text(encoding="utf-8").splitlines()
     words = []
     for n, raw in enumerate(lines, start=1):
@@ -285,8 +264,6 @@ def test_the_report_form_shows_the_keys_beside_unsolved_and_repair_menu():
 
 
 def test_the_map_keeps_the_operation_that_each_stream_feeds():
-    """The stage's map holds, for each slot, the limited unit's label with the operation
-    that the slot's stream feeds; the request shows the labels alone."""
     instances = _instances()
     found = stage.enters_by_slot(instances, UNITS, RECORD, (Q_TEMP, C5_MIN))
     assert found["H-9:outlet_temperature"] == (("Q-7", "Q-7 Bed 1"),)
@@ -328,8 +305,6 @@ def test_no_provenance_or_citation_of_the_reactions_file_reaches_the_prompt(tmp_
     assert "provenance" not in prompt and "citation" not in prompt
     assert json.loads(prompt)["limits"] == [asdict(Q_TEMP)]
 
-
-# -- the guard: a small case made by hand, without a limit -----------------------------
 
 HOT = tpl.Slot(
     "outlet_temperature",
@@ -403,11 +378,6 @@ OLD_ARGS = (OLD_INSTANCES, OLD_ANSWERS, OLD_KEPT, OLD_DEFAULTS)
 OLD_SHA = "158480047e1ac5e0d65ac8ec674b7caccfd3d9e6f53de8f43b8e972e4c5b3822"
 OLD_REPAIR_SHA = "beec39a60ef8cbf35bd5d1a222d8d7a702fcfbcc3eec57ee43741fee0680506d"
 OLD_CALLS_SHA = "de04c123f2ec0f2b7e05d9cdcc896dc88560c8df88f357e4ca3ca7ba6fdaa032"
-"""The SHA-256 of the request that ``filler_prompt`` builds from :data:`OLD_ARGS` without
-and with :data:`REPORT`, and of the two calls that ``fill`` makes from them (each call's
-agent, system prompt, user prompt, schema and schema name: ``READER_SYSTEM``, the reader's
-request, ``READER_SCHEMA``, ``FILLER_SYSTEM``, the fill's request, ``FILLER_SCHEMA``),
-computed once from ``1f0c308``'s code."""
 
 
 def _sha(text: str) -> str:
@@ -425,9 +395,6 @@ class Outcome:
 
 
 class Calls:
-    """``run_agent`` of the stand-in: keeps each call's texts; the reader reads nothing,
-    the fill takes its fallback."""
-
     def __init__(self):
         self.calls: list[dict] = []
 
@@ -471,10 +438,6 @@ def old_calls(run_folder) -> list[dict]:
 def test_guard_without_a_limit_the_request_and_the_texts_keep_the_hashes_of_1f0c308(
     tmp_path,
 ):
-    """The one test of this file that passes at ``1f0c308`` too: without any new
-    argument, the request (without and with a report) and every text of the fill's two
-    calls (``FILLER_SYSTEM``, ``FILLER_SCHEMA`` and the reader call's texts included) are
-    those of ``1f0c308``, byte for byte."""
     assert _sha(va.filler_prompt(*OLD_ARGS)) == OLD_SHA
     assert _sha(va.filler_prompt(*OLD_ARGS, report=REPORT)) == OLD_REPAIR_SHA
     calls = old_calls(tmp_path)
@@ -487,17 +450,11 @@ def test_empty_limits_and_an_empty_map_keep_the_hashes():
     for report, old in ((None, OLD_SHA), (REPORT, OLD_REPAIR_SHA)):
         given = va.filler_prompt(*OLD_ARGS, report=report, limits=(), enters={})
         assert _sha(given) == old
-        # a map given without a limit shows nothing either
         given = va.filler_prompt(*OLD_ARGS, report=report, limits=(), enters=some)
         assert _sha(given) == old
 
 
-# -- the stage: its one fill call, recorded ---------------------------------------------
-
-
 class FillRecorder:
-    """The stage's ``fill``, recorded: each call's keywords, then the real ``fill``."""
-
     def __init__(self):
         self.given: list[dict] = []
 
@@ -523,7 +480,6 @@ def test_a_limit_that_read_reactions_gives_reaches_the_fill_through_the_stage(
     long_tests._run(long_chain)
     [given] = recorder.given
     assert tuple(given["limits"]) == (limit,)
-    # the fixture's handle table holds no row of the bed's unit: no enters, no raise
     assert given["enters"] == {}
     payload = _fill_prompt(long_chain)
     assert payload["limits"] == [
@@ -558,7 +514,7 @@ def test_without_a_reactions_file_the_stage_passes_no_limit_and_an_empty_map(
 def test_with_empty_limits_the_stage_passes_no_limit_and_an_empty_map(
     long_chain, monkeypatch
 ):
-    recorder = FillRecorder()  # the stand-in reads the reactions file as no limits
+    recorder = FillRecorder()
     monkeypatch.setattr(stage, "fill", recorder)
     long_tests._run(long_chain)
     [given] = recorder.given
@@ -567,10 +523,6 @@ def test_with_empty_limits_the_stage_passes_no_limit_and_an_empty_map(
     assert not set(NEW_KEYS) & set(payload)
     assert not any(_enters(payload).values())
 
-
-# -- enters_part (Haochen's word of 6 December, as the advising session relayed it at
-# 23:18 UTC): at a slot whose enters names one limited unit built of more than one
-# operation, the operation that the slot's stream feeds, right after enters
 
 TWO_BEDS = [
     va.UnitObjects("H-8 Heater", "heaterop", "H-8", ("Feed G",), ("Hot G",), "Q-H-8"),
@@ -586,9 +538,6 @@ TWO_BEDS = [
     va.UnitObjects("C-9 Cooler", "coolerop", "C-9", ("K Out",), ("Cold K",), "Q-C-9"),
     va.UnitObjects("C-6 Cooler", "coolerop", "C-6", ("Cold K",), ("Out K",), "Q-C-6"),
 ]
-"""A made-up unit of two beds with a mixer between them (K-2): a heater feeds its first
-bed, a cooler its mixer, a tee its mixer and its second bed; after it a cooler that feeds
-a cooler of one operation (C-6)."""
 TWO_BEDS_FEEDS = {"Feed G": "F-7", "Feed H": "F-8", "Feed J": "F-9"}
 TWO_BEDS_RECORD = {
     "handle_table": {
@@ -613,7 +562,6 @@ C6_MAX = rs.Limit("lim-7", "temperature", "C-6", "max", 87.5, "C")
 
 
 def _with_parts(limits, *, units=UNITS, feeds=FEEDS, record=RECORD, extra=()):
-    """The request as the stage builds it: the map and each limited unit's operations."""
     instances = [
         *va.instances_for(units, feeds, partial_condenser=False, spec_names={}),
         *extra,
@@ -640,7 +588,7 @@ def _slot(payload: dict, slot_id: str) -> dict:
 def test_a_unit_that_feeds_the_first_bed_gets_enters_part_with_that_bed_s_name():
     slot = _slot(_two_beds((K2_MAX,)), "H-8:outlet_temperature")
     assert (slot["enters"], slot["enters_part"]) == ("K-2", "K-2 Bed 1")
-    assert list(slot)[-2:] == ["enters", "enters_part"]  # right after enters
+    assert list(slot)[-2:] == ["enters", "enters_part"]
 
 
 def test_a_unit_that_feeds_the_mixer_between_the_beds_gets_the_mixer_s_name():
@@ -666,7 +614,6 @@ def test_no_enters_part_without_enters_nor_where_enters_is_a_list():
     tee = _slot(payload, "T-3:splits")
     assert tee["enters"] == ["C-5", "Q-7"] and "enters_part" not in tee
     assert not [s for s in payload["slots"] if "enters_part" in s and "enters" not in s]
-    # Q-7 of three operations: the heater feeds its first bed, a feed stream its mixer
     assert _slot(payload, "H-9:outlet_temperature")["enters_part"] == "Q-7 Bed 1"
     assert _slot(payload, "F-3:temperature")["enters_part"] == "Q-7 Mix"
     assert not any("enters_part" in s for s in payload["slots"] if "C-5" in str(s))
@@ -703,6 +650,5 @@ def test_the_stage_passes_each_limited_unit_s_operations_to_the_fill(
     monkeypatch.setattr(stage, "fill", recorder)
     long_tests._run(long_chain)
     [given] = recorder.given
-    # the fixture's handle table holds no row of the bed's unit: no operation of it
     assert given["operations"] == {long_tests.BED_UNIT: frozenset()}
     assert not any("enters_part" in s for s in _fill_prompt(long_chain)["slots"])

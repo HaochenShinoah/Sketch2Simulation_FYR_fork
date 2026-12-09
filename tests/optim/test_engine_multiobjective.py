@@ -43,16 +43,11 @@ BASES = (VEHICLE_SAFETY, BRANIN_CURRIN, C2DTLZ2)
 ALL = tuple(PROBLEMS.values())
 SEED = 20261128
 
-# numpy against torch, both in double precision: a few ulps apart (measured: 6e-16
-# relative on 2000 points), and C2DTLZ2's f1 is about 6e-17 at x1 = 1
 BOTORCH_TOLERANCE = 1e-12
-# point 14 gives VehicleSafety's box minima to six decimals (f1 is 1661.7078225)
 ROUNDED_MINIMUM = 1e-6
 MONTE_CARLO_POINTS = 200_000
-# each failure share within 0.02 of 0.2; 2 x 10^5 points give a standard error of 0.0009
 SHARE_TOLERANCE = 0.02
 
-# (dim, lower, upper, initial at u = 0.25, objective ids, GP slacks)
 EXPECTED_SPEC = {
     "vehicle_safety": (5, 1.0, 3.0, 1.5, ("f1", "f2", "f3"), ()),
     "branin_currin": (2, 0.0, 1.0, 0.25, ("f1", "f2"), ()),
@@ -81,14 +76,10 @@ def _botorch_problem(classes, name: str):
 
 
 def _at_g(g: float, x1: np.ndarray) -> np.ndarray:
-    """C2DTLZ2 points at position x1 whose 11 distance inputs give g."""
     x = np.empty((len(x1), C2DTLZ2_DIM))
     x[:, 0] = x1
     x[:, 1:] = 0.5 + math.sqrt(g / (C2DTLZ2_DIM - 1))
     return x
-
-
-# -- the registry and the spec ---------------------------------------------------------
 
 
 def test_problems_by_name_and_their_nofail_variants() -> None:
@@ -136,9 +127,6 @@ def test_spec_lists_the_candidates_objectives_and_gp_slacks(
     )
 
 
-# -- the objectives and the constraint against BoTorch ---------------------------------
-
-
 @pytest.mark.parametrize("problem", BASES, ids=lambda p: p.name)
 def test_objectives_match_botorch_at_20_seeded_points(
     problem: MultiObjectiveProblem,
@@ -149,7 +137,6 @@ def test_objectives_match_botorch_at_20_seeded_points(
     assert problem.upper == tuple(theirs.bounds[1].tolist())
     rng = np.random.default_rng(SEED)
     x = problem.from_unit(rng.random((20, problem.dim)))
-    # forward with noise_std None and negate False: the noiseless, minimized values
     expected = theirs(torch.tensor(x, dtype=torch.double)).numpy()
     assert expected.shape == (20, len(problem.objective_ids))
     np.testing.assert_allclose(
@@ -169,7 +156,6 @@ def test_objectives_match_botorch_at_20_seeded_points(
 
 def test_branin_currin_matches_botorch_on_the_edges_of_the_box() -> None:
     torch, classes = _botorch()
-    # x2 = 0 is Currin's limit 1 of 1 - exp(-1 / (2 x2)), which torch's exp(-inf) gives
     x = np.array([[0.3, 0.0], [0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
     expected = classes.BraninCurrin()(torch.tensor(x, dtype=torch.double)).numpy()
     np.testing.assert_allclose(
@@ -182,7 +168,6 @@ def test_branin_currin_matches_botorch_on_the_edges_of_the_box() -> None:
 
 
 def test_branin_currin_follows_botorchs_code_not_its_docstring() -> None:
-    # at (0.5, 0.5) the docstring's two Branin misprints almost cancel; here they do not
     x1, x2 = 0.2, 0.8
     z1, z2 = 15 * x1 - 5, 15 * x2
     b, c, t = 5.1 / (4 * math.pi**2), 5 / math.pi, 1 / (8 * math.pi)
@@ -193,7 +178,6 @@ def test_branin_currin_follows_botorchs_code_not_its_docstring() -> None:
     currin = factor * numerator / denominator
     values = BRANIN_CURRIN.objective_values((x1, x2))
     assert values == pytest.approx([branin, currin], rel=1e-14)
-    # the docstring's "- 5" without "+ 10", and its denominator without brackets
     docstring_branin = (z2 - b * z1**2 + c * z1 - 5) ** 2 + 10 * (1 - t) * math.cos(z1)
     docstring_currin = factor * numerator / 100 * x1**3 + 500 * x1**2 + 4 * x1 + 20
     assert abs(values[0] - docstring_branin) > 1.0
@@ -212,7 +196,6 @@ def test_c2dtlz2_slack_and_its_sign_match_botorchs_evaluate_slack() -> None:
     np.testing.assert_allclose(
         mine, expected, rtol=BOTORCH_TOLERANCE, atol=BOTORCH_TOLERANCE
     )
-    # BoTorch's sign: a slack >= 0 is met
     assert np.array_equal(mine >= 0, expected >= 0)
     assert np.array_equal(
         theirs.is_feasible(torch.tensor(x, dtype=torch.double)).numpy(),
@@ -221,16 +204,12 @@ def test_c2dtlz2_slack_and_its_sign_match_botorchs_evaluate_slack() -> None:
     assert 0 < int(np.sum(expected >= 0)) < len(x)
     nofail = PROBLEMS["c2dtlz2_nofail"]
     for point, (slack,) in zip(x, mine, strict=True):
-        # one point against a batch: numpy may sum g in another order (an ulp)
         outcome = nofail.evaluate(point)
         assert outcome.slacks == {"c": pytest.approx(slack, rel=1e-14, abs=1e-15)}
         assert outcome.scaled_slacks == {"c": outcome.slacks["c"] / C2DTLZ2_SLACK_SCALE}
 
 
 def test_c2dtlz2_feasible_arcs_on_the_front_are_botorchs() -> None:
-    # on g = 0, f = (cos q, sin q) with q = x1 pi / 2: min1 <= 0 near either end, for q
-    # up to acos(1 - r^2 / 2); BoTorch's min2 subtracts 2 r^2, so the central arc is
-    # |q - pi / 4| <= acos(1 - r^2) (pymoo's single r^2 would give acos(1 - r^2 / 2))
     r = C2DTLZ2_RADIUS
     end = math.acos(1 - r**2 / 2) / (math.pi / 2)
     centre = math.acos(1 - r**2) / (math.pi / 2)
@@ -245,7 +224,6 @@ def test_c2dtlz2_feasible_arcs_on_the_front_are_botorchs() -> None:
 
 
 def test_c2dtlz2_failure_region_holds_no_feasible_point() -> None:
-    # a feasible point has g <= sqrt(2) r, and the bound is tight at x1 = 0.5
     bound = math.sqrt(2) * C2DTLZ2_RADIUS
     x1 = np.linspace(0.0, 1.0, 1001)
     assert np.max(C2DTLZ2.slack_values(_at_g(bound - 1e-3, x1))) > 0
@@ -255,15 +233,11 @@ def test_c2dtlz2_failure_region_holds_no_feasible_point() -> None:
     assert not np.any(C2DTLZ2.crashes(_at_g(bound, x1)))
 
 
-# -- the failure regions ---------------------------------------------------------------
-
-
 def test_failure_regions_are_point_14s_open_regions() -> None:
     assert VEHICLE_SAFETY.failure == CentralBall(0.5201)
     assert BRANIN_CURRIN.failure == CentralBall(0.2523)
     assert C2DTLZ2.failure == DistanceSumAbove(11, 1.1251)
     assert FAILURE_SHARE == 0.2
-    # the boundary converges: |(1, 0.5) - 0.5| = 0.5 exactly, (0 - 0.5)^2 = 0.25 exactly
     assert not CentralBall(0.5)(np.array([[1.0, 0.5]]))[0]
     assert CentralBall(0.5)(np.array([[0.9, 0.5]]))[0]
     assert not DistanceSumAbove(1, 0.25)(np.array([[0.0]]))[0]
@@ -354,9 +328,6 @@ def test_vehicle_safetys_sampled_front_misses_its_failure_ball() -> None:
     front = np.asarray(moocore.is_nondominated(f), dtype=bool)
     assert int(front.sum()) >= 10
     assert not np.any(VEHICLE_SAFETY.crashes(u[front]))
-
-
-# -- the outcomes ----------------------------------------------------------------------
 
 
 def test_evaluate_gives_the_harness_outcome() -> None:
@@ -458,9 +429,6 @@ def test_rows_through_the_standin_have_e1s_shape() -> None:
     assert total_violation(row) == -outcome.scaled_slacks["c"]
 
 
-# -- the published numbers -------------------------------------------------------------
-
-
 def test_literature_numbers_are_botorchs_published_ones() -> None:
     assert VEHICLE_SAFETY_REF_POINT == (1864.72022, 11.81993945, 0.2903999384)
     assert VEHICLE_SAFETY_MAX_HV == 246.81607081187002
@@ -489,9 +457,6 @@ def test_literature_numbers_match_botorchs_classes() -> None:
     assert c2.ref_point.tolist() == list(C2DTLZ2_REF_POINT)
     assert c2.max_hv == C2DTLZ2_MAX_HV
     assert (c2._r, c2.k, c2.dim, c2.num_objectives) == (C2DTLZ2_RADIUS, 11, 12, 2)
-
-
-# -- an inconsistent problem -----------------------------------------------------------
 
 
 def _with(**changes: object) -> MultiObjectiveProblem:

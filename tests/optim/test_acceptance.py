@@ -15,9 +15,7 @@ from . import a_s1_helpers as h
 from . import fake_hysys as fake
 from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
 
-h.require_cost_engine()  # the checker's command imports the launcher (D3)
-
-# -- one made-up flowsheet: pump, heater, mixer, a substituted reactor, a column, a Recycle --
+h.require_cost_engine()
 
 OPERATIONS = {
     "Pump": {"type": "pumpop", "feeds": ["Feed"], "products": ["Pumped"], "energy": ["Q-pump"]},
@@ -120,9 +118,6 @@ def line(result, line_id):
     return next(b for b in result["blocking"] if b["id"] == line_id)
 
 
-# -- the places --------------------------------------------------------------------------
-
-
 def test_the_places_come_from_the_d0_record_the_fork_record_and_the_sheet():
     p = places()
     assert p.feeds == ("Feed",) and p.products == ("Top",)
@@ -135,23 +130,17 @@ def test_the_places_come_from_the_d0_record_the_fork_record_and_the_sheet():
     assert p.problems == {"B3": (), "B4": ()}
 
 
-# -- a good case ---------------------------------------------------------------------------
-
-
 def test_a_good_case_is_accepted_and_searchable():
     result = verdict()
     assert result["accepted"] is True and result["searchable"] is True and result["exit"] == 0
     assert all(b["passed"] for b in result["blocking"])
     assert [b["status"] for b in result["benchmark"]] == ["pass", "not measured", "pass", "pass", "pass", "pass"]
-    assert result["converged_only"] is False  # M2 stays outside; M4's sign part passes
+    assert result["converged_only"] is False
     lines = ac.render(result)
     assert lines[0].startswith("ACCEPTED: yes") and lines[0].endswith("B1 pass B2 pass B3 pass B4 pass B5 pass")
     assert lines[1] == "CONVERGED ONLY: no"
     assert lines[2] == "BENCHMARK: 5 pass, 0 fail, 1 not measured (of 6)"
     assert lines[3].startswith("SEARCHABLE: yes") and lines[3].endswith("gate with the pin: ok None")
-
-
-# -- each blocking line: one break each ------------------------------------------------------
 
 
 def broken(change):
@@ -181,7 +170,6 @@ def test_each_blocking_line_fails_on_its_own_break(line_id, change, words):
     result = verdict(before=broken(change), after="same")
     assert result["accepted"] is False and result["exit"] == ac.EXIT_NOT_ACCEPTED
     assert line(result, line_id)["passed"] is False and words in line(result, line_id)["detail"]
-    # an unknown product flow is also an unknown value of a column product: B1 as well
     also = {"B1"} if words == "flow is not known" else set()
     others = {"B1", "B2", "B3", "B4"} - {line_id} - also
     assert all(line(result, o)["passed"] for o in others)
@@ -202,7 +190,7 @@ def test_a_case_without_recycles_passes_b2():
 
 def test_b5_compares_the_reopened_case():
     after = good_reading()
-    after.streams["Top"]["MolarFlow"]["value"] = 4.0 * (1 + 1e-7)  # within 1e-6
+    after.streams["Top"]["MolarFlow"]["value"] = 4.0 * (1 + 1e-7)
     assert line(verdict(after=after), "B5")["passed"] is True
     after.streams["Top"]["MolarFlow"]["value"] = 4.0 * (1 + 1e-5)
     result = verdict(after=after)
@@ -222,9 +210,6 @@ def test_places_that_the_inputs_do_not_give_fail_their_line():
     view = {"units_unit_view": VIEW["units_unit_view"] + [{"unit_id": "X-9"}]}
     result = verdict(places_=ac.places_from(D0, view, ANSWERS))
     assert line(result, "B3")["passed"] is False and "'X-9' has no handle" in line(result, "B3")["detail"]
-
-
-# -- the claim ------------------------------------------------------------------------------
 
 
 def claim(**changes):
@@ -271,9 +256,6 @@ def test_a_claim_that_is_not_gate_inputs_is_a_problem(tmp_path):
     assert parsed is None and "not valid gate inputs" in problems[0]
 
 
-# -- the benchmark list, converged only, searchable -----------------------------------------------
-
-
 @pytest.mark.parametrize("label", ["sentinel", "spec_not_met", "over_specified", "column_unconverged"])
 def test_searchable_follows_the_gate_with_the_pin(label):
     result = verdict(gate_pin={"status": "failed", "failure_label": label, "hidden": {}})
@@ -295,16 +277,15 @@ BALANCE_ONLY = {
     ids=["balance-alone", "no-pin-read", "and-spec-not-met", "and-no-product"],
 )
 def test_a_gate_with_the_pin_that_fails_on_balance_alone_is_searchable(hidden_change, searchable):
-    # ACCEPTANCE.md, section 3, point 4, option (a) (section 8, entry 5; amendment 18, K7)
     pin = copy.deepcopy(BALANCE_ONLY)
     pin["hidden"].update(hidden_change)
     result = verdict(gate_pin=pin)
     assert result["accepted"] is True and result["searchable"] is searchable
     assert result["exit"] == (ac.EXIT_ACCEPTED if searchable else ac.EXIT_NOT_SEARCHABLE)
-    assert result["gate"]["with_pin"] == {"status": "failed", "failure_label": "balance"}  # counted
+    assert result["gate"]["with_pin"] == {"status": "failed", "failure_label": "balance"}
     line = ac.render(result)[3]
     assert line.startswith(f"SEARCHABLE: {'yes' if searchable else 'no'}")
-    assert line.endswith("gate with the pin: failed balance")  # the label beside the status
+    assert line.endswith("gate with the pin: failed balance")
 
 
 @pytest.mark.parametrize(
@@ -319,7 +300,7 @@ def test_a_gate_with_the_pin_that_fails_on_balance_alone_is_searchable(hidden_ch
 )
 def test_the_benchmark_lines_print_and_never_decide(change, bench_id, status):
     result = verdict(before=broken(change))
-    assert result["accepted"] is True  # never blocking
+    assert result["accepted"] is True
     assert next(b for b in result["benchmark"] if b["id"] == bench_id)["status"] == status
     assert result["converged_only"] is True
 
@@ -338,22 +319,19 @@ def test_without_a_basis_block_m3_is_not_measured():
     assert result["benchmark"][2]["status"] == "not measured" and result["converged_only"] is True
 
 
-# -- finding 8 of the review: M1 per component, M4's duties and their sign ------------------
-
-
 def bench(result, bench_id):
     return next(b for b in result["benchmark"] if b["id"] == bench_id)
 
 
 def test_the_places_name_each_heaters_energy_stream_and_whether_the_case_reacts():
     p = places()
-    assert p.heater_energy == {"Heater": "Q-heat"} and p.has_reaction is True  # the Bed
+    assert p.heater_energy == {"Heater": "Q-heat"} and p.has_reaction is True
     d0 = copy.deepcopy(D0)
     d0["structure_operations"]["Bed"]["type"] = "mixerop"
     d0["structure_operations"]["Heater"]["energy"] = []
     q = ac.places_from(d0, VIEW, ANSWERS)
     assert q.has_reaction is False and q.heater_energy == {"Heater": None}
-    d0["structure_operations"]["Bed"]["type"] = "cstr"  # a reactor type outside the list
+    d0["structure_operations"]["Bed"]["type"] = "cstr"
     assert ac.places_from(d0, VIEW, ANSWERS).has_reaction is True
 
 
@@ -370,10 +348,7 @@ def test_m4_prints_each_duty_and_judges_its_sign_by_the_unit_type(duty, sign):
     assert m4["value"]["units"]["Heater"]["duty"] == duty and m4["value"]["temperature"] == "pass"
     assert m4["value"]["sign"] == sign
     assert m4["value"]["sign_source"] == ac.DUTY_SIGN_SOURCE and "P1" in ac.DUTY_SIGN_SOURCE
-    assert result["accepted"] is True  # never blocking
-    # Haochen's word of 2 Dec, about 17:40 ("Yes, accept all 3"; ACCEPTANCE.md section 8):
-    # (a) M4 passes when both its parts pass; (c) CONVERGED ONLY reads yes when the sign
-    # part fails (its "not measured" counts there no more than the temperature part's)
+    assert result["accepted"] is True
     assert m4["status"] == sign and result["converged_only"] is (sign == "fail")
 
 
@@ -389,16 +364,14 @@ def test_a_coolers_duty_is_expected_positive_too():
     reading.duties["Chill"] = -30.0
     m4 = ac.benchmark(reading, p, GATE_OK, BASIS)[3]
     assert m4["value"]["sign"] == "fail" and "Chill" in m4["detail"] and m4["status"] == "fail"
-    assert m4["value"]["temperature"] == "pass"  # the sign part alone fails M4 (rule (a))
+    assert m4["value"]["temperature"] == "pass"
     reading.duties["Chill"] = 30.0
-    reading.streams["Cold"]["Temperature"].update(value=95.0)  # it heats: the temperature part
+    reading.streams["Cold"]["Temperature"].update(value=95.0)
     m4 = ac.benchmark(reading, p, GATE_OK, BASIS)[3]
     assert m4["status"] == "fail" and m4["value"]["sign"] == "pass"
 
 
 FLOWS = {"Feed": [6.0, 4.0], "Top": [6.0, 4.0], "Bottom": [1.0, 2.0], "Back": [1.0, 2.0]}
-"""Component molar flows in kgmole/h (Comp-A, Comp-B): the feed, the product and the
-Recycle's inlet and outlet of the made-up flowsheet."""
 
 
 def flows(**changes):
@@ -407,7 +380,7 @@ def flows(**changes):
     return out
 
 
-TOL = gate.BALANCE_REL_TOL * 10.0  # the feeds' whole molar flow is 10 kgmole/h
+TOL = gate.BALANCE_REL_TOL * 10.0
 
 
 @pytest.mark.parametrize(
@@ -415,9 +388,7 @@ TOL = gate.BALANCE_REL_TOL * 10.0  # the feeds' whole molar flow is 10 kgmole/h
     [
         (False, flows(), "pass", "pass"),
         (False, flows(Top=[5.0, 4.0]), "fail", "fail"),
-        # the Recycle makes 0.5 of Comp-A (its outlet above its inlet): the product holds it
         (False, flows(Back=[1.5, 2.0], Top=[6.5, 4.0]), "pass", "pass"),
-        # the basis of the tolerance: the feeds' whole flow (10), not 1 and not Comp-A's own 6
         (False, flows(Top=[6.0 - 0.9 * TOL, 4.0]), "pass", "pass"),
         (False, flows(Top=[6.0 - 1.1 * TOL, 4.0]), "fail", "fail"),
         (False, flows(Top=None), "not measured", None),
@@ -432,15 +403,12 @@ def test_m1_per_component_judges_only_a_case_with_no_reaction(reacts, component_
     result = verdict(before=reading, places_=p)
     m1 = bench(result, "M1")
     per = m1["per_component"]
-    assert m1["value"] == 1e-7  # the overall part: the gate's error, as before
+    assert m1["value"] == 1e-7
     assert per["status"] == per_status and per["reaction"] is reacts and per["unit"] == "kgmole/h"
     if per_status != "not measured":
         a = per["components"]["Comp-A"]
         assert a["status"] == a_status
         assert a["difference"] == pytest.approx(a["in"] - a["out"] - a["recycle_inlet_less_outlet"])
-    # Haochen's word of 2 Dec, about 17:40 (rule (b); ACCEPTANCE.md section 8): with no
-    # reaction M1 is the worse of its overall part (here pass) and its part per component;
-    # with a reaction the overall part alone; M1's fail or not measured makes CONVERGED ONLY
     m1_status = "pass" if reacts else per_status
     assert m1["status"] == m1_status and result["accepted"] is True
     assert result["converged_only"] is (m1_status != "pass")
@@ -453,8 +421,8 @@ def test_m1_per_component_names_a_recycle_without_its_streams_and_a_case_with_no
     assert per["status"] == "not measured" and per["unread"] == ["RCY: no inlet or no outlet"]
     empty = flows(Feed=[0.0, 0.0], Top=[0.0, 0.0])
     per = ac.component_balance(ac.Reading(component_flows=empty), dataclasses.replace(places(), has_reaction=False))
-    assert per["status"] == "not measured"  # nothing enters: no scale
-    assert all(c["status"] is None for c in per["components"].values())  # none judged either
+    assert per["status"] == "not measured"
+    assert all(c["status"] is None for c in per["components"].values())
 
 
 def test_the_live_reader_reads_the_duties_and_the_component_flows_through_verified_members(monkeypatch):
@@ -469,7 +437,7 @@ def test_the_live_reader_reads_the_duties_and_the_component_flows_through_verifi
         return types.SimpleNamespace(IsKnown=known, GetValue=lambda unit: units.append(unit) or value)
 
     energy = {"Q-heat": types.SimpleNamespace(HeatFlow=heat_flow(True, 50.0))}
-    per_s = {name: tuple(v / 3600.0 for v in vector) for name, vector in FLOWS.items()}  # kgmole/s
+    per_s = {name: tuple(v / 3600.0 for v in vector) for name, vector in FLOWS.items()}
     streams = {
         name: types.SimpleNamespace(MolarFlow=types.SimpleNamespace(IsKnown=True), ComponentMolarFlowValue=vector)
         for name, vector in per_s.items()
@@ -479,20 +447,18 @@ def test_the_live_reader_reads_the_duties_and_the_component_flows_through_verifi
     assert reader.duties(p) == {"Heater": 50.0} and units == ["kW"]
     read = reader.component_flows(p, ac.Reading())
     assert sorted(read) == ["Back", "Bottom", "Feed", "Top"]
-    assert all(read[n] == pytest.approx(FLOWS[n]) for n in FLOWS)  # in kgmole/h
+    assert all(read[n] == pytest.approx(FLOWS[n]) for n in FLOWS)
     energy["Q-heat"] = types.SimpleNamespace(HeatFlow=heat_flow(False, -32767.0))
-    assert reader.duties(p) == {"Heater": None}  # an unknown duty is not read
+    assert reader.duties(p) == {"Heater": None}
     energy["Q-heat"] = types.SimpleNamespace(HeatFlow=heat_flow(True, -32767.0))
-    assert reader.duties(p) == {"Heater": None}  # HYSYS's empty value, though "known"
-    streams["Top"].ComponentMolarFlowValue = (-32767.0, -32767.0)  # HYSYS's empty value
-    unknown = {"Feed": {"MolarFlow": {"known": False, "value": None}}}  # read for B1 already
+    assert reader.duties(p) == {"Heater": None}
+    streams["Top"].ComponentMolarFlowValue = (-32767.0, -32767.0)
+    unknown = {"Feed": {"MolarFlow": {"known": False, "value": None}}}
     read = reader.component_flows(p, ac.Reading(streams=unknown))
     assert read["Top"] is None and read["Feed"] is None and read["Back"] == pytest.approx(FLOWS["Back"])
 
 
 class Refusing:
-    """An object whose every member raises ``error``."""
-
     def __init__(self, error):
         self.error = error
 
@@ -503,17 +469,15 @@ class Refusing:
 @pytest.mark.parametrize(
     ("error", "ends"),
     [
-        (fake.FakeComError(fake.E_FAIL), False),  # a plain refusal: not measured, its text kept
+        (fake.FakeComError(fake.E_FAIL), False),
         (fake.FakeComError(fake.DISP_E_EXCEPTION), False),
-        (fake.FakeComError(fake.RPC_S_CALL_FAILED), True),  # a lost server: no verdict
+        (fake.FakeComError(fake.RPC_S_CALL_FAILED), True),
         (AttributeError("HeatFlow"), True),
         (RuntimeError("not a COM error"), True),
     ],
     ids=["e-fail", "disp", "call-failed", "attribute", "other"],
 )
 def test_a_refused_benchmark_read_is_not_measured_and_a_lost_server_ends_the_check(error, ends, monkeypatch):
-    # review of 3a412ba, point 1: a benchmark line never decides, so a plain COM refusal of
-    # its read must not end the check; a lost server says nothing about the case
     p = places()
     reader = live_reader(FakeWeightSession({}), monkeypatch)
     reader.lookup = lambda kind, name: Refusing(error)
@@ -546,9 +510,6 @@ def test_the_read_after_the_reopen_takes_no_benchmark_read(tmp_path):
     assert code == ac.EXIT_ACCEPTED and reader.benchmark_reads == [True, False]
 
 
-# -- the inputs of a check and its record ----------------------------------------------------
-
-
 def write(path: Path, data) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data), encoding="utf-8")
@@ -576,7 +537,7 @@ def chain_folder(tmp_path, *, bench=False):
 def test_the_inputs_are_the_greatest_complete_results(tmp_path):
     run, answers = chain_folder(tmp_path)
     found = ac.find_inputs(run, answers)
-    assert found.loop.name == "20261202T020000Z-b"  # the greatest with solved true
+    assert found.loop.name == "20261202T020000Z-b"
     assert found.write_log is not None and found.basis_block is not None
     assert set(found.hashes()) == {
         "d0_record", "answers", "unit_view", "topology", "write_log", "basis_block", "gate_inputs_claim"
@@ -609,9 +570,6 @@ def test_the_record_has_the_fields_of_acceptance_md(tmp_path):
     assert set(record["gate"]) == {"with_pin", "no_pin"}
 
 
-# -- part b: the HYSYS side and the command, with a stand-in reader ----------------------------
-
-
 def gate_record(status="ok", label=None, balance=1e-7):
     return {
         "status": status,
@@ -625,11 +583,6 @@ def gate_record(status="ok", label=None, balance=1e-7):
 
 
 class StandInReader:
-    """The checker's HYSYS side, given: two readings (before, after the reopen), the gate
-    records by pin, the weights, and (R6 (b)) the columns whose own flowsheet holds each
-    claimed energy stream beyond the D0 record's set (``found``; None: each in the first
-    column of the D0 record)."""
-
     def __init__(self, *, before=None, after=None, weights=WEIGHTS, pin_gate=None, reopen_error=None, found=None):
         self.before = before or good_reading()
         self.after = after if after is not None else copy.deepcopy(self.before)
@@ -701,7 +654,7 @@ def test_one_check_writes_the_files_of_accept(tmp_path):
     assert record["accepted"] is True and record["inputs"]["inputs_check"] == "ok"
     assert record["case"]["sha256"] == ac.sha256_file(out / "accepted.hsc")
     assert record["inputs"]["molecular_weights_source"] == "stand-in member"
-    assert reader.gates[0] is None and reader.gates[1] is not None  # no pin, then the pin
+    assert reader.gates[0] is None and reader.gates[1] is not None
     checked = json.loads((out / "gate_inputs.json").read_text(encoding="utf-8"))
     assert checked["pin"]["value"] == 0.95
 
@@ -709,16 +662,14 @@ def test_one_check_writes_the_files_of_accept(tmp_path):
 @pytest.mark.parametrize(
     ("label", "found"),
     [
-        ("S-top", "Top"),  # the D0 record's key itself
-        ("-top", "Top"),  # the key S<label>: a drawing's stream number, as the fork keys it
-        ("TOP", "Top"),  # the stream's name, normalized
+        ("S-top", "Top"),
+        ("-top", "Top"),
+        ("TOP", "Top"),
         ("nowhere", None),
     ],
     ids=["key", "S-label", "name", "none"],
 )
 def test_the_sheets_product_label_is_resolved_as_the_chain_resolves_it(label, found):
-    # P10-1: the cs4 sheet names its product stream by the drawing's number, the D0
-    # record keys it S<number> (the builder's rule: spec_loop.d0_driver.match_stream)
     answers = {"product": {**ANSWERS["product"], "stream": label}}
     p = ac.places_from(D0, VIEW, answers)
     assert p.product_stream == found
@@ -727,14 +678,12 @@ def test_the_sheets_product_label_is_resolved_as_the_chain_resolves_it(label, fo
 
 def test_a_label_that_two_stream_names_match_takes_the_first_as_the_builder_does():
     d0 = copy.deepcopy(D0)
-    d0["handle_table"]["streams"]["S-other"] = {"hysys_name": "top"}  # "Top" and "top" both match
+    d0["handle_table"]["streams"]["S-other"] = {"hysys_name": "top"}
     p = ac.places_from(d0, VIEW, {"product": {**ANSWERS["product"], "stream": "TOP"}})
-    assert p.product_stream == "Top"  # the first in the record's order
+    assert p.product_stream == "Top"
 
 
 def test_the_checker_resolves_a_sheet_label_exactly_as_the_builder_does():
-    # the advising session (2 Dec): the two must not drift apart; this runs where the
-    # builder's module is on the tree (sprint/int-gen-1) and is skipped on this branch
     d0_driver = pytest.importorskip("sketch2sim.optim.spec_loop.d0_driver")
     names = {"S15": "Benzene", "S1": "Toluene", "Benzene product": "Benzene Product",
              "S-x": "Off gas", "S-y": "off-gas", "7": "Seven"}
@@ -744,13 +693,11 @@ def test_the_checker_resolves_a_sheet_label_exactly_as_the_builder_does():
         assert ac.sheet_stream_key(table, label) == d0_driver.match_stream(build, label), label
 
 
-READ_CLOSE = {"Comp-A": 40.000004, "Comp-B": 60.0}  # Comp-A 1e-7 from the claim: within 1e-6
-READ_FAR = {"Comp-A": 40.0002, "Comp-B": 60.0}  # Comp-A 5e-6 from the claim: beyond 1e-6
+READ_CLOSE = {"Comp-A": 40.000004, "Comp-B": 60.0}
+READ_FAR = {"Comp-A": 40.0002, "Comp-B": 60.0}
 
 
 def check_once(tmp_path, reader, *, bench=False):
-    """One check in a folder of its own: its exit code, ``acceptance.json`` and the checked
-    ``gate_inputs.json``."""
     tmp_path.mkdir(parents=True, exist_ok=True)
     run, answers = chain_folder(tmp_path, bench=bench)
     out = run / "accept" / "20261202T060000Z-w"
@@ -759,12 +706,11 @@ def check_once(tmp_path, reader, *, bench=False):
         run_id=out.name, bench=bench, code_commit=None, echo=lambda line: None,
     )
     record = json.loads((out / "acceptance.json").read_text(encoding="utf-8"))
-    checked = out / "gate_inputs.json"  # none when no gate ran (a claim with problems)
+    checked = out / "gate_inputs.json"
     return code, record, json.loads(checked.read_text(encoding="utf-8")) if checked.is_file() else None
 
 
 def test_the_gates_run_with_the_weights_the_checker_read_never_the_claims(tmp_path):
-    # the advising session's rule of 2 Dec, 15:48 (amendment 16A; waits for Haochen's word)
     reader = StandInReader(weights=READ_CLOSE)
     code, record, checked = check_once(tmp_path, reader)
     assert code == ac.EXIT_ACCEPTED and record["inputs"]["inputs_check"] == "ok"
@@ -781,7 +727,7 @@ def test_a_claimed_weight_beyond_1e_6_is_a_mismatch_and_only_recorded_with_bench
     code, record, checked = check_once(tmp_path / "chain", StandInReader(weights=READ_FAR))
     assert code == ac.EXIT_NOT_ACCEPTED
     assert any("molecular weight of 'Comp-A'" in p for p in record["inputs"]["inputs_check"])
-    assert checked is None and record["gate"]["with_pin"]["status"] == "not run"  # R7 (1)
+    assert checked is None and record["gate"]["with_pin"]["status"] == "not run"
     code, record, checked = check_once(tmp_path / "bench", StandInReader(weights=READ_FAR), bench=True)
     assert code == ac.EXIT_ACCEPTED and record["inputs"]["inputs_check"] == "bench"
     difference = record["inputs"]["molecular_weights_claim"]["Comp-A"]["relative_difference"]
@@ -790,7 +736,7 @@ def test_a_claimed_weight_beyond_1e_6_is_a_mismatch_and_only_recorded_with_bench
 
 @pytest.mark.parametrize("bench", [False, True], ids=["chain", "bench"])
 def test_a_weight_hysys_does_not_give_is_a_mismatch_in_every_run_and_no_gate_runs(tmp_path, bench):
-    reader = StandInReader(weights={"Comp-A": 40.000004})  # Comp-B: HYSYS gave no weight
+    reader = StandInReader(weights={"Comp-A": 40.000004})
     code, record, checked = check_once(tmp_path, reader, bench=bench)
     assert code == ac.EXIT_NOT_ACCEPTED
     assert any("'Comp-B': not read from HYSYS" in p for p in record["inputs"]["inputs_check"])
@@ -798,16 +744,14 @@ def test_a_weight_hysys_does_not_give_is_a_mismatch_in_every_run_and_no_gate_run
     assert record["inputs"]["molecular_weights_claim"]["Comp-B"] == {
         "claim": 60.0, "relative_difference": None, "gate_uses": "claim"
     }
-    # a claim with problems runs no gate (amendment 21A, 21A.6, R7 (1)): nothing checked
     assert checked is None and reader.gate_inputs == []
     assert record["gate"]["with_pin"]["status"] == "not run"
 
 
 def check_with_pin(tmp_path, pin, *, bench):
-    """One check whose claim carries ``pin`` (the sheet's purity is 0.95)."""
     tmp_path.mkdir(parents=True, exist_ok=True)
     run, answers = chain_folder(tmp_path, bench=bench)
-    claim_file = ac.find_inputs(run, answers, bench=bench).claim  # the claim the checker reads
+    claim_file = ac.find_inputs(run, answers, bench=bench).claim
     claim_file.write_text(json.dumps({**CLAIM, "pin": pin}), encoding="utf-8")
     reader = StandInReader()
     out = run / "accept" / "20261202T070000Z-p"
@@ -819,22 +763,19 @@ def check_with_pin(tmp_path, pin, *, bench):
     return code, record, reader
 
 
-PIN_OFF = {"stream": "Top", "component": "Comp-A", "value": 0.94}  # the sheet's purity is 0.95
+PIN_OFF = {"stream": "Top", "component": "Comp-A", "value": 0.94}
 
 
 def test_on_the_bench_a_pin_purity_that_is_not_the_sheets_is_recorded_and_the_gate_takes_the_claims(tmp_path):
-    # amendment 16B, 16B.7, point 1 (Haochen's "Yes, record it"); ACCEPTANCE.md section 8, entry 4
     code, record, reader = check_with_pin(tmp_path, PIN_OFF, bench=True)
     assert code == ac.EXIT_ACCEPTED and record["inputs"]["inputs_check"] == "bench"
     assert record["inputs"]["pin_purity"]["claim"] == 0.94 and record["inputs"]["pin_purity"]["sheet"] == 0.95
     assert record["inputs"]["pin_purity"]["difference"] == pytest.approx(-0.01)
     assert record["inputs"]["pin_purity"]["counted"] is False
-    assert reader.gate_inputs[1].pin.value == 0.94  # the gate with the pin: the claim's pin
+    assert reader.gate_inputs[1].pin.value == 0.94
 
 
 def test_in_the_chain_a_pin_purity_that_is_not_the_sheets_is_a_mismatch_and_no_gate_runs(tmp_path):
-    # a claim with problems runs no gate: 13, its gates recorded as not run (amendment
-    # 21A, 21A.6, R7 (1)); before, both gates ran on it with the sheet's purity
     code, record, reader = check_with_pin(tmp_path, PIN_OFF, bench=False)
     assert code == ac.EXIT_NOT_ACCEPTED
     assert any(p.startswith("pin:") for p in record["inputs"]["inputs_check"])
@@ -850,7 +791,6 @@ def test_in_the_chain_a_pin_purity_that_is_not_the_sheets_is_a_mismatch_and_no_g
     ids=["component", "stream"],
 )
 def test_the_bench_records_only_the_weights_and_the_pin_purity(tmp_path, pin):
-    # the limit of 16B.7: any other difference between a bench claim and the sheet counts
     code, record, _ = check_with_pin(tmp_path, pin, bench=True)
     assert code == ac.EXIT_NOT_ACCEPTED
     assert any(p.startswith("pin:") for p in record["inputs"]["inputs_check"])
@@ -914,8 +854,6 @@ def gate_args(tmp_path, run, answers, *extra):
 
 
 class StandInRegistry:
-    """A registry that verifies only ``verified``; ``ids`` gives an entry another id."""
-
     def __init__(self, verified, ids=None):
         self.verified, self.ids = set(verified), dict(ids or {})
 
@@ -938,7 +876,6 @@ def stand_in_registry(monkeypatch, verified, ids=None):
 
 
 def forbid_real_session(monkeypatch):
-    """A test of the live path that must stop before HYSYS fails here if it does not."""
     from sketch2sim.optim import hysys
 
     class NoSession:
@@ -957,10 +894,10 @@ def test_the_weights_member_is_probe_20s_and_its_path_is_checked_in_this_tree_s_
     assert registry.is_verified("simulation_case", "BasisManager", "get")
     assert registry.is_verified("basis_manager", "FluidPackages.Item", "get")
     problems = ac.weights_unverified(registry)
-    if registry.find("component", "MolecularWeightValue", "get"):  # a tree with probe 20's entries
+    if registry.find("component", "MolecularWeightValue", "get"):
         assert problems == []
         assert ac.weights_source(registry) == "component.MolecularWeightValue.get"
-    else:  # a tree without them (a stream's branch): the command refuses before HYSYS
+    else:
         assert [p.split(" ")[0] for p in problems] == [
             "fluid_package.Components.Item", "component.MolecularWeightValue"
         ]
@@ -1017,7 +954,7 @@ def test_with_the_weights_path_verified_the_command_goes_on_to_its_other_checks(
     stand_in_registry(monkeypatch, ac.MOLECULAR_WEIGHT_PATH)
     forbid_real_session(monkeypatch)
     for built in (run / "loop").rglob("built.hsc"):
-        built.unlink()  # so the command stops at its inputs, before the light gate
+        built.unlink()
     assert ac.main(gate_args(tmp_path, run, answers)) == ac.EXIT_REFUSED
     out = capsys.readouterr().out
     assert "refused:" in out and ac.MW_NOT_VERIFIED not in out
@@ -1037,13 +974,6 @@ class FakeComponent:
 
 
 class FakeWeightSession:
-    """The path ``case.BasisManager.FluidPackages.Item(0).Components.Item(name)
-    .MolecularWeightValue`` and the session's deadline, as the live reader uses them.
-    ``table``: each component's value (or the error its member raises); a name not in it
-    is refused as HYSYS refuses a name it lacks (a plain COM error); ``item_errors``: the
-    error that ``Item`` raises for a name; ``deadline_error``: what the deadline raises as
-    its block ends (a timeout after its kill)."""
-
     def __init__(self, table, *, item_errors=None, deadline_error=None):
         import types
 
@@ -1089,7 +1019,7 @@ def test_the_live_reader_reads_each_weight_through_the_verified_path_inside_the_
     reader = live_reader(session, monkeypatch, read_s=7.0)
     weights, source = reader.molecular_weights(["Comp-A", "Comp-B"])
     assert weights == {"Comp-A": 40.0, "Comp-B": 60.0}
-    assert source == "component.MolecularWeightValue.get"  # the registry entry's id
+    assert source == "component.MolecularWeightValue.get"
     assert session.asked == ["Comp-A", "Comp-B"] and session.deadlines == [7.0]
 
 
@@ -1117,7 +1047,7 @@ def test_a_value_that_is_no_weight_is_left_out_and_the_claim_then_mismatches(val
 
 
 def test_a_component_the_package_does_not_hold_is_left_out(monkeypatch):
-    session = FakeWeightSession({"Comp-A": 40.0})  # Comp-B: a plain COM refusal of Item
+    session = FakeWeightSession({"Comp-A": 40.0})
     weights, _ = live_reader(session, monkeypatch).molecular_weights(["Comp-A", "Comp-B"])
     assert weights == {"Comp-A": 40.0} and session.asked == ["Comp-A", "Comp-B"]
 
@@ -1126,7 +1056,7 @@ def test_a_component_the_package_does_not_hold_is_left_out(monkeypatch):
     "error",
     [
         fake.FakeComError(fake.RPC_S_CALL_FAILED),
-        fake.FakeComError(-2147418111),  # RPC_E_CALL_REJECTED: the server is busy
+        fake.FakeComError(-2147418111),
         fake.FakeComError(fake.DISP_E_EXCEPTION, None, (0, None, None, None, 0, fake.RPC_S_SERVER_UNAVAILABLE)),
         AttributeError("Components.Item"),
         RuntimeError("not a COM error"),
@@ -1162,14 +1092,13 @@ def test_the_weights_are_not_read_once_the_wall_deadline_is_spent(monkeypatch):
     ("known", "vector", "expected", "status"),
     [
         (True, (0.97, 0.03), 0.97, "pass"),
-        (False, (-32767.0, -32767.0), None, "not measured"),  # an unknown stream's empty vector
-        (True, (-32767.0, 0.5), None, "not measured"),  # no fraction between 0 and 1
-        (None, (0.9, 0.1), 0.9, "fail"),  # not among the streams read: its own IsKnown decides
+        (False, (-32767.0, -32767.0), None, "not measured"),
+        (True, (-32767.0, 0.5), None, "not measured"),
+        (None, (0.9, 0.1), 0.9, "fail"),
     ],
     ids=["known", "unknown", "empty", "not-read-yet"],
 )
 def test_m6_reads_the_product_fraction_only_of_a_known_stream(known, vector, expected, status, monkeypatch):
-    # review of a25bf52, nit 5: on copy (c) the product stream has no flow
     import types
 
     p = places()
@@ -1210,7 +1139,6 @@ def test_a_timeout_or_a_lost_server_at_the_save_and_reopen_gives_no_verdict(tmp_
         with pytest.raises(type(error)):
             ac.run_check(inputs=inputs, reader=StandInReader(reopen_error=error),
                          out_dir=run / "accept" / f"x{n}", run_id=f"x{n}", bench=False, code_commit=None)
-    # HYSYS that cannot save or reopen the case itself is B5's failure: a verdict
     code = ac.run_check(inputs=inputs, reader=StandInReader(reopen_error=fake.FakeComError(fake.E_FAIL)),
                         out_dir=run / "accept" / "y", run_id="y", bench=False, code_commit=None)
     assert code == ac.EXIT_NOT_ACCEPTED
@@ -1244,9 +1172,6 @@ def test_the_command_refuses_missing_inputs_and_a_foreign_marker(tmp_path, capsy
     assert "another run holds HYSYS" in capsys.readouterr().out
 
 
-# -- C-R's request 5 (amendment 21A, 21A.5): the checker's marker and what it leaves behind --
-
-
 def marker_args(tmp_path, run, answers, marker_name, *extra):
     args = gate_args(tmp_path, run, answers, *extra)
     args[args.index("--marker") + 1] = str(tmp_path / "logs" / "notes_C" / marker_name)
@@ -1258,14 +1183,13 @@ def test_the_checkers_marker_names_the_stream_that_runs_it(tmp_path, capsys):
     seen = []
 
     def factory(session, places_, plan):
-        [marker] = (tmp_path / "logs" / "notes_C").iterdir()  # the one marker of this check
+        [marker] = (tmp_path / "logs" / "notes_C").iterdir()
         seen.append(marker.read_text(encoding="utf-8"))
         return StandInReader()
 
     args = marker_args(tmp_path, run, answers, "HYSYS_IN_USE_C-R.md")
     assert ac.main(args, reader_factory=factory) == ac.EXIT_ACCEPTED
     assert "- stream: C-R" in seen[0] and "A-S1" not in seen[0].splitlines()[0]
-    # a --stream that contradicts the marker's name, or a marker that names no stream
     assert ac.main([*args, "--stream", "A-S1"], reader_factory=factory) == ac.EXIT_REFUSED
     assert "is not the stream of the marker" in capsys.readouterr().out
     odd = marker_args(tmp_path, run, answers, "busy.md")
@@ -1275,9 +1199,6 @@ def test_the_checkers_marker_names_the_stream_that_runs_it(tmp_path, capsys):
 
 
 class StandInTable:
-    """A process table for the census (``hysys.processes``): AspenHysys.exe PIDs with
-    their thread counts; the laptop's two dead entries hold no thread."""
-
     def __init__(self):
         self.procs = {16716: 0, 24848: 0}
 
@@ -1291,10 +1212,6 @@ class StandInTable:
 
 
 class StandInSession:
-    """The checker's HYSYS session, as its live path uses it: ``quit_error`` makes the
-    session keep its own process id (it could not end it); ``stray`` is an AspenHysys.exe
-    that appears and stays after the quit."""
-
     open_timeout_s = 60.0
 
     def __init__(self, table, *, quit_error=None, stray=None):
@@ -1340,18 +1257,15 @@ def test_a_hysys_the_check_leaves_behind_keeps_the_marker(tmp_path, capsys, quit
         assert code == ac.EXIT_ACCEPTED and not marker.exists()
         return
     assert code == ac.EXIT_LEFT_BEHIND
-    text = marker.read_text(encoding="utf-8")  # the marker stays, and says why
+    text = marker.read_text(encoding="utf-8")
     assert "HYSYS LEFT BEHIND" in text and left in text
-    assert not list((run / "accept").glob("*/acceptance.json"))  # no verdict is published
+    assert not list((run / "accept").glob("*/acceptance.json"))
 
 
 def test_the_module_holds_no_case_token():
     text = Path(ac.__file__).read_text(encoding="utf-8")
     for token in ("cs4", "HDA", "Benzene", "Toluene", "T-101", "R-101", "H-101", "run 6", "run6"):
         assert token not in text, token
-
-
-# == the review of 2 Dec (task 2, point 6): findings 1 to 5 ====================================
 
 
 def test_a_unit_that_d0_removed_as_a_logged_change_is_not_looked_for():
@@ -1362,12 +1276,12 @@ def test_a_unit_that_d0_removed_as_a_logged_change_is_not_looked_for():
     assert found.problems["B3"] == () and found.removed_units == ("BURNER-1",)
     line = ac.line_b3(good_reading(), found)
     assert line.passed and line.read["removed_by_d0"] == ["BURNER-1"]
-    assert ac.places_from(D0, view, ANSWERS).problems["B3"]  # not logged: B3 fails
+    assert ac.places_from(D0, view, ANSWERS).problems["B3"]
 
 
 def test_the_purity_spec_may_draw_upstream_of_the_product_and_the_pin_may_name_its_draw():
     d0 = copy.deepcopy(D0)
-    d0["handle_table"]["streams"]["S-prod"] = {"hysys_name": "Product"}  # after a product cooler
+    d0["handle_table"]["streams"]["S-prod"] = {"hysys_name": "Product"}
     answers = {"product": {"stream": "S-prod", "component": "Comp-A", "purity": {"value": 0.95, "basis": "mole"}}}
     found = ac.places_from(d0, VIEW, answers)
     [column] = found.columns
@@ -1379,7 +1293,7 @@ def test_the_purity_spec_may_draw_upstream_of_the_product_and_the_pin_may_name_i
     assert [p for p in ac.claim_problems(elsewhere, found) if p.startswith("pin")]
     two = copy.deepcopy(d0)
     two["columns"]["C-1"]["specs"].append({"name": "Bottom Fraction", "type": "clmcompfracspec", "component": ["Comp-A"]})
-    assert ac.places_from(two, VIEW, answers).columns[0].purity_spec is None  # not one: B4 fails
+    assert ac.places_from(two, VIEW, answers).columns[0].purity_spec is None
 
 
 def test_seconds_left_cuts_each_block_to_the_wall_deadline():
@@ -1458,14 +1372,7 @@ def test_a_verdict_makes_the_record_final_unless_the_case_changed(tmp_path):
     assert pending.is_file() and not (tmp_path / "again.json").exists()
 
 
-# == amendment 20, 20.2.2, point 10: lines B3 and B4 on a case folded in the preferred form ==
-
-
 def test_lines_b3_and_b4_hold_on_a_case_folded_in_the_preferred_form():
-    # After the fold of a drawn reflux return in the preferred form (point 4) only the returned
-    # stream is gone: the tee T-1 keeps its handle, so B3 finds every unit of the folded step
-    # 7; the sheet's product is the tee's onward stream, a stream of the D0 record, so B4
-    # holds. SYNTHETIC ids, a stand-in of a folded record: the tee left with one outlet.
     d0 = copy.deepcopy(D0)
     d0["handle_table"]["units"]["T-1"] = {"hysys_name": "Tee", "type": "teeop"}
     d0["handle_table"]["streams"]["S-on"] = {"hysys_name": "Onward"}
@@ -1481,16 +1388,12 @@ def test_lines_b3_and_b4_hold_on_a_case_folded_in_the_preferred_form():
     reading.operations["Tee"] = "teeop"
     reading.streams["Onward"] = stream(60.0, 120.0, 4.0)
     assert ac.line_b3(reading, found).passed and ac.line_b4(reading, found).passed
-    # the control: a tee without its handle (as the fallback form, which removes the tee,
-    # would leave it) fails B3
     gone = copy.deepcopy(d0)
     del gone["handle_table"]["units"]["T-1"]
     assert not ac.line_b3(reading, ac.places_from(gone, folded_view, answers)).passed
 
 
 def test_b5_names_each_value_unknown_before_and_after_the_reopen():
-    # amendment 21A, 21A.6, R11: a value unknown on both sides is not compared, and B5's
-    # detail names it (it passed without a word before)
     before = good_reading()
     before.streams["Feed"]["Temperature"].update(known=False)
     after = copy.deepcopy(before)
@@ -1502,10 +1405,6 @@ def test_b5_names_each_value_unknown_before_and_after_the_reopen():
 
 
 def test_a_column_or_a_recycle_that_the_case_lacks_reads_as_absent(monkeypatch):
-    # amendment 21A, 21A.6, R7 (2) and R8: LiveReader.read reads the case first; the D0
-    # record's column and Recycle that the case lacks are never looked up and read as absent,
-    # and so do the streams it lacks, so that B1, B2 and B3 fail with a verdict (13); before,
-    # the lookup of a missing name ended the check with no verdict
     import types
 
     from sketch2sim.optim import completion_exec
@@ -1540,15 +1439,7 @@ def test_a_column_or_a_recycle_that_the_case_lacks_reads_as_absent(monkeypatch):
     assert "'Column' is not in the case" in ac.line_b3(reading, p).detail
 
 
-# -- R6: the claim's energy streams and extra reads against the D0 record -------------------------
-# (amendment 23, 23.1, point 3: Haochen's point 3 of 3 Dec, about 00:01, the outside reviewer's
-# R6; the three rules as the advising session ruled them at about 00:30, 23.11, item 3;
-# ACCEPTANCE.md, section 4, point 3)
-
-
 def d0_as_stage_d0_writes_it():
-    """The D0 record as stage D0 writes it: the column's operation names no condenser or
-    reboiler energy stream, because D0 runs before the column is built (23.11, item 3)."""
     d0 = copy.deepcopy(D0)
     d0["structure_operations"]["Column"]["energy"] = []
     return d0
@@ -1559,9 +1450,6 @@ def energy_lines(problems):
 
 
 def test_r6_a_the_main_flowsheets_energy_streams_are_the_d0_records_set():
-    """Rule (a): a main-flowsheet energy stream of the D0 record that the claim leaves out
-    is gate_inputs_mismatch. Failing first: the checker compared no energy stream, so the
-    claim passed and the gate never read that stream."""
     left_out = ac.claim_problems(claim(energy_streams=["Q-pump", "Q-c", "Q-r"]), places())
     assert left_out == ["energy streams: the claim leaves out ['Q-heat'] of the D0 record"], left_out
     result = verdict(problems=left_out)
@@ -1570,13 +1458,9 @@ def test_r6_a_the_main_flowsheets_energy_streams_are_the_d0_records_set():
 
 
 def test_r6_b_beyond_the_set_at_most_two_names_for_each_column_and_none_without_a_column():
-    """Rule (b), its count (no HYSYS): beyond the main flowsheet's set, at most two names
-    for each column of the D0 record (a column's condenser and reboiler, which stage D0
-    cannot name), and none when the D0 record has no column; which column holds each name
-    is shown by the read (the next tests). Failing first: no count."""
     p = ac.places_from(d0_as_stage_d0_writes_it(), VIEW, ANSWERS)
     assert p.energy_streams == ("Q-heat", "Q-pump") and len(p.columns) == 1
-    assert ac.claim_problems(claim(), p) == []  # Q-c and Q-r: the one column's two
+    assert ac.claim_problems(claim(), p) == []
     three = claim(energy_streams=["Q-pump", "Q-heat", "Q-c", "Q-r", "Q-x"])
     assert energy_lines(ac.claim_problems(three, p)) == [
         "energy streams: the claim names ['Q-c', 'Q-r', 'Q-x'] beyond the D0 record's set, "
@@ -1593,8 +1477,6 @@ def test_r6_b_beyond_the_set_at_most_two_names_for_each_column_and_none_without_
 
 
 def test_r6_b_each_name_beyond_the_set_is_in_one_columns_own_flowsheet_two_at_most():
-    """Rule (b), after the read: each name beyond the set must be in exactly one column's
-    own flowsheet, and no column may hold a third. Failing first: no such check."""
     assert ac.column_energy_problems({"Q-c": ["Column"], "Q-r": ["Column"]}) == []
     assert ac.column_energy_problems({"Q-c": ["C1"], "Q-r": ["C1"], "Q-c2": ["C2"], "Q-r2": ["C2"]}) == []
     assert ac.column_energy_problems({"Q-c": ["Column"], "Q-x": []}) == [
@@ -1611,12 +1493,6 @@ def test_r6_b_each_name_beyond_the_set_is_in_one_columns_own_flowsheet_two_at_mo
 
 
 class FakeColumnSession(FakeWeightSession):
-    """``case.Flowsheet.Operations.Item(column).ColumnFlowsheet.EnergyStreams.Item(name)``,
-    as the lookup reaches a column's energy stream: ``held`` gives each column's energy
-    streams; a name that a column's flowsheet lacks, and a column that the case lacks, are
-    refused as HYSYS refuses a name it lacks (a plain COM error); ``errors`` gives the
-    error that ``Item`` raises for a name."""
-
     def __init__(self, held, *, errors=None):
         import types
 
@@ -1650,11 +1526,6 @@ def two_columns():
 
 
 def test_r6_b_the_live_reader_reads_each_columns_flowsheet_and_the_gate_reaches_each_name_there():
-    """Rule (b), the read: for each name beyond the set, the columns whose own flowsheet
-    holds it, through the verified member ``column_flowsheet.EnergyStreams.Item`` inside
-    the session's deadline; a name that a flowsheet lacks, and a column that the case
-    lacks, are "not there"; afterwards the lookup reaches each name found in one column
-    through that column, as the gate reads it. Failing first: no such read."""
     assert ("column_flowsheet", "EnergyStreams.Item", "get") in ac.READ_MEMBERS
     two = two_columns()
     names = ["Q-cond", "Q-reb", "Q-cond2", "Q-x"]
@@ -1667,7 +1538,7 @@ def test_r6_b_the_live_reader_reads_each_columns_flowsheet_and_the_gate_reaches_
     with session.deadline(1.0):
         assert reader.lookup("energy_stream", "Q-cond2") == ("energy stream", "Column2", "Q-cond2")
         assert reader.lookup("energy_stream", "Q-reb") == ("energy stream", "Column", "Q-reb")
-    lacking = FakeColumnSession({"Column": ("Q-cond", "Q-reb")})  # the case lacks Column2: B1 fails on it
+    lacking = FakeColumnSession({"Column": ("Q-cond", "Q-reb")})
     reader = ac.LiveReader(lacking, two, ac.lookup_plan_for(two, []), read_s=5.0)
     assert reader.column_energy(two, ["Q-cond"]) == {"Q-cond": ["Column"]}
     assert lacking.asked_energy == [("Column", "Q-cond")]
@@ -1687,12 +1558,6 @@ def test_r6_b_a_lost_server_at_the_column_read_ends_the_check_with_no_verdict(er
 
 
 def test_r6_b_one_check_reads_the_column_and_a_name_it_lacks_is_a_mismatch_with_no_gate(tmp_path):
-    """Rule (b) through one check: the D0 record names no condenser or reboiler; the
-    claim's two names beyond its set are read in the one column's flowsheet before any
-    gate; a name the read does not find there is gate_inputs_mismatch (13), its gates
-    recorded as not run (amendment 21A, 21A.6, R7). Failing first: the check read no
-    column flowsheet and accepted the claim."""
-
     def check_with(found, folder):
         folder.mkdir(parents=True, exist_ok=True)
         run, answers = chain_folder(folder)
@@ -1714,10 +1579,6 @@ def test_r6_b_one_check_reads_the_column_and_a_name_it_lacks_is_a_mismatch_with_
 
 
 def test_r6_c_the_claims_extra_reads_are_the_d0_records_read_terms():
-    """Rule (c): the claim's extra reads are the D0 record's read terms (each ``read``,
-    ``total``, ``parts`` item and relative ``tolerance.of`` of the invariants of
-    ``completion.substitute_units`` and ``completion.add_outlets``, each once), compared by
-    object, name, member, unit and components. Failing first: no comparison."""
     read = {"object": "operation", "name": "Heater", "member": "DutyValue", "unit": "kW"}
     d0 = copy.deepcopy(D0)
     d0["completion"] = {"substitute_units": [{"invariant": [{"kind": "read", "read": read}]}]}
@@ -1747,15 +1608,6 @@ def test_r6_c_the_claims_extra_reads_are_the_d0_records_read_terms():
 
 
 def test_d0_reads_holds_the_bench_paths_invariant_reads_on_the_same_records():
-    """The advising session's ruling of 3 Dec, about 03:27 (R6 (c), item 3 (b)): the checker's
-    ``acceptance.d0_reads`` (on the raw D0 record) and the bench path's
-    ``specification.invariant_reads`` (on the record as ``specification.read_d0_record`` reads
-    it) give the same read terms in the same order, on the same records: cs4's tracked sample
-    with its terms (two substitutions and one added outlet, 8 reads) and the same record with
-    no invariant term, so that the two derivations cannot drift apart. A guard of present
-    code, not a failing-first test. A PART TEST ON BENCH INPUT (RULES.md rule 21):
-    ``specification`` is the bench module of D1 and the sample is cs4's; the chain's builder
-    works its terms out with a walk of its own (amendment 25)."""
     from sketch2sim.optim import specification as spec
 
     path = Path(__file__).parent / "fixtures" / "cs4" / "d0_record_sample.json"
@@ -1772,11 +1624,6 @@ def test_d0_reads_holds_the_bench_paths_invariant_reads_on_the_same_records():
             item["invariant"] = []
     assert ac.d0_reads(bare) == () == bench(bare)
 
-
-# -- open point 16 of STRUCTURE.md: B3 judges each outlet that D0 added ----------------------------
-# (Haochen's word of 4 Dec, through the advising session's start word of 13:01; A-S1's proposal
-# of 3 Dec, 06:01.) The item is the one that D0's own code writes (completion.AddedOutlet), on the
-# made-up flowsheet: the vessel "Bed" gets the outlet "Bed Vent" beside its drawn outlet "Out".
 
 OUTLET_TERM = "R-1:VapourProduct:no_flow"
 OUT_FLOW = 10.0
@@ -1807,8 +1654,6 @@ def outlet_places():
 
 
 def outlet_reading(vent, out=OUT_FLOW):
-    """The good reading with the drawn outlet's flow ``out`` and the added outlet's ``vent``
-    (None: not known)."""
     reading = good_reading()
     reading.streams["Out"] = stream(150.0, 200.0, out)
     reading.streams["Bed Vent"] = stream(150.0, 200.0, vent)
@@ -1819,11 +1664,10 @@ def test_the_places_hold_each_outlet_that_d0_added_with_its_term():
     p = outlet_places()
     assert p.outlets == (ac.OutletPlace(OUTLET_TERM, "R-1", "Bed Vent", "Out", FACTOR),)
     assert p.problems["B3"] == () and FACTOR == 1e-6
-    assert places().outlets == ()  # no add_outlets item: no outlet, B3 as before
+    assert places().outlets == ()
 
 
 def test_b3_fails_an_added_outlet_above_tau_and_passes_one_within_it():
-    """Failing first: B3 judged only the units, so a vent at twice tau was accepted."""
     above = verdict(before=outlet_reading(2 * TAU), places_=outlet_places())
     b3 = line(above, "B3")
     assert above["accepted"] is False and above["exit"] == ac.EXIT_NOT_ACCEPTED == 13
@@ -1845,7 +1689,6 @@ def test_b3_fails_an_added_outlet_above_tau_and_passes_one_within_it():
         assert b3["detail"] == (
             "every unit of the fork record is present; every outlet that D0 added flows within tau"
         )
-    # a case whose D0 record adds no outlet: B3's read and words as before
     assert "outlets" not in line(verdict(), "B3")["read"]
     assert line(verdict(), "B3")["detail"] == "every unit of the fork record is present"
 
@@ -1861,9 +1704,6 @@ def test_b3_fails_an_added_outlet_above_tau_and_passes_one_within_it():
     ],
 )
 def test_b3_fails_an_unknown_flow_and_a_drawn_outlet_that_does_not_flow(vent, out, words):
-    """Failing first, as above: B3 read neither flow. An unknown read (not known, or HYSYS's
-    empty value -32767) fails the term, and so does a drawn outlet with no flow, as tau is
-    then not above 0 (``variables.outlet_tolerance`` refuses such a tau for the search)."""
     result = verdict(before=outlet_reading(vent, out), places_=outlet_places())
     b3 = line(result, "B3")
     assert result["exit"] == ac.EXIT_NOT_ACCEPTED and b3["passed"] is False
@@ -1911,16 +1751,11 @@ def test_an_added_outlet_whose_term_b3_cannot_judge_fails_b3():
         (lambda t: t["tolerance"]["of"].update(components=[]), "its tolerance is not relative to a stream's MolarFlow"),
         (lambda t: t.pop("id"), "it has no id"),
         (lambda t: t["tolerance"].update(factor=10**400), "is not a finite number above 0"),
-        # 107.1, item 3 (d): a factor written as text is no number
         (lambda t: t["tolerance"].update(factor="1e-06"), "its factor '1e-06' is not a finite number above 0"),
     ],
     ids=["no_every_point", "read_components", "of_components", "no_id", "factor_too_large", "factor_as_text"],
 )
 def test_b3_holds_the_term_as_the_writer_of_the_search_entry_does(change, words):
-    """Failing first (A-S1's review of 4 Dec, B3, points 1 and 2): B3 takes the term that
-    ``variables.outlet_entry`` writes the search's entry from (``when`` holds every_point, no
-    ``components``, an id), so a case that B3 accepts gives the search its entries; a factor
-    too large for a float fails B3 instead of ending the check with no verdict."""
     item = outlet_item()
     change(item["invariant"][1])
     p = ac.places_from(d0_with_outlet(item), VIEW, ANSWERS)
@@ -1930,8 +1765,6 @@ def test_b3_holds_the_term_as_the_writer_of_the_search_entry_does(change, words)
 
 
 def test_an_empty_list_of_added_outlets_adds_nothing_to_b3():
-    """107.1, item 3 (d): ``completion.add_outlets`` that is an empty list adds no place and
-    no problem, and B3 reads and passes as for a D0 record that adds no outlet."""
     d0 = d0_with_outlet()
     d0["completion"]["add_outlets"] = []
     p = ac.places_from(d0, VIEW, ANSWERS)
@@ -1953,8 +1786,6 @@ def test_an_empty_list_of_added_outlets_adds_nothing_to_b3():
     ],
 )
 def test_b3_judges_a_negative_flow_by_its_size(vent, out, passed):
-    """107.1, item 3 (d): a negative flow is judged by its size. The added outlet passes when
-    |its flow| is at most tau, and tau takes the size of the drawn outlet's flow."""
     result = verdict(before=outlet_reading(vent, out), places_=outlet_places())
     b3 = line(result, "B3")
     record = b3["read"]["outlets"][0]
@@ -1963,10 +1794,6 @@ def test_b3_judges_a_negative_flow_by_its_size(vent, out, passed):
 
 
 def test_the_cs4_sample_gives_one_added_outlet_on_streams_of_the_places():
-    """A guard of present code, not a failing-first test (A-S1's review of 4 Dec, B3, point
-    8): cs4's tracked D0 sample gives one added outlet, the vent of V-101 drawn beside its
-    liquid, and both streams are among the places' streams, the only names that the live
-    reader's lookup serves. A PART TEST ON BENCH INPUT (RULES.md rule 21)."""
     path = Path(__file__).parent / "fixtures" / "cs4" / "d0_record_sample.json"
     record = json.loads(path.read_text(encoding="utf-8"))
     found, problems = ac.outlet_places(record)
@@ -1976,7 +1803,6 @@ def test_the_cs4_sample_gives_one_added_outlet_on_streams_of_the_places():
 
 
 def test_the_record_of_b3_holds_both_flows_and_tau(tmp_path):
-    """The search's tau comes from this record (``run_search.b3_outlet_reader``)."""
     run, answers = chain_folder(tmp_path)
     record = ac.acceptance_record(
         run_id="20261202T040000Z-f", code_commit="c" * 40, inputs=ac.find_inputs(run, answers),
@@ -1993,8 +1819,6 @@ def test_the_record_of_b3_holds_both_flows_and_tau(tmp_path):
 
 
 def test_the_live_reader_reads_both_flows_of_an_added_outlet(monkeypatch):
-    """Failing first: the drawn outlet "Out" (a reactor's product that feeds the column) was
-    among no stream the reader read, so B3 could not form tau."""
     import types
 
     from sketch2sim.optim import completion_exec
@@ -2025,4 +1849,4 @@ def test_the_live_reader_reads_both_flows_of_an_added_outlet(monkeypatch):
     reading = reader.read(p, benchmark_reads=False)
     assert ("stream", "Out") in asked and ("stream", "Bed Vent") in asked
     assert reading.streams["Out"]["MolarFlow"] == {"known": True, "value": OUT_FLOW}
-    assert ac.outlet_flows(reading, p)[1] == []  # B3's outlet part passes on these reads
+    assert ac.outlet_flows(reading, p)[1] == []

@@ -26,8 +26,6 @@ MANIFEST = "3" * 64
 
 
 class ReportSearch:
-    """States, priors and synthetic saved cases occupy only this test's temporary folder."""
-
     def __init__(
         self,
         root,
@@ -370,7 +368,6 @@ def test_foreign_plot_directory_is_refused(tmp_path):
 
 
 def test_local_renderer_brushes_linked_subjects_and_resets():
-    """Execute the shipped client against a tiny DOM without opening a browser."""
     import builtins
     import re
     import shutil
@@ -859,7 +856,6 @@ def test_external_candidate_attempt_and_selection_retrievable_from_published_rec
     assert link is not None
     receipt = first.report.parent / link.group(1)
     root = receipt.parents[2]
-    # The original attempt is no longer available at the input path.
     attempted.write_bytes(b"replacement generated test artifact")
     for key in source_bytes:
         (handoff["root"] / f"w9_{key}.json").write_bytes(
@@ -871,7 +867,7 @@ def test_external_candidate_attempt_and_selection_retrievable_from_published_rec
     case.delivery = f1_delivery.write_front(
         case.folder, case.verification, case.settings
     )
-    case.render()  # new selection with no source evidence
+    case.render()
     snapshot = json.loads(receipt.read_bytes())
     assert hashlib.sha256(receipt.read_bytes()).hexdigest() == receipt.stem
     assert snapshot["custody"]["register"] == case.register
@@ -1026,7 +1022,6 @@ def test_report_status_distinguishes_an_old_intact_bundle_from_new_front_and_ret
     assert (case.folder / "evaluations.jsonl").read_bytes() == before
     second.report.write_bytes(original)
     assert f2.report_status(case.folder).status == "unverified"
-    # Changing an output digest in a re-sealed index cannot relabel the authentic A report.
     index_path = case.folder / f2._GENERATION
     envelope = json.loads(index_path.read_bytes())
     envelope["generation"]["outputs_sha256"]["report.md"] = f2._sha(original)
@@ -1108,7 +1103,6 @@ def test_direct_historical_source_bytes_require_independent_producing_pins(
         path = original / name
         path.write_bytes(body)
         entry["m2"][key + "_sha256"] = hashlib.sha256(body).hexdigest()
-        # No prior report and the optional original pathname is unavailable.
         entry["m2"][key + "_path"] = str(root / "absent" / name)
         (root / name).write_text('{"later":true}', encoding="utf-8")
         paths[key] = path
@@ -1181,7 +1175,6 @@ def test_direct_historical_source_bytes_require_independent_producing_pins(
         )
     assert not isinstance(conflict.value, f2.ReportSourcesUnavailable)
     entry["m2"]["modelling_register_sha256"] = old_pin
-    # Guessed source fields on an ordinary C0 entry cannot establish D1 input custody.
     entry["m2"].pop("d1_run_id")
     run.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(f2.ReportSourcesUnavailable, match="lack their producing D1"):
@@ -1198,14 +1191,13 @@ def test_rendered_native_conventions_from_a_real_f1_front_and_stored_w9_attempts
 
     from . import test_scenario_evidence as native
 
-    # A screened two-design tradeoff gives a unique nominal economic and weighted choice.
     for name, weight in zip(f2.OBJECTIVES, (3, 2, 1), strict=True):
         frozen["run"]["weights"][name]["value"] = weight
     frozen["sha256"] = settings_sha256(frozen)
 
     def original_readings(row):
         if row.get("raw") == {}:
-            del row["raw"]  # Let the producing stand-in take its physical reading.
+            del row["raw"]
         native.nominal_native_read(row)
         if row["origin"] in f2.SEARCH_ORIGINS and row["eval_id"] in (1, 2):
             idx = row["eval_id"]
@@ -1232,8 +1224,6 @@ def test_rendered_native_conventions_from_a_real_f1_front_and_stored_w9_attempts
     rows = [p.verify for p in case.verification.front]
     pins = {i: case.delivery.files_sha256[f"pareto/point_{i}.hsc"] for i in ids}
     fixture = case.delivery.points, rows, pins
-    # The isolated test reader uses the same frozen case, measured nominal pairs,
-    # typed variables and genuine A11b identity that the main F1 consumed.
     monkeypatch.setattr(native, "nominal_search_id", lambda: case.identity.search_id)
     monkeypatch.setattr(native, "synthetic_variables", case.variables.as_json)
 
@@ -1324,7 +1314,7 @@ def test_rendered_native_conventions_from_a_real_f1_front_and_stored_w9_attempts
             in chart
         )
         assert "Affected near-limit subjects" not in chart
-    case.render()  # replay only from the immutable local W9 receipts
+    case.render()
     assert (case.folder / "evaluations.jsonl").read_bytes() == prior
 
 
@@ -1439,7 +1429,6 @@ def test_c0_can_replace_its_manifest_while_f2_reads_the_open_generation(
         with file:
             detached_reads.append(detached)
             entered.set()
-            # The source remains open until the real C0 transaction finishes.
             publication.result(timeout=10)
             yield file
 
@@ -1560,7 +1549,6 @@ def test_report_status_rechecks_original_case_with_intact_delivered_copies(
         str(subject)
     ] == f2._sha(body)
     if changed == "earlier_receipt":
-        # F2 v1 already bound the full F1 index, which carries the original observations.
         receipt["generation"].pop("verified_source_cases")
         receipt["sha256"] = f2._sha(f2._json_content(receipt["generation"]))
         record_path.write_bytes(f2._json_content(receipt))
@@ -1591,7 +1579,6 @@ def test_report_status_rechecks_original_case_with_intact_delivered_copies(
     original.write_bytes(body)
     assert f2.report_status(case.folder).status == "current"
     case.render()
-    # Re-publication upgrades the earlier receipt; every delivered view and case stays identical.
     assert all(
         p.read_bytes() == prior for p, prior in archive.items() if p != record_path
     )
@@ -1730,7 +1717,6 @@ def test_d0_publishes_a_matching_pair_after_a_reader_releases_it(
     held = getattr(first, held_file)
     with held.open("rb") as reader, monkeypatch.context() as gate:
         if os.name != "nt":
-            # Windows' default reader withholds delete sharing. POSIX allows rename.
             rename = os.replace
 
             def refuse_held(source, target):

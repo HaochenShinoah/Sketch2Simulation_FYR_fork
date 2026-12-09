@@ -10,8 +10,6 @@ _DECODER = json.JSONDecoder()
 
 
 def _json_after(text: str, header: str) -> Any:
-    """The JSON value on the first line after ``header`` that starts one (A3's format 2 puts
-    two lines of text between the line of its tables and the tables)."""
     start = text.index(header)
     start = text.index("\n", start) + 1
     while not text.startswith(("{", "["), start):
@@ -58,7 +56,7 @@ def _a1(prompt: str) -> dict[str, Any]:
             "opposed_by": objectives[:2] if keep else [],
         })
     answer: dict[str, Any] = {"variables": answer_vars}
-    if structural:  # A1's schema has no structural list when the case has none
+    if structural:
         answer["structural"] = [
             {"id": s["id"], "lower": max(1, int(s["base_value"]) - 2), "upper": int(s["base_value"]) + 2}
             for s in structural
@@ -95,8 +93,6 @@ def _a3(prompt: str) -> dict[str, Any]:
 
 
 class ObedientModel:
-    """A fake ``llm.complete`` that answers A1, A2 and A3 from their prompts."""
-
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
 

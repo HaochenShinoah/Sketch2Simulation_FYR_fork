@@ -48,8 +48,6 @@ CANDIDATES = (
     "R101_V2",
 )
 
-# The two V-101 terms of session B's note (b_invariant_term_form.md, section 5), and
-# the add_outlets item of d0_record.json that holds them (its section 1).
 V101_TERMS: list[dict[str, Any]] = [
     {
         "id": "V-101:VapourProduct:attached",
@@ -91,11 +89,9 @@ V101_ITEM: dict[str, Any] = {
     "hysys_name": "V-101 Vent",
     "invariant": V101_TERMS,
 }
-DRUM_LIQUID_KGMOLE_H = 144.09946579485106  # probe 11's oracle, the old basis
-V101_TAU = 1e-06 * DRUM_LIQUID_KGMOLE_H  # the term's factor x the drawn outlet's flow
+DRUM_LIQUID_KGMOLE_H = 144.09946579485106
+V101_TAU = 1e-06 * DRUM_LIQUID_KGMOLE_H
 
-# The outcome entries of schemas section 3, with the approved "side" of
-# condenser_utility, and cs5's purity_min entry; long notes shortened.
 SECTION_3_OUTCOMES: list[dict[str, Any]] = [
     {
         "id": "reactor_bed1_T_max",
@@ -221,8 +217,6 @@ SECTION_3_OUTCOMES: list[dict[str, Any]] = [
     },
 ]
 
-# Session F's mark records for cs4, in the shape of orch_decisions_e_variables.md,
-# point 6 (values illustrative or null while they wait).
 CS4_MARKS: list[dict[str, Any]] = [
     {
         "variable_id": "H101_Tout",
@@ -309,8 +303,6 @@ CS4_MARKS: list[dict[str, Any]] = [
 
 
 class FakeCase:
-    """The fake backend: values by (name, member); a read it lacks raises KeyError."""
-
     def __init__(self, values: dict[tuple[str, str], Any]):
         self.values = values
 
@@ -335,7 +327,6 @@ def with_constraints(*entries: dict[str, Any]) -> dict[str, Any]:
 
 
 def edited_variable(variable_id: str, **slots: Any) -> dict[str, Any]:
-    """The cs4 data with slots of one variable set (None removes a slot)."""
     data = cs4()
     for key in ("variables", "structural_tier"):
         for entry in data[key]:
@@ -350,9 +341,6 @@ def edited_variable(variable_id: str, **slots: Any) -> dict[str, Any]:
 
 def drum(flow: Any = DRUM_LIQUID_KGMOLE_H) -> FakeCase:
     return FakeCase({("Drum Liquid", "MolarFlow"): flow})
-
-
-# -- the cs4 file ------------------------------------------------------------------------
 
 
 def test_the_cs4_file_holds_the_nine_candidates_and_the_example_s_constraints():
@@ -412,8 +400,6 @@ def _numbers_at(value: Any, path: str = "") -> list[tuple[str, Any]]:
 
 
 def test_every_number_of_the_cs4_file_comes_from_approved_text():
-    # 655 C (decision 15 (1)), 10 K (dT_min), 5 mol/mol (the example's hard minimum),
-    # 30 C (the cooling-water supply) and the purge split's index 1 (the example)
     assert set(_numbers(cs4())) == {1, 5, 10, 30, 655}
     assert _numbers_at(cs4()) == [
         ("variables.1.hysys_handle.index", 1),
@@ -464,9 +450,6 @@ def test_the_cs4_file_round_trips(tmp_path):
     assert pickle.loads(pickle.dumps(file)) == file
 
 
-# -- the mapping stage 2 takes ----------------------------------------------------------------
-
-
 def test_the_outcome_entries_of_section_3_and_cs5_give_stage_2_s_mapping():
     data = {
         "variables": [],
@@ -481,9 +464,6 @@ def test_the_outcome_entries_of_section_3_and_cs5_give_stage_2_s_mapping():
         assert mapping[entry["id"]] == parse_constraint(five)
         assert isinstance(mapping[entry["id"]], get_args(Constraint))
     assert [e.as_entry() for e in file.constraints] == SECTION_3_OUTCOMES
-
-
-# -- refusals -----------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -710,7 +690,7 @@ def test_a_null_bound_stands_for_an_absent_one():
 
 def test_two_variables_that_write_the_same_handle_are_refused():
     data = cs4()
-    twin = copy.deepcopy(data["variables"][0])  # H101_Tout: Heated Feed, Temperature
+    twin = copy.deepcopy(data["variables"][0])
     twin["id"] = "H101_Tout_again"
     twin["hysys_handle"] = {
         "object": "STREAM",
@@ -723,7 +703,7 @@ def test_two_variables_that_write_the_same_handle_are_refused():
         "variables write the same handle",
     )
     twin["hysys_handle"] = {**data["variables"][1]["hysys_handle"], "index": 0}
-    assert parse_variables(data)  # purge's tee, another index: another handle
+    assert parse_variables(data)
 
 
 def test_the_reader_refuses_nan_a_key_twice_and_deep_nesting(tmp_path):
@@ -750,11 +730,6 @@ def test_a_variables_error_survives_pickling_and_copying():
     assert VariablesError("one").problems == ("one",)
 
 
-# -- bounds against initial ------------------------------------------------------------------
-
-# The bounds of the schemas' example (illustrative) with the probe-11 oracle's values on
-# the three variables it puts on or outside a bound (section 3), the example's initial
-# values elsewhere.
 EXAMPLE_BOUNDS = {
     "H101_Tout": (600, 650, 600),
     "purge": (0.02, 0.3, 0.272),
@@ -777,9 +752,6 @@ def test_the_probe_11_base_case_fails_the_bounds_on_three_variables():
         "T101_rec: initial 0.99 lies outside (0.95, 0.99): lower < initial < upper",
         "E102_Tout: initial 38.0 lies outside (40.0, 60.0): lower < initial < upper",
     )
-
-
-# -- the outlet entry's writer --------------------------------------------------------------
 
 
 def test_the_writer_gives_the_approved_entry_on_probe_11_s_drum_liquid():
@@ -963,7 +935,7 @@ def test_the_writer_writes_one_entry_per_item_and_its_id():
     assert [e["id"] for e in entries] == ["outlet_V-101_vapour", "outlet_V-104_vapour"]
     assert outlet_id("V-101", "liquid") == "outlet_V-101_liquid"
     with pytest.raises(VariablesError) as caught:
-        outlet_entries(V101_ITEM, drum())  # a mapping is not a list of items
+        outlet_entries(V101_ITEM, drum())
     assert caught.value.problems == ("the add_outlets items are a list",)
 
 
@@ -971,9 +943,6 @@ def test_the_module_holds_no_factor_of_its_own():
     text = MODULE.read_text(encoding="utf-8")
     for literal in ("1e-6", "1e-06", "0.000001"):
         assert literal not in text
-
-
-# -- the check of a file against the record's items -------------------------------------------
 
 
 def test_a_file_with_the_writer_s_entry_passes_the_check():
@@ -1020,8 +989,6 @@ def test_the_check_compares_the_read_the_scale_and_tau():
         "'kgmole/h', not the MolarFlow of 'V-101 Vent' in kgmole/h",
     )
 
-
-# -- initial read back --------------------------------------------------------------------------
 
 BASE_CASE = FakeCase(
     {
@@ -1090,9 +1057,6 @@ def test_with_initial_refuses_an_unknown_id_and_a_value_that_is_not_finite():
     )
     with pytest.raises(VariablesError):
         with_initial(file, [("T101_P", 230.0)])
-
-
-# -- the checks against the manifest ----------------------------------------------------------
 
 
 def test_the_cs4_marks_match_the_cs4_file():
@@ -1209,9 +1173,6 @@ def test_a_malformed_mark_record_is_refused(record, problem):
     assert caught.value.problems == ("the marks are a list of mark records",)
 
 
-# -- contract tests ---------------------------------------------------------------------------
-
-
 def test_the_frozen_item_is_what_completion_py_records():
     try:
         from sketch2sim.optim import completion
@@ -1266,9 +1227,6 @@ def test_an_outcome_is_frozen():
     assert isinstance(entry, Outcome)
     with pytest.raises(AttributeError):
         entry.id = "x"  # type: ignore[misc]
-
-
-# -- the review of the new code (2026-11-28) ---------------------------------------------------
 
 
 def _nested(depth: int) -> list[Any]:
@@ -1343,7 +1301,7 @@ def test_a_reported_name_follows_the_id_rule():
 
 def test_the_duplicate_handle_key_compares_object_and_spec_without_case():
     data = cs4()
-    twin = copy.deepcopy(data["variables"][3])  # T101_rec, on the spec Benzene Recovery
+    twin = copy.deepcopy(data["variables"][3])
     twin["id"] = "T101_rec_again"
     twin["hysys_handle"] = {**twin["hysys_handle"], "object": "COLUMN_SPEC"}
     twin["hysys_handle"]["spec"] = "benzene RECOVERY"
@@ -1360,7 +1318,7 @@ def test_the_duplicate_handle_check_spans_both_lists():
     data = cs4()
     twin = copy.deepcopy(data["structural_tier"][0])
     twin["id"] = "T101_N_again"
-    twin["hysys_handle"] = copy.deepcopy(data["variables"][4]["hysys_handle"])  # T101_P
+    twin["hysys_handle"] = copy.deepcopy(data["variables"][4]["hysys_handle"])
     data["structural_tier"].append(twin)
     assert refused(data) == (
         "the variables T101_P, T101_N_again write the same handle: no two variables "
@@ -1583,9 +1541,6 @@ def test_the_plain_parts_are_frozen_and_given_back_as_plain_json(tmp_path):
 
 
 def test_the_cs4_marks_of_session_fs_manifest_agree_one_to_one():
-    """Contract test 7.2 (orch_decisions_e_variables.md, point 7.2), written by session
-    F2 on 2026-11-28: session F's cs4 manifest, read only, through its ``marks``; the
-    records handed to the check as plain mappings."""
     try:
         from sketch2sim.optim import spec_manifest
     except ImportError:
@@ -1604,7 +1559,6 @@ def test_the_cs4_marks_of_session_fs_manifest_agree_one_to_one():
     structural = {i for i, r in marked.items() if r["mark"] == "structural"}
     assert tunable == {v.id for v in file.variables}
     assert structural == {v.id for v in file.structural_tier} == {"T101_N"}
-    # the two bed volumes: probe 16's record (they waited for it until 2026-11-29)
     volumes = {"R101_V1": 31.038073392511983, "R101_V2": 12.428427836366676}
     for bed, volume in volumes.items():
         assert (marked[bed]["value"], marked[bed]["list_entry"]) == (volume, BED_VOLUME)

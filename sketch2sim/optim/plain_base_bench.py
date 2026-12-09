@@ -35,18 +35,12 @@ __all__ = [
 ]
 
 DEFAULT_PREFIX = "DEFAULT:"
-"""How ``physical.json``'s ``sources`` marks a handbook constant."""
 
 SEARCH_COLUMN_CAP = 1000  # DEFAULT: M1_RUN_PLAN.md:40
-"""The column's MaximumIterations in the search settings set: a failed column point is
-far cheaper at this cap than at HYSYS's own (M1_RUN_PLAN.md:40)."""
 
 REPORTING_COLUMN_CAP = 10000  # DEFAULT: M1_RUN_PLAN.md:40
-"""The column's MaximumIterations in the reporting settings set: HYSYS's own cap, the
-one the base case was solved at (M1_RUN_PLAN.md:40; the D1 record writes no cap)."""
 
 DEFAULT_TUBES = 1  # DEFAULT: HYSYS's NumberOfTubes of a new PFR
-"""The tubes of a bed whose manifest names none; E1 checks pi/4 x D^2 x N on the case."""
 
 RUN6_FLAGS: Mapping[str, bool] = MappingProxyType(
     {
@@ -55,22 +49,16 @@ RUN6_FLAGS: Mapping[str, bool] = MappingProxyType(
         "conditioned_cs4": True,
     }
 )
-"""The three ``plan_d1`` flags run 6 was planned with (brief A-S1, section 3)."""
-
-
-# -- the D1 exporter (step 2) -------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class _Source:
-    """What the export takes from a D1 plan, or from the plan-free functions."""
-
     gate_inputs: gate.GateInputs
     lookup_names: Mapping[str, frozenset[str]]
     column: str | None
-    beds: tuple[tuple[str, str], ...]  # (hysys_name, outlet)
+    beds: tuple[tuple[str, str], ...]
     recycles: tuple[str, ...]
-    inputs: Mapping[str, Any] | None  # the plan's provenance, None on the fallback
+    inputs: Mapping[str, Any] | None
 
 
 def _read_json(path: Path) -> dict[str, Any]:
@@ -84,7 +72,6 @@ def _read_json(path: Path) -> dict[str, Any]:
 
 
 def _workbook_utilities(workbook: Path) -> dict[str, dict[str, Any]]:
-    """The workbook's utilities table as ``plan_d1`` takes it (tag and ``needs_tag``)."""
     from sketch2sim.optim.settings.catalogue import UTILITY_RULES
     from sketch2sim.optim.settings.loader import read_workbook
 
@@ -114,8 +101,6 @@ def _from_plan(plan: Any) -> _Source:
 def _plan_free(
     manifest: Mapping[str, Any], d0_record: Mapping[str, Any], product: tuple[str, str]
 ) -> _Source:
-    """The fallback of section 3: ``gate_inputs``, ``_lookup_names``, the reactors'
-    beds and the D0 recycles, with no plan."""
     from sketch2sim.optim import specification as spec_module
 
     spec = spec_manifest.parse_manifest(manifest)
@@ -166,8 +151,6 @@ _OPERATION_WRITES = frozenset(
 def _against_record(
     source: _Source, d1_record: Mapping[str, Any], gate_record: Mapping[str, Any]
 ) -> list[str]:
-    """Where the export's names differ from the D1 record's objects and gate (brief
-    section 10: a reason to stop and ask)."""
     problems = []
     names = source.lookup_names
     hidden = gate_record.get("hidden") or {}
@@ -215,7 +198,6 @@ def _against_record(
 def _record_settings(
     d1_record: Mapping[str, Any], recycles: Sequence[str]
 ) -> tuple[list[list[Any]], list[str]]:
-    """Each recycle's settings members as D1 left them (the last write read back)."""
     rows: list[list[Any]] = []
     problems = []
     objects = d1_record.get("objects") or {}
@@ -253,8 +235,6 @@ def _spec_value(specs: Mapping[str, Any], key: str, unit: str | None) -> float |
 def _reference_flows(
     manifest: Mapping[str, Any],
 ) -> tuple[dict[str, float], dict[str, str]]:
-    """A tunable fresh-feed flow (a mark with a ``variable_id``) is written as a ratio
-    to the one fixed fresh feed: that feed's ``molar_flow`` in kgmole/h."""
     streams = manifest.get("streams") or {}
     fixed, tunable = [], []
     for stream_id, entry in sorted(streams.items()):
@@ -289,29 +269,18 @@ def _reference_flows(
     return flows, sources
 
 
-# -- the base reads of a bench base (brief A-S1, intake, task 3a; B-S2's request) -------------
-
 BASE_READ_STREAMS: dict[str, tuple[str, str]] = {
     "heaterop": ("Temperature", "C"),
     "coolerop": ("Temperature", "C"),
     "pumpop": ("Pressure", "kPa"),
     "compressor": ("Pressure", "kPa"),
 }
-"""The member and unit of the one product stream that A1's slot on each operation type
-reads (B-S2's request line of 2 Dec: what ``a1_variables.load_base_inputs`` reads)."""
 SPLIT_TYPE = "teeop"
 SPEC_WORDS = ("recovery", "reflux")
 RECYCLE_TYPE = "recycle"
 
 
 def base_read_keys(d0_record: Mapping[str, Any]) -> list[str]:
-    """The keys of ``base_reads.json`` that B-S2's request names, from the base's D0 record:
-    the product stream's temperature of each heater and cooler, and its pressure of each
-    pump and compressor, with one product; the first split of each tee with two products;
-    the top stage pressure of the column's tray section; the goal of each specification of
-    the column (handle table) whose name or type holds "recovery" or "reflux". The streams
-    of each Recycle (its feeds and products) are left out. The beds' volumes go into
-    ``physical.json`` (``volume_m3``), not here."""
     operations = {
         str(name): op for name, op in (d0_record.get("structure_operations") or {}).items() if isinstance(op, Mapping)
     }
@@ -341,7 +310,6 @@ def base_read_keys(d0_record: Mapping[str, Any]) -> list[str]:
 
 
 def _last_write(objects: Mapping[str, Any], name: str, member: str) -> tuple[int, Mapping[str, Any]] | None:
-    """The last write of ``member`` on object ``name`` that D1 read back with ok true."""
     writes = (objects.get(name) or {}).get("writes") or ()
     found = [(i, w) for i, w in enumerate(writes) if isinstance(w, Mapping) and w.get("member") == member and w.get("ok") is True]
     return found[-1] if found else None
@@ -350,14 +318,6 @@ def _last_write(objects: Mapping[str, Any], name: str, member: str) -> tuple[int
 def base_reads_from_d1(
     keys: Sequence[str], d1_record: Mapping[str, Any], beds: Sequence[str]
 ) -> tuple[dict[str, Any], dict[str, float], dict[str, str], list[str]]:
-    """Each key's value from the D1 record's read-backs, and each bed's volume from D1's
-    ``TubeLengthValue`` write (its ``volume``, in m3). A stream's temperature or pressure:
-    the last write of that member on the stream, read back in the key's unit; a tee's
-    first split: the first entry of its ``SplitsValue`` read-back; the top stage pressure
-    of a tray section: D1's write of ``TopStagePressure`` on the column, read back in kPa;
-    a specification's goal: D1's ``<spec>.goal (read back)``. Returns the values, the bed
-    volumes, the source of each and the keys (or ``bed <name>``) that the record does not
-    hold: those would need a HYSYS read."""
     objects = d1_record.get("objects") or {}
     values: dict[str, Any] = {}
     volumes: dict[str, float] = {}
@@ -421,20 +381,6 @@ def export_from_d1(
     planner: Any = None,
     with_base_reads: bool = False,
 ) -> Path:
-    """Write a plain base folder at ``dest`` from an accepted D1 folder (``base.hsc``,
-    ``d1_record.json``, ``gate_record.json``, ``match_report.json``,
-    ``spec_manifest.json``) and its D0 folder (``d0_record.json``, ``completed.hsc``).
-
-    ``base.hsc`` is hashed first, and the copy must have that hash. The plan comes from
-    ``specification.plan_d1`` with run 6's flags (``planner`` replaces it in tests);
-    if it refuses, from the plan-free functions, with ``"plan_source": "fallback"`` and
-    the refusal in ``notes``. Either way the export's names must agree with the D1
-    record's objects and gate, or nothing is written. The D1 folder is only read.
-
-    ``with_base_reads`` (brief A-S1, intake, task 3a) also writes ``base_reads.json`` with
-    the keys of :func:`base_read_keys` and each bed's ``volume_m3``, every value from the
-    D1 record's read-backs (:func:`base_reads_from_d1`); a key the record does not hold
-    refuses the export (a HYSYS read is not built)."""
     from sketch2sim.optim import specification as spec_module
     from sketch2sim.optim.design_basis import parse_design_basis
     from sketch2sim.optim.hysys.com_facts import load_registry
@@ -443,7 +389,7 @@ def export_from_d1(
     base_hsc = d1_dir / BASE_FILE
     if not base_hsc.is_file():
         raise PlainBaseError(f"{base_hsc} is not a file")
-    start_sha256 = sha256_file(base_hsc)  # the hash taken at the start
+    start_sha256 = sha256_file(base_hsc)
     d1_record = _read_json(d1_dir / "d1_record.json")
     gate_record = _read_json(d1_dir / FILES["gate_record"])
     match_report = _read_json(d1_dir / "match_report.json")
@@ -492,7 +438,6 @@ def export_from_d1(
             ["the export differs from the D1 record (stop and ask Haochen)", *problems]
         )
 
-    # the physical inputs
     settings_rows, problems = _record_settings(d1_record, source.recycles)
     if problems:
         raise PlainBaseError(problems)
@@ -601,7 +546,6 @@ def export_from_d1(
         "names": {word: sorted(source.lookup_names[word]) for word in LOOKUP_WORDS},
         "column": source.column,
     }
-    # the gate inputs name the product stream by D0's handle table (gate_inputs())
     stream = source.gate_inputs.product.stream
     if source.gate_inputs.product.component != product_component:
         raise PlainBaseError("the gate inputs' product component is not the one asked for")
@@ -656,11 +600,6 @@ def _pairs(values: Sequence[str] | None, what: str) -> dict[str, str]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """``python -m sketch2sim.optim.plain_base_bench export-d1 --d1 D --d0 D --dest D
-    --image P --product-stream S --product-component C --feed S=M [--feed ...]
-    [--credited S ...] --design-basis P --registry P --workbook P [--case-name N]
-    [--fork-root R]``: write a plain base folder from a D1 folder, then check it as
-    ``plain_base check`` does (its summary line, exit 0; or the problems, exit 7)."""
     import argparse
     import sys
 

@@ -33,7 +33,6 @@ def _distinct(names, what):
 
 
 def resolved_names(unit_view: dict, topology: dict, material_streams: list) -> dict:
-    """Resolve the original fork's names with D0's rules before physical completion."""
     for unit in unit_view["units_unit_view"]:
         _name(unit["unit_id"])
         _name(unit.get("unit_name", unit["unit_id"]))
@@ -97,8 +96,6 @@ def _key(fork_sha, names, manifest_sha, d0_version, d1_version):
 
 @dataclass(frozen=True)
 class StoredBase:
-    """Location of the verified copies and the M2 binding to their actual producer."""
-
     directory: Path
     binding: BaseBinding
 
@@ -165,7 +162,6 @@ def _refuse_hold(study):
         path.lstat()
     except FileNotFoundError:
         return
-    # An empty or partial first report also stops reuse. No reader clears it.
     raise MissingSource(
         f"study hold: no native acceptance may be reused before Haochen inspects "
         f"the consuming manifest and its custody.json: {path}"
@@ -174,12 +170,9 @@ def _refuse_hold(study):
 
 @contextmanager
 def _manifest_observation(study):
-    """Serialize observations, including a missing file that cannot itself be held."""
     require(os.name == "nt", "Windows share-read is required for D1 file custody")
     import win32event
 
-    # The study's filesystem identity covers path aliases. A kernel mutex leaves
-    # no file on a normal lookup and is released if the observing process exits.
     info = safe(study).stat()
     name = f"Global\\Sketch2Sim-base-manifest-{info.st_dev:x}-{info.st_ino:x}"
     mutex = win32event.CreateMutex(None, False, name)
@@ -215,8 +208,6 @@ def _record_manifest_hold(study, base_key, expected, observed, read_error=None):
             "errno": getattr(read_error, "errno", None),
             "winerror": getattr(read_error, "winerror", None),
         }
-    # Reserve the final name first. Interruption or a failed flush leaves the
-    # same name in place; a later caller never replaces the first observation.
     try:
         with path.open("xb") as out:
             out.write(canonical_json(record) + b"\n")
@@ -235,7 +226,6 @@ def _record_manifest_hold(study, base_key, expected, observed, read_error=None):
 
 
 def _verified(directory, expected, held):
-    """Hold every verified file against writes and replacement for the caller."""
     safe(directory)
     require(directory.is_dir(), "permanent base has not been published")
     require(
@@ -261,8 +251,6 @@ def _publish(directory, files):
     require(root.is_dir(), "base store root is not a directory")
     if directory.exists():
         return
-    # Windows rename refuses an existing directory, including an empty directory.
-    # A killed writer leaves only its own hidden staging directory before the rename.
     require(os.name == "nt", "exclusive Windows directory publication is required")
     staged = Path(tempfile.mkdtemp(prefix="." + directory.name + "-", dir=root))
     _write_files(staged, files)
@@ -273,7 +261,6 @@ def _publish(directory, files):
     except OSError:
         if not directory.exists():
             raise
-        # A competitor won. Only discard our identical and now closed staging files.
         with ExitStack() as held:
             _verified(staged, files, held)
         for name in files:

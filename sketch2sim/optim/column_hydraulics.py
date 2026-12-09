@@ -11,8 +11,6 @@ METHOD = "T-101-sieve-Lygeros-Magoulas-Seider-v1"
 
 @dataclass(frozen=True)
 class Measurement:
-    """Raw reference-feed reading with its native unit and observation source."""
-
     value: float | None
     unit: str
     source: str
@@ -56,8 +54,6 @@ class TrayHydraulics:
 
 @dataclass(frozen=True)
 class ColumnHydraulics:
-    """The producer binds the ordered stage names and section map to this solve."""
-
     point: CostPoint
     column: str
     stage_order: tuple[str, ...]
@@ -251,8 +247,6 @@ def _section_order(evidence: ColumnHydraulics, count: int) -> bool:
         or not bottom
     ):
         return False
-    # At a shared section boundary the same physical tray may occur in both
-    # lists. Every physical tray must be represented in its verified order.
     ordered = top + (bottom[1:] if top[-1] == bottom[0] else bottom)
     return ordered == names and top != bottom
 
@@ -265,7 +259,6 @@ def assess_column(
     tray_count: int,
     tray_spacing_m: float,
 ) -> ColumnHydraulicResult:
-    """Recompute a common diameter for the shell and trays from this attempt."""
     sections = {
         name: {"diameter_m": None, "trays": {}} for name in ("rectifying", "stripping")
     }

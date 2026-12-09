@@ -117,8 +117,6 @@ def test_a_top_product_outside_the_exports_reads_is_read_here():
 
 
 def test_a_top_product_the_case_does_not_hold_is_null_with_why():
-    """Its lookup fails: the record says so, reads the other top product, and does not
-    stop the export (C-R's review of edd73ed: the record is new code that reads HYSYS)."""
     out = _record(
         _lookup(150.0, {"V": 139.0}),
         top_products={"distillate": "D", "overhead_vapour": "V"},
@@ -162,17 +160,12 @@ def test_the_top_products_are_the_top_roles_as_hysys_names():
     assert stage.top_products_of(build, "C2") == {}
 
 
-# -- the stage ------------------------------------------------------------------------
-
-
 @pytest.fixture
 def chain(tmp_path):
     return neutral_chain(tmp_path)
 
 
 def test_after_stage_loop_the_export_parts_event_gives_the_record(chain):
-    """The neutral case: a partial condenser with a liquid distillate and an overhead
-    vapour; the top stage at the answered 250 kPa. Each value is the stand-in's own."""
     code, _ = _run_loop(chain)
     assert code == 0
     (event,) = _events(chain, "export_parts")

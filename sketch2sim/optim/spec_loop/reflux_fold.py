@@ -24,8 +24,6 @@ from .d0_driver import (
 )
 
 RULE = {"id": "reflux_fold", "version": 2}
-"""The rule's id and version, in every fold record. Version 2 (amendment 24, 24.2): a
-mixer with one inlet and one outlet passes on the way, as a pump or a valve does."""
 
 REFLUX_CODE = DrawnRefluxReturn.code
 BOILUP_CODE = "drawn_boilup_return"
@@ -41,21 +39,14 @@ REASONS = (
     "user_added_answer",
     "not_in_ir",
 )
-"""The reasons of the code ``drawn_reflux_return``, in the order they are checked."""
 
 TOP_ROLES = ("distillate", "overhead_vapour")
 BOTTOM_ROLES = ("bottoms",)
 FOLDED_ROLE = "distillate"
 WAY_TYPES = frozenset({"pumpop", "valveop", "mixerop"})
-"""The types of unit that may lie between the column's distillate and the tee of a folded
-return: a pump, a valve or a mixer (amendment 24, 24.2, item 4). Each such unit has one
-inlet and one outlet, since :func:`_trace` follows no unit with another count."""
 HEATER_TYPES = frozenset({"heaterop"})
-"""A way from the bottoms through one of these, without a tee, is a boil-up return too."""
 FOLD_STAGE = 1
 USER_ADDED = "answers_to_questions"
-"""The answer sheet's list whose entries have the origin ``user_added`` (USER_SHEET.md,
-section 6)."""
 
 WHY = {
     BOILUP_REASON: "it comes back from the column's bottoms (a drawn boil-up loop), which"
@@ -91,23 +82,11 @@ SPLIT_OF_ONWARD = "the tee's split over its onward outlets"
 
 
 class DrawnBoilupReturn(D0DriverStop):
-    """A feed of a column comes back from the same column's bottoms through a tee, a heater
-    or both (amendment 20, 20.2.2, point 3): a drawn boil-up loop, not folded this week."""
-
     code = BOILUP_CODE
-
-
-# -- the result ------------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class FoldedReturn:
-    """One folded return. ``via`` holds (unit key, unit type) pairs in flow order;
-    ``names`` the build's name of each key of the fold; ``hysys`` the names that step 9
-    reads back (``column``, ``tee``, ``returned``, ``onward``) and the column's
-    ``tray_section``: the structure step's arguments, since the folded build no longer
-    holds the returned stream. ``removed`` says what the fold took out of each file."""
-
     column: str
     product: str
     role: str
@@ -141,9 +120,6 @@ class FoldedReturn:
 
 @dataclass(frozen=True)
 class NotFolded:
-    """A return found and not folded: its stop's ``code`` and ``reason``, and the entry
-    of ``questions.json`` that asks about it."""
-
     code: str
     reason: str
     column: str
@@ -162,14 +138,6 @@ class NotFolded:
 
 @dataclass(frozen=True)
 class FoldResult:
-    """The folded step 7 (``unit_view``), step 9 (``topology``) and build, each equal to
-    its input when nothing is folded; the folds; the returns not folded (the boil-up
-    returns first); the fork's writes dropped with their object; the sheet's entries that
-    named a removed object; the cycles of the unit view before and after, which only the
-    fold record reads. When a return is not folded, ``cycles`` is empty: :meth:`stop`
-    raises, stage ``d0`` writes no record, and ``completion.ir_graph`` does not run on a
-    step 7 that a stop may have refused (R38: step 7's ends check, ``not_in_ir``)."""
-
     unit_view: dict[str, Any]
     topology: dict[str, Any]
     build: ForkBuild
@@ -180,8 +148,6 @@ class FoldResult:
     cycles: dict[str, list[list[str]]]
 
     def record(self) -> dict[str, Any]:
-        """The fold record without the file hashes and the structure step (stage ``d0``
-        adds ``folder``, ``hashes`` and ``structure``)."""
         return {
             "rule": dict(RULE),
             "folds": [fold.record() for fold in self.folds],
@@ -192,8 +158,6 @@ class FoldResult:
         }
 
     def stop(self) -> None:
-        """Raise the named stop of the first entry of ``not_folded``, with every entry's
-        question; return when every return found was folded."""
         if not self.not_folded:
             return
         first = self.not_folded[0]
@@ -209,17 +173,8 @@ class FoldResult:
         )
 
 
-# -- finding the returns ---------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class _Way:
-    """A return found: the column's feed ``returned``, traced to the column's ``product``
-    of ``role``. ``via`` lies between the product and the tee (every unit of the way when
-    there is no tee), ``after`` between the tee and the column, both in flow order;
-    ``tee_outlet`` is the tee's outlet on the way; ``streams`` the way's streams in flow
-    order."""
-
     column: str
     returned: str
     product: str
@@ -233,18 +188,12 @@ class _Way:
 
 
 def _products(build: ForkBuild, column: str) -> dict[str, str]:
-    """The column's product streams with their roles (:meth:`ForkBuild.products_of`, the
-    one table that the product trace of D0 reads too)."""
     return build.products_of(column)
 
 
 def _trace(build: ForkBuild, column: str, feed: str) -> _Way | None:
-    """The way from a feed of ``column`` back to one of its products, if the feed is a
-    return (see the module's text); else None."""
     products = _products(build, column)
     stream, tee, tee_outlet = feed, None, None
-    # going upstream, ``near`` gets the units met before the tee (between the tee and the
-    # column), ``far`` those met after it (between the product and the tee)
     near: list[str] = []
     far: list[str] = []
     streams = [feed]
@@ -295,7 +244,6 @@ def _trace(build: ForkBuild, column: str, feed: str) -> _Way | None:
 
 
 def _ways(build: ForkBuild) -> list[_Way]:
-    """Every return of the build, by column and feed in the build's order."""
     found = []
     for column, feeds in build.column_feeds.items():
         for feed in feeds:
@@ -314,8 +262,6 @@ def _typed(build: ForkBuild, units: Iterable[str]) -> list[dict[str, str]]:
 
 
 def _user_added(sheet: Any, build: ForkBuild, way: _Way) -> list[dict[str, Any]]:
-    """The entries under ``answers_to_questions`` that name the returned stream or the
-    tee (its split)."""
     if sheet is None:
         return []
     hits = []
@@ -342,11 +288,6 @@ def _ir_problems(
     unit_view: Mapping[str, Any],
     topology: Mapping[str, Any],
 ) -> list[str]:
-    """Where step 7, step 9 or the build's own skips disagree with the build about the
-    returned stream: step 7 lists it once in the tee's ``streams_out`` (to the column) and
-    once in the column's ``streams_in`` (from the tee), and nowhere else; step 9 holds its
-    name (the build's) once in the tee's ``products`` and once in the column's ``feeds``,
-    and nowhere else; no ``skip`` of the build names it."""
     key, tee, column = way.returned, str(way.tee), way.column
     problems = []
     name = build.streams.get(key)
@@ -410,8 +351,6 @@ def _verdict(
     unit_view: Mapping[str, Any],
     topology: Mapping[str, Any],
 ) -> tuple[str, str, dict[str, Any]] | None:
-    """The stop of a return (its code, its reason and what the question adds), or None
-    when the rule folds it."""
     if way.role in BOTTOM_ROLES:
         return BOILUP_CODE, BOILUP_REASON, {}
     if way.role != FOLDED_ROLE:
@@ -440,7 +379,6 @@ def _verdict(
 
 
 def _names(build: ForkBuild, way: _Way) -> dict[str, str]:
-    """The build's name of each unit and stream of a way, by key."""
     units = [way.column, *way.via, *([way.tee] if way.tee else []), *way.after]
     streams = [*way.streams, *_onward(build, way)]
     names = {u: build.units[u].name for u in units if u in build.units}
@@ -475,9 +413,6 @@ def _question(
     }
 
 
-# -- the fold --------------------------------------------------------------------------------
-
-
 def _fold(
     way: _Way,
     build: ForkBuild,
@@ -485,8 +420,6 @@ def _fold(
     topo: dict[str, Any],
     folded: ForkBuild,
 ) -> dict[str, Any]:
-    """Take the returned stream out of the copies (step 7, step 9, the build); return what
-    was taken out."""
     key, tee, column = way.returned, str(way.tee), way.column
     name = build.streams[key]
     units = {str(u.get("unit_id")): u for u in view["units_unit_view"]}
@@ -526,8 +459,6 @@ def _item(word: str) -> str:
 def _dropped_reason(
     write: Mapping[str, Any], way: _Way, build: ForkBuild
 ) -> str | None:
-    """Why a write of the fork's build goes with the fold, if it does: it writes the
-    returned stream, or the split of the tee (which names the removed outlet)."""
     code = str(write.get("code", ""))
     key, tee = way.returned, str(way.tee)
     name = build.streams.get(key, key)
@@ -546,7 +477,6 @@ def _dropped_reason(
 
 
 def _sheet_entries(sheet: Any, build: ForkBuild, way: _Way) -> list[dict[str, Any]]:
-    """The sheet's entries that name the returned stream, and what became of each."""
     if sheet is None:
         return []
     found = []
@@ -583,9 +513,6 @@ def _sheet_entries(sheet: Any, build: ForkBuild, way: _Way) -> list[dict[str, An
 
 
 def unit_cycles(unit_view: Mapping[str, Any]) -> list[list[str]]:
-    """The cycles of the unit view's graph (``completion.ir_graph``,
-    ``completion.simple_cycles``), each as its unit ids starting at its smallest id; each
-    cycle once (parallel streams give one), sorted."""
     graph = ir_graph(unit_view)
     found = set()
     for cycle in simple_cycles(graph):
@@ -602,11 +529,6 @@ def fold_returns(
     *,
     sheet: Any = None,
 ) -> FoldResult:
-    """Find the drawn returns of the fork's record and fold those that the rule allows (see
-    the module's text). ``unit_view`` and ``topology`` are the parsed
-    ``step7_unit_view.json`` and ``step9_topology.json``; ``build`` is the read build;
-    ``sheet`` the answer sheet (``answers.AnswerSheet``; None: no stop on a ``user_added``
-    answer and no sheet entries in the record). Works on copies."""
     view = copy.deepcopy(dict(unit_view))
     topo = copy.deepcopy(dict(topology))
     folded = copy.deepcopy(build)
@@ -670,8 +592,6 @@ def fold_returns(
             )
         )
     stops.sort(key=lambda item: item.code != BOILUP_CODE)
-    # The cycles only without a stop: with one, no record is written, and ir_graph raises
-    # on step 7's ends that disagree before the stop not_in_ir is given (R38, case (c)).
     cycles = (
         {} if stops else {"before": unit_cycles(unit_view), "after": unit_cycles(view)}
     )
@@ -688,12 +608,8 @@ def fold_returns(
 
 
 def dump_json(obj: Any) -> bytes:
-    """A folded JSON file's bytes: two-space indent, UTF-8, one line end at the end.
-    Nothing is sorted, so the fork's order stays."""
     return (json.dumps(obj, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 
-
-# -- the structure step ----------------------------------------------------------------------
 
 DELETE_FEED = "DeleteFeedStream"
 REMOVE_STREAM = "MaterialStreams.Remove"
@@ -707,8 +623,6 @@ READS: Mapping[str, tuple[tuple[str, str, str], ...]] = {
         ("unit_operation", "AttachedProducts.Names", "get"),
     ),
 }
-"""The two calls of the structure step, each with the registry entries of what is read
-back after it (and, for the removal of the stream, before it)."""
 GONE_BEFORE = (
     "not made: the stream was gone before the call; the tray section's DeleteFeedStream"
     " removes the feed and its exported main-flowsheet stream (registry"
@@ -717,11 +631,6 @@ GONE_BEFORE = (
 
 
 def structure_calls(fold: FoldResult) -> list[dict[str, Any]]:
-    """The structure step's COM calls on the work copy of the case, in order: per fold,
-    the removal of the returned feed from the column's tray section
-    (``DeleteFeedStream`` of the column flowsheet's ``FeedStreams.Item``), then the removal
-    of the returned stream from the main flowsheet. The names are those that step 9 reads
-    back. ``expect`` holds what :func:`apply_structure` reads back."""
     calls = []
     for item in fold.folds:
         column, stream = item.hysys["column"], item.hysys["returned"]
@@ -769,8 +678,6 @@ def _uses(call: Mapping[str, Any]) -> list[tuple[str, str, str]]:
 
 
 def _refused(call: Mapping[str, Any], registry: Any) -> list[str]:
-    """Why a call may not be made: it is not one of the step's two calls, or a member it
-    calls or reads back is not verified in the registry."""
     member = call.get("member")
     if member not in READS:
         return [f"{member!r} is not a call of the structure step ({sorted(READS)})"]
@@ -778,9 +685,6 @@ def _refused(call: Mapping[str, Any], registry: Any) -> list[str]:
 
 
 def refusals(calls: Sequence[Mapping[str, Any]], registry: Any) -> list[str]:
-    """Why the structure step's ``calls`` may not be made, call by call: what
-    :func:`apply_structure` refuses on, for a caller that checks before it opens the case
-    (stage ``d0``'s ``make_fold``). Empty when every call may be made."""
     return [problem for call in calls for problem in _refused(call, registry)]
 
 
@@ -807,7 +711,6 @@ def _make(case: Any, lookup: Callable[[str, str], Any], call: Mapping[str, Any])
 
 
 def _listed(collection: Any) -> list[str]:
-    """``collection.Names`` as strings (None counts as empty)."""
     raw = collection.Names
     return [] if raw is None else [str(name) for name in raw]
 
@@ -823,15 +726,11 @@ def _read(
     *,
     place: bool = True,
 ) -> list[str] | None:
-    """One read-back into ``line``; a failed read is recorded with the place of its raise
-    (``traceback``), a session error raised. ``place=False`` for a read whose failure
-    fails no check: its text alone, so that a tolerated read never gives the stage's
-    public record a code place."""
     try:
         value = read()
     except SessionError:
         raise
-    except Exception as error:  # a COM error or a failed lookup: recorded
+    except Exception as error:
         entry = {"error": _error(error)}
         if place:
             entry["traceback"] = traceback_text(error)
@@ -851,7 +750,6 @@ def _apply(
     call: dict[str, Any],
     line: dict[str, Any],
 ) -> None:
-    """Make one call and read back into ``line``."""
     expect = call.get("expect") or {}
     if call["member"] == REMOVE_STREAM:
         before = _read(
@@ -871,9 +769,9 @@ def _apply(
             _make(case, lookup, call)
         except SessionError:
             raise
-        except Exception as error:  # a COM error or a failed lookup ends the step
+        except Exception as error:
             line["error"] = _error(error)
-            line["traceback"] = traceback_text(error)  # the place of the raise
+            line["traceback"] = traceback_text(error)
             return
         line["made"] = True
     if call["member"] == DELETE_FEED:
@@ -883,7 +781,7 @@ def _apply(
             "attached_feeds",
             lambda: _listed(lookup("operation", column).AttachedFeeds),
         )
-        _read(  # read for the record; its failure fails no check
+        _read(
             line,
             "feed_stages",
             lambda: _listed(lookup("tray_section", str(call["object"])).FeedStages),
@@ -923,23 +821,6 @@ def apply_structure(
     log: Callable[[str, dict[str, Any]], None],
     registry: Any = None,
 ) -> list[dict[str, Any]]:
-    """Make the structure step's calls (:func:`structure_calls`) on the open work copy
-    ``case`` and read back after each; one line per call, logged as ``fold_structure``:
-    ``call``, ``made``, ``ok``, ``read_back``, ``error`` (and ``note`` for a call not
-    made; ``traceback`` beside the ``error`` of a call or of a read that raised, the place
-    of its raise, except for the read of ``FeedStages``, whose failure fails no check
-    and keeps its text alone). After the tray section's removal of the feed, the column's
-    ``AttachedFeeds`` must not hold the returned stream. The stream's removal is made only when
-    ``MaterialStreams.Names`` still holds it (else the line is not made and says why);
-    after it the stream must be gone, and the tee's ``AttachedProducts`` must be the
-    onward streams.
-
-    ``lookup`` is the spec loop's (``status.make_lookup``). ``registry`` defaults to the
-    shipped one: a call whose member, or a member it reads back, is not verified there is
-    refused, and then no call of the step is made. The first call that fails, or whose
-    read-back is not as expected, ends the step. A session error (a deadline) is raised
-    again once its line is logged, with the lines so far as the error's
-    ``fold_structure``. No hold is taken and no release made: the caller decides."""
     registry = load_registry() if registry is None else registry
     copies = [copy.deepcopy(dict(call)) for call in calls]
     refused = [_refused(call, registry) for call in copies]

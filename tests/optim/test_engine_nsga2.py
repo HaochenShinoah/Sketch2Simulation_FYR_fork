@@ -21,42 +21,30 @@ from sketch2sim.optim.evaluator import ORIGINS
 
 CRASH_CENTRE = np.array([0.5, 0.0, 0.0])
 CRASH_RADIUS = 0.35
-"""The crash ball: about 4.5 % of the cube, on the middle of ZDT1's Pareto set."""
 
 X1_MIN = 0.1
 S1_SCALE = 0.5
-"""The slack of the constrained variant: s1 = x1 - X1_MIN, scaled by S1_SCALE."""
 
 ZDT1_REFERENCE = (11.0, 11.0)
-"""The test problem's "published" point: every ZDT1 value in d = 3 lies below it."""
 
 PASSED_REFERENCE = (1.1, 1.1)
-"""A reference passed in, as point 13's pooled point would be."""
 
 TIMED_EVALUATIONS = 200
 TIME_LIMIT_S = 30.0
-"""The task's limit: a run of 200 evaluations in under about 30 s."""
 
 FRONT_SEED = 3
 FRONT_EVALUATIONS = 300
 MIN_CRASHED = 5
-"""The front test's run, and the crashed rows it must contain to mean anything."""
 
 HV_REL_TOL = 1e-12
-"""The incremental hypervolume against moocore over every feasible point at once."""
 
 BRANIN_CURRIN_EVALUATIONS = 150
-"""The short run on the multi-objective module's BraninCurrin."""
 
 TIMING_KEYS = ("generation_s", "generation_acq_s", "acq_s_mean", "wall_s")
-"""The summary's times: the only entries a repeated seed may change."""
 
 
 @dataclass(frozen=True)
 class Zdt1Ball:
-    """ZDT1 in d = 3 (minimized) with a crash ball of radius CRASH_RADIUS around
-    CRASH_CENTRE; ``constrained`` adds the slack s1 = x1 - ``x1_min``."""
-
     constrained: bool = False
     x1_min: float = X1_MIN
     literature_ref_point: tuple[float, ...] | None = ZDT1_REFERENCE
@@ -126,9 +114,6 @@ def _without_acq(rows: list[dict]) -> list[dict]:
     return [{k: v for k, v in r.items() if k != "acq_s"} for r in rows]
 
 
-# -- the named constants ---------------------------------------------------------------------
-
-
 def test_constants() -> None:
     assert nsga2.POP_SIZE == 50
     assert 40 <= nsga2.POP_SIZE <= 60
@@ -140,9 +125,6 @@ def test_constants() -> None:
     assert nsga2.BASE_FIRST is True
     assert nsga2.PUBLISHED_REFERENCE_ATTRIBUTE == "literature_ref_point"
     assert nsga2.PUBLISHED_MAX_HV_ATTRIBUTE == "literature_max_hv"
-
-
-# -- one outcome in pymoo's terms ------------------------------------------------------------
 
 
 def test_a_converged_point_gives_minus_its_scaled_slack() -> None:
@@ -261,7 +243,6 @@ def test_survival_puts_every_crashed_point_after_every_converged_point(
     from pymoo.core.problem import Problem
     from pymoo.operators.survival.rank_and_crowding import RankAndCrowding
 
-    # a crashed point's objectives would dominate every other point
     monkeypatch.setattr(nsga2, "FAILED_OBJECTIVE", -1.0e6)
     spec = Zdt1Ball(constrained=True).spec()
     outcomes = [
@@ -282,16 +263,13 @@ def test_survival_puts_every_crashed_point_after_every_converged_point(
     order = RankAndCrowding().do(
         problem, population, n_survive=len(outcomes), return_indices=True
     )
-    assert set(order[:2]) == {1, 4}  # the feasible points
-    assert order[2:4] == [2, 5]  # the converged infeasible ones by their violation
-    assert set(order[4:]) == {0, 3}  # the crashed points last
+    assert set(order[:2]) == {1, 4}
+    assert order[2:4] == [2, 5]
+    assert set(order[4:]) == {0, 3}
     survivors = RankAndCrowding().do(
         problem, population, n_survive=4, return_indices=True
     )
     assert sorted(survivors) == [1, 2, 4, 5]
-
-
-# -- runs -----------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -380,7 +358,6 @@ def test_seeded_runs_repeat_exactly() -> None:
         first.run["provenance"]["source_run_id"]
         != again.run["provenance"]["source_run_id"]
     )
-    # the base row is the same in every seed; the random members differ
     assert first.rows[0]["x"] == other.rows[0]["x"]
     assert [r["x"] for r in first.rows[1:]] != [r["x"] for r in other.rows[1:]]
 
@@ -390,7 +367,6 @@ def test_crashed_points_never_enter_the_final_front(
     constrained: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _needs_pymoo()
-    # a crashed point's objectives would dominate every converged point
     monkeypatch.setattr(nsga2, "FAILED_OBJECTIVE", -1.0e6)
     result = nsga2.run_nsga2(
         Zdt1Ball(constrained=constrained), FRONT_SEED, FRONT_EVALUATIONS
@@ -450,14 +426,12 @@ def test_the_hypervolume_curves_and_the_front() -> None:
         assert curve[-1] == pytest.approx(
             multi_objective_hypervolume(points, reference), rel=HV_REL_TOL
         )
-    # the base row (0.25, 0.25, 0.25) is feasible and lies inside the published box only
     base = result.rows[0]["metrics"]
     assert summary["hv_published"][0] == pytest.approx(
         (ZDT1_REFERENCE[0] - base["f1"]) * (ZDT1_REFERENCE[1] - base["f2"]),
         rel=HV_REL_TOL,
     )
     assert summary["hv_passed"][0] == 0.0
-    # the run's front is moocore's non-dominated set of the feasible rows
     ids = sorted(feasible)
     kept = moocore.is_nondominated(points)
     assert summary["front_eval_ids"] == [i for i, k in zip(ids, kept) if k]
@@ -533,7 +507,6 @@ def test_files_written_under_tmp_path(tmp_path) -> None:
         "eta": nsga2.SBX_ETA,
         "prob": nsga2.SBX_PROB,
     }
-    # the curves recomputed from the stored rows, as point 13's reports do
     stored = load_rows(folder)
     for key, reference in (
         ("hv_passed", PASSED_REFERENCE),

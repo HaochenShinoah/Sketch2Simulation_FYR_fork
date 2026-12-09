@@ -19,7 +19,6 @@ from tests.optim.agents_guard import (
 openai = pytest.importorskip("openai")
 _sdk_errors = pytest.importorskip("openai._exceptions")
 transport = getattr(_sdk_errors, "httpx2", None) or getattr(_sdk_errors, "httpx")
-"""The transport module that the installed SDK imports: its exceptions are the causes it keeps."""
 
 pytestmark = pytest.mark.usefixtures("no_live_llm")
 
@@ -78,7 +77,6 @@ def record_text(log_dir: Path, outcome) -> str:
 
 
 def _raised(error: BaseException, cause: BaseException) -> BaseException:
-    """``error`` as ``raise error from cause`` leaves it (the SDK's ``_base_client``)."""
     try:
         raise error from cause
     except type(error) as raised:
@@ -86,13 +84,10 @@ def _raised(error: BaseException, cause: BaseException) -> BaseException:
 
 
 def connection_error(text: str = NAME_LOOKUP):
-    """The SDK's error of a transport failure that is not a timeout, with the transport's exception as its cause."""
     return _raised(openai.APIConnectionError(request=REQUEST), transport.ConnectError(text))
 
 
 class FakeTime:
-    """The harness's clock and sleep: the clock moves only when the harness sleeps."""
-
     def __init__(self):
         self.now = 0.0
         self.slept: list[float] = []
@@ -106,8 +101,6 @@ class FakeTime:
 
 
 class TimeOf:
-    """The ``time`` module as the harness sees it, with ``monotonic`` read from a ``FakeTime``."""
-
     def __init__(self, fake: FakeTime):
         self._fake = fake
 
@@ -131,9 +124,6 @@ def fake_time(monkeypatch) -> FakeTime:
     return fake
 
 
-# -- the table: A1, A2 and A3 wait; no other agent does ------------------------------------------
-
-
 def test_the_table_gives_a1_a2_and_a3_their_waits_and_no_other_agent_any():
     assert dict(h.CONNECTION_WAITS_S) == {agent: TABLE for agent in WAITING}
     assert all(h._connection_waits(waits) == waits for waits in h.CONNECTION_WAITS_S.values())
@@ -146,7 +136,7 @@ def test_a_real_wait_in_a_test_is_refused_by_the_guard(log_dir):
     fake = ScriptedModel(connection_error(), GOOD)
     with pytest.raises(AssertionError, match="a real wait of 120 s in a test"):
         call(AgentContext(log_dir=log_dir, call=fake))
-    assert len(fake.calls) == 1  # the try after the wait was not made
+    assert len(fake.calls) == 1
 
 
 @pytest.mark.parametrize("kwargs", [{}, {"connection_waits_s": None}], ids=["left_out", "None"])
@@ -156,7 +146,7 @@ def test_a1_a2_and_a3_wait_by_the_table_and_send_the_same_message(log_dir, fake_
     out = call(AgentContext(log_dir=log_dir, call=fake), agent=agent, **kwargs)
     assert (out.source, out.fallback_reason, out.tries) == ("llm", None, 3)
     assert fake_time.slept == [120.0, 240.0]
-    assert [c["user_prompt"] for c in fake.calls] == [USER] * 3  # no feedback block
+    assert [c["user_prompt"] for c in fake.calls] == [USER] * 3
     got = lines(log_dir)
     assert [x["agent"] for x in got] == [agent] * 3
     assert [x.get("wait_before_s") for x in got] == [None, 120.0, 240.0]
@@ -165,7 +155,7 @@ def test_a1_a2_and_a3_wait_by_the_table_and_send_the_same_message(log_dir, fake_
     assert tuple(got[1]) == h.TRY_FIELDS + ("wait_before_s", "error_cause")
     assert tuple(got[2]) == h.TRY_FIELDS + ("wait_before_s",)
     text = record_text(log_dir, out)
-    assert "wait_before_s" not in text and "error_cause" not in text  # the call record keeps its keys
+    assert "wait_before_s" not in text and "error_cause" not in text
 
 
 @pytest.mark.parametrize("agent", NOT_WAITING)
@@ -180,9 +170,6 @@ def test_an_agent_without_an_entry_never_waits(log_dir, fake_time, agent):
     assert all(tuple(x) == h.TRY_FIELDS + ("error_cause",) for x in lines(log_dir))
 
 
-# -- (c) the cause of a try's error -------------------------------------------------------------
-
-
 def test_a_connection_errors_line_holds_its_cause(log_dir, fake_time):
     fake = ScriptedModel(connection_error(), GOOD)
     out = call(AgentContext(log_dir=log_dir, call=fake), agent="A4")
@@ -191,7 +178,7 @@ def test_a_connection_errors_line_holds_its_cause(log_dir, fake_time):
     assert (first["outcome"], first["error_class"]) == ("llm_error", "APIConnectionError")
     assert first["error_cause"] == {"class": "ConnectError", "text": NAME_LOOKUP}
     assert tuple(first) == h.TRY_FIELDS + ("error_cause",)
-    assert tuple(second) == h.TRY_FIELDS  # the accepted try's line is what it was
+    assert tuple(second) == h.TRY_FIELDS
 
 
 def test_an_error_without_a_cause_holds_error_cause_null(log_dir, fake_time):
@@ -219,14 +206,11 @@ def test_the_cause_text_holds_no_key_no_header_value_and_no_query(log_dir, fake_
         assert DUMMY_KEY not in path.read_text(encoding="utf-8"), path.name
 
 
-# -- (a) and (b) the waits, the message sent again, the budget and the duration ----------------------
-
-
 def test_the_resent_message_is_the_one_of_the_try_before_with_its_feedback(log_dir, fake_time):
     fake = ScriptedModel(BAD, connection_error(), GOOD)
     out = call(AgentContext(log_dir=log_dir, call=fake))
     assert (out.source, out.tries) == ("llm", 3)
-    assert fake_time.slept == [120.0]  # after the connection error only
+    assert fake_time.slept == [120.0]
     first, second, third = (c["user_prompt"] for c in fake.calls)
     assert first == USER and "size must be positive" in second and third == second
     assert [x.get("wait_before_s") for x in lines(log_dir)] == [None, None, 120.0]
@@ -255,10 +239,6 @@ def test_past_the_schedules_end_its_last_wait_comes_again(log_dir, fake_time, sc
     ids=["no_room_for_the_first_wait", "room_for_one_wait", "the_table_and_A2s_pin"],
 )
 def test_a_wait_is_counted_in_the_budget(log_dir, fake_time, kwargs, deadline_s, budget, tries, slept):
-    """With waits of 100 s and a deadline of 60 s, try 2 needs 0 + 100 + 60 s: it does not fit 150 s,
-    and is not started, with no wait made; it fits 200 s, and try 3 needs 100 + 100 + 60 s, which does
-    not. With A2's table and its pinned deadline of 300 s, try 2 needs 0 + 120 + 300 s, which fits
-    500 s, and try 3 needs 120 + 240 + 300 s, which does not."""
     fake = ScriptedModel(connection_error(), connection_error(), GOOD)
     out = call(AgentContext(log_dir=log_dir, call=fake, deadline_s=deadline_s), budget_s=budget, **kwargs)
     assert (out.source, out.fallback_reason, out.tries) == ("fallback", "deadline", tries)
@@ -277,16 +257,13 @@ def test_with_an_empty_schedule_the_same_budget_starts_every_try(log_dir, fake_t
 
 
 def test_the_wait_is_no_part_of_the_trys_duration(log_dir, fake_time, monkeypatch):
-    monkeypatch.setattr(h, "time", TimeOf(fake_time))  # the try's own clock reads the fake time too
+    monkeypatch.setattr(h, "time", TimeOf(fake_time))
     fake = ScriptedModel(connection_error(), GOOD)
     out = call(AgentContext(log_dir=log_dir, call=fake))
     assert (out.source, out.tries) == ("llm", 2) and fake_time.slept == [120.0]
     first, second = lines(log_dir)
     assert second["wait_before_s"] == 120.0
-    assert (first["duration_s"], second["duration_s"]) == (0.0, 0.0)  # 120.0 if the wait were in the try
-
-
-# -- every other outcome keeps its path, with A2's waits in force -------------------------------------
+    assert (first["duration_s"], second["duration_s"]) == (0.0, 0.0)
 
 
 @pytest.mark.parametrize(
@@ -301,8 +278,6 @@ def test_the_wait_is_no_part_of_the_trys_duration(log_dir, fake_time, monkeypatc
     ids=["rejected", "LLMError", "OSError", "pin_not_kept", "deadline"],
 )
 def test_every_other_outcome_keeps_its_path(log_dir, fake_time, first, feedback, deadline_s):
-    """The SDK's request timeout (``APITimeoutError``) left this list with FIX-AGENTS, task 1: it
-    waits as a connection error does (``tests/optim/test_fix_agents_timeout_waits.py``)."""
     fake = ScriptedModel()
     if first == "blocked":
         first = fake.block(GOOD)
@@ -318,9 +293,6 @@ def test_every_other_outcome_keeps_its_path(log_dir, fake_time, first, feedback,
     assert all("wait_before_s" not in x for x in lines(log_dir))
 
 
-# -- an empty schedule: the behaviour before the waits ----------------------------------------------
-
-
 @pytest.mark.parametrize("empty", [(), []], ids=["tuple", "list"])
 def test_with_an_empty_schedule_a_connection_error_takes_the_path_it_took_before(log_dir, fake_time, empty):
     fake = ScriptedModel(connection_error(), connection_error(), connection_error())
@@ -331,9 +303,9 @@ def test_with_an_empty_schedule_a_connection_error_takes_the_path_it_took_before
         assert f"try {n} of 3" in sent["user_prompt"]
         assert "The call failed before an answer arrived (APIConnectionError: Connection error.)" in sent["user_prompt"]
     got = lines(log_dir)
-    assert all(tuple(x) == h.TRY_FIELDS + ("error_cause",) for x in got)  # the one new key, on error lines only
+    assert all(tuple(x) == h.TRY_FIELDS + ("error_cause",) for x in got)
     text = record_text(log_dir, out)
-    assert "error_cause" not in text and "wait_before_s" not in text  # the call record keeps its keys
+    assert "error_cause" not in text and "wait_before_s" not in text
 
 
 @pytest.mark.parametrize("schedule", [[-1.0], [True], ["60"], [float("nan")], [float("inf")], "60", 60])

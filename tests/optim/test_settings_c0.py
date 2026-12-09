@@ -92,7 +92,7 @@ def test_settings_resolved_has_the_contract_shape(cs4_workbook, image, runs_root
         [0.19925, 0.06722], abs=5e-6
     )
     assert data["blank_required"] == [] and data["blank_rows_filled_by_C11"] == []
-    json.loads(canonical_json(data))  # no NaN, serializable
+    json.loads(canonical_json(data))
 
 
 def test_the_hash_ignores_read_time_and_excel_resaves(
@@ -183,7 +183,7 @@ def test_the_change_report_says_whether_a_new_search_starts(
     assert new.report.new_search is True
 
     history = sorted(p.name for p in (runs_root / "cs4_v12" / "settings").iterdir())
-    assert len(history) == 3  # first, kept, new; the unchanged re-run added none
+    assert len(history) == 3
 
 
 def test_search_identity_exclusions_follow_the_schemas():

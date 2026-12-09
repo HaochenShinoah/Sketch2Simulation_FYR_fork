@@ -18,7 +18,6 @@ from tests.optim.fake_hysys import FakeHysys
 R_GAS = 8.314462618
 SENTINEL = -32767.0
 
-# -- the stand-in token list (until tools/paper/no_cs4_tokens.txt of P-S1 is on sprint/int-gen-1)
 CS4_NAME_TOKENS = (
     "cs4", "CS4", "HDA", "R-101", "H-101", "T-101", "V-101", "V-102", "V-103", "C-101",
     "E-101", "P-101", "RCY-1", "RCY-2", "m1_cs4", "run6", "run 6", "probe11", "probe16",
@@ -29,15 +28,11 @@ CS4_NUMBER_TOKENS = ("655", "1.5", "2.3", "2.8", "0.6")
 
 
 def cs4_hits(text: str) -> list[str]:
-    """The cs4 tokens in a text: names as written, species in any case, numbers alone."""
     hits = [t for t in CS4_NAME_TOKENS if t in text]
     low = text.lower()
     hits += [t for t in CS4_SPECIES_TOKENS if re.search(rf"\b{t}\b", low)]
     hits += [t for t in CS4_NUMBER_TOKENS if re.search(rf"(?<![\w.]){re.escape(t)}(?![\w.]*\d)", text)]
     return hits
-
-
-# -- the fake COM objects ------------------------------------------------------------------------
 
 
 class Names(list):
@@ -83,7 +78,7 @@ class Stream:
         self.name, self.order = name, order
         self.T: float | None = None
         self.P: float | None = None
-        self.flows: dict[str, float] | None = None  # kmol/s
+        self.flows: dict[str, float] | None = None
 
     def set(self, T: float, P: float, flows: Mapping[str, float]) -> None:
         self.T, self.P, self.flows = T, P, {c: float(flows.get(c, 0.0)) for c in self.order}
@@ -214,12 +209,8 @@ class Case:
 
 
 class StepFakeHysys(FakeHysys):
-    """A ``FakeHysys`` with a second, invented flowsheet for the reaction step: a feed
-    stream, plug-flow beds in series (a cooled link between two beds) and their streams.
-    A release solves each bed that has a reaction set and a length above zero."""
-
-    DT_AD = 80.0  # K, the fixture's adiabatic rise
-    V_SCALE = 4.0  # m3, the fixture's volume scale
+    DT_AD = 80.0
+    V_SCALE = 4.0
 
     def __init__(self, *, order: tuple[str, ...], base: str, product: str, beds: list[tuple[str, str, str]],
                  feed: tuple[str, float, float, Mapping[str, float]], link_cooling_K: float = 30.0) -> None:
@@ -261,24 +252,13 @@ class StepFakeHysys(FakeHysys):
 
 
 class FakeBlock:
-    """The door's ``logged_block`` as the step calls it: ``call(label, fn, record)``, logged
-    before and after; ``hold``, ``release`` (one solve, the solver then idle), ``wait_idle``.
-    Every label must be a registry id with status verified or recorded.
-
-    ``hold``, ``release`` and ``wait_idle`` keep the door's three checks (``LoggedBlock`` of
-    ``sketch2sim/optim/spec_loop/writer.py``, read at the build 02ebc53; REVIEW_C R18): a
-    second hold, a release with no hold, and a wait under the block's own hold each raise
-    ``SessionError`` with the door's words. ``hold`` returns the hold's number (1, 2, ...)."""
-
     def __init__(self, hysys: StepFakeHysys) -> None:
         self.hysys = hysys
         self.case = hysys.step_case
         self.log: list[dict[str, Any]] = []
         self.registry = {m.id: m.status for m in load_registry().members}
         self.holds = 0
-        """Holds taken so far (the door counts them: each hold's number is the next one)."""
         self.hold_no = 0
-        """The number of the hold the block now takes; 0 when the solver is free."""
 
     def call(self, label: str, fn: Callable[[], Any], record: Mapping[str, Any]) -> Any:
         status = self.registry.get(label)
@@ -313,8 +293,6 @@ class FakeBlock:
         self.log.append({"label": "wait_idle"})
         return {"seconds": 0.0, "settle_reads": 0}
 
-
-# -- an invented case ------------------------------------------------------------------------------
 
 ORDER = ("Comp-A", "Comp-B", "Comp-C")
 
@@ -361,15 +339,11 @@ def fake(beds: list[tuple[str, str, str]], T: float = 300.0) -> StepFakeHysys:
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# -- P-S1's token list (the brief, task 2: once tools/paper/no_cs4_tokens.txt is on sprint/int-gen-1, test (b) reads
-# it; the stand-in list above stays as a second floor, since it also holds numbers of fewer than four digits)
 NO_CS4 = ROOT / "tools" / "paper" / "audit_no_cs4.py"
 NO_CS4_TOKENS = ROOT / "tools" / "paper" / "no_cs4_tokens.txt"
 
 
 def p_s1_matcher(monkeypatch: Any) -> Any:
-    """P-S1's ``Matcher`` over its token list, its module loaded from its file as B-S1's tests load it. Skips on a tree
-    without P-S1's audit (R-S1's own branch holds neither file; the builds of sprint/int-gen-1 hold both)."""
     if not (NO_CS4.is_file() and NO_CS4_TOKENS.is_file()):
         pytest.skip("tools/paper/audit_no_cs4.py or its token list is not in this tree")
     spec = importlib.util.spec_from_file_location("_r_s1_audit_no_cs4", NO_CS4)

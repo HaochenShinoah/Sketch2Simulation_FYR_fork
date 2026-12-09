@@ -23,7 +23,6 @@ ORIGINS: tuple[tuple[str, str], ...] = (
     ("web", "saved web page"),
     ("user_added", "user answer added after a failure"),
 )
-"""The closed list of origins (STRUCTURE.md section 7): ``source`` and its name in tables."""
 NAME_IN_TABLES = dict(ORIGINS)
 KEY_FIELDS = ("object_kind", "object_name", "member")
 VALUE_FIELDS = ("value", "unit", "source", "ref")
@@ -31,14 +30,13 @@ HANDOVER = Path("base") / "handover.json"
 BASE_ACCEPTANCE = Path("base") / "acceptance.json"
 CSV_COLUMNS = ("source", "name_in_tables", "object_kind", "object_name", "member", "value", "unit", "ref", "row")
 SECTION_REMARK = "a published design exists; its feed is a solved stream of that design"
-"""The remark of every run on cs4's separation section (USER_SHEET.md section 7, point 6)."""
 SECTION_ROW = "section feed from the published solution"
 COLD_SEED_BY = "step:recycle"
 COLD_SEED_ROW = "cold seed"
 
 
 class Refused(Exception):
-    """A file that is missing or cannot be read (exit 2)."""
+    pass
 
 
 @dataclass
@@ -54,7 +52,6 @@ class Report:
     cold_seeds: list[tuple[str, str, str]] = field(default_factory=list)
 
     def row(self, entry: Mapping[str, Any]) -> str:
-        """The extra row of a value: the section feed, a cold seed, or none."""
         key = _key(entry)
         if key in self.section_feed:
             return SECTION_ROW
@@ -102,8 +99,6 @@ def _sha256(path: Path) -> str:
 
 
 def _acceptance(run: Path) -> Mapping[str, Any]:
-    """The acceptance record of the base: the base folder's copy, else the newest accepted
-    one under ``accept/`` (run ids begin with a UTC time stamp)."""
     if (run / BASE_ACCEPTANCE).is_file():
         return _json(run / BASE_ACCEPTANCE)
     root = run / "accept"
@@ -121,8 +116,6 @@ def _key(entry: Mapping[str, Any]) -> tuple[str, str, str]:
 
 
 def _answers_path(run: Path, given: Path | None) -> Path:
-    """The sheet's ``answers.json`` of a section run: ``given``, else the ``--answers`` of
-    ``run_case_command.json``, looked for as written, then from each folder above the run."""
     if given is not None:
         if not given.is_file():
             raise Refused(f"the answers file {given} does not exist")
@@ -132,7 +125,7 @@ def _answers_path(run: Path, given: Path | None) -> Path:
     inputs = data.get("inputs") if isinstance(data, Mapping) else None
     recorded = inputs.get("answers") if isinstance(inputs, Mapping) else None
     if isinstance(recorded, Mapping) and isinstance(recorded.get("path"), str) and Path(recorded["path"]).is_file():
-        return Path(recorded["path"])  # the path the chain resolved and hashed
+        return Path(recorded["path"])
     argv = data.get("argv") if isinstance(data, Mapping) else None
     written = None
     if isinstance(argv, list):
@@ -152,7 +145,6 @@ def _answers_path(run: Path, given: Path | None) -> Path:
 
 
 def _recycle_ranges(steps: Path) -> list[tuple[float, float]]:
-    """The ``write_seq`` ranges of the recycle step's records in ``steps/`` (STRUCTURE.md 4.6)."""
     out: list[tuple[float, float]] = []
     for path in sorted(steps.glob("*_recycle.json")) if steps.is_dir() else []:
         record = _json(path)
@@ -173,7 +165,6 @@ def _feed_ids(answers: Any) -> set[str]:
 
 
 def check(run_folder: str | Path, answers: str | Path | None = None) -> Report:
-    """Read the run folder and make the checks (four; five in a section run)."""
     run = Path(run_folder)
     handover = _json(run / HANDOVER)
     if not isinstance(handover, Mapping) or not isinstance(handover.get("values"), list):
@@ -189,7 +180,6 @@ def check(run_folder: str | Path, answers: str | Path | None = None) -> Report:
     log = _lines(log_path)
     report = Report(run, [dict(v) for v in values], build_run_id=build, write_log=log_path)
 
-    # 1. the write log's hash
     digest = _sha256(log_path)
     chain = handover.get("chain") if isinstance(handover.get("chain"), Mapping) else {}
     problems = []
@@ -199,7 +189,6 @@ def check(run_folder: str | Path, answers: str | Path | None = None) -> Report:
         problems.append(f"the acceptance record's inputs.write_log_sha256 is {inputs.get('write_log_sha256')}")
     report.checks.append(("the write log hashes to its recorded SHA-256", not problems, problems))
 
-    # 2. each value is the last good write of its key
     last: dict[tuple[str, str, str], Mapping[str, Any]] = {}
     for line in log:
         if line.get("ok") is True and line.get("read_back_ok") is True:
@@ -222,7 +211,6 @@ def check(run_folder: str | Path, answers: str | Path | None = None) -> Report:
         problems.append(f"{'/'.join(key)}: written and read back, but not in values")
     report.checks.append(("each value is the last good write of its object and member", not problems, problems))
 
-    # 3. the counts by origin
     counts = Counter(str(v.get("source")) for v in values)
     stated = handover.get("origin_counts") if isinstance(handover.get("origin_counts"), Mapping) else {}
     stated = {str(k): v for k, v in stated.items() if v}
@@ -230,12 +218,10 @@ def check(run_folder: str | Path, answers: str | Path | None = None) -> Report:
     problems = [] if stated == actual else [f"origin_counts {dict(sorted(stated.items()))}, the values give {dict(sorted(actual.items()))}"]
     report.checks.append(("origin_counts equals the counts of values", not problems, problems))
 
-    # 4. every origin on the closed list
     unknown = sorted({str(v.get("source")) for v in values} - set(NAME_IN_TABLES))
     problems = [f"origin {u!r} is not on the closed list ({counts[u]} value(s))" for u in unknown]
     report.checks.append(("every origin is on the closed list of STRUCTURE.md section 7", not problems, problems))
 
-    # the cold seeds: origin rule, on a stream, written by the recycle step
     ranges = _recycle_ranges(run / "loop" / build / "steps")
     for entry in values:
         line = last.get(_key(entry))
@@ -247,7 +233,6 @@ def check(run_folder: str | Path, answers: str | Path | None = None) -> Report:
         if by_step or in_range:
             report.cold_seeds.append(_key(entry))
 
-    # 5. a section run: the section feed, from the sheet that the run read
     if handover.get("remark") == SECTION_REMARK:
         report.section_run = True
         path = _answers_path(run, Path(answers) if answers is not None else None)

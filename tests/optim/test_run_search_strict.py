@@ -8,17 +8,14 @@ from sketch2sim.optim import plain_base as pb
 
 from . import a_s1_helpers as h
 
-rs = h.launcher()  # the whole file skips where the tree has no A-S2's cost_engine.py
+rs = h.launcher()
 strict = importlib.import_module("tools.bench.run_search_strict")
 
 FULL_STUDY = "cs4_full_study"
-"""The run name on which ``metrics_engine.full_study_selected`` takes the full-study engine."""
 REST = ["--workbook", "search.xlsx", "--arm", "engine", "--seed", "1", "--deadline-min", "60"]
-"""The launcher's other required arguments (the launcher is a stand-in here and reads none)."""
 
 
 def stand_in_launcher(monkeypatch) -> list:
-    """The launcher's two entries as recorders that return 0; the calls they got."""
     calls: list = []
     monkeypatch.setattr(rs, "run", lambda **kwargs: calls.append(("run", kwargs)) or 0)
     monkeypatch.setattr(rs, "main", lambda argv=None, **kwargs: calls.append(("main", argv)) or 0)
@@ -26,9 +23,6 @@ def stand_in_launcher(monkeypatch) -> list:
 
 
 def full_study_bases(tmp_path) -> dict:
-    """Three stand-in plain bases, each written under a neutral name and then given the
-    full-study name in one of its three places (the folder's name, the index's
-    ``case_name``, the D0 record's ``run_name``), by the reason the bench module gives."""
     named = h.write_base(tmp_path, "named").rename(tmp_path / FULL_STUDY)
     case_name = h.write_base(tmp_path, "case_name")
     h.rewrite(case_name, pb.INDEX, {**h.read(case_name, pb.INDEX), "case_name": FULL_STUDY})
@@ -43,8 +37,6 @@ def full_study_bases(tmp_path) -> dict:
 
 
 def test_the_bench_module_gives_the_launcher_its_engine_and_names_itself(tmp_path, monkeypatch):
-    # and F1 and F2 of a bench base (amendment 28, 28.2, item 2 (iii)): failing first, the
-    # bench module handed the launcher's command nothing for them
     from sketch2sim.optim import pareto_run
 
     seen = {}
@@ -57,17 +49,13 @@ def test_the_bench_module_gives_the_launcher_its_engine_and_names_itself(tmp_pat
     )
     argv = ["--base", str(tmp_path / "base"), "--run-folder", str(tmp_path / "runs" / "cs4_s1_e1"), *REST]
     finish = pareto_run.finish_nominal_search
-    assert strict.main(argv) == 0  # the screening engine by default
+    assert strict.main(argv) == 0
     assert seen == {"argv": argv, "make": None, "finish": finish, "prog": strict.PROG + " --bench-engine screening"}
     assert strict.main(["--bench-engine", "strict", *argv]) == 0
     assert seen == {"argv": argv, "make": strict.strict_engine, "finish": finish, "prog": strict.PROG + " --bench-engine strict"}
 
 
 def test_the_bench_module_hands_the_launcher_f1_and_f2_of_a_bench_base(tmp_path, monkeypatch):
-    """Amendment 28, 28.2, item 2 (iii): the launcher imports neither module of F2's bench
-    report, and the bench module's ``run`` hands it ``pareto_run.finish_nominal_search``, F1
-    and F2 with the bench report (its command does the same: the test above); a caller's own
-    ``finish_bench`` is kept. Failing first: the bench module handed over nothing."""
     from sketch2sim.optim import pareto_run
 
     calls = stand_in_launcher(monkeypatch)
@@ -82,7 +70,7 @@ def test_the_bench_module_hands_the_launcher_f1_and_f2_of_a_bench_base(tmp_path,
 def test_the_bench_module_registers_the_bench_costing():
     from sketch2sim.optim import metrics
 
-    assert metrics.registered_costing() is not None  # loaded with the bench's engine
+    assert metrics.registered_costing() is not None
 
 
 def test_the_strict_engine_takes_the_benchs_own_plan(monkeypatch):
@@ -101,9 +89,6 @@ def test_the_strict_engine_takes_the_benchs_own_plan(monkeypatch):
 
 
 def test_the_full_study_name_lives_here_and_switches_the_engine():
-    """The name moved here from ``plain_base`` (amendment 28, 28.2, item 1): it is the run
-    name on which E2 takes its full-study engine, and the plain base module holds it no
-    more."""
     assert strict.FULL_STUDY_NAME == FULL_STUDY
     assert metrics_engine.full_study_selected({"run": {"run_name": {"value": FULL_STUDY}}})
     assert not metrics_engine.full_study_selected({"run": {"run_name": {"value": "cs4_s1_e1"}}})
@@ -111,10 +96,6 @@ def test_the_full_study_name_lives_here_and_switches_the_engine():
 
 
 def test_a_bench_run_refuses_the_full_study_name_in_its_four_places(tmp_path, monkeypatch):
-    """``run``: the run folder's name is refused with exit 4 and the base's three places
-    with exit 7, the launcher's codes for a refused run folder and a refused base, and the
-    launcher is not called. Neutral names, and a base whose files cannot be read (left to
-    the launcher's own check of the base), go on to the launcher."""
     calls = stand_in_launcher(monkeypatch)
     plain = h.write_base(tmp_path, "plain")
     out: list[str] = []
@@ -142,8 +123,6 @@ def test_a_bench_run_refuses_the_full_study_name_in_its_four_places(tmp_path, mo
 
 
 def test_the_bench_command_refuses_the_full_study_name_before_the_launcher(tmp_path, monkeypatch, capsys):
-    """``main``: the same four refusals, from the command line as the launcher reads it,
-    with either engine, before the launcher's ``main`` is called."""
     calls = stand_in_launcher(monkeypatch)
     plain = h.write_base(tmp_path, "plain")
 

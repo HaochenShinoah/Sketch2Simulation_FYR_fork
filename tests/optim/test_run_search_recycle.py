@@ -8,15 +8,12 @@ from . import a_s1_helpers as h
 from . import fake_hysys as fake
 from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
 
-rs = h.launcher()  # skips where the tree has no A-S2's cost_engine.py (D3), as test_run_search.py
+rs = h.launcher()
 
 KEPT = ("start", "open", "recycle", "restart", "exit")
-"""The session log's records that these tests compare (``ended_listed`` and the like left out)."""
 
 
 class Handler:
-    """``faulthandler``'s two calls, recorded (no real timer)."""
-
     def __init__(self):
         self.calls = []
 
@@ -29,9 +26,6 @@ class Handler:
 
 
 def copy_session_on_fake(tmp_path):
-    """The launcher's session over a fake HYSYS that holds the working copy, with the
-    session's log, a recorded watchdog and each start's id handed on as the launcher hands
-    it to the marker: (backend, copy, session, log, seen, watch)."""
     backend = fake.FakeHysys()
     copy = tmp_path / "work" / "base.hsc"
     copy.parent.mkdir(parents=True)
@@ -53,7 +47,6 @@ def records(log):
 
 
 def restarts_in_summary(events):
-    """The summary's two restart lines (``paper_summary.json``) over these session events."""
     use = {
         u["what"]: u["use"]
         for u in rs.use_beside_limits(
@@ -77,18 +70,15 @@ def test_the_copy_session_is_hysys_session_but_for_start_and_open_so_e1_reaches_
 
     backend, copy, session, log, seen, watch = copy_session_on_fake(tmp_path)
     cls = type(session)
-    # a direct subclass with no proxy: every member but start and open is HysysSession's own
     assert cls.__bases__ == (HysysSession,)
     assert {k for k in vars(cls) if not (k.startswith("__") and k.endswith("__"))} == {"start", "open"}
     assert not {"__getattr__", "__getattribute__", "__setattr__", "__slots__"} & set(vars(cls))
     for name in ("opens_since_start", "recycle"):
         assert name not in vars(cls)
-        if hasattr(HysysSession, name):  # a tree with A-S3's session part
+        if hasattr(HysysSession, name):
             assert getattr(cls, name) is getattr(HysysSession, name)
 
     def recycle(self):
-        """A stand-in of the agreed shape (1bff9c4, point 3): the own process ended as
-        restart() ends it, under the record recycle, then self.start()."""
         if self.own_pid is None:
             return False
         self._end_own_process(quit_first=True, event="recycle", opens=3)
@@ -101,15 +91,14 @@ def test_the_copy_session_is_hysys_session_but_for_start_and_open_so_e1_reaches_
     try:
         first = session.own_pid
         for _ in range(3):
-            session.open(copy)  # each one reaches HysysSession.open, which writes "open"
-        assert getattr(session, "recycle", None) is not None  # E1's one read of it
+            session.open(copy)
+        assert getattr(session, "recycle", None) is not None
         assert session.recycle() is True
         second = session.own_pid
         assert isinstance(second, int) and second != first and session.case is None
-        # the recycle's start ran under the watchdog's start bound, and its id was handed on
         assert watch.handler.calls == [("arm", bound), ("cancel",)] * 2
         assert seen == [first, second]
-        session.open(copy)  # E1's reopen after it passes the working copy's guard
+        session.open(copy)
         copy.write_bytes(b"SYNTHETIC copy, changed")
         with pytest.raises(SessionError, match="changed before its open"):
             session.open(copy)
@@ -123,7 +112,6 @@ def test_the_copy_session_is_hysys_session_but_for_start_and_open_so_e1_reaches_
 
 
 def test_the_summary_counts_g1_s_restarts_alone_never_a_recycle():
-    # G1's restart between two recycles: one restart, the most in a row 1
     events = [
         {"event": "start", "pid": 30004},
         {"event": "open"},
@@ -148,7 +136,7 @@ def test_the_session_s_own_recycle_through_the_launcher_s_copy_session(tmp_path)
 
     backend, copy, session, log, seen, watch = copy_session_on_fake(tmp_path)
     found = census(backend.table)
-    before = frozenset(found.running | found.unreadable)  # as the launcher takes it
+    before = frozenset(found.running | found.unreadable)
     bound = session.start_timeout_s + session.pid_wait_s + rs.WATCH_START_MARGIN_S
     session.start()
     try:
@@ -156,21 +144,20 @@ def test_the_session_s_own_recycle_through_the_launcher_s_copy_session(tmp_path)
         assert session.opens_since_start == 0
         for n in (1, 2, 3):
             session.open(copy)
-            assert session.opens_since_start == n  # the copy session's opens are counted
+            assert session.opens_since_start == n
         assert session.recycle() is True
         second = session.own_pid
         assert isinstance(second, int) and second != first
-        assert first not in backend.table.listed()  # the old process is ended
+        assert first not in backend.table.listed()
         assert session.opens_since_start == 0 and session.case is None
-        assert watch.handler.calls == [("arm", bound), ("cancel",)] * 2  # its start, bounded
-        assert seen == [first, second]  # the marker gets the new id from its record start
-        session.open(copy)  # E1's reopen after it passes the working copy's guard
+        assert watch.handler.calls == [("arm", bound), ("cancel",)] * 2
+        assert seen == [first, second]
+        session.open(copy)
         assert session.opens_since_start == 1
         copy.write_bytes(b"SYNTHETIC copy, changed")
         with pytest.raises(SessionError, match="changed before its open"):
             session.open(copy)
-        assert session.opens_since_start == 1  # an open the guard refused is not counted
-        # a dead own process is never recycled: nothing ended, nothing started, no record
+        assert session.opens_since_start == 1
         backend.table.kill(second, backend.table.processes[second].started)
         logged = len(rs.session_log_events(log))
         assert session.recycle() is False
@@ -182,4 +169,4 @@ def test_the_session_s_own_recycle_through_the_launcher_s_copy_session(tmp_path)
         ("start", first), ("recycle", first), ("start", second), ("exit", second),
     ]
     assert restarts_in_summary(rs.session_log_events(log)) == (0, 0)
-    assert rs.left_behind(backend.table, before, [session]) == []  # nothing left behind
+    assert rs.left_behind(backend.table, before, [session]) == []

@@ -34,8 +34,6 @@ BRANIN = HARNESS_PROBLEMS["branin_c20"]
 
 @dataclass(frozen=True)
 class _NullObjective:
-    """Branin's box, every point converged, the objective never computed."""
-
     name: str = "null_objective"
     optimum: float = float("nan")
 
@@ -99,7 +97,7 @@ def test_objective_specific_e2_input_reasons_keep_an_empty_tuple_clear() -> None
 
 def test_a_converged_row_without_the_objective_is_the_error_exit() -> None:
     standin, message = _run(_NullObjective())
-    assert standin.solves == 1  # the base row, before phase 0's design
+    assert standin.solves == 1
     assert standin.rows[0]["gate"]["status"] == "ok"
     assert "row 1 (base)" in message and "settings gap" in message
 

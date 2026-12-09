@@ -83,8 +83,6 @@ def register_snapshot(folder, data, run_id):
 
 
 class Nominal:
-    """One authenticated producing search; the check port can only append ASCII fixture data."""
-
     def __init__(
         self,
         path: Path,
@@ -102,7 +100,7 @@ class Nominal:
             source["variables"][1]["opposed_by"] = []
         source["structural_tier"] = []
         source["variables"][0]["initial"] = (
-            620.0  # An interior point on the seeded Morris grid.
+            620.0
         )
         limit = next(c for c in source["constraints"] if c.get("type") == "upper_limit")
         self.constraint = limit["id"]
@@ -245,7 +243,6 @@ class Nominal:
         failure_at=(),
         all_failed=False,
     ):
-        """Use E3's real Morris/Sobol requests, with controlled reporting measurements."""
         self.in_design = True
         self.measured_feasible = feasible
         self.last_failure = n if n == 19 else None
@@ -402,7 +399,6 @@ def produced_nominal(
     budget=None,
     backbone_evals_per_run=1,
 ):
-    """Run the real four-phase entry point to its paid-budget stop on a test-only E1 port."""
     guarded_policy(tmp_path, monkeypatch)
     case = Nominal(
         tmp_path,
@@ -565,9 +561,6 @@ def test_converged_verify_requires_the_file_its_evaluation_saved(case):
 
 
 def _lose_the_save(case, monkeypatch, subject_id, mode):
-    """E1 appends the converged verify row of ``subject_id``, but its save wrote no file:
-    nothing under the case's name (``missing``), an empty file (``empty``), or no ordinary
-    file (``folder``; ``second_name``: an empty file with a second name)."""
     real = case.evaluate
 
     def lossy(request):
@@ -591,13 +584,6 @@ def _lose_the_save(case, monkeypatch, subject_id, mode):
 def test_a_verify_whose_case_was_not_written_is_set_aside_in_place_of_a_stop(
     case, monkeypatch, mode
 ):
-    """Failing first (B-S1's request (10), 5 Dec): a verify solve converged and E1 appended
-    its row, but the save had returned without an error and written no file, and F1 stopped
-    (exit 9) with the whole front lost. Now one synced line of the record of unsaved cases
-    names the row, the subject is set aside as not verified, as after a failed verify, and
-    the points it hid are verified; the publisher's check of the evidence passes, and a later
-    verification keeps the front, solves nothing again and writes no second line. Without
-    the record the missing case stops both again."""
     case.design()
     a = case.row("backbone", (-4, -4, -4), 0)
     b = case.row("backbone", (1, 2, 3), 0)
@@ -635,10 +621,6 @@ def test_a_verify_whose_case_was_not_written_is_set_aside_in_place_of_a_stop(
 
 @pytest.mark.parametrize("named", ["another_verify", "another_subject", "a_torn_line"])
 def test_a_missing_case_that_no_record_line_names_still_stops(case, named):
-    """Passing before and after (B-S1's request (10)): a later verification accepts a
-    missing case only where a line of the record of unsaved cases names its row, by subject
-    and eval id; a line for another row, or a line cut short, names nothing, and the
-    verification stops as before, with no solve."""
     case.design()
     subject = case.row("backbone", (1, 2, 3), 2)
     verify = case.row("verify", (1, 2, 3), 2, subject=subject)
@@ -664,10 +646,6 @@ def test_a_missing_case_that_no_record_line_names_still_stops(case, named):
 def test_a_fresh_verify_whose_case_is_no_ordinary_file_still_stops(
     case, monkeypatch, mode
 ):
-    """Passing before and after (B-S1's request (10)): only nothing under the case's name,
-    or one ordinary empty file, is a save that wrote no file; a folder there, or an empty
-    file with a second name, stops the verification as before, and no record line is
-    written."""
     case.design()
     a = case.row("backbone", (1, 2, 3), 0)
     _lose_the_save(case, monkeypatch, a["eval_id"], mode)
@@ -678,11 +656,6 @@ def test_a_fresh_verify_whose_case_is_no_ordinary_file_still_stops(
 
 
 def test_a_record_line_whose_row_has_a_case_that_stands_stops_f1(case):
-    """Amendment 180, 180.5, item 1 (a): a line of the record of unsaved cases names a
-    converged verify row whose case stands and is not empty, so the record and the folder
-    disagree; F1 stops at its start check, with or without a port, solves nothing and writes
-    nothing to the record. Failing first: F1 verified on, and set the subject aside on the
-    record's word though its case stood."""
     case.design()
     subject = case.row("backbone", (1, 2, 3), 2)
     verify = case.row("verify", (1, 2, 3), 2, subject=subject)
@@ -735,7 +708,6 @@ def test_supplied_callback_cannot_fake_a_verified_append(case, monkeypatch, mode
 def test_real_e1_guarded_evaluations_and_cold_cases(
     tmp_path, monkeypatch, invalid, endpoint
 ):
-    """The actual production E1 port evaluates and saves through FakeHysys only."""
     from types import SimpleNamespace
 
     from .test_evaluator import (
@@ -1264,7 +1236,6 @@ def test_prior_untouched_while_another_writer_holds_the_e1_lock(case):
 def test_refuse_aliased_inputs_and_write_destination_before_publication(
     case, name, monkeypatch
 ):
-    """Inject the link count as an OS stand-in, keeping every temp path a regular file."""
     from types import SimpleNamespace
 
     case.design()
@@ -1287,11 +1258,6 @@ def test_refuse_aliased_inputs_and_write_destination_before_publication(
 
 
 def test_an_unclaimed_case_is_set_aside_recorded_and_solved_again(case):
-    """Failing first (the advising session's order of 4 Dec, 98.3, item 2): a verify solve
-    saves its case before E1 appends the ledger row, so a kill between the two left a case
-    that no row claims, and every later verification refused it. Now the file is moved,
-    unchanged, under a name not yet taken (here the second, after an earlier move), one
-    record line says so, and the point is solved again; the case is never overwritten."""
     import hashlib
 
     case.design()
@@ -1316,13 +1282,10 @@ def test_an_unclaimed_case_is_set_aside_recorded_and_solved_again(case):
     assert line["moved_to"] == f"{f1.UNCLAIMED_DIR}/{a['eval_id']}.2.hsc"
     assert line["sha256"] == hashlib.sha256(b"unclaimed previous evidence").hexdigest()
     assert line["bytes"] == len(b"unclaimed previous evidence")
-    # the invocation that verifies, not the unknown one that saved the case (113.3, point (c))
     assert line["verifying_run_id"] == case.run_id and "run_id" not in line
 
 
 def test_a_case_that_a_ledger_row_claims_is_never_set_aside(tmp_path):
-    """The rule moves only an unclaimed case: one that a verify row claims is refused, and an
-    entry that is not one ordinary file is refused as aliased; nothing is moved."""
     folder = tmp_path / "search"
     (folder / "verified").mkdir(parents=True)
     case = folder / "verified" / "7.hsc"
@@ -1340,9 +1303,6 @@ def test_a_case_that_a_ledger_row_claims_is_never_set_aside(tmp_path):
 
 
 def test_an_unmovable_case_or_an_aliased_record_moves_nothing(tmp_path, monkeypatch):
-    """A record file that is linked elsewhere, or an aliased folder for the moves, is refused
-    before anything is written; a case that another process holds cannot be read or moved: the
-    verification stops with its own error, and a failed move adds a line that says so."""
     folder = tmp_path / "search"
     (folder / "verified").mkdir(parents=True)
     case = folder / "verified" / "7.hsc"
@@ -1383,8 +1343,6 @@ def test_an_unmovable_case_or_an_aliased_record_moves_nothing(tmp_path, monkeypa
 
 
 def test_a_torn_last_record_line_stays_apart_from_the_next(tmp_path):
-    """A stop in the middle of a record line leaves a torn last line: the next line is
-    written on a line of its own, so it stays readable."""
     record = tmp_path / f1.UNCLAIMED_RECORD
     record.write_bytes(b'{"event": "unclaimed_case_set_aside", "subj')
     f1._append_record_line(record, {"event": "next"})
@@ -1395,9 +1353,6 @@ def test_a_torn_last_record_line_stays_apart_from_the_next(tmp_path):
 
 
 def test_a_refusal_before_the_solve_moves_no_unclaimed_case(case, monkeypatch):
-    """The case is moved only after every check of the verification's side, just before the
-    solve: a refusal before it (here E1's request for another subject) leaves the case where it
-    was and writes no line (the review of 4 Dec, finding 2)."""
     case.design()
     a = case.row("backbone", (1, 2, 3), 0)
     target = case.folder / "verified" / f"{a['eval_id']}.hsc"
@@ -1416,15 +1371,12 @@ def test_a_refusal_before_the_solve_moves_no_unclaimed_case(case, monkeypatch):
 
 
 class _Stop(BaseException):
-    """A stop of the process (a kill) between two steps of the verification."""
+    pass
 
 
 def test_a_stop_between_the_line_and_the_move_leaves_the_case_for_the_next_run(
     case, monkeypatch
 ):
-    """113.3, point (b): a stop after the record line is synced and before the move leaves the
-    case in place, unsolved. The next verification writes a second line for the same move,
-    makes it and solves the point; the case is moved once and never overwritten."""
     case.design()
     a = case.row("backbone", (1, 2, 3), 0)
     target = case.folder / "verified" / f"{a['eval_id']}.hsc"
@@ -1458,8 +1410,6 @@ def test_a_stop_between_the_line_and_the_move_leaves_the_case_for_the_next_run(
 
 @pytest.mark.skipif(os.name != "nt", reason="a junction is a reparse point of Windows")
 def test_a_junction_in_place_of_the_folder_for_the_moves_is_refused(tmp_path):
-    """113.3, point (b): a junction where the folder ``verified_unclaimed`` goes, which would
-    send the case elsewhere, is refused before anything is written or moved."""
     import _winapi
 
     folder = tmp_path / "search"
@@ -2071,8 +2021,6 @@ def test_twenty_of_two_hundred_needs_producing_stop_evidence(case, association):
     small["optimizer"]["solve_budget"]["value"] = 20
     small["sha256"] = settings_sha256(small)
     case.register_settings(small, "r-presentation")
-    # An equal-projection snapshot supplied for a report is never evidence of which
-    # optimizer invocation incurred this exact twenty-row paid limit.
     terminal = {
         "purpose": "search",
         "disposition": "complete",
@@ -2217,7 +2165,6 @@ def _terminal_ids(case):
 
 
 def _report_observed_stop(case):
-    """Publish the actual E3 entry result of A and the actual no-entry replay from B."""
     amount = case.ledger.search_row_count()
     generation = _paid_generation(case)
     assert case.search_result.entered is True
@@ -2287,8 +2234,6 @@ def test_entered_false_replay_and_interrupted_attempt_retain_only_the_actual_e3_
         assert _terminal_ids(case) == [case.run_id]
         assert case.run(port=False).generation == prior.generation
         f1.assert_verification_current(case.folder, prior)
-    # A genuine historical closer predates the internal digest. The protected current
-    # generation, paid slice and independent completed A account still establish it.
     case.run_folder.run_id = case.run_id
     legacy = {
         k: v
@@ -2361,7 +2306,6 @@ def test_unverified_or_self_supporting_observations_cannot_hide_a_genuine_close(
     with pytest.raises(ValueError, match="stop or limits"):
         _terminal_ids(case)
     case.run_folder.update_invocation(m2={})
-    # A genuinely entered C with a failed native result still decides this extent.
     case.register_settings(case.settings, "conflicting-closer")
     case.run_folder.update_invocation(
         m2={
@@ -2412,7 +2356,6 @@ def test_genuine_changed_limit_can_follow_a_proved_observer_at_the_same_paid_ext
         }
     )
     assert _terminal_ids(case) == ["changed-limit"]
-    # B's older A generation can be proved only from A's own preserved receipt.
     case.run_folder.run_id = case.run_id
     case.run_folder.update_invocation(
         m2={k: v for k, v in source.items() if k != "terminal_generation_sha256"}
@@ -2460,7 +2403,6 @@ def test_repeated_authentic_zero_paid_closes_keep_the_current_producer(
         )
         assert result.entered and result.stop_rule == loop.STOP_BUDGET
         assert case.ledger.path.read_bytes() == before
-        # M2 validates the material before recording the returned close in C0.
         assert not list(
             terminal_invocation_settings(
                 case.run_folder,
@@ -2484,7 +2426,6 @@ def test_repeated_authentic_zero_paid_closes_keep_the_current_producer(
         case.run_folder.update_invocation(m2=receipt)
         assert _terminal_ids(case) == [name]
         if budget == 20:
-            # The second reduced limit can also follow an independently attested observer.
             case.register_settings(settings, "observe-at-20")
             observed = copy.deepcopy(unused_observer)
             observed.update(
@@ -2511,7 +2452,6 @@ def test_repeated_authentic_zero_paid_closes_keep_the_current_producer(
         )
         with pytest.raises(ValueError):
             _terminal_ids(case)
-    # An old conflicting closer whose generation was never established cannot be ignored.
     case.register_settings(settings, "unqualified")
     case.run_folder.update_invocation(
         m2={
@@ -2631,8 +2571,6 @@ def test_native_termination_receipt_uses_returned_status_caps_and_exact_calls(
 ):
     from sketch2sim.optim.search_evidence import _events_agree
 
-    # The complete fields used by BackboneRun.report for an uncapped status-0
-    # return after seven calls. A failed native success flag does not undo status 0.
     event = {
         "backbone_run": 1,
         "name": "min capex_MUSD (augmented)",
@@ -2655,8 +2593,6 @@ def test_public_terminal_refuses_contradictory_native_return_before_cold_verific
     tmp_path, monkeypatch
 ):
     guarded_policy(tmp_path, monkeypatch)
-    # Keep the actual SciPy backbone; deterministic cache hits finish the later
-    # densification phase without performing GP fits in this record-reader test.
     monkeypatch.setattr(
         loop._FourPhaseSearch,
         "_proposal",
@@ -2820,7 +2756,6 @@ def test_generation_digest_covers_paid_e3_evidence_and_survives_reporting_rows(
 
 
 def _split_terminal(case, *, last_settings=None):
-    """Give two real C0 invocations the distinct paid portions of a generated E3 ledger."""
     last = "r-last"
     last_settings = last_settings or case.settings
     case.register_settings(last_settings, last)
@@ -2970,7 +2905,6 @@ def test_new_zero_paid_receipt_at_final_extent_supersedes_the_last_paid_source(
 
 
 def _reverse_zero_closes(case, *, first_settings=None, change=None):
-    """Register A then B, finish B, then close A through its original C0 entry."""
     _, last = _split_terminal(case)
     case.register_settings(first_settings or case.settings, "zero-a")
     weights = copy.deepcopy(case.settings)
@@ -3047,8 +2981,6 @@ def test_same_extent_conflict_withholds_a_real_calibrated_front_and_its_cold_cha
     assert not case.calls
     assert all(row["origin"] != "verify" for row in case.ledger.rows)
 
-    # The same C0 invocation independently records a complete agreeing close.
-    # The two pending subjects now genuinely need and receive their cold checks.
     entry = next(
         e
         for e in case.run_folder.read_manifest()["invocations"]
@@ -3102,8 +3034,6 @@ def test_generation_binds_the_closing_invocation_when_contributor_ids_are_identi
     old, _ = _split_terminal(case)
     first = case.run(port=False)
     case.run_folder.run_id = case.run_id
-    # A resumed original invocation acquires E1 after the final paid row and closes
-    # at the same cumulative paid extent. Its paid_this_invocation is historical.
     case.run_folder.update_invocation(m2={**old, "paid_before": 3, "paid_after": 3})
     second = case.run(port=False)
     assert first.generation.invocations == second.generation.invocations
@@ -3184,8 +3114,6 @@ def test_selected_frozen_stop_limits_are_checked_after_reclosing_and_before_cold
         first_config = read_json(case.folder / CONFIG_JSON)
         selected = case.run_folder.read_state(first_config["settings_sha256"])
         wanted = optimizer_settings(selected).stop_limits()
-    # E3's other owner writes a paid observation and closes with a new, genuine C0
-    # limit in the interval between entry selection and F1's own source lock.
     with f1.verification_source_lock(case.folder):
         case.row("backbone", (1, 2, 3), 2)
     before = {
@@ -3248,9 +3176,6 @@ def test_a_retained_budget_label_cannot_clear_a_native_or_mixed_unfinished_run(
 
 
 def _refuse_during_the_verify(case, monkeypatch, subject_id, error):
-    """E1 meets ``error`` during the verify of ``subject_id`` (machine C, 5 Dec: the session's
-    refusal of a restart after a row of timed-out cold verifies); every other request is
-    served as before. Returns E1's own ``evaluate``."""
     real = case.evaluate
 
     def refusing(request):
@@ -3265,13 +3190,6 @@ def _refuse_during_the_verify(case, monkeypatch, subject_id, error):
 def test_a_restart_that_hysys_refuses_during_a_verify_stops_f1_with_its_own_error(
     case, monkeypatch
 ):
-    """Failing first (the advising session's order of 5 Dec, about 17:45 UTC): on machine C's
-    search the session refused the restart for the second try of the seventh cold verify in
-    a row that ran into the solve limit, the ``RestartLimit`` left F1 as a HYSYS error and
-    the run ended by its error exit, which no later invocation can turn into a run of record.
-    Now F1 stops with its own error, which names the limit, the subject and the verify rows
-    written before it; that row stays; the same verification with a session that solves
-    again verifies only the subjects still pending and delivers the front."""
     case.design()
     subjects = [case.row("backbone", (1 + i, -2 - i, 2.0), 0) for i in range(3)]
     ids = [s["eval_id"] for s in subjects]
@@ -3297,9 +3215,6 @@ def test_a_restart_that_hysys_refuses_during_a_verify_stops_f1_with_its_own_erro
 def test_any_other_hysys_error_during_a_verify_leaves_f1_as_before(
     case, monkeypatch, kind
 ):
-    """Passing before and after (the same order): only the session's refusal of a restart
-    becomes F1's own stop; any other HYSYS error during a verify leaves F1 unchanged, for the
-    run's error exit, and no verify row is written."""
     case.design()
     subjects = [case.row("backbone", (1 + i, -2 - i, 2.0), 0) for i in range(2)]
     error = kind("a synthetic HYSYS error")

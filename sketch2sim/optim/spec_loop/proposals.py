@@ -18,17 +18,8 @@ SOURCES = (
     "web",
     "user_added",
 )
-"""The closed list of origins (``STRUCTURE.md`` section 7): ``answer`` (the user
-sheet), ``drawing`` (a kept drawing value), ``DEFAULT`` (a row of a defaults
-table), ``rule`` (a named rule of the code), ``llm`` (an agent's estimate, its call
-id as the reference), ``repair`` (a switch, an activation, a cap: not a physical
-value), ``web`` (a saved page: open-book runs only), ``user_added`` (an answer added
-after a failure, fallback A)."""
 FRACTION_TOLERANCE = 1e-6
 _NO_CALL_GIVEN: Any = object()
-"""``check_proposal``'s ``call_id`` left out: an llm value's reference is held against no
-call id (a check made inside the call, before its id is known; the door holds it against
-its write's call id)."""
 
 
 @dataclass(frozen=True)
@@ -103,13 +94,6 @@ def check_proposal(
     *,
     call_id: Any = _NO_CALL_GIVEN,
 ) -> list[str]:
-    """The problems of one proposal for ``slot`` (empty: it may be written).
-
-    ``call_id``: the harness's call id of the model call that gives the value, or None
-    when no model call gives it (amendment 26, 26.5, item 6 (a)). A value of source
-    ``llm`` names exactly that id as its reference, which the code sets and the model
-    never chooses: any other reference is refused, and so is an llm value that no call
-    gives. Left out, the reference of an llm value is held against no call id."""
     problems: list[str] = []
     if (proposal.object_kind, proposal.member, proposal.access) != (
         slot.object_kind,

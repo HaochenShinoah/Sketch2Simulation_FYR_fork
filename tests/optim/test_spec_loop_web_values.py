@@ -89,9 +89,6 @@ SEARCHES = [
 ]
 
 
-# -- stand-ins -----------------------------------------------------------------------------
-
-
 class WebError(RuntimeError):
     pass
 
@@ -112,9 +109,6 @@ _SUFFIX = {"text/html": ".html", "text/plain": ".txt", "application/pdf": ".pdf"
 
 
 class StandInWrapper:
-    """C-R's names and its way of saving: ``web/pages/<sha256><suffix>``; caps on
-    searches and fetches; a failing query; a page that a redirect led to the block list."""
-
     def __init__(
         self,
         run_folder: Path,
@@ -174,10 +168,6 @@ class StandInWrapper:
 
 
 class StandInHarness:
-    """B-S2's ``run_agent`` as a stand-in: each call takes the next answer and runs the
-    call's ``validate`` on it; the fallback when it finds problems, when no answer is left
-    or when the calls are off (``source="fallback"``)."""
-
     def __init__(self, *answers, source="llm"):
         self.answers, self.source = list(answers), source
         self.calls: list[dict] = []
@@ -206,7 +196,6 @@ def _wrapper_and_pages(tmp_path, **kwargs):
 
 
 def _saved(tmp_path, content, name="page.html"):
-    """A page saved as the wrapper saves it, and read back by the module."""
     web = tmp_path / "run" / "web"
     (web / "pages").mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha256(content).hexdigest()
@@ -234,9 +223,6 @@ def _answer(slot_id, value, unit, ref, quote, *, values=None, reason="printed th
         "quote": quote,
         "reason": reason,
     }
-
-
-# -- the page's text and the forms of a number ---------------------------------------------
 
 
 def test_page_text_reads_a_page_as_the_open_book_audit_does():
@@ -311,9 +297,6 @@ def test_quote_spans_find_the_quoted_words_with_their_numbers():
     assert wv.quote_spans(text, "   ") == []
     assert wv.stands_in(text, 69, spans=spans)
     assert not wv.stands_in(text, 69, spans=[(0, 10)])
-
-
-# -- the open slots, the counter and the plan ---------------------------------------------
 
 
 def test_slot_view_takes_a_slot_instance_and_a_question():
@@ -430,9 +413,6 @@ def test_the_counter_is_a_list_a_callable_or_none_checked_before_any_call():
     assert harness.calls == []
 
 
-# -- gather --------------------------------------------------------------------------------
-
-
 def test_gather_searches_fetches_in_turn_and_keeps_saved_text_pages(tmp_path):
     events = []
     wrapper = StandInWrapper(tmp_path / "run")
@@ -441,7 +421,6 @@ def test_gather_searches_fetches_in_turn_and_keeps_saved_text_pages(tmp_path):
         wrapper, searches, wrapper.web, log=lambda e, r: events.append((e, r))
     )
     assert wrapper.searches == [(s["query"], "c01") for s in SEARCHES]
-    # in turn: the first hit of each search, then the second; an address once
     assert [url for url, _ in wrapper.fetches] == [
         URL_VALVE,
         URL_MIXTURE,
@@ -459,7 +438,7 @@ def test_gather_searches_fetches_in_turn_and_keeps_saved_text_pages(tmp_path):
     assert "content type" in skipped[URL_PDF] and "read already" in skipped[URL_COPY]
     assert skipped[URL_VALVE] is None and skipped[URL_MIXTURE] is None
     assert [r["hits"] for e, r in events if e == "web_search"] == [3, 2]
-    assert len(list((wrapper.web / "pages").iterdir())) == 3  # the wrapper's own saves
+    assert len(list((wrapper.web / "pages").iterdir())) == 3
 
 
 def test_gather_keeps_its_own_limits(tmp_path):
@@ -559,9 +538,6 @@ def test_gather_makes_no_request_after_its_deadline(tmp_path):
         log=lambda e, r: events.append(e),
     )
     assert pages == [] and wrapper.searches == [] and "web_deadline" in events
-
-
-# -- values --------------------------------------------------------------------------------
 
 
 def test_values_keeps_a_value_that_stands_at_its_quoted_place(tmp_path):
@@ -714,7 +690,7 @@ def test_values_reads_the_text_again_from_the_saved_page(tmp_path):
     kept, refused = wv.values(harness, SLOTS, [forged, valve], call_id=None)
     assert kept == [] and "quote does not" in refused[0]["refused"]
     prompt = json.loads(harness.calls[0]["user_prompt"])
-    assert [p["text"] for p in prompt["pages"]] == [VALVE_TEXT]  # once, as saved
+    assert [p["text"] for p in prompt["pages"]] == [VALVE_TEXT]
 
 
 def test_values_shows_no_page_whose_saved_bytes_changed(tmp_path):
@@ -782,8 +758,6 @@ def test_values_answers_a_list_slot_when_each_number_stands(tmp_path):
     assert "0.7" in refused[0]["refused"]
 
 
-# -- kept values pass the open-book audit's rule ---------------------------------------------
-
 AUDIT_CASES = [
     ("a drop of 2.50 kPa", 2.5),
     ("held at 40.0 C", 40),
@@ -800,10 +774,6 @@ _AUDIT_NUMBER = re.compile(
 
 
 def _audit_holds(text, value):
-    """P-S1's rule (b) of ``tools/paper/audit_open_book.py`` at 453f598, restated: a page
-    number with at least the written number's significant digits that, rounded to them
-    (half even or half up), equals it, sign included; each number of a list."""
-
     def written_digits(number):
         _, digits, exponent = number.as_tuple()
         kept = list(digits)
@@ -870,9 +840,6 @@ def test_kept_values_are_held_by_p_s1s_audit_when_the_tree_has_it(monkeypatch):
     assert not module.page_holds(MIXTURE_TEXT, numbers, 0.995)
 
 
-# -- against the other streams' code, where the tree holds it --------------------------------
-
-
 def test_gather_and_values_with_c_rs_wrapper_when_the_tree_has_it(tmp_path):
     web_wrapper = pytest.importorskip("sketch2sim.optim.web_wrapper")
     general = tmp_path / "block_general.txt"
@@ -918,8 +885,6 @@ def test_both_schemas_are_strict_for_b_s2s_harness_when_the_tree_has_it():
     assert harness.strict_schema_problems(schema) == []
 
 
-# -- the prompts and the imports ----------------------------------------------------------
-
 CASE_WORDS = (
     "cs4",
     "hda",
@@ -949,22 +914,16 @@ def test_the_prompts_hold_plain_english_and_nothing_of_a_case(name):
         else wv.VALUES_SYSTEM
     )
     assert text.strip()
-    # no number, unit tag, page, table or year; the one term with digits is the hash's name
     assert not re.search(r"\d", text.replace("SHA-256", ""))
     low = text.lower()
     assert [w for w in CASE_WORDS if w in low] == []
     assert not CITATION.search(text)
-    # the guard finds what it looks for
     assert re.search(r"\d", "see ZX-101") and CITATION.search("Smith et al, p. 7")
 
 
 def test_the_prompts_and_the_module_hold_no_token_of_p_s1s_list_when_the_tree_has_it(
     monkeypatch,
 ):
-    """P-S1's ``audit_no_cs4`` searches every text an agent reads (``spec_loop/
-    instructions/*.md``) and every module the chain reaches, docstrings included, for the
-    tokens of its list; here each line of the two prompts and of the module, by the audit's
-    own word pattern. The list is not on every branch."""
     if not (NO_CS4.is_file() and NO_CS4_TOKENS.is_file()):
         pytest.skip("tools/paper/audit_no_cs4.py or its token list is not in this tree")
     spec = importlib.util.spec_from_file_location("_h3_audit_no_cs4", NO_CS4)
@@ -981,7 +940,6 @@ def test_the_prompts_and_the_module_hold_no_token_of_p_s1s_list_when_the_tree_ha
         "VALUES_SYSTEM": wv.VALUES_SYSTEM,
         "web_values.py": MODULE.read_text(encoding="utf-8"),
     }
-    # (the text, its line, the token's line in the list): never a token's own text
     found = [
         (name, n, token_line)
         for name, text in texts.items()

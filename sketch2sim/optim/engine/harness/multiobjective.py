@@ -63,33 +63,23 @@ __all__ = [
 
 UNIT_LOWER = 0.0
 UNIT_UPPER = 1.0
-"""BraninCurrin's and C2DTLZ2's box, [0, 1] in every coordinate (BoTorch's ``_bounds``),
-and the unit cube."""
 
 UNIT_CENTRE = 0.5
-"""The centre of the unit cube in every coordinate: the centre of the failure balls."""
 
 FAILURE_SHARE = 0.2
-"""The share of the box each failure region takes (point 14: "20 % failure regions")."""
 
 NOFAIL_SUFFIX = "_nofail"
-"""The name suffix of a problem's variant without its failure region."""
 
 OBJECTIVE_PREFIX = "f"
-"""The objectives' ids are ``f1``, ``f2`` (and ``f3``)."""
 
 
 def objective_ids(count: int) -> tuple[str, ...]:
-    """The ids of ``count`` objectives: ``f1`` .. ``f<count>``."""
     return tuple(f"{OBJECTIVE_PREFIX}{i + 1}" for i in range(count))
 
-
-# -- VehicleSafety ---------------------------------------------------------------------
 
 VEHICLE_SAFETY_LOWER = 1.0
 VEHICLE_SAFETY_UPPER = 3.0
 VEHICLE_SAFETY_DIM = 5
-"""BoTorch's ``_bounds = [(1.0, 3.0)] * 5``."""
 
 VEHICLE_SAFETY_POLYNOMIALS: tuple[tuple[tuple[float, tuple[int, ...]], ...], ...] = (
     (
@@ -127,27 +117,19 @@ VEHICLE_SAFETY_POLYNOMIALS: tuple[tuple[tuple[float, tuple[int, ...]], ...], ...
         (0.0109, (4, 4)),
     ),
 )
-"""f1, f2 and f3 of BoTorch's ``VehicleSafety._evaluate_true``, term by term in
-BoTorch's order: (coefficient, the numbers of the variables X1..X5 it multiplies), so
-``(-0.3695, (1, 4))`` is ``- 0.3695 * X1 * X4`` and ``(-0.1106, (1, 1))`` is
-``- 0.1106 * X1.pow(2)``."""
 
 VEHICLE_SAFETY_REF_POINT = (1864.72022, 11.81993945, 0.2903999384)
 VEHICLE_SAFETY_MAX_HV = 246.81607081187002
-"""BoTorch's ``_ref_point`` and ``_max_hv``: only for comparison with the literature."""
 
 VEHICLE_SAFETY_FAILURE_RADIUS = 0.5201
-"""The failure ball's radius in unit inputs (point 14)."""
 
 VEHICLE_SAFETY_BOX_MINIMA = (1661.707822, 6.142800, 0.039400)
-"""Each objective's minimum over the box outside the failure region (point 14)."""
 
 VEHICLE_SAFETY_BOX_MINIMIZERS: tuple[tuple[tuple[float, ...], ...], ...] = (
     ((1.0, 1.0, 1.0, 1.0, 1.0),),
     ((1.0, 3.0, 3.0, 1.0, 1.0),),
     ((1.0, 1.0, 3.0, 3.0, 3.0),),
 )
-"""Where the box minima lie, per objective (corners of the box, found here)."""
 
 
 def _polynomial(
@@ -163,39 +145,27 @@ def _polynomial(
 
 
 def vehicle_safety(x: np.ndarray) -> np.ndarray:
-    """VehicleSafety on ``(n, 5)`` points of [1, 3]^5: the ``(n, 3)`` values f1, f2,
-    f3."""
     return np.stack(
         [_polynomial(x, terms) for terms in VEHICLE_SAFETY_POLYNOMIALS], axis=1
     )
 
 
-# -- BraninCurrin ----------------------------------------------------------------------
-
 BRANIN_CURRIN_DIM = 2
-"""BoTorch's ``_bounds = [(0.0, 1.0), (0.0, 1.0)]``."""
 
 BRANIN_SPAN = 15.0
 BRANIN_SHIFT = 5.0
-"""BoTorch's ``_rescaled_branin``: Branin at ``(15 X0 - 5, 15 X1)``."""
 
 CURRIN_NUMERATOR = (2300.0, 1900.0, 2092.0, 60.0)
 CURRIN_DENOMINATOR = (100.0, 500.0, 4.0, 20.0)
-"""Currin's cubics in x1, the coefficients of x1^3, x1^2, x1 and 1 (BoTorch's
-``_currin``)."""
 
 CURRIN_EXPONENT_FACTOR = 2.0
-"""Currin's factor ``1 - exp(-1 / (2 x2))``."""
 
 BRANIN_CURRIN_REF_POINT = (18.0, 6.0)
 BRANIN_CURRIN_MAX_HV = 59.36011874867746
-"""BoTorch's ``_ref_point`` and ``_max_hv``: only for comparison with the literature."""
 
 BRANIN_CURRIN_FAILURE_RADIUS = 0.2523
-"""The failure disc's radius in unit coordinates (point 14)."""
 
 _BRANIN_MINIMUM = 5.0 / (4.0 * math.pi)
-"""Branin's minimum, 5 / (4 pi) = 0.397887 (BoTorch's ``_optimal_value``, rounded)."""
 
 _CURRIN_MINIMIZER = (UNIT_LOWER, UNIT_UPPER)
 _CURRIN_MINIMUM = (
@@ -203,16 +173,12 @@ _CURRIN_MINIMUM = (
     / CURRIN_DENOMINATOR[-1]
     * (1.0 - math.exp(-1.0 / (CURRIN_EXPONENT_FACTOR * _CURRIN_MINIMIZER[1])))
 )
-"""Currin's minimum on the box, 3 (1 - exp(-1/2)) = 1.180408 at (0, 1): the factor
-falls with x2, and the ratio of the cubics is least, 60 / 20, at x1 = 0."""
 
 BRANIN_CURRIN_BOX_MINIMA = (_BRANIN_MINIMUM, _CURRIN_MINIMUM)
 BRANIN_CURRIN_BOX_MINIMIZERS: tuple[tuple[tuple[float, ...], ...], ...] = (
     tuple(tuple(float(v) for v in BRANIN.to_unit(m)) for m in BRANIN.minimizers),
     (_CURRIN_MINIMIZER,),
 )
-"""The box minima and where they lie: Branin's three minimizers (the engine's
-``BRANIN.minimizers``) mapped onto the unit square, and Currin's (0, 1)."""
 
 
 def _cubic(
@@ -223,8 +189,6 @@ def _cubic(
 
 
 def branin_currin(x: np.ndarray) -> np.ndarray:
-    """BraninCurrin on ``(n, 2)`` points of [0, 1]^2: the ``(n, 2)`` values, Branin at
-    ``(15 x1 - 5, 15 x2)`` and Currin (BoTorch's code)."""
     x1, x2 = x[:, 0], x[:, 1]
     f1 = branin(np.stack([BRANIN_SPAN * x1 - BRANIN_SHIFT, BRANIN_SPAN * x2], axis=1))
     with np.errstate(divide="ignore", over="ignore"):
@@ -235,30 +199,21 @@ def branin_currin(x: np.ndarray) -> np.ndarray:
     return np.stack([f1, f2], axis=1)
 
 
-# -- C2DTLZ2 ---------------------------------------------------------------------------
-
 C2DTLZ2_DIM = 12
 C2DTLZ2_OBJECTIVES = 2
-"""d = 12 and M = 2 (point 14), so k = d - M + 1 = 11 distance inputs x2..x12."""
 
 DTLZ2_CENTRE = 0.5
-"""DTLZ2's g sums (x - 0.5)^2 over the distance inputs."""
 
 C2DTLZ2_RADIUS = 0.2
-"""BoTorch's ``C2DTLZ2._r``."""
 
 C2DTLZ2_SLACK_ID = "c"
 C2DTLZ2_SLACK_SCALE = C2DTLZ2_RADIUS**2
-"""The slack's id and its scale, r^2 = 0.04 (chosen here; see the module docstring)."""
 
 C2DTLZ2_REF_VALUE = 1.1
 C2DTLZ2_REF_POINT = (C2DTLZ2_REF_VALUE,) * C2DTLZ2_OBJECTIVES
 C2DTLZ2_MAX_HV = 0.3996406303723544
-"""BoTorch's ``_ref_val`` per objective and ``C2DTLZ2._max_hv``: only for comparison
-with the literature."""
 
 C2DTLZ2_FAILURE_LIMIT = 1.1251
-"""A point fails when g, over its last 11 inputs, exceeds this (point 14)."""
 
 _C2DTLZ2_K = C2DTLZ2_DIM - C2DTLZ2_OBJECTIVES + 1
 _C2DTLZ2_CENTRES = (DTLZ2_CENTRE,) * _C2DTLZ2_K
@@ -267,12 +222,9 @@ C2DTLZ2_BOX_MINIMIZERS: tuple[tuple[tuple[float, ...], ...], ...] = (
     ((UNIT_UPPER, *_C2DTLZ2_CENTRES),),
     ((UNIT_LOWER, *_C2DTLZ2_CENTRES),),
 )
-"""The box minima, 0 and 0, at x1 = 1 and x1 = 0 with g = 0."""
 
 
 def dtlz2(x: np.ndarray, m: int) -> np.ndarray:
-    """DTLZ2 with ``m`` objectives on ``(n, d)`` points of [0, 1]^d: the ``(n, m)``
-    values, as BoTorch's ``DTLZ2._evaluate_true`` computes them."""
     k = x.shape[1] - m + 1
     g_plus_one = 1.0 + np.sum((x[:, -k:] - DTLZ2_CENTRE) ** 2, axis=1)
     half_pi = math.pi / 2
@@ -287,8 +239,6 @@ def dtlz2(x: np.ndarray, m: int) -> np.ndarray:
 
 
 def c2dtlz2_slack(f: np.ndarray, r: float = C2DTLZ2_RADIUS) -> np.ndarray:
-    """The C2 constraint's slack on ``(n, M)`` objective values, >= 0 met: the ``(n,)``
-    values ``-min(min1, min2)`` of BoTorch's ``C2DTLZ2._evaluate_slack_true``."""
     m = f.shape[1]
     others = np.array([[j for j in range(m) if j != i] for i in range(m)], dtype=int)
     term1 = (f - 1.0) ** 2
@@ -306,51 +256,26 @@ def _c2dtlz2_constraint(x: np.ndarray, f: np.ndarray) -> np.ndarray:
     return c2dtlz2_slack(f)[:, np.newaxis]
 
 
-# -- the failure regions ---------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class CentralBall:
-    """A failure region: the open ball ``||u - 0.5||_2 < radius`` of the unit cube."""
-
     radius: float
 
     def __call__(self, u: np.ndarray) -> np.ndarray:
-        """Whether each of ``(n, d)`` unit points fails: ``(n,)`` booleans."""
         return np.linalg.norm(u - UNIT_CENTRE, axis=-1) < self.radius
 
 
 @dataclass(frozen=True)
 class DistanceSumAbove:
-    """A failure region: the sum over the last ``count`` unit coordinates of
-    ``(u - 0.5)^2`` exceeds ``limit`` (C2DTLZ2's g > ``limit``)."""
-
     count: int
     limit: float
 
     def __call__(self, u: np.ndarray) -> np.ndarray:
-        """Whether each of ``(n, d)`` unit points fails: ``(n,)`` booleans."""
         tail = u[..., -self.count :]
         return np.sum((tail - UNIT_CENTRE) ** 2, axis=-1) > self.limit
 
 
-# -- the problems ----------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class MultiObjectiveProblem:
-    """A minimized multi-objective harness problem with an optional failure region.
-
-    ``function`` maps ``(n, d)`` points of the box to ``(n, m)`` objective values, and
-    ``constraint`` maps the points and those values to ``(n, k)`` signed slacks (>= 0
-    met), one per ``slack_ids`` entry, each divided by its ``slack_scales`` entry for
-    the scaled slack. ``failure`` takes ``(n, d)`` unit points. ``literature_ref_point``
-    and ``literature_max_hv`` are BoTorch's published numbers, only for comparison with
-    the literature; ``box_minima`` holds each objective's minimum over the box outside
-    the failure region and ``box_minimizers`` where it lies (one tuple of points per
-    objective). ``optimum`` is nan: a multi-objective problem has no single optimum.
-    """
-
     name: str
     lower: tuple[float, ...]
     upper: tuple[float, ...]
@@ -397,7 +322,6 @@ class MultiObjectiveProblem:
 
     @property
     def dim(self) -> int:
-        """The number of variables."""
         return len(self.lower)
 
     def _points(self, x: object) -> tuple[np.ndarray, bool]:
@@ -422,31 +346,23 @@ class MultiObjectiveProblem:
         return array
 
     def from_unit(self, u: object) -> np.ndarray:
-        """Map points of the unit cube ``[0, 1]^d`` onto the problem's box."""
         array, single = self._points(u)
         lower, upper = np.asarray(self.lower), np.asarray(self.upper)
         mapped = lower + array * (upper - lower)
         return mapped[0] if single else mapped
 
     def to_unit(self, x: object) -> np.ndarray:
-        """Map points of the box onto the unit cube (the inverse of
-        :meth:`from_unit`)."""
         array, single = self._points(x)
         lower, upper = np.asarray(self.lower), np.asarray(self.upper)
         mapped = (array - lower) / (upper - lower)
         return mapped[0] if single else mapped
 
     def objective_values(self, x: object) -> np.ndarray:
-        """The objectives at one point ``(d,)`` -> ``(m,)``, or at ``(n, d)`` ->
-        ``(n, m)``; a point outside the box is refused. These are the functions
-        themselves: only :meth:`evaluate` applies the failure region."""
         array, single = self._points(x)
         values = self.function(self._inside(array))
         return values[0] if single else values
 
     def slack_values(self, x: object) -> np.ndarray:
-        """The signed slacks at one point ``(d,)`` -> ``(k,)``, or at ``(n, d)`` ->
-        ``(n, k)`` (k = 0 for an unconstrained problem), failure region or not."""
         array, single = self._points(x)
         array = self._inside(array)
         if self.constraint is None:
@@ -456,8 +372,6 @@ class MultiObjectiveProblem:
         return values[0] if single else values
 
     def crashes(self, u: object) -> bool | np.ndarray:
-        """Whether unit point(s) lie in the failure region (a stage-1 failure): a bool
-        for one point ``(d,)``, ``(n,)`` booleans for ``(n, d)``."""
         array, single = self._points(u)
         if self.failure is None:
             failed = np.zeros(array.shape[0], dtype=bool)
@@ -466,8 +380,6 @@ class MultiObjectiveProblem:
         return bool(failed[0]) if single else failed
 
     def spec(self) -> SearchSpec:
-        """The search spec: x1..xd on the box, initial at :data:`BASE_U` in every unit
-        coordinate, the objectives minimized, the slacks as the GP's slacks."""
         base = self.from_unit(np.full(self.dim, BASE_U))
         candidates = tuple(
             Candidate(f"x{i + 1}", lo, up, float(base[i]), True)
@@ -477,8 +389,6 @@ class MultiObjectiveProblem:
         return SearchSpec(candidates, objectives, self.slack_ids)
 
     def evaluate(self, x: np.ndarray) -> Outcome:
-        """The outcome at one point ``(d,)`` of the box: crashed in the failure region,
-        else the objectives and the signed and scaled slacks by id."""
         point = np.asarray(x, dtype=float)
         if point.ndim != 1:
             raise ProblemError(f"{self.name}: evaluate takes one point of shape (d,)")
@@ -517,7 +427,6 @@ VEHICLE_SAFETY = MultiObjectiveProblem(
     box_minimizers=VEHICLE_SAFETY_BOX_MINIMIZERS,
     source=f"{_SOURCE}, VehicleSafety",
 )
-"""VehicleSafety with its failure ball."""
 
 BRANIN_CURRIN = MultiObjectiveProblem(
     name="branin_currin",
@@ -532,7 +441,6 @@ BRANIN_CURRIN = MultiObjectiveProblem(
     box_minimizers=BRANIN_CURRIN_BOX_MINIMIZERS,
     source=f"{_SOURCE}, BraninCurrin (its code, not its docstring)",
 )
-"""BraninCurrin with its failure disc."""
 
 C2DTLZ2 = MultiObjectiveProblem(
     name="c2dtlz2",
@@ -550,7 +458,6 @@ C2DTLZ2 = MultiObjectiveProblem(
     box_minimizers=C2DTLZ2_BOX_MINIMIZERS,
     source=f"{_SOURCE}, C2DTLZ2(dim=12, num_objectives=2)",
 )
-"""C2DTLZ2 (d = 12, M = 2) with its constraint and its failure region."""
 
 
 def _nofail(problem: MultiObjectiveProblem) -> MultiObjectiveProblem:
@@ -564,5 +471,3 @@ PROBLEMS: dict[str, MultiObjectiveProblem] = {
     for base in (VEHICLE_SAFETY, BRANIN_CURRIN, C2DTLZ2)
     for p in (base, _nofail(base))
 }
-"""The multi-objective harness problems by name, each with its ``*_nofail`` variant
-(picked up by :func:`~sketch2sim.optim.engine.harness.problems.all_problems`)."""

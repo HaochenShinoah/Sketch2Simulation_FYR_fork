@@ -36,7 +36,7 @@ def test_the_plans_fixture_workbook_is_refused_or_routed(cs4_workbook):
                 "required": True,
             },
         )
-        wb.set("run", "purity_min", None)  # blank required row: routed, not refused
+        wb.set("run", "purity_min", None)
 
     problems = refused(cs4_workbook)
     text = "\n".join(problems)
@@ -60,8 +60,6 @@ def test_a_blank_required_row_alone_is_routed_to_c11(cs4_workbook):
 
 
 def _single(edit):
-    """Apply one edit to the accepted cs4 workbook."""
-
     def run(path):
         with WorkbookEditor(path) as wb:
             return edit(wb)

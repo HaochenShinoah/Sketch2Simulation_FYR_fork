@@ -26,7 +26,6 @@ BELOW_1 = math.nextafter(1.0, 0.0)
 ABOVE_0 = math.nextafter(0.0, 1.0)
 OBJECTIVES = ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t")
 
-# a: lower 0, linear only; b and e: may be log-scaled; c: not searched (empty opposed_by)
 SPEC = SearchSpec(
     (
         Candidate("a", 0.0, 10.0, 2.0),
@@ -40,9 +39,6 @@ SPEC = SearchSpec(
 HELD = {"a": 2.0, "b": 10.0, "c": 1.0, "d": 1.5, "e": 0.1}
 
 
-# -- seeds (point 6) ---------------------------------------------------------------------
-
-
 def test_stream_seed_is_the_seed_spawned_into_the_stream_then_the_index() -> None:
     assert SEED_STREAMS == {"morris": 0, "sobol": 1, "densify": 2}
     seeds = {}
@@ -54,7 +50,7 @@ def test_stream_seed_is_the_seed_spawned_into_the_stream_then_the_index() -> Non
                 expected = int(draw.generate_state(1, dtype=np.uint32)[0])
                 seeds[seed, stream, index] = stream_seed(seed, stream, index)
                 assert seeds[seed, stream, index] == expected
-    assert len(set(seeds.values())) == len(seeds) == 360  # differs by all three
+    assert len(set(seeds.values())) == len(seeds) == 360
     assert all(type(s) is int and 0 <= s < 2**32 for s in seeds.values())
     assert stream_seed(7, "morris") == stream_seed(7, "morris", 0)
     assert stream_seed(np.uint64(7), "densify", np.int8(2)) == stream_seed(
@@ -74,24 +70,21 @@ def test_stream_seed_refuses_a_bad_seed_stream_or_index() -> None:
             stream_seed(1, "sobol", index)
 
 
-# -- the map between the unit cube and a variable's unit (point 6 (a)) --------------------
-
-
 @pytest.mark.parametrize(
     ("u", "lower", "upper", "log"),
     [
-        (1.0, -0.1, 0.2, False),  # plain: 0.20000000000000004
-        (1.0, 1.0, 3.0, True),  # plain: 3.0000000000000004
-        (0.0, 7.0, 49.0, True),  # plain: 6.999999999999999
-        (BELOW_1, 31.782, 427.582, True),  # plain: 427.58200000000016
-        (ABOVE_0, 0.074, 3.716, True),  # plain: 0.07399999999999998
+        (1.0, -0.1, 0.2, False),
+        (1.0, 1.0, 3.0, True),
+        (0.0, 7.0, 49.0, True),
+        (BELOW_1, 31.782, 427.582, True),
+        (ABOVE_0, 0.074, 3.716, True),
     ],
 )
 def test_exact_ends_where_the_plain_formula_leaves_the_bounds(u, lower, upper, log):
     plain = lower + u * (upper - lower)
     if log:
         plain = math.exp(math.log(lower) + u * (math.log(upper) - math.log(lower)))
-    assert not lower <= plain <= upper  # E1 would refuse it: the error exit
+    assert not lower <= plain <= upper
     assert to_x(u, lower, upper, log) == (upper if u > 0.5 else lower)
     assert [to_x(end, lower, upper, log) for end in (0.0, 1.0)] == [lower, upper]
     assert [to_u(end, lower, upper, log) for end in (lower, upper)] == [0.0, 1.0]
@@ -106,7 +99,7 @@ def test_a_sweep_of_random_bounds_never_leaves_them() -> None:
         positive = float(10.0 ** rng.uniform(-9, 9))
         cases += [
             (lower, max(upper, math.nextafter(lower, math.inf)), False),
-            (lower, math.nextafter(lower, math.inf), False),  # adjacent floats
+            (lower, math.nextafter(lower, math.inf), False),
             (positive, positive * float(10.0 ** rng.uniform(1e-6, 9)), True),
             (positive, math.nextafter(positive, math.inf), True),
         ]
@@ -131,7 +124,6 @@ def test_the_map_is_linear_or_log_clips_and_to_u_inverts_it(log) -> None:
     assert [to_x(u, 0.02, 75.0, log) for u in us] == pytest.approx(values, rel=1e-12)
     assert {to_x(u, 2.0, 50.0, log) for u in (-0.5, -1e300, -0.0, -ABOVE_0)} == {2.0}
     assert {to_x(u, 2.0, 50.0, log) for u in (1.5, 1e300, 1.0 + 2**-52)} == {50.0}
-    # below the lower bound, no log of 0 or of a negative value is taken
     assert {to_u(x, 2.0, 50.0, log) for x in (1.999, -1e300, 0.0, -3.0)} == {0.0}
     assert {to_u(x, 2.0, 50.0, log) for x in (50.001, 1e300)} == {1.0}
 
@@ -146,34 +138,31 @@ def test_a_value_or_a_bound_that_is_not_finite_and_bad_bounds_are_refused() -> N
         for bounds in ((1.0, 1.0, False), (2.0, 1.0, False), (2.0, 1.0, True)):
             with pytest.raises(SpaceError, match="lower < upper"):
                 function(0.5, *bounds)
-        for lower in (0.0, -0.0, -1.0):  # a log-scaled variable needs lower > 0
-            for value in (0.0, 0.5):  # refused at u = 0 and at x = 0 too
+        for lower in (0.0, -0.0, -1.0):
+            for value in (0.0, 0.5):
                 with pytest.raises(SpaceError, match="lower > 0"):
                     function(value, lower, 10.0, True)
-    assert (to_x(0.5, -1.0, 10.0), to_u(4.5, -1.0, 10.0)) == (4.5, 0.5)  # linear
+    assert (to_x(0.5, -1.0, 10.0), to_u(4.5, -1.0, 10.0)) == (4.5, 0.5)
 
 
 def test_the_linear_map_holds_where_the_width_overflows() -> None:
-    lower, upper = -1e308, 1e308  # upper - lower overflows to inf
+    lower, upper = -1e308, 1e308
     got = [to_x(0.5, lower, upper), to_u(0.0, lower, upper), to_u(9e307, lower, upper)]
-    assert got == [0.0, 0.5, pytest.approx(0.95)]  # actual: [1e308, 0.0, nan]
+    assert got == [0.0, 0.5, pytest.approx(0.95)]
 
 
 def test_to_u_on_log_bounds_whose_logs_round_together() -> None:
-    middle = math.nextafter(1e300, math.inf)  # lower 1e300, upper two floats above
+    middle = math.nextafter(1e300, math.inf)
     assert 0.0 <= to_u(middle, 1e300, math.nextafter(middle, math.inf), True) <= 1.0
 
 
-# -- candidates, objectives and the search spec (point 8) ----------------------------------
-
-
 def test_a_candidate_and_an_objective_and_their_refusals() -> None:
-    assert Candidate("v", 0.0, 1.0, 0.0).searched is True  # may start on a bound
+    assert Candidate("v", 0.0, 1.0, 0.0).searched is True
     assert Candidate("v", 0.0, 1.0, 1.0, searched=False).initial == 1.0
     nan, inf = math.nan, math.inf
     bad = [(1.0, 1.0, 1.0), (2.0, 1.0, 1.5), (nan, 1.0, 0.5), (0.0, inf, 0.5)]
     bad += [(0.0, 1.0, 1.5), (0.0, 1.0, -0.5), (0.0, 1.0, nan), (0.0, 1.0, inf)]
-    for lower, upper, initial in bad:  # bad bounds, then a bad initial
+    for lower, upper, initial in bad:
         with pytest.raises(SpaceError):
             Candidate("v", lower, upper, initial)
     assert ObjectiveSpec("opex_MUSD_y").direction == "min"
@@ -189,7 +178,7 @@ def test_searched_not_searched_and_held_in_the_file_s_order() -> None:
     assert SPEC.held == HELD and list(SPEC.held) == list(HELD)
     assert SPEC.candidate("c") is SPEC.candidates[2]
     assert (SPEC.gp_slacks, SPEC.purity_min) == ((), None)
-    SPEC.held["a"] = 9.0  # a new dict each time
+    SPEC.held["a"] = 9.0
     assert SPEC.held["a"] == 2.0
     spec = SearchSpec((Candidate("n", 0, 10, 3),), SPEC.objectives)
     assert spec.held == {"n": 3.0} and type(spec.held["n"]) is float
@@ -226,8 +215,6 @@ def _outcome(entry_id, kind, read, limit, scale, unit=None) -> dict:
 
 
 def _data() -> dict:
-    """variables.json: four candidates (T101_P not searched), one structural entry, the
-    entry of an outlet D0 added, a purity_min entry and three objectives."""
     bed = _read("R-101 Bed 1 Outlet", "Temperature", "C")
     vent = _read("V-101 Vent", "MolarFlow", "kgmole/h")
     purity = _read("S15", "ComponentMolarFractionValue", "-", components=["Benzene"])
@@ -257,19 +244,18 @@ def _data() -> dict:
 def test_from_variables_reads_the_file_and_its_space_holds_the_not_searched() -> None:
     file = parse_variables(_data())
     spec = SearchSpec.from_variables(file)
-    assert spec.candidates == (  # the structural tier holds no candidate
+    assert spec.candidates == (
         Candidate("H101_Tout", 600.0, 700.0, 620.0, True),
         Candidate("purge", 0.01, 0.5, 0.1, True),
         Candidate("T101_P", 150.0, 400.0, 230.0, False),
         Candidate("R101_V1", 1.0, 100.0, 10.0, True),
     )
     assert spec.not_searched == ("T101_P",)
-    assert spec.held == {v.id: v.initial for v in file.variables}  # E1's base row
+    assert spec.held == {v.id: v.initial for v in file.variables}
     assert spec.objectives == tuple(ObjectiveSpec(i, "min") for i in OBJECTIVES)
-    # the outcome entries in the file's order, but the completion outlet (point 9)
     assert spec.gp_slacks == ("bed1_T_max", "benzene_purity")
     assert spec.purity_min == purity_min_entry(file) == "benzene_purity"
-    space = Space(spec, log={"R101_V1"})  # d = 3: T101_P is held in every request
+    space = Space(spec, log={"R101_V1"})
     assert space.kept == spec.searched and space.unit_inputs(spec.held).shape == (3,)
     for u in ([0.0, 0.0, 0.0], [1.0, 1.0, 1.0], [0.3, 0.9, 0.5]):
         x = space.x_from_unit(u)
@@ -300,11 +286,11 @@ def test_the_purity_is_pinned_without_a_purity_min_entry_and_two_are_refused() -
 def test_from_variables_refuses_a_file_not_ready_for_a_search() -> None:
     waits = "^purge: its bounds, initial and opposed_by must be set"
     for slots, message in (
-        ({"opposed_by": None}, waits),  # no opposed_by at all: the file still waits
+        ({"opposed_by": None}, waits),
         ({"initial": None}, waits),
         ({"lower": None, "upper": None}, waits),
         ({"lower": WAITING_BOUND, "upper": WAITING_BOUND}, waits),
-        ({"initial": 0.6}, "^purge: initial 0.6 must lie in"),  # outside the bounds
+        ({"initial": 0.6}, "^purge: initial 0.6 must lie in"),
     ):
         data = _data()
         entry = data["variables"][1] | slots
@@ -322,23 +308,20 @@ def test_from_variables_refuses_a_file_not_ready_for_a_search() -> None:
             SearchSpec.from_variables(parse_variables(data))
 
 
-# -- the space: kept, dropped and held (points 8 and 11) ------------------------------------
-
-
 def test_the_kept_ids_stand_in_the_file_s_order_and_bad_ones_are_refused() -> None:
-    space = Space(SPEC)  # before screening: every searched candidate, none log-scaled
+    space = Space(SPEC)
     assert space.kept == space.searched == ("a", "b", "d", "e") == Space(SPEC, ()).kept
     assert (space.log, space.dropped) == (frozenset(), ())
     assert space.kept_indices() == [0, 1, 2, 3]
     space = Space(SPEC, kept=["e", "b"], log=["b"])
     assert (space.kept, space.dropped) == (("b", "e"), ("a", "d"))
-    assert space.kept_indices() == [1, 3]  # among the searched, not the candidates
+    assert space.kept_indices() == [1, 3]
     assert space.log == frozenset({"b"}) and isinstance(space.log, frozenset)
     for kept, log, message in (
         (("c",), (), "not searched"),
         (("z",), (), "not searched"),
         (("a", "a"), (), "kept ids repeat"),
-        (("a", "b"), ("d",), "not kept"),  # a log flag on a dropped variable
+        (("a", "b"), ("d",), "not kept"),
         ((), ("c",), "not kept"),
         ((), ("z",), "not kept"),
         ((), ("a",), "lower > 0"),
@@ -356,10 +339,10 @@ def test_x_from_unit_maps_the_kept_and_holds_the_dropped_and_not_searched() -> N
     assert x["e"] == to_x(0.5, 1e-3, 1e1) == pytest.approx(5.0005, rel=1e-13)
     ends = {**HELD, "b": 1.0, "e": 10.0}
     assert space.x_from_unit([0.0, 1.0]) == ends
-    assert space.x_from_unit([-3.0, 7.0]) == ends  # clipped
+    assert space.x_from_unit([-3.0, 7.0]) == ends
     assert space.x_from_unit(np.array([0.0, 1.0])) == ends
-    assert space.x_from_unit({"e": 1.0}) == {**HELD, "e": 10.0}  # b held
-    x = space.x_from_unit([1.0, 0.0], ids=("a", "d"))  # dropped ones may be named
+    assert space.x_from_unit({"e": 1.0}) == {**HELD, "e": 10.0}
+    x = space.x_from_unit([1.0, 0.0], ids=("a", "d"))
     assert x == {**HELD, "a": 10.0, "d": 0.5}
     assert space.x_from_unit({"a": 0.5}) == {**HELD, "a": 5.0}
     assert SPEC.held == HELD
@@ -392,16 +375,16 @@ def test_unit_inputs_cover_every_searched_candidate_in_the_file_s_order() -> Non
     assert inputs.shape == (4,) and inputs.dtype == np.float64
     assert inputs == pytest.approx([0.2, 1 / 3, 2 / 3, 0.099 / 9.999], rel=1e-12)
     assert Space(SPEC).unit_inputs(HELD)[1] == pytest.approx(9 / 999, rel=1e-12)
-    outside = {"a": 20.0, "b": 0.5, "d": -1.0, "e": 1e9, "more": 1.0}  # c is not read
+    outside = {"a": 20.0, "b": 0.5, "d": -1.0, "e": 1e9, "more": 1.0}
     assert space.unit_inputs(outside).tolist() == [1.0, 0.0, 0.0, 1.0]
     with pytest.raises(SpaceError, match="no value for 'd'"):
         space.unit_inputs({"a": 1.0, "b": 2.0, "e": 0.5})
     with pytest.raises(SpaceError, match="finite"):
         space.unit_inputs({**HELD, "a": math.nan})
-    for u in ([0.3, 0.6], [0.0, 1.0], [0.999, 0.001]):  # the inverse of x_from_unit
+    for u in ([0.3, 0.6], [0.0, 1.0], [0.999, 0.001]):
         inputs = space.unit_inputs(space.x_from_unit(u))
         assert inputs[space.kept_indices()] == pytest.approx(u, abs=1e-12)
-        assert inputs[[0, 2]].tolist() == [0.2, 2 / 3]  # the dropped ones at initial
+        assert inputs[[0, 2]].tolist() == [0.2, 2 / 3]
 
 
 def test_unit_matrix_stacks_the_unit_inputs_one_row_each() -> None:

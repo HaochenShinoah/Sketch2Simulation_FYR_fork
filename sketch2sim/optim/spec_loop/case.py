@@ -21,8 +21,6 @@ TEMPLATE_SPEC_NAMES = {
     "reflux_ratio": "Reflux Ratio",
     "distillate_rate": "Distillate Rate",
 }
-"""The distillation template's specifications that the start pair uses (registry
-``column_flowsheet.Specifications.get``)."""
 CONDENSER_TEMPERATURE = "Condenser Temperature"
 D0_ROLES = {"clmcompfracspec": "purity", "clmcomprecoveryspec": "recovery"}
 D0_QUANTITIES = frozenset(
@@ -34,19 +32,11 @@ D0_QUANTITIES = frozenset(
         "component_name",
     }
 )
-"""What D0 takes from the sheet; it fills no slot of the loop."""
 PRESSURE_TO_KPA = {"kPa": 1.0, "bar": 100.0, "MPa": 1000.0}
 ZERO_KPA = 1e-9
-"""A difference of two pressures this small is zero: the noise of a unit's conversion."""
 
 
 class SlotStop(D0DriverStop):
-    """A named stop of the sheet's mapping to slots (amendment 26, 26.4): a condenser's
-    drop below zero (``negative_condenser_drop``), or answers that disagree by a relation
-    (``answers_disagree``). Raised before HYSYS; its questions name the answers' ids, and
-    the stage writes them to ``questions.json`` as it does every stop of ``d0_driver``'s
-    kind."""
-
     def __init__(
         self, code: str, message: str, questions: Sequence[Mapping[str, Any]] = ()
     ):
@@ -55,8 +45,6 @@ class SlotStop(D0DriverStop):
 
 
 def ids_of(ident: str) -> set[str]:
-    """The answers' ids that an entry's id names: the id itself and, for a derived entry,
-    each id it joins by ``+`` or ``-`` (``a19+CONDENSER-DP``, ``a91-a19``)."""
     return {ident, *re.split(r"[+-](?=[A-Za-z])", ident)}
 
 
@@ -80,19 +68,12 @@ class CaseObjects:
 
 @dataclass
 class SlotAnswers:
-    """Slot id to its answer entry, the derived entries by id, and the answers that fill
-    no slot (with the reason)."""
-
     by_slot: dict[str, dict] = field(default_factory=dict)
     derived: dict[str, dict] = field(default_factory=dict)
     unmapped: list[dict[str, str]] = field(default_factory=list)
     converted: dict[str, dict] = field(default_factory=dict)
-    """Answers made absolute or molar by ``case_basis``, by their own ids."""
 
     def converted_entries(self) -> dict[str, dict]:
-        """Every converted answer by its id: the gauge pressures made absolute, and an
-        entry of ``by_slot`` converted later (a mass feed made molar), so that a value
-        citing the answer is checked against what is written (review 4, item 5)."""
         out = {k: dict(v) for k, v in self.converted.items()}
         for entry in self.by_slot.values():
             if entry.get("converted") and entry.get("id"):
@@ -115,7 +96,6 @@ class SlotAnswers:
 
 
 def _label(key: str) -> str:
-    """A stream's drawing label from its IR key: ``S10`` -> ``10``."""
     m = re.fullmatch(r"S(\d+)", key)
     return m.group(1) if m else key
 
@@ -123,9 +103,6 @@ def _label(key: str) -> str:
 def overhead_of(
     unit_view: Mapping[str, Any] | None, column: str
 ) -> tuple[set[str], str | None]:
-    """The units the fork folded into the column's overhead system (``hysys_overrides.
-    integrated_overhead_system.unit_ids``) and the reflux drum among them: the unit the
-    column's overhead outlet leaves by (its ``integrated_via``)."""
     for unit in (unit_view or {}).get("units_unit_view") or []:
         if unit.get("unit_id") != column:
             continue
@@ -146,12 +123,6 @@ def overhead_of(
 
 
 def unit_labels(handles: Mapping[str, Any]) -> dict[str, str]:
-    """HYSYS operation name -> the unit's id, from D0's ``handle_table.units``. A unit
-    built as itself has its ``hysys_name``. A unit substituted by one operation (a fired
-    heater built as a heater) has ``objects`` with one entry, and that operation takes
-    the unit's id too, so D0's tag and the export's ``energy_stream`` meet under that
-    id (the review of R-S1's request 13, item 2). A unit substituted by several
-    operations leaves each its own name."""
     labels: dict[str, str] = {}
     for unit_id, handle in handles.items():
         if not isinstance(handle, Mapping):
@@ -234,13 +205,9 @@ def case_from_d0(
 
 
 ToKpaAbs = Callable[[float, str, str], float]
-"""``case_basis.to_kpa_abs(value, unit, pressure_basis)``."""
 
 
 def _kpa(entry: Mapping[str, Any]) -> float | None:
-    """An answered pressure (absolute) or pressure drop in kPa; None otherwise (a gauge
-    pressure is converted before, by :func:`absolute_pressures`; a DEFAULT row carries no
-    value)."""
     if entry.get("unit") not in PRESSURE_TO_KPA or not carries_value(entry):
         return None
     if (
@@ -254,10 +221,6 @@ def _kpa(entry: Mapping[str, Any]) -> float | None:
 def absolute_pressures(
     sheet: AnswerSheet, to_kpa_abs: ToKpaAbs | None
 ) -> tuple[dict[str, dict[str, Any]], list[dict[str, str]]]:
-    """Each gauge pressure of the sheet as an absolute one in kPa, by
-    ``case_basis.to_kpa_abs`` (review 3, should-fix 9): ``{id: the converted entry}``, and
-    the gauge pressures left unconverted (no converter, or one that refused) with why. A
-    DEFAULT row carries no value to convert: it is neither."""
     converted: dict[str, dict[str, Any]] = {}
     left: list[dict[str, str]] = []
     for _, entry in sheet.entries():
@@ -292,8 +255,6 @@ def absolute_pressures(
 
 
 class _AbsoluteSheet:
-    """The sheet with its gauge pressures replaced by their absolute entries."""
-
     def __init__(self, sheet: AnswerSheet, converted: Mapping[str, Mapping[str, Any]]):
         self._sheet, self._converted = sheet, converted
 
@@ -334,30 +295,19 @@ def answers_by_slot(
     vessel_default: str = "VESSEL-DP",
     to_kpa_abs: ToKpaAbs | None = None,
 ) -> SlotAnswers:
-    """The sheet's answers by slot (see the module's text). ``slot_ids``, when given,
-    keeps only the slots the case has; ``condenser_drop`` is the DEFAULT row's id and
-    value in kPa, used when the sheet answers no condenser drop. A gauge pressure is first made absolute by ``to_kpa_abs``
-    (``case_basis.to_kpa_abs``); one left gauge is listed in ``unmapped`` with why, and
-    neither fills a slot nor enters a derivation. ``condenser_tolerance`` is the row
-    ``CONDENSER-P-TOL``'s id and value in kPa (:func:`relate_condenser`). A condenser's
-    drop below zero, or answers that disagree, raise :class:`SlotStop`. A DEFAULT row
-    (no value) fills no slot, enters no derivation and counts as used (the module's
-    text)."""
     out = SlotAnswers()
     converted, left = absolute_pressures(sheet, to_kpa_abs)
     out.converted = {k: dict(v) for k, v in converted.items()}
     sheet = _AbsoluteSheet(sheet, converted)  # type: ignore[assignment]
     gauge_left = {x["id"]: x["why"] for x in left}
     by_slot, derived = out.by_slot, out.derived
-    produced_by: dict[str, str] = {}  # the build's stream key -> the unit's label
+    produced_by: dict[str, str] = {}
     for unit in case.units:
         for stream in unit.products:
             key = next((k for k, v in build.streams.items() if v == stream), None)
             if key:
                 produced_by[key] = unit.label
     feed_labels = set(case.feeds.values())
-    # amendment 70, 70.7, item 1 (c): a feed answer whose label is no feed's own label
-    # is met to a feed as other streams' answers are, by match_stream, among the feeds
     feed_by_key = {
         key: case.feeds[name]
         for key, name in build.streams.items()
@@ -367,9 +317,6 @@ def answers_by_slot(
     overhead_key = (build.column_products.get(column or "", {}) or {}).get(
         "overhead_vapour"
     )
-    # FIX-LOOP's task 3: the label of the sheet's one column entry, where the fork's
-    # build holds one column; a value at a column under this label that meets no unit is
-    # at the case's column (the module's text)
     one_column_label: str | None = None
     columns_given = [c for c in sheet.data.get("columns") or () if isinstance(c, Mapping)]
     column_keys = {k for k, u in build.units.items() if u.type in COLUMN_TYPES}
@@ -382,11 +329,8 @@ def answers_by_slot(
     top: dict | None = None
     column_drop: dict | None = None
     drum_pressure: dict | None = None
-    # R25: the column's values by part (top, bottom, condenser; the condenser's drop)
     by_part: dict[str, dict] = {}
     condenser_dp: dict | None = None
-    # 26.4, item 6: a partial condenser's temperature, the drum's and the one at part
-    # condenser; and the answers held against another that agree, with why
     drum_t: dict | None = None
     condenser_t: dict | None = None
     agreed: dict[str, str] = {}
@@ -395,10 +339,8 @@ def answers_by_slot(
         quantity, loc = entry.get("quantity"), entry.get("location") or {}
         label = str(loc.get("label", ""))
         if str(entry.get("id")) in gauge_left:
-            continue  # listed below with why
+            continue
         if not carries_value(entry):
-            # amendment 205, 205.3, item 2: a DEFAULT row fills no slot and counts as
-            # used; the slot takes its own DEFAULT row
             used.add(entry.get("id", ""))
             continue
         if quantity in D0_QUANTITIES:
@@ -429,23 +371,23 @@ def answers_by_slot(
             if quantity == "pressure":
                 drum_pressure = dict(entry)
             elif quantity == "temperature" and case.partial and column:
-                drum_t = dict(entry)  # its slot below, beside one at part condenser
+                drum_t = dict(entry)
             continue
         unit = (
             match_unit(build, label) if loc.get("kind") in ("unit", "column") else None
         )
         if unit is None and loc.get("kind") == "column" and label == one_column_label:
-            unit = column  # task 3: the one column, under a label the fork does not give
+            unit = column
         if unit is None:
             continue
         part = (
             loc.get("part") if loc.get("kind") == "column" and unit == column else None
         )
         if quantity == "temperature" and part == "condenser" and case.partial:
-            condenser_t = dict(entry)  # 26.4, item 6: its slot below
+            condenser_t = dict(entry)
             continue
         if quantity == "pressure" and part in ("top", "bottom", "condenser"):
-            by_part[part] = dict(entry)  # R25: used below, after the overhead stream
+            by_part[part] = dict(entry)
             continue
         if quantity == "pressure_drop":
             if part in ("condenser", "reboiler"):
@@ -468,7 +410,6 @@ def answers_by_slot(
     if top is None and column and "top" in by_part:
         top = by_slot[f"{column}:top_pressure"] = by_part["top"]
     if top is not None and column:
-        # 26.4, item 5: the pressures after the condenser beside an answered top
         relate_condenser(
             column,
             top,
@@ -487,7 +428,7 @@ def answers_by_slot(
             agreed,
         )
     temperatures = [t for t in (drum_t, condenser_t) if t is not None]
-    if column and temperatures:  # 26.4, item 6: the drum's first
+    if column and temperatures:
         held = by_slot[f"{column}:condenser_temperature"] = temperatures[0]
         for other in temperatures[1:]:
             pair = [str(held["id"]), str(other["id"])]
@@ -516,8 +457,6 @@ def answers_by_slot(
                 " fills the slot: they agree"
             )
     if top is None and column:
-        # the reflux drum's pressure, else the condenser's given on the column, plus the
-        # condenser's drop: the one answered at part condenser, else its DEFAULT row
         drop_id, drop_kpa = condenser_drop[0], float(condenser_drop[1])
         answered_dp = _kpa(condenser_dp) if condenser_dp is not None else None
         if condenser_dp is not None and answered_dp is not None:
@@ -593,16 +532,6 @@ def relate_condenser(
     derived: dict[str, dict],
     agreed: dict[str, str],
 ) -> None:
-    """Amendment 26, 26.4, item 5: a column's answered top pressure beside the answered
-    pressures after its condenser (``vessels``: the reflux drum's, then the condenser's
-    at part ``condenser``, each with its words). Each gives the condenser's drop, the top
-    minus it: zero is a value, and below zero is the named stop
-    ``negative_condenser_drop``, whose question names both ids. The drop answered at part
-    ``condenser`` (``answered_dp``) keeps its slot; else the first difference fills it, a
-    derived entry ``<top id>-<other id>``. Every other difference must agree with the one
-    in the slot within ``tolerance`` (the row ``CONDENSER-P-TOL``: its id and its kPa),
-    else the named stop ``answers_disagree`` names the ids; an answer that agrees is noted
-    in ``agreed`` with why, for :attr:`SlotAnswers.unmapped`."""
     top_kpa = _kpa(top)
     if top_kpa is None or not vessels:
         return
@@ -683,11 +612,6 @@ def derive_drops(
     *,
     vessel_default: str = "VESSEL-DP",
 ) -> None:
-    """Two drops by arithmetic on answers (each kept as a derived entry with its ids):
-    a heater's or cooler's drop from the answered pressure of its feed and of its outlet;
-    a flash drum's drop from its answered pressure and the known pressure of its feed,
-    passing through an unanswered flash drum upstream at its DEFAULT drop of 0 kPa
-    (``vessel_default``'s id in the derived entry's id)."""
     stream_p: dict[str, tuple[float, list[str]]] = {}
     for _, entry in sheet.entries():
         loc = entry.get("location") or {}

@@ -121,7 +121,6 @@ def test_tree_recomputes_observed_spatial_counts_and_certifies_routing():
     )
     for i, leaf in enumerate(leaves):
         np.testing.assert_array_equal(leaf.indices, np.flatnonzero(member[i]))
-    # Repeated front rows share one dominance number. No fabricated split is allowed.
     tied, _ = fit_leaves(xs, np.ones_like(obs), np.array([2.0, 2.0]), kept_count=1)
     assert len(tied) == 1 and tied[0].reason == "all dominance numbers tied"
 
@@ -319,7 +318,6 @@ def test_two_arms_share_the_paid_prefix_and_optimize_in_selected_leaf(numeric_en
         row["origin"] == "densify" and row["x"] == details["x"]
         for row in partitioned.rows
     )
-    # Independently reconstruct the spatial split using the stored prefix and test the actual paid x.
     from sketch2sim.optim.engine.space import Space
 
     spec = comparison.PROBLEMS["branin_currin"].spec()
@@ -399,7 +397,6 @@ def test_failed_partition_records_observations_and_reports_incomplete(
         raise NoLeafCandidate([{"path": "0", "reason": "no feasible start observed"}])
 
     monkeypatch.setattr(comparison, "constrained_candidate", reject)
-    # Test only the returned disposition, while supplying model values independent of Torch.
     from types import SimpleNamespace
 
     from sketch2sim.optim.engine import models
@@ -461,8 +458,6 @@ def test_constrained_optimum_honors_all_ancestors_and_held_axes(
     x = np.array([[i, 0.25] for i in np.linspace(0, 1, 21)])
     first = SVC(C=10, gamma="scale").fit(x, x[:, 0] > 0.25)
     second = SVC(C=10, gamma="scale").fit(x, x[:, 0] > 0.60)
-    # The first ranked leaf lies entirely outside the current box. The second leaf is
-    # the intersection of two different ancestor constraints.
     absent = Leaf("0", ((first, False),), np.arange(3), 3, "test", Fraction(1), 0.0)
     valid = Leaf(
         "10",
@@ -613,7 +608,6 @@ def test_bounded_diagnostic_cli_reports_real_terminal_prefix(tmp_path, capsys):
 
 
 def test_real_classifier_only_proposal_with_two_observations(numeric_env):
-    """One measured objective tuple cannot fit per-objective or slack GPs."""
     from sketch2sim.optim.engine.config import OptimizerSettings
     from sketch2sim.optim.engine.harness.provenance import begin_harness_run
     from sketch2sim.optim.engine.loop import _DensifyPopulations
@@ -662,8 +656,6 @@ def test_real_classifier_only_proposal_with_two_observations(numeric_env):
 
 
 def test_tiny_positive_leaf_ratios_are_reported_without_underflow():
-    # The root volume is 2**-1200, below the binary64 range. A lower strip has a
-    # strictly positive exact fraction even when both rounded physical volumes are zero.
     z = 2.0**-400
     x = np.linspace(0.0, 1.0, 12)[:, None]
     y = np.array([[-z, -z * (1 - i / 16), -z * (1 - i / 16)] for i in range(len(x))])
@@ -888,7 +880,6 @@ def _scripted_decision11_source(
     changed_controls=None,
     truncated_design=False,
 ):
-    """Seal scripted values on seed-derived design coordinates. Never call an objective."""
     from sketch2sim.optim.engine.harness.provenance import begin_harness_run
     from sketch2sim.optim.engine.harness.results import BenchmarkRun
     from sketch2sim.optim.engine.reference import search_reference
@@ -978,7 +969,6 @@ def _scripted_decision11_source(
                 reference=reference.as_json(),
                 frame=frame.as_json(),
             )
-        # Distinct fixture coordinates after the design. The native comparator beats both BO arms.
         payoff = (
             native_payoff
             if native
@@ -1011,7 +1001,6 @@ def _scripted_decision11_source(
 
 @pytest.fixture(scope="module")
 def scripted_decision11():
-    # Freeze the installed sources and versions for the scripted arithmetic fixture.
     from sketch2sim.optim.engine.harness import provenance
 
     with pytest.MonkeyPatch.context() as fixed:
@@ -1102,7 +1091,7 @@ def test_provisional_decision11_votes_on_measured_endpoints_in_problem_units(
             assert pair["arms"][comparison.PARTITION]["source_status"] == "complete"
     assert (
         positive == 6
-    )  # The two plain-BO problem wins came from six positive seed differences.
+    )
 
 
 def test_provisional_decision11_short_endpoints_and_full_denominators(
@@ -1252,7 +1241,6 @@ def test_provisional_decision11_wins_both_comparisons_via_registered_endpoints(
     qualifying = runs.copy()
     for name in comparison.PROBLEMS:
         for seed in comparison.DECISION11_SEEDS:
-            # Two strictly positive medians and one exact tie against both arms.
             delta = 0 if name == "c2dtlz2" else 1
             qualifying[name, comparison.PARTITION, seed] = _scripted_decision11_source(
                 name, comparison.PARTITION, seed, improvement=delta
@@ -1290,8 +1278,6 @@ def test_provisional_decision11_rejects_genuine_small_budget_as_1000(
 
 def test_provisional_decision11_exact_median_tie_and_nearby_vote(scripted_decision11):
     runs, roster = scripted_decision11
-    # The arithmetic endpoints at two adjacent binary64 coordinates remain distinct.
-    # Earlier stored observations are above both, so each endpoint moves the front.
     name = "branin_currin"
     cohort = {(a, s): r for (n, a, s), r in runs.items() if n == name}
     near = 7.0 - float(np.nextafter(7.0, 0.0))
@@ -1403,7 +1389,7 @@ def test_provisional_decision11_requires_observed_registered_design_on_all_arms(
     )["problems"][name]
     row = interrupted["seeds"][1]["arms"][comparison.PARTITION]
     assert row["source_status"] == "incomplete" and row["record_seal_present"]
-    assert row["unverified_retained_rows"] == 81  # Includes a check.
+    assert row["unverified_retained_rows"] == 81
     assert row["paid"] is None and row["last_observed"] is None
 
 
@@ -1472,8 +1458,6 @@ def test_restricted_population_is_a_labelled_analytical_alternative(
 def test_native_producer_stop_reason_survives_artifact_roundtrip(
     scripted_decision11, tmp_path, monkeypatch
 ):
-    # Exercise the real native recorder on its analytical problem. Inject an exhausted
-    # ask after two genuine evaluations, never a scheduled 1,000-evaluation experiment.
     native = comparison.nsga2
     original_factory = native._algorithm
 

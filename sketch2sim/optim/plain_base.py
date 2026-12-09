@@ -41,7 +41,6 @@ __all__ = [
 ]
 
 FORMAT = "s2s-plain-base-1"
-"""The format id in ``plain_base.json``."""
 
 INDEX = "plain_base.json"
 BASE_FILE = "base.hsc"
@@ -56,7 +55,6 @@ FILES: Mapping[str, str] = MappingProxyType(
         "gate_record": "gate_record.json",
     }
 )
-"""The six files every plain base folder holds, by index key."""
 
 OPTIONAL_FILES: Mapping[str, str] = MappingProxyType(
     {
@@ -65,9 +63,6 @@ OPTIONAL_FILES: Mapping[str, str] = MappingProxyType(
         "handover": "handover.json",
     }
 )
-"""The optional entries of ``plain_base.json`` and their fixed file names. A base made
-by the chain (``producer.stage`` ``"spec_loop"``) needs ``acceptance`` and ``handover``
-(STRUCTURE.md, 4.8, change 2)."""
 
 CHAIN_STAGE = "spec_loop"
 CHAIN_FILES: tuple[str, ...] = ("acceptance", "handover")
@@ -86,14 +81,6 @@ HANDOVER_KEYS: tuple[str, ...] = (
     "fallbacks",
 )
 HANDOVER_REMOVED = "d0_removed_energy_streams"
-"""The key of ``handover.json`` that names each energy stream D0 removed with a
-substitution of its closed list (amendment 23, R40): a list of ``{unit_id, member, to,
-energy_streams, adiabatic}``, one per substitution of the D0 record's
-``completion.substitute_units`` whose ``removed.energy_streams`` is not empty, in the
-record's order; ``adiabatic`` is true when every energy-stream term of the substitution's
-invariant says that no energy stream is attached (a reactor built as adiabatic beds).
-Optional to the check, so that a base exported before it stays valid; every export
-writes it."""
 
 HANDOVER_CHAIN_KEYS: tuple[str, ...] = (
     "chain_run_id",
@@ -123,8 +110,6 @@ FALLBACK_KEYS: tuple[str, ...] = ("agent", "call_id", "reason")
 BOOKS: tuple[str, ...] = ("closed", "open")
 LABEL_OPEN = "open-book run"
 LABEL_DEVELOPMENT = "case study developed with access"
-"""The labels that code gives a chain base (STRUCTURE.md, 4.8): "open-book run" when the
-book is open; else this one for a development case; none for a test case."""
 
 INDEX_KEYS: tuple[str, ...] = (
     "format",
@@ -156,9 +141,6 @@ LOOKUP_WORDS: tuple[str, ...] = (
     "recycle",
     "operation",
 )
-"""The keys of ``lookup.json``'s ``names``: the gate's lookup words
-(``specification.LOOKUP_WORDS``) plus ``column_energy_stream``, the column's energy
-streams, reached through the column's own flowsheet."""
 
 PHYSICAL_KEYS: tuple[str, ...] = (
     "search_settings",
@@ -171,8 +153,6 @@ PHYSICAL_KEYS: tuple[str, ...] = (
 )
 BED_KEYS: tuple[str, ...] = ("hysys_name", "outlet", "area_m2", "void_fraction")
 BED_OPTIONAL_KEYS: tuple[str, ...] = ("volume_m3",)
-"""``volume_m3``: the bed volume as the chain's reaction step wrote and read it back
-(STRUCTURE.md, 4.6 and 4.8, change 4); the cost estimate reads it."""
 
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 _HEX40 = re.compile(r"[0-9a-f]{40}")
@@ -180,8 +160,6 @@ _CHUNK = 1 << 20
 
 
 class PlainBaseError(ValueError):
-    """A plain base folder (or the inputs of one) is refused; ``problems`` lists why."""
-
     def __init__(self, problems: str | Sequence[str]) -> None:
         self.problems: tuple[str, ...] = (
             (problems,) if isinstance(problems, str) else tuple(problems)
@@ -189,17 +167,11 @@ class PlainBaseError(ValueError):
         super().__init__("; ".join(self.problems))
 
 
-# -- small helpers ------------------------------------------------------------------------
-
-
 def repo_root() -> Path:
-    """The repository this code runs from (FORK, or a worktree of it): development images
-    are stored relative to it."""
     return Path(__file__).resolve().parents[2]
 
 
 def sha256_file(path: str | os.PathLike[str]) -> str:
-    """The SHA-256 of a file's bytes, read in chunks."""
     digest = hashlib.sha256()
     with open(path, "rb") as handle:
         while chunk := handle.read(_CHUNK):
@@ -208,8 +180,6 @@ def sha256_file(path: str | os.PathLike[str]) -> str:
 
 
 def spec_loop_manifest_sha256(manifest: Mapping[str, Any]) -> str:
-    """A spec-loop base's ``manifest_sha256``: the SHA-256 of the canonical JSON of
-    ``spec_manifest.json`` without that key (section 7.1)."""
     payload = {k: v for k, v in manifest.items() if k != "manifest_sha256"}
     try:
         return hashlib.sha256(canonical_json(payload)).hexdigest()
@@ -218,8 +188,6 @@ def spec_loop_manifest_sha256(manifest: Mapping[str, Any]) -> str:
 
 
 def code_identity(root: str | os.PathLike[str] | None = None) -> tuple[str, bool]:
-    """The git commit the code runs at and whether the work tree differs from it
-    (``unknown`` and True when git cannot say)."""
     where = str(root if root is not None else repo_root())
     try:
         commit = subprocess.run(
@@ -244,7 +212,6 @@ def code_identity(root: str | os.PathLike[str] | None = None) -> tuple[str, bool
 
 
 def _dump(data: Any) -> bytes:
-    """UTF-8 JSON with LF line ends, the folder's one serialisation."""
     return (
         json.dumps(data, indent=1, ensure_ascii=False, allow_nan=False) + "\n"
     ).encode("utf-8")
@@ -299,14 +266,8 @@ def _names(value: Any, where: str, problems: list[str]) -> list[str]:
     return list(value)
 
 
-# -- the parts --------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class Bed:
-    """A catalyst bed: its operation, its outlet stream, its cross-section (m2) and its
-    void fraction, as ``physical.json`` holds them."""
-
     hysys_name: str
     outlet: str
     area_m2: float
@@ -316,16 +277,9 @@ class Bed:
 
 @dataclass(frozen=True)
 class LookupPlan:
-    """What ``base_lookup.case_lookup`` reads of a base folder: the names it serves by
-    object word, and the column (for the column's energy streams)."""
-
     lookup_names: Mapping[str, frozenset[str]]
     column: str | None
     energy_columns: Mapping[str, str] = field(default_factory=dict)
-    """each column energy stream's own column, where it is not ``column``: only the
-    acceptance checker's plan names it, after its read of each column's flowsheet
-    (amendment 23, 23.11, item 3, R6 (b)); a base folder's ``lookup.json`` holds one
-    column and no such map"""
 
 
 def _check_lookup(lookup: Any, problems: list[str]) -> LookupPlan | None:
@@ -373,7 +327,6 @@ def _check_gate_inputs(data: Any, problems: list[str]) -> gate.GateInputs | None
 def _check_served(
     inputs: gate.GateInputs, plan: LookupPlan, problems: list[str]
 ) -> None:
-    """Every object the gate reaches through the lookup is a name the lookup serves."""
     names = plan.lookup_names
 
     def need(word: str, name: str, what: str) -> None:
@@ -542,8 +495,6 @@ def _check_base_reads(data: Any, problems: list[str]) -> None:
 
 
 def _check_acceptance(data: Any, base_sha256: str, problems: list[str]) -> None:
-    """``acceptance.json``, the checker's byte copy: accepted and searchable, its inputs
-    checked ``ok`` (amendment 21A, 21A.6, R10), and of this ``base.hsc``."""
     where = OPTIONAL_FILES["acceptance"]
     if not isinstance(data, Mapping):
         problems.append(f"{where}: a JSON object")
@@ -552,7 +503,6 @@ def _check_acceptance(data: Any, base_sha256: str, problems: list[str]) -> None:
         problems.append(f"{where}: format is {ACCEPTANCE_FORMAT!r}")
     if data.get("accepted") is not True:
         problems.append(f"{where}: accepted is not true")
-    # amendment 21A, 21A.6, R10: a base is the checker's exit 0 on the chain's own inputs
     if data.get("searchable") is not True:
         problems.append(f"{where}: searchable is not true")
     if (data.get("inputs") or {}).get("inputs_check") != "ok":
@@ -567,7 +517,6 @@ def _hex64(value: Any) -> bool:
 
 
 def _removals(value: Any) -> bool:
-    """Whether ``value`` has the form of :data:`HANDOVER_REMOVED`."""
     return isinstance(value, list) and all(
         isinstance(e, Mapping)
         and set(e) == {"unit_id", "member", "to", "energy_streams", "adiabatic"}
@@ -586,11 +535,6 @@ def _removals(value: Any) -> bool:
 def removed_energy_streams(
     d0_record: Any, problems: list[str] | None = None
 ) -> list[dict[str, Any]]:
-    """Each substitution of the D0 record that removed an energy stream, in the form of
-    :data:`HANDOVER_REMOVED`. A record with no ``completion.substitute_units`` asked for no
-    substitution. A substitution whose record names no ``removed.energy_streams`` list is a
-    problem (appended to ``problems``, else refused): the note would otherwise say that D0
-    removed none."""
     completion = d0_record.get("completion") if isinstance(d0_record, Mapping) else None
     entries = completion.get("substitute_units") if isinstance(completion, Mapping) else None
     out: list[dict[str, Any]] = []
@@ -630,10 +574,7 @@ def removed_energy_streams(
 
 
 def _check_handover(data: Any, kind: Any, problems: list[str]) -> None:
-    """``handover.json`` against STRUCTURE.md, 4.8: every field, its type, and the label
-    that code gives from ``book`` and the case's kind."""
     where = OPTIONAL_FILES["handover"]
-    # the removals of D0 (amendment 23, R40) are optional: a base exported before them
     core = (
         {k: v for k, v in data.items() if k != HANDOVER_REMOVED}
         if isinstance(data, Mapping)
@@ -733,14 +674,8 @@ def _check_image_record(image: Any, kind: Any, problems: list[str]) -> None:
         )
 
 
-# -- the folder -------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class PlainBase:
-    """A plain base folder that :func:`check_folder` accepted. Every accessor returns a
-    copy, so no caller changes what was checked."""
-
     folder: Path
     index_sha256: str
     _index: Mapping[str, Any]
@@ -749,7 +684,6 @@ class PlainBase:
     plan: LookupPlan
     beds: tuple[Bed, ...]
 
-    # the index
     @property
     def index(self) -> dict[str, Any]:
         return copy.deepcopy(dict(self._index))
@@ -790,7 +724,6 @@ class PlainBase:
     def base_size(self) -> int:
         return self._index["base"]["size"]
 
-    # the files
     @property
     def lookup(self) -> dict[str, Any]:
         return copy.deepcopy(self._files["lookup"])
@@ -818,13 +751,11 @@ class PlainBase:
 
     @property
     def acceptance(self) -> dict[str, Any] | None:
-        """The checker's ``acceptance.json`` (a chain base), or None (a bench base)."""
         data = self._files.get("acceptance")
         return None if data is None else copy.deepcopy(data)
 
     @property
     def handover(self) -> dict[str, Any] | None:
-        """The hand-over note ``handover.json`` (a chain base), or None (a bench base)."""
         data = self._files.get("handover")
         return None if data is None else copy.deepcopy(data)
 
@@ -842,7 +773,6 @@ class PlainBase:
         return dict(self._files["physical"]["sources"])
 
     def lookup_plan(self) -> LookupPlan:
-        """The ``lookup_names`` / ``column`` plan for ``base_lookup.case_lookup``."""
         return self.plan
 
     def search_settings(self) -> dict[tuple[str, str, str], Any]:
@@ -856,7 +786,6 @@ class PlainBase:
             for k, n, m, v in self._files["physical"]["reporting_settings"]
         }
 
-    # mapped onto the variables (section 7.1: by the handle's name)
     def _bed_variables(self, variables: Any) -> dict[str, Bed]:
         by_name = {bed.hysys_name: bed for bed in self.beds}
         out: dict[str, Bed] = {}
@@ -876,17 +805,14 @@ class PlainBase:
         return out
 
     def bed_areas_m2(self, variables: Any) -> dict[str, float]:
-        """The cross-section of each bed-volume variable's bed, by variable id."""
         return {vid: bed.area_m2 for vid, bed in self._bed_variables(variables).items()}
 
     def bed_void_fractions(self, variables: Any) -> dict[str, float]:
-        """The void fraction of each bed-volume variable's bed, by variable id."""
         return {
             vid: bed.void_fraction for vid, bed in self._bed_variables(variables).items()
         }
 
     def reference_flows_kgmole_h(self, variables: Any) -> dict[str, float]:
-        """The reference flow of each ratio-flow variable, by variable id."""
         given = self._files["physical"]["reference_flows_kgmole_h"]
         needed = [
             v.id for v in variables.variables if write_kind(v) == "ratio_flow"
@@ -899,7 +825,6 @@ class PlainBase:
             )
         return {vid: float(given[vid]) for vid in needed}
 
-    # the image and the files, again
     def image_path(self, root: str | os.PathLike[str] | None = None) -> Path:
         path = self._index["image"]["path"]
         if self.kind == "test":
@@ -909,7 +834,6 @@ class PlainBase:
         )
 
     def check_image(self, root: str | os.PathLike[str] | None = None) -> Path:
-        """The image file, after checking its SHA-256 against the index."""
         path = self.image_path(root)
         if not path.is_file():
             raise PlainBaseError(f"the image {path} is not a file")
@@ -922,21 +846,12 @@ class PlainBase:
         return path
 
     def verify(self) -> None:
-        """Hash every file of the folder again: the same as when it was checked."""
         again = check_folder(self.folder)
         if again.index_sha256 != self.index_sha256:
             raise PlainBaseError(f"{self.folder / INDEX} changed since it was checked")
 
 
 def balance_only(record: Any) -> bool:
-    """Whether a gate record fails on the label ``balance`` alone (``ACCEPTANCE.md``,
-    section 3, point 4, and section 8, entry 5: Haochen's word of 2 Dec, about 16:50, option
-    (a); amendment 18, K7). Its status is ``failed`` and its label ``balance``, so by the
-    gate's precedence (``gate.LABEL_PRECEDENCE``) no label before ``balance`` applies; and
-    neither label after it does: the pin's purity is not read as unmet
-    (``hidden.purity_spec_met`` is not False: ``spec_not_met``) and the product flow is not
-    ``gate.no_product`` (``no_product``). Such a base is taken by :func:`check_folder`, by
-    ``export`` and by the search; the label stays in its records, to be counted."""
     if not isinstance(record, Mapping):
         return False
     if record.get("status") != "failed" or record.get("failure_label") != "balance":
@@ -951,9 +866,6 @@ def balance_only(record: Any) -> bool:
 
 
 def check_folder(path: str | os.PathLike[str]) -> PlainBase:
-    """Read a plain base folder and check all of it; raise :class:`PlainBaseError` with
-    every problem found. Its gate record reads ``ok``, or fails on the label ``balance``
-    alone (:func:`balance_only`), and the index's ``gate_status`` is that record's status."""
     folder = Path(path)
     if not folder.is_dir():
         raise PlainBaseError(f"{folder} is not a folder")
@@ -995,8 +907,6 @@ def check_folder(path: str | os.PathLike[str]) -> PlainBase:
         problems.append(f"{INDEX}: manifest_sha256 is 64 lowercase hex digits")
     if index["gate_status"] not in ("ok", "failed"):
         problems.append(f"{INDEX}: gate_status is {index['gate_status']!r}, not 'ok'")
-    # "failed" is decided with the gate record below: only a gate that fails on the label
-    # "balance" alone is taken (balance_only; ACCEPTANCE.md, section 3, point 4)
     _exact_keys(index["product"], PRODUCT_KEYS, f"{INDEX} product", problems)
     if index["files"] != dict(FILES):
         problems.append(f"{INDEX}: files is exactly {dict(FILES)}")
@@ -1025,7 +935,6 @@ def check_folder(path: str | os.PathLike[str]) -> PlainBase:
     if problems:
         raise PlainBaseError(problems)
 
-    # the folder holds exactly its files, with their hashes
     present = {p.name for p in folder.iterdir()}
     allowed = {INDEX, BASE_FILE, *expected}
     if present - allowed:
@@ -1049,7 +958,6 @@ def check_folder(path: str | os.PathLike[str]) -> PlainBase:
     if problems:
         raise PlainBaseError(problems)
 
-    # the files themselves
     files: dict[str, Any] = {}
     for key, name in (*FILES.items(), *(optional or {}).items()):
         files[key] = _load_object(folder / name, problems)
@@ -1125,12 +1033,7 @@ def check_folder(path: str | os.PathLike[str]) -> PlainBase:
     )
 
 
-# -- the writer -------------------------------------------------------------------------
-
-
 def _json_source(value: Any, what: str) -> tuple[bytes, dict[str, Any]]:
-    """The bytes to write for one of the copied records: a path is copied byte for byte
-    (after a check that it holds one JSON object); a mapping is written as JSON."""
     if isinstance(value, (str, os.PathLike)):
         path = Path(value)
         data = path.read_bytes()
@@ -1172,18 +1075,6 @@ def write_plain_base(
     acceptance: Mapping[str, Any] | str | os.PathLike[str] | None = None,
     handover: Mapping[str, Any] | str | os.PathLike[str] | None = None,
 ) -> Path:
-    """Write a plain base folder at ``dest`` (which must not exist) and return it.
-
-    The folder is written beside ``dest`` under a temporary name, checked with
-    :func:`check_folder`, and only then renamed to ``dest``; on any problem nothing is
-    left behind. ``base_hsc`` is hashed before the copy (and must equal ``base_sha256``
-    when that is given), and the copy and the source after the copy must have the same
-    hash. ``manifest``, ``d0_record``, ``gate_record`` and ``gate_inputs`` may be paths:
-    their bytes are then copied unchanged (``gate_inputs`` after its check as
-    ``gate.GateInputs``; amendment 21A, 21A.6, R7 (3)). A ``spec_loop`` manifest without ``manifest_sha256`` gets it
-    filled (the canonical rule of section 7.1). ``image`` is stored relative to
-    ``fork_root`` (default: this repository) for a development case and absolute for a
-    test case."""
     dest = Path(dest)
     if dest.exists():
         raise PlainBaseError(f"{dest} exists: a plain base folder is never rewritten")
@@ -1191,7 +1082,7 @@ def write_plain_base(
         raise PlainBaseError("producer is a mapping {stage, run_id, code_commit}")
     stage = producer.get("stage")
     gate_inputs_bytes = None
-    if isinstance(gate_inputs, (str, os.PathLike)):  # copied byte for byte
+    if isinstance(gate_inputs, (str, os.PathLike)):
         gate_inputs_bytes, gate_inputs = _json_source(gate_inputs, "gate_inputs")
     if not isinstance(gate_inputs, gate.GateInputs):
         problems: list[str] = []
@@ -1290,16 +1181,10 @@ def write_plain_base(
     return dest
 
 
-# -- the general exporter of a chain run (STRUCTURE.md, 3.1 point 7, 3.3 and 4.8) -------------
-
-
 BASE_DIR = "base"
-"""The base folder inside a chain run folder."""
 
 
 def _greatest(stage_dir: Path, complete: Any) -> Path | None:
-    """The complete result with the greatest run id (a run id begins with a UTC time
-    stamp; folder times are never used)."""
     if not stage_dir.is_dir():
         return None
     runs = sorted((p for p in stage_dir.iterdir() if p.is_dir()), key=lambda p: p.name, reverse=True)
@@ -1337,8 +1222,6 @@ def _label(book: str, kind: str) -> str | None:
 
 
 def _values_of(write_log: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Per (object_kind, object_name, member): the last write-log line with ``ok`` and
-    ``read_back_ok`` true (STRUCTURE.md 4.8, ``values``)."""
     last: dict[tuple[Any, Any, Any], dict[str, Any]] = {}
     for line in write_log:
         if line.get("ok") is True and line.get("read_back_ok") is True:
@@ -1348,9 +1231,6 @@ def _values_of(write_log: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _choices_of(basis_block: Mapping[str, Any], loop: Path) -> list[dict[str, Any]]:
-    """The reported agent choices: the basis block's, then the parameters of each general
-    step that the build's step records hold (the condenser temperature, the first bed
-    volume ...)."""
     choices = [
         {k: c.get(k) for k in CHOICE_KEYS}
         for c in basis_block.get("choices") or ()
@@ -1374,8 +1254,6 @@ def _choices_of(basis_block: Mapping[str, Any], loop: Path) -> list[dict[str, An
 
 
 def _fallbacks_of(agents: Path) -> list[dict[str, Any]]:
-    """Every agent call of the chain run that took its labelled fallback (the harness's
-    records ``<agent>_<call_id>.json``)."""
     out = []
     for path in sorted(agents.glob("*.json")) if agents.is_dir() else ():
         record = _json_or_none(path)
@@ -1401,18 +1279,6 @@ def export_chain(
     reactions: str | os.PathLike[str] | None = None,
     fork_root: str | os.PathLike[str] | None = None,
 ) -> Path:
-    """Write ``<run folder>/base/`` from the chain's accepted result (stage ``export``).
-
-    It runs only after the checker's exit 0: the newest ``accept/<run_id>/`` whose
-    ``acceptance.json`` reads accepted and searchable. It takes ``gate_inputs.json`` and
-    ``gate_record.json`` from there, never the builder's, and the other parts from the
-    export folder of the build result that the checker judged. Before it writes, it hashes
-    the files of links 1, 2, 4, 6, 7 and 12 again and refuses when one differs from what
-    the earlier stages recorded (STRUCTURE.md, 3.3); it takes no hash from a file that only
-    its own flags name. It writes ``handover.json`` (4.8): ``book`` and ``remark`` from
-    ``run_case_command.json``, ``label`` by code, ``chain``, ``attempts`` from
-    ``status.jsonl``, ``choices``, ``values`` from the write log, ``origin_counts``,
-    ``fallbacks`` from the agents' records."""
     run = Path(run_folder)
     dest = run / BASE_DIR
     problems: list[str] = []
@@ -1463,14 +1329,12 @@ def export_chain(
     fork_input = _json_or_none(run / "fork" / "fork_input.json") or {}
     command = _json_or_none(run / "run_case_command.json") or {}
     command_inputs = command.get("inputs") or {}
-    # link 1: the drawing
     image_sha = sha256_file(image)
     freeze = (run / "freeze_check.txt").read_text(encoding="utf-8")
     if f"sha256 {image_sha}" not in freeze:
         problems.append("link 1: the drawing's SHA-256 is not in freeze_check.txt")
     if (fork_input.get("image") or {}).get("sha256") != image_sha:
         problems.append("link 1: fork_input.json names another drawing")
-    # link 2: the user sheet, against run_case_command.json, the basis block and the checker
     sheet = {
         "answers": sha256_file(answers),
         "workbook": sha256_file(workbook),
@@ -1481,14 +1345,13 @@ def export_chain(
         if digest is not None and recorded != digest:
             problems.append(f"link 2: run_case_command.json records another {name}")
     basis_inputs = basis_block.get("inputs") or {}
-    for name in ("answers", "reactions"):  # the block's names (B-S2): <name>_sha256, null when absent
+    for name in ("answers", "reactions"):
         if basis_inputs.get(f"{name}_sha256") != sheet[name]:
             problems.append(f"link 2: the basis block was made from another {name}")
     if acc_inputs.get("answers_sha256") != sheet["answers"]:
         problems.append("link 2: the checker judged with another answers file")
     if acc_inputs.get("d0_record_sha256") != sha256_file(d0_path):
         problems.append("the checker judged another D0 record")
-    # link 4: the basis block, as D0 read it
     try:
         from sketch2sim.optim.completion_run import read_block
 
@@ -1500,18 +1363,15 @@ def export_chain(
         problems.append("link 4: the D0 record was made from another basis block")
     if acc_inputs.get("basis_block_sha256") != sha256_file(basis_path):
         problems.append("link 4: the checker judged another basis block")
-    # link 6: the write log; link 7: the accepted case
     write_log_path = loop / "write_log.jsonl"
     if acc_inputs.get("write_log_sha256") != sha256_file(write_log_path):
         problems.append("link 6: the write log changed after the check")
     case_sha = (acceptance.get("case") or {}).get("sha256")
     if case_sha != sha256_file(accept / "accepted.hsc"):
         problems.append("link 7: accepted.hsc is not the case the checker saved")
-    # the energy streams that D0 removed (amendment 23, R40)
     removals = removed_energy_streams(d0_record, problems)
     if problems:
         raise PlainBaseError(problems)
-    # the hand-over note
     book = command.get("book") or "closed"
     write_log = _jsonl(write_log_path)
     values = _values_of(write_log)
@@ -1586,17 +1446,7 @@ def export_chain(
     )
 
 
-# -- the command line -------------------------------------------------------------------
-
-
 def main(argv: Sequence[str] | None = None) -> int:
-    """``python -m sketch2sim.optim.plain_base check <folder>``: print the folder's
-    summary as one JSON line and exit 0, or the problems and exit 7.
-    ``... export-chain --run-folder DIR --case LABEL --kind development --image PNG
-    --answers JSON --workbook XLSX [--reactions JSON] [--fork-root R]``: write the chain's
-    base folder ``<run folder>/base`` (:func:`export_chain`), then check it the same way.
-    The bench exporter of D1 folders is ``python -m sketch2sim.optim.plain_base_bench
-    export-d1``."""
     import argparse
     import sys
 

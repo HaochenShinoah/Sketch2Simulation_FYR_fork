@@ -36,9 +36,6 @@ def item(key, cls, size_kind, size, kind, *, pressure=None, diameter=None, trays
     )
 
 
-# -- the file itself -----------------------------------------------------------------
-
-
 def test_screening_module_holds_no_case_tag():
     text = MODULE.read_text(encoding="utf-8")
     assert [tag for tag in CASE_TAGS if tag in text] == []
@@ -78,7 +75,6 @@ def test_every_screening_class_has_its_table_a1_row_in_the_template(settings):
     for cls, unit in units.items():
         row = metrics.correlation_row(settings, cls)
         assert row["size_unit"] == unit and row["cepci"] == 397, cls
-    # The workbook values the screening reads instead of repeating them.
     for key in ("dT_min_C", "holdup_min_reflux", "holdup_min_feed", "vessel_L_over_D",
                 "flooding_fraction"):  # fmt: skip
         assert metrics.setting_number(settings, "sizing", key) > 0
@@ -87,9 +83,7 @@ def test_every_screening_class_has_its_table_a1_row_in_the_template(settings):
         assert u is not None
 
 
-# -- step 1: the hand check (docs/optimization/sprint/A-S2_hand_check.md) --------------
-
-HAND_CEPCI_RATIO = 800.2 / 397  # the workbook's target index over Table A.1's basis
+HAND_CEPCI_RATIO = 800.2 / 397
 
 
 def close(value, hand):
@@ -110,7 +104,6 @@ def test_hand_check_workbook_rows_are_the_ones_the_hand_check_used(settings):
 
 
 def test_hand_check_fixed_tube_cooler(settings):
-    # 1000 kW cooled from 150 to 60 C on cooling water 30 -> 40 C; 10 barg.
     area, flags = ss.exchanger_area(
         1000.0, ss.default("u_liquid_cooling_water"), 150.0, 60.0, 30.0, 40.0,
         heating=False, dt_min_K=10.0,
@@ -133,7 +126,6 @@ def test_hand_check_fixed_tube_cooler(settings):
 
 
 def test_hand_check_centrifugal_pump(settings):
-    # 10 kW shaft power at 20 barg, carbon steel.
     priced = ss.price_screening(
         settings, [item("P", ss.PUMP, "shaft_power", 10.0, "pump", pressure=20.0)]
     )
@@ -144,9 +136,6 @@ def test_hand_check_centrifugal_pump(settings):
     close(detail["bare_module_factor"], 4.632569)
     close(detail["bare_module_MUSD"] * 1e6, 36883.3)
     close(priced.capex_MUSD * 1e6, 43522.3)
-
-
-# -- step 3: the cost table by class ---------------------------------------------------
 
 
 def test_development_shaped_record_maps_every_unit_by_class():
@@ -211,8 +200,6 @@ def test_a_record_that_disagrees_with_itself_is_refused():
         ss.units_from_d0({"structure_operations": {}})
 
 
-# -- the utility the cost reads: the manifest's (amendment 19, 19.2) ------------------
-
 PROVISIONAL_FIRED = {
     "utility": "Fired Heat",
     "rule": "utility_without_outlet",
@@ -223,20 +210,17 @@ AS_FIRED_HEATER = [(ss.FIRED_HEATER, "fired_duty", "fired_heater")]
 
 
 def _heater_tagged(utility):
-    """The small plant's units, its heater tagged ``utility`` by D0."""
     record = h.small_plant_record()
     record["tags"]["HEATER"] = {"utility": utility}
     return ss.units_from_d0(record)
 
 
 def _manifest(**entries):
-    """A stand-in spec_manifest.json: unit id -> its energy_stream entry."""
     units = {uid: {"energy_stream": entry} for uid, entry in entries.items()}
     return {"units": units, "streams": {}}
 
 
 def _chosen(utility, d0_tag=None):
-    """The heater's energy_stream entry, as the export writes it."""
     entry = {"hysys_name": "Q-H", "utility": utility}
     if d0_tag is not None:
         entry["d0_tag"] = d0_tag
@@ -255,7 +239,6 @@ def test_a_provisional_fired_heat_tag_yields_to_the_manifests_lp_steam():
     assert provisional == {"HEATER": "Fired Heat"}
     table = ss.build_cost_table(units, utilities=utilities, provisional=provisional)
     assert _classes(table, "HEATER") == AS_EXCHANGER
-    # D0's provisional tag alone would make it a fired heater
     assert _classes(ss.build_cost_table(units), "HEATER") == AS_FIRED_HEATER
 
 
@@ -274,7 +257,7 @@ def test_a_differing_tag_without_a_provisional_d0_tag_is_refused():
     not_provisional = {**PROVISIONAL_FIRED, "provisional": False}
     differs = "HEATER: D0 tags 'Fired Heat', the given utility is 'LP Steam'"
     for manifest in (
-        _manifest(HEATER=_chosen("LP Steam")),  # no d0_tag
+        _manifest(HEATER=_chosen("LP Steam")),
         _manifest(HEATER=_chosen("LP Steam", not_provisional)),
     ):
         utilities, provisional = ss.utilities_from_manifest(manifest)
@@ -290,12 +273,11 @@ def test_a_provisional_tag_that_is_not_d0s_tag_is_refused():
         "D0 tags 'Fired Heat'"
     )
     hp_tag = {**PROVISIONAL_FIRED, "utility": "HP Steam"}
-    for chosen in ("LP Steam", "Fired Heat"):  # the utilities differ, or they agree
+    for chosen in ("LP Steam", "Fired Heat"):
         manifest = _manifest(HEATER=_chosen(chosen, hp_tag))
         utilities, provisional = ss.utilities_from_manifest(manifest)
         with pytest.raises(ss.ScreeningInputError, match=named):
             ss.build_cost_table(units, utilities=utilities, provisional=provisional)
-    # a unit that D0 did not tag has no provisional tag to yield
     record = h.small_plant_record()
     del record["tags"]["HEATER"]
     with pytest.raises(ss.ScreeningInputError, match="D0 tags None"):
@@ -304,7 +286,6 @@ def test_a_provisional_tag_that_is_not_d0s_tag_is_refused():
             utilities={"HEATER": "LP Steam"},
             provisional={"HEATER": "Fired Heat"},
         )
-    # a provisional tag needs the utility that the export chose instead
     with pytest.raises(ss.ScreeningInputError, match="HEATER: .*no utility is given"):
         ss.build_cost_table(units, provisional={"HEATER": "Fired Heat"})
 
@@ -322,7 +303,6 @@ def test_a_manifest_that_repeats_d0s_tags_leaves_the_table_unchanged():
     assert utilities and provisional == {}
     table = ss.build_cost_table(units, utilities=utilities, provisional=provisional)
     assert table == ss.build_cost_table(units)
-    # a provisional tag that the export chose again changes nothing
     kept = _manifest(HEATER=_chosen("Fired Heat", PROVISIONAL_FIRED))
     utilities, provisional = ss.utilities_from_manifest(kept)
     fired = _heater_tagged("Fired Heat")
@@ -366,17 +346,12 @@ def test_utilities_from_manifest_reads_energy_streams_and_refuses_bad_shapes():
             ss.utilities_from_manifest(bad)
 
 
-# -- step 4: the kernels, with hand values ---------------------------------------------
-
-
 def test_exchanger_area_refuses_a_crossing_and_flags_a_tight_approach():
-    # Process 38 -> 32 C against water returning at 40 C: 38 - 40 = -2 K.
     area, flags = ss.exchanger_area(100.0, 500.0, 38.0, 32.0, 30.0, 40.0, heating=False)
     assert area is None and "at or below 0" in flags[0]
     area, flags = ss.exchanger_area(100.0, 500.0, 80.0, 38.0, 30.0, 40.0,
                                     heating=False, dt_min_K=10.0)
     assert area is not None and "below the minimum" in flags[0]
-    # A condensing utility: terminal differences 150-120 = 30 and 150-100 = 50.
     area, _ = ss.exchanger_area(500.0, 750.0, 100.0, 120.0, 150.0, None, heating=True)
     close(area, 500e3 / (750.0 * (50 - 30) / math.log(50 / 30)))
 
@@ -388,14 +363,12 @@ def test_ideal_gas_density_by_hand():
 
 
 def test_drum_from_liquid_holdup_and_from_the_gas_check():
-    # 8000 kg/h of liquid at 800 kg/m3, 5 min, half full: 10 m3/h -> 1.6667 m3.
     geometry, flags = ss.drum_size(
         liquid_kg_h=8000.0, vapour_kg_h=0.0, rho_L=800.0, rho_V=None, holdup_min=5.0,
         fill=0.5, l_over_d=3.0, k=0.11, velocity_fraction=0.75, vapour_area_fraction=1.0,
     )
     close(geometry["volume_m3"], 10.0 * 5 / 60 / 0.5)
     assert flags == []
-    # 3600 kg/h of vapour at 2 kg/m3: 0.5 m3/s at u = 0.75 x 0.11 x sqrt(399).
     geometry, flags = ss.drum_size(
         liquid_kg_h=800.0, vapour_kg_h=3600.0, rho_L=800.0, rho_V=2.0, holdup_min=5.0,
         fill=0.5, l_over_d=3.0, k=0.11, velocity_fraction=0.75, vapour_area_fraction=1.0,
@@ -423,11 +396,9 @@ def test_drum_from_liquid_holdup_and_from_the_gas_check():
 
 
 def test_column_vapour_rate_and_diameter_by_hand():
-    # 1000 kW at 76.85 C: L_v = 100 x 350 = 35000 kJ/kmol, V = 3.6e6 / 35000.
     close(ss.column_vapour_rate_kmol_h(-1000.0, 76.85), 3.6e6 / 35000.0)
     close(ss.column_vapour_rate_kmol_h(-1000.0, 76.85, 10.0), 3.6e6 / 35000.0 + 10.0)
     assert ss.column_vapour_rate_kmol_h(None, 50.0, 12.0) == 12.0
-    # 100 kmol/h of MW 80 at 3 kg/m3: 0.74074 m3/s; u = 0.8 x 0.075 x sqrt(797 / 3).
     d = ss.column_diameter(100.0, 80.0, 3.0, 800.0, 0.075, 0.8)
     flow = 100.0 * 80.0 / 3.0 / 3600.0
     close(d, math.sqrt(4 * flow / (math.pi * 0.8 * 0.075 * math.sqrt(797.0 / 3.0))))
@@ -445,7 +416,6 @@ def test_pressure_factors_by_hand(settings):
     assert fp > 1 and "above the Eq. A.3 range" in flags[0]
     fp, flags = ss.fp_equation_a3(10.001, pump)
     assert fp == 1.0 and "below 1" in flags[0]
-    # Eq. A.2 at 20 barg and D = 2 m: t = 21 x 2 / (2 (850 - 12.6)) + 0.00315.
     wall = 21 * 2 / (2 * (850 - 0.6 * 21)) + 0.00315
     close(ss.fp_equation_a2(20.0, 2.0)[0], wall / 0.0063)
     assert ss.fp_equation_a2(0.5, 1.0) == (1.0, [])
@@ -463,13 +433,9 @@ def test_utility_for_duty_picks_the_cheapest_row_that_clears(settings):
     assert ss.utility_for_duty(settings, 100.0, 155.0, heating=True) == "MP Steam"
     assert ss.utility_for_duty(settings, 100.0, 300.0, heating=True) == "Fired Heat"
     assert ss.utility_for_duty(settings, 150.0, 60.0, heating=False) == "Cooling Water"
-    # Amendment 3 (b): cooling water cannot serve 60 -> 35 C; the refrigeration row.
     assert ss.utility_for_duty(settings, 60.0, 35.0, heating=False) == "Refrigeration"
     with pytest.raises(ss.ScreeningError):
         ss.utility_for_duty(settings, 60.0, 35.0, heating=True)
-
-
-# -- step 5: pricing -------------------------------------------------------------------
 
 
 def test_sizes_outside_the_curve_are_priced_at_its_edge_and_flagged(settings):
@@ -480,7 +446,6 @@ def test_sizes_outside_the_curve_are_priced_at_its_edge_and_flagged(settings):
     assert priced.capex_MUSD is not None
     k, x = priced.items["K"], priced.items["X"]
     assert (k["edge"], k["size"], k["priced_size"]) == (ss.FLAG_EDGE_BELOW, 50.0, 450.0)
-    # Above the curve: ceil(2500 / 1000) = 3 equal units of 833.3 m2 (Haochen, 1 Dec).
     assert (x["edge"], x["size"], x["parallel_units"]) == (None, 2500.0, 3)
     close(x["priced_size"], 2500.0 / 3)
     each = metrics.purchased_cost(settings, ss.EXCHANGER, 2500.0 / 3, "m2").cp0_USD
@@ -531,7 +496,6 @@ def test_forms_outside_equation_a4(settings):
     cp = metrics.purchased_cost(settings, ss.VERTICAL_VESSEL, 10.0, "m3").cp0_USD
     fp = (21 * 2 / (2 * (850 - 0.6 * 21)) + 0.00315) / 0.0063
     close(vessel.capex_MUSD, factor * cp * (2.25 + 1.82 * fp) / 1e6)
-    # Without a diameter, Eq. A.2 takes it from the priced volume at L/D 3.
     no_diameter = ss.price_screening(
         settings, [item("V", ss.VERTICAL_VESSEL, "vessel_volume", 10.0, "flash_drum",
                         pressure=20.0)]
@@ -540,7 +504,6 @@ def test_forms_outside_equation_a4(settings):
     fp = (21 * d / (2 * (850 - 0.6 * 21)) + 0.00315) / 0.0063
     close(no_diameter.capex_MUSD, factor * cp * (2.25 + 1.82 * fp) / 1e6)
     assert any("from the priced volume" in f for f in no_diameter.flags_by_unit["V"])
-    # A drum with no flow is a zero size, priced at the curve's smallest size.
     empty = ss.price_screening(
         settings, [item("E", ss.VERTICAL_VESSEL, "vessel_volume", 0.0, "flash_drum",
                         pressure=1.0)]
@@ -552,9 +515,6 @@ def test_unread_pressure_takes_ambient_and_says_so(settings):
     priced = ss.price_screening(settings, [item("P", ss.PUMP, "shaft_power", 10.0, "pump")])
     assert priced.items["P"]["F_P"] == 1.0
     assert ss.FLAG_NO_PRESSURE in priced.flags_by_unit["P"]
-
-
-# -- steps 3 to 5 together: a small plant of another shape on invented reads ---------
 
 
 def small_plant_items(settings, **changes):
@@ -579,7 +539,6 @@ def test_small_plant_gets_a_screening_capex(settings):
     assert priced.capex_MUSD is not None and priced.capex_MUSD > 0
     total = sum(part["bare_module"] for part in priced.by_unit_MUSD.values())
     close(priced.capex_MUSD, 1.18 * total)
-    # The compressor (200 kW x 0.75) lies below the 450 kW curve: edge, flagged.
     assert "COMP" in priced.edge_items
     assert any("DEFAULT" in f for f in flags["COMP"])
     assert sizes["COLUMN"]["trays"] == math.ceil(20 / 0.6)
@@ -590,8 +549,6 @@ def test_small_plant_gets_a_screening_capex(settings):
 
 
 def test_a_mix_of_held_and_unheld_beds_names_each_unsized_bed(settings):
-    """Review nit: each bed that is not sized is named with its own reason; with no bed
-    held at the base folder's value, the text is as before task 2 (every bed named)."""
     spec = ss.ScreeningSpec("R", ss.VERTICAL_VESSEL, "bed_volume", "test", kind="pfr",
                             operations=("Bed A", "Bed B"))  # fmt: skip
     reads = dict(
@@ -628,7 +585,7 @@ def test_material_classes_from_the_hottest_port(settings):
     assert classes["COLUMN"] == {"material": ss.CARBON_STEEL, "hottest_C": None, "stream": None}
     assert "VALVE" not in classes
     edge = ss.material_classes(table, {"Feed hot": 400.0})
-    assert edge["HEATER"]["material"] == ss.CARBON_STEEL  # 400 C itself is not above
+    assert edge["HEATER"]["material"] == ss.CARBON_STEEL
 
 
 def test_stainless_steel_rows_price_the_same_size_higher(settings):

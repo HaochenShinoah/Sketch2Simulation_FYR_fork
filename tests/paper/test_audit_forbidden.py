@@ -8,7 +8,6 @@ import pytest
 
 from tools.paper import audit_forbidden as audit
 
-# Made-up entries; their line numbers in the list file are 2, 3 and 5.
 E1, E2, E3 = "zq-7731.25", "Fictium Oxide", "kx_404_Q"
 LIST_TEXT = f"\n{E1}\n   {E2}  \n\n{E3}\n"
 LINE = {E1: 2, E2: 3, E3: 5}
@@ -66,7 +65,7 @@ def test_hits_are_printed_by_place_and_entry_number_never_the_entry(place, capsy
     code, out, _ = _run(capsys, "--list", str(listing), "docs", "notes")
     assert code == audit.EXIT_HITS
     assert f"{Path('docs/a.md')}:3: entry {LINE[E1]}" in out
-    assert f"{Path('notes/c.txt')}:1: entry {LINE[E2]}" in out  # case ignored by default
+    assert f"{Path('notes/c.txt')}:1: entry {LINE[E2]}" in out
     assert "2 hit(s) in 2 file(s); 3 file(s) searched" in out
     assert "3 entries" in out
 
@@ -102,8 +101,8 @@ def test_binary_files_are_skipped_and_zip_members_are_searched(place, capsys):
     assert code == audit.EXIT_HITS
     assert f"{Path('docs/book.xlsx')}[xl/sharedStrings.xml]:2: entry {LINE[E3]}" in out
     assert f"binary, not searched: {Path('docs/blob.bin')}" in out
-    assert "2 binary file(s) skipped" in out  # the .bin and the zip's image member
-    assert "blob.bin:" not in out  # no hit in the binary file
+    assert "2 binary file(s) skipped" in out
+    assert "blob.bin:" not in out
 
 
 def test_utf16_and_cp1252_files_are_read(place, capsys):
@@ -168,11 +167,11 @@ def test_ref_mode_reads_a_commit_without_a_checkout(place, capsys):
     note.write_text(f"# note\nline\nhere {E2}\n", encoding="utf-8")
     _git(repo, "add", "docs/progress.md")
     _git(repo, "commit", "-q", "-m", "first")
-    note.write_text("# note\nline\nclean now\n", encoding="utf-8")  # not committed
+    note.write_text("# note\nline\nclean now\n", encoding="utf-8")
     code, out, _ = _run(capsys, "--list", str(listing), "docs", "--ref", "HEAD", "--repo", str(repo))
     assert code == audit.EXIT_HITS
     assert f"HEAD:docs/progress.md:3: entry {LINE[E2]}" in out
-    code, _, _ = _run(capsys, "--list", str(listing), "docs")  # the working tree is clean
+    code, _, _ = _run(capsys, "--list", str(listing), "docs")
     assert code == audit.EXIT_CLEAN
     code, _, err = _run(
         capsys, "--list", str(listing), "nothing_here", "--ref", "HEAD", "--repo", str(repo)
@@ -187,7 +186,6 @@ def test_diff_mode_reports_added_lines_at_their_new_line_numbers(place, capsys):
     text.write_text(f"l1\nl2\nold {E3}\nl4\nl5\n", encoding="utf-8")
     _git(repo, "add", "docs/plan.md")
     _git(repo, "commit", "-q", "-m", "v1")
-    # v2: line 3 (with E3) removed; two lines added, one of them looks like a header
     text.write_text(f"l1\nl2\nl4\n++ not a header\nnew {E1}\nl5\n", encoding="utf-8")
     (repo / "docs" / f"{E2}.md").write_text("plain\n", encoding="utf-8")
     _git(repo, "add", "docs")
@@ -215,10 +213,7 @@ def test_the_matcher_finds_each_entry_once_per_line():
     assert audit.Matcher(entries, case_sensitive=True).in_text("AB-1\n") == []
 
 
-# -- the review's findings (2 Dec) ----------------------------------------------------------------
-
 E4 = "Zéphyr-9"
-"""A made-up entry with a letter outside ASCII."""
 
 
 def test_diff_mode_searches_what_git_shows_no_lines_of(place, capsys):
@@ -251,13 +246,11 @@ def test_bytes_that_are_not_utf8_are_searched_in_both_readings(tmp_path, monkeyp
     repo = tmp_path / "repo"
     (repo / "docs").mkdir(parents=True)
     monkeypatch.chdir(repo)
-    # UTF-8 text with one stray byte: the entry is still found
     (repo / "docs" / "mixed.md").write_bytes(b"x \xff y\n" + f"the {E4} here\n".encode("utf-8"))
     code = audit.main(["--list", str(listing), "docs"])
     out, err = capsys.readouterr()
     assert code == audit.EXIT_HITS and f"{audit.Path('docs/mixed.md')}:2: entry 1" in out
     assert E4.casefold() not in (out + err).casefold()
-    # a cp1252 file added in a diff
     _git(repo, "init", "-q")
     (repo / "docs" / "mixed.md").unlink()
     (repo / "docs" / "a.md").write_text("start\n", encoding="utf-8")

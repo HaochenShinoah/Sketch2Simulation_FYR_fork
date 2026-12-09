@@ -14,8 +14,6 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class StandInWeb:
-    """A made-up web: search hits and pages by address, redirects, failures on request."""
-
     def __init__(self):
         self.requests: list[tuple[str, str]] = []
         self.hits: dict[str, list[dict[str, str]]] = {}
@@ -45,12 +43,10 @@ def _lines(path: Path, lines) -> Path:
 
 
 def _part(path: Path, kind: str, *lines: str) -> Path:
-    """One part of a made-up block list (format s2s-web-block-1): its first line, then ``lines``."""
     return _lines(path, [f"# s2s-web-block-1 {kind}", *lines])
 
 
 def _blocks(tmp_path: Path, *lines: str, case: tuple[str, ...] = ("none",)) -> dict[str, Path]:
-    """The two parts of a made-up block list: ``lines`` in the general part, ``case`` in the case part."""
     return {
         "block_general": _part(tmp_path / "block_general.txt", "general", *lines),
         "block_case": _part(tmp_path / "block_case.txt", "case", *case),
@@ -210,12 +206,10 @@ def test_seq_goes_on_across_wrappers_of_one_run_folder(tmp_path, web):
     second = ww.WebWrapper(tmp_path / "run", **block, transport=web)
     second.fetch("https://open.example/a")
     assert [line["seq"] for line in ww.read_log(tmp_path / "run")] == [1, 2, 3]
-    assert len(list((tmp_path / "run" / "web" / "pages").iterdir())) == 1  # one page, saved once
+    assert len(list((tmp_path / "run" / "web" / "pages").iterdir())) == 1
 
 
 def test_every_line_has_exactly_the_fields_of_its_kind(tmp_path, wrapper, web):
-    """STRUCTURE.md section 9, with amendment 22, 22.6, sentences 7 and 8: a fetch line also
-    carries final_url and block_reason, a search line dropped."""
     web.pages["https://open.example/a"] = (b"one", "text/plain")
     web.hits["q"] = [{"url": "https://open.example/a", "title": "", "snippet": ""}]
     wrapper.fetch("https://open.example/a")
@@ -224,15 +218,12 @@ def test_every_line_has_exactly_the_fields_of_its_kind(tmp_path, wrapper, web):
         wrapper.fetch("https://blocked.example/")
     lines = ww.read_log(tmp_path / "run")
     assert [tuple(line) for line in lines] == [ww.FETCH_FIELDS, ww.SEARCH_FIELDS, ww.FETCH_FIELDS]
-    assert all(line["error"] is None for line in lines)  # a saved page, a search and a refusal by the block list
+    assert all(line["error"] is None for line in lines)
     assert ww.FETCH_FIELDS == ("seq", "time_utc", "call_id", "url", "final_url", "page_file", "sha256", "blocked", "block_reason", "error")
     assert ww.SEARCH_FIELDS == ("seq", "time_utc", "call_id", "query", "page_file", "sha256", "blocked", "dropped", "error")
 
 
 def test_the_module_names_no_case_and_reaches_the_network_only_through_its_transport():
-    """The network is reached by the standard library's urllib (a page) and the fork's client
-    (a search), and the fork's client is imported only inside the live path, so that an
-    import of the module loads no key."""
     import ast
 
     text = (ROOT / "sketch2sim" / "optim" / "web_wrapper.py").read_text(encoding="utf-8")
@@ -255,15 +246,12 @@ def test_the_module_names_no_case_and_reaches_the_network_only_through_its_trans
     ]
 
 
-# ---------------------------------------------------------------- the caps of a build run
-
-
 def test_at_most_five_searches_per_run_folder_then_refused_and_logged(tmp_path, web):
     block = _blocks(tmp_path, "blocked.example")
     wrapper = ww.WebWrapper(tmp_path / "run", **block, transport=web, clock=_clock())
     web.fail.add("q0")
     with pytest.raises(ww.WebUnavailable):
-        wrapper.search("q0")  # a failed search is a call too
+        wrapper.search("q0")
     for i in range(1, ww.MAX_SEARCHES):
         wrapper.search(f"q{i}")
     with pytest.raises(ww.WebCapReached):
@@ -271,7 +259,7 @@ def test_at_most_five_searches_per_run_folder_then_refused_and_logged(tmp_path, 
     assert [r for r in web.requests if r[0] == "search"] == [("search", f"q{i}") for i in range(ww.MAX_SEARCHES)]
     last = ww.read_log(tmp_path / "run")[-1]
     assert last["query"] == "one more" and last["error"].startswith("WebCapReached") and last["page_file"] is None
-    again = ww.WebWrapper(tmp_path / "run", **block, transport=web)  # the count is the run folder's
+    again = ww.WebWrapper(tmp_path / "run", **block, transport=web)
     with pytest.raises(ww.WebCapReached):
         again.search("and another")
     assert len([r for r in web.requests if r[0] == "search"]) == ww.MAX_SEARCHES
@@ -298,9 +286,9 @@ def test_a_new_wrapper_counts_a_redirect_to_a_listed_page_but_no_refusal_before_
     block = _blocks(tmp_path, "blocked.example")
     first = ww.WebWrapper(tmp_path / "run", **block, transport=web, max_fetches=3)
     with pytest.raises(ww.PageBlocked):
-        first.fetch("https://blocked.example/x")  # refused before any request: not counted
+        first.fetch("https://blocked.example/x")
     with pytest.raises(ww.PageBlocked):
-        first.fetch("https://open.example/r")  # a request, then refused: counted
+        first.fetch("https://open.example/r")
     first.fetch("https://open.example/a")
     second = ww.WebWrapper(tmp_path / "run", **block, transport=web, max_fetches=3)
     second.fetch("https://open.example/a")
@@ -319,8 +307,6 @@ def test_the_caps_can_be_set_lower(tmp_path, web):
         wrapper.fetch("https://open.example/a")
     assert web.requests == [("search", "q")]
 
-
-# ---------------------------------------------------------------- the web block list (amendment 22, 22.6)
 
 GENERAL = ["cache.example.org", "label: mirrorproxy", "https://find.example.com/", "www.copies.example.com"]
 CASE = ["press.example.net", "https://journal.example.net/v2/article77", "text: 10.9999/made.up.42", "text: A Made Up Title Of A Source"]
@@ -351,18 +337,18 @@ def _made_up_wrapper(tmp_path, web, **kwargs):
     ("https://cache.example.org./a", "general:2"),
     ("https://someone@cache.example.org/", "general:2"),
     ("https://cache.example.org/#/route", "general:2"),
-    ("https://\uff43\uff41\uff43\uff48\uff45.example.org/x", "general:2"),  # full-width letters
-    ("https://cache\u3002example\u3002org/", "general:2"),  # ideographic full stops
+    ("https://\uff43\uff41\uff43\uff48\uff45.example.org/x", "general:2"),
+    ("https://cache\u3002example\u3002org/", "general:2"),
     ("https://notcache.example.org/", None),
     ("https://cache.example.org.other.test/", None),
     ("https://en.mirrorproxy.example.com/p", "general:3"),
     ("https://mirrorproxyx.example.com/", None),
-    ("https://open.example.test/v?f=mirrorproxy.html", None),  # a file ending is no host
-    ("http://find.example.com/q?x=1", "general:4"),  # http and https alike
+    ("https://open.example.test/v?f=mirrorproxy.html", None),
+    ("http://find.example.com/q?x=1", "general:4"),
     ("https://find.example.com", "general:4"),
     ("https://FIND.example.com/Q?X=1", "general:4"),
     ("https://find.example.com:8443/", None),
-    ("https://copies.example.com/b", "general:5"),  # the entry's www. is dropped too
+    ("https://copies.example.com/b", "general:5"),
     ("https://journal.example.net/V2/Article77?ref=1", "case:3"),
     ("https://journal.example.net/v2/article%37%37", "case:3"),
     ("https://journal.example.net/v2/x/../article77", "case:3"),
@@ -370,16 +356,16 @@ def _made_up_wrapper(tmp_path, web, **kwargs):
     ("https://journal.example.net//v2//article77", "case:3"),
     ("https://journal.example.net/v2/article7", None),
     ("https://shop.press.example.net/i", "case:2"),
-    ("https://keep.example.test/web/1/https://press.example.net/b", "case:2"),  # carried in the path
+    ("https://keep.example.test/web/1/https://press.example.net/b", "case:2"),
     ("https://keep.example.test/web/1/https:/press.example.net/b", "case:2"),
     ("https://keep.example.test/web/1/press.example.net/b", "case:2"),
     ("https://keep.example.test/search?q=cache:press.example.net/b", "case:2"),
-    ("https://reader.example.test/view?url=press.example.net%2Fb", "case:2"),  # carried in the query
+    ("https://reader.example.test/view?url=press.example.net%2Fb", "case:2"),
     ("https://reader.example.test/view?url=//press.example.net/b", "case:2"),
     ("https://reader.example.test/view?url%3Dpress.example.net", "case:2"),
     ("https://reader.example.test/view?u=https%3A%2F%2Fjournal.example.net%2Fv2%2Farticle77", "case:3"),
     ("https://r.example.test/a?u=https%3A%2F%2Fr2.example.test%2Fb%3Fu%3Dhttps%253A%252F%252Fpress.example.net", "case:2"),
-    ("https://doi.example.org/10.9999/made.up.42", "case:4"),  # a text entry in an address
+    ("https://doi.example.org/10.9999/made.up.42", "case:4"),
     ("https://site.example.test/a%20made%20up%20title%20of%20a%20source", "case:5"),
     ("https://site.example.test/s?q=a+made+up+title+of+a+source", "case:5"),
     ("ftp://cache.example.org/x", "not_checkable"),
@@ -401,15 +387,15 @@ def test_the_logged_reason_prefers_the_case_part_then_the_lowest_line(tmp_path):
     blocks = ww.BlockList.from_files(_part(tmp_path / "g.txt", "general", "press.example.net"),
                                      _part(tmp_path / "c.txt", "case", "press.example.net", *(f"x{i}.example.test" for i in range(8)),
                                            "https://press.example.net/"))
-    assert blocks.reasons("https://press.example.net/a") == ["case:11", "case:2", "general:2"]  # sorted as P-S1's audit sorts
-    assert blocks.reason("https://press.example.net/a") == "case:2"  # the case part first, then the lowest line
+    assert blocks.reasons("https://press.example.net/a") == ["case:11", "case:2", "general:2"]
+    assert blocks.reason("https://press.example.net/a") == "case:2"
 
 
 @pytest.mark.parametrize(("text", "reason"), [
     (b'<html><head><meta name="citation_doi" content="10.9999/made.up.42"></head><body>x</body></html>', "case:4"),
     (b"<p>A Made Up Title&nbsp;Of A Source</p>", "case:5"),
     (b"<p>A Made Up <i>Title</i>\nof a source</p>", "case:5"),
-    ("<p>A \uff2d\uff41\uff44\uff45 Up Title Of A Source</p>".encode(), "case:5"),  # full-width letters
+    ("<p>A \uff2d\uff41\uff44\uff45 Up Title Of A Source</p>".encode(), "case:5"),
     (b"<p>Another made-up title of another source</p>", None),
 ])
 def test_a_text_entry_is_found_in_a_pages_text_and_in_its_raw_text(blocks, text, reason):
@@ -417,8 +403,6 @@ def test_a_text_entry_is_found_in_a_pages_text_and_in_its_raw_text(blocks, text,
 
 
 def _shared_cases() -> dict:
-    """P-S1's stand-in cases of the matching (its request to C-R of 2 December, about 23:20;
-    amendment 22, 22.6), read where the tree holds them: a build of sprint/int-gen-1."""
     if not SHARED_CASES.is_file():
         pytest.skip("P-S1's tests/paper/web_block_cases.json is not in this tree")
     data = json.loads(SHARED_CASES.read_text(encoding="utf-8"))
@@ -450,7 +434,7 @@ def test_a_malformed_part_of_p_s1s_shared_cases_is_refused_at_its_line(tmp_path)
     ("general", ["keep: cache.example.org"], 2),
     ("general", ["text: some made-up words"], 2),
     ("general", ["none"], 2),
-    ("general", ["localhost"], 2),  # one label: written as label:
+    ("general", ["localhost"], 2),
     ("general", ["cache.example.org", "", "# a comment", "   ", "https://*.x.example.org/"], 6),
     ("case", ["none", "press.example.net"], 2),
     ("case", ["press.example.net", "none"], 3),
@@ -471,7 +455,7 @@ def test_a_malformed_line_is_refused_by_its_number_never_its_text(tmp_path, kind
 @pytest.mark.parametrize(("kind", "first"), [
     ("general", "# another made-up list"),
     ("general", "# s2s-web-block-1 General"),
-    ("general", "# s2s-web-block-1 case"),  # a case part given as the general part
+    ("general", "# s2s-web-block-1 case"),
     ("case", "# s2s-web-block-1 general"),
     ("case", ""),
     ("case", "press.example.net"),
@@ -495,19 +479,19 @@ def test_it_refuses_to_start_without_both_parts_of_the_block_list(tmp_path, web)
         with pytest.raises(ww.BlockListMissing):
             ww.WebWrapper(tmp_path / "run", transport=web, **kwargs)
     with pytest.raises(TypeError):
-        ww.WebWrapper(tmp_path / "run", transport=web)  # the case part has no default
+        ww.WebWrapper(tmp_path / "run", transport=web)
     only_comments = _part(tmp_path / "comments.txt", "case", "# only a comment", "")
     with pytest.raises(ww.BlockListMissing) as caught:
         ww.WebWrapper(tmp_path / "run", block_general=parts["block_general"], block_case=only_comments, transport=web)
     assert (caught.value.part, caught.value.line) == ("case", None)
     latin = tmp_path / "latin.txt"
-    latin.write_bytes(b"# s2s-web-block-1 case\n\xe9t\xe9.example.test\n")  # not UTF-8
+    latin.write_bytes(b"# s2s-web-block-1 case\n\xe9t\xe9.example.test\n")
     with pytest.raises(ww.BlockListMissing):
         ww.WebWrapper(tmp_path / "run", block_general=parts["block_general"], block_case=latin, transport=web)
     malformed = _part(tmp_path / "malformed.txt", "case", "*.example.test")
     with pytest.raises(ww.BlockListMalformed):
         ww.WebWrapper(tmp_path / "run", block_general=parts["block_general"], block_case=malformed, transport=web)
-    assert not (tmp_path / "run").exists()  # nothing is written before both parts are read
+    assert not (tmp_path / "run").exists()
     assert issubclass(ww.BlockListMissing, ww.BlockListRefused) and issubclass(ww.BlockListMalformed, ww.BlockListRefused)
     assert issubclass(ww.BlockListRefused, ww.WebError)
 
@@ -524,7 +508,6 @@ def test_the_general_part_is_the_repositorys_unless_another_is_given(tmp_path, w
 def test_the_wrapper_writes_web_block_list_json_when_it_starts(tmp_path, web):
     general = _part(tmp_path / "g.txt", "general", *GENERAL)
     case = tmp_path / "made_up_case_part.txt"
-    # a byte order mark and CRLF: the SHA-256 is over the part's bytes as they stand (P-S1's reading)
     case.write_bytes(("\ufeff# s2s-web-block-1 case\r\n# a comment\r\n" + "\r\n".join(CASE) + "\r\n").encode("utf-8"))
     ww.WebWrapper(tmp_path / "run", block_general=general, block_case=case, transport=web)
     path = tmp_path / "run" / "web" / "block_list.json"
@@ -544,7 +527,7 @@ def test_the_wrapper_writes_web_block_list_json_when_it_starts(tmp_path, web):
 def test_a_run_folder_keeps_one_block_list(tmp_path, web):
     parts = _blocks(tmp_path, "blocked.example")
     ww.WebWrapper(tmp_path / "run", transport=web, **parts)
-    ww.WebWrapper(tmp_path / "run", transport=web, **parts)  # the same parts: it starts again
+    ww.WebWrapper(tmp_path / "run", transport=web, **parts)
     other = _part(tmp_path / "other.txt", "case", "press.example.net")
     with pytest.raises(ww.BlockListRefused, match="block_list.json"):
         ww.WebWrapper(tmp_path / "run", transport=web, block_general=parts["block_general"], block_case=other)
@@ -584,7 +567,7 @@ def test_a_fetched_page_whose_text_holds_a_text_entry_is_refused_unsaved(tmp_pat
     assert (line["blocked"], line["block_reason"], line["error"], line["final_url"]) == (True, reason, None, "https://open.example.test/p")
     assert line["page_file"] is None and line["sha256"] is None
     assert list((tmp_path / "run" / "web" / "pages").iterdir()) == []
-    wrapper.fetch("https://open.example.test/q")  # the refused page was a request: the cap of 2 is reached
+    wrapper.fetch("https://open.example.test/q")
     with pytest.raises(ww.WebCapReached):
         wrapper.fetch("https://open.example.test/q")
     again = ww.WebWrapper(tmp_path / "run", block_general=tmp_path / "g.txt", block_case=tmp_path / "c.txt", transport=web, max_fetches=2)
@@ -623,7 +606,6 @@ def test_a_search_line_names_each_dropped_hit_with_its_reason(tmp_path, web):
 
 
 def test_a_query_that_holds_a_text_entry_is_not_refused(tmp_path, web):
-    """22.6 blocks addresses, hits and pages, not a query (P-S1's audit lists such a query)."""
     wrapper = _made_up_wrapper(tmp_path, web)
     assert wrapper.search("A Made Up Title Of A Source").hits == ()
     (line,) = ww.read_log(tmp_path / "run")
@@ -659,9 +641,6 @@ BLOCKED_BY_THE_GENERAL_PART = [
     "https://duckduckgo.com/html/?q=made+up",
     "https://www.semanticscholar.org/paper/made-up",
     "https://ezproxy.lib.made-up.example.test/login?url=https://made-up.example.test/",
-    # kind (d), amendment 23, point 1, and amendment 252, 252.4 point 5: this public repository,
-    # the private one in which it was built, the one it was forked from (README.md names it),
-    # their raw-file hosts and their copies
     "https://github.com/HaochenShinoah/Sketch2Solve/blob/main/README.md",
     "https://haochenshinoah.github.io/Sketch2Solve/",
     "https://github.com/HaochenShinoah/Sketch2Simulation_FYR_fork/blob/main/README.md",
@@ -684,7 +663,6 @@ OPEN_UNDER_THE_GENERAL_PART = [
     "https://pubchem.ncbi.nlm.nih.gov/compound/made-up",
     "https://www.engineeringtoolbox.com/made-up-d_1.html",
     "https://made-up.example.test/handbook/table",
-    # kind (d) names three repositories, not the host github.com
     "https://github.com/made-up-owner/made-up-repository",
     "https://cdn.jsdelivr.net/npm/made-up@1.0.0/index.js",
 ]
@@ -714,9 +692,6 @@ def test_oracle_3s_case_part_holds_only_none():
     assert blocks.reasons("https://made-up.example.test/handbook/table") == []
 
 
-# ---------------------------------------------------------------- the endpoint transport (point 7)
-
-
 class _Responses:
     def __init__(self, owner):
         self.owner = owner
@@ -730,8 +705,6 @@ class _Responses:
 
 
 class StandInEndpoint:
-    """A made-up Responses endpoint: it records each request and answers in turn."""
-
     def __init__(self, *answers):
         self.answers = list(answers)
         self.requests: list[dict] = []
@@ -775,8 +748,6 @@ class _Response:
 
 
 class StandInOpener:
-    """A made-up urllib opener: pages by address, each with its content type and final address."""
-
     def __init__(self, pages):
         self.pages, self.requests = pages, []
 
@@ -791,9 +762,9 @@ def test_a_search_is_one_call_of_the_endpoints_web_search_tool():
         sources=["https://one.example/a", "https://two.example/b", "https://one.example/a"],
         citations=[("https://two.example/b", "Two", 12, 24)], text=text))
     hits = ww.EndpointTransport(client=endpoint, model="gpt-6-made-up").search("made-up query")
-    assert [h["url"] for h in hits] == ["https://one.example/a", "https://two.example/b"]  # the sources, each once
+    assert [h["url"] for h in hits] == ["https://one.example/a", "https://two.example/b"]
     assert (hits[0]["title"], hits[0]["snippet"]) == ("", "")
-    assert (hits[1]["title"], hits[1]["snippet"]) == ("Two", "")  # no word of the model's answer
+    assert (hits[1]["title"], hits[1]["snippet"]) == ("Two", "")
     (request,) = endpoint.requests
     assert request["tools"] == [{"type": "web_search"}]
     assert request["include"] == ["web_search_call.action.sources"]
@@ -814,7 +785,7 @@ def test_without_sources_the_hits_come_from_the_url_citations():
     assert [(h["url"], h["title"], h["snippet"]) for h in hits] == [
         ("https://a.example/1", "A", ""), ("https://b.example/2", "B", "")]
     assert hits.meta["route"] == "citations"
-    assert "reasoning" not in endpoint.requests[0]  # not a reasoning model
+    assert "reasoning" not in endpoint.requests[0]
 
 
 def test_a_call_that_did_not_search_gives_no_hit():
@@ -931,9 +902,6 @@ def test_the_default_model_is_the_one_model_of_the_configuration():
         ww.default_model({"descriptor": "a", "basis": "b"})
 
 
-# ---------------------------------------------------------------- the plant (task 5, point 2)
-
-
 def test_the_plant_makes_its_two_run_folders(tmp_path):
     from tests.optim import c_r_helpers as helpers
 
@@ -955,7 +923,6 @@ def test_the_plant_makes_its_two_run_folders(tmp_path):
         assert json.loads((folder / "run_case_command.json").read_text(encoding="utf-8"))["book"] == "open"
     write_a = json.loads((a["run_folder"] / "loop" / a["run_id"] / "write_log.jsonl").read_text(encoding="utf-8"))
     write_b = json.loads((b["run_folder"] / "loop" / b["run_id"] / "write_log.jsonl").read_text(encoding="utf-8"))
-    # run (a) names the saved page that holds the number; run (b) writes the same number as llm
     assert write_a["source"] == "web" and write_a["ref"] == a["page_sha256"]
     assert write_b["source"] == "llm" and write_b["ref"] == "call-plant"
     assert a["page_sha256"] == b["page_sha256"]

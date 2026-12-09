@@ -73,11 +73,8 @@ __all__ = [
 ]
 
 QUIESCENCE_POLL_S = 0.2
-"""The pause between two status snapshots of :func:`wait_quiescent` (a code shape; the
-wait is bounded by its block's deadline, and by its own bound past it)."""
 
 SENTINEL = -32767.0
-"""What HYSYS reads for an unknown value."""
 
 Log = Callable[[str, dict], None]
 
@@ -93,13 +90,9 @@ _PLAIN_MEMBERS = frozenset(
         "name",
     }
 )
-"""Members the logged lookup reads as plain values; a member ending in ``Value`` is plain
-too, and any other is taken for a RealVariable (``GetValue``, ``IsKnown``)."""
 
 
 class _ProtocolStop(Exception):
-    """A column or a recycle failed: the protocol stops and the gate labels it."""
-
     def __init__(self, block: str, reason: str) -> None:
         super().__init__(f"{block}: {reason}")
         self.block, self.reason = block, reason
@@ -107,10 +100,6 @@ class _ProtocolStop(Exception):
 
 @dataclass(frozen=True)
 class D1Result:
-    """How D1 ended: ``ok`` when stage 1 passed and ``base.hsc`` was saved, else
-    ``failed`` with the gate's label (or None when the protocol stopped and the gate
-    found nothing), and the paths it wrote."""
-
     status: str
     failure_label: str | None
     stopped_at: str | None
@@ -123,8 +112,6 @@ class D1Result:
 
 @dataclass(frozen=True)
 class ConditioningRequest:
-    """Identity of the live D1 invocation passed to its one conditioning callback."""
-
     registration_uuid: str
     run_id: str
     manifest_sha256: str
@@ -133,8 +120,6 @@ class ConditioningRequest:
 
 @dataclass(frozen=True)
 class ConditioningEvidence:
-    """Raw excursions and observations returned by the registered Run 6 science driver."""
-
     request: ConditioningRequest
     baseline: dict[str, Any]
     hot_move: dict[str, Any]
@@ -144,8 +129,6 @@ class ConditioningEvidence:
 
 @dataclass(frozen=True)
 class CS4Conditioning:
-    """The Run 6 host binds an authenticated D0 opening, numerical reference and hook."""
-
     registration_uuid: str
     opened_path: str | Path
     reference_copy: str | Path
@@ -159,7 +142,6 @@ def _attr(obj: Any, path: str) -> Any:
 
 
 def _number(value: Any) -> float | None:
-    """A number read, or None for -32767 or a value that is not finite."""
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
     try:
@@ -170,9 +152,6 @@ def _number(value: Any) -> float | None:
 
 
 def _names(value: Any) -> tuple[str, ...]:
-    """A collection's ``Names`` as a tuple: a Names that returns nothing reads as empty
-    (the registry's ``ReactionSets.Names.get.2``: "[] ... or a Names that returned
-    nothing")."""
     if value is None:
         return ()
     if isinstance(value, str):
@@ -181,7 +160,6 @@ def _names(value: Any) -> tuple[str, ...]:
 
 
 def _short(value: Any) -> Any:
-    """A JSON-safe short form of a call's result, for the log."""
     if isinstance(value, float) and not math.isfinite(value):
         return str(value)
     if value is None or isinstance(value, bool | int | float | str):
@@ -192,7 +170,6 @@ def _short(value: Any) -> Any:
 
 
 def _partial_values(value: Any) -> Any:
-    """Freeze the complete observed prefix for a strict JSON journal, including bad raw reads."""
     if isinstance(value, Mapping):
         return {key: _partial_values(item) for key, item in value.items()}
     if isinstance(value, (tuple, list)):
@@ -201,9 +178,6 @@ def _partial_values(value: Any) -> Any:
 
 
 class _Recorder:
-    """The log of the calls the validator's reads make through :func:`case_lookup`
-    after :func:`run_d1` has returned: each use, its result or its error."""
-
     def __init__(self, log: Log) -> None:
         self.log = log
         self.uses: list[str] = []
@@ -223,9 +197,6 @@ class _Recorder:
 
 
 class _SeenVariable:
-    """A RealVariable reached through the logged lookup: ``IsKnown`` and ``GetValue``
-    logged as the uses ``<kind>.<member>.IsKnown.get`` and ``.GetValue.call``."""
-
     __slots__ = ("_obj", "_member", "_kind", "_name", "_rec")
 
     def __init__(self, obj: Any, member: str, kind: str, name: str, rec: Any) -> None:
@@ -250,9 +221,6 @@ class _SeenVariable:
 
 
 class _Seen:
-    """A COM object reached through the logged lookup: each member read is logged as
-    ``<kind>.<member>.get``, a RealVariable's methods through :class:`_SeenVariable`."""
-
     __slots__ = ("_obj", "_kind", "_name", "_rec")
 
     def __init__(self, obj: Any, kind: str, name: str, rec: Any) -> None:
@@ -271,9 +239,6 @@ class _Seen:
 
 
 class _SeenSolver:
-    """The case's solver for the gate, fetched on its first read, inside the gate's own
-    read guard (its deadline), each read logged."""
-
     __slots__ = ("_rec", "_case", "_solver")
 
     def __init__(self, rec: Any, case: Callable[[], Any]) -> None:
@@ -348,7 +313,6 @@ class _Run:
                 ),
             )
 
-    # -- the log
     def call(
         self,
         use: str | tuple[str, ...],
@@ -357,9 +321,6 @@ class _Run:
         step: str = "read",
         **context: Any,
     ) -> Any:
-        """Make one COM call of the step ``step`` (``write``, ``solve`` or ``read``: the
-        gate's outcome if it raises), record its use(s), and log its result as soon as
-        it returns (or its error, before raising it)."""
         names = (use,) if isinstance(use, str) else use
         self.uses.extend(names)
         self.step_word = step
@@ -373,8 +334,6 @@ class _Run:
         return result
 
     def note(self, label: str, kind: str, **entry: Any) -> None:
-        """Add to the status record of one object (point 9): a write with its read-back,
-        or the values read."""
         record = self.objects.setdefault(label, {"writes": [], "reads": {}})
         if kind == "writes":
             record["writes"].append(entry)
@@ -388,7 +347,6 @@ class _Run:
             raise SessionError("no case is open (the session's HYSYS is gone)")
         return case
 
-    # -- getting to the objects
     def flowsheet(self, step: str = "read") -> Any:
         return self.call(
             "simulation_case.Flowsheet.get", lambda: self.case.Flowsheet, step=step
@@ -474,7 +432,6 @@ class _Run:
             return self.rpm()
         raise SpecificationError(f"the plan names an unknown target {target!r}")
 
-    # -- the session's solver
     def hold(self) -> None:
         if not self.session.held:
             self.call(
@@ -485,8 +442,6 @@ class _Run:
             )
 
     def _timed(self, label: str, kind: str, start: Callable[[], Any]) -> None:
-        """One solve (a release or a ``cf.Run()``) and its quiescence wait, timed and
-        recorded whatever its outcome: ``ok``, ``error`` or ``timeout``."""
         entry: dict[str, Any] = {"label": label, "kind": kind, "block": self.block}
         begun = self.clock()
         called = None
@@ -563,7 +518,6 @@ class _Run:
             )
         return (solving, column_solving, converged, tuple(recycles))
 
-    # -- the steps
     def check(self, step: Check, problems: list[str]) -> None:
         obj = self.resolve(step.target)
         if step.how == "get":
@@ -1109,14 +1063,6 @@ class _Run:
 
 
 def wait_quiescent(run: _Run) -> int:
-    """The one named wait of point 1 (a): ``IsSolving`` False and T-101's
-    ``SolvingStatus`` False, then two identical consecutive status snapshots (IsSolving,
-    SolvingStatus, CfsConverged, each recycle's RecycleConvergence), polled every
-    ``poll_s``; plan section 7.1's "wait until quiescent". Its reads are of the step
-    ``solve``. It is bounded by the deadline of the block it runs in and, should the
-    reads go on answering after that deadline's kill, by its own bound, the block's
-    seconds and the session's ``kill_wait_s`` past its start (a ``SessionError``).
-    Returns the number of snapshots read."""
     limit = run.clock() + run.block_seconds + float(run.session.kill_wait_s)
     polls, last = 0, None
     while True:
@@ -1138,17 +1084,6 @@ def wait_quiescent(run: _Run) -> int:
 
 
 def build_reaction_set(run: _Run, step: BuildReactionSet) -> None:
-    """The reaction set's block (point 1; ``specification.REACTION_SET_CALLS``): one basis
-    change with the solver held, the set and the kinetic reaction in probe 10's order,
-    each write read back, the orders read again after the activation and written again
-    when it changed them, the basis's units checked, ``ReactionPhase`` last, the
-    association, ``EndBasisChange``; then, the solver still held, the package's and the
-    case's sets and the law read again, through the handle ``Reactions.Add`` returned and
-    through a fresh ``Reactions.Item`` (each read recorded, a read that raises too). The
-    law as read back must equal the law written (``READ_BACK_REL_TOL``), before and
-    after ``EndBasisChange``. What run 1c's outcomes change here:
-    ``specification.RUN_1C_OUTCOMES``. A COM error inside the basis change propagates
-    with the basis change open and the solver held: the caller ends HYSYS."""
     law = step.law
     bm = run.basis_manager()
     rpm = run.rpm()
@@ -1269,7 +1204,6 @@ def build_reaction_set(run: _Run, step: BuildReactionSet) -> None:
 def _held_stoichiometry(
     value: Any, written: tuple[float, ...], *, partial: bool
 ) -> str:
-    """Classify a held vector without filling in any unreadable coefficient."""
     if not isinstance(value, tuple) or len(value) != len(written):
         return "mismatch"
     if any(isinstance(v, bool) or not isinstance(v, int | float) for v in value):
@@ -1287,12 +1221,6 @@ def _held_stoichiometry(
 
 
 def _after_end(run: _Run, step: BuildReactionSet, rxn: Any) -> None:
-    """After ``EndBasisChange``, with the solver held: the set must be the package's and
-    the case's, and the law must read as written through the handle ``Reactions.Add``
-    returned and then through a fresh ``Reactions.Item``. Run 3 deferred a full
-    stoichiometric sentinel vector and E_FAIL on Arrhenius parameters and heat.
-    The separately versioned cs4 profile also permits matching partial vectors.
-    Each deferral requires a complete fresh observation after the first release."""
     law = step.law
     partial_stoichiometry = run.plan.inputs["base_key_inputs"]["d1_version"] in (
         CS4_PARTIAL_STOICH_VERSION,
@@ -1319,7 +1247,6 @@ def _after_end(run: _Run, step: BuildReactionSet, rxn: Any) -> None:
                 "hresult": codes[0],
                 "scode": codes[1],
             }
-            # com_codes returns an inner code only for DISP_E_EXCEPTION.
             if defer_e_fail and _E_FAIL in codes:
                 diagnostic["deferred"] = (
                     "observed E_FAIL; mandatory after first release"
@@ -1430,7 +1357,6 @@ _E_FAIL = -2147467259
 def _first_release_law(
     run: _Run, *, read_point: str = "after_first_release_quiescence"
 ) -> dict[str, Any]:
-    """Read the one active reaction and both bed attachments on this quiescent case."""
     plan = run.plan
     first_release = read_point == "after_first_release_quiescence"
     where = "after first release" if first_release else read_point
@@ -1504,8 +1430,6 @@ def _first_release_law(
     values["reactants"] = read("Reactants.Names")
     values["reactants"] = list(names("reactants", values["reactants"]))
 
-    # P14 resolved the COM object's default member using str(). Retain missing
-    # and numeric sentinels so an unavailable endpoint name cannot look like text.
     def base_component_read():
         value = handle.BaseComponent
         if not first_release and (
@@ -1566,7 +1490,6 @@ def _first_release_law(
 
 
 def _law_member_observed(member: str, value: Any, expected: Any) -> bool:
-    """A typed, attributable reading may differ from the nominal law at an endpoint."""
     if isinstance(expected, str):
         return isinstance(value, str) and bool(value.strip())
     if isinstance(expected, (tuple, list)):
@@ -1583,8 +1506,6 @@ def _law_member_observed(member: str, value: Any, expected: Any) -> bool:
 
 
 _SERVER_GONE = frozenset({-2147023170, -2147023174, -2147417848})
-"""RPC_S_CALL_FAILED, RPC_S_SERVER_UNAVAILABLE and RPC_E_DISCONNECTED: the server is
-gone (after a kill), and no read after it can be recorded."""
 
 
 def _server_gone(error: BaseException) -> bool:
@@ -1597,8 +1518,6 @@ def _server_gone(error: BaseException) -> bool:
 
 
 def _navigate(case: Any, word: str, name: str, plan: D1Plan, rec: Any) -> Any:
-    """The lookup's own way to an object, each step logged when ``rec`` is given."""
-
     def get(use: str, fn: Callable[[], Any], **context: Any) -> Any:
         return fn() if rec is None else rec.call(use, fn, **context)
 
@@ -1638,7 +1557,6 @@ def _navigate(case: Any, word: str, name: str, plan: D1Plan, rec: Any) -> Any:
 
 
 def _kind(word: str, name: str, plan: D1Plan) -> str:
-    """The registry's object kind of what the lookup returns, for the logged uses."""
     if word == "stream":
         return "material_stream"
     if word in ("energy_stream", "column_flowsheet", "recycle"):
@@ -1653,14 +1571,6 @@ def case_lookup(
     log: Log | None = None,
     _recorder: Any = None,
 ) -> gate.Lookup:
-    """The gate's lookup over the open case (point 5), for D1.1 and for run 3's call of
-    ``basis_check.validate``: exactly the object words of ``d_gate_handback.md`` section
-    8 (``specification.LOOKUP_WORDS``), and only the names of the handle table, the
-    objects D0 built, their internal streams and the column's energy streams. Any other
-    word or name raises ``LookupError``, the lookup's own error, which ``run_gate`` raises
-    again: the error exit, with no gate record. With ``log`` (or inside :func:`run_d1`)
-    every COM call the lookup and the reads through its objects make is logged with its
-    use, as D1's own calls are."""
     names = plan.lookup_names
     rec = (
         _recorder
@@ -1685,7 +1595,6 @@ def case_lookup(
 
 
 def _write_json(path: Path, data: Any) -> None:
-    """UTF-8 JSON with LF line ends, written to a temporary file and then replaced."""
     text = json.dumps(data, indent=1, ensure_ascii=False, default=str) + "\n"
     temporary = path.with_name(path.name + ".tmp")
     temporary.write_bytes(text.encode("utf-8"))
@@ -1695,7 +1604,6 @@ def _write_json(path: Path, data: Any) -> None:
 def _snapshot(
     run: _Run, *, measure_geometry: bool = False
 ) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
-    """D1's snapshot for the match (point 7) and the reads of the reactor check."""
     plan = run.plan
     order = plan.d0.component_order
     streams: dict[str, Any] = {}
@@ -1881,7 +1789,6 @@ def _snapshot(
             lambda op=op: op.IterationNumberValue,
             name=name,
         )
-    # Historical snapshots retain their original field order.
     return {
         k: snapshot[k]
         for k in (
@@ -1941,7 +1848,6 @@ def _heater_at(raw: Any, target: float) -> bool:
 def _conditioning_snapshot(
     section: Mapping[str, Any], oracle: OracleInputs, plan: D1Plan
 ) -> None:
-    """Check the complete recorded roster, including misses in an untouched baseline."""
     if section["problems"] != []:
         raise SpecificationError("Run 6 checkpoint reported failed fixed controls")
     controls, snapshot = section["controls"], section["snapshot"]
@@ -2012,7 +1918,6 @@ def _conditioning_snapshot(
 
 
 def _conditioning_move(row: Mapping[str, Any], target: float, plan: D1Plan) -> None:
-    """Check the held and released readbacks and the solved column and recycles."""
     release = row["release"]
     follow = row.get("column")
     targets = [
@@ -2049,7 +1954,6 @@ def _conditioning_move(row: Mapping[str, Any], target: float, plan: D1Plan) -> N
 
 
 def _condition_after_recycles(run: _Run, protocol: CS4Conditioning) -> None:
-    """Use only the result of the callback for this case and this invocation."""
     if run.observed_law is None or run.oracle is None:
         raise SpecificationError(
             "conditioning requires the verified P16 copy and first-release law observation"
@@ -2117,12 +2021,6 @@ def run_d1(
     poll_s: float = QUIESCENCE_POLL_S,
     conditioning: CS4Conditioning | None = None,
 ) -> D1Result:
-    """D1's entry point (point 8): run the plan on the completed case that run 3's caller
-    has reopened, gate it, and on stage 1 "ok" save ``base.hsc`` in ``out_dir``
-    (``specification.d1_out_dir``: ``d1/<run_id>/``, point 9) with the gated manifest,
-    the match report and D1's record. ``log`` receives each call's result as soon as it
-    returns. Before any COM access: ``out_dir`` must not exist, a case must be open and
-    the solver free."""
     if not isinstance(plan, D1Plan):
         raise TypeError("plan must be a D1Plan (specification.plan_d1)")
     if not isinstance(timeouts, D1Timeouts):
@@ -2196,7 +2094,7 @@ def run_d1(
         outcome = gate.SolveOutcome(error=error, step=run.step_word)
         last = run.solves[-1] if run.solves else None
         if last and last["block"] == run.block and last["outcome"] != "ok":
-            last["outcome"] = f"timeout: {error}"  # the kill's COM error came first
+            last["outcome"] = f"timeout: {error}"
         run.blocks.append(_block_entry(run, begun, f"timeout: {error}"))
     except Exception as error:
         if not gate.is_com_error(error):
@@ -2247,7 +2145,6 @@ def _block_entry(run: _Run, begun: float, outcome: str) -> dict[str, Any]:
 def _match_observations(
     run: _Run, *, phase: str | None = None, registration_uuid: str | None = None
 ) -> dict[str, Any]:
-    """Read this case and compare the observed law and values with the numerical reference."""
     run.block = f"{phase}_endpoint" if phase is not None else "snapshot"
     run.block_seconds = run.timeouts.snapshot_s
     with run.session.deadline(run.timeouts.snapshot_s):
@@ -2260,8 +2157,6 @@ def _match_observations(
         snapshot, reads = _snapshot(run, measure_geometry=phase is not None)
     if phase is not None and law is None:
         raise SpecificationError(f"{phase}: no fresh endpoint law observation")
-    # The approved reactor fixture uses the specified law and bed geometry.
-    # Its independent stream conditions and the oracle law comparison are observed.
     run.endpoint_stage("reactor_check")
     check = reactor_check(run.plan.law, run.plan.beds, reads)
     run.endpoint_stage("comparison", reactor_check=check)
@@ -2321,11 +2216,6 @@ def observe_d1_endpoint(
     timeouts: D1Timeouts,
     log: Log,
 ) -> dict[str, Any]:
-    """Read an already opened Run 6 endpoint. Gate failure ends the observation.
-
-    This function creates no file. Its caller authenticates the opened bytes,
-    performs the independent plant/C3.1 survey and closes the case.
-    """
     if phase not in ("producer", "reopened"):
         raise SpecificationError("endpoint phase must be producer or reopened")
     if (
@@ -2397,8 +2287,6 @@ def observe_d1_endpoint(
 def _finish(
     run: _Run, outcome: gate.SolveOutcome | None, stop: _ProtocolStop | None
 ) -> D1Result:
-    """The gate, then on stage 1 "ok" the save, the gated manifest, the snapshot, the
-    reactor check and the match report; D1's record in every case."""
     session, plan, timeouts = run.session, run.plan, run.timeouts
     gate_path = run.out / GATE_RECORD_FILE
     run.block = "gate"
@@ -2544,16 +2432,9 @@ def _conditioned_oracle(
 
 
 ORACLE_RECORD_PATH = Path("tools/hysys_probes/results/probe16_cs4_oracle.json")
-"""The oracle's record (probe 16, run 1e), which gave cs4's two bed volumes (point 4),
-relative to the fork's root: the one named setting for the oracle's path, which D1 reads
-when it is called. Moved here from ``spec_manifest`` on 2 December (amendment 16B, H5);
-``spec_manifest.ORACLE_RECORD_PATH``, when set, overrides it (:func:`oracle_record_path`)."""
 
 
 def oracle_record_path() -> str | Path:
-    """The path D1 reads the oracle's record from: ``spec_manifest.ORACLE_RECORD_PATH``
-    when a bench run driver or a test has set it (a copy of the record), else
-    :data:`ORACLE_RECORD_PATH`."""
     override = spec_manifest.ORACLE_RECORD_PATH
     return ORACLE_RECORD_PATH if override is None else override
 
@@ -2561,11 +2442,6 @@ def oracle_record_path() -> str | Path:
 def _read_oracle(
     reference_copy: str | Path | None = None,
 ) -> tuple[OracleInputs | None, dict[str, Any] | None]:
-    """The oracle's record at :func:`oracle_record_path`, the one named setting, read
-    when D1 is called (a test passes another path through it): its match inputs
-    (``specification.oracle_match_inputs``), and its path and sha256; ``(None, None)``
-    while it does not exist. A record D1 cannot read refuses before any COM access and
-    before ``out_dir`` is made."""
     path = FORK_ROOT / oracle_record_path()
     if reference_copy is not None:
         path = Path(reference_copy).resolve(strict=True)
@@ -2599,7 +2475,6 @@ def _read_oracle(
 
 
 def _wait_for_file(run: _Run, path: Path) -> None:
-    """A bounded wait for the saved file (``save_wait_s``: a file check, not a COM call)."""
     deadline = run.clock() + run.timeouts.save_wait_s
     while not path.exists():
         if run.clock() >= deadline:
@@ -2619,9 +2494,6 @@ def _write_record(
     base: Path | None,
     check: Mapping[str, Any] | None,
 ) -> Path:
-    """``d1_record.json`` (point 9): the inputs and the base key's inputs (recorded, not
-    combined into a key), the law, each object's status record, each block and each
-    solve, the tags, the reactor check, the gate and how D1 ended."""
     plan = run.plan
     path = run.out / D1_RECORD_FILE
     used = set(run.uses)

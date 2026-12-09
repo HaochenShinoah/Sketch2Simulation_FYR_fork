@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-if __package__ in (None, ""):  # run as a file: make ``tools.paper`` importable
+if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.paper import load_run as lr  # noqa: E402
@@ -34,7 +34,6 @@ ARM_NAMES: dict[str, str] = {
     "lhs": "Latin hypercube",
 }
 ARM_COLORS: dict[str, str] = {"engine": "#2a78d6", "random": "#eb6834", "lhs": "#1baf7a"}
-"""Reference palette, categorical slots 1 to 3 (blue, orange, aqua), light mode."""
 FLAGGED_COLOR = "#eb6834"
 PLAIN_COLOR = "#2a78d6"
 CONTEXT_COLOR = "#898781"
@@ -53,7 +52,7 @@ HV_TOLERANCE = 1e-9
 
 
 class FigureError(ValueError):
-    """A figure that cannot be drawn as asked (exit 2)."""
+    pass
 
 
 @dataclass
@@ -62,17 +61,11 @@ class Output:
     notes: list[str] = field(default_factory=list)
 
 
-# -- the numbers --------------------------------------------------------------------------------
-
-
 def _complete(e: Mapping[str, Any]) -> bool:
     return all(e.get(k) is not None for k in lr.OBJECTIVES)
 
 
 def hv_curve(tables: lr.RunTables, frame: Mapping[str, Any]) -> list[tuple[int, float, int]]:
-    """``(eval_index, hypervolume, feasible rows so far)`` over the search rows in E1
-    order: a row counts when it converged, is feasible and has the three objectives;
-    its point is (f - f_base) / scale against the reference z = +margin."""
     from sketch2sim.optim.engine.hypervolume import hypervolume
 
     base, scale = frame["base"], frame["scale"]
@@ -95,7 +88,6 @@ def _own_curve(tables: lr.RunTables) -> dict[int, float] | None:
 
 
 def median_curve(curves: Sequence[Sequence[float]]) -> list[float]:
-    """The median at each evaluation count; a shorter curve keeps its last value."""
     if not curves:
         return []
     longest = max(len(c) for c in curves)
@@ -107,8 +99,6 @@ def median_curve(curves: Sequence[Sequence[float]]) -> list[float]:
 
 
 def _point_row(tables: lr.RunTables, eval_id: int) -> tuple[Mapping[str, Any], str]:
-    """The stored row whose costs a point's bar chart shows: the verify row of a front
-    point (F1's linked row), else the row itself."""
     point = next((p for p in tables.front if p["eval_id"] == eval_id), None)
     if point is not None and point["verify_eval_id"] in tables.rows:
         return tables.rows[point["verify_eval_id"]], f"verify row {point['verify_eval_id']} of point {eval_id}"
@@ -118,8 +108,6 @@ def _point_row(tables: lr.RunTables, eval_id: int) -> tuple[Mapping[str, Any], s
 
 
 def capex_by_unit(row: Mapping[str, Any]) -> tuple[list[dict[str, Any]], float, float]:
-    """``(units, capex, factor)``: each unit's share of the point's screening CapEx
-    (its bare-module cost times the row's total-module factor, CapEx / bare sum)."""
     lines = lr.item_lines(row)
     priced = [i for i in lines if i["bare_module_MUSD"] is not None]
     capex = lr._number((row.get("metrics") or {}).get("capex_MUSD"))
@@ -140,9 +128,6 @@ def capex_by_unit(row: Mapping[str, Any]) -> tuple[list[dict[str, Any]], float, 
             entry["parallel_items"].append(item["item"])
     out = sorted(units.values(), key=lambda u: (-u["capex_MUSD"], u["unit"]))
     return out, capex, factor
-
-
-# -- drawing --------------------------------------------------------------------------------------
 
 
 def _plt():
@@ -206,7 +191,6 @@ def _safe(name: str) -> str:
 def _common_frame(
     runs: Sequence[lr.RunTables], frame_file: Path | None, output: Output
 ) -> tuple[dict[str, Any], str]:
-    """One frame for every run: ``--frame``, or the runs' own, which must agree."""
     if frame_file is not None:
         frame, digest = lr.read_frame(frame_file)
         for t in runs:
@@ -295,7 +279,6 @@ def draw_hv(
     ax.set_title(f"Hypervolume against evaluations (frame {digest[:12]}, margin {frame.get('margin')})")
     ax.set_ylim(bottom=0)
     ax.set_xlim(left=1)
-    # direct labels at the line ends only when they cannot collide; the legend always names
     span = max(ax.get_ylim()[1] - ax.get_ylim()[0], 1e-12)
     finals = sorted(y for _, _, y in ends)
     if all(b - a > 0.07 * span for a, b in zip(finals, finals[1:])):
@@ -310,8 +293,6 @@ def draw_hv(
 
 
 def _choice(tables: lr.RunTables) -> tuple[int | None, str]:
-    """The point a figure marks: A3's choice, else F1's recommended id, else the first
-    knee, else the first verified point."""
     verified = [p for p in tables.front if p["verified"]]
     for key, why in (("a3_recommended", "A3's choice"), ("recommended", "recommended"), ("knee", "knee")):
         for point in verified:
@@ -327,7 +308,7 @@ def draw_front(tables: lr.RunTables, out: Path, formats: Sequence[str], dpi: int
     verified = [p for p in tables.front if p["verified"] and _complete(p)]
     if not verified:
         output.notes.append(f"{name}: no point of a delivered epsilon-front; no front views")
-        if tables.facts.get("front_not_shown"):  # amendment 165, 165.6, item 2
+        if tables.facts.get("front_not_shown"):
             output.notes.append(f"{name}: {tables.facts['front_not_shown']}")
         return
     ids = {p["eval_id"] for p in verified}
@@ -355,7 +336,7 @@ def draw_front(tables: lr.RunTables, out: Path, formats: Sequence[str], dpi: int
                         fontsize=7.5, color=INK_2)
         ax.set_xlabel(lr.OBJECTIVE_LABELS[a])
         ax.set_ylabel(lr.OBJECTIVE_LABELS[b])
-    if context:  # two sets: a legend; the front alone is named by the title
+    if context:
         axes[0].legend(loc="best", fontsize=7.5)
     fig.suptitle(f"Epsilon-front of {name}: {len(verified)} points (all objectives minimized)", color=INK, fontsize=10)
     fig.tight_layout()
@@ -365,7 +346,6 @@ def draw_front(tables: lr.RunTables, out: Path, formats: Sequence[str], dpi: int
 
 
 def _points_wanted(specs: Sequence[str], runs: Sequence[lr.RunTables]) -> dict[str, int]:
-    """``--point`` values: ``EVAL_ID`` (every run) or ``RUN:EVAL_ID``."""
     wanted: dict[str, int] = {}
     names = {t.facts["run_name"] for t in runs}
     for spec in specs:
@@ -503,9 +483,6 @@ def agent_table(runs: Sequence[lr.RunTables], out: Path, output: Output) -> None
     _write_csv(out / "agent_calls.csv", columns, [[("" if v is None else v) for v in r] for r in rows])
     (out / "agent_calls.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     output.files += [out / "agent_calls.csv", out / "agent_calls.md"]
-
-
-# -- the command line ----------------------------------------------------------------------------------
 
 
 def _tools_commit() -> str | None:

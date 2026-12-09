@@ -47,8 +47,6 @@ def problems_of(call, *args, **kwargs) -> tuple[str, ...]:
 
 
 def small() -> dict:
-    """A small manifest of this test's own: a feed, a heater, a two-bed reactor, a tee,
-    a column and a recycle (any numbers: no source is claimed)."""
     value = {"value": 1.0, "unit": "kPa", "role": "fixed"}
     return {
         "name_map_source": "fork/logs/step9_topology.json",
@@ -164,9 +162,6 @@ def small() -> dict:
     }
 
 
-# -- the shape loads, and what the model refuses ---------------------------------------------
-
-
 def test_the_cs4_file_loads_complete():
     spec = cs4()
     assert len(spec.streams) == 23
@@ -274,7 +269,6 @@ def test_the_startup_role_stands_only_on_an_inactive_column_specification():
 
 
 def test_the_examples_annotated_draw_and_startup_roles_are_accepted():
-    # point 2a, parked for Haochen: the model does not refuse what section 2 shows
     data = small()
     data["units"]["COL"]["specs"][0]["draw"] = (
         "Top (bound through the column-internal copy, cf.MaterialStreams.Item)"
@@ -361,8 +355,6 @@ def test_a_broken_slot_is_refused_with_a_message(change, needle):
 
 
 def test_the_schemas_section_2_example_is_accepted():
-    # the log's section 2, row 9: the model refuses nothing the section's example shows
-    # (its two placeholders of the fields code fills aside, which point 3 refuses)
     text = (ROOT / "docs" / "optimization" / "MANIFEST_SCHEMAS.md").read_text(
         encoding="utf-8"
     )
@@ -392,9 +384,6 @@ def test_the_error_lists_every_problem_and_pickles():
     error = pytest.raises(SpecManifestError, sm.parse_specification, data).value
     assert len(error.problems) >= 2
     assert pickle.loads(pickle.dumps(error)).problems == error.problems
-
-
-# -- the list of extensive values and A2 ----------------------------------------------------
 
 
 def test_the_list_of_extensive_values_holds_its_four_entries():
@@ -429,7 +418,7 @@ def test_an_active_rate_and_a_fixed_startup_rate_are_refused():
     data = small()
     rate = data["units"]["COL"]["specs"][3]
     rate.update(active=True, role="fixed")
-    data["units"]["COL"]["specs"][2]["active"] = False  # keep 3 active
+    data["units"]["COL"]["specs"][2]["active"] = False
     problems = sm.extensive_problems(sm.parse_specification(data), feeds=["F"])
     assert any("units.COL.specs[3].goal: kgmole/h" in p for p in problems)
     data = small()
@@ -488,11 +477,8 @@ def test_validate_raises_every_problem_and_needs_the_feeds():
     spec = sm.parse_specification(data)
     assert len(problems_of(sm.validate, spec, feeds=["F"])) == 1
     with pytest.raises(TypeError):
-        sm.extensive_problems(spec)  # feeds is a required argument
+        sm.extensive_problems(spec)
     assert problems_of(sm.extensive_problems, spec, feeds="F")
-
-
-# -- the hash, assemble() and the opaque block ----------------------------------------------
 
 
 def test_the_canonical_form_agrees_with_the_settings_hash():
@@ -619,9 +605,6 @@ def test_a_huge_integer_from_python_is_a_listed_problem():
     )
 
 
-# -- the cs4 file: the basis of decision 15 and its values -----------------------------------
-
-
 def _at(raw, path):
     node = raw
     for key in path:
@@ -709,7 +692,6 @@ def test_the_cs4_beds_compositions_splits_and_goals():
 
 def test_nothing_waits_in_the_cs4_file_and_the_volumes_name_the_record():
     spec = cs4()
-    # the volumes: probe 16's record; the utilities: Turton's Figure 1.5 (Haochen)
     assert sm.waiting(spec) == []
     for bed in cs4_raw()["units"]["R-101"]["beds"]:
         assert (
@@ -740,11 +722,6 @@ def test_a_missing_ledger_entry_keeps_a_manifest_from_hysys():
     reason="probe 16 has not written its oracle record yet",
 )
 def test_the_cs4_file_against_the_probe16_record():
-    # Point 5: the cs4 file takes the two bed volumes from probe 16's record, and the
-    # values the oracle was built on agree with the record's keys: max_iterations 100 on
-    # RCY-1 and RCY-2; T-101's 25 stages, the feed at stage 12 and its pressures; V-103's
-    # drop of 2110 kPa; each bed's 2.3 m, 20 segments, 50 kPa and void fraction 1, read
-    # back; and the oracle's basis and package.
     record = json.loads((ROOT / sx.ORACLE_RECORD_PATH).read_text(encoding="utf-8"))
     raw = cs4_raw()
     beds = raw["units"]["R-101"]["beds"]
@@ -783,9 +760,6 @@ def test_the_cs4_file_against_the_probe16_record():
     assert record["basis"]["package"]["reads"] == basis["property_package"]["name"]
 
 
-# -- the hand-overs on the cs4 file ---------------------------------------------------------
-
-
 def test_the_pin_is_the_purity_specifications_draw():
     assert sm.purity_pin(cs4()) == ("Benzene Product", "Benzene", 0.995)
 
@@ -804,7 +778,7 @@ def test_the_marks_carry_the_nine_ids():
     by_id = {r["variable_id"]: r for r in records}
     assert by_id["H2_to_tol_fresh"]["list_entry"] == "feed_molar_flow"
     assert by_id["R101_V1"]["list_entry"] == "bed_volume"
-    assert by_id["R101_V1"]["value"] == 31.038073392511983  # the oracle's
+    assert by_id["R101_V1"]["value"] == 31.038073392511983
     assert by_id["R101_V1"]["extensive"]
     assert by_id["R101_V1"]["path"] == ["units", "R-101", "beds", 0, "specs", "volume"]
     assert by_id["T101_rec"]["path"] == ["units", "T-101", "specs", 1, "goal"]
@@ -825,7 +799,6 @@ def test_the_void_fractions_and_the_closure_order():
 
 
 def test_the_void_fractions_pass_rate_basis_mismatch_on_the_cs4_basis():
-    # contract test: session E's modules, skipped only when they cannot be imported
     try:
         from sketch2sim.optim import basis_check, design_basis
     except ImportError as error:
@@ -850,9 +823,6 @@ UTILITIES = {
     "Electricity": {"hysys_utility_tag": "Power", "needs_tag": False},
     "Fired Heat": {"hysys_utility_tag": "Fired Heat (1000)", "needs_tag": True},
 }
-"""The utilities table as the caller hands it: the template workbook's
-``hysys_utility_tag`` column and the settings catalogue's ``needs_tag``
-(``test_the_utilities_table_is_the_workbooks`` pins both)."""
 
 
 def test_the_utilities_table_is_the_workbooks():
@@ -877,7 +847,6 @@ def test_a_utility_tag_comes_from_the_table():
     assert (
         sm.utility_tag("Cooling Water", UTILITIES).hysys_utility_tag == "Cooling Water"
     )
-    # a utility that needs no tag hands on none, whatever its row holds
     assert sm.utility_tag("Electricity", UTILITIES) == (None, False)
 
 
@@ -971,7 +940,7 @@ def test_d0_needs_every_utility_and_gets_its_items():
 
 def test_d0_refuses_a_utilities_table_that_cannot_tag_a_unit():
     data = cs4_raw()
-    data["units"]["E-103"]["energy_stream"]["utility"] = "MP Steam"  # test data only
+    data["units"]["E-103"]["energy_stream"]["utility"] = "MP Steam"
     spec = sm.parse_specification(data)
     assert problems_of(
         sm.d0_arguments, spec, energy_units=ENERGY_UNITS, utilities=None
@@ -997,11 +966,7 @@ def test_the_cs4_utilities_are_names_of_the_workbook():
             assert energy.utility is None or energy.utility in UTILITY_RULES
 
 
-# -- the cross-checks over the IR and over the block ------------------------------------------
-
-
 def _cs4_ir():
-    """The post-completion ids and names of cs4, from the fork's IR (read as data)."""
     view = json.loads((CS4_IR / "step7_unit_view.json").read_text(encoding="utf-8"))
     step9 = json.loads((CS4_IR / "step9_topology.json").read_text(encoding="utf-8"))
     names9 = {n for u in step9["units"].values() for n in u["feeds"] + u["products"]}
@@ -1117,22 +1082,17 @@ def test_the_block_against_the_rest_over_plain_values():
         sm.check_completion(cs4(), beds={}, tears=tears, energy_units=ENERGY_UNITS)
 
 
-# session B's reader of the cs4 block (orch_decisions_b_stage2.md, point 10: it lives in
-# completion_run.py); its function and file names are set once B's stage 2 hands back
 B_READER = ("sketch2sim.optim.completion_run", "load_block")
 B_CS4_BLOCK = FIXTURES / "cs4" / "cs4_completion.json"
 
 
 def test_the_block_against_the_rest_through_session_bs_reader():
-    # contract test, skipped only while B's module cannot be imported
     import importlib
 
     try:
         module = importlib.import_module(B_READER[0])
     except ImportError as error:
         pytest.skip(f"session B's reader is not built yet: {error}")
-    # B2's reader returns a CompletionBlock whose properties are the plain values of
-    # check_completion, and whose mapping() is the input of assemble()
     block = getattr(module, B_READER[1])(B_CS4_BLOCK)
     sm.check_completion(
         cs4(),
@@ -1142,9 +1102,6 @@ def test_the_block_against_the_rest_through_session_bs_reader():
     )
     manifest = sm.parse_manifest(sm.assemble(cs4_raw(), block.mapping()))
     assert manifest.completion == block.mapping()
-
-
-# -- the named defaults ----------------------------------------------------------------------
 
 
 def test_the_named_defaults_hold_their_decided_values():
@@ -1199,9 +1156,6 @@ def test_overruling_a_default_is_one_change_of_its_constant(monkeypatch):
         sm.assemble(one, block)["manifest_sha256"]
         == sm.assemble(two, block)["manifest_sha256"]
     )
-
-
-# -- the cases the review of 2026-11-28 found untested -----------------------------------------
 
 
 def test_a_whole_manifest_holds_its_hash():

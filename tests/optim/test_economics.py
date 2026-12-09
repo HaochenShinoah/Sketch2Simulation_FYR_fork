@@ -10,10 +10,10 @@ from sketch2sim.optim.economics import crf, payback_charge, real_trays
 @pytest.mark.parametrize(
     ("rate", "years", "expected"),
     [
-        (0.10, 10, 0.16275),  # the shipped default (plan section 9.3)
-        (0.15, 10, 0.19925),  # sensitivity row, Towler's illustration
-        (0.03, 20, 0.06722),  # sensitivity row, Green Book social rate
-        (0.08, 10, 0.149),  # Turton problem 14.9
+        (0.10, 10, 0.16275),
+        (0.15, 10, 0.19925),
+        (0.03, 20, 0.06722),
+        (0.08, 10, 0.149),
     ],
 )
 def test_crf_matches_the_plan(rate, years, expected):
@@ -58,13 +58,13 @@ def test_payback_charge():
             42,
             0.7,
             60,
-        ),  # the probe-11 oracle's 42 stages at 0.7: the guard's example (W13)
+        ),
         (21, 0.7, 30),
-        (25, 0.6, 42),  # cs4's T-101 under decision 15 (3), at the shipped 0.6
+        (25, 0.6, 42),
         (42, 0.6, 70),
-        (30, 0.6, 50),  # an exact division
-        (10, 0.15, 67),  # 66.67 is rounded up
-        (42, 1.0, 42),  # ideal trays: one tray per stage
+        (30, 0.6, 50),
+        (10, 0.15, 67),
+        (42, 1.0, 42),
         (1, 1.0, 1),
     ],
 )
@@ -75,8 +75,6 @@ def test_real_trays(n_stages, efficiency, expected):
 
 
 def test_real_trays_is_guarded_where_the_plain_ceiling_is_one_tray_too_many():
-    # The hazard: the binary 0.7 lies just below 0.7, so both quotients come out
-    # just above the whole number and math.ceil adds a tray.
     assert (math.ceil(42 / 0.7), math.ceil(21 / 0.7)) == (61, 31)
     assert (real_trays(42, 0.7), real_trays(21, 0.7)) == (60, 30)
 
@@ -86,20 +84,17 @@ def test_real_trays_agrees_with_whole_number_arithmetic_for_two_decimal_efficien
     for hundredths in range(1, 101):
         efficiency = hundredths / 100
         for n_stages in range(1, 201):
-            exact = -(-100 * n_stages // hundredths)  # the ceiling, in whole numbers
+            exact = -(-100 * n_stages // hundredths)
             assert real_trays(n_stages, efficiency) == exact, (n_stages, efficiency)
             if math.ceil(n_stages / efficiency) != exact:
                 plain_ceiling_wrong += 1
-    assert plain_ceiling_wrong  # the sweep does meet the cases the guard is for
+    assert plain_ceiling_wrong
 
 
 def test_real_trays_forgives_floating_point_error_only():
-    # A millionth of a tray above a whole number is a real excess: one more tray.
     assert real_trays(60, 60 / 60.000001) == 61
     assert real_trays(60, 0.999) == 61
     assert real_trays(10, 0.3) == 34
-    # The error an efficiency brings from earlier arithmetic is forgiven too:
-    # 1 - 0.9 is 0.09999999999999998, and the plain ceiling of 5 / that is 51.
     assert math.ceil(5 / (1 - 0.9)) == 51
     assert real_trays(5, 1 - 0.9) == 50
 
@@ -109,15 +104,15 @@ def test_real_trays_forgives_floating_point_error_only():
     [
         (0, 0.7),
         (-3, 0.7),
-        (42.5, 0.7),  # not a whole number of stages
+        (42.5, 0.7),
         (42, 0.0),
         (42, -0.1),
         (42, 1.0000001),
         (42, 1.5),
         (42, math.nan),
         (42, math.inf),
-        (42, 1e-307),  # accepted by the range check, but 42 / 1e-307 is not finite
-        (True, 0.7),  # a bool is not a stage count
+        (42, 1e-307),
+        (True, 0.7),
     ],
 )
 def test_real_trays_refuses_meaningless_inputs(n_stages, efficiency):

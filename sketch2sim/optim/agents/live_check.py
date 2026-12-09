@@ -71,12 +71,6 @@ ANSWERED_FORMAT = "b-s2-answered-model-1"
 
 
 class AnsweredModel:
-    """The model ids that the API answered with while the block runs, read from the
-    response objects that the fork's model layer receives (its ``LLMResult`` names only
-    the requested model). For L0 as the proof of a model (amendment 16, 16.3). No file of
-    the fork changes: two functions of ``sketch2sim.llm`` are wrapped for this process
-    only, and restored on exit; the request itself is unchanged."""
-
     NAMES = ("_invoke_with_param_fallback", "_wait_for_background_response")
 
     def __init__(self) -> None:
@@ -117,7 +111,6 @@ class AnsweredModel:
 
 
 def _live_problems(entry: h.PinEntry) -> list[str]:
-    """What keeps a live call from starting, named by the setting to change."""
     problems: list[str] = []
     if os.environ.get(h.LIVE_ENV, "").strip() != "1":
         problems.append(f"the environment flag {h.LIVE_ENV}=1 is not set in this shell")
@@ -249,14 +242,6 @@ def _model_or_problem() -> str:
         return f"(no single model: {error})"
 
 
-# -- the agents' checks (A-S1's model checks without HYSYS; amendment 6, A-S1 item 6) ----
-#
-# Each reads its stored inputs read-only, writes only into the check's own run folder,
-# and prints the outcome, the error classes, the count of problems per try and the field
-# names of the answer: never a value of the case, never a validation text (it may quote
-# one), never a prompt.
-
-
 def _agent_try(line: dict[str, Any]) -> dict[str, Any]:
     return {
         "try": line.get("try"),
@@ -271,7 +256,6 @@ def _agent_try(line: dict[str, Any]) -> dict[str, Any]:
 
 
 def field_names(value: Any, prefix: str = "") -> list[str]:
-    """The field names of an answer, nested names joined by dots, lists as ``[]``."""
     names: set[str] = set()
     if isinstance(value, dict):
         for key, item in value.items():
@@ -298,7 +282,6 @@ def _agent_plan(agent: str, args: argparse.Namespace) -> dict[str, Any]:
 
 
 def _agent_context(agent: str, args: argparse.Namespace, call: Callable[..., Any] | None):
-    """The context of a live check, or the exit code of a plan or a refusal."""
     entry = h.pin_entry_for(agent)
     if not args.live:
         plan = _agent_plan(agent, args)
@@ -314,7 +297,6 @@ def _agent_context(agent: str, args: argparse.Namespace, call: Callable[..., Any
     earlier = [r for r in h.read_records(log_dir) if r.get("agent") == agent]
     if earlier and not args.again:
         return None, _refuse_agent(agent, f"{log_dir} already holds an {agent} call; give --again")
-    # the handbook switch: only the a1 subcommand takes --cards; a2 and a3 get none, as before
     cards = getattr(args, "cards", frozenset())
     return h.AgentContext(log_dir=log_dir, live=True, call=call, cards=cards, handbook=getattr(args, "handbook", None)), None
 
@@ -344,7 +326,6 @@ def _agent_report(agent: str, args: argparse.Namespace, call_id: str | None, sou
 
 
 BED_MEMBER = "TubeLengthValue"
-"""The member of a bed-volume variable's handle: A1's reactor slot (E1's ``bed_length``)."""
 
 
 def _is_bed(handle: Any) -> bool:
@@ -352,9 +333,6 @@ def _is_bed(handle: Any) -> bool:
 
 
 def _a1_slots(args: argparse.Namespace):
-    """The base folder's inputs, A1's slots and the slots that got none, with the registry
-    that A1 checks them against: no model call and no file written. Without
-    ``--skeleton`` these are the slots of the presented path (``a1_slots.slots_for``)."""
     from sketch2sim.optim.agents import a1_slots
     from sketch2sim.optim.agents import a1_variables as a1
     from sketch2sim.optim.hysys.com_facts import load_registry
@@ -369,21 +347,14 @@ def _a1_slots(args: argparse.Namespace):
 
 
 _STANDALONE_NUMBER = re.compile(r"(?<![A-Za-z0-9_.\-])-?\d+(?:[.,]\d+)?(?:[eE][-+]?\d+)?(?![A-Za-z0-9_])")
-"""A number that stands alone in a text (not a digit of a name such as ``S12`` or ``RCY-1``)."""
 
 
 def masked_reason(text: str) -> str:
-    """A slot's no-slot text with every standalone number of its reason replaced by ``#``:
-    the name before the first ``": "`` stays, and no value can reach the printed plan."""
     label, sep, reason = str(text).partition(": ")
     return label + sep + _STANDALONE_NUMBER.sub("#", reason) if sep else _STANDALONE_NUMBER.sub("#", label)
 
 
 def _a1_shape(inputs: Any, slots: Sequence[Any], no_slot: Sequence[str]) -> dict[str, Any]:
-    """Counts and names only: the path, the note, the slots, the reactor slots, the texts of
-    the slots that got none and of the slots that the candidate list leaves out (amendment
-    159, 159.2, item 1 (a)): names and reasons, each standalone number of a reason masked;
-    never a value."""
     from sketch2sim.optim.agents import a1_variables as a1
 
     return {
@@ -400,17 +371,6 @@ def _a1_shape(inputs: Any, slots: Sequence[Any], no_slot: Sequence[str]) -> dict
 def _a1_cards(
     log_dir: Path, call_id: str | None, answer: Any, written: Any = None, rows: Sequence[str] = ()
 ) -> dict[str, Any]:
-    """Counts only, when A1's cards are on (``--cards a1``): the retrieval's mode, how many ids
-    it showed, how many distinct ids the accepted answer names, how many of the ids shown stand
-    in a variable's justification of ``variables.json`` (``written``; the card lines say never
-    there, and no answer is refused for it: a count, for A-S1's note line, the readers'
-    e_a1cards-4), and the class of a failed retrieval's error. No card id and no text.
-
-    The count ``in_justification`` leaves out the ids of the table's rows (``rows``, the row ids
-    of the table that A1 read): those rows are cards too, with the same ids, and A1's base prompt
-    shows them by id and asks for them in ``handbook_row``, so a justification may cite one
-    without naming a card (amendment 133, 133.4, item 2 (a); the readers' j_agents-1 on 413532e).
-    ``shown`` and ``named`` keep them."""
     record = next((r for r in h.read_records(log_dir) if call_id is not None and r.get("call_id") == call_id), {})
     retrievals = record.get("retrievals") if isinstance(record.get("retrievals"), Mapping) else {}
     variables = answer.get("variables") if isinstance(answer, Mapping) else None
@@ -427,8 +387,6 @@ def _a1_cards(
 
 
 def in_justification(ids: Any, written: Any) -> int:
-    """How many distinct ids of ``ids`` stand, as a whole id, in the justification of any variable
-    of ``written`` (``variables.json``'s mapping); 0 for anything else."""
     variables = written.get("variables") if isinstance(written, Mapping) else None
     texts = [v["justification"] for v in variables or [] if isinstance(v, Mapping) and isinstance(v.get("justification"), str)]
     shown = dict.fromkeys(i for i in ids or [] if isinstance(i, str) and i) if isinstance(ids, (list, tuple)) else {}
@@ -441,14 +399,13 @@ def in_justification(ids: Any, written: Any) -> int:
 def run_a1(args: argparse.Namespace, call: Callable[..., Any] | None) -> int:
     from sketch2sim.optim.agents import a1_variables as a1
 
-    if args.cards and a1.CARD_SWITCH not in h.WIRED_CARD_AGENTS:  # refused, never ignored (amendment 126)
+    if args.cards and a1.CARD_SWITCH not in h.WIRED_CARD_AGENTS:
         return _refuse_agent(
             "A1",
             "--cards a1: A1's handbook cards are not wired in this build (_harness.WIRED_CARD_AGENTS; step 2"
             " of briefs/HANDBOOK_RAG_2026-12-04.md)",
         )
     if not args.live:
-        # the plan, and A1's slots on this base folder, built without a call or a write
         plan = _agent_plan("A1", args)
         plan["live"] = False
         plan["would_refuse"] = _live_problems(h.pin_entry_for("A1"))
@@ -457,7 +414,7 @@ def run_a1(args: argparse.Namespace, call: Callable[..., Any] | None) -> int:
         try:
             inputs, slots, no_slot, _ = _a1_slots(args)
             plan.update(_a1_shape(inputs, slots, no_slot))
-            a1.candidate_list(slots)  # A1's refusal when no slot is offered, as with --live
+            a1.candidate_list(slots)
         except (a1.A1InputError, OSError) as error:
             plan["refused"] = f"{type(error).__name__}: {error}"
         print(json.dumps(plan, indent=2))
@@ -484,9 +441,7 @@ def run_a1(args: argparse.Namespace, call: Callable[..., Any] | None) -> int:
         "reactor_variables": sum(1 for v in variables if _is_bed(v.get("hysys_handle"))),
         "reactor_kept": sum(1 for v in variables if _is_bed(v.get("hysys_handle")) and v.get("opposed_by")),
         "no_slot": len(result.no_slot),
-        "not_offered": len(result.not_offered),  # left out of the candidate list (159.2, item 1 (a))
-        # the written file through the layer's own checks again: parse_variables,
-        # check_ready_for_search, check_bounds, the registry (P13's pass test)
+        "not_offered": len(result.not_offered),
         "file_problems": len(a1.check_file(result.variables_json, inputs, registry)),
         "held_by_fallback": len(result.held_by_fallback),
         "fallback_problems": len(result.fallback_problems),
@@ -496,16 +451,13 @@ def run_a1(args: argparse.Namespace, call: Callable[..., Any] | None) -> int:
         answer = next((r.get("answer") for r in h.read_records(ctx.log_dir)
                        if r.get("call_id") == result.outcome.call_id), None)
     if h.cards_on(ctx, "a1"):
-        rows = [row.row_id for row in a1.load_handbook()]  # the table that a1.propose read (handbook=None)
+        rows = [row.row_id for row in a1.load_handbook()]
         extra["cards"] = _a1_cards(ctx.log_dir, result.outcome.call_id, answer, result.variables_json, rows)
     return _agent_report("A1", args, result.outcome.call_id, result.outcome.source,
                          result.outcome.fallback_reason, answer, extra)
 
 
 def screening_from_folder(folder: Path):
-    """The ``ScreeningResult`` and ``SearchSpec`` of a stored search folder, from its
-    ``screening.json`` and ``variables.json``. The stored file holds the effects' counts,
-    not the effects, so ``effects`` is left empty (A2 reads none)."""
     from sketch2sim.optim.engine.screening import Metric, ScreeningResult
     from sketch2sim.optim.engine.space import SearchSpec
     from sketch2sim.optim.variables import load_variables
@@ -557,7 +509,6 @@ def run_a2(args: argparse.Namespace, call: Callable[..., Any] | None) -> int:
 
 
 def read_ledger(path: Path) -> list[dict[str, Any]]:
-    """The rows of an ``evaluations.jsonl``, read only (a cut last line is left out)."""
     rows = []
     for raw in Path(path).read_text(encoding="utf-8").splitlines():
         if not raw.strip():
@@ -647,7 +598,6 @@ def main(
     call: Callable[..., Any] | None = None,
     handbook: Callable[..., Any] | None = None,
 ) -> int:
-    """The command. ``call`` (a fake model) and ``handbook`` (a stand-in retrieval) are for tests only."""
     args = build_parser().parse_args(argv)
     args.handbook = handbook
     runners = {"smoke": run_smoke, "a1": run_a1, "a2": run_a2, "a3": run_a3}

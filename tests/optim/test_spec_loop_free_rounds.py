@@ -32,8 +32,6 @@ class Outcome:
 
 
 class Harness:
-    """Scripted tries per call; the caller's ``validate`` decides each try."""
-
     def __init__(self, calls, images=0):
         self.script = [list(c) for c in calls]
         self.made = []
@@ -210,7 +208,6 @@ def _answer(action, **fields):
 
 
 def _hot_part(world):
-    """A part that passes once the heater's outlet temperature is set."""
     return fr.Part(
         "heater",
         None,
@@ -232,8 +229,6 @@ def _rounds(world):
 
 
 def _passes(world):
-    """The pass tests' verdicts, from the event log (``pass_test``): rounds.jsonl holds
-    only the fields that STRUCTURE.md 4.6 names (review T9-r, finding 5)."""
     return [r for e, r in world.events if e == "pass_test"]
 
 
@@ -312,11 +307,6 @@ def test_a_write_on_a_member_with_no_slot_is_refused(tmp_path):
 
 
 def test_a_columns_final_purity_is_not_the_builders_slot(tmp_path):
-    """Amendment 82, 82.4, (p2): a free round's write that names a column's final
-    purity is refused, and the prompt's slots leave it out; the column step's final
-    half writes it (made up: a column slot beside the stand-in's heater). The refusal
-    and builder.md do not call the slot the loop's: there a loop is a recycle's (the
-    review of (p1) to (p3), note 5)."""
     slot = tpl.slot("distillation", "final_purity")
     inst = SimpleNamespace(
         id="C-1:final_purity",
@@ -421,10 +411,6 @@ def test_reset_makes_the_working_case_a_copy_of_the_checkpoint(tmp_path):
 
 
 def test_set_cap_on_a_column_is_refused_in_a_part_without_the_column_step(tmp_path):
-    """Amendment 67 (67.2, item 2; ``STRUCTURE.md`` 6.3): in the free rounds
-    ``set_cap`` on a column is refused in every part. Where the part offers no step
-    ``column`` (a Recycle's part, say), the problem says that this part does not offer
-    the step whose ``iteration_cap`` is a column's cap; nothing is written."""
     in_range = _answer("set_cap", object="C-1 Column", value=5000)
     world = _make(tmp_path, agent=Harness([[in_range, _answer("stop")]]))
     world.engine.part_steps = {"cap": fr.StepTable({"recycle": lambda p: ({}, True)})}
@@ -445,11 +431,6 @@ def test_set_cap_on_a_column_is_refused_in_a_part_without_the_column_step(tmp_pa
 
 
 def test_set_cap_on_a_column_costs_a_try_and_names_the_column_steps_cap(tmp_path):
-    """B-S1's request 9: ``set_cap`` on a column would write its cap and run nothing,
-    so the column's state could not change. The check refuses it (a try, not a round),
-    in range or not, and its problem names the column step's own ``iteration_cap``;
-    nothing is written. A Recycle's cap stays on the menu
-    (``test_spec_loop_long_order``)."""
     too_high = _answer("set_cap", object="C-1 Column", value=99999)
     in_range = _answer("set_cap", object="C-1 Column", value=5000)
     world = _make(tmp_path, agent=Harness([[too_high, in_range, _answer("stop")]]))
@@ -476,7 +457,6 @@ def test_stop_ends_the_build_unsolved(tmp_path):
     )
     result = world.engine.run([_hot_part(world)])
     assert not result.solved and "nothing left to try" in result.stop_reason
-    # the builder's stop has its own line before the end (4.6)
     rounds = _rounds(world)
     assert [(r["action"], r["by"]) for r in rounds] == [
         ("fixed", "code"),
@@ -490,10 +470,6 @@ def test_stop_ends_the_build_unsolved(tmp_path):
 
 
 def test_a_reset_goes_no_further_back_than_the_last_passed_parts_checkpoint(tmp_path):
-    """Amendment 82, 82.4, (p3): once part ``recycle:R1`` has passed, the builder's
-    prompt shows only its checkpoint; a reset to ``d0``, behind it, is refused by name,
-    and the reset to it is taken, so the parts that passed stay as they are. The
-    builder's instructions say what a reset takes back."""
     back = _answer("reset", checkpoint="d0")
     here = _answer("reset", checkpoint="recycle:R1")
     harness = Harness([[back, here], [_answer("stop")]])
@@ -515,8 +491,6 @@ def test_a_reset_goes_no_further_back_than_the_last_passed_parts_checkpoint(tmp_
         "checkpoint 'd0' lies behind 'recycle:R1', the checkpoint of the last part that"
         " passed: a reset goes no further back"
     ]
-    # before any part passed the reset goes to d0, no part's checkpoint: the texts say
-    # so (the review of (p1) to (p3), note 6)
     none = _answer("reset", checkpoint="no such checkpoint")
     checked, problems = world.engine.check(none, "heater", "builder-4")
     assert checked is None and problems == [
@@ -544,7 +518,7 @@ def test_three_refused_tries_switch_back_to_the_fixed_menu(tmp_path):
         ("raise_cap_once", "fallback"),
         ("stop", "fallback"),
     ]
-    assert len(runs) == 2  # the fixed action, then once more after the reset
+    assert len(runs) == 2
     assert world.objects["C-1 Column"].MaximumIterations == 10000
 
 
@@ -571,9 +545,6 @@ def test_the_wall_deadline_ends_the_build_unsolved(tmp_path):
     )
     result = world.engine.run([_hot_part(world)])
     assert not result.solved and result.stop_reason.startswith("wall deadline")
-
-
-# -- the pass tests of the parts -----------------------------------------------------------
 
 
 def test_the_pass_tests_of_the_parts():
@@ -611,12 +582,9 @@ def test_the_pass_tests_of_the_parts():
     solved = SimpleNamespace(solved=True)
     assert fr.pass_open_loop(solved, [{"ignored": True}])[0]
     assert not fr.pass_open_loop(solved, [{"ignored": False}])[0]
-    # the parts of R-S1's steps (2, 5, 6, 8 and 9): the next two tests
 
 
 def _rs1_reaction(beds=None, *, met=True, sizings_met=None, error=None):
-    """A record of R-S1's step ``reaction`` in its own words, the shape of
-    ``test_spec_loop_step_calls``' records: each bed ``solved``, the result's ``met``."""
     result = None
     if error is None:
         result = {
@@ -638,8 +606,6 @@ def _rs1_reaction(beds=None, *, met=True, sizings_met=None, error=None):
 
 
 def _rs1_close(uid="RCY-2", state="converged", others=None, columns=None):
-    """A record of R-S1's step ``recycle`` in mode ``close``, in its own words: the
-    lowercase states of ``recycle_step.STATES``."""
     return {
         "step": "recycle",
         "mode": "close",
@@ -657,10 +623,6 @@ def _rs1_close(uid="RCY-2", state="converged", others=None, columns=None):
 
 
 def test_the_reaction_and_recycle_pass_tests_read_r_s1s_words():
-    """Parts 2, 5, 6, 8 and 9 pass on R-S1's own words, through ``step_calls.step_ok``
-    (the advising session's word of 2 Dec, about 21:30; H4, question 1): a bed reads
-    ``solved``, a Recycle ``converged``. The words read before, a bed's
-    ``outlet_known`` and the state ``Converged``, pass nothing."""
     good = _rs1_reaction()
     ok, detail = fr.pass_reaction(good)
     assert ok and detail["unsolved"] == [] and detail["met"] is True
@@ -671,10 +633,7 @@ def test_the_reaction_and_recycle_pass_tests_read_r_s1s_words():
     assert not ok and detail["unsolved"] == ["BED-1"]
     assert not fr.pass_reaction(_rs1_reaction(met=False))[0]
     assert not fr.pass_reaction(_rs1_reaction(error={"class": "Stop", "text": "x"}))[0]
-    # the words read before: a flat result whose beds read outlet_known
     assert not fr.pass_reaction({"beds": [{"outlet_known": True}], "met": True})[0]
-    # part 6 reads each bed's own sizing; part 9 as part 2 since amendment 85, 85.3,
-    # (r5): at least one bed, none unsolved, and met
     assert fr.pass_reaction(_rs1_reaction(sizings_met=True), part="reaction_resize")[0]
     assert not fr.pass_reaction(
         _rs1_reaction(sizings_met=False), part="reaction_resize"
@@ -683,7 +642,6 @@ def test_the_reaction_and_recycle_pass_tests_read_r_s1s_words():
     assert fr.pass_reaction(good, part="reaction_closed")[0]
     with pytest.raises(ValueError):
         fr.pass_reaction(good, part="recycle:RCY-2")
-    # a Recycle and every Recycle closed before it converged; every column converged
     closed = _rs1_close()
     ok, detail = fr.pass_recycle("RCY-2", closed, closed=["RCY-1"])
     assert ok and detail["state"] == "converged"
@@ -693,16 +651,13 @@ def test_the_reaction_and_recycle_pass_tests_read_r_s1s_words():
     assert not fr.pass_recycle("RCY-2", earlier_open, closed=["RCY-1"])[0]
     assert fr.pass_recycle("RCY-2", earlier_open)[0]
     assert not fr.pass_recycle("RCY-2", _rs1_close(columns={"COL-1": False}))[0]
-    assert not fr.pass_recycle("RCY-1", closed)[0]  # another Recycle's record
-    # a last result that is no step's record: none yet, a write's door results
+    assert not fr.pass_recycle("RCY-1", closed)[0]
     for last in (None, [SimpleNamespace(ok=True)], "converged"):
         assert fr.pass_reaction(last)[0] is False
         assert fr.pass_recycle("RCY-2", last)[0] is False
 
 
 def test_the_pass_tests_read_the_record_that_call_step_keeps(tmp_path):
-    """H4, question 2: ``call_step`` keeps R-S1's record whole under ``result`` and
-    merges nothing; the pass tests read R-S1's record there."""
     world = _make(tmp_path, agent=None)
     world.engine.steps = {
         "reaction": lambda params: (_rs1_reaction(), True),
@@ -717,7 +672,6 @@ def test_the_pass_tests_read_the_record_that_call_step_keeps(tmp_path):
     )
     assert record["result"] == _rs1_close()
     assert fr.pass_recycle("RCY-2", record, closed=["RCY-1"])[0]
-    # a step that raised: call_step's own error, no record of R-S1
     world.engine.steps = {"reaction": lambda params: 1 / 0}
     record = world.engine.call_step("reaction", {}, "reaction", by="rule", call_id=None)
     ok, detail = fr.pass_reaction(record)
@@ -747,18 +701,13 @@ def test_the_answer_schema_is_strict():
 
 def test_the_builders_instructions_hold_no_case_and_no_number():
     text = fr.INSTRUCTIONS.read_text(encoding="utf-8")
-    # no number of a case (`d0` is a checkpoint's name)
     assert not re.search(r"\d", re.sub(r"[Rr]ound 0|`d0`", "", text))
     assert not re.search(r"\b[A-Z]{1,2}-?\d", text)
     for word in ("write", "call_step", "reset", "set_cap", "stop", "reason", "expect"):
         assert f"`{word}`" in text
 
 
-# -- task 9: the stage's parts on the engine ------------------------------------------------
-
-
 def _door_result(lines, refused=(), first_seq=1):
-    """A door's result: (slot, ok, read_back_ok) per line written, and the refused slots."""
     return SimpleNamespace(
         passed=[SimpleNamespace(proposal=SimpleNamespace(slot=s)) for s, _, _ in lines],
         lines=[
@@ -783,9 +732,7 @@ def test_the_tally_of_writes_takes_each_slots_latest_outcome():
         "failed_seq": [2, 3],
         "refused": 0,
     }
-    assert tally.test(first)[1]["slots"] == 3  # the same result counts once
-    # later writes of b, c and d that read back equal replace their earlier outcomes; a
-    # read the registry does not verify (null) is no failure
+    assert tally.test(first)[1]["slots"] == 3
     ok, detail = tally.test(
         _door_result(
             [("b", True, True), ("c", True, None), ("d", True, True)], first_seq=4
@@ -793,17 +740,12 @@ def test_the_tally_of_writes_takes_each_slots_latest_outcome():
     )
     assert ok and detail["failed_slots"] == detail["missing_slots"] == []
     assert detail["slots"] == 4
-    # a refused item is a failed write of its slot
     ok, detail = tally.test(_door_result([], refused=["d"]))
     assert not ok and detail["failed_slots"] == ["d"] and detail["refused"] == 1
-    # a result that is no door's (a step record, none) adds nothing
     assert tally.test({"step": "column"})[1]["slots"] == 4
 
 
 def test_after_a_reset_one_write_does_not_pass_round_0():
-    """Review T9-r, finding 2: after a reset (a new generation) the case holds none of the
-    part's values, so each of its slots needs its write again; a write of anything that
-    is not a slot of the part (the builder's cap, its ref ``cap``) is not counted."""
     tally = fr.WriteTally(frozenset("abc"))
     assert tally.test(_door_result([(s, True, True) for s in "abc"]))[0]
     ok, detail = tally.test(
@@ -818,7 +760,6 @@ def test_after_a_reset_one_write_does_not_pass_round_0():
         _door_result([("b", True, True), ("c", True, True)], first_seq=6), 1
     )
     assert ok and detail["slots"] == 3
-    # the next reset: every slot is missing again, and none means no pass
     ok, detail = tally.test(None, generation=2)
     assert not ok and detail["missing_slots"] == ["a", "b", "c"]
 
@@ -831,7 +772,7 @@ def test_the_column_pass_test_needs_every_product_known_and_the_final_pair():
         "final_pair_active": True,
     }
     assert fr.pass_column(reads) == (True, reads)
-    assert fr.pass_column({"step": "column", "result": reads})[0]  # a step record
+    assert fr.pass_column({"step": "column", "result": reads})[0]
     for change in (
         {"products_known": {"D": True, "B": False}},
         {"products_known": {"D": True, "B": None}},
@@ -847,8 +788,6 @@ def test_the_column_pass_test_needs_every_product_known_and_the_final_pair():
 
 
 def test_the_fixed_menu_raises_a_parts_own_cap(tmp_path):
-    """6.5: a part with its own cap raise (the column part: its step again with the cap
-    at the top of its range) gets it in place of the cap of every column."""
     world = _make(tmp_path, agent=None)
     raised = []
     part = fr.Part(
@@ -869,8 +808,6 @@ def test_the_fixed_menu_raises_a_parts_own_cap(tmp_path):
 
 
 def test_a_cap_raised_on_every_column_does_not_pass_round_0(tmp_path):
-    """6.5: without a part's own cap raise, the fixed menu writes every column's cap; that
-    write is no value of the part, so round 0 keeps its failed result."""
     world = _make(tmp_path, agent=None)
     failed = SimpleNamespace(
         lines=[{"seq": 1, "ok": False, "read_back_ok": None}], refused=[]
@@ -888,10 +825,6 @@ def test_a_cap_raised_on_every_column_does_not_pass_round_0(tmp_path):
 
 
 def test_the_fixed_menus_cap_write_is_the_parts_last_action_not_its_result(tmp_path):
-    """Amendment 88, 88.3 (b): in a part with no raise of its own, the fixed menu's cap
-    write keeps the part's last result (``last``) but is its last action (``acted``), so
-    a test that needs its own call last can tell the two apart; the part's own action,
-    again after the reset, is both."""
     world = _make(tmp_path, agent=None)
     record = {"step": "made up", "met": True}
     seen = []
@@ -902,16 +835,12 @@ def test_the_fixed_menus_cap_write_is_the_parts_last_action_not_its_result(tmp_p
 
     result = world.engine.run([fr.Part("round0", lambda: record, passed)])
     assert not result.solved
-    # the action, the reset and the action again, the cap write
     assert [s[:2] for s in seen] == [(True, True), (True, True), (True, False)]
     assert seen[-1][2] is not None and seen[-1][2] is not record
     assert world.objects["C-1 Column"].MaximumIterations == 10000
 
 
 def test_the_builders_reset_bullet_says_that_the_answer_names_the_checkpoint():
-    """Amendment 88, 88.3 (c): the bullet of ``reset`` in ``builder.md`` says that the
-    answer names the checkpoint in ``checkpoint``, and that an answer that names none,
-    or another one, is refused."""
     text = fr.INSTRUCTIONS.read_text(encoding="utf-8")
     [bullet] = [line for line in text.splitlines() if line.startswith("- `reset`:")]
     assert "your answer names it in `checkpoint`" in bullet
@@ -962,7 +891,6 @@ def test_a_session_error_in_a_step_is_recorded_then_raised(tmp_path, error):
 
 
 def test_a_deadline_inside_a_part_ends_the_build_unsolved(tmp_path):
-    """6.4: a release or a call past its own deadline is a limit: unsolved, with why."""
     world = _make(tmp_path, agent=None)
 
     def late():
@@ -988,8 +916,6 @@ def test_another_session_error_inside_a_part_ends_the_stage(tmp_path):
 
 
 def test_the_builders_call_carries_the_drawing_only_when_it_is_given(tmp_path):
-    """Section 9: the drawing goes with the builder's calls only in an open-book run; the
-    call's budget is the time left before the deadline."""
     world = _make(
         tmp_path, agent=Harness([[_answer("stop")]], images=1), deadline_at=600.0
     )
@@ -1009,8 +935,6 @@ def test_the_stage_notes_its_own_line(tmp_path):
     )
     (line,) = _rounds(world)
     assert (line["part"], line["action"], line["by"]) == ("done", "fixed", "code")
-    # the fields that STRUCTURE.md 4.6 names, and no other (review T9-r, finding 5);
-    # the short order has no Recycle
     assert set(line) == {
         "round",
         "seconds",
@@ -1034,8 +958,6 @@ def test_the_stage_notes_its_own_line(tmp_path):
 
 
 def test_the_fixed_menu_follows_the_order_it_is_given(tmp_path):
-    """6.5: the stage gives the plain chooser's order; another order of the same actions
-    is followed as given, and an order that does not end with ``stop`` is refused."""
     from sketch2sim.optim.spec_loop import stage
 
     assert stage.PlainChooser().order == fr.FIXED_ORDER
@@ -1050,7 +972,6 @@ def test_the_fixed_menu_follows_the_order_it_is_given(tmp_path):
 
 
 def _engine_fields(engine):
-    """The fields a new engine needs, taken from a made one."""
     names = (
         "session door out_dir work_case slots read_status steps step_checks cap_range"
         " deadline_at log"
@@ -1059,10 +980,6 @@ def _engine_fields(engine):
 
 
 def test_a_steps_flat_parameters_take_the_steps_own_form(tmp_path):
-    """Review T9-r, finding 1: the answer's params hold scalars; the step's own form (the
-    column: the pairs as lists, the start goals as a mapping) is what its check gets and
-    what the records hold. A name given twice is refused; the prompt shows the step's
-    parameters."""
     from sketch2sim.optim.spec_loop import column_step
 
     seen = []
@@ -1104,9 +1021,6 @@ def test_a_steps_flat_parameters_take_the_steps_own_form(tmp_path):
 
 
 def test_a_free_round_write_cites_its_line_as_round_0_does(tmp_path):
-    """Review T9-r, finding 3: before, a free round's write ran ``check_proposal`` only, so
-    a value that cited an answer, a drawing value, a web page or an added answer was
-    written whatever it was."""
     world = _make(tmp_path)
     world.engine.slots = fr.Slots(
         world.engine.slots.by_id,
@@ -1154,8 +1068,6 @@ def test_a_free_round_write_cites_its_line_as_round_0_does(tmp_path):
 
 
 def test_reset_and_checkpoint_run_under_their_deadline(tmp_path):
-    """Review T9-r, finding 6: each save, close and open of a checkpoint or a reset runs
-    under the session's deadline (``io_s``)."""
     world = _make(tmp_path, agent=None)
     world.engine.io_s = 42.0
     seen = []
@@ -1174,8 +1086,6 @@ def test_reset_and_checkpoint_run_under_their_deadline(tmp_path):
 def test_no_free_round_starts_that_one_builder_try_cannot_end_before_the_reserve(
     tmp_path,
 ):
-    """Review T9-r, finding 6: the harness bounds only the tries after the first, so a
-    free round starts only when one try fits before the deadline less the end reserve."""
     clock = [0.0]
     harness = Harness([[_answer("stop")]])
     world = _make(tmp_path, agent=harness, deadline_at=100.0, clock=lambda: clock[0])
@@ -1191,9 +1101,6 @@ def test_no_free_round_starts_that_one_builder_try_cannot_end_before_the_reserve
 def test_no_free_round_starts_whose_hysys_deadlines_cannot_end_before_the_reserve(
     tmp_path,
 ):
-    """Amendment 24, 24.8, item 1: a round starts only when the time left also holds that
-    round's own HYSYS deadlines (``round_hysys_s``, by part and kind), so the build ends
-    by its own end, unsolved with the reason, and not by the wall."""
     clock = [0.0]
     asked = []
     harness = Harness([[_answer("stop")]])
@@ -1233,7 +1140,7 @@ def test_no_fixed_round_starts_whose_hysys_deadlines_cannot_end_before_the_reser
         "wall deadline (less the end reserve): 100 s left, less than the HYSYS deadlines"
         " of the fixed menu's reset_and_run (120 s)"
     )
-    assert [r["action"] for r in _rounds(world)] == ["fixed"]  # no round began
+    assert [r["action"] for r in _rounds(world)] == ["fixed"]
 
 
 def test_a_round_whose_try_and_hysys_deadlines_fit_starts(tmp_path):
@@ -1241,18 +1148,14 @@ def test_a_round_whose_try_and_hysys_deadlines_fit_starts(tmp_path):
     harness = Harness([[_answer("stop")]])
     world = _make(tmp_path, agent=harness, deadline_at=100.0, clock=lambda: clock[0])
     world.engine.try_s = 30.0
-    world.engine.round_hysys_s = lambda part, kind: 70.0  # 30 + 70 = 100: it fits
+    world.engine.round_hysys_s = lambda part, kind: 70.0
     result = world.engine.run([_hot_part(world)])
-    assert not result.solved and len(harness.made) == 1  # the builder said stop
+    assert not result.solved and len(harness.made) == 1
 
 
 def test_no_fixed_action_starts_whose_hysys_deadlines_cannot_end_before_the_reserve(
     tmp_path,
 ):
-    """Rule (amendment 76, 76.4, item 2 (d)): a part's fixed action starts only when the
-    time left before the deadline less the end reserve holds its HYSYS deadlines (kind
-    ``fixed``); else the build stops before it, unsolved with the reason, and the action
-    is not run."""
     clock = [0.0]
     asked, ran = [], []
     world = _make(tmp_path, agent=None, deadline_at=100.0, clock=lambda: clock[0])
@@ -1277,7 +1180,7 @@ def test_a_fixed_action_that_fits_runs_and_none_starts_past_the_deadline(tmp_pat
     ran = []
     world = _make(tmp_path, agent=None, deadline_at=100.0, clock=lambda: clock[0])
     world.engine.round_hysys_s = lambda part, kind: 100.0 if kind == "fixed" else 0.0
-    world.objects["Hot A"].Temperature.value = 80.0  # each part passes at once
+    world.objects["Hot A"].Temperature.value = 80.0
     hot = _hot_part(world)
 
     def spends_the_time_left():
@@ -1286,7 +1189,7 @@ def test_a_fixed_action_that_fits_runs_and_none_starts_past_the_deadline(tmp_pat
 
     result = world.engine.run(
         [
-            fr.Part("first", spends_the_time_left, hot.passed),  # 100 s left: it fits
+            fr.Part("first", spends_the_time_left, hot.passed),
             fr.Part("second", lambda: ran.append("second"), hot.passed),
         ]
     )
@@ -1295,11 +1198,7 @@ def test_a_fixed_action_that_fits_runs_and_none_starts_past_the_deadline(tmp_pat
     assert result.stop_reason == "wall deadline (less the end reserve)"
 
 
-# -- task 11: the long order's parts on the engine (STRUCTURE.md 6.1; R-S1's lines 1 to 5) --
-
-
 def _r_s1_error(*, fatal=False, case_changed=False, cls="stop", **more):
-    """An error of R-S1's records in their own words (R-S1's request, line 4)."""
     return {
         "class": cls,
         "problems": ["a bed did not solve"],
@@ -1310,10 +1209,6 @@ def _r_s1_error(*, fatal=False, case_changed=False, cls="stop", **more):
 
 
 def test_each_part_offers_its_own_steps_with_their_checks_forms_and_help(tmp_path):
-    """In the long order a step of R-S1 is another call in each part: step ``recycle``
-    in part ``recycle:<id>`` closes that Recycle, step ``reaction`` takes the part's
-    mode (``step_calls.make_steps``), step ``column`` its half. So a part may have its
-    own steps, checks, forms and help; a part without its own has the engine's."""
     harness = Harness([])
     world = _make(tmp_path, agent=harness)
     ran = []
@@ -1372,9 +1267,6 @@ def test_each_part_offers_its_own_steps_with_their_checks_forms_and_help(tmp_pat
 
 
 def test_a_recycle_parts_checkpoint_file_uses_the_recycles_name(tmp_path):
-    """6.1: a passed part saves ``checkpoints/<part>.hsc``; for a part
-    ``recycle:<name>`` the file name uses the Recycle's name (a Windows file name holds
-    no colon). The checkpoint keeps the part's name: rounds.jsonl and a reset name it."""
     assert fr.checkpoint_stem("column_start") == "column_start"
     assert fr.checkpoint_stem("recycle:RCY-1") == "recycle_RCY-1"
     odd = 'recycle:a<b>c"d/e\\f|g?h*i'
@@ -1395,19 +1287,14 @@ def test_a_recycle_parts_checkpoint_file_uses_the_recycles_name(tmp_path):
         {"checkpoint": "recycle:R1"}
     ]
     assert "recycle:R1" in harness.made[0]["prompt"]["checkpoints"]
-    # two names that a file name cannot tell apart get two files
     first = world.engine.checkpoint("recycle:R?1")
     second = world.engine.checkpoint("recycle:R*1")
     assert (first.name, second.name) == ("recycle_R_1.hsc", "recycle_R_1_2.hsc")
-    assert world.engine.checkpoint("recycle:R?1") == first  # saved again in place
-    # and, saved last, it is the one checkpoint that a reset goes to (82.4, (p3))
+    assert world.engine.checkpoint("recycle:R?1") == first
     assert world.engine.reset_target() == "recycle:R?1"
 
 
 def test_a_step_run_outside_call_step_gets_its_record_in_the_same_numbering(tmp_path):
-    """Round 0's seed runs inside the door's write, under round 0's own hold (6.1, part
-    1), not through ``call_step``; its record ``steps/<n>_recycle.json`` (4.6) is
-    numbered with the other steps' records and keeps R-S1's record whole."""
     world = _make(tmp_path, agent=None)
     seed = {
         "step": "recycle",
@@ -1465,9 +1352,6 @@ def test_a_step_run_outside_call_step_gets_its_record_in_the_same_numbering(tmp_
 def test_a_steps_own_fatal_error_is_recorded_whole_then_ends_the_stage(
     tmp_path, cls, raised
 ):
-    """R-S1's request, lines 4 and 5: ``fatal`` means the case cannot be used (HYSYS
-    gone, a session error, a failed undo): the record is written whole, then the stage
-    ends; a deadline ends the build unsolved with its reason (6.4)."""
     world = _make(tmp_path, agent=None)
     error = _r_s1_error(fatal=True, case_changed=True, cls=cls, text="the undo failed")
     own = {"step": "recycle", "result": None, "ok": False, "error": error}
@@ -1479,7 +1363,7 @@ def test_a_steps_own_fatal_error_is_recorded_whole_then_ends_the_stage(
         (world.out / "steps" / "1_recycle.json").read_text(encoding="utf-8")
     )
     assert saved["result"] == own and saved["error"] == error
-    assert world.engine.changed is None  # the stage ends: no reset is owed
+    assert world.engine.changed is None
     if raised is SessionTimeout:
         again = _make(tmp_path / "run", agent=None)
         again.engine.steps = {"recycle": lambda params: (own, False, error)}
@@ -1499,9 +1383,6 @@ def test_a_steps_own_fatal_error_is_recorded_whole_then_ends_the_stage(
 
 
 def _changing_step(world, calls):
-    """A step of R-S1 whose first call fails with ``case_changed`` and whose second
-    passes; each call notes which events the session saw before it."""
-
     def step(params):
         calls.append(list(world.session.events))
         if len(calls) == 1:
@@ -1532,9 +1413,6 @@ def _reaction_part(world):
 def test_a_step_that_changed_the_case_is_reset_to_the_parts_checkpoint_first(
     tmp_path,
 ):
-    """R-S1's request, lines 4 and 5: ``case_changed`` means the step wrote to the case:
-    code goes back to the part's checkpoint before another try, here before the
-    builder's next call, which sees the step's error and that the case was reset."""
     calls = []
     again = _answer(
         "call_step", step="reaction", params=[{"name": "trial_budget", "value": 20}]
@@ -1559,8 +1437,6 @@ def test_a_step_that_changed_the_case_is_reset_to_the_parts_checkpoint_first(
 
 
 def test_the_fixed_menu_resets_a_changed_case_once(tmp_path):
-    """With the fixed menu, ``reset_and_run`` makes the one reset; a raise of the cap
-    gets the reset for ``case_changed`` first."""
     calls = []
     world = _make(tmp_path, agent=None)
     world.engine.part_steps = {
@@ -1581,11 +1457,6 @@ def test_the_fixed_menu_resets_a_changed_case_once(tmp_path):
 
 
 def test_the_builder_sees_the_words_of_the_last_result():
-    """R-S1's request, line 5, and the builder's inputs of STRUCTURE.md section 5 ("the
-    result of the last action, the failed writes"): a step's error with its class,
-    problems and flags; each bed's volume, outlet temperature, conversion and met; a
-    Recycle's state, iterations and cap; a write's failed and refused values. R-S1's
-    record is read whole under ``result`` (no merge; H4, question 2)."""
     assert fr.last_result(None) is None
     bed = {
         "name": "BED-1",
@@ -1676,8 +1547,6 @@ def test_the_builder_sees_the_words_of_the_last_result():
 
 
 def test_the_column_start_pass_test_reads_the_start_pair():
-    """Part ``column_start`` (6.1, part 3): converged on the start pair, 0 degrees of
-    freedom, products known; the final pair active is part 7's, not part 3's."""
     start = ["reflux_ratio", "distillate_rate"]
     good = {
         "converged": True,
@@ -1702,10 +1571,6 @@ def test_the_column_start_pass_test_reads_the_start_pair():
 
 
 def test_a_free_round_names_each_tees_products_in_the_order_of_its_split(tmp_path):
-    """The second try of the whole case (4 Dec): the free-round prompt names each tee's
-    products in the order of its split's fractions (``splits_values_order``), as round 0's
-    prompt does; with no tee among the slots it holds no such key, and the builder's
-    instructions name the key. The made-up products are out of sorted order."""
     harness = Harness([])
     world = _make(tmp_path, agent=harness)
     tee = UnitObjects("TEE-QZ1", "teeop", "TEE-QZ1", ("Mid QZ",), ("Fwd QZ", "Back QZ"))
@@ -1728,11 +1593,6 @@ def test_a_free_round_names_each_tees_products_in_the_order_of_its_split(tmp_pat
 
 
 def test_a_free_round_composition_follows_the_case_order_and_its_answer(tmp_path):
-    """The first try of the whole case (3 Dec): a composition's values carry no names.
-    A free round's write takes round 0's check: a composition of the model's own for a
-    slot that an answer fills equals that answer in the case's component order, a cited
-    one equals its answer, each refusal names the order, and the prompt names it
-    (``composition_values_order``)."""
     harness = Harness([])
     world = _make(tmp_path, agent=harness)
     answer = {
@@ -1783,8 +1643,6 @@ def test_a_free_round_composition_follows_the_case_order_and_its_answer(tmp_path
     assert check(source="answer", ref="a4", values=[0.75, 0.25])[1] == [
         "F-1:composition: the value does not equal answer 'a4' in ''" + note
     ]
-    # reviews of 7a63185 and daf0f909: every source is compared, a citation of another
-    # feed's answer among them, and a copy within the tolerance is the answer
     conflict = (
         "F-1:composition: answer 'a4' gives this slot's composition: cite it (source"
         " 'answer') or give the same values" + note
@@ -1802,17 +1660,9 @@ def test_a_free_round_composition_follows_the_case_order_and_its_answer(tmp_path
     assert "composition_values_order" not in harness.made[-1]["prompt"]
 
 
-# -- the deadlines while a Recycle iterates (amendment 87, 87.3) ---------------------------
-
-
 def test_each_write_and_step_call_enters_the_stages_loop_deadline(
     tmp_path, monkeypatch
 ):
-    """Amendment 87, 87.3: the engine enters the stage's ``loop_deadline`` around the
-    builder's write, a ``set_cap`` (with its object and new cap), a call of a step and
-    the fixed menu's raise of the columns' caps, with what is done and the part, and
-    leaves it after; never around R-S1's close (step ``recycle``), which raises the
-    door's deadline for its own cap; and nothing where the stage gives none."""
     world = _make(tmp_path)
     engine, entered, written = world.engine, [], []
 
@@ -1827,7 +1677,7 @@ def test_each_write_and_step_call_enters_the_stages_loop_deadline(
         return SimpleNamespace(lines=[], failed=[], refused=[], passed=True)
 
     monkeypatch.setattr(engine.door, "write", write)
-    engine.apply(_answer("write", items=[]), "heater", None)  # the loop_deadline: none
+    engine.apply(_answer("write", items=[]), "heater", None)
     assert entered == [] and written == ["builder"]
     engine.loop_deadline = loop_deadline
     engine.apply(_answer("write", items=[]), "heater", "builder-1")
@@ -1846,7 +1696,7 @@ def test_each_write_and_step_call_enters_the_stages_loop_deadline(
         ("left", "set_cap"),
         ("column", "heater", None),
         ("left", "column"),
-        ("write", "heater", None),  # the fixed menu's raise of the column's cap
+        ("write", "heater", None),
         ("left", "write"),
     ]
     assert written == ["builder", "builder", "builder", "fallback"]

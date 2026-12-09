@@ -38,13 +38,7 @@ class Slot:
     spec_role: str | None = None
     partial_only: bool = False
     min_products: int = 0
-    """A unit with fewer products gets no instance of this slot: a tee with one outlet
-    has no split to write, so it gets no open slot and no search variable (amendment 20,
-    20.2.2, point 4; probe 33: such a tee reads the split (1.0,) unwritten and solves)."""
     service_defaults: tuple[str, ...] = ()
-    """The other rows of ``defaults.csv`` that this slot takes by the unit's service
-    (amendment 22, 22.9, item 5): a unit's instance may take one of them as its
-    ``default`` (:func:`by_service`)."""
 
     @property
     def id(self) -> str:
@@ -52,7 +46,6 @@ class Slot:
 
     @property
     def default_rows(self) -> tuple[str, ...]:
-        """Every row that a DEFAULT value of this slot may cite, its ``default`` first."""
         rows = (self.default, *self.service_defaults) if self.default else ()
         return tuple(dict.fromkeys(rows))
 
@@ -108,19 +101,11 @@ FEED_SLOTS = (
 
 
 PHASE_CHANGE_DP = "HX-DP-PHASE"
-"""The row of an exchanger's pressure drop where its side boils or condenses."""
 
 SEPARATOR_TYPES = frozenset({"flashtank"})
-"""The types of a vapour-liquid separator: an exchanger whose product goes straight
-into one changes the phase of its stream there (a heater boils part of it, a cooler
-condenses part of it)."""
 
 
 def by_service(slot: Slot, *, phase_change: bool) -> Slot:
-    """The slot of one unit, with the row of its service as its ``default``: the row
-    for a change of phase where the unit's side boils or condenses and the slot has
-    such a row, else the slot as it is. Every row stays citable
-    (:attr:`Slot.default_rows`)."""
     if not phase_change or PHASE_CHANGE_DP not in slot.service_defaults:
         return slot
     others = tuple(r for r in slot.default_rows if r != PHASE_CHANGE_DP)
@@ -257,8 +242,6 @@ TEMPLATES: Mapping[str, tuple[Slot, ...]] = {
         ),
     ),
     "mixerop": (),
-    # A tank takes no value either (B-S2's request of 2 Dec, 14:58): in steady state its
-    # outlets follow from its feeds, as a mixer's do, and D0 builds it as the fork has it.
     "tankop": (),
     "teeop": (
         Slot(
@@ -402,11 +385,6 @@ TEMPLATES: Mapping[str, tuple[Slot, ...]] = {
         ),
     ),
 }
-"""The slots per HYSYS type (the fork's ``TYPES``: ``heaterop``, ``coolerop``, ``pumpop``,
-``compressor``, ``valveop``, ``flashtank``, ``mixerop``, ``teeop``, ``distillation``; and
-``tankop``, a tank) and of a feed stream. Its keys but ``feed`` are the unit types that the
-chain builds (``STRUCTURE.md`` section 1); a mixer and a tank have no slot. A column's stage
-count and feed stage are D0's (``d0_driver``)."""
 
 SPEC_PAIRS = (
     ("reflux_ratio", "distillate_rate"),
@@ -414,17 +392,8 @@ SPEC_PAIRS = (
     ("purity", "recovery"),
     ("purity", "distillate_rate"),
 )
-"""The column's specification pairs in the order the repair menu switches them (brief
-step 7): the start pair, then purity with the reflux ratio, then purity with recovery,
-then purity with the distillate rate held (the reflux ratio floats: a purity goal that a
-held reflux ratio cannot reach may be reached at a held product rate; the members are
-those of the purity and the draw-rate specifications, both verified).
-A partial condenser has one degree of freedom more: its condenser-temperature
-specification stays active beside every pair."""
 
 CONDENSER_TYPE_CODES = {"total": 1}
-"""``condenser.CondenserType.put``: 1 turned the template's partial condenser into a total
-one (registry). The template's condenser is partial, so "partial" writes nothing."""
 
 
 @dataclass(frozen=True)
@@ -440,7 +409,6 @@ class DefaultRow:
 
 
 def load_defaults(path: Path = DEFAULTS_PATH) -> dict[str, DefaultRow]:
-    """``defaults.csv``: every row labelled DEFAULT, with its source."""
     rows: dict[str, DefaultRow] = {}
     with open(path, encoding="utf-8", newline="") as handle:
         for raw in csv.DictReader(handle):
@@ -482,9 +450,6 @@ def slot(hysys_type: str, name: str) -> Slot:
 def slot_for(
     object_kind: str, member: str, access: str, slot_id: str = ""
 ) -> Slot | None:
-    """The template slot of a proposal: the one with its object kind, member and access,
-    the one named by the slot id's last part (``<label>:<slot name>``) first; None for a
-    member that no template has (a switch, a cap: a code action)."""
     name = slot_id.rsplit(":", 1)[-1] if ":" in slot_id else ""
     matches = [
         s
@@ -504,9 +469,6 @@ def start_pair(
     alpha: float,
     case_basis: Any,
 ) -> dict[str, Any]:
-    """The column's start pair (amendment 4, item 4): the distillate rate takes the light
-    key's whole flow in the feed at the purity target, D = F z / x_D (capped at the
-    feed), and the reflux ratio is ``case_basis.default_reflux`` (DEFAULT)."""
     if not (feed_kgmole_h > 0 and 0 < z_light < 1 and 0 < x_distillate <= 1):
         raise ValueError(
             "the start pair needs a positive feed and fractions inside (0, 1)"
@@ -521,7 +483,6 @@ def start_pair(
 
 
 def release_deadline_s(stages: int, defaults: Mapping[str, DefaultRow]) -> float:
-    """The release deadline by stage count (amendment 4, item 5): base + per stage."""
     return defaults["RELEASE-S"].value + defaults["RELEASE-PER-STAGE-S"].value * max(
         int(stages), 0
     )
@@ -532,41 +493,21 @@ def column_cap(defaults: Mapping[str, DefaultRow], *, final: bool = False) -> in
 
 
 CALLS_PER_PART = "CALLS_PER_PART"
-"""The row of ``defaults.csv`` that gives the calls each part of the run's order adds to
-the call limit (amendment 29, 29.3, item 2; ``free_rounds.call_limit``)."""
 
 PURITY_STEPS = "COLUMN-PURITY-STEPS"
-"""The row of ``defaults.csv`` that gives the steps of the column step's ramp of the
-purity goal (amendment 80, 80.3, item 3; ``column_step.ramp_goals``)."""
 
 PURITY_HALVINGS = "COLUMN-PURITY-HALVINGS"
-"""The row of ``defaults.csv`` that gives how many times the column step's ramp of the
-purity goal may halve its step where a step does not converge (amendment 89, 89.3, item
-3; ``column_step``'s ``_ramp_steps``)."""
 
 REFLUX_RAISE = "COLUMN-REFLUX-RAISE"
-"""The row of ``defaults.csv`` that gives the factor by which a rule's call of the column
-step raises the reflux ratio's start goal, once the ramp of the purity goal has stopped
-on each purity pair of the order (FIX-D0E's reflux raise; ``column_step.run``,
-``reflux_raise``): raise k writes the start goal times this factor to the power k."""
 
 REFLUX_RAISES = "COLUMN-REFLUX-RAISES"
-"""The row of ``defaults.csv`` that gives how many such raises a call may make; 0: none,
-the call stops as it did before the raise."""
 
 RUN_ROWS = frozenset(
     {CALLS_PER_PART, PURITY_STEPS, PURITY_HALVINGS, REFLUX_RAISE, REFLUX_RAISES}
 )
-"""The rows of ``defaults.csv`` that set the run and are no value of a flowsheet: no
-model's prompt shows them (amendment 34, 34.2, item 4; the ramp's steps are how the
-column step runs, not a value of the column, and so are the raises of the reflux
-ratio)."""
 
 
 def purity_steps(defaults: Mapping[str, DefaultRow]) -> int:
-    """The row ``COLUMN-PURITY-STEPS``: a whole number of at least 1. Any other value, or
-    no row, is :class:`ValueError`; the stage reads it with ``defaults.csv``, before its
-    session, as it reads ``CALLS_PER_PART``."""
     row = defaults.get(PURITY_STEPS)
     if row is None:
         raise ValueError(
@@ -583,9 +524,6 @@ def purity_steps(defaults: Mapping[str, DefaultRow]) -> int:
 
 
 def purity_halvings(defaults: Mapping[str, DefaultRow]) -> int:
-    """The row ``COLUMN-PURITY-HALVINGS``: a whole number of at least 0. Any other
-    value, or no row, is :class:`ValueError`; the stage reads it with ``defaults.csv``,
-    before its session, as it reads ``COLUMN-PURITY-STEPS``."""
     row = defaults.get(PURITY_HALVINGS)
     if row is None:
         raise ValueError(
@@ -602,9 +540,6 @@ def purity_halvings(defaults: Mapping[str, DefaultRow]) -> int:
 
 
 def reflux_raise_factor(defaults: Mapping[str, DefaultRow]) -> float:
-    """The row ``COLUMN-REFLUX-RAISE``: a number above 1. Any other value, or no row, is
-    :class:`ValueError`; the stage reads it with ``defaults.csv``, before its session,
-    as it reads ``COLUMN-PURITY-STEPS``."""
     row = defaults.get(REFLUX_RAISE)
     if row is None:
         raise ValueError(
@@ -619,9 +554,6 @@ def reflux_raise_factor(defaults: Mapping[str, DefaultRow]) -> float:
 
 
 def reflux_raise_count(defaults: Mapping[str, DefaultRow]) -> int:
-    """The row ``COLUMN-REFLUX-RAISES``: a whole number of at least 0. Any other value,
-    or no row, is :class:`ValueError`; the stage reads it with ``defaults.csv``, before
-    its session, as it reads ``COLUMN-PURITY-HALVINGS``."""
     row = defaults.get(REFLUX_RAISES)
     if row is None:
         raise ValueError(
@@ -638,9 +570,6 @@ def reflux_raise_count(defaults: Mapping[str, DefaultRow]) -> int:
 
 
 def calls_per_part(defaults: Mapping[str, DefaultRow]) -> int:
-    """The row ``CALLS_PER_PART``: a whole number of at least 1. Any other value, or no
-    row, is :class:`ValueError`; the stage reads it with ``defaults.csv``, before its
-    session (amendment 29, 29.3)."""
     row = defaults.get(CALLS_PER_PART)
     if row is None:
         raise ValueError(

@@ -40,13 +40,11 @@ _FINISHED = {"verified_front", "diagnostic_no_feasible", "diagnostic_before_phas
 
 
 class StoredRunError(ValueError):
-    """A stored invocation cannot supply the named workflow input."""
+    pass
 
 
 @dataclass(frozen=True)
 class NominalOutcome:
-    """The completed stage outputs and any remaining source or verification gaps."""
-
     invocation_id: str
     verification: VerificationResult
     delivery: FrontDelivery | None
@@ -59,7 +57,6 @@ class NominalOutcome:
 
 
 def _pin(path: Path, custody: ExitStack, *, optional=False) -> Path | None:
-    """Hold Windows report inputs share-read through both publications."""
     path = ordinary_path(path, allow_missing=optional)
     if optional and not path.exists():
         return None
@@ -91,8 +88,6 @@ def _unique_fields(pairs):
     return fields
 
 
-# MANIFEST_SCHEMAS §4. A bound belongs to G3's search folder, and an
-# unanswered stop_with_question does not establish an applied manifest edit.
 _EDIT_MEMBERS = {
     "stage_count": {"stages"},
     "feed_stage": {"feed_stage"},
@@ -237,7 +232,6 @@ def _check_repair_guards(edit, before, after, variables):
 
 
 def _audit_edit(edit, current, before_bases, variables):
-    """Work backwards from the gated manifest. No edit is executed or issued."""
     op = edit.get("op")
     if not isinstance(op, str) or op not in _EDIT_MEMBERS:
         raise ValueError("operation is outside the closed repair menu")
@@ -281,8 +275,6 @@ def _audit_edit(edit, current, before_bases, variables):
     outcome = edit.get("outcome")
     if outcome not in ("pass", "fail"):
         raise ValueError("missing D1.1 gate pass or fail")
-    # Reconstruct the other side of the edit. A failed solver attempt still
-    # needs a well-typed proposal; it leaves the physical history at 'current'.
     other = copy.deepcopy(current)
     for target, key, old, new in _edit_fields(other, edit):
         if key not in target:
@@ -366,7 +358,6 @@ def _edit_records(path, final, before_bases, variables, notes):
 
 
 def _edit_bindings(manifest, verification):
-    """Only D1.2 C0 records at or before the verified base can attest to its edits."""
     entries = manifest["invocations"]
     producers = {row["run_id"] for row in verification.rows}
     base_writer = next(
@@ -481,7 +472,6 @@ def _report_inputs(run, manifest, verification, settings, variables, custody):
 
 
 def _estimate_note(folder: Path, published_report: bytes) -> str:
-    """Keep F2's assessment and the original class spelling from its immutable receipt."""
     report = published_report.decode("utf-8")
     section = report.partition("\n### Cost estimate and prices\n\n")[2]
     assessment, _, remainder = section.partition("\n\n")
@@ -519,8 +509,6 @@ def _estimate_note(folder: Path, published_report: bytes) -> str:
     if hashlib.sha256(data).hexdigest() != pin:
         return assessment
 
-    # W11 escaped punctuation and folded whitespace for display. Read the same
-    # estimate F2 archived, so a literal entity or backslash survives in JSON.
     estimate = json.loads(data)["estimate_basis"] or {}
     category = _show(estimate.get("estimate_class", estimate.get("class")))
     return (
@@ -533,7 +521,6 @@ BENCH_REPORT_LEFT_OUT = (
     "F2's bench report left out: a base made by the chain takes the chain report and "
     "loads no bench module (amendment 19, 19.3, D3)"
 )
-"""The note of an outcome whose caller asked for no bench report."""
 
 
 def finish_nominal_search(
@@ -543,22 +530,6 @@ def finish_nominal_search(
     evaluator: CheckEvaluator | None = None,
     bench_report: bool = True,
 ) -> NominalOutcome:
-    """Join the stopped E3 search to F1, F2 and the existing W9 evidence reader.
-
-    ``bench_report`` False (A-S1, amendment 19, 19.3, D3) leaves F2's bench report out:
-    F1's front and its delivery only, the outcome's report None and its notes saying so.
-    The caller writes the chain report of a base made by the chain instead, and no bench
-    module (the bench report's sources and scenario evidence, which register the bench
-    costing) is loaded, so the search keeps its label to the chain report.
-
-    Select a frozen C0 presentation invocation explicitly. Its run folder is
-    inferred from the search directory. Historical base and manifest identity
-    come from the E1 base row, including for an aggregate-only search.json.
-
-    Supplying E1 is an explicit request for necessary cold verify calls under
-    a separate run-plan approval. The port must own the selected invocation.
-    Omitting it always costs zero solves, even on a first, incomplete delivery.
-    """
     folder = ordinary_path(Path(search_folder), directory=True)
     if folder.parent.name.casefold() != "search":
         raise StoredRunError("expected runs/<name>/search/<search id>")
@@ -596,8 +567,6 @@ def finish_nominal_search(
                 rows[0].get("manifest_sha256"), "the E1 base row's manifest_sha256"
             )
 
-            # A report-only snapshot need not have an E1 row. Any explicit
-            # search/base attribution in the selected C0 record must still agree.
             identity = search_identity(manifest_sha, variables, settings)
             _selected_snapshot(run, run_id, frozen, identity, base)
             if record.get("stop_rule") is not None and (
@@ -629,8 +598,6 @@ def finish_nominal_search(
                 ),
             )
 
-        # Membership uses measured objectives. A missing E2 breakdown prevents
-        # publication of that member's costed delivery, without erasing the check.
         missing_costs = []
         for point in verification.front:
             breakdown = point.verify.get("e2_breakdown")
@@ -660,8 +627,6 @@ def finish_nominal_search(
             nonlocal published_report
             if validate_edits is not None:
                 validate_edits()
-            # F2 calls its validator again after installing the outputs, while
-            # holding the publication lock. Keep that invocation's final bytes.
             view = ordinary_path(folder / "report.md", allow_missing=True)
             published_report = view.read_bytes() if view.is_file() else b""
 
@@ -701,12 +666,6 @@ def main(argv: list[str] | None = None) -> int:
         help="C0 invocation whose presentation settings to use",
     )
     args = parser.parse_args(argv)
-    # This command writes F2's bench report: a bench tool (amendment 38, 38.2 (ii)). E1's
-    # search label comes from the costing registered in the process when an identity is
-    # computed (amendment 19, 19.3, D2), and the bench report's modules register the bench
-    # costing on their first import. So they are loaded before the first identity, as a
-    # bench search registers the costing before its first row; else the report would load
-    # them after F1's identity and refuse its own.
     from . import scenario_run  # noqa: F401  (with scenario_evidence and the bench costing)
 
     try:

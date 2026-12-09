@@ -27,9 +27,6 @@ number 12.34567
 name gate_mod.gate_fn
 path tools/zork_probes/
 """
-# line numbers of the tokens above: 3 zork7, 4 QX-901, 5 oracle_zork.hsc, 6 runs/zork_bench/,
-# 7 zork_bench_mod.py, 8 docs/zork_folder/, 10 Unobtainium, 11 12.34567, 13 gate_mod.gate_fn,
-# 14 tools/zork_probes/
 LINE = {
     "zork7": 3, "QX-901": 4, "hash": 5, "bench_runs": 6, "bench_mod": 7, "folder": 8, "species": 10, "number": 11,
     "function": 13, "probes": 14,
@@ -96,7 +93,7 @@ def tree(tmp_path):
 def _run(capsys, *argv: str) -> tuple[int, str, str]:
     code = ac.main(list(argv))
     out, err = capsys.readouterr()
-    for text in TEXTS:  # what is printed names a token by its line, never by its text
+    for text in TEXTS:
         assert text.lower() not in (out + err).lower(), text
     return code, out, err
 
@@ -120,19 +117,19 @@ def test_planted_import_and_string_hits_are_found(tree, tmp_path, capsys):
     assert ("sketch2sim/optim/run_search.py", 1, "import at top") in imports
     assert ("sketch2sim/optim/plain_base.py", 3, "import inside a function") in imports
     strings = {(h["file"], h["line"], h["token"], h["place"]) for h in result["string_hits"]}
-    assert ("sketch2sim/optim/run_search.py", 4, LINE["number"], "code") in strings  # 12.346
-    assert ("sketch2sim/optim/acceptance.py", 1, LINE["QX-901"], "docstring") in strings  # a new file
+    assert ("sketch2sim/optim/run_search.py", 4, LINE["number"], "code") in strings
+    assert ("sketch2sim/optim/acceptance.py", 1, LINE["QX-901"], "docstring") in strings
     assert ("sketch2sim/optim/agents/instructions/basis.md", 2, LINE["species"], "agent text") in strings
     assert ("sketch2sim/optim/spec_loop/defaults.csv", 2, LINE["QX-901"], "agent text") in strings
     assert all(h["class"] in ac.CLASSES for h in result["string_hits"])
     mentions = {(h["file"], h["line"], h["token"]) for h in result["comment_mentions"]}
-    assert ("sketch2sim/optim/plain_base.py", 5, LINE["zork7"]) in mentions  # an old module's comment
+    assert ("sketch2sim/optim/plain_base.py", 5, LINE["zork7"]) in mentions
     allowed = [(h["file"], h["line"], h["token"]) for h in result["allowed"]]
-    assert allowed == [("sketch2sim/optim/run_search.py", 3, LINE["hash"])]  # the name inside counts once
+    assert allowed == [("sketch2sim/optim/run_search.py", 3, LINE["hash"])]
     assert not any(h["line"] == 3 and h["file"].endswith("run_search.py") for h in result["string_hits"])
     assert result["hits"] == len(result["import_hits"]) + len(result["string_hits"])
     assert f"token line {LINE['number']}" in printed
-    assert "<token" in printed  # the bench module's path is masked in what is printed
+    assert "<token" in printed
 
 
 def test_dynamic_imports_parsers_child_commands_and_missing_entries_are_listed(tree, tmp_path, capsys):
@@ -148,7 +145,6 @@ def test_dynamic_imports_parsers_child_commands_and_missing_entries_are_listed(t
     missing = {x["module"] for x in result["listed"] if x["kind"] == "missing entry point"}
     assert {"sketch2sim.optim.agents.basis_agent", "sketch2sim.optim.agents.reviewer"} <= missing
     assert "tools/paper/audit_open_book.py" in missing
-    # the child command's package brings its __main__, and that its import
     assert "sketch2sim/optim/spec_loop/__main__.py" in result["modules"]
     assert "sketch2sim/optim/spec_loop/templates.py" in result["modules"]
     assert not any(h["module"] == "sketch2sim/optim/design_basis.py" for h in result["import_hits"])
@@ -166,11 +162,11 @@ def test_input_paths_of_the_run_folder_are_checked(tree, tmp_path, capsys):
                     "--answers=runs/zork_bench/answers.json",
                     "--workbook", "dev/setting.xlsx",
                     "--fork-from", "C:\\work\\x\\docs\\zork_folder\\fork",
-                    "--reac", "runs/zork_bench/r.json",  # an abbreviated flag
-                    "--some-new-flag=runs/zork_bench/n.json",  # a flag the audit does not know
+                    "--reac", "runs/zork_bench/r.json",
+                    "--some-new-flag=runs/zork_bench/n.json",
                 ],
                 "inputs": {"answers": {"path": "runs/zork_bench/i.json"}},
-                "git_status": " M runs/zork_bench/x.json",  # the tree's own state, not an input
+                "git_status": " M runs/zork_bench/x.json",
                 "python": "python.exe",
             }
         ),
@@ -191,12 +187,10 @@ def test_input_paths_of_the_run_folder_are_checked(tree, tmp_path, capsys):
         "input path argv[9]": "runs/zork_bench/n.json",
         "input path inputs.answers.path": "runs/zork_bench/i.json",
         "input path chain.fork_source_folder": "runs/zork_bench/fork",
-    }  # the crop image is the folder token's own exception; the workbook is no bench path;
-    # git_status is skipped, and of the handover only the chain block is read
+    }
     assert all(h["token"] in (LINE["bench_runs"], LINE["folder"]) for h in result["import_hits"] if h["what"] == "input path")
     keys = {x["key"] for x in result["listed"] if x["kind"] == "input path"}
     assert {"argv[1]", "argv[4]", "python"} <= keys and "git_status" not in keys
-    # a search run: the launcher's manifest is read the same way
     search = tmp_path / "runs_area" / "s_case_1"
     search.mkdir()
     (search / "run_manifest.json").write_text(
@@ -256,12 +250,12 @@ def test_refusals_exit_2(tree, tmp_path, capsys):
 
 
 def test_the_number_rule():
-    assert ac.numbers_equal("42.71853", "42.72")  # four significant digits agree
+    assert ac.numbers_equal("42.71853", "42.72")
     assert ac.numbers_equal("42.71853", "42.7185")
-    assert not ac.numbers_equal("42.71853", "42.7")  # three digits are not enough
+    assert not ac.numbers_equal("42.71853", "42.7")
     assert not ac.numbers_equal("42.71853", "42.73")
     assert ac.numbers_equal("57310000.0", "5.731e7")
-    assert not ac.numbers_equal("600.0", "600")  # one significant digit: never a token match
+    assert not ac.numbers_equal("600.0", "600")
     assert ac.numbers_equal("0.8137", "-0.81370")
 
 
@@ -269,16 +263,16 @@ def test_word_boundaries():
     tokens, _ = ac.read_tokens(_tokens_file(TOKENS))
     m = ac.Matcher(tokens)
     found = lambda line: sorted({t.line for t, _, _ in m.find(line)})  # noqa: E731
-    assert found("unit QX-901A and qx-901") == [LINE["QX-901"]]  # a suffix letter, any case
+    assert found("unit QX-901A and qx-901") == [LINE["QX-901"]]
     assert found("QX-9012 is another") == []
     assert found("zork7_name zork7.x") == [LINE["zork7"]]
     assert found("xzork7 zork77") == []
     assert found("C:\\data\\runs\\zork_bench\\a.json") == [LINE["bench_runs"]]
-    assert found("runs/zork_bench and runs/zork_benchmark") == [LINE["bench_runs"]]  # a folder without its "/"
+    assert found("runs/zork_bench and runs/zork_benchmark") == [LINE["bench_runs"]]
     assert found("runs/zork_benchmark") == []
-    assert found("docs/zork_folder/crop_zork.png") == []  # the path that "except" takes out
+    assert found("docs/zork_folder/crop_zork.png") == []
     assert found("docs/zork_folder/crop_zork.png.txt docs/zork_folder/other.png") == [LINE["folder"]]
-    assert found("x = 12_34567e-5") == [LINE["number"]]  # digit separators are read
+    assert found("x = 12_34567e-5") == [LINE["number"]]
 
 
 def _tokens_file(text: str) -> Path:
@@ -292,14 +286,13 @@ def _tokens_file(text: str) -> Path:
 
 def test_the_walk_stops_at_a_bench_module(tree, tmp_path, capsys):
     root, tokens = tree
-    # the bench module imports a second module and names tokens: neither counts again
     _write(root, "sketch2sim/optim/zork_bench_mod.py", "from sketch2sim.optim import deeper\nNAME = 'zork7 Unobtainium'\n")
     _write(root, "sketch2sim/optim/deeper.py", "X = 'QX-901'\n")
     out_file = tmp_path / "result.json"
     _run(capsys, "--root", str(root), "--tokens", str(tokens), "--out", str(out_file))
     result = json.loads(out_file.read_text(encoding="utf-8"))
-    assert "sketch2sim/optim/zork_bench_mod.py" in result["modules"]  # reached: an import hit
-    assert "sketch2sim/optim/deeper.py" not in result["modules"]  # not walked through
+    assert "sketch2sim/optim/zork_bench_mod.py" in result["modules"]
+    assert "sketch2sim/optim/deeper.py" not in result["modules"]
     assert not any(h["file"] == "sketch2sim/optim/zork_bench_mod.py" for h in result["string_hits"])
 
 
@@ -320,7 +313,6 @@ def test_a_bench_function_imported_by_name_is_an_import_hit(tree, tmp_path, caps
     result = _result(capsys, root, tokens, tmp_path)
     hits = [(h["file"], h["line"], h["what"], h["token"]) for h in result["import_hits"] if h["what"] == "bench function"]
     assert hits == [("sketch2sim/optim/spec_loop/templates.py", 2, "bench function", LINE["function"])]
-    # the module itself is no bench path: importing its other function alone is no hit
     _write(root, "sketch2sim/optim/spec_loop/templates.py", "from .gate_mod import general\n")
     result = _result(capsys, root, tokens, tmp_path)
     assert not [h for h in result["import_hits"] if h["what"] == "bench function"]
@@ -354,30 +346,28 @@ def test_joined_paths_escaped_strings_and_child_commands_inside_longer_strings(t
         'SCRIPT = "python.exe tools/other/run_me.py --fast"\n',
     )
     result = _result(capsys, root, tokens, tmp_path)
-    # a module or script only cited in a longer text is not followed: no import hit there,
-    # but the string audit reads the text (the bench folder's name is a string hit)
     assert "tools/zork_probes/cited.py" not in result["modules"]
     assert "sketch2sim/optim/script_child.py" not in result["modules"]
     assert not [h for h in result["import_hits"] if h["file"] == "tools/sprint/run_case.py"]
     assert any(h["file"] == "tools/sprint/run_case.py" and h["line"] == 3 and h["token"] == LINE["probes"] for h in result["string_hits"])
-    assert "tools/other/run_me.py" in result["modules"]  # "python <script>" inside a command line
+    assert "tools/other/run_me.py" in result["modules"]
     assert ac.run_targets("-m sketch2sim.x.y") == (["sketch2sim.x.y"], [])
     assert ac.run_targets("py tools\\a\\b.py") == ([], ["tools\\a\\b.py"])
     assert ac.run_targets("see tools/a/b.py and sketch2sim.x") == ([], [])
     strings = {(h["line"], h["token"], h["place"]) for h in result["string_hits"] if h["file"].endswith("templates.py")}
     assert (4, LINE["probes"], "code (a joined path)") in strings
     assert (5, LINE["folder"], "code (a joined path)") in strings
-    assert (6, LINE["probes"], "code") in strings  # the value of the string, not its escaped source
-    assert (7, LINE["zork7"], "code") in strings  # two strings written side by side
+    assert (6, LINE["probes"], "code") in strings
+    assert (7, LINE["zork7"], "code") in strings
     assert (8, LINE["QX-901"], "code (joined strings)") in strings
-    assert not any(line == 9 for line, _, _ in strings)  # the folder token's own exception
-    assert "sketch2sim/optim/child_mod.py" in result["modules"]  # named inside a longer f-string
+    assert not any(line == 9 for line, _, _ in strings)
+    assert "sketch2sim/optim/child_mod.py" in result["modules"]
     assert any(h["file"] == "sketch2sim/optim/child_mod.py" for h in result["string_hits"])
 
 
 def test_the_hash_only_names_are_allowed_only_as_a_string_of_their_own(tree, tmp_path, capsys):
     root, _ = tree
-    tokens = tmp_path / "tokens_inner.txt"  # one more token, found inside the protected name
+    tokens = tmp_path / "tokens_inner.txt"
     tokens.write_text(TOKENS + "[class: names]\nname zork\n", encoding="utf-8")
     inner = len(TOKENS.split("\n")) + 1
     assert TOKENS.split("\n")[-1] == "" and (TOKENS + "[class: names]\nname zork\n").split("\n")[inner - 1] == "name zork"
@@ -393,11 +383,10 @@ def test_the_hash_only_names_are_allowed_only_as_a_string_of_their_own(tree, tmp
     allowed = {(h["file"], h["line"]) for h in result["allowed"]}
     assert ("sketch2sim/optim/helper.py", 1) in allowed
     strings = {(h["file"], h["line"], h["token"]) for h in result["string_hits"]}
-    assert ("sketch2sim/optim/helper.py", 2, LINE["hash"]) in strings  # inside a longer string
-    assert ("sketch2sim/optim/agents/instructions/basis.md", 2, LINE["hash"]) in strings  # an agent's text
+    assert ("sketch2sim/optim/helper.py", 2, LINE["hash"]) in strings
+    assert ("sketch2sim/optim/agents/instructions/basis.md", 2, LINE["hash"]) in strings
     mentions = {(h["file"], h["line"], h["token"]) for h in result["comment_mentions"]}
-    assert ("sketch2sim/optim/helper.py", 3, LINE["hash"]) in mentions  # an older module's comment
-    # the name counts once: a token inside it is not counted again
+    assert ("sketch2sim/optim/helper.py", 3, LINE["hash"]) in mentions
     inside = [h for h in result["string_hits"] + result["comment_mentions"] if h["token"] == inner]
     assert not any(h["file"] == "sketch2sim/optim/helper.py" for h in inside)
     assert not any(h["file"].endswith("basis.md") for h in inside)
@@ -415,10 +404,8 @@ def test_comments_and_bare_strings_old_and_new_files(tree, tmp_path, capsys):
     assert not any(h["file"] == "sketch2sim/optim/helper.py" for h in result["string_hits"])
 
 
-# -- amendment 13 (STRUCTURE.md section 10): the audit's own names; the two listed classes ------
-
 OWN_TOKENS = TOKENS + "[class: names]\nname cs4\n"
-OWN_LINE = len(TOKENS.split("\n")) + 1  # the line of "name cs4" in OWN_TOKENS
+OWN_LINE = len(TOKENS.split("\n")) + 1
 
 
 def _own_result(root: Path, tmp_path: Path) -> tuple[int, dict]:
@@ -436,11 +423,11 @@ def test_the_audits_own_names_are_allowed_in_modules_only(tree, tmp_path, capsys
         root,
         "sketch2sim/optim/helper.py",
         "from pathlib import Path\n"
-        'TOOL = Path("tools") / "paper" / "audit_no_cs4.py"\n'  # 2: the tool's name, a joined path
-        "# reads no_cs4_tokens.txt and writes the format S2S-NO-CS4-AUDIT-1\n"  # 3: an old module's comment
-        'BOTH = "no_cs4_audit.json for the cs4 run"\n'  # 4: one own name and one bare token
-        'OTHER = "xaudit_no_cs4"\n'  # 5: a letter beside it: not the audit's name
-        'RUN = "cs4_full"\n',  # 6: a plain hit
+        'TOOL = Path("tools") / "paper" / "audit_no_cs4.py"\n'
+        "# reads no_cs4_tokens.txt and writes the format S2S-NO-CS4-AUDIT-1\n"
+        'BOTH = "no_cs4_audit.json for the cs4 run"\n'
+        'OTHER = "xaudit_no_cs4"\n'
+        'RUN = "cs4_full"\n',
     )
     _write(root, "sketch2sim/optim/acceptance.py", '"""A new file: it reads audit/no_cs4_audit.json."""\nOK = True\n')
     _write(root, "sketch2sim/optim/agents/instructions/basis.md", "# Basis\nThe chain writes no_cs4_audit.json.\n")
@@ -452,12 +439,12 @@ def test_the_audits_own_names_are_allowed_in_modules_only(tree, tmp_path, capsys
         ("sketch2sim/optim/helper.py", 2, "code"),
         ("sketch2sim/optim/helper.py", 3, "comment"),
         ("sketch2sim/optim/helper.py", 4, "code"),
-        ("sketch2sim/optim/acceptance.py", 1, "docstring"),  # a new file's docstring too
+        ("sketch2sim/optim/acceptance.py", 1, "docstring"),
     }
     hits = {(h["file"], h["line"]) for h in result["string_hits"] if h["token"] == OWN_LINE}
-    assert ("sketch2sim/optim/helper.py", 4) in hits  # the bare token beside the own name
+    assert ("sketch2sim/optim/helper.py", 4) in hits
     assert ("sketch2sim/optim/helper.py", 5) in hits and ("sketch2sim/optim/helper.py", 6) in hits
-    assert ("sketch2sim/optim/agents/instructions/basis.md", 2) in hits  # an agent's text: no exception
+    assert ("sketch2sim/optim/agents/instructions/basis.md", 2) in hits
     assert not any(h["token"] == OWN_LINE for h in result["comment_mentions"])
     not_hits = {("sketch2sim/optim/helper.py", 2), ("sketch2sim/optim/helper.py", 3), ("sketch2sim/optim/acceptance.py", 1)}
     assert not not_hits & hits
@@ -501,7 +488,7 @@ def test_registry_evidence_is_listed_and_other_fields_are_hits(tree, tmp_path, c
     reg_hits = {(h["line"], h["token"], h["place"]) for h in result["string_hits"] if h["file"] == ac.REGISTRY}
     assert reg_hits == {
         (line_of('"member": "D_zork7"'), LINE["zork7"], "registry field member"),
-        (line_of('"QX-901"'), LINE["QX-901"], "registry field probes"),  # a list item under its key
+        (line_of('"QX-901"'), LINE["QX-901"], "registry field probes"),
     }
     assert result["hits"] == len(result["import_hits"]) + len(result["string_hits"])
     _write(root, ac.REGISTRY, "{ not json")
@@ -514,14 +501,14 @@ def test_the_forks_own_texts_are_listed_not_hits(tree, tmp_path, capsys):
 
     root, tokens = tree
     _write(root, "sketch2sim/instructions/configuration.txt", "line one\nuse zork7 and Unobtainium\n")
-    _write(root, "sketch2sim/instructions/template_base.py", "X = 'QX-901'\n")  # read by path, never imported
+    _write(root, "sketch2sim/instructions/template_base.py", "X = 'QX-901'\n")
     _write(root, "sketch2sim/hysys_template_base.py", "Y = 'zork7'\n")
     _write(root, "sketch2sim/RAG/recipes.txt", "a recipe with Unobtainium\n")
     (root / "sketch2sim/RAG/blob.bin").write_bytes(b"\x00\x01zork7")
     with zipfile.ZipFile(root / "sketch2sim/RAG/list.xlsx", "w") as book:
         book.writestr("xl/sharedStrings.xml", "<sst><si><t>Unobtainium</t></si></sst>")
     _write(root, "sketch2sim/RAG/__init__.py", "")
-    _write(root, "sketch2sim/RAG/rag.py", "NAME = 'zork7'\n")  # a module the fork imports
+    _write(root, "sketch2sim/RAG/rag.py", "NAME = 'zork7'\n")
     _write(root, "sketch2sim/pipeline.py", "import sketch2sim\nfrom sketch2sim.RAG import rag\n")
     result = _result(capsys, root, tokens, tmp_path)
     fork = {(h["file"], h["line"], h["token"], h.get("member")) for h in result["fork_text_mentions"]}
@@ -535,7 +522,6 @@ def test_the_forks_own_texts_are_listed_not_hits(tree, tmp_path, capsys):
     }
     binary = [x for x in result["listed"] if x["kind"] == "fork file not searched (binary)"]
     assert [x["file"] for x in binary] == ["sketch2sim/RAG/blob.bin"]
-    # the module that the walk reaches is audited as a module: its token is a hit
     assert ("sketch2sim/RAG/rag.py", 1) in {(h["file"], h["line"]) for h in result["string_hits"]}
     forked = ("sketch2sim/instructions/", "sketch2sim/hysys_template")
     assert not any(h["file"].startswith(forked) for h in result["string_hits"])
@@ -558,9 +544,6 @@ def test_only_listed_classes_and_own_names_leave_a_clean_tree_at_exit_0(tmp_path
     assert len(result["registry_mentions"]) == 2 and len(result["fork_text_mentions"]) == 2
     assert [a["place"] for a in result["allowed"]] == ["the audit's own name"]
     assert "2 registry mention(s), 2 fork text mention(s)" in printed
-
-
-# -- review 3 (2 Dec): the fixes, each with the input that failed ---------------------------------
 
 
 def test_a_comment_on_the_same_line_hides_no_code_hit(tree, tmp_path, capsys):
@@ -593,9 +576,9 @@ def test_the_registry_is_read_by_the_key_of_each_leaf(tree, tmp_path, capsys):
     result = _result(capsys, root, tokens, tmp_path)
     reg = {(h["line"], h["token"], h["place"]) for h in result["string_hits"] if h["file"] == ac.REGISTRY}
     assert reg == {
-        (2, LINE["zork7"], "registry field member"),  # a code-read field behind an evidence key
+        (2, LINE["zork7"], "registry field member"),
         (3, LINE["QX-901"], "registry field status"),
-        (4, LINE["zork7"], "registry field probes"),  # written with an escape
+        (4, LINE["zork7"], "registry field probes"),
     }
     assert result["registry_mentions"] == []
     (root / ac.REGISTRY).unlink()
@@ -617,25 +600,21 @@ def test_fork_workbooks_utf16_texts_and_agent_texts_in_fork_folders(tree, tmp_pa
         book.writestr("xl/data.csv", "a,Unobtainium\n")
         book.writestr("xl/vbaProject.bin", b"\x00\x01\x02")
     (root / "sketch2sim/instructions/wide.txt").write_bytes("use QX-901\n".encode("utf-16"))
-    _write(root, "sketch2sim/RAG/defaults.csv", "id,value\n1,zork7\n")  # an agent's text by its name
+    _write(root, "sketch2sim/RAG/defaults.csv", "id,value\n1,zork7\n")
     result = _result(capsys, root, tokens, tmp_path)
     fork = {(h["file"], h["token"], h.get("member")) for h in result["fork_text_mentions"]}
     assert fork == {
-        ("sketch2sim/RAG/book.xlsm", LINE["zork7"], "xl/sharedStrings.xml"),  # runs of one string joined
+        ("sketch2sim/RAG/book.xlsm", LINE["zork7"], "xl/sharedStrings.xml"),
         ("sketch2sim/RAG/book.xlsm", LINE["species"], "xl/data.csv"),
         ("sketch2sim/instructions/wide.txt", LINE["QX-901"], None),
     }
     assert {"kind": "fork workbook member not searched (binary)", "file": "sketch2sim/RAG/book.xlsm",
             "line": None, "module": "xl/vbaProject.bin"} in result["listed"]
-    # the agent's text is counted once, as a hit of the string audit
     assert any(h["file"] == "sketch2sim/RAG/defaults.csv" for h in result["string_hits"])
     assert not any(h["file"] == "sketch2sim/RAG/defaults.csv" for h in result["fork_text_mentions"])
 
 
 def test_the_extract_of_verified_calls_is_an_agents_text(tree, tmp_path, capsys):
-    """B-S1's extract ``sketch2sim/optim/spec_loop/verified_calls.csv`` is read by an agent, so a
-    token in it is a hit of the string audit, as in ``defaults.csv`` (the advising session's
-    word of 3 Dec, 02:05). The rows here are made up."""
     root, tokens = tree
     _write(root, "sketch2sim/optim/spec_loop/verified_calls.csv", "call,example\nSetValue,a made-up row\nGetValue,zork7 feed\n")
     result = _result(capsys, root, tokens, tmp_path)
@@ -643,8 +622,6 @@ def test_the_extract_of_verified_calls_is_an_agents_text(tree, tmp_path, capsys)
     assert ("sketch2sim/optim/spec_loop/verified_calls.csv", 3, LINE["zork7"], "agent text") in strings
     assert not any(h["file"].endswith("verified_calls.csv") and h["line"] == 2 for h in result["string_hits"])
 
-
-# -- amendment 119: the handbook's card files and its new files -----------------------------------
 
 CARD_FILES = ("handbook_cards.csv", "handbook_sources.csv", "handbook_left_out.csv")
 CARD_HEADER = "card_id,unit_kind,topic,text,quantity,unit,low,high,typical,source,locator,marker\n"
@@ -662,11 +639,6 @@ HANDBOOK_NEW_FILES = (
 
 
 def test_the_three_card_files_are_agents_texts(tree, tmp_path, capsys):
-    """The page of amendment 119 (section 6, items 5 and 6a): the three card files are agents'
-    texts, so a token in any column of any of them is a hit of the string audit, named by file
-    and line, by which its card or row is found; a reason that names a token is a hit too, one
-    of the audit's own names included (an agent's text gets no own-name exception). A file of that name
-    outside ``sketch2sim`` is not read. Every row here is made up."""
     assert set(CARD_FILES) <= set(ac.AGENT_TEXT_NAMES)
     root, tokens = tree
     folder = "sketch2sim/optim/agents"
@@ -689,16 +661,13 @@ def test_the_three_card_files_are_agents_texts(tree, tmp_path, capsys):
     result = _result(capsys, root, tokens, tmp_path)
     strings = {(h["file"], h["line"], h["token"], h["place"]) for h in result["string_hits"]}
     assert {
-        (f"{folder}/handbook_cards.csv", 3, LINE["species"], "agent text"),  # card XX-02
-        (f"{folder}/handbook_cards.csv", 4, LINE["number"], "agent text"),  # card XX-03
+        (f"{folder}/handbook_cards.csv", 3, LINE["species"], "agent text"),
+        (f"{folder}/handbook_cards.csv", 4, LINE["number"], "agent text"),
         (f"{folder}/handbook_sources.csv", 2, LINE["QX-901"], "agent text"),
         (f"{folder}/handbook_left_out.csv", 2, LINE["zork7"], "agent text"),
     } <= strings
     assert not any(h["file"] == f"{folder}/handbook_cards.csv" and h["line"] in (1, 2) for h in result["string_hits"])
     assert not any(h["file"].startswith("tests/") for h in result["string_hits"])
-    # a reason that names one of the audit's own names: a hit, never "allowed: the audit's own
-    # name" (in a module the same name is allowed); the two reasons of amendment 121 that took
-    # the place of the two wordings that held the case name are no hit
     _write(
         root,
         f"{folder}/handbook_left_out.csv",
@@ -717,15 +686,6 @@ def test_the_three_card_files_are_agents_texts(tree, tmp_path, capsys):
 
 
 def test_the_handbook_module_reached_inside_a_function_is_a_new_file(tree, tmp_path, capsys):
-    """The new files of amendment 119 (the page's section 9, item 2) join ``NEW_FILES``. The tool
-    ``agents/handbook.py``, which a wired agent imports inside a function only (the page's
-    section 3, item 11), is reached by the walk, and a token in its comments and docstrings is a
-    hit, where an older module's is a mention. The card instruction files are agents' texts by
-    the globs. The checker ``tools/sprint/check_handbook_cards.py`` is no entry point and no
-    module imports it, so on this tree, which holds no audit of its own, the walk does not reach
-    it; in a real build the audit's own ``NEW_FILES`` names the checker's path, a whole
-    ``tools/....py`` string that the walk follows as a script, so the audit reads it there (first
-    in build 122d5cc). Every name here is made up."""
     assert set(HANDBOOK_NEW_FILES) <= set(ac.NEW_FILES)
     root, tokens = tree
     _write(
@@ -762,7 +722,6 @@ def test_the_handbook_module_reached_inside_a_function_is_a_new_file(tree, tmp_p
 
 
 def _git(repo: Path, *args: str) -> str:
-    """git in a made-up repository: a stand-in author, no signing, no change of line ends."""
     done = subprocess.run(
         [
             "git",
@@ -781,7 +740,6 @@ def _git(repo: Path, *args: str) -> str:
 
 
 def _committed_clean_tree(root: Path) -> str:
-    """A made-up clean tree, committed once in a new repository; returns its HEAD."""
     files = {
         "sketch2sim/__init__.py": "",
         "sketch2sim/optim/__init__.py": "",
@@ -797,23 +755,18 @@ def _committed_clean_tree(root: Path) -> str:
 
 
 def test_the_commit_is_marked_by_tracked_changes_only_as_the_launcher_marks_it(tmp_path, monkeypatch):
-    """``code_commit`` follows the launcher's rule (``plain_base.code_identity``: ``git status
-    --porcelain --untracked-files=no``): an untracked file, such as the protected copy that a
-    main checkout keeps, leaves the commit clean; a changed or staged tracked file marks it;
-    a status that git does not give (here: no answer within the time limit) marks it too.
-    Every file here is made up."""
-    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))  # no repository above is found
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
     root = tmp_path / "repo"
     head = _committed_clean_tree(root)
     assert len(head) == 40 and ac._code_commit(root) == head
     _write(root, "tools/probe_results/kept_copy.hsc", "a made-up copy that stays untracked\n")
-    _write(root, "tools/new_helper.py", "Y = 2\n")  # untracked code: counted apart, not marked here
+    _write(root, "tools/new_helper.py", "Y = 2\n")
     assert ac._code_commit(root) == head
-    _write(root, "sketch2sim/optim/run_search.py", "X = 2\n")  # a tracked file changes
+    _write(root, "sketch2sim/optim/run_search.py", "X = 2\n")
     assert ac._code_commit(root) == f"{head}+dirty"
     _git(root, "checkout", "--", "sketch2sim/optim/run_search.py")
     assert ac._code_commit(root) == head
-    _git(root, "rm", "-q", "--cached", "sketch2sim/optim/run_search.py")  # a staged change
+    _git(root, "rm", "-q", "--cached", "sketch2sim/optim/run_search.py")
     assert ac._code_commit(root) == f"{head}+dirty"
     _git(root, "reset", "-q")
     assert ac._code_commit(root) == head
@@ -827,19 +780,15 @@ def test_the_commit_is_marked_by_tracked_changes_only_as_the_launcher_marks_it(t
         return real_run(command, *args, **kwargs)
 
     monkeypatch.setattr(subprocess, "run", status_times_out)
-    assert ac._code_commit(root) == f"{head}+dirty"  # the status is not known: marked
+    assert ac._code_commit(root) == f"{head}+dirty"
     monkeypatch.setattr(subprocess, "run", real_run)
-    assert limits == [ac.GIT_TIMEOUT_S, ac.GIT_TIMEOUT_S] == [30, 30]  # each git call, as the launcher
+    assert limits == [ac.GIT_TIMEOUT_S, ac.GIT_TIMEOUT_S] == [30, 30]
     plain = tmp_path / "plain"
     plain.mkdir()
-    assert ac._code_commit(plain) is None  # no repository: git cannot say
+    assert ac._code_commit(plain) is None
 
 
 def test_untracked_code_under_sketch2sim_and_tools_is_counted_and_printed(tmp_path, capsys, monkeypatch):
-    """``untracked_code_files``: the files that git does not track whose names end in ``.py``
-    under ``sketch2sim/`` and ``tools/`` (code that could be imported), by git's own ignore
-    rules; a staged file is not counted (it marks the commit); the number is written and
-    printed, null where git cannot say, and it fails nothing. Every file here is made up."""
     monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
     root = tmp_path / "repo"
     head = _committed_clean_tree(root)
@@ -856,16 +805,16 @@ def test_untracked_code_under_sketch2sim_and_tools_is_counted_and_printed(tmp_pa
     result, printed = audit_of(root)
     assert result["untracked_code_files"] == 0 and result["code_commit"] == head
     assert f"{label}0\n" in printed
-    _write(root, "tools/new_helper.py", "Y = 2\n")  # counted
-    _write(root, "sketch2sim/optim/stray/extra.py", "Z = 3\n")  # counted, in a folder git does not know
-    _write(root, "tools/probe_results/kept_copy.hsc", "a made-up copy that stays untracked\n")  # no code
-    _write(root, "tools/probe_results/notes.py.txt", "not code\n")  # its name does not end in .py
-    _write(root, "docs/example.py", "W = 4\n")  # outside sketch2sim/ and tools/
-    _write(root, "tools/ignored_helper.py", "V = 5\n")  # ignored by .gitignore, as git status ignores it
+    _write(root, "tools/new_helper.py", "Y = 2\n")
+    _write(root, "sketch2sim/optim/stray/extra.py", "Z = 3\n")
+    _write(root, "tools/probe_results/kept_copy.hsc", "a made-up copy that stays untracked\n")
+    _write(root, "tools/probe_results/notes.py.txt", "not code\n")
+    _write(root, "docs/example.py", "W = 4\n")
+    _write(root, "tools/ignored_helper.py", "V = 5\n")
     result, printed = audit_of(root)
     assert result["untracked_code_files"] == 2 and result["code_commit"] == head
     assert f"{label}2\n" in printed
-    _git(root, "add", "tools/new_helper.py")  # staged: in no commit, but no longer untracked
+    _git(root, "add", "tools/new_helper.py")
     result, printed = audit_of(root)
     assert result["untracked_code_files"] == 1 and result["code_commit"] == f"{head}+dirty"
     plain = tmp_path / "plain"

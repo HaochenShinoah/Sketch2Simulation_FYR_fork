@@ -98,52 +98,17 @@ __all__ = [
 ]
 
 LAUNCHER_VERSION = "a-s1-7"
-"""Bumped by hand when a change can change a ledger row or a paper line. ``a-s1-4``: the
-launcher record's ``cards`` and ``sheet_limits``, the sheet's entries in the gate's slacks, and
-A1's record's ``sheet_sha256`` and ``cards_switch`` (amendment 126). ``a-s1-5``: A1's record
-writes ``cards_switch`` only where ``--cards`` is given and ``cards`` (A1's cards per variable)
-only where it names a1 (128.3, e_launch-1; 126.7, item 3), and a missing ``--reactions`` where
-the hand-over note names a sheet is refused with exit 7 (amendment 121, push 2; 133.3, item 1).
-``a-s1-6``: the crash drill's plan records ``given`` (the number or the word ``init2`` that the
-command gave) and no longer the budget's middle third (amendment 146). ``a-s1-7``: the initial
-design rule keeps F1's 20 pairs when half of the base, Morris and Sobol rows give no pair and the
-drill takes one more, 42 pair subjects in place of 23 (amendment 152, 152.3); with two guards
-(amendment 153, 153.2, items 3 and 4): a stored record of the rule with other constants is refused
-under ``--try-of-record`` and named otherwise, and the design's lines set the rows before the
-backbone against the budget.
-The string is written into the launcher record (``launcher_version``), ``paper_summary.json``
-and the last line; no code compares it (133.4, item 4 (e))."""
 
 DRILL_INIT2 = "init2"
-"""``--crash-drill-after init2`` (amendment 146): the drill's crash falls on the initial design's
-second row. The launcher works the row out at the drill's plan, once the variables are known
-(A1's answer, or its stored record on a start or a resume): the base row, the Morris rows
-r x (d + 1) for d searched variables, and the design's first row, so ``after_rows`` is
-2 + r x (d + 1), on the engine arm only. The dry run and the start of one run folder give the
-same word, so their plans are equal (item 1 of the record check)."""
 
 DENSIFY_KEYWORD = "densify_after_unresolved"
-"""A-S3's opt-in keyword of the engine's ``run_search`` (the ruling of 2 Dec 2026, 21:21): with
-True the Bayesian phase also starts when every incomplete backbone run ended on
-``numerical_identity_unresolved``. The engine arm passes True always, where the engine takes it."""
 DENSIFY_RECORD_KEY = "densify_after_unresolved_backbone"
-"""The key of ``search.json`` that records the opt-in's use, shown in ``paper_summary.json`` and
-in the last line."""
 BACKBONE_RUNS_KEY = "backbone_runs"
-"""The key of ``search.json`` that the launcher writes when an engine search returns (the
-advising session's ruling of 3 Dec 2026, 02:51): each backbone run's report as the engine gives
-it, with ``n`` and ``model_steps`` (``backbone_runs``). Additive: an empty list where no backbone
-run ran, and no reader requires it, as the records written before it lack it (F1-1, F1-2, D1-2).
-Written only where the engine entered the search; the same command on a stopped search keeps
-the stored list."""
 PIN_BEFORE_OPT_IN = (
     "holds no {key}: it was written before the launcher pinned the opt-in, so an engine search "
     "in it is resumed only by the build that started it (run_manifest.json names its commit); "
     "or use another run folder"
 )
-"""The refusal of an engine search whose ``launcher_search.json`` predates the opt-in in the pin
-(the advising session's word of 2 Dec 2026, 22:07): such a pin cannot say which way the
-search took after an unresolved backbone. The random and LHS arms read it as null."""
 
 ARMS: tuple[str, ...] = ("engine", "random", "lhs")
 
@@ -151,7 +116,7 @@ EXIT_DONE = 0
 EXIT_SETTINGS = 2
 EXIT_BLANK = 3
 EXIT_RUN_FOLDER = 4
-EXIT_ERROR = monitor.EXIT_CODE  # 5
+EXIT_ERROR = monitor.EXIT_CODE
 EXIT_DEADLINE = 6
 EXIT_BASE = 7
 EXIT_ASK = 8
@@ -162,141 +127,66 @@ EXIT_NOT_OF_RECORD = 11
 AGENTS_DIR = "agents"
 SUMMARY_FILE = "summary.json"
 LLM_TIMEOUT_ENV = "S2S_LLM_TIMEOUT"
-"""The environment variable behind ``sketch2sim.config.LLM_TIMEOUT``: with ``--live-llm``
-it must not be longer than the pin's longest deadline (amendment 6, A-S1 item 3)."""
 
 SIZING_FAILED = "sizing_failed"
-"""The failure class of a converged point whose CapEx estimate cannot be computed."""
 
 SIZING_STOP_SHARE = 0.1
 SIZING_STOP_MIN_ROWS = 10
-"""More than one search row in ten unsized, counted from ten search rows on: the run
-stops and asks (Haochen's rule of 1 Dec 20:12, "more than about one point in ten")."""
 
 WORK_DIR = "work"
 STOP_DESIGN = "design_exhausted"
-"""A baseline's stop when its seeded points are spent before the budget (rows served
-from the ledger cost nothing)."""
 
 PROTECTED_NAMES: tuple[str, ...] = ("probe11_cs4_oracle.hsc", "probe16_cs4_oracle.hsc")
-"""The protected oracle cases (RULES.md rule 7), found by name in the probe results
-folder under FORK's ``tools`` folder."""
 PROTECTED_SHA256: Mapping[str, str] = {
     PROTECTED_NAMES[0]: "e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60",
     PROTECTED_NAMES[1]: "9d5ee289261abe28edbc5327f8cddb3e477fe4bc6bd982b27445c8744636d048",
 }
-"""The SHA-256 of each protected file that RULES.md, section 5 expects on every machine;
-the light gate stops on another ("a mismatch: stop and ask"; amendment 21A, 21A.6, R11
-and R17). A protected file of another name (a test's) has no expected value."""
 
 MARKER_PREFIX = "HYSYS_IN_USE_"
 
 
 class DeadlineReached(e1.EvaluatorStop):
-    """The wall deadline: a stop of the search, not an error; the same command resumes
-    it (E1 serves every stored row from its ledger)."""
+    pass
 
 
 class AskHaochen(e1.EvaluatorStop):
-    """A stop whose question goes to Haochen (exit 8)."""
+    pass
 
 
 class TooManyUnsized(AskHaochen):
-    """More than one point in ten could not be costed: the search stops (exit 8) and the
-    question goes to Haochen."""
+    pass
 
 
 class BaseUnsized(AskHaochen):
-    """The base row could not be costed (or its frame refused): no hypervolume frame can
-    be made from it (A-S2's request; amendment 3, item 3): stop and ask."""
+    pass
 
 
 SCREENING_BASIS = "screening_basis.json"
-"""The run's screening basis (the material classes), written once after the base row by
-A-S2's ``screening_sizing.write_screening_basis`` (amendment 1, rule 1)."""
 A1_RECORD_FILE = "a1_outcome.json"
-"""A1's outcome (source, call id, fallback reason, tries) with the SHA-256 of the
-``variables.json`` it wrote, in the run folder's ``agents`` folder: a resume reuses that
-file only with this record, and judges it by the switch for tries of record."""
 CARDS_AGENTS: tuple[str, ...] = ("a1",)
-"""The agents of the search that take the handbook's cards: A1 only. The switch ``--cards``
-names none (left out) or these; the chain's other names (``basis``, ``reviewer``,
-``builder``) are refused here (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 4, item 1)."""
 A1_CARD_NAME = "a1"
-"""A1's name in the switch ``--cards``; the harness's own name of A1 stays ``A1``."""
 CARDS_KEY = "cards"
-"""The key of each invocation's launcher record that holds the switch: the names given, or
-None when the flag is left out (section 4, item 2); never written into ``handover.json``."""
 A1_SHEET_KEY = "sheet_sha256"
-"""The key of A1's record with the user sheet's SHA-256 that its answer was written with (None
-where no sheet was read), so that a resume with another sheet, or one that gains or drops the
-sheet, is refused at launch (amendment 126, item 4)."""
 A1_CARDS_SWITCH_KEY = "cards_switch"
-"""The key of A1's record with the switch ``--cards`` that its answer was written with (the
-names), so that a resume with another switch is refused at launch (amendment 126, item 4).
-Written only where the switch is given: with ``--cards`` left out, A1's record is today's (the
-readers' e_launch-1), and a record of ``a-s1-4`` or later without the key was written without
-the switch. Not ``cards``: that key holds A1's cards per variable (:data:`A1_CARDS_KEY`)."""
 A1_CARDS_KEY = "cards"
-"""The key of A1's record with A1's cards per variable, read from the ``answer`` of A1's call
-record (the harness's ``find_record``), written only where ``--cards`` names ``a1``
-(``briefs/HANDBOOK_RAG_2026-12-04.md``, section 7, A-S1's row; 126.7, item 3): with ``a1`` off
-the record is byte for byte today's."""
 OUTLET_ENTRIES_KEY = "outlet_entries"
-"""The key of A1's record that holds the entries the launcher added to A1's answer, one per
-outlet that D0 added (open point 16 of ``STRUCTURE.md``): ``variables.json`` is A1's answer
-with these at the end of ``constraints`` (``record_check``, item 3)."""
 AUDIT_TOOL = Path("tools") / "paper" / "audit_no_cs4.py"
-"""The no-cs4 audit (P-S1's; RULES.md rule 21), run by its path from the launcher's own tree."""
 AUDIT_FILE = Path("audit") / "no_cs4_audit.json"
-"""The file the audit writes into the run folder it is given (STRUCTURE.md, section 10)."""
 AUDIT_LIMIT_S = 900.0
-"""The audit's time limit: the cap of the chain's stage ``audit`` (15 min; amendment 12)."""
 CODE_TREE = Path(__file__).resolve().parents[2]
-"""The tree whose code runs (the folder that holds this ``sketch2sim``)."""
 WATCHDOG_FILE = "watchdog.txt"
 WATCH_TAIL_MIN = 120.0
-"""The run's limit beyond the wall deadline and one evaluation's overrun, for the search;
-F1's cold verification gets its own limit from its start (:data:`WATCH_F1_MIN`), and the
-watchdog ends with the light gate, before F2's report and A3, which use no HYSYS."""
 WATCH_F1_MIN = 375.0
-"""F1's cold verification, counted from its start: each of its re-solves is one
-evaluation under E1's own limits, and each HYSYS start under its tight bound; F1's
-session takes the run's restart limit and wait, so F1 is armed at this limit plus one
-evaluation's overrun at those values (:func:`overrun_s`; A-S1's review of 3 Dec,
-point 2), and it only ends a hang that neither bounds (review of the launcher, S2).
-375 min is three times F = 125 min, F1's time on machine B's whole-case search of 5 Dec
-taken by its one whole HYSYS process (the advising session's message of 16:52 UTC, (1)),
-on Haochen's word of 5 Dec, about 19:04 UTC (the page's point 9; amendment 181; rule 24).
-Before it: 255 min, three times the verification's 85 min on the bench search of 4 Dec
-(amendment 100)."""
 SESSION_LIMITS_S: tuple[int, ...] = (300, 120, 90, 30)
-"""The session's start, open, quit and kill limits (s) that one HYSYS restart can spend:
-with eval_timeout_s and its one retry they bound one evaluation's overrun of the wall
-deadline (:func:`overrun_s`)."""
 RESTART_KEYWORDS: tuple[str, ...] = (
     "max_restarts_without_solve",
     "restart_wait_step_s",
     "restart_wait_max_s",
 )
-"""``HysysSession``'s keywords of the restart limit in a row and its growing wait (A-S3's
-cdeb7c2; amendment 22, 22.3, item 9): --restart-limit and --restart-wait-step-s reach the
-first two; the third keeps the session's own default."""
 WATCH_START_MARGIN_S = 120.0
-"""A HYSYS start is bounded by the session's own start limit and its wait for the process
-id, plus this margin; past it the watchdog ends the launcher (a ``DispatchEx`` that never
-returns: A-S3's review of H1's path, point 1)."""
 
 
 class Watchdog:
-    """The run-level watchdog (A-S3's review of H1's path, point 1): ``faulthandler``'s
-    ``dump_traceback_later(..., exit=True)``, armed when the marker is written with the run's
-    limit, tightened around each HYSYS start (:meth:`tight`), cancelled when the light gate
-    has closed. When it fires, the traceback of every thread goes to its record and the
-    process ends with exit 1, leaving the marker (a HYSYS left behind keeps it). One timer
-    at a time: :meth:`tight` arms the shorter of its bound and what is left of the run's
-    limit, and arms the rest of the run's limit again afterwards."""
-
     def __init__(
         self,
         record: Path,
@@ -363,13 +253,6 @@ def run_audit(
     limit_s: float = AUDIT_LIMIT_S,
     runner: Callable[..., Any] = subprocess.run,
 ) -> dict[str, Any]:
-    """The no-cs4 audit of a search run folder, at the launcher's end (STRUCTURE.md,
-    section 12, point 9, agreed with P-S1): ``python <tree>/tools/paper/audit_no_cs4.py
-    --run-folder <run folder>``, a child of this Python with ``PYTHONPATH`` set to the tree,
-    for at most ``limit_s`` seconds; its output goes to ``output``. Returns the record that
-    the launcher writes (the tool, its exit code, the audit file and their SHA-256, or why
-    it did not run). It never raises: the launcher's exit code does not depend on it, and
-    ``record_check`` judges the audit file."""
     tool = Path(tree) / AUDIT_TOOL
     record: dict[str, Any] = {"tool": str(tool), "limit_s": limit_s}
     try:
@@ -408,15 +291,9 @@ def run_audit(
 
 
 FRAME_FILE = "hv_frame.json"
-"""The fixed hypervolume frame the launcher writes into the run folder from the base row
-when no ``--hv-frame`` is given (amendment 3, item 3)."""
-
-
-# -- the engine's view of E1: an unsized point is a failed point -------------------------
 
 
 def unsized(row: Mapping[str, Any]) -> bool:
-    """A converged E1 row (stage 1 passed) whose CapEx the estimate could not give."""
     gate_record = row.get("gate") if isinstance(row, Mapping) else None
     if not isinstance(gate_record, Mapping) or gate_record.get("status") != "ok":
         return False
@@ -426,8 +303,6 @@ def unsized(row: Mapping[str, Any]) -> bool:
 
 
 def sizing_reasons(row: Mapping[str, Any]) -> list[str]:
-    """Why the estimate could not cost a point, as E2 left it in the row
-    (``e2_breakdown.capex_gaps`` and the like, then ``e2_flags``)."""
     reasons: list[str] = []
     breakdown = row.get("e2_breakdown")
     if isinstance(breakdown, Mapping):
@@ -440,7 +315,7 @@ def sizing_reasons(row: Mapping[str, Any]) -> list[str]:
             elif isinstance(value, str) and value.strip():
                 reasons.append(value)
     flags = row.get("e2_flags")
-    if isinstance(flags, Mapping):  # MetricsEngine: {subject: [texts]}, "missing: ..."
+    if isinstance(flags, Mapping):
         for text in flags.get("capex_MUSD") or ():
             if isinstance(text, str) and text.startswith("missing:"):
                 reasons.append(text)
@@ -451,9 +326,6 @@ def sizing_reasons(row: Mapping[str, Any]) -> list[str]:
 
 
 def engine_view(row: Mapping[str, Any]) -> Mapping[str, Any]:
-    """The row the search sees: the row itself, or, for an unsized point, a copy whose
-    stage 1 failed with class ``sizing_failed`` and whose ``costing_failure`` keeps the
-    reasons and E1's own gate status."""
     if not unsized(row):
         return row
     view = copy.deepcopy(dict(row))
@@ -469,7 +341,6 @@ def engine_view(row: Mapping[str, Any]) -> Mapping[str, Any]:
 
 
 def unsized_share(rows: Sequence[Mapping[str, Any]]) -> tuple[int, int]:
-    """(unsized search rows, search rows) of the rows the search has seen."""
     search = [r for r in rows if r.get("origin") in e1.SEARCH_ORIGINS]
     failed = sum(
         1
@@ -480,21 +351,12 @@ def unsized_share(rows: Sequence[Mapping[str, Any]]) -> tuple[int, int]:
 
 
 class _Refused(Exception):
-    """A refusal before HYSYS, with its exit code."""
-
     def __init__(self, code: int, message: str) -> None:
         super().__init__(message)
         self.code = code
 
 
-# -- small helpers ------------------------------------------------------------------------
-
-
 def fork_root() -> Path:
-    """The main checkout (FORK) of the repository this code runs from, also from a git
-    worktree: the parent of git's common directory. The marker folder and the protected
-    files are FORK's, one set per machine. Refused (never a silent fallback to the
-    worktree, whose copies would be the wrong files) when git cannot say."""
     here = pb.repo_root()
     try:
         common = subprocess.run(
@@ -512,7 +374,6 @@ def fork_root() -> Path:
 
 
 def default_protected(root: Path | None = None) -> tuple[Path, ...]:
-    """Each protected oracle case, found by name exactly once under FORK's ``tools``."""
     root = Path(root) if root is not None else fork_root()
     found = []
     for name in PROTECTED_NAMES:
@@ -541,8 +402,6 @@ def _now() -> str:
 
 
 def _override(data: dict, block: str, key: str, value: Any, provenance: str) -> dict:
-    """Set ``<block>.<key>`` (``key`` may be dotted, as ``stopping.hv_window``) in the
-    loaded settings before they are frozen; returns the record of the override."""
     node: Any = data.get(block, {})
     parts = key.split(".")
     for part in parts[:-1]:
@@ -559,9 +418,6 @@ def _override(data: dict, block: str, key: str, value: Any, provenance: str) -> 
 def _optimizer_override(
     data: dict, ranges: Mapping[str, Any], key: str, text: Any
 ) -> dict:
-    """One ``--optimizer KEY=VALUE`` override of the search-size settings (a frozen test
-    workbook is never copied and edited): parsed as the workbook's own value is (a whole
-    number stays whole), inside the workbook row's own range, recorded like ``--seed``."""
     if key == "seed":
         raise _Refused(EXIT_SETTINGS, "the seed is set with --seed, not --optimizer")
     node: Any = data.get("optimizer", {})
@@ -593,19 +449,11 @@ def _optimizer_override(
     return _override(data, "optimizer", key, value, f"launcher:--optimizer {key}")
 
 
-# -- the initial design rule (proposal (A) of A-S1's note; amendment 77) ---------------------
-
 DESIGN_BY_OPTIMIZER = "--optimizer sobol_factor"
-"""``by`` of the record where ``--optimizer sobol_factor`` gives the value: it stands, and the
-rule does not act."""
 DESIGN_BY_EARLIER = "a run folder whose earlier invocations ran before the rule"
-"""``by`` of the record where the run folder's earlier invocations wrote a launcher record
-without the rule's: their value stands, so that the search goes on as it began."""
 
 
 def _earlier_design(run_folder: Path) -> tuple[bool, Mapping[str, Any] | None]:
-    """Whether an earlier invocation of the run folder wrote a launcher record, and the
-    rule's record (``INIT_RULE_KEY``) of the first one that holds it; read before C0."""
     try:
         manifest = RunFolder(run_folder.parent, run_folder.name).read_manifest() or {}
     except RunFolderError as error:
@@ -623,17 +471,9 @@ def _earlier_design(run_folder: Path) -> tuple[bool, Mapping[str, Any] | None]:
 
 
 BACKBONE_RUNS = 5
-"""The backbone's runs, one per subproblem (``engine.config.BackbonePhase.runs``), each of at
-most ``optimizer.backbone_evals_per_run`` rows: a fixed allowance, so that a larger initial
-design takes its rows from the last phase (amendment 153, 153.1, item 4)."""
 
 
 def stored_design_problem(stored: Mapping[str, Any], searched: int, start: int) -> str | None:
-    """Guard 1 (amendment 153, 153.2, item 3): the line for a run folder whose first record of
-    the initial design was made by the rule with other constants, its ``pairs_needed`` not
-    :data:`INIT_RULE_PAIRS_NEEDED` or its value not what this build's rule gives for the same
-    count of searched variables and start; None for a record of this rule, and for a value
-    that the rule did not set (``--optimizer sobol_factor``, a run folder from before it)."""
     if stored.get("by") != INIT_RULE_BY:
         return None
     want = initial_design_factor(searched, start)
@@ -652,13 +492,6 @@ def stored_design_problem(stored: Mapping[str, Any], searched: int, start: int) 
 def design_budget_lines(
     record: Mapping[str, Any], *, budget: int, morris_r: int, evals_per_run: int
 ) -> list[str]:
-    """Guard 2 (amendment 153, 153.2, item 4): the rows before the backbone (the base row, the
-    Morris rows and the Sobol rows) against the solve budget, as a range over the variables
-    that A2 may keep (every searched variable up to ``KEEP_DEFAULT``; from ``KEEP_DEFAULT`` to
-    ``E4_OFFER`` above it, more only where under-sampled ones are kept), and the rows that
-    remain for the last phase after :data:`BACKBONE_RUNS` full backbone runs. A warning where
-    the budget does not exceed the rows before the backbone, and one where no row may remain
-    for the last phase (item 7 of ``record_check``). Lines only: no refusal, no record."""
     n, factor = record["searched"], record["value"]
     kept = range(min(n, KEEP_DEFAULT), min(n, E4_OFFER) + 1)
     morris = morris_r * (n + 1)
@@ -714,27 +547,6 @@ def initial_design(
     ranges: Mapping[str, Any],
     try_of_record: bool = False,
 ) -> tuple[dict[str, Any], dict | None, list[str]]:
-    """This invocation's ``optimizer.sobol_factor`` (amendment 77): the rule's record for the
-    launcher's record (``INIT_RULE_KEY``) and the override that sets it in ``data`` before C0
-    freezes it, or None where ``start`` (the workbook's value, or ``--optimizer``'s) stands.
-    The launcher calls it for the engine arm only: the baseline arms have no Sobol design
-    and no eps pairs.
-
-    The run folder's first record holds the value: a resume reads it there and computes
-    nothing, and a count of searched variables or a start other than the stored ones, or an
-    ``--optimizer sobol_factor`` other than the stored value, is refused (exit 4). A first
-    invocation takes :func:`initial_design_factor` of the number of searched variables,
-    inside the workbook row's range (else exit 2), unless ``--optimizer sobol_factor`` gives
-    the value (``explicit``): it stands, and the rule does not act. A run folder whose
-    earlier invocations ran before the rule keeps its start, as they ran. The frozen
-    settings then hold the value with its provenance, which F1 reads as every setting of
-    the run.
-
-    Guard 1 (amendment 153, 153.2, item 3): a stored record made by the rule with other
-    constants (:func:`stored_design_problem`) is refused under ``try_of_record`` (exit 4),
-    with a line that says to start a fresh run folder with a dry run on this build; without
-    it the stored value stands and the line comes back as a warning, the third item returned
-    (the design's lines, printed after :func:`design_lines`)."""
     earlier, stored = _earlier_design(run_folder)
     cautions: list[str] = []
     if stored is not None:
@@ -795,9 +607,6 @@ def initial_design(
 
 
 def design_lines(record: Mapping[str, Any]) -> list[str]:
-    """The two lines of the dry run and the run's log on the initial design (amendment 77,
-    condition (d)): its ``sobol_factor`` and where the value comes from; then why the design
-    was enlarged, or that it was not."""
     n, start, value = record["searched"], record["start"], record["value"]
     needed, floor = record["pairs_needed"], record["pairs_floor"]
 
@@ -834,13 +643,7 @@ def design_lines(record: Mapping[str, Any]) -> list[str]:
     return lines
 
 
-# -- the baseline arms -----------------------------------------------------------------------
-
-
 def design_points(kind: str, spec: SearchSpec, n: int, seed: int) -> list[dict[str, float]]:
-    """``n`` seeded points over the searched variables' bounds, the held ones at
-    ``initial``: uniform (``random``) or a Latin hypercube with one stratum per point
-    (``lhs``)."""
     if kind not in ("random", "lhs"):
         raise ValueError(f"no design {kind!r}")
     searched = [c for c in spec.candidates if c.searched]
@@ -872,9 +675,6 @@ def baseline_search(
     budget: int,
     seed: int,
 ) -> str:
-    """The base row, then seeded points (origin ``init``) through the same E1 until its
-    search rows reach ``budget``; returns the stop rule."""
-
     def count() -> int:
         return sum(1 for r in rows() if r.get("origin") in e1.SEARCH_ORIGINS)
 
@@ -889,12 +689,7 @@ def baseline_search(
     return STOP_BUDGET if count() >= budget else STOP_DESIGN
 
 
-# -- the light gate (RULES.md section 5) ---------------------------------------------------
-
-
 class LightGate:
-    """The marker and the protected hashes around one HYSYS use."""
-
     def __init__(
         self,
         marker: Path,
@@ -917,8 +712,6 @@ class LightGate:
         self.written = False
 
     def foreign_markers(self) -> list[str]:
-        """Every marker in the marker's folder and its ``notes_*`` siblings (RULES.md:
-        no ``logs\\notes_<A|B>\\HYSYS_IN_USE_*.md`` on this machine)."""
         folder = self.marker.parent
         folders = {folder}
         if folder.parent.is_dir():
@@ -928,7 +721,6 @@ class LightGate:
         )
 
     def check(self) -> None:
-        """Refuse a foreign marker and a missing protected file; hash the files."""
         held = self.foreign_markers()
         if held:
             raise _Refused(
@@ -969,7 +761,7 @@ class LightGate:
             *(f"- {p}: {h}" for p, h in self.before.items()),
             "",
         ]
-        try:  # an exclusive create: two launchers cannot both hold the marker
+        try:
             with open(self.marker, "x", encoding="utf-8") as handle:
                 handle.write("\n".join(lines))
         except FileExistsError:
@@ -985,11 +777,6 @@ class LightGate:
                     handle.write(f"- {k}: {v}\n")
 
     def close(self, left_behind: Sequence[Any] = ()) -> list[str]:
-        """Hash the protected files again, print the comparison, write a STOP line on a
-        change, and remove the marker whatever happens, unless a HYSYS of the run is left
-        behind (``left_behind``: its process ids): then the marker stays, with a line that
-        says so (RULES.md section 5: a HYSYS left behind keeps the marker); returns the
-        changed paths. A file that cannot be read now counts as CHANGED (fail-safe)."""
         changed: list[str] = []
         if left_behind and self.written:
             line = (
@@ -1040,11 +827,6 @@ class LightGate:
 def screening_basis_step(
     *, costing: str, basis_path: Path, served: bool, failed: bool, write: Callable[[], Any]
 ) -> None:
-    """The screening basis at the run's first base row (review of the launcher, S4): with
-    the screening estimate and no basis in the run folder, it is written now, before any
-    stop at that row (an unsized base row may decide no basis: then nothing is written and
-    the stop that follows names the row); a base row served from the ledger with no basis
-    is the named stop :class:`AskHaochen`, since this process's engine priced no row."""
     if costing != "screening" or Path(basis_path).exists():
         return
     if served:
@@ -1061,12 +843,6 @@ def screening_basis_step(
 
 
 def left_behind(table: Any, before: frozenset[int] | None, sessions: Sequence[Any]) -> list[Any]:
-    """The HYSYS processes of this run that still run at its end (review of the launcher,
-    finding B1): each session's own process id that the session kept because it could not
-    end it, and every AspenHysys.exe that runs now (or whose thread count cannot be read)
-    and did not run before the run's first start (a start that returned late, with its
-    ownership unverified, holds no id of its own). A census that cannot be read now counts
-    as a HYSYS left behind (fail-safe: the marker stays)."""
     found: set[Any] = {
         s.own_pid for s in sessions if isinstance(getattr(s, "own_pid", None), int)
     }
@@ -1086,16 +862,8 @@ def left_behind(table: Any, before: frozenset[int] | None, sessions: Sequence[An
     return sorted(found, key=str)
 
 
-# -- the run -------------------------------------------------------------------------------
-
-
 F2_HAND_FILES: tuple[str, ...] = ("design_basis.json", "modelling_register.json")
-"""The two hand-written files from which F2 writes its bench report (a bench run places
-them in its run folder; a chain run has neither)."""
 BENCH_MODULE = "the bench launcher, the module run_search_strict of the repository's bench tools folder"
-"""The bench module named in words, never as a command line or a path: the chain's code
-holds no command that starts a bench module (P-S1's no-cs4 audit follows a command line
-written in a string of the chain; its request of 3 Dec, about 00:10)."""
 BENCH_F2_REFUSAL = (
     "this run folder holds F2's two hand-written files ({files}), and no bench costing is "
     "registered in this process: E1 would label the search with the chain's label, and F2's "
@@ -1103,8 +871,6 @@ BENCH_F2_REFUSAL = (
     "a bench run with " + BENCH_MODULE + ", which registers the bench costing first "
     "(amendment 19, 19.3, D3; ruling (a) of 2 Dec)"
 )
-"""The refusal (exit 2, before any HYSYS start) of a bench run started without the bench
-module: the search label depends on the costing registered when E1 reads it."""
 BENCH_BASE_REFUSAL = (
     "this plain base holds no hand-over note (handover.json), so it is a bench base, and no "
     "bench costing is registered in this process: E1 would label a search with the chain's "
@@ -1113,10 +879,6 @@ BENCH_BASE_REFUSAL = (
     "at any arm and a dry run too, with " + BENCH_MODULE + ", which registers the bench "
     "costing first (amendment 38, 38.2 (i))"
 )
-"""The refusal (exit 2, right after the base is loaded, before any HYSYS start) of a run on a
-bench base without a registered costing, whatever the run folder holds: at the engine arm F1
-writes F2's bench report for every base without ``handover.json`` (step 9). 38.2 (i) names no
-arm, so a run at another arm and a dry run are refused the same way."""
 BENCH_HOOK_REFUSAL = (
     "this plain base holds no hand-over note (handover.json), so it is a bench base, whose F1 "
     "and F2 at the engine arm write the bench report; the launcher loads no module of the "
@@ -1124,33 +886,18 @@ BENCH_HOOK_REFUSAL = (
     "every run on a bench base, at any arm and a dry run too, with " + BENCH_MODULE + ", "
     "which hands them over (amendment 28, 28.2, item 2 (iii))"
 )
-"""The refusal (exit 2, right after the base is loaded and the costing checked, before any
-HYSYS start) of a run on a bench base without ``finish_bench``, or with one that cannot be
-called (A-S1's review of proposal 2, finding 2) or cannot take step 9's call (A-S3's review
-of proposal 2, nit 1). As for :data:`BENCH_BASE_REFUSAL`, no arm is named: every run on a
-bench base starts from the bench module, which hands them over."""
 F1_NO_OUTCOME = (
     "F1 and F2 returned no outcome, so there is no front and no report (for a bench base, the "
     "finish_bench handed over is not F1 and F2 of a bench base)"
 )
-"""F1's failure (exit 9, the search stored) when step 9's F1 returns None: a ``finish_bench``
-that is not ``pareto_run.finish_nominal_search``, such as the chain module's copy of F1
-called with ``bench_report=True``, which runs off the end of its cut (A-S1's review of
-proposal 2, finding 2). Neither F1 that the launcher uses returns None."""
 
 
 def _require_outcome(outcome: Any) -> None:
-    """Step 9: F1's failure (a ``ValueError`` with :data:`F1_NO_OUTCOME`, which step 9 takes
-    as F1's error, exit 9) when F1 returned None."""
     if outcome is None:
         raise ValueError(F1_NO_OUTCOME)
 
 
 def _front_counts(outcome: Any) -> dict[str, Any] | None:
-    """``front.counts`` of the JSON line and of ``paper_summary.json`` (``STRUCTURE.md`` 4.10;
-    amendment 157, 157.3, item 2): :func:`paper_log.front_counts` of F1's delivery, null where
-    F1 wrote no delivery, and ``{"error": "Class: text"}`` where the count fails. The counts
-    are printed and never checked, so they never change the exit code."""
     try:
         delivery = outcome.delivery
         if delivery is None:
@@ -1168,10 +915,6 @@ def _front_counts(outcome: Any) -> dict[str, Any] | None:
 
 
 def _takes_step_9s_call(hook: Any, verify_front: bool) -> bool:
-    """Step 1: whether ``hook``, F1 and F2 of a bench base, can be called and takes step 9's
-    call, ``(search_dir, run_id=..., evaluator=..., bench_report=True)``, the evaluator only
-    with the cold verification (A-S3's review of proposal 2, nit 1). A hook whose signature
-    cannot be read does not."""
     if not callable(hook):
         return False
     evaluator = {"evaluator": None} if verify_front else {}
@@ -1182,11 +925,6 @@ def _takes_step_9s_call(hook: Any, verify_front: bool) -> bool:
     return True
 
 COSTINGS: tuple[str, ...] = ("screening",)
-"""``--costing``: A-S2's screening estimate by equipment class, priced by the chain's
-cost engine (``cost_engine``). The strict engine of before the sprint is a bench engine:
-the launcher imports no strict cost module, and a bench run that needs it runs through
-the bench launcher (:data:`BENCH_MODULE`), which gives the launcher its engine (amendment
-19, 19.3, D3)."""
 
 
 FOLD_SIZED_FROM_OWN_READS: tuple[str, ...] = (
@@ -1197,21 +935,10 @@ FOLD_SIZED_FROM_OWN_READS: tuple[str, ...] = (
     "compressor",
     "column",
 )
-"""The screening kinds whose row is sized from a read keyed by its own unit: a duty (a heater,
-a cooler, a fired heater; a column's condenser and reboiler), a power (a pump, a compressor) or
-a column's stage count (the screening build of ``cost_engine.MetricsEngine``). A fold cannot
-hold such a row, as the manifest keys those reads by the objects (:func:`fold_screening_units`;
-amendment 165, (c))."""
 
 
 @dataclass(frozen=True)
 class ScreeningFold:
-    """What :func:`fold_screening_units` gives: the screening engine's plan; each D0 unit that
-    holds units of the manifest other than itself, with them (``folded``); the rows of the cost
-    table without a cost item that no unit of the manifest names (``unnamed``); each bed
-    variable (id, bed) that no plug-flow row of the plan prices (``unpriced``); the lines to
-    print; and the fold map, each folded unit of the manifest with its row (``fold_map``)."""
-
     plan: Any
     folded: Mapping[str, tuple[str, ...]]
     unnamed: tuple[str, ...]
@@ -1228,48 +955,12 @@ def fold_screening_units(
     beds: Sequence[tuple[str, str]] = (),
     provisional: Mapping[str, Any] | None = None,
 ) -> ScreeningFold:
-    """The screening engine's plan with each unit of the manifest on its one row of the cost
-    table (amendment 165, the order for A-S1, (a) to (c); amendment 166, 166.1, item 3).
-
-    The cost table holds one row per unit of D0's handle table (A-S2's ``build_cost_table``
-    over ``units_from_d0``); the plan holds one unit per unit of the manifest
-    (``cost_engine.plan_from_manifest``). Where D0 substituted a unit by several objects
-    (``handle_table.units.<id>.objects``, written with ``substituted_by``), the spec loop's
-    manifest may name each object as a unit of its own, by the object's HYSYS name. A unit of
-    the manifest is on the row of the D0 unit of its id, or on the row of the D0 unit whose
-    ``objects`` name it (``hysys_name``); the plan's ``units`` then hold that D0 unit once. No
-    unit name is read from anything but these two records. Nothing else of the plan changes:
-    every energy stream keeps its key and its unit, so E1's reads, OpEx and CO2e stay the
-    manifest's, and a plug-flow row is sized from its beds by their HYSYS names, as E1 writes a
-    bed variable's volume. Where nothing folds, the plan comes back as it came (the engine's
-    configuration hash does not change).
-
-    Refused (exit 2), each problem with its names, none hidden by another: an operation that
-    stands twice in D0's handle table (under two units, or twice under one); a unit of the
-    manifest that is no unit of D0's handle table and no object of a substituted unit; a unit
-    of the manifest that is a unit of D0's handle table and also an object of another one; a
-    unit of D0's handle table that the manifest names both by its id and by its objects (it
-    would be costed twice); a folded row sized from a read keyed by its own unit
-    (:data:`FOLD_SIZED_FROM_OWN_READS`); a folded unit of the manifest that carries what the
-    cost table reads under a unit of D0's handle table only (a stage count, a column's
-    condenser or reboiler, or a compressor's efficiency); a priced row that no unit of the
-    manifest reaches (the engine would leave its CapEx out). A folded unit's own energy stream
-    keeps its key: E1 reads it, OpEx and CO2e price it by its utility, and the row it folds
-    into reads no duty, power or utility (a row that does is refused). The fold's line names
-    each such stream with its utility and any D0 tag that the manifest names provisional for
-    it (``provisional``, from ``utilities_from_manifest``): no row reads either, as the kinds
-    of row that a fold keeps take no class from a utility (amendment 168, 168.3, item 6 (3)).
-    Named in a line, not refused: a row without a cost item that no unit of the manifest
-    names. ``beds`` (each
-    bed variable's id and bed, :func:`bed_variables_of`) only names the variables that write a
-    folded row, and those whose bed no kept plug-flow row prices (``unpriced``). A plan or a
-    table of another kind passes through untouched: the engine names it."""
     if not isinstance(plan, cost_engine.EnginePlan) or not isinstance(table, Mapping):
         return ScreeningFold(plan, {}, (), (), ())
     handles = d0_record.get("handle_table") if isinstance(d0_record, Mapping) else None
     entries = handles.get("units") if isinstance(handles, Mapping) else None
-    stands: dict[str, list[str]] = {}  # each operation of D0's handle table: its units, repeated
-    owner: dict[str, str] = {}  # each object of a substituted unit: that unit
+    stands: dict[str, list[str]] = {}
+    owner: dict[str, str] = {}
     substituted: dict[str, Any] = {}
     for unit_id, entry in sorted(entries.items()) if isinstance(entries, Mapping) else ():
         if not isinstance(entry, Mapping):
@@ -1367,7 +1058,7 @@ def fold_screening_units(
     written: dict[str, list[str]] = {}
     for variable_id, bed in beds:
         written.setdefault(bed, []).append(variable_id)
-    tags = provisional or {}  # a D0 tag that the manifest names provisional, by unit
+    tags = provisional or {}
     lines = []
     for row, units in folded.items():
         specs = table[row]
@@ -1420,9 +1111,6 @@ def fold_screening_units(
 
 
 def bed_variables_of(parsed: Any) -> tuple[tuple[str, str], ...]:
-    """Each variable that writes a bed's volume (E1's write kind ``bed_length``), as its id and
-    the bed's HYSYS name (the key of E1's ``bed_volumes_m3``). A variable that E1 cannot write
-    is left to E1's own refusal."""
     found = []
     for variable in getattr(parsed, "variables", None) or ():
         try:
@@ -1444,21 +1132,10 @@ def _default_engine(
     bed_variables: Sequence[tuple[str, str]] | None = None,
     echo: Callable[[str], Any] | None = None,
 ) -> Any:
-    """E2's engine from the frozen settings and the energy plan (brief section 7.4):
-    A-S2's screening factory (``screening_sizing.build_cost_table`` over the plain
-    base's D0 record, each energy unit's utility the manifest's, then the chain's
-    ``cost_engine.MetricsEngine(..., costing_scope="screening")``). Never a silent
-    fallback: a screening estimate that is
-    not on this tree is refused. A run resumed in a new process rebuilds the screening
-    engine with the material classes its base row fixed (``basis_path``, A-S2's request
-    under amendment 1, rule 1). The engine's plan is :func:`fold_screening_units`'s (amendment
-    165): its lines go to ``echo``, and a bed variable (``bed_variables``, from
-    :func:`bed_variables_of`) that no plug-flow row prices is refused, as its volume would cost
-    nothing."""
-    if costing not in COSTINGS:  # D3: a bench engine comes from a bench module
+    if costing not in COSTINGS:
         raise _Refused(EXIT_SETTINGS, f"--costing is one of {', '.join(COSTINGS)}, not {costing!r}")
     try:
-        from sketch2sim.optim import screening_sizing  # A-S2's, from the merge on
+        from sketch2sim.optim import screening_sizing
     except ImportError:
         raise _Refused(
             EXIT_SETTINGS,
@@ -1472,18 +1149,12 @@ def _default_engine(
             "the screening estimate on this tree reads no utility from the manifest "
             "(A-S2's utilities_from_manifest, amendment 19, 19.2, point 3): merge it",
         )
-    # each energy unit's utility is the manifest's (amendment 19, 19.2, point 4): a D0 tag
-    # that differs from it yields only where the manifest names that tag provisional
     utilities, provisional = reader(base.manifest)
     table = screening_sizing.build_cost_table(
         screening_sizing.units_from_d0(base.d0_record),
         utilities=utilities,
         provisional=provisional,
     )
-    # amendments 165 and 166: each unit of the manifest on its one row (a unit that D0
-    # substituted by objects, which the manifest names as units of their own, is priced once);
-    # a priced row is never left out (a stop), a row without a cost item only with a line, and
-    # a bed variable that costs nothing stops before the search
     fold = fold_screening_units(
         energy_plan, base.d0_record, table, beds=bed_variables or (), provisional=provisional
     )
@@ -1502,7 +1173,7 @@ def _default_engine(
         stored = json.loads(Path(basis_path).read_text(encoding="utf-8"))
         resumed["material_classes"] = stored["material_classes"]
     held = _held_bed_volumes(screening_sizing, base)
-    if held:  # a base made by the chain holds each bed's volume (A-S2's request, 15:01)
+    if held:
         resumed["base_bed_volumes_m3"] = held
     return cost_engine.MetricsEngine(
         settings=settings,
@@ -1514,9 +1185,6 @@ def _default_engine(
 
 
 def _launcher_engine(costing: str, basis_path: Path) -> Callable[..., Any]:
-    """The launcher's own engine (no ``make_engine`` given): :func:`_default_engine`, looked up
-    at each call (a test may replace it), with step 4's keywords that it takes."""
-
     def make(settings: Any, plan: Any, base: Any, **more: Any) -> Any:
         target = _default_engine
         given = {k: v for k, v in more.items() if _accepts_keyword(target, k)}
@@ -1536,11 +1204,6 @@ def _accepts_keyword(target: Any, name: str) -> bool:
 
 
 def _held_bed_volumes(screening_sizing: Any, base: pb.PlainBase) -> dict[str, float]:
-    """The base folder's bed volumes (``physical.json``, ``volume_m3``), read by A-S2's one
-    reader ``screening_sizing.base_bed_volumes``, for ``MetricsEngine(base_bed_volumes_m3=)``.
-    A base without them (the bench base) gives ``{}``: the engine and its configuration stay
-    as they were. A base with them on a tree whose estimate cannot take them is refused,
-    never priced without its beds."""
     beds = (base.physical or {}).get("beds") or ()
     if not any(isinstance(b, Mapping) and pb.BED_OPTIONAL_KEYS[0] in b for b in beds):
         return {}
@@ -1559,9 +1222,6 @@ def _held_bed_volumes(screening_sizing: Any, base: pb.PlainBase) -> dict[str, fl
 
 
 def session_restart_defaults() -> tuple[bool, int, float, float]:
-    """Whether this tree's ``HysysSession`` takes :data:`RESTART_KEYWORDS`, with its own
-    defaults of the restart limit in a row, the wait step and the longest wait (a tree
-    without them: 3 restarts and no wait)."""
     try:
         from sketch2sim.optim.hysys import HysysSession
     except ImportError:
@@ -1574,11 +1234,6 @@ def session_restart_defaults() -> tuple[bool, int, float, float]:
 
 
 def overrun_s(timeout_s: float, restart_limit: int, wait_step_s: float, wait_max_s: float) -> float:
-    """One evaluation's overrun of the wall deadline by E1's own limits (E1 checks no wall
-    deadline inside one evaluation): eval_timeout_s with one retry, then up to
-    ``restart_limit`` HYSYS restarts in a row at the session's limits
-    (:data:`SESSION_LIMITS_S`), each after the first waiting ``wait_step_s`` times
-    (n - 1), at most ``wait_max_s`` (amendment 22, 22.3, items 9 and 13)."""
     waits = sum(min(wait_step_s * (n - 1), wait_max_s) for n in range(2, restart_limit + 1))
     return 2.0 * timeout_s + restart_limit * sum(SESSION_LIMITS_S) + waits
 
@@ -1592,15 +1247,6 @@ def copy_session(
     watchdog: Watchdog | None = None,
     **options: Any,
 ) -> Any:
-    """The real ``HysysSession`` that opens only the working copy, after checking its
-    SHA-256 before every open and every reopen of a restart (the M2 driver's
-    ``M2Session.open`` guard), with the session's own log in the run folder.
-    ``on_pid`` gets the process id of each start the session logs, as soon as it is
-    logged (the launcher writes it into the marker, before any row of a restart is
-    stored). With ``watchdog``, each start (the first and every restart's) runs under its
-    tight bound: the session's start limit and process-id wait, plus
-    :data:`WATCH_START_MARGIN_S`. ``options`` go to ``HysysSession`` (tests give the fake's
-    table and dispatch)."""
     import threading
 
     from sketch2sim.optim.hysys import HysysSession, SessionError
@@ -1608,7 +1254,7 @@ def copy_session(
     copy_path = Path(copy_path).resolve()
     lock = threading.Lock()
 
-    def log(event: str, fields: dict) -> None:  # the session's timer thread calls it too
+    def log(event: str, fields: dict) -> None:
         if log_path is not None:
             line = json.dumps({"at": _now(), "event": event, **fields}, default=str)
             with lock, open(log_path, "a", encoding="utf-8") as handle:
@@ -1617,7 +1263,7 @@ def copy_session(
             try:
                 on_pid(fields.get("pid"))
             except Exception:  # noqa: BLE001 - noting the id must never break a start;
-                pass  # the launcher notes it again after the start and after each restart
+                pass
 
     class CopySession(HysysSession):
         def start(self) -> None:
@@ -1638,8 +1284,6 @@ def copy_session(
 
 
 def _default_lookup(session: Any, base: pb.PlainBase) -> Any:
-    """The lookup of every evaluation (STRUCTURE.md 3.2): ``base_lookup``, built from the
-    base folder's lookup plan alone."""
     return base_lookup.case_lookup(session, base.lookup_plan())
 
 
@@ -1649,9 +1293,6 @@ def _check_engine(engine: Any) -> None:
     version = getattr(engine, "version", None)
     if not isinstance(version, str) or not version.strip():
         raise _Refused(EXIT_SETTINGS, "the metrics engine declares no version")
-    # the scoped and study versions are those that a costing module outside the chain
-    # registers (metrics.registered_costing, amendment 19, 19.3, D2): none in a chain
-    # process, which loads no strict cost module (D3)
     registered = (getattr(metrics, "registered_costing", None) or (lambda: None))()
     registered = registered if isinstance(registered, Mapping) else {}
     scoped = {*(registered.get("scoped_versions") or ()), registered.get("full_study_version")}
@@ -1668,8 +1309,6 @@ def _check_engine(engine: Any) -> None:
 
 
 def chain_basis(base: pb.PlainBase) -> dict[str, Any]:
-    """The basis of F2's report for a base made by the chain (brief A-S1, intake, task 5):
-    from its hand-over note and its gate inputs, never from a hand-written file."""
     note = base.handover or {}
     choices = [c for c in note.get("choices") or () if isinstance(c, Mapping)]
     package = next((c.get("value") for c in choices if c.get("what") == "package"), None)
@@ -1681,8 +1320,6 @@ def chain_basis(base: pb.PlainBase) -> dict[str, Any]:
         "components": list(base.gate_inputs.component_order),
         "origin_counts": dict(note.get("origin_counts") or {}),
         "choices": choices,
-        # amendment 23, R40: each energy stream that D0 removed; None for a base whose
-        # note was exported before the record of them
         pb.HANDOVER_REMOVED: (
             [dict(e) for e in note[pb.HANDOVER_REMOVED] if isinstance(e, Mapping)]
             if isinstance(note.get(pb.HANDOVER_REMOVED), list)
@@ -1692,9 +1329,6 @@ def chain_basis(base: pb.PlainBase) -> dict[str, Any]:
 
 
 def science_reads(engine: Any, base: pb.PlainBase) -> dict[str, dict[str, Read]]:
-    """E1's raw read plan, as the M2 driver's science reads build it: every entry of
-    ``engine.read_plan()`` by group and key, plus one bed-outlet temperature per bed of
-    the plain base (``bed_T_out_C``, a group E1 fills from its caller's plan only)."""
     plan: dict[str, dict[str, Read]] = {}
     for entry in engine.read_plan():
         group, key = entry["group"], entry["key"]
@@ -1711,21 +1345,12 @@ def science_reads(engine: Any, base: pb.PlainBase) -> dict[str, dict[str, Read]]
     return plan
 
 
-# -- the agents behind one seam (brief step 7; amendment 6, A-S1 item 3) ------------------
-
-
 class NotOfRecord(e1.EvaluatorStop):
-    """With the switch for the tries of record: A1, A2 or A3 took its fallback, so the
-    run cannot count; it ends at once (exit 11) and is kept as a step."""
+    pass
 
 
 @dataclass(frozen=True)
 class AgentHooks:
-    """A1 to A3 behind one seam, so the launcher's wiring is tested with stand-ins and
-    B-S2's modules (A1 to A3, the harness's context and ``summarize``) come with the
-    merge. A1's, A2's and A3's outcomes carry ``source``, ``call_id`` and
-    ``fallback_reason``; the launcher writes no prompt and no DEFAULT rule."""
-
     context: Callable[[Path, bool], Any]
     propose_variables: Callable[[Path, Path | None, Any], tuple[Mapping[str, Any], Any]]
     make_e4_chooser: Callable[[Any], Callable[..., Any]]
@@ -1734,26 +1359,12 @@ class AgentHooks:
     llm_timeout_s: float
     pin_deadlines_s: Mapping[str, float]
     a3_input_error: type[BaseException] = ValueError
-    """A3's own refusal of its inputs (B-S2's ``A3InputError``): recorded as not run; any
-    other error of A3 is recorded as an error, which a try of record does not pass."""
     wired_card_agents: tuple[str, ...] | None = None
-    """The agents whose cards are wired in this commit: the harness's ``WIRED_CARD_AGENTS``
-    (B-S2), None where the harness names none. ``--cards`` naming an agent outside it is
-    refused (exit 2; amendment 126, item 2)."""
     find_record: Callable[[Path, str], Path] | None = None
-    """The harness's ``find_record(log_dir, call_id)`` (B-S2): the path of a call's record in
-    the agents' folder, from which A1's cards per variable are read where ``--cards`` names
-    ``a1`` (:data:`A1_CARDS_KEY`); None where the harness has none."""
 
 
 @dataclass(frozen=True)
 class A4Hooks:
-    """A4 behind one seam (stream A-S3): ``make_observer`` takes the keywords of
-    ``monitor.A4Observer``, ``make_drill(after_rows)`` is ``monitor.CrashDrill``,
-    ``make_decider(ctx)`` is ``a4_correction.make_decider``, ``stop_type`` is
-    ``monitor.A4Stop`` (an ``EvaluatorStop`` with ``reason``). The observer goes to
-    ``monitor.guarded_search(..., observer=...)``."""
-
     make_observer: Callable[..., Any]
     make_drill: Callable[[int], Any]
     make_decider: Callable[[Any], Any]
@@ -1777,21 +1388,11 @@ A4_COUNTS: tuple[str, ...] = (
     "restarts_by_g1",
     "drill",
 )
-"""The counts of ``a4_summary.json`` (format ``a-s3-a4-summary-1``) that
-``paper_summary.json`` carries (A-S3's request 5). ``withheld`` came later (A-S3's
-01df8e9: the actions withheld from A4's menu, counted by trigger kind and action, once per
-trigger, such as ``stop`` at a cluster in the engine's last phase), so that the summary a
-paper cites shows how often a stop was withheld; a summary written before it reads as
-:data:`A4_COUNTS_ABSENT` says."""
 
 A4_COUNTS_ABSENT: dict[str, Any] = {"withheld": {}}
-"""What a count that an older ``a4_summary.json`` lacks reads as: no action withheld, a
-zero and never an error. A count not named here reads as None, as before."""
 
 
 def default_a4_hooks() -> A4Hooks:
-    """A-S3's observer, crash drill and A4: refused while they are not on this tree (they
-    are not in merge 1; the integration tree holds them)."""
     names = ("A4Observer", "CrashDrill", "A4Stop")
     missing = [n for n in names if not hasattr(monitor, n)]
     if missing:
@@ -1817,8 +1418,6 @@ def default_a4_hooks() -> A4Hooks:
 
 
 def a4_counts(search_dir: Path, summary_file: str) -> dict[str, Any] | None:
-    """The counts of ``<search folder>/a4_summary.json`` for ``paper_summary.json``, or
-    None when the run made no A4 summary; an unreadable file is named, never patched."""
     path = Path(search_dir) / summary_file
     if not path.is_file():
         return None
@@ -1833,10 +1432,6 @@ def a4_counts(search_dir: Path, summary_file: str) -> dict[str, Any] | None:
 
 
 def _json_value(value: Any) -> Any:
-    """``value`` as ``search.json`` takes it (``SearchRecord.update`` writes with
-    ``allow_nan=False``): a numpy scalar or array as its Python value, a tuple as a list, a
-    mapping's keys as text, a non-finite number as its text (``"inf"``, ``"-inf"``, ``"nan"``)
-    and any other object as its text."""
     if isinstance(value, np.ndarray):
         value = value.tolist()
     elif isinstance(value, np.generic):
@@ -1853,16 +1448,6 @@ def _json_value(value: Any) -> Any:
 
 
 def backbone_runs(events: Any) -> list[dict[str, Any]]:
-    """Each backbone run's report among an engine search's ``events`` (``result.events``: the
-    entries with the key ``backbone_run``, as ``engine/loop.py``'s ``_report_backbone`` appends
-    them), as ``search.json`` takes it (``_json_value``), with two keys added (the advising
-    session's ruling of 3 Dec 2026, 02:51): ``n``, the variables E4 kept, as the length of the
-    run's first point in unit coordinates (``first_unit``, the engine's own count of the
-    interpolation set, ``2 * len(first_unit) + 1``), else of its selected start; and
-    ``model_steps`` = max(0, ``objective_calls`` - (2n + 1)): COBYQA's first 2n + 1 calls build
-    its interpolation set, each later call is a model-based step (A-S1's note, "The backbone's
-    model-based steps"). Both are null where the report gives no point or no whole number of
-    calls; the list is empty where no backbone run ran."""
     runs: list[dict[str, Any]] = []
     for event in events or ():
         if not isinstance(event, Mapping) or "backbone_run" not in event:
@@ -1881,8 +1466,6 @@ def backbone_runs(events: Any) -> list[dict[str, Any]]:
 
 
 def session_log_events(path: Path) -> list[dict[str, Any]]:
-    """The events of one session log (``work/<run id>/session_log.jsonl``), in order; a
-    line that is not a JSON object is left out; no file: none."""
     path = Path(path)
     if not path.is_file():
         return []
@@ -1910,19 +1493,6 @@ def use_beside_limits(
     backbone_runs: Sequence[Mapping[str, Any]] | None,
     calls_per_run: Any,
 ) -> list[dict[str, Any]]:
-    """Each use of the run beside its limit, for ``paper_summary.json``'s key
-    :data:`paper_log.USE_KEY` (amendment 23, 23.8, A-S1, item 5; R41; Haochen's point 6), in
-    this order: the search rows of each phase (E1's search origins; no limit) and in all
-    beside the solve budget; this invocation's wall minutes beside its deadline; this
-    invocation's HYSYS restarts in all (no limit) and the most in a row beside the restart
-    limit (the session log's ``restart`` events, whose ``count`` is the restart's place in a
-    row with no completed solve; F1's session logs into the same file); A4's calls,
-    seconds and restarts beside its caps (``max_calls``, ``a4_wall_cap_s`` and, by amendment
-    26, 26.3, item 1, ``max_restarts_by_a4``), only where A4's observer ran (``a4``: the
-    counts of ``a4_summary.json``); each backbone run's calls beside the calls per run, one
-    per entry of ``backbone_runs`` (the engine's events where the search was entered, else
-    the list stored in ``search.json``). A use or a limit that is not known is null."""
-
     def entry(what: str, use: Any, limit: Any, unit: str) -> dict[str, Any]:
         return {"what": what, "use": use, "limit": limit, "unit": unit}
 
@@ -1946,7 +1516,6 @@ def use_beside_limits(
         caps = a4_caps or {}
         out.append(entry("A4 calls", a4.get("calls"), caps.get("max_calls"), "calls"))
         out.append(entry("A4 seconds", a4.get("a4_wall_s"), caps.get("a4_wall_cap_s"), "s"))
-        # amendment 26, 26.3, item 1: A4's restarts beside their cap
         out.append(entry("A4 restarts", a4.get("restarts_by_a4"), caps.get("max_restarts_by_a4"), "restarts"))
     for run in backbone_runs or ():
         out.append(
@@ -1956,8 +1525,6 @@ def use_beside_limits(
 
 
 def g1_restart_pids(row: Mapping[str, Any]) -> list[int]:
-    """The process ids of G1's restarts in one E1 row (``g1_events``: an event
-    ``restart`` with outcome ``reopened`` and an integer ``pid``)."""
     events = row.get("g1_events")
     pids = []
     for event in events if isinstance(events, list) else ():
@@ -1975,7 +1542,6 @@ def g1_restart_pids(row: Mapping[str, Any]) -> list[int]:
 
 
 def default_agent_hooks() -> AgentHooks:
-    """B-S2's agents and harness: refused while they are not on this tree."""
     try:
         from sketch2sim.optim.agents import _harness, a1_variables, a2_strategy, a3_tradeoff
     except ImportError as error:
@@ -1988,7 +1554,7 @@ def default_agent_hooks() -> AgentHooks:
 
     def propose(base_folder: Path, skeleton: Path | None, ctx: Any) -> tuple[Mapping, Any]:
         inputs = a1_variables.load_base_inputs(base_folder, skeleton)
-        result = a1_variables.propose(inputs, ctx, reader=None)  # base values: see A1
+        result = a1_variables.propose(inputs, ctx, reader=None)
         return result.variables_json, result.outcome
 
     def tradeoff(folder: Path, rows: Sequence[Mapping], base_case_id: str, ctx: Any) -> Any:
@@ -2009,16 +1575,12 @@ def default_agent_hooks() -> AgentHooks:
 
 
 def wired_agents(value: Any) -> tuple[str, ...] | None:
-    """The harness's ``WIRED_CARD_AGENTS`` as a tuple of names; None where it is missing or is
-    not a collection of names (then no agent counts as wired)."""
     if isinstance(value, (tuple, list, set, frozenset)) and all(isinstance(n, str) for n in value):
         return tuple(value)
     return None
 
 
 def unwired_cards(cards: tuple[str, ...], wired: tuple[str, ...] | None) -> str | None:
-    """The refusal of a switch ``--cards`` that names an agent whose cards this commit does not
-    wire (amendment 126, item 2), or None where each named agent is wired."""
     missing = [n for n in cards if wired is None or n not in wired]
     if not missing:
         return None
@@ -2034,10 +1596,6 @@ def unwired_cards(cards: tuple[str, ...], wired: tuple[str, ...] | None) -> str 
 
 
 def parse_cards(value: str | Sequence[str] | None) -> tuple[str, ...] | None:
-    """The switch ``--cards`` (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 4, item 1): None
-    when it is left out, so the command is today's; otherwise the names, a comma-separated
-    list, sorted. Each must be one of :data:`CARDS_AGENTS` and given once; anything else
-    raises ValueError (the launcher refuses the run, exit 2)."""
     if value is None:
         return None
     given = value.split(",") if isinstance(value, str) else list(value)
@@ -2058,12 +1616,6 @@ def parse_cards(value: str | Sequence[str] | None) -> tuple[str, ...] | None:
 
 
 def with_cards(ctx: Any, cards: tuple[str, ...] | None) -> Any:
-    """The agents' context with the switch set: ``dataclasses.replace`` on the context that
-    ``hooks.context(log_dir, live)`` returns, whose two-argument call does not change
-    (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 3, item 11). With the switch left out
-    (None) the context is returned as it is, untouched. A context that takes no field
-    ``cards`` (a tree without B-S2's hook in ``agents/_harness.py``), or that refuses the
-    names, is refused (exit 2)."""
     if cards is None:
         return ctx
     try:
@@ -2079,17 +1631,7 @@ def with_cards(ctx: Any, cards: tuple[str, ...] | None) -> Any:
 def stored_switches(
     kept: Mapping[str, Any], run_folder: Path
 ) -> tuple[str | None, list[str] | None]:
-    """The user sheet's SHA-256 and the switch ``--cards`` that A1's stored answer was written
-    with (amendment 126, item 4): from A1's record (:data:`A1_SHEET_KEY`, and
-    :data:`A1_CARDS_SWITCH_KEY`, which is written only where the switch is given, so a record
-    of ``a-s1-4`` or later without it was written with ``--cards`` left out; the readers'
-    e_launch-1). A record written before ``a-s1-4`` holds neither: both then come from the
-    launcher record of the invocation that asked A1, whose A1 outcome is not a reused one
-    (e_launch-2), never from a later invocation's. A folder whose manifest holds no such record
-    is refused (exit 2): its sheet and switch are unknown."""
     if A1_SHEET_KEY in kept:
-        # a record of a-s1-4 or later: one without the switch's key was written with --cards
-        # left out (e_launch-1)
         return kept.get(A1_SHEET_KEY), kept.get(A1_CARDS_SWITCH_KEY)
     try:
         manifest = RunFolder(run_folder.parent, run_folder.name).read_manifest() or {}
@@ -2117,8 +1659,6 @@ def stored_switches(
 
 
 def _asked_a1(launcher: Mapping[str, Any]) -> bool:
-    """Whether a launcher record is that of an invocation that asked A1: it holds A1's outcome,
-    and that outcome is not a reused one (a resume reuses A1's stored answer)."""
     outcomes = launcher.get("agent_outcomes")
     a1 = outcomes.get("A1") if isinstance(outcomes, Mapping) else None
     return isinstance(a1, Mapping) and not a1.get("reused")
@@ -2127,11 +1667,6 @@ def _asked_a1(launcher: Mapping[str, Any]) -> bool:
 def a1_cards_of(
     find: Callable[[Path, str], Path] | None, log_dir: Path, outcome: Any
 ) -> tuple[dict[str, list[str]] | None, str | None]:
-    """A1's cards per variable (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 7, A-S1's row;
-    126.7, item 3): the field ``cards`` of each variable of the ``answer`` in A1's call record,
-    which the harness's ``find_record`` finds by the outcome's call id. A variable without the
-    field names none; an answer that was not taken (A1's fallback) names none. ``(None, why)``
-    where the record cannot be read: the search goes on, and the launcher says why."""
     call_id = getattr(outcome, "call_id", None)
     if find is None:
         return None, "the harness has no find_record"
@@ -2139,8 +1674,6 @@ def a1_cards_of(
         return None, "A1's outcome has no call id"
     try:
         record = json.loads(Path(find(Path(log_dir), call_id)).read_text(encoding="utf-8"))
-    # any error: the search goes on, as record_base_slacks does, so that a paid A1 answer whose
-    # variables.json is written always gets its A1 record (the judge's j_launch-6; 133.4, item 4 (c))
     except Exception as error:  # noqa: BLE001 - the search goes on
         return None, f"{type(error).__name__}: {error}"
     if not isinstance(record, Mapping):
@@ -2164,9 +1697,6 @@ def a1_cards_of(
 
 
 def sheet_ids_in(path: Path | None) -> list[str]:
-    """The ids with the reserved prefix (:data:`SHEET_PREFIX`) in a ``--variables`` file
-    (amendment 126, item 4); none where no file is given or it cannot be read as JSON (the
-    parse of the variables refuses such a file later)."""
     if path is None:
         return []
     try:
@@ -2184,23 +1714,15 @@ def sheet_ids_in(path: Path | None) -> list[str]:
 
 
 OUTLET_FLOW = ("stream", "MolarFlow", "kgmole/h")
-"""(object, member, unit) of the drawn outlet's flow that B3 records (``acceptance.OUTLET_FLOW``)."""
 
 
 def outlet_items(base: Any) -> list[Any]:
-    """The ``completion.add_outlets`` items of the base folder's D0 record (none when it
-    has none)."""
     completion = base.d0_record.get("completion")
     items = completion.get("add_outlets") if isinstance(completion, Mapping) else None
     return list(items) if isinstance(items, list) else []
 
 
 def b3_outlet_reader(acceptance: Mapping[str, Any] | None) -> Callable[[Read], Any] | None:
-    """The base-case reader that the outlet entries take tau from (open point 16 of
-    ``STRUCTURE.md``): the flow of each drawn outlet as B3 recorded it in the base folder's
-    ``acceptance.json`` (B3's ``read.outlets``, ``drawn`` and ``drawn_flow``). Any other read,
-    and a drawn outlet that B3 did not record, read None: ``variables.outlet_entry`` then
-    writes no tau. None for a bench base, which has no ``acceptance.json``."""
     if acceptance is None:
         return None
     blocking = acceptance.get("blocking") if isinstance(acceptance, Mapping) else None
@@ -2224,14 +1746,6 @@ def b3_outlet_reader(acceptance: Mapping[str, Any] | None) -> Callable[[Read], A
 
 
 def outlet_entries_due(base: Any, skeleton: Path | None) -> list[dict[str, Any]]:
-    """The entries of the outlets that D0 added, formed before A1 is asked and before the
-    run folder is written (open point 16 of ``STRUCTURE.md``; A-S1's review of 4 Dec, the
-    launcher, points 1 and 2): one ``upper_limit`` per item, written by
-    ``variables.outlet_entries`` with tau from B3's record (:func:`b3_outlet_reader`). None
-    on a bench base or when the D0 record adds no outlet. Refused before A1: an outlet whose
-    tau B3's record cannot give (exit 7); an entry on a stream that the base's lookup does
-    not serve, and an ``outlet_`` entry of the skeleton (which A1 keeps, so it is not added
-    again) that is not the entry written here (exit 2)."""
     items = outlet_items(base)
     reader = b3_outlet_reader(base.acceptance)
     if not items or reader is None:
@@ -2253,7 +1767,7 @@ def outlet_entries_due(base: Any, skeleton: Path | None) -> list[dict[str, Any]]
     try:
         given = json.loads(Path(skeleton).read_text(encoding="utf-8")) if skeleton else {}
     except (OSError, ValueError):
-        given = {}  # A1 refuses a skeleton it cannot read, before any call
+        given = {}
     held = given.get("constraints") if isinstance(given, Mapping) else None
     written = {e["id"]: json.loads(json.dumps(e)) for e in entries}
     problems += [
@@ -2274,10 +1788,6 @@ def outlet_entries_due(base: Any, skeleton: Path | None) -> list[dict[str, Any]]
 def with_outlet_entries(
     proposed: Mapping[str, Any], entries: Sequence[Mapping[str, Any]]
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """A1's answer and the entries of the outlets that D0 added (:func:`outlet_entries_due`),
-    outside A1's answer (open point 16 of ``STRUCTURE.md``), at the end of ``constraints``;
-    an entry whose id A1's answer already holds is not added (:func:`outlet_check` then
-    judges it). Returns the file to write and the entries added."""
     data = dict(proposed)
     if not entries:
         return data, []
@@ -2291,13 +1801,6 @@ def with_outlet_entries(
 
 
 def outlet_check(parsed: Any, base: Any) -> dict[str, Any] | None:
-    """The outlets that D0 added, against the file the search uses, before HYSYS starts
-    (open point 16 of ``STRUCTURE.md``): on a chain base whose D0 record adds outlets, a file
-    that holds ``outlet_`` entries must hold exactly one per item, each with B3's tau
-    (:func:`check_outlets` with :func:`b3_outlet_reader`), on a stream that the base's
-    lookup serves; otherwise the run is refused (exit 2). A file that holds none (the agents
-    off, or a run folder written before this check) is run as before, and the record says
-    so. None on a bench base or when the D0 record adds no outlet."""
     items = outlet_items(base)
     reader = b3_outlet_reader(base.acceptance)
     if not items or reader is None:
@@ -2314,7 +1817,7 @@ def outlet_check(parsed: Any, base: Any) -> dict[str, Any] | None:
         problems = list(check_outlets(parsed, items, reader))
     except VariablesError as error:
         problems = list(error.problems)
-    if not problems:  # each entry is then an upper_limit on its outlet's flow
+    if not problems:
         served = base.lookup_plan().lookup_names.get("stream", frozenset())
         problems = [
             f"{e.id}: the plain base's lookup does not serve the stream "
@@ -2333,27 +1836,12 @@ def outlet_check(parsed: Any, base: Any) -> dict[str, Any] | None:
     }
 
 
-# -- the user sheet's limits at the beds (amendment 119, 119.5; push 1 of amendment 121) ----
-
 SHEET_PREFIX = "sheet_limit_"
-"""The prefix of the entries that code writes from the user sheet's limits (119.5, point 3):
-one per bed of a reactor unit that a temperature limit names. Reserved for those entries, as
-``outlet_`` is for the outlets that D0 added."""
 SHEET_LIMITS_KEY = "sheet_limits"
-"""The key of the launcher record with the sheet's limits, applied and not applied (119.5,
-point 6; amendment 121 names the key until ``STRUCTURE.md`` is amended). None where no sheet
-is given and the base names none: today's record."""
 SHEET_ENTRIES_KEY = "sheet_entries"
-"""The key of A1's record with the sheet's entries that code added after A1's answer (beside
-``outlet_entries``); written only where a sheet is given or named."""
 SHEET_FORMAT = "s2s-reactions-1"
-"""The format of the user sheet's ``reactions.json`` (``USER_SHEET.md``, 2.2)."""
 SHEET_BED_TYPE = "pfreactorop"
-"""A plug-flow bed among the objects of a substitution of the D0 record (R-S1's
-``reactor_beds``)."""
 SHEET_JUDGED_AT = "bed_outlets"
-"""Where the search judges a limit that the sheet places at a reactor unit: at each bed's
-outlet, where the base's build applies it (amendment 121, change 5)."""
 SHEET_NOT_JUDGED = (
     "the beds' inlets: a limit that the sheet places at a reactor unit is judged at each bed's "
     "outlet only, where the base's build applies it"
@@ -2363,8 +1851,6 @@ SHEET_READ: Mapping[str, str] = {
     "member": "Temperature",
     "unit": "C",
 }
-"""The read of a bed outlet's temperature without its name: the read of ``raw.bed_T_out_C``
-(:func:`science_reads`)."""
 SHEET_SCALE_FROM = (
     "settings sizing.dT_min_C: the scale of a temperature margin is the minimum approach "
     "temperature (plan section 7.1)"
@@ -2376,14 +1862,10 @@ SHEET_UNJUDGED = {
     "outlet's temperature at least as tight (it was written without the sheet)",
     "fresh": "the file holds no entry on this bed outlet's temperature at least as tight",
 }
-"""Why a bed is named not applied, by where the file the search uses comes from."""
 
 
 @dataclass(frozen=True)
 class SheetLimit:
-    """One entry of the sheet's ``limits``, as R-S1's ``read_reactions`` reads it, with its
-    position in the list."""
-
     index: int
     id: str
     quantity: str
@@ -2405,9 +1887,6 @@ class SheetLimit:
 
 @dataclass(frozen=True)
 class SheetBed:
-    """One bed at which a temperature limit of the sheet is judged, with the entry that code
-    writes there."""
-
     limit: SheetLimit
     bed: str
     outlet: str
@@ -2416,10 +1895,6 @@ class SheetBed:
 
 @dataclass(frozen=True)
 class SheetPlan:
-    """The sheet's limits for one run, formed before A1 is asked (119.5, points 1 to 3):
-    the file and its SHA-256 (None where no sheet is given), what its SHA-256 was checked
-    against, the beds with their entries and the limits not applied with why."""
-
     file: str | None
     sha256: str | None
     against: str
@@ -2428,12 +1903,6 @@ class SheetPlan:
 
 
 def read_sheet_limits(path: str | os.PathLike[str]) -> tuple[SheetLimit, ...]:
-    """The ``limits`` of a user sheet's ``reactions.json`` (format ``s2s-reactions-1``,
-    ``USER_SHEET.md`` 2.2), with the checks of R-S1's ``read_reactions``: each limit has an
-    id, a quantity ``temperature`` or ``pressure``, a location of kind ``unit`` with its
-    label, a bound ``max`` or ``min``, a value and a unit; and, so that each entry has its own
-    id, a finite value and an id given once. The reactions are the basis agent's and R-S1's,
-    not read here. Raises ValueError with every problem."""
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
@@ -2483,12 +1952,6 @@ def read_sheet_limits(path: str | os.PathLike[str]) -> tuple[SheetLimit, ...]:
 
 
 def sheet_beds(base: Any, units: set[str]) -> dict[str, list[tuple[str, str]]]:
-    """Per reactor unit id of ``units``, its plug-flow beds in flow order with their outlets:
-    the objects of type ``pfreactorop`` of the unit's substitution in the D0 record's
-    ``completion.substitute_units`` (R-S1's ``reactor_beds``), each with the first product
-    that the record names as its outlet. Each must be a bed of ``physical.json`` with the same
-    name and outlet, on a stream that the base's lookup serves; otherwise the run is refused
-    (exit 7). A bench base takes its beds from the same two files."""
     completion = base.d0_record.get("completion")
     subs = (
         completion.get("substitute_units") if isinstance(completion, Mapping) else None
@@ -2527,8 +1990,6 @@ def sheet_beds(base: Any, units: set[str]) -> dict[str, list[tuple[str, str]]]:
 
 
 def sheet_entry_id(limit_id: str, bed: str) -> str:
-    """``sheet_limit_<limit id>_<bed>``, each character that an id never holds
-    (``variables.ID_FORBIDDEN``) written as ``_``; the entry's note keeps both names."""
     raw = f"{SHEET_PREFIX}{limit_id}_{bed}"
     return "".join("_" if c in ID_FORBIDDEN else c for c in raw)
 
@@ -2536,11 +1997,6 @@ def sheet_entry_id(limit_id: str, bed: str) -> str:
 def sheet_entry(
     limit: SheetLimit, bed: str, outlet: str, scale: float, sha256: str
 ) -> dict[str, Any]:
-    """The entry of one temperature limit at one bed, as code writes it (119.5, point 3): an
-    ``upper_limit`` for ``max``, a ``lower_limit`` for ``min``, on the bed outlet's
-    ``Temperature`` in C (the read of ``raw.bed_T_out_C``), at the sheet's value exactly
-    with no allowance (amendment 121, change 4), scaled by the settings' ``sizing.dT_min_C``
-    in K. Raises :class:`ConstraintError` where the catalogue refuses it."""
     entry = {
         "id": sheet_entry_id(limit.id, bed),
         "kind": "outcome",
@@ -2576,8 +2032,6 @@ def sheet_entry(
 def _sheet_reserved_problems(
     constraints: Any, written: Mapping[str, Mapping[str, Any]], where: str
 ) -> list[str]:
-    """An entry with the reserved prefix must be an entry that code writes from the sheet
-    given, unchanged (119.5, point 4: as for ``outlet_``)."""
     problems = []
     for c in constraints if isinstance(constraints, list) else ():
         if not isinstance(c, Mapping) or not str(c.get("id", "")).startswith(
@@ -2602,21 +2056,6 @@ def sheet_limits_due(
     skeleton: Path | None,
     settings: Mapping[str, Any],
 ) -> SheetPlan | None:
-    """The user sheet's limits, read and checked before A1 is asked and before the run folder
-    is written (119.5, points 1 to 3; amendment 121, changes 2 and 3). None where no sheet is
-    given and the base names none (today's run).
-
-    * A base made by the chain: the sheet's SHA-256 must be the hand-over note's
-      ``chain.user_sheet.reactions_sha256``, and a sheet given where the note names none is
-      refused (exit 7). Where the note names a sheet and none is given, the search is refused
-      (exit 7), before any agent call, any session and any run folder (amendment 121, push 2;
-      126.7, item 6; 133.3, item 1).
-    * A bench base (no ``handover.json``): the sheet is taken, its SHA-256 not checked.
-    * Each temperature limit in C at a reactor unit gives one entry per bed of the unit
-      (:func:`sheet_beds`, :func:`sheet_entry`). A pressure limit, a temperature in another
-      unit and a unit with no plug-flow bed are named not applied, with why.
-    * A skeleton's entry with the reserved prefix that is not the entry written here is
-      refused (exit 2), as A1 keeps the skeleton's constraints."""
     note = base.handover
     chain = note.get("chain") if isinstance(note, Mapping) else None
     sheet = chain.get("user_sheet") if isinstance(chain, Mapping) else None
@@ -2717,7 +2156,7 @@ def sheet_limits_due(
             json.loads(Path(skeleton).read_text(encoding="utf-8")) if skeleton else {}
         )
     except (OSError, ValueError):
-        given = {}  # A1 or the variables check refuses a file it cannot read
+        given = {}
     problems = _sheet_reserved_problems(
         given.get("constraints") if isinstance(given, Mapping) else None,
         written,
@@ -2733,9 +2172,6 @@ def sheet_limits_due(
 
 
 def _bed_entries(constraints: Sequence[Any], bed: SheetBed) -> list[tuple[str, float]]:
-    """(id, limit) of each outcome entry of the file, other than the sheet's own, that judges
-    the bed outlet's temperature in C with the same bound as the sheet's entry, a number as
-    its limit."""
     out = []
     for c in constraints:
         if (
@@ -2766,18 +2202,12 @@ def _bed_entries(constraints: Sequence[Any], bed: SheetBed) -> list[tuple[str, f
 
 
 def _as_tight(value: float, limit: SheetLimit) -> bool:
-    """An entry's limit at least as tight as the sheet's (amendment 121, change 1)."""
     return value <= limit.value if limit.bound == "max" else value >= limit.value
 
 
 def with_sheet_entries(
     proposed: Mapping[str, Any], plan: SheetPlan | None
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """A1's answer and the sheet's entries at the end of ``constraints`` (119.5, point 3; 4 as
-    amendment 121, change 1, has it): for each bed the sheet's entry is left out where the
-    answer holds an entry on the same read with the same bound at least as tight, or the
-    sheet's entry itself (:func:`sheet_check` judges it); beside a looser one it is added, and
-    the record names the pair. Returns the file to write and the entries added."""
     data = dict(proposed)
     if plan is None or not plan.beds:
         return data, []
@@ -2798,13 +2228,6 @@ def with_sheet_entries(
 def sheet_check(
     variables_json: Mapping[str, Any], plan: SheetPlan | None, *, source: str
 ) -> dict[str, Any] | None:
-    """The record of the sheet's limits against the file the search uses, before HYSYS
-    starts (119.5, point 6; amendment 121, changes 1 and 5): for each limit applied, the
-    entries that judge it at the bed outlets, by bed, and the pairs where the sheet's entry
-    stands beside a looser one; each limit not applied, with why (a bed whose outlet no entry
-    judges at least as tightly is named with its limit). An entry with the reserved prefix
-    that is not the entry written here is refused (exit 2). ``source``: ``agents_off``,
-    ``resumed`` or ``fresh`` (:data:`SHEET_UNJUDGED`). None where ``plan`` is None."""
     if plan is None:
         return None
     constraints = variables_json.get("constraints")
@@ -2864,7 +2287,6 @@ def sheet_check(
 
 
 def sheet_line(record: Mapping[str, Any]) -> str:
-    """The launcher's one line on the user sheet's limits (119.5, point 6)."""
     applied = [
         f"{a['limit']} ({a['quantity']} {a['bound']} {a['value']:g} {a['unit']} at "
         f"{a['unit_id']}) at {len(a['beds'])} bed outlet(s) by {', '.join(a['entries'])}"
@@ -2884,10 +2306,6 @@ def sheet_line(record: Mapping[str, Any]) -> str:
 def sheet_base_slacks(
     record: Mapping[str, Any] | None, row: Mapping[str, Any]
 ) -> tuple[Mapping[str, Any] | None, list[str]]:
-    """The record with the base row's signed slack (K; None where the row measured none) of
-    each entry that judges an applied limit, under ``base_row_slack`` (amendment 121, change
-    4), and one line per limit that the base row is past. The sheet's value is kept exactly,
-    with no allowance, and the search goes on."""
     if not isinstance(record, Mapping) or not record.get("applied"):
         return record, []
     gate = row.get("gate") if isinstance(row.get("gate"), Mapping) else {}
@@ -2928,20 +2346,14 @@ def _outcome_record(outcome: Any) -> dict[str, Any]:
 
 
 def _bench_costing_registered() -> bool:
-    """Whether a costing module outside the chain has registered its costing in this
-    process (``metrics.registered_costing``; a bench module does, as it loads the bench's
-    engine)."""
     return (getattr(metrics, "registered_costing", None) or (lambda: None))() is not None
 
 
 def _takes_opt_in() -> bool:
-    """Whether the engine's ``run_search`` on this tree takes A-S3's opt-in (by its signature)."""
     return DENSIFY_KEYWORD in inspect.signature(engine_search).parameters
 
 
 def _search_record(search_dir: Path) -> Mapping[str, Any]:
-    """The engine's ``search.json`` of the search folder, read by the engine's own reader (no
-    NaN), or ``{}`` where it is absent or unreadable."""
     try:
         data = read_json(search_dir / SEARCH_JSON)
     except RecordError:
@@ -3000,24 +2412,6 @@ def run(
     command: str = "run_search.run",
     echo: Callable[[str], Any] = print,
 ) -> int:
-    """Run one search; returns the exit code (module docstring). Every argument after
-    ``verify_front`` is a seam for tests or for the CLI (``audit``: the no-cs4 audit of the
-    run folder at the end, :func:`run_audit` when None; ``watchdog``: the run-level
-    watchdog, a :class:`Watchdog` over ``work/<run_id>/watchdog.txt`` when None).
-    ``finish_bench``: F1 and F2 of a bench base (a base without ``handover.json``), F2's bench
-    report included, called at the engine arm as ``pareto_run.finish_nominal_search`` is
-    (``search_dir, run_id=..., evaluator=..., bench_report=True``); the bench module hands it
-    over (:data:`BENCH_MODULE`), as the launcher imports no module of the bench report
-    (amendment 28, 28.2, item 2 (iii)). None, anything that cannot be called, or a callable
-    that cannot take that call (the evaluator only with ``verify_front``): a bench base is
-    refused (exit 2, before HYSYS); a base made by the chain never uses it. If it returns
-    None, that is F1's failure (:data:`F1_NO_OUTCOME`, exit 9).
-    ``cards``: the switch ``--cards`` (:func:`parse_cards`; None: left out, today's command).
-    ``reactions``: the user sheet's ``reactions.json`` (``--reactions``), whose limits are
-    judged at the beds' outlets (:func:`sheet_limits_due`; None: none given).
-    ``init_rule``: the initial design rule (:func:`initial_design`), at the engine arm; the
-    command line always takes it, and only the stand-in tests written before the rule set it
-    False, so that their small designs stay as they were (no record, no line, no override)."""
     clock = clock or time.monotonic
     sleep = sleep or time.sleep
     wall = wall or time.monotonic
@@ -3113,29 +2507,16 @@ def run(
 
 
 def _lookup_serves(plan: pb.LookupPlan, word: str, name: str) -> bool:
-    """Whether the plain base's lookup reaches the object ``word`` ``name``: a word of the
-    lookup itself by the names that ``lookup.json`` lists for it; E1's own words
-    ``tray_section`` and ``column_spec`` through the lookup's one column, each as E1's
-    evaluator takes its column: a tray section's column is the part of its name before the
-    last "/"; a column specification's handle names the column itself, its spec apart."""
     if word in plan.lookup_names:
-        # only the words the lookup itself serves (review of the launcher, N3: the
-        # plan's column_energy_stream is no word of base_lookup.GATE_WORDS)
         return word in base_lookup.GATE_WORDS and name in plan.lookup_names[word]
     if word == "tray_section":
-        # name.rpartition("/"), as the evaluator's read of a tray section (amendment 169,
-        # 169.1, item 3 (a)): a column whose own name holds a slash is reached
         return plan.column is not None and name.rpartition("/")[0] == plan.column
     if word == "column_spec":
-        # the whole name, as the evaluator resolves a handle (the column's flowsheet by the
-        # handle's name, then its spec; amendment 170, 170.4)
         return plan.column is not None and name == plan.column
     return False
 
 
 def _handle_problems(parsed: Any, plan: pb.LookupPlan) -> list[str]:
-    """Each variable whose handle names an object the plain base's lookup does not
-    serve (checked before HYSYS starts; E1's own words reach the column)."""
     problems = []
     for variable in parsed.all_variables():
         handle = variable.hysys_handle
@@ -3145,14 +2526,6 @@ def _handle_problems(parsed: Any, plan: pb.LookupPlan) -> list[str]:
 
 
 def unserved_reads(reads: Mapping[str, Mapping[str, Any]], plan: pb.LookupPlan) -> list[str]:
-    """Each read of E1's raw read plan (:func:`science_reads`: the metrics engine's reads, the
-    stream pressures, temperatures and flows of each costed row among them, and the beds'
-    outlet temperatures) whose object the plain base's lookup does not serve, as its group,
-    key, word and name. E1 would stop at the first row with the lookup's own error; the
-    launcher refuses it before HYSYS starts, in the dry run too (amendment 166, 166.1, item 3
-    (e)). A read of the word ``column_spec`` is never served: E1 reaches a column
-    specification through a variable's handle only, which names its spec apart, and its
-    reads reach no such object (amendment 170, 170.4)."""
     problems = []
     for group, entries in sorted(reads.items()):
         for key, read in sorted(entries.items()):
@@ -3169,7 +2542,6 @@ def unserved_reads(reads: Mapping[str, Mapping[str, Any]], plan: pb.LookupPlan) 
 def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief lists it
     echo, state, finish = a["echo"], a["state"], a["finish"]
     arm, seed = a["arm"], a["seed"]
-    # 0. the arguments
     if arm not in ARMS:
         raise _Refused(EXIT_SETTINGS, f"--arm is one of {', '.join(ARMS)}, not {arm!r}")
     if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
@@ -3187,9 +2559,9 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         raise _Refused(EXIT_SETTINGS, "--live-llm needs --agents on")
     if a["try_of_record"] and not agents:
         raise _Refused(EXIT_SETTINGS, "--try-of-record needs --agents on")
-    if a["variables"] is None and not agents:  # A1 proposes them (amendment 3, item 2)
+    if a["variables"] is None and not agents:
         raise _Refused(EXIT_SETTINGS, "--variables is required with --agents off")
-    try:  # the handbook's switch (briefs/HANDBOOK_RAG_2026-12-04.md, section 4)
+    try:
         cards = parse_cards(a["cards"])
     except ValueError as error:
         raise _Refused(EXIT_SETTINGS, str(error)) from None
@@ -3209,11 +2581,10 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                     f"longer than the pin's longest deadline ({longest:g} s): set "
                     f"{LLM_TIMEOUT_ENV}={longest:g} in the shell and start again",
                 )
-        if cards is not None:  # refused before anything is written
-            refusal = unwired_cards(cards, hooks.wired_card_agents)  # amendment 126, item 2
+        if cards is not None:
+            refusal = unwired_cards(cards, hooks.wired_card_agents)
             if refusal is not None:
                 raise _Refused(EXIT_SETTINGS, refusal)
-            # a context without the field
             with_cards(hooks.context(Path(a["run_folder"]) / AGENTS_DIR, bool(a["live_llm"])), cards)
         if a["arm"] == "engine" and "e4_chooser" not in inspect.signature(engine_search).parameters:
             raise _Refused(
@@ -3221,9 +2592,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 "--agents on: the engine on this tree takes no e4_chooser (A-S3's hook "
                 "arrives with merge 1)",
             )
-    # the drill's row as the command gave it, a whole number or the word init2, which the
-    # plan below works out once the variables are known (amendment 146); drill_after is the
-    # number, None until then for the word
     drill_given = a["crash_drill_after"]
     if drill_given is not None and drill_given != DRILL_INIT2 and (
         isinstance(drill_given, bool) or not isinstance(drill_given, int) or drill_given < 1
@@ -3241,7 +2609,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         )
     drill_after: int | None = drill_given if isinstance(drill_given, int) else None
     a4: A4Hooks | None = None
-    if agents or drill_given is not None:  # A4 decides; the drill runs in its observer
+    if agents or drill_given is not None:
         a4 = a["a4_hooks"] or default_a4_hooks()
         if "observer" not in inspect.signature(monitor.guarded_search).parameters:
             raise _Refused(
@@ -3249,8 +2617,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 "monitor.guarded_search on this tree takes no observer (A-S3's A4 "
                 "observer is not on this tree)",
             )
-    # amendment 22, 22.3, items 9 to 11: the restart limit, its wait and A4's caps reach the
-    # code only from these flags (how a run of record gets them: 22.11, item 1, with Haochen)
     takes_restarts, restart_n, restart_step_s, restart_most_s = session_restart_defaults()
     session_options: dict[str, Any] = {}
     for flag, keyword, value, rule in (
@@ -3298,10 +2664,9 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     fork = a["fork"] or fork_root()
     marker = a["marker"] or default_marker(fork)
     held = LightGate(marker, (), stream="", command="", deadline="").foreign_markers()
-    if held:  # before C0 writes anything into the run folder
+    if held:
         raise _Refused(EXIT_ERROR, f"light gate: {', '.join(held)}: another run holds HYSYS")
 
-    # 1. the plain base
     try:
         base = pb.check_folder(a["base"])
         image = base.check_image(fork)
@@ -3319,8 +2684,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         )
     run_folder: Path = a["run_folder"]
 
-    # the settings workbook and the launcher's overrides, read and checked before A1 (so
-    # that a refused workbook or drill row costs no model call) and before C0 writes
     try:
         loaded = load_settings(a["workbook"])
     except SettingsError as error:
@@ -3334,9 +2697,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     if budget is not None:
         if isinstance(budget, bool) or not isinstance(budget, int) or budget < 1:
             raise _Refused(EXIT_SETTINGS, f"--solve-budget is a whole number of at least 1, not {budget!r}")
-        # outside the search identity (settings.loader.SEARCH_IDENTITY_EXCLUDED), as
-        # run.run_name is; C0's row minimum (10) is for searches, not the milestone
-        # checks of one and five evaluations (brief section 5)
         overrides.append(
             _override(data, "optimizer", "solve_budget", budget, "launcher:--solve-budget")
         )
@@ -3344,7 +2704,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         if key == "solve_budget" and budget is not None:
             raise _Refused(EXIT_SETTINGS, "solve_budget given by --solve-budget and --optimizer")
         overrides.append(_optimizer_override(data, loaded.ranges, key, text))
-    try:  # the engine's own checks of the optimizer block, before anything is written
+    try:
         early = optimizer_settings(data)
     except ValueError as error:
         raise _Refused(EXIT_SETTINGS, f"optimizer settings: {error}") from None
@@ -3355,10 +2715,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             f"({early.solve_budget}), so the drill would never run",
         )
 
-    # the user sheet's limits at the beds (amendment 119, 119.5; push 1 of amendment 121),
-    # read and checked before A1, so that a refused sheet costs no model call
     sheet = sheet_limits_due(base, a["reactions"], a["variables"], data)
-    if sheet is None or sheet.file is None:  # amendment 126, item 4
+    if sheet is None or sheet.file is None:
         held = sheet_ids_in(a["variables"])
         if held:
             raise _Refused(
@@ -3367,17 +2725,12 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 "sheet is given: give --reactions",
             )
 
-    # A1, once per run folder, before the variables are parsed: the --variables file is
-    # its skeleton; the written <run folder>/variables.json is what the search uses, and
-    # a resume reuses it without calling A1 again
     ctx = None
     if hooks is not None:
         ctx = with_cards(hooks.context(run_folder / AGENTS_DIR, bool(a["live_llm"])), cards)
         written = run_folder / "variables.json"
         a1_file = run_folder / AGENTS_DIR / A1_RECORD_FILE
         if written.exists():
-            # a resume: A1's stored answer, read back with the file's hash and judged by
-            # the switch for tries of record as a new answer is (review of the launcher, S1)
             try:
                 kept = json.loads(a1_file.read_text(encoding="utf-8"))
             except (OSError, ValueError):
@@ -3388,8 +2741,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                     f"{written} has no record of A1 that matches it ({a1_file}): it was not "
                     "written by A1 through this launcher; start a new run folder",
                 )
-            # the sheet and the switch that A1's answer was written with (amendment 126,
-            # item 4): a resume that gains, drops or changes either is refused at launch
             stored_sheet, stored_switch = stored_switches(kept, run_folder)
             given_sheet = None if sheet is None else sheet.sha256
             if stored_sheet != given_sheet:
@@ -3415,13 +2766,11 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                     f"({kept.get('fallback_reason')}); the run is a step",
                 )
         else:
-            # the outlets that D0 added: one entry each, outside A1's answer (open point
-            # 16), formed before A1, so that a refusal costs no model call
             due = outlet_entries_due(base, a["variables"])
             (run_folder / AGENTS_DIR).mkdir(parents=True, exist_ok=True)
             try:
                 proposed, outcome = hooks.propose_variables(base.folder, a["variables"], ctx)
-            except ValueError as error:  # A1's own refusal of its inputs, before any call
+            except ValueError as error:
                 raise _Refused(EXIT_SETTINGS, f"A1: {error}") from None
             proposed, added = with_outlet_entries(proposed, due)
             proposed, sheet_added = with_sheet_entries(proposed, sheet)
@@ -3429,7 +2778,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             skeleton = a["variables"]
             a1_on = cards is not None and A1_CARD_NAME in cards
             a1_cards = None
-            if a1_on:  # 126.7, item 3: only where --cards names a1
+            if a1_on:
                 a1_cards, why = a1_cards_of(hooks.find_record, run_folder / AGENTS_DIR, outcome)
                 if why is not None:
                     echo(
@@ -3444,7 +2793,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 OUTLET_ENTRIES_KEY: added,
                 **({SHEET_ENTRIES_KEY: sheet_added} if sheet is not None else {}),
                 A1_SHEET_KEY: None if sheet is None else sheet.sha256,
-                # e_launch-1: the switch's key only where --cards is given
                 **({A1_CARDS_SWITCH_KEY: list(cards)} if cards is not None else {}),
                 **({A1_CARDS_KEY: a1_cards} if a1_on else {}),
             }
@@ -3458,7 +2806,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 )
         a["variables"] = written
 
-    # the variables (the file the search uses)
     try:
         variables_bytes = a["variables"].read_bytes()
         variables_json = json.loads(variables_bytes.decode("utf-8"))
@@ -3503,10 +2850,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     if sheet_record is not None:
         echo(sheet_line(sheet_record))
 
-    # the initial design rule (amendment 77): a function of the number of searched
-    # variables only, now that it is known and before C0 freezes the settings; the value
-    # goes into the run's record, where a resume reads it (initial_design). The engine arm
-    # only: the baseline arms have no Sobol design and no eps pairs (A-S1's review, point 3)
     design = None
     if a["init_rule"] and arm == "engine":
         design, design_override, design_warnings = initial_design(
@@ -3516,11 +2859,10 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             start=early.sobol_factor,
             explicit="sobol_factor" in (a["optimizer"] or {}),
             ranges=loaded.ranges,
-            try_of_record=bool(a["try_of_record"]),  # guard 1 (153.2, item 3)
+            try_of_record=bool(a["try_of_record"]),
         )
         if design_override is not None:
             overrides.append(design_override)
-        # guard 2 (153.2, item 4): the rows before the backbone against the budget
         budget_lines = design_budget_lines(
             design,
             budget=early.solve_budget,
@@ -3530,16 +2872,12 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         for line in design_lines(design) + design_warnings + budget_lines:
             echo(line)
 
-    # 2. C0 with the launcher's overrides (read and checked above, before A1)
     drill_plan = None
     if drill_given is not None:
-        # the base row, then (engine arm) the Morris rows: r x (d + 1) for d searched
         searched_n = len(spec.searched)
         morris = early.morris_r * (searched_n + 1) if arm == "engine" else 0
         worked = ""
         if drill_given == DRILL_INIT2:
-            # after the initial design's first row (amendment 146): the base row, the Morris
-            # rows and that row
             worked = f" ({DRILL_INIT2}: 2 + {early.morris_r} x ({searched_n} + 1))"
             if 2 + morris >= early.solve_budget:
                 raise _Refused(
@@ -3609,7 +2947,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             "plain_base_sha256": base.index_sha256,
             "base_sha256": base.base_sha256,
             "workbook": str(a["workbook"]),
-            "workbook_sha256": loaded.workbook_sha256,  # link 13 of the hash chain
+            "workbook_sha256": loaded.workbook_sha256,
             "variables": str(a["variables"]),
             "variables_sha256": variables_sha256,
             "deadline_min": deadline_min,
@@ -3620,12 +2958,11 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             "live_llm": bool(a["live_llm"]),
             "try_of_record": bool(a["try_of_record"]),
             CARDS_KEY: list(cards) if cards is not None else None,
-            SHEET_LIMITS_KEY: sheet_record,  # amendment 121 names the key
+            SHEET_LIMITS_KEY: sheet_record,
             "agent_outcomes": state.get("agents"),
             "outlet_check": outlets,
             "a4_observer": a4 is not None,
             "crash_drill": drill_plan,
-            # amendment 22, 22.3, items 9 to 11: as given (None: the code's own default)
             "restart_limit": a["restart_limit"],
             "restart_wait_step_s": a["restart_wait_step_s"],
             "a4_max_calls": a["a4_max_calls"],
@@ -3635,7 +2972,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         }
     )
 
-    # 3. the working copy of base.hsc
     work = folder.path / WORK_DIR / run_id
     work.mkdir(parents=True, exist_ok=False)
     copy_path = work / pb.BASE_FILE
@@ -3645,7 +2981,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     if not before == copied == after == base.base_sha256:
         return stop(EXIT_BASE, f"base.hsc changed around its copy ({before}, {copied}, {after})")
 
-    # 4. E2's engine and the science reads
     gate_inputs = base.gate_inputs
     try:
         energy_plan = cost_engine.plan_from_manifest(
@@ -3656,16 +2991,16 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             feeds=base.feed_materials,
             credited_streams=base.credited_stream_ids,
         )
-        if a["costing"] in COSTINGS:  # the launcher's own engine: the fold's lines and beds
+        if a["costing"] in COSTINGS:
             engine = a["make_engine"](
                 settings, energy_plan, base, bed_variables=bed_variables_of(parsed), echo=echo
             )
-        else:  # an engine given (a bench module or a test): its plan as before
+        else:
             engine = a["make_engine"](settings, energy_plan, base)
         _check_engine(engine)
         reads = science_reads(engine, base)
         unserved = unserved_reads(reads, base.lookup_plan())
-        if unserved:  # amendment 166: E1 would stop at the first row with the lookup's error
+        if unserved:
             raise _Refused(
                 EXIT_SETTINGS,
                 "the metrics engine reads objects that the plain base's lookup does not "
@@ -3676,7 +3011,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     except Exception as error:  # noqa: BLE001 - recorded, then refused
         return stop(EXIT_SETTINGS, f"the metrics engine: {error}")
 
-    # 5. the search folder and the attribution
     identity = e1.search_identity(base.manifest_sha256, parsed, settings)
     state["search_id"] = search_id = identity.search_id
     search_dir = folder.path / "search" / search_id
@@ -3689,11 +3023,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     else:
         write_json_atomic(stored, parsed.as_json())
     opts = optimizer_settings(settings)
-    # The arm, the seed and the base are pinned to the search folder at first use: the
-    # search identity does not hold the arm, and a resume under another arm or base
-    # would mix rows (an LHS design also depends on its budget). So is the opt-in after
-    # an unresolved backbone: a resume by an engine that takes it or not would take
-    # another way after the backbone unnoticed.
     pin = {
         "arm": arm,
         "seed": seed,
@@ -3705,7 +3034,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     pinned = search_dir / "launcher_search.json"
     if pinned.exists():
         earlier = json.loads(pinned.read_text(encoding="utf-8"))
-        if DENSIFY_KEYWORD not in earlier:  # a pin from before the opt-in was pinned
+        if DENSIFY_KEYWORD not in earlier:
             if arm == "engine":
                 return stop(
                     EXIT_RUN_FOLDER,
@@ -3720,9 +3049,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     else:
         write_json_atomic(pinned, pin)
     if hooks is not None and arm == "engine":
-        # a resume: the engine reuses the stored e4 and asks A2 no more, so A2's stored
-        # choice is read back and judged by the switch for tries of record before HYSYS
-        # starts, as a new choice is (review of the launcher, S1)
         try:
             record_data = json.loads((search_dir / "search.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -3753,11 +3079,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=deadline_min)
     ).isoformat(timespec="seconds")
     timeout_s = float(settings["optimizer"]["eval_timeout_s"]["value"])
-    # E1 checks no wall deadline inside one evaluation: its own limits bound the overrun,
-    # with the restart limit and the wait that this run's session takes (amendment 22)
     overrun_min = overrun_s(timeout_s, restart_n, restart_step_s, restart_most_s) / 60.0
 
-    # the engine's named gaps refuse before any HYSYS start (the engine's own check)
     missing = engine.missing_by_objective
     named = [k for k in paper_log.OBJECTIVES if isinstance(missing, Mapping) and missing.get(k)]
     if arm == "engine" and named:
@@ -3767,7 +3090,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         )
         return finish(EXIT_ERROR, f"error exit: ObjectiveMissing before any solve: {text}")
 
-    # the light gate's checks
     try:
         protected = (
             tuple(Path(p) for p in a["protected"])
@@ -3811,7 +3133,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     papers: dict[str, paper_log.PaperLedger] = {}
 
     def paper_ledger() -> paper_log.PaperLedger:
-        """Opened once E1 holds the search folder's lock (it may cut a torn last line)."""
         if "paper" not in papers:
             papers["paper"] = paper_log.PaperLedger(
                 search_dir, facts, spec.required_slacks or (), wall=wall
@@ -3832,14 +3153,11 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     noted_pids: set[int] = set()
 
     def note_pid(pid: Any) -> None:
-        """Each process id of the run's own HYSYS goes into the marker once: the first
-        start, G1's restarts after a crash, A4's restarts (the observer's ``on_restart``)."""
         if isinstance(pid, int) and not isinstance(pid, bool) and pid not in noted_pids:
             light.add(hysys_pid=pid)
-            noted_pids.add(pid)  # only once the line is written: a failed write is tried again
+            noted_pids.add(pid)
 
     def view(row: Mapping[str, Any]) -> Mapping[str, Any]:
-        """``engine_view``, once per eval_id (a ledger row never changes)."""
         if not unsized(row):
             return row
         if row["eval_id"] not in views:
@@ -3852,10 +3170,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     based: dict[str, bool] = {}
 
     def record_base_slacks(row: Mapping[str, Any]) -> None:
-        """Amendment 121, change 4: the base row's slack of each entry that judges an
-        applied limit of the sheet, into this invocation's launcher record, and one line
-        where the base row is past one; the search goes on, whatever happens here (the
-        readers' a1_limits-8: an error of the slacks' own reading is caught too)."""
         try:
             updated, lines = sheet_base_slacks(sheet_record, row)
             for line in lines:
@@ -3881,11 +3195,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             )
 
     def after_base(row: Mapping[str, Any], *, served: bool = False) -> None:
-        """Once per run, at the first base row (paid or served): the screening basis is
-        written once, before any stop (review of the launcher, S4); without
-        ``--hv-frame`` the frame file is made from this row. A base row served from the
-        ledger with no basis in the run folder is a named stop: the engine of this
-        process priced no row, so the basis cannot be written now."""
         if based:
             return
         based["done"] = True
@@ -3893,7 +3202,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             row["gate"].get("failure_label") == SIZING_FAILED
         )
         def write_basis() -> None:
-            from sketch2sim.optim import screening_sizing  # A-S2's (the engine needs it)
+            from sketch2sim.optim import screening_sizing
 
             screening_sizing.write_screening_basis(basis_path, engine)
 
@@ -3909,7 +3218,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         if a["hv_frame"] is None and not frame_path.exists() and module is not None:
             try:
                 module.write_frame(frame_path, module.fixed_frame(row["metrics"]))
-            except ValueError as error:  # hv_frame's FrameError: never patched
+            except ValueError as error:
                 raise BaseUnsized(
                     f"no hypervolume frame from the base row ({error}): ask Haochen"
                 ) from None
@@ -3917,9 +3226,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             record_base_slacks(row)
 
     def a2_chooser(inner: Callable[..., Any]) -> Callable[..., Any]:
-        """A2's chooser, its source kept for the record; with the switch for tries of
-        record a fallback ends the run at once (amendment 6, A-S1 item 3)."""
-
         def chooser(result: Any, chosen_spec: Any) -> Any:
             e4 = inner(result, chosen_spec)
             source = getattr(e4, "source", None)
@@ -3995,16 +3301,13 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
 
     def start(guard: monitor.Guard) -> Any:
         session = make_session(copy_path)
-        sessions.append(session)  # each one is asked at the end whether its HYSYS ended
+        sessions.append(session)
         guard.register(session=session)
         session.start()
         note_pid(getattr(session, "own_pid", None))
         return session
 
     def observe(session: Any, evaluator: Any) -> dict[str, Any]:
-        """A4's observer for ``guarded_search`` (A-S3's request 1), or nothing: without
-        ``--agents on`` and ``--crash-drill-after`` no observer is made at all. With the
-        agents off, A4 is not asked (each trigger is logged) and the drill still runs."""
         if a4 is None:
             return {}
         observer = a4.make_observer(
@@ -4023,10 +3326,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         return {"observer": observer}
 
     def a3_step(code: int, message: str | None) -> tuple[int, str | None]:
-        """A3 after F1, with no HYSYS running. A stored ``a3_tradeoff.json`` is read back
-        and judged by the switch for tries of record as a new answer is (review of the
-        launcher, S1); A3's own refusal of its inputs is recorded as not run; any other
-        error is recorded, and in a try of record it ends the try as a step (S3)."""
         stored = search_dir / "a3_tradeoff.json"
         record: dict[str, Any]
         if stored.exists():
@@ -4043,7 +3342,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         else:
             try:
                 a3 = hooks.write_tradeoff(search_dir, e1.Ledger(search_dir).rows, base_case_id, ctx)
-            except getattr(hooks, "a3_input_error", ValueError) as error:  # A3's own refusal
+            except getattr(hooks, "a3_input_error", ValueError) as error:
                 state.setdefault("agents", {})["A3"] = {"not_run": str(error)}
                 return code, message
             except Exception as error:  # noqa: BLE001 - recorded, never an error exit
@@ -4064,14 +3363,13 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             return EXIT_NOT_OF_RECORD, message
         return code, message
 
-    # 6-7. the guard, the session, E1 and the search
     table = a["processes"]
-    if table is None and a["make_session"] is None:  # the real run: machine A's table
+    if table is None and a["make_session"] is None:
         from sketch2sim.optim.hysys.processes import WindowsProcessTable
 
         table = WindowsProcessTable()
     before_start: frozenset[int] | None = None
-    if table is not None:  # the census before the run's first start (review, B1)
+    if table is not None:
         from sketch2sim.optim.hysys.processes import census
 
         try:
@@ -4088,23 +3386,21 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     behind: list[Any] = []
     changed: list[str] = []
     try:
-        watch.arm(60.0 * (deadline_min + overrun_min + WATCH_TAIL_MIN))  # A-S3's point 1
+        watch.arm(60.0 * (deadline_min + overrun_min + WATCH_TAIL_MIN))
         try:
             with monitor.error_exit(folder) as guard:
                 session = start(guard)
                 evaluator = build(session)
                 guard.register(evaluator=evaluator)
-                paper_ledger()  # E1 holds the folder's lock now
+                paper_ledger()
                 if evaluator.search_identity != identity:
                     raise e1.EvaluatorError("E1 verified a different search identity")
-                # A4's observer wraps E1's evaluate inside guarded_search; the paper's
-                # wrapper (with_paper) stays outside it
                 observed = observe(session, evaluator)
                 if arm == "engine":
                     chooser_kwargs: dict[str, Any] = {}
-                    if hooks is not None:  # A2 through A-S3's e4_chooser
+                    if hooks is not None:
                         chooser_kwargs["e4_chooser"] = a2_chooser(hooks.make_e4_chooser(ctx))
-                    if pin[DENSIFY_KEYWORD]:  # always where the engine takes it (ruling 21:21)
+                    if pin[DENSIFY_KEYWORD]:
                         chooser_kwargs[DENSIFY_KEYWORD] = True
                         state[DENSIFY_KEYWORD] = True
                     result = monitor.guarded_search(
@@ -4123,12 +3419,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                         **chooser_kwargs,
                     )
                     state["stop_rule"] = result.stop_rule
-                    # each backbone run's report with n and model_steps, into search.json (the
-                    # ruling of 3 Dec, 02:51) and for the use beside limits (R41); written
-                    # before F1 and F2, whose records read search.json after it. A search that
-                    # has stopped is not entered again (the same command for F1, F2 or A3):
-                    # the engine returns no event, so the stored runs stay as written (A-S1's
-                    # review of 3 Dec, point 1)
                     if getattr(result, "entered", True):
                         state["backbone_runs"] = backbone_runs(getattr(result, "events", None))
                         SearchRecord(search_dir).set(BACKBONE_RUNS_KEY, state["backbone_runs"])
@@ -4156,16 +3446,12 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         except NotOfRecord as stopped:
             code, message = EXIT_NOT_OF_RECORD, f"stop: {stopped}"
             folder.update_invocation(ended=f"stop: {stopped}")
-        except a4_stop as stopped:  # A4's stop (A-S3's request 2); () catches nothing
+        except a4_stop as stopped:
             reason = getattr(stopped, "reason", None) or str(stopped)
             code, message = EXIT_A4_STOP, f"stop: A4: {reason}; resumable"
             folder.update_invocation(ended=message)
         except monitor.ErrorExit as error:
             code, message = EXIT_ERROR, f"error exit: {error.kind}: {error.message}"
-        # 9. F1 for the engine arm, with or without a cold verification (the last HYSYS): for a
-        # base made by the chain the chain module's copy of F1 (its report follows, below), for
-        # a bench base F1 and F2 as the bench module handed them over (amendment 28, 28.2,
-        # item 2); the launcher imports neither module of the bench report
         if code == EXIT_DONE and arm == "engine":
             finish_nominal_search = (
                 finish_chain_search if base.handover is not None else a["finish_bench"]
@@ -4173,7 +3459,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             f1_ran = True
             try:
                 if a["verify_front"] and wall() >= deadline_at:
-                    # no second HYSYS after the deadline: rerun with --verify-front
                     code = EXIT_DEADLINE
                     message = (
                         "deadline: the cold verification was not started (the wall "
@@ -4183,8 +3468,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                         ended="stop: wall deadline reached before the cold verification; resumable"
                     )
                 elif a["verify_front"]:
-                    # F1's own limit, counted from its start (review of the launcher, S2),
-                    # with one evaluation's overrun at the run's restart limit and wait
                     watch.arm(60.0 * (WATCH_F1_MIN + overrun_min), "F1's cold verification")
                     with monitor.error_exit(folder) as guard:
                         checker = build(start(guard))
@@ -4196,10 +3479,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                             )
                             _require_outcome(outcome)
                         except (ValueError, OSError, RunFolderError) as error:
-                            f1_error = error  # not a HYSYS error: the guard ends normally
+                            f1_error = error
                 else:
-                    # a base made by the chain takes the chain report, never the bench
-                    # report, whose modules register the bench costing (D3)
                     outcome = finish_nominal_search(
                         search_dir, run_id=run_id, bench_report=base.handover is None
                     )
@@ -4209,9 +3490,6 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             except (ValueError, OSError, RunFolderError) as error:
                 f1_error = error
     finally:
-        # the last HYSYS session has ended: the census, then the gate, then the watchdog
-        # (review of the launcher, B1, S2 and N2), before F2's report and A3, which use no
-        # HYSYS and so hold no slot
         try:
             behind = left_behind(table, before_start, sessions)
             changed = light.close(left_behind=behind)
@@ -4226,7 +3504,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         folder.update_invocation(ended=message)
     if changed:
         code, message = EXIT_ERROR, f"STOP: protected file hash changed: {changed}"
-        folder.update_invocation(ended=message)  # the run's own record says why it stopped
+        folder.update_invocation(ended=message)
     if f1_ran and not changed and not behind:
         chain_report = chain_error = None
         if (
@@ -4234,7 +3512,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             and outcome.report is None
             and outcome.delivery is not None
             and base.handover is not None
-        ):  # F2 on a base made by the chain, without the two hand-written files
+        ):
             try:
                 chain_report = write_chain_report(
                     search_dir,
@@ -4261,30 +3539,24 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 state["front"]["report"] = (
                     "chain" if chain_report is not None else f"chain report failed: {chain_error}"
                 )
-        # an error exit of F1's guard (say, its Evaluator could not be closed) stands over
-        # F1's own failure: exit 5 and the ended that the guard wrote stay (the advising
-        # session's ruling on F1's stop at the restart limit, 5 Dec)
         if f1_error is not None and code != EXIT_ERROR:
             state["front"] = {"verification": None, "error": str(f1_error)}
             code = EXIT_F1
             message = f"the search is stored; F1/F2 did not finish: {f1_error}"
             folder.update_invocation(ended=f"stop: F1/F2 failed: {f1_error}")
-        # A3 after F1, once per search folder (also when the same command runs again
-        # on a finished folder that holds no A3 record), with no HYSYS running
         if hooks is not None and outcome is not None and code == EXIT_DONE:
             code, message = a3_step(code, message)
     if changed:
         audit = {"ran": False, "note": "not run: a protected file changed (STOP)"}
     elif behind:
         audit = {"ran": False, "note": "not run: a HYSYS of this run is left behind"}
-    else:  # HYSYS has ended and the marker is gone: the audit of this run folder
+    else:
         audit = (a["audit"] or (lambda path: run_audit(path, output=work / "audit_output.txt")))(
             folder.path
         )
     folder.update_invocation(audit=audit)
     state["audit"] = audit
 
-    # the paper records, for every arm and every exit
     rows = [view(r) for r in e1.Ledger(search_dir).rows]
     state["rows"] = sum(1 for r in rows if r.get("origin") in e1.SEARCH_ORIGINS)
     paper = paper_ledger()
@@ -4321,7 +3593,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         "feasible_share": (feasible / len(search_lines)) if search_lines else None,
         "sizing_failed": unsized_rows,
         "sizing_failed_share": (unsized_rows / len(search_lines)) if search_lines else None,
-        "energy_bound": e1.energy_bound_record(rows, base_case_id),  # amendment 47
+        "energy_bound": e1.energy_bound_record(rows, base_case_id),
         "final_hv": curve[-1][1] if curve else None,
         "front_size": paper_log.front_size(lines),
         "front": state.get("front"),
@@ -4344,28 +3616,27 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         "code_commit": commit,
         "code_dirty": dirty,
     }
-    if hooks is not None:  # the counts of every agent call (B-S2's summarize)
+    if hooks is not None:
         try:
             counts = hooks.summarize(run_folder / AGENTS_DIR)
             write_json_atomic(run_folder / AGENTS_DIR / SUMMARY_FILE, counts)
         except Exception as error:  # noqa: BLE001 - recorded; the exit code stays (review, S3)
             counts = {"error": f"{type(error).__name__}: {error}"}
         summary["agents"] = {"outcomes": state.get("agents"), "summary": counts}
-    if cards is not None:  # the retrievals per agent and by mode, for the paper (section 11)
+    if cards is not None:
         summary[paper_log.HANDBOOK_KEY] = {
             CARDS_KEY: list(cards),
             **paper_log.handbook_counts(run_folder / AGENTS_DIR / paper_log.HANDBOOK_LOG),
         }
     summary["crash_drill"] = drill_plan
-    summary["light_gate"] = {  # for the check command's item 7
+    summary["light_gate"] = {
         "marker": str(light.marker),
         "marker_removed": not light.marker.exists(),
         "protected_before": dict(light.before),
         "changed": list(changed),
     }
-    if a4 is not None:  # the counts of a4_summary.json (A-S3's request 5)
+    if a4 is not None:
         summary["a4"] = a4_counts(search_dir, a4.summary_file)
-    # R41: each use beside its limit; A4's caps are the run's flags or monitor's defaults
     caps_from = a4_settings
     if caps_from is None and a4 is not None and getattr(monitor, "A4Settings", None) is not None:
         caps_from = monitor.A4Settings()
@@ -4393,13 +3664,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     return finish(code, message)
 
 
-# -- the command line ----------------------------------------------------------------------
-
-
 def command_parser(prog: str = "python -m sketch2sim.optim.run_search") -> argparse.ArgumentParser:
-    """The launcher's command line as :func:`main` reads it (``prog`` as in :func:`main`). A
-    bench module reads its command with it before it calls :func:`main` (the bench
-    launcher, :data:`BENCH_MODULE`, for the names it refuses)."""
     parser = argparse.ArgumentParser(
         prog=prog,
         description="Run one search from a plain base folder (sprint brief A-S1).",
@@ -4503,9 +3768,6 @@ def command_parser(prog: str = "python -m sketch2sim.optim.run_search") -> argpa
 
 
 def _drill_row(text: str) -> int | str:
-    """``--crash-drill-after`` on the command line: a whole number as a number, any other text
-    as given, so that the launcher's own check takes the word ``init2`` and refuses the rest
-    with exit 2 (amendment 146)."""
     try:
         return int(text)
     except ValueError:
@@ -4519,13 +3781,6 @@ def main(
     finish_bench: Callable[..., Any] | None = None,
     prog: str = "python -m sketch2sim.optim.run_search",
 ) -> int:
-    """The command line. ``make_engine``: the engine of a bench module that runs the
-    launcher with an engine of its own (the bench launcher, :data:`BENCH_MODULE`; the run's
-    costing is then recorded as ``injected``); None: the chain's screening engine.
-    ``finish_bench``: F1 and F2 of a bench base, which the bench module hands over (``run``);
-    None: a bench base is refused.
-    ``prog``: the command as it was started, recorded in the run manifest (a bench
-    module names itself, so that its command runs again as it ran)."""
     args = command_parser(prog).parse_args(argv)
     optimizer: dict[str, str] = {}
     for item in args.optimizer or ():

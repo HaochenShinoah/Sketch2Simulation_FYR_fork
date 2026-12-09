@@ -43,10 +43,6 @@ __all__ = [
 
 FORMAT = "s2s-acceptance-1"
 CHECKER_VERSION = "a-s1-acceptance-3"
-"""3 since open point 16 of ``STRUCTURE.md`` (Haochen's word of 4 Dec): B3 also judges the
-no-flow term of each outlet that D0 added and records both flows and tau. 2 since amendment
-23, R6: the claim's energy streams and extra reads are compared with the D0 record
-(``ACCEPTANCE.md``, section 8, entry 7); 1 judged P10-1 to P10-3 without them."""
 
 EXIT_ACCEPTED = 0
 EXIT_REFUSED = 2
@@ -59,22 +55,12 @@ EXIT_DEADLINE = 11
 EXIT_NOT_ACCEPTED = 13
 EXIT_NOT_SEARCHABLE = 14
 PENDING_FILE = "acceptance.pending.json"
-"""The record's name until the session has quit and the light gate has closed."""
 
 REREAD_REL_TOL = 1e-6
-"""B5: a value read again after the save and the reopen equals the value before within
-this relative tolerance (the tolerance of the builder's existing save-and-reopen rule)."""
 
 WEIGHT_REL_TOL = 1e-6
-"""A claimed molecular weight equals the one the checker read from HYSYS within this
-relative tolerance; it does not loosen (the advising session's rule of 2 December, 15:48:
-the chain's builder reads the same verified member on the same case)."""
 
 MOLECULAR_WEIGHT_MEMBER: tuple[str, str, str] = ("component", "MolecularWeightValue", "get")
-"""The (object kind, member, access) through which the checker reads each component's
-molecular weight from HYSYS: the member that probe 20 verified, as the builder's stream
-named it in its note (ACCEPTANCE.md, section 4, point 3; STRUCTURE.md, section 12,
-point 11). It reads the weight as a plain number (kg/kgmole)."""
 
 MOLECULAR_WEIGHT_PATH: tuple[tuple[str, str, str], ...] = (
     ("simulation_case", "BasisManager", "get"),
@@ -82,22 +68,16 @@ MOLECULAR_WEIGHT_PATH: tuple[tuple[str, str, str], ...] = (
     ("fluid_package", "Components.Item", "get"),
     MOLECULAR_WEIGHT_MEMBER,
 )
-"""Every member on the way to a weight: the case's basis manager, its first fluid package,
-the package's component by the name HYSYS stores, then the weight. The command refuses
-before any HYSYS start (exit 2, "molecular weights not verified") while the registry of the
-tree it runs from does not hold a verified entry for each of them (:func:`weights_unverified`)."""
 
 SESSION_GONE_HRESULTS: frozenset[int] = frozenset(
     {
-        -2147023170,  # RPC_S_CALL_FAILED
-        -2147023174,  # RPC_S_SERVER_UNAVAILABLE
-        -2147417848,  # RPC_E_DISCONNECTED
-        -2147418111,  # RPC_E_CALL_REJECTED
-        -2147417846,  # RPC_E_SERVERCALL_RETRYLATER
+        -2147023170,
+        -2147023174,
+        -2147417848,
+        -2147418111,
+        -2147417846,
     }
 )
-"""COM's codes of a server that has gone or does not answer now. A read that raises one of
-them says nothing about the case: the check ends with no verdict."""
 
 MW_NOT_VERIFIED = "molecular weights not verified"
 MISMATCH = "gate_inputs_mismatch"
@@ -108,7 +88,6 @@ STREAM_MEMBERS: tuple[tuple[str, str], ...] = (
     ("Pressure", "kPa"),
     ("MolarFlow", "kgmole/h"),
 )
-"""The three values of a stream that B1 needs known and B5 compares after the reopen."""
 
 HEATER_TYPES = ("heaterop",)
 COOLER_TYPES = ("coolerop",)
@@ -118,14 +97,8 @@ PURITY_SPEC_TYPE = "clmcompfracspec"
 REACTOR_TYPES = frozenset(
     {"conversionreactorop", "equilibriumreactorop", "gibbsreactorop", "kineticreactorop", "pfreactorop"}
 )
-"""HYSYS's reactor types (the builder's list of reactor types). A case holding one of them,
-or any type whose name holds "reactor" or begins with "cstr", has a reaction: M1 then
-prints its numbers per component and judges none of them (ACCEPTANCE.md, section 2)."""
 
 EXPECTED_DUTY_SIGN = {"heaterop": 1, "coolerop": 1}
-"""M4's sign part (ACCEPTANCE.md, section 2): the sign that a working unit's duty has, per
-unit type, read in kW through its energy stream's ``HeatFlow.GetValue`` (a heater that
-heats and a cooler that cools both read a duty above zero; :data:`DUTY_SIGN_SOURCE`)."""
 DUTY_SIGN_SOURCE = (
     "probe P1 of 29 Oct 2026 (its results file probe_20261029_041746.jsonl; registry entry "
     "energy_stream.HeatFlow.GetValue.call, verified): step read.A, a heater heating its feed "
@@ -133,12 +106,8 @@ DUTY_SIGN_SOURCE = (
     "+2188.56 kW through their energy streams; step fail.heater_negative_duty, a heater whose "
     "outlet is set below its inlet (10 C) reads -35.96 kW"
 )
-"""Where :data:`EXPECTED_DUTY_SIGN` comes from: a verified read, with its source."""
 COMPONENT_FLOW_UNIT = "kgmole/h"
-"""M1's per-component flows are printed in this unit; HYSYS's vector reads kgmole/s
-(``material_stream.ComponentMolarFlowValue.get``)."""
 DUTY_ERROR_PREFIX, FLOWS_ERROR_PREFIX = "duty:", "flows:"
-"""The keys of ``Reading.read_errors``: ``duty:<unit>`` (M4) and ``flows:<stream>`` (M1)."""
 
 LOOP_DIR, D0_DIR, BASIS_DIR, ACCEPT_DIR, FORK_DIR = "loop", "d0", "basis", "accept", "fork"
 UNIT_VIEW = Path("logs") / "step7_unit_view.json"
@@ -146,16 +115,14 @@ TOPOLOGY = Path("logs") / "step9_topology.json"
 
 
 class AcceptanceError(Exception):
-    """A refusal before any verdict (exit 2), with the reason."""
+    pass
 
 
 class CheckDeadline(AcceptanceError):
-    """The wall deadline of the check (``--deadline-min``) is reached: no verdict (exit 11)."""
+    pass
 
 
 def seconds_left(deadline_at: float | None, cap: float) -> float:
-    """The seconds of a HYSYS block: ``cap``, cut to what is left of the wall deadline;
-    :class:`CheckDeadline` when nothing is left."""
     if deadline_at is None:
         return float(cap)
     left = deadline_at - time.monotonic()
@@ -174,20 +141,13 @@ def sha256_file(path: str | Path | None) -> str | None:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-# -- the inputs of one check ---------------------------------------------------------------
-
-
 def _run_ids(stage_dir: Path) -> list[Path]:
-    """The run folders of a stage, greatest run id first (a run id begins with a UTC
-    time stamp, so the order of the names is the order of the runs)."""
     if not stage_dir.is_dir():
         return []
     return sorted((p for p in stage_dir.iterdir() if p.is_dir()), key=lambda p: p.name, reverse=True)
 
 
 def latest_complete(stage_dir: Path, complete: Callable[[Path], bool]) -> Path | None:
-    """The complete result with the greatest run id (STRUCTURE.md, 3.1: folder times are
-    never used)."""
     return next((p for p in _run_ids(stage_dir) if complete(p)), None)
 
 
@@ -203,8 +163,6 @@ def _solved(folder: Path) -> bool:
 
 @dataclass(frozen=True)
 class ChainInputs:
-    """The files one check reads, found in the chain's run folder."""
-
     run_folder: Path
     loop: Path
     built: Path
@@ -229,9 +187,6 @@ class ChainInputs:
 
 
 def find_inputs(run_folder: str | Path, answers: str | Path, *, bench: bool = False) -> ChainInputs:
-    """The inputs of a check, or :class:`AcceptanceError` naming what is missing. With
-    ``bench`` the write log and the basis block may be absent (ACCEPTANCE.md, section 6,
-    point 1)."""
     run = Path(run_folder)
     problems: list[str] = []
     loop = latest_complete(run / LOOP_DIR, _solved)
@@ -274,9 +229,6 @@ def find_inputs(run_folder: str | Path, answers: str | Path, *, bench: bool = Fa
     )
 
 
-# -- the places, from the D0 record, the fork record and the user sheet ----------------------
-
-
 @dataclass(frozen=True)
 class ColumnPlace:
     unit_id: str
@@ -285,7 +237,6 @@ class ColumnPlace:
     products: tuple[str, ...]
     purity_spec: str | None
     purity_draw: str | None = None
-    """the stream at which the D0 record's purity specification draws (a pin may name it)"""
 
 
 @dataclass(frozen=True)
@@ -300,23 +251,15 @@ class RecyclePlace:
 class UnitPlace:
     unit_id: str
     objects: tuple[tuple[str, str], ...]
-    """(HYSYS name, type name) of each object the case must hold for this unit."""
 
 
 @dataclass(frozen=True)
 class OutletPlace:
-    """An outlet that D0 added (a ``completion.add_outlets`` item of the D0 record) and its
-    no-flow term, which B3 judges at the base case (open point 16 of ``STRUCTURE.md``)."""
-
     term: str
-    """the term's id, ``<unit id>:<port>:no_flow`` (``completion.AddedOutlet.invariant``)"""
     unit_id: str
     outlet: str
-    """the added outlet's HYSYS name: the stream of the term's ``read``"""
     drawn: str
-    """the drawn outlet's HYSYS name: the stream of the tolerance's ``of``"""
     factor: float
-    """tau = factor x |the drawn outlet's flow|"""
 
 
 @dataclass(frozen=True)
@@ -332,36 +275,18 @@ class Places:
     product_component: str | None
     purity: float | None
     heaters: tuple[tuple[str, str, str, str | None], ...]
-    """(name, type, inlet stream, outlet stream) of each heater and cooler."""
     movers: tuple[tuple[str, str, str, str], ...]
-    """(name, type, inlet stream, outlet stream) of each pump and compressor."""
     stream_names: tuple[str, ...] = ()
-    """every material stream of the D0 record's operations (the lookup's names)"""
     operation_names: tuple[str, ...] = ()
     problems: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
-    """Places that the inputs do not give, by the id of the line that needs them (B3:
-    the units; B4: the product); each fails that line."""
     removed_units: tuple[str, ...] = ()
-    """units of the fork record that D0 removed as a logged change (a substitution's
-    ``removed.units`` other than its own unit): B3 does not look for them"""
     heater_energy: Mapping[str, str | None] = field(default_factory=dict)
-    """each heater's and cooler's one energy stream, as the D0 record's operations name it
-    (None when they name none or several): M4 reads the unit's duty through it"""
     has_reaction: bool = False
-    """whether an operation of the D0 record is a reactor (:func:`is_reactor_type`): M1
-    then judges no component's balance (ACCEPTANCE.md, section 2)"""
     reads: tuple[tuple[Any, ...], ...] = ()
-    """the D0 record's read terms (:func:`d0_reads`): the claim's ``extra_reads``
-    (amendment 23, R6 (c))"""
     outlets: tuple[OutletPlace, ...] = ()
-    """the outlets that D0 added, with their no-flow terms (:func:`outlet_places`): B3
-    reads both flows of each and judges the term"""
 
 
 def is_reactor_type(kind: Any) -> bool:
-    """A reactor of HYSYS: one of :data:`REACTOR_TYPES`, or a type whose name holds
-    "reactor" or begins with "cstr" (wider than the list, so that a reactor type the list
-    lacks makes M1 print numbers instead of judging them)."""
     text = str(kind or "").lower()
     return text in REACTOR_TYPES or "reactor" in text or text.startswith("cstr")
 
@@ -376,13 +301,6 @@ def _normalized(text: Any) -> str:
 
 
 def sheet_stream_key(streams: Mapping[str, Any], label: Any) -> str | None:
-    """The D0 record's stream key for a stream label of the user sheet, by the chain's
-    rule, exactly as the builder resolves it (``spec_loop.d0_driver.match_stream``): the
-    key itself; else the key ``S<label>`` (the fork keys a stream that the drawing numbers
-    as ``S`` and its number); else the first key, in the record's order, whose stream name
-    equals the label once both are lower-cased and kept to letters and digits; None when
-    nothing matches. A test compares the two functions wherever both are on the tree, so
-    that they cannot drift apart (the checker imports no line of the builder)."""
     if label is None:
         return None
     for candidate in (str(label), f"S{label}"):
@@ -396,9 +314,6 @@ def sheet_stream_key(streams: Mapping[str, Any], label: Any) -> str | None:
 
 
 def read_key(read: Any) -> tuple[Any, ...] | None:
-    """A read as the claim's ``extra_reads`` and the D0 record's read terms are compared:
-    (object, name, member, unit, components); None for a value that is no read (amendment
-    23, 23.11, item 3, R6 (c))."""
     if isinstance(read, Mapping):
         get = read.get
     elif hasattr(read, "member"):
@@ -419,10 +334,6 @@ def read_key(read: Any) -> tuple[Any, ...] | None:
 
 
 def d0_reads(d0_record: Mapping[str, Any]) -> tuple[tuple[Any, ...], ...]:
-    """Every ``read``, ``total``, ``parts`` item and relative ``tolerance.of`` of the
-    invariant terms of the D0 record's ``completion.substitute_units`` and
-    ``completion.add_outlets``, each once, in the record's order (:func:`read_key`): the
-    reads that the builder's claim names as ``extra_reads`` (amendment 23, R6 (c))."""
     completion = d0_record.get("completion") if isinstance(d0_record, Mapping) else None
     found: list[tuple[Any, ...]] = []
     for block in ("substitute_units", "add_outlets"):
@@ -448,13 +359,9 @@ def d0_reads(d0_record: Mapping[str, Any]) -> tuple[tuple[Any, ...], ...]:
 
 
 OUTLET_FLOW = ("stream", "MolarFlow", "kgmole/h")
-"""(object, member, unit) of both reads of an added outlet's no-flow term: the outlet's
-flow and the drawn outlet's (``completion.AddedOutlet.invariant``; ``variables.OUTLET_READ``)."""
 
 
 def _outlet_flow_read(read: Any) -> str | None:
-    """The stream's name when ``read`` reads a stream's whole ``MolarFlow`` in kgmole/h (no
-    ``components``, as ``variables`` holds it); None otherwise."""
     if not isinstance(read, Mapping) or read.get("components") is not None:
         return None
     if (read.get("object"), read.get("member"), read.get("unit")) != OUTLET_FLOW:
@@ -464,8 +371,6 @@ def _outlet_flow_read(read: Any) -> str | None:
 
 
 def _finite_above_zero(value: Any) -> bool:
-    """Whether a value is a finite number above 0 (a bool is not one, nor an integer too
-    large for a float)."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return False
     try:
@@ -475,14 +380,6 @@ def _finite_above_zero(value: Any) -> bool:
 
 
 def outlet_places(d0_record: Mapping[str, Any]) -> tuple[tuple[OutletPlace, ...], tuple[str, ...]]:
-    """The outlets that D0 added, from the D0 record's ``completion.add_outlets`` items
-    (open point 16 of ``STRUCTURE.md``), and the problems of the items that B3 cannot
-    judge. Each item has exactly one term of kind ``read`` and form ``zero`` whose ``when``
-    holds ``every_point`` (the term that ``variables.outlet_entry`` writes the search's
-    entry from): it has an id, its ``read`` is the outlet's ``MolarFlow`` in kgmole/h, and
-    its tolerance is relative, with a finite factor above 0, to the ``MolarFlow`` in
-    kgmole/h of the drawn outlet (the ``of``). An item that breaks this is a problem of B3,
-    so the case is not accepted (exit 13)."""
     completion = d0_record.get("completion") if isinstance(d0_record, Mapping) else None
     items = completion.get("add_outlets") if isinstance(completion, Mapping) else None
     if items is None:
@@ -534,16 +431,12 @@ def outlet_places(d0_record: Mapping[str, Any]) -> tuple[tuple[OutletPlace, ...]
 
 
 def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answers: Mapping[str, Any]) -> Places:
-    """The places of the check (ACCEPTANCE.md, section 4, point 3). Feeds and products of
-    the flowsheet are the streams that the D0 record's read-back operations feed and never
-    produce, and produce and never feed; energy streams are left out."""
     problems: dict[str, list[str]] = {"B3": [], "B4": []}
     table = d0_record.get("handle_table") or {}
     operations: Mapping[str, Any] = d0_record.get("structure_operations") or {}
     produced = {s for op in operations.values() for s in _streams(op, "products")}
     fed = {s for op in operations.values() for s in _streams(op, "feeds")}
     energy = sorted({s for op in operations.values() for s in op.get("energy") or ()})
-    # the units of the fork record, each as the objects the handle table gives
     units: list[UnitPlace] = []
     records = unit_view.get("units_unit_view") if isinstance(unit_view, Mapping) else None
     if not isinstance(records, list):
@@ -563,7 +456,7 @@ def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answ
         uid = record.get("unit_id") if isinstance(record, Mapping) else None
         entry = handles.get(uid) if uid is not None else None
         if not isinstance(entry, Mapping):
-            if str(uid) in removed:  # "apart from logged D0 changes" (B3)
+            if str(uid) in removed:
                 continue
             problems["B3"].append(f"the fork record's unit {uid!r} has no handle in the D0 record")
             continue
@@ -572,7 +465,6 @@ def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answ
         else:
             objects = ((entry.get("hysys_name"), entry.get("type")),)
         units.append(UnitPlace(str(uid), objects))
-    # the columns, with the product purity specification the D0 record names
     product = answers.get("product") if isinstance(answers, Mapping) else None
     product = product if isinstance(product, Mapping) else {}
     label, component = product.get("stream"), product.get("component")
@@ -593,9 +485,6 @@ def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answ
     for uid, column in (d0_record.get("columns") or {}).items():
         name = column.get("hysys_name")
         op = operations.get(name) or {}
-        # B4: "the component-fraction specification on the product component, as the D0
-        # record's columns names it"; its draw may be a column product upstream of the
-        # sheet's product stream (a product cooler between), so the draw is not tested
         specs = [
             s
             for s in column.get("specs") or ()
@@ -660,9 +549,6 @@ def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answ
     )
 
 
-# -- the claim ---------------------------------------------------------------------------
-
-
 def pin_purity_differs(claim: gate.GateInputs, places: Places) -> bool:
     pin = claim.pin
     return pin is not None and (
@@ -671,9 +557,6 @@ def pin_purity_differs(claim: gate.GateInputs, places: Places) -> bool:
 
 
 def pin_purity_record(claim: gate.GateInputs | None, places: Places, *, bench: bool) -> dict[str, Any] | None:
-    """``inputs.pin_purity`` of ``acceptance.json``: the claim's pin purity, the sheet's,
-    their difference, and whether it counts as a mismatch (``ACCEPTANCE.md``, section 8,
-    entry 4: with ``--bench`` a difference is recorded and not counted)."""
     if claim is None or claim.pin is None:
         return None
     sheet = places.purity
@@ -686,11 +569,6 @@ def pin_purity_record(claim: gate.GateInputs | None, places: Places, *, bench: b
 
 
 def claim_problems(claim: gate.GateInputs, places: Places, *, bench: bool = False) -> list[str]:
-    """Where the builder's ``export/gate_inputs.json`` differs from the D0 record and the
-    user sheet (ACCEPTANCE.md, section 4, point 3). Molecular weights are compared with the
-    weights read from HYSYS by :func:`weight_problems`. With ``bench``, a pin purity that
-    is not the sheet's is recorded and not counted (``ACCEPTANCE.md``, section 8, entry 4);
-    every other difference counts, the pin's stream and component among them."""
     problems = []
     want_columns = {c.name: (sorted(c.feeds), sorted(c.products)) for c in places.columns}
     got_columns = {c.name: (sorted(c.feeds), sorted(c.products)) for c in claim.columns}
@@ -734,13 +612,6 @@ def claim_problems(claim: gate.GateInputs, places: Places, *, bench: bool = Fals
             f"pin: the claim gives {pin.stream!r} / {pin.component!r} / {pin.value!r}, the "
             f"sheet {places.product_stream!r} / {places.product_component!r} / {places.purity!r}"
         )
-    # R6 (amendment 23, 23.1, point 3, and the ruling of about 00:30, 23.11, item 3): (a)
-    # the main flowsheet's energy streams are the D0 record's set; (b) beyond it, at most
-    # two names for each column of the D0 record (a column's condenser and reboiler, which
-    # stage D0 cannot name: it runs before the column is built), none with no column, and
-    # each shown by the read of one column's own flowsheet (column_energy_problems, after
-    # LiveReader.column_energy): a stated limit, checked by count and by that read, not by
-    # name against the D0 record; (c) the extra reads are the D0 record's read terms
     main = set(places.energy_streams)
     claimed = set(claim.energy_streams)
     left_out = sorted(main - claimed)
@@ -768,17 +639,10 @@ def claim_problems(claim: gate.GateInputs, places: Places, *, bench: bool = Fals
 
 
 def beyond_main(claim: gate.GateInputs, places: Places) -> list[str]:
-    """The claim's energy streams that no operation of the D0 record's main flowsheet
-    holds, sorted: each must be shown by the read of one column's own flowsheet (R6 (b))."""
     return sorted(set(claim.energy_streams) - set(places.energy_streams))
 
 
 def column_energy_problems(found: Mapping[str, Sequence[str]]) -> list[str]:
-    """R6 (b) after the read (amendment 23, 23.11, item 3): ``found`` gives, for each
-    claimed energy stream beyond the D0 record's set, the columns whose own flowsheet the
-    read found it in (:meth:`LiveReader.column_energy`). Each must be in exactly one
-    column's flowsheet, and no column may hold more than two such names (its condenser
-    and its reboiler); each difference is a mismatch."""
     problems = []
     nowhere = sorted(name for name, columns in found.items() if not columns)
     if nowhere:
@@ -802,8 +666,6 @@ def column_energy_problems(found: Mapping[str, Sequence[str]]) -> list[str]:
 
 
 def tree_registry() -> Any:
-    """The registry of the tree this module runs from; :class:`AcceptanceError` (exit 2,
-    no traceback) when it cannot be read."""
     from sketch2sim.optim.hysys.com_facts import load_registry
 
     try:
@@ -815,31 +677,22 @@ def tree_registry() -> Any:
 
 
 def weights_unverified(registry: Any = None) -> list[str]:
-    """One line for each member of :data:`MOLECULAR_WEIGHT_PATH` that no verified entry of
-    the registry covers (the registry of the tree this module runs from when None). The
-    command reads no weight, and starts no HYSYS, while this list is not empty."""
     registry = tree_registry() if registry is None else registry
     return list(registry.check(MOLECULAR_WEIGHT_PATH))
 
 
 def weights_source(registry: Any = None) -> str:
-    """The id of the registry's verified entry of :data:`MOLECULAR_WEIGHT_MEMBER`, written
-    as ``inputs.molecular_weights_source`` (ACCEPTANCE.md, section 5)."""
     registry = tree_registry() if registry is None else registry
     return str(registry.require_verified(*MOLECULAR_WEIGHT_MEMBER)[0].id)
 
 
 def session_failure(error: BaseException) -> bool:
-    """True for a COM error whose HRESULT, or HYSYS's own code in its ``excepinfo``, says
-    that the server has gone or does not answer now (:data:`SESSION_GONE_HRESULTS`)."""
     info = getattr(error, "excepinfo", None)
     scode = info[5] if isinstance(info, tuple) and len(info) > 5 else None
     return getattr(error, "hresult", None) in SESSION_GONE_HRESULTS or scode in SESSION_GONE_HRESULTS
 
 
 def no_verdict(error: BaseException) -> bool:
-    """True when ``error`` says nothing about the case: a ``SessionError`` of the session (a
-    timeout among them: the deadline killed its HYSYS) or a COM error of a lost server."""
     try:
         from sketch2sim.optim.hysys.session import SessionError
     except ImportError:  # pragma: no cover - the session module is part of this tree
@@ -850,13 +703,6 @@ def no_verdict(error: BaseException) -> bool:
 def weight_problems(
     claim: gate.GateInputs, weights: Mapping[str, float], *, bench: bool = False
 ) -> list[str]:
-    """The claim's molecular weights against those read from HYSYS. A component whose
-    weight HYSYS does not give is a mismatch in every run. A claimed weight beyond
-    :data:`WEIGHT_REL_TOL` of the read is a mismatch: the chain's builder reads the same
-    verified member on the same case, so a difference means that its weight was not read
-    from the case. With ``--bench`` (a claim made without HYSYS) that difference is only
-    recorded (:func:`weight_comparison`). The rule of the advising session of 2 December,
-    15:48 (amendment 16A)."""
     problems = []
     for component in claim.component_order:
         got, read = claim.molecular_weights.get(component), weights.get(component)
@@ -870,10 +716,6 @@ def weight_problems(
 
 
 def weight_comparison(claim: gate.GateInputs, weights: Mapping[str, float]) -> dict[str, dict[str, Any]]:
-    """``inputs.molecular_weights_claim`` of ``acceptance.json``: per claimed component, the
-    claim's weight, its relative difference from the weight read (None when not read), and
-    which weight the gates use (``read``; ``claim`` for a component whose weight HYSYS did not
-    give)."""
     out: dict[str, dict[str, Any]] = {}
     for component in claim.component_order:
         got, read = claim.molecular_weights.get(component), weights.get(component)
@@ -892,11 +734,6 @@ def checked_claim(
     *,
     bench: bool = False,
 ) -> gate.GateInputs:
-    """The claim as both gates take it and as the checked ``gate_inputs.json`` holds it:
-    every molecular weight as the checker read it from HYSYS, never the claim's; the claim's
-    own only for a component whose weight HYSYS did not give (a mismatch in any run). The
-    pin's purity is the sheet's, except with ``bench``, where the gate with the pin runs with
-    the claim's pin (``ACCEPTANCE.md``, section 8, entry 4)."""
     used = {c: weights.get(c, w) for c, w in claim.molecular_weights.items()}
     update: dict[str, Any] = {"molecular_weights": used}
     if not bench and places is not None and places.purity is not None and claim.pin is not None:
@@ -907,7 +744,6 @@ def checked_claim(
 def check_claim(
     path: Path, places: Places, *, bench: bool = False
 ) -> tuple[gate.GateInputs | None, list[str]]:
-    """The claim parsed as ``GateInputs`` and its problems against the places."""
     try:
         claim = gate.GateInputs.model_validate(_json(path))
     except (OSError, ValueError) as error:
@@ -915,42 +751,22 @@ def check_claim(
     return claim, claim_problems(claim, places, bench=bench)
 
 
-# -- the readings of one case state ---------------------------------------------------------
-
-
 @dataclass
 class Reading:
-    """What the checker reads from the open case, as plain values (one state: before the
-    save, or after the reopen). Unknown or unreadable values are None."""
-
     solver_idle: bool | None = None
     columns: dict[str, dict[str, Any]] = field(default_factory=dict)
-    """per column: ``converged`` (bool), ``degrees_of_freedom`` (int), ``active`` (the
-    names of ``ActiveSpecifications``)."""
     streams: dict[str, dict[str, Any]] = field(default_factory=dict)
-    """per stream: for each of :data:`STREAM_MEMBERS` ``{"known": bool, "value": float}``."""
     recycles: dict[str, dict[str, Any]] = field(default_factory=dict)
-    """per Recycle: ``state`` (text of ``RecycleConvergence``), ``ignored`` (bool),
-    ``iterations``, ``max_iterations``."""
     operations: dict[str, str] = field(default_factory=dict)
-    """every operation of the case: HYSYS name to type name (D0's own reader)."""
     components: list[str] | None = None
     package: str | None = None
     product_fraction: float | None = None
     duties: dict[str, float | None] = field(default_factory=dict)
-    """per heater and cooler: its duty in kW, read through its energy stream (M4)."""
     component_flows: dict[str, list[float] | None] = field(default_factory=dict)
-    """per feed, product and Recycle stream: its component molar flows in
-    :data:`COMPONENT_FLOW_UNIT`, in the D0 record's component order (M1)."""
     read_errors: dict[str, str] = field(default_factory=dict)
-    """a benchmark read that HYSYS refused (a plain COM error), by ``duty:<unit>`` or
-    ``flows:<stream>``: that value is then not measured, and the text is kept."""
 
 
 class CaseReader(Protocol):
-    """The HYSYS side of one check (the live reader opens the working copy; a stand-in
-    gives readings directly)."""
-
     def read(self, places: Places, *, benchmark_reads: bool = True) -> Reading: ...
 
     def gate(self, inputs: gate.GateInputs) -> dict[str, Any]: ...
@@ -960,9 +776,6 @@ class CaseReader(Protocol):
     def column_energy(self, places: Places, names: Sequence[str]) -> dict[str, list[str]]: ...
 
     def save_reopen(self, path: Path) -> None: ...
-
-
-# -- the judgement --------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -1060,8 +873,6 @@ def line_b3(reading: Reading, places: Places) -> Line:
 
 
 def _known_flow(reading: Reading, stream: str) -> float | None:
-    """A stream's ``MolarFlow`` in kgmole/h as a finite number, or None when it is not
-    known, is HYSYS's empty value (-32767) or is no finite number."""
     known, value = _value(reading, stream, "MolarFlow")
     if not known or isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
@@ -1070,14 +881,6 @@ def _known_flow(reading: Reading, stream: str) -> float | None:
 
 
 def outlet_flows(reading: Reading, places: Places) -> tuple[list[dict[str, Any]], list[str]]:
-    """B3's judgement of each outlet that D0 added (open point 16 of ``STRUCTURE.md``):
-    tau = the term's factor x |the drawn outlet's flow|, both flows in kgmole/h, and the
-    term passes when |the added outlet's flow| <= tau (its form ``zero``, as
-    ``basis_check.check_term`` judges it). The term fails when either flow is unknown
-    (not known, or -32767) or when tau is not above 0 (the drawn outlet does not flow):
-    tau is then not formed, as ``variables.outlet_tolerance`` refuses it for the search.
-    Returns the record of each outlet (B3's ``read``; the search's tau comes from it) and
-    the problems."""
     record: list[dict[str, Any]] = []
     problems: list[str] = []
     for place in places.outlets:
@@ -1162,7 +965,7 @@ def line_b5(before: Reading, after: Reading | None, places: Places, error: str |
     for stream in places.feeds + places.products:
         for member, _unit in STREAM_MEMBERS:
             a, b = _value(before, stream, member), _value(after, stream, member)
-            if not a[0] and not b[0]:  # named in the detail (amendment 21A, 21A.6, R11)
+            if not a[0] and not b[0]:
                 unknown.append(f"{stream}.{member}")
             elif a[0] != b[0] or not _close(a[1], b[1]):
                 differ.append(f"{stream}.{member}: {a[1]!r} then {b[1]!r}")
@@ -1187,12 +990,10 @@ _RANK = {"pass": 0, "not measured": 1, "fail": 2}
 
 
 def _worst(*statuses: str) -> str:
-    """The status of a line made of parts: ``fail`` over ``not measured`` over ``pass``."""
     return max(statuses, key=lambda s: _RANK[s])
 
 
 def _finite(value: Any) -> float | None:
-    """A read value as a finite float, or None (no number, NaN or infinite)."""
     if isinstance(value, bool):
         return None
     try:
@@ -1203,20 +1004,6 @@ def _finite(value: Any) -> float | None:
 
 
 def component_balance(reading: Reading, places: Places) -> dict[str, Any]:
-    """M1's part per component (ACCEPTANCE.md, section 2): for each component, in
-    :data:`COMPONENT_FLOW_UNIT`, the flow in (the feeds) less the flow out (the products),
-    less what each Recycle takes in beyond what it gives out (``recycle_inlet_less_outlet``;
-    a Recycle whose outlet holds more than its inlet makes that much, which then leaves in
-    the products). So ``difference`` is the gate's residual of ``gate._balance`` (products
-    less feeds plus each Recycle's inlet less its outlet) with its sign turned, per
-    component and in moles. For a case with no reaction each component's difference passes
-    when it is at most ``gate.BALANCE_REL_TOL`` times the feeds' whole molar flow: on that
-    scale a trace component (a flow below that bound) can vanish and still pass. A case
-    with a reaction gets its numbers alone (``numbers only``). ``not measured`` when a
-    stream's flows were not read, or nothing enters. A STATED LIMIT: a reaction is seen
-    only by the type of a unit (:func:`is_reactor_type`); a reaction held by a unit of
-    another type (a reaction set on a column or a separator) is not seen, and that case's
-    components are then judged, and may fail although the case is right."""
     order = list(places.component_order)
     out: dict[str, Any] = {
         "reaction": places.has_reaction,
@@ -1261,7 +1048,7 @@ def component_balance(reading: Reading, places: Places) -> dict[str, Any]:
     if places.has_reaction:
         status = "numbers only"
     elif not judged:
-        status = "not measured"  # nothing enters: no scale for the differences
+        status = "not measured"
     else:
         status = "fail" if any(c["status"] == "fail" for c in components.values()) else "pass"
     out.update(status=status, components=components, feed_total=feed_total)
@@ -1269,9 +1056,6 @@ def component_balance(reading: Reading, places: Places) -> dict[str, Any]:
 
 
 def duty_signs(reading: Reading, places: Places) -> tuple[str, list[str], list[str]]:
-    """M4's sign part: ``pass`` when every heater's and cooler's duty has the sign of
-    :data:`EXPECTED_DUTY_SIGN` for its type, ``fail`` when one has not (zero included),
-    ``not measured`` when one was not read; with the names of the wrong and the unread."""
     wrong, unread = [], []
     for name, kind, _inlet, _outlet in places.heaters:
         duty, sign = reading.duties.get(name), EXPECTED_DUTY_SIGN.get(kind)
@@ -1288,7 +1072,6 @@ def benchmark(
     gate_nopin: Mapping[str, Any] | None,
     basis_block: Mapping[str, Any] | None,
 ) -> list[dict[str, Any]]:
-    """M1 to M6 (ACCEPTANCE.md, section 2): each ``pass``, ``fail`` or ``not measured``."""
     hidden = (gate_nopin or {}).get("hidden") or {}
     error = hidden.get("balance_rel_error")
     if isinstance(error, (int, float)) and not isinstance(error, bool):
@@ -1301,9 +1084,6 @@ def benchmark(
     detail += f"; per component ({COMPONENT_FLOW_UNIT}): {per['status']}" + (
         f" {failing}" if failing else ""
     )
-    # Haochen's word of 2 Dec, about 17:40 (ACCEPTANCE.md, section 8; amendment 19): for a
-    # case with no reaction M1 is the worse of its overall part and its part per
-    # component; with a reaction, the overall part alone (the numbers per component printed)
     m1 = _bench("M1", overall if places.has_reaction else _worst(overall, per["status"]), error, detail)
     m1["per_component"] = per
     m2 = _bench(
@@ -1340,9 +1120,6 @@ def benchmark(
         )
         if names
     ]
-    # Haochen's word of 2 Dec, about 17:40 (ACCEPTANCE.md, section 8; amendment 19): M4
-    # passes when both its temperature part and its sign part pass (the sign expected per
-    # unit type from a verified read, with its source: EXPECTED_DUTY_SIGN, DUTY_SIGN_SOURCE)
     m4 = _bench(
         "M4",
         _worst(temperature, sign),
@@ -1381,22 +1158,16 @@ def benchmark(
 
 
 def converged_only(accepted: bool, bench: Sequence[Mapping[str, Any]]) -> bool | None:
-    """ACCEPTANCE.md, section 3, point 2."""
     if not accepted:
         return None
     by_id = {b["id"]: b for b in bench}
     if any(by_id[i]["status"] in ("fail", "not measured") for i in ("M1", "M3", "M5", "M6")):
         return True
-    # M4 by its parts, each on "fail": the temperatures, and the sign of the duties (Haochen's
-    # word of 2 Dec, about 17:40; ACCEPTANCE.md, section 8; its read is verified by probe
-    # P1); M2 stays outside (no verified read)
     m4 = by_id["M4"]["value"] or {}
     return m4.get("temperature") == "fail" or m4.get("sign") == "fail"
 
 
 def _gate_summary(record: Mapping[str, Any] | None, *, balance: bool) -> dict[str, Any]:
-    """A gate's status and label for ``acceptance.json``; a gate that did not run (no claim,
-    or a claim with problems: amendment 21A, 21A.6, R7) reads ``not run``."""
     if record is None:
         out: dict[str, Any] = {"status": GATE_NOT_RUN, "failure_label": None}
         if balance:
@@ -1419,8 +1190,6 @@ def judge(
     inputs_problems: Sequence[str],
     reopen_error: str | None = None,
 ) -> dict[str, Any]:
-    """The verdict of one check, as the fields ``blocking`` to ``searchable`` of
-    ``acceptance.json``, with ``exit`` (0, 13 or 14) and ``reasons``."""
     blocking = [line_b1(before, places), line_b2(before, places), line_b3(before, places), line_b4(before, places)]
     blocking.append(line_b5(before, after, places, reopen_error))
     lines_pass = all(line.passed for line in blocking)
@@ -1429,9 +1198,6 @@ def judge(
     bench = benchmark(before, places, gate_nopin, basis_block)
     from sketch2sim.optim.plain_base import balance_only
 
-    # ACCEPTANCE.md, section 3, point 4 (option (a), section 8, entry 5): a gate with the pin
-    # that fails on the label "balance" alone is searchable; SEARCHABLE then prints the
-    # label beside the gate's status, and the label stays in "gate" to be counted
     searchable = bool(gate_pin) and (gate_pin.get("status") == "ok" or balance_only(gate_pin))
     if not accepted:
         code = EXIT_NOT_ACCEPTED
@@ -1453,7 +1219,6 @@ def judge(
 
 
 def render(verdict: Mapping[str, Any]) -> list[str]:
-    """The four lines that the checker prints (ACCEPTANCE.md, section 3)."""
     lines = {b["id"]: ("pass" if b["passed"] else "fail") for b in verdict["blocking"]}
     accepted = "yes" if verdict["accepted"] else "no"
     tail = " ".join(f"{i} {lines[i]}" for i in ("B1", "B2", "B3", "B4", "B5"))
@@ -1485,10 +1250,6 @@ def acceptance_record(
     pin_purity: Mapping[str, Any] | None = None,
     now: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.timezone.utc),
 ) -> dict[str, Any]:
-    """``acceptance.json`` (ACCEPTANCE.md, section 5; ``inputs.molecular_weights`` and
-    ``inputs.molecular_weights_claim`` by the advising session's rule of 2 December, 15:48:
-    each weight as read, null when not read; each claimed weight with its relative
-    difference from the read and the weight the gates used)."""
     return {
         "format": FORMAT,
         "run_id": run_id,
@@ -1518,21 +1279,11 @@ def acceptance_record(
     }
 
 
-# -- the HYSYS side: the lookup and the live reader -------------------------------------------
-
-
 def lookup_plan_for(
     places: Places,
     claimed_energy: Sequence[str] = (),
     found: Mapping[str, str] | None = None,
 ) -> Any:
-    """The names the checker's lookup serves (``base_lookup``), from the D0 record's
-    operations. A claimed energy stream that no operation of the main flowsheet holds is
-    reached through a column's own flowsheet (a column's condenser and reboiler duties):
-    through the D0 record's one column, or, with ``found`` (each such name and the one
-    column whose flowsheet the checker's read found it in, :meth:`LiveReader.column_energy`;
-    amendment 23, R6 (b)), through its own column. The gate reads every energy stream that
-    its inputs name."""
     from sketch2sim.optim.plain_base import LookupPlan
 
     main_energy = set(places.energy_streams)
@@ -1584,21 +1335,13 @@ READ_MEMBERS: tuple[tuple[str, str, str], ...] = (
     ("simulation_case", "Close", "call"),
     ("application", "SimulationCases.Open", "call"),
 )
-"""The (object kind, member, access) of each read of the live reader, as the registry
-lists them; each must be verified there (``test_acceptance.py`` checks it). The operations
-with their types, the components and the package are read by D0's own reader,
-``completion_exec.read_case``."""
 
 
 def _absent_stream() -> dict[str, Any]:
-    """A stream of the D0 record that the case does not hold: each member unknown."""
     return {member: {"known": False, "value": None} for member, _unit in STREAM_MEMBERS}
 
 
 class LiveReader:
-    """The checker's reads over a ``HysysSession`` with the working copy open. Every read
-    of one state runs under the session's deadline (``read_s`` seconds)."""
-
     def __init__(
         self,
         session: Any,
@@ -1627,17 +1370,12 @@ class LiveReader:
         return out
 
     def read(self, places: Places, *, benchmark_reads: bool = True) -> Reading:
-        """One state's readings. ``benchmark_reads`` False leaves out M4's duties and M1's
-        component flows: the read after the reopen, whose readings serve B5 alone."""
         from sketch2sim.optim import completion_exec
 
         with self.session.deadline(seconds_left(self.deadline_at, self.read_s)):
             reading = Reading()
             case = self.session.case
             reading.solver_idle = not bool(case.Solver.IsSolving)
-            # the case first: a column, Recycle or stream of the D0 record that the case
-            # lacks reads as absent, so that B1 to B4 fail on it (a verdict, 13), where its
-            # lookup ended the check before (amendment 21A, 21A.6, R7 and R8)
             case_reading = completion_exec.read_case(self.session)
             present = set(case_reading.operations)
             streams = set(case_reading.material_streams)
@@ -1654,7 +1392,6 @@ class LiveReader:
             wanted |= {s for c in places.columns for s in c.products}
             wanted |= {s for h in places.heaters for s in h[2:4] if s}
             wanted |= {s for m in places.movers for s in m[2:4]}
-            # B3: both flows of each outlet that D0 added (open point 16)
             wanted |= {s for o in places.outlets for s in (o.outlet, o.drawn)}
             for name in sorted(wanted):
                 reading.streams[name] = self._stream(name) if name in streams else _absent_stream()
@@ -1679,18 +1416,9 @@ class LiveReader:
 
     @staticmethod
     def _refused(error: BaseException) -> bool:
-        """A plain COM refusal of HYSYS (an int HRESULT that names no lost or busy server):
-        a benchmark read that ends so is not measured, as a weight is "absent" on the same
-        rule; anything else (a lost server, a timeout, an attribute or other error) ends
-        the check with no verdict, as before."""
         return isinstance(getattr(error, "hresult", None), int) and not session_failure(error)
 
     def duties(self, places: Places, errors: dict[str, str] | None = None) -> dict[str, float | None]:
-        """M4: each heater's and cooler's duty in kW, read through its one energy stream of
-        the D0 record (``energy_stream.HeatFlow.GetValue.call``, verified: P1, P2, P4), or
-        None when the record names no single energy stream of the unit, the duty is not
-        known, it reads HYSYS's empty value (``gate.is_sentinel``) or no finite number, or
-        HYSYS refused the read (:meth:`_refused`; its text into ``errors``)."""
         out: dict[str, float | None] = {}
         for name, *_ in places.heaters:
             energy = places.heater_energy.get(name)
@@ -1714,12 +1442,6 @@ class LiveReader:
     def component_flows(
         self, places: Places, reading: Reading, errors: dict[str, str] | None = None
     ) -> dict[str, list[float] | None]:
-        """M1: the component molar flows of each feed, product and Recycle stream, in
-        :data:`COMPONENT_FLOW_UNIT` (``material_stream.ComponentMolarFlowValue.get``,
-        verified: P1, P2; it reads kgmole/s), or None when the stream's flow is not known
-        (its vector then reads HYSYS's empty value, -32767), the vector is not one finite
-        flow of at least 0 per component of the D0 record's order, or HYSYS refused the read
-        (:meth:`_refused`; its text into ``errors``)."""
         names = {*places.feeds, *places.products}
         names |= {s for r in places.recycles for s in (r.inlet, r.outlet) if s}
         out: dict[str, list[float] | None] = {}
@@ -1728,7 +1450,7 @@ class LiveReader:
             try:
                 stream = self.lookup("stream", name)
                 known = ((reading.streams.get(name) or {}).get("MolarFlow") or {}).get("known")
-                if known is None:  # not among the streams read for B1 to B5
+                if known is None:
                     known = bool(stream.MolarFlow.IsKnown)
                 raw = list(stream.ComponentMolarFlowValue) if known else None
             except Exception as error:  # noqa: BLE001 - only a plain COM refusal is "not read"
@@ -1743,20 +1465,17 @@ class LiveReader:
                 and len(vector) == len(places.component_order)
                 and all(v is not None and v >= 0.0 for v in vector)
             ):
-                out[name] = [v * 3600.0 for v in vector]  # kgmole/s to kgmole/h
+                out[name] = [v * 3600.0 for v in vector]
         return out
 
     def product_fraction(self, places: Places, reading: Reading) -> float | None:
-        """The product stream's mole fraction of the product component (M6), or None when the
-        stream's flow is not known (its vector then reads HYSYS's empty value, -32767) or the
-        entry is no fraction between 0 and 1: M6 then reads ``not measured``."""
         if not places.product_stream or places.product_component not in places.component_order:
             return None
         known = ((reading.streams.get(places.product_stream) or {}).get("MolarFlow") or {}).get("known")
-        if known is False:  # not known, or not in the case: no lookup
+        if known is False:
             return None
         stream = self.lookup("stream", places.product_stream)
-        if known is None:  # the stream was not among those read for B1 to B5
+        if known is None:
             known = bool(stream.MolarFlow.IsKnown)
         if not known:
             return None
@@ -1772,15 +1491,6 @@ class LiveReader:
         )
 
     def molecular_weights(self, components: Sequence[str]) -> tuple[dict[str, float], str]:
-        """Each component's weight, read through :data:`MOLECULAR_WEIGHT_PATH` by the name
-        that the D0 record gives (the name HYSYS stores), under the session's deadline, and
-        the registry id of the member. It refuses (exit 2) while the tree's registry lacks a
-        verified member of the path. Left out, so that the claim's check names it "not read
-        from HYSYS" (:func:`weight_problems`): a component that the package does not hold
-        (a COM error of ``Components.Item`` that names no lost server) and a value that is
-        not a finite number above 0 (HYSYS's empty value, -32767, among them). Any other
-        error (a lost or busy server, a missing member, the deadline) ends the check with
-        no verdict."""
         registry = tree_registry()
         unverified = weights_unverified(registry)
         if unverified:
@@ -1796,7 +1506,7 @@ class LiveReader:
                     if not isinstance(getattr(error, "hresult", None), int) or session_failure(error):
                         raise
                     continue
-                value = component.MolecularWeightValue  # its errors end the check: no verdict
+                value = component.MolecularWeightValue
                 try:
                     number = float(value)
                 except (TypeError, ValueError):
@@ -1806,15 +1516,6 @@ class LiveReader:
         return weights, source
 
     def column_energy(self, places: Places, names: Sequence[str]) -> dict[str, list[str]]:
-        """R6 (b) (amendment 23, 23.11, item 3): for each claimed energy stream that no
-        operation of the D0 record's main flowsheet holds, the columns of the D0 record
-        whose own flowsheet holds it, read through ``column_flowsheet.EnergyStreams.Item``
-        (a verified member) under the session's deadline. A plain COM refusal is "not
-        there": of the column's flowsheet (the case lacks the column; B1 fails on it) or of
-        ``Item`` (the flowsheet has no such stream). Any other error (a lost or busy
-        server, a missing member, the deadline) ends the check with no verdict. Afterwards
-        the lookup serves each name found in exactly one column through that column, as
-        the gate then reads it."""
         from sketch2sim.optim import base_lookup
 
         found: dict[str, list[str]] = {name: [] for name in names}
@@ -1847,9 +1548,6 @@ class LiveReader:
             self.session.open(path)
 
 
-# -- one check ---------------------------------------------------------------------------------
-
-
 def new_run_id(
     now: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.timezone.utc),
 ) -> str:
@@ -1875,10 +1573,6 @@ def run_check(
     echo: Callable[[str], Any] = print,
     name: str = "acceptance.json",
 ) -> int:
-    """One check with ``reader`` over the open working copy: the claim, the weights, the
-    readings before, both gates, the save and reopen (B5), the readings after, the
-    verdict; writes the files of ``accept/<run_id>/`` into ``out_dir`` and prints the four
-    lines. Returns 0, 13 or 14; a refusal raises :class:`AcceptanceError`."""
     d0_record = _json(inputs.d0_record)
     unit_view, answers = _json(inputs.unit_view), _json(inputs.answers)
     basis_block = _json(inputs.basis_block) if inputs.basis_block is not None else None
@@ -1888,21 +1582,15 @@ def run_check(
     compared = pin_record = None
     if claim is not None:
         problems += weight_problems(claim, weights, bench=bench)
-        # R6 (b): the claim's energy streams beyond the D0 record's set, each shown by the
-        # read of one column's own flowsheet, before any gate (amendment 23, 23.11, item 3)
         beyond = beyond_main(claim, places)
         if beyond and places.columns:
             problems += column_energy_problems(reader.column_energy(places, beyond))
         compared = weight_comparison(claim, weights)
         pin_record = pin_purity_record(claim, places, bench=bench)
-        # the gates take the weights read, never the claim's, and the sheet's purity for
-        # the pin, except on the bench, where they take the claim's pin
         claim = checked_claim(claim, weights, places, bench=bench)
     out_dir.mkdir(parents=True, exist_ok=True)
     before = reader.read(places)
     gate_nopin = gate_pin = None
-    # a claim with problems runs no gate: the check ends with 13 and
-    # gate_inputs_mismatch, its gates recorded as not run (amendment 21A, 21A.6, R7)
     if claim is not None and not problems:
         gate_nopin = reader.gate(claim.model_copy(update={"pin": None}))
         gate_pin = reader.gate(claim)
@@ -1913,12 +1601,12 @@ def run_check(
     after, reopen_error = None, None
     try:
         reader.save_reopen(accepted_path)
-        after = reader.read(places, benchmark_reads=False)  # B5 compares; the benchmark reads `before`
+        after = reader.read(places, benchmark_reads=False)
     except AcceptanceError:
         raise
     except Exception as error:  # noqa: BLE001 - B5's failure is a verdict, with its reason
         if no_verdict(error):
-            raise  # a timeout or a lost session says nothing about the case (exit 4 or 8)
+            raise
         reopen_error = f"save, close and reopen failed: {type(error).__name__}: {error}"
     verdict = judge(
         places=places,
@@ -1951,8 +1639,6 @@ def run_check(
 
 
 def code_identity() -> tuple[str | None, str]:
-    """The commit of the code that runs and where it was loaded from (RULES.md, section
-    6: a new driver records ``sketch2sim.__file__`` and its folder's commit)."""
     import subprocess
 
     import sketch2sim
@@ -1972,14 +1658,9 @@ def code_identity() -> tuple[str | None, str]:
 
 
 MARKER_NAME = re.compile(r"HYSYS_IN_USE_(?P<stream>[^\\/]+)\.md")
-"""The light gate's marker file, ``HYSYS_IN_USE_<stream>.md`` (RULES.md section 5): the
-stream that runs the checker is read from it (C-R's request 5; amendment 21A, 21A.5)."""
 
 
 def marker_stream(marker: Path, given: str | None) -> str:
-    """The stream that the checker's marker names: ``given`` (``--stream``) if it agrees
-    with the marker's file name, else the name's own stream; a contradiction, or no stream
-    at all, is a refusal (exit 2) before any HYSYS start."""
     match = MARKER_NAME.fullmatch(Path(marker).name)
     named = match.group("stream") if match else None
     if given is not None and named is not None and given != named:
@@ -2002,13 +1683,6 @@ def main(
     make_session: Callable[[], Any] | None = None,
     processes: Any = None,
 ) -> int:
-    """The command of stage ``accept``. ``reader_factory(session, places, plan)`` replaces
-    the live reader in tests; the live run starts HYSYS under the light gate. In tests,
-    ``make_session`` gives a stand-in session (then the reader gets it) and ``processes`` a
-    stand-in process table for the census (the live run reads machine A's own). At the end
-    the light gate keeps its marker when a HYSYS of this check is left behind (its own
-    process, kept because it could not be ended, or an AspenHysys.exe that did not run
-    before the check's start), as the launcher's does (C-R's request 5)."""
     import argparse
     import shutil
 
@@ -2037,7 +1711,7 @@ def main(
         print(f"refused: {error}")
         return EXIT_REFUSED
     if reader_factory is None:
-        try:  # before any HYSYS start (ACCEPTANCE.md 4.3)
+        try:
             unverified = weights_unverified()
         except AcceptanceError as error:
             print(f"refused: {error}")
@@ -2057,7 +1731,7 @@ def main(
     from sketch2sim.optim import run_search as rs
 
     deadline_at = time.monotonic() + args.deadline_min * 60.0
-    try:  # every refusal before HYSYS is exit 2 with its reason, never a traceback
+    try:
         fork = args.fork_root or rs.fork_root()
         protected = tuple(args.protected) if args.protected else rs.default_protected(fork)
         light = rs.LightGate(
@@ -2093,12 +1767,12 @@ def main(
     pending = out_dir / PENDING_FILE
     live = reader_factory is None or make_session is not None
     table = processes
-    if table is None and live and make_session is None:  # the real check: machine A's table
+    if table is None and live and make_session is None:
         from sketch2sim.optim.hysys.processes import WindowsProcessTable
 
         table = WindowsProcessTable()
     before_start: frozenset[int] | None = None
-    if table is not None:  # the census before this check's HYSYS start (the launcher's rule)
+    if table is not None:
         from sketch2sim.optim.hysys.processes import census
 
         try:
@@ -2115,7 +1789,7 @@ def main(
         plan = lookup_plan_for(places, claimed)
         if not live:
             reader = reader_factory(None, places, plan)
-        else:  # the live path runs on HYSYS (or on a stand-in session in tests)
+        else:
             if make_session is None:
                 from sketch2sim.optim.hysys import HysysSession
 
@@ -2161,9 +1835,6 @@ def main(
             except Exception as error:  # noqa: BLE001 - its own exit code
                 print(f"HYSYS left behind: {error}")
                 code = EXIT_LEFT_BEHIND
-        # the census, then the gate: a HYSYS of this check left behind keeps the marker
-        # (its own process id, kept by the session when it could not end it, or an
-        # AspenHysys.exe that did not run before the start; RULES.md section 5)
         behind = rs.left_behind(table, before_start, [session] if session is not None else [])
         if behind:
             code = EXIT_LEFT_BEHIND
@@ -2175,10 +1846,6 @@ def main(
 
 
 def finish_record(pending: Path, final: Path, code: int) -> int:
-    """The check's record becomes ``acceptance.json`` only after HYSYS has quit and the
-    light gate has closed, and only with a verdict (exit 0, 13 or 14), and only while
-    ``accepted.hsc`` still has the hash the record names; else it stays under its pending
-    name, which no stage reads (review of task 2, finding 5)."""
     if code not in (EXIT_ACCEPTED, EXIT_NOT_ACCEPTED, EXIT_NOT_SEARCHABLE) or not pending.is_file():
         return code
     case = _json(pending).get("case") or {}

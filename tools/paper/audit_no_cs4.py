@@ -23,21 +23,14 @@ EXIT_CLEAN, EXIT_HITS, EXIT_REFUSED = 0, 1, 2
 TOKENS_NAME = "no_cs4_tokens.txt"
 OUTPUT_NAME = "no_cs4_audit.json"
 OWN_NAMES: tuple[str, ...] = ("audit_no_cs4", "no_cs4_tokens", "no_cs4_audit", FORMAT)
-"""The audit's own names (STRUCTURE.md section 10; amendment 13): wherever a module names
-them, a token inside one is "allowed: the audit's own name", never a hit."""
 _OWN = re.compile(
     r"(?<![A-Za-z0-9])(?:" + "|".join(re.escape(n) for n in OWN_NAMES) + r")(?![A-Za-z0-9])",
     re.IGNORECASE,
 )
 REGISTRY = "sketch2sim/optim/hysys/hysys_com_facts.json"
 REGISTRY_EVIDENCE_KEYS: tuple[str, ...] = ("condition", "result")
-"""The registry's evidence fields: a token there is a ``registry_mentions`` entry, not a hit;
-a token in any other field of the registry (code reads kind, member, access, status) is a hit."""
 FORK_TEXT_FOLDERS: tuple[str, ...] = ("sketch2sim/instructions", "sketch2sim/RAG")
 FORK_TEXT_FILES: tuple[str, ...] = ("sketch2sim/hysys_template_base.py",)
-"""The fork's own instruction and recipe files (RULES.md rule 10 freezes them): a token there
-is a ``fork_text_mentions`` entry, not a hit. A Python module among them that the walk reaches
-is audited as a module instead."""
 _ZIP_SUFFIXES: tuple[str, ...] = (".xlsx", ".xlsm", ".docx")
 
 ENTRY_MODULES: tuple[str, ...] = (
@@ -50,8 +43,6 @@ ENTRY_MODULES: tuple[str, ...] = (
     "sketch2sim.optim.record_check",
     "sketch2sim.pipeline",
 )
-"""``python -m`` entry points: STRUCTURE.md 3.1 point 7 and 3.2, the check command (stage
-S4), and the fork's pipeline (``python -m sketch2sim.pipeline``, started by stage ``fork``)."""
 ENTRY_SCRIPTS: tuple[str, ...] = (
     "tools/sprint/run_case.py",
     "tools/paper/audit_no_cs4.py",
@@ -63,7 +54,6 @@ PARSER_MODULES: tuple[str, ...] = (
     "sketch2sim/optim/register.py",
     "sketch2sim/optim/basis_check.py",
 )
-"""The four modules that parse hand-written inputs (section 10): listed, not hits."""
 NEW_FILES: tuple[str, ...] = (
     "sketch2sim/optim/agents/basis_agent.py",
     "sketch2sim/optim/agents/reviewer.py",
@@ -80,8 +70,6 @@ NEW_FILES: tuple[str, ...] = (
     "sketch2sim/optim/web_wrapper.py",
     "tools/paper/audit_no_cs4.py",
     "tools/paper/audit_open_book.py",
-    # the handbook work: named by amendment 119 (the page briefs/HANDBOOK_RAG_2026-12-04.md,
-    # section 9, item 2) until STRUCTURE.md section 2 names them
     "sketch2sim/optim/agents/handbook.py",
     "sketch2sim/optim/agents/handbook_cards.csv",
     "sketch2sim/optim/agents/handbook_sources.csv",
@@ -92,10 +80,6 @@ NEW_FILES: tuple[str, ...] = (
     "sketch2sim/optim/spec_loop/instructions/builder_cards.md",
     "tools/sprint/check_handbook_cards.py",
 )
-"""The new files of STRUCTURE.md section 2 (and, until that section names them, the files of the
-handbook work that amendment 119 names): a token in their comments and docstrings is a hit. A
-text that is no module (a card file, a card instruction file) is an agent's text, where every
-token is a hit already; a module is read only when the walk reaches it."""
 AGENT_TEXT_GLOBS: tuple[str, ...] = (
     "sketch2sim/optim/agents/instructions/*.md",
     "sketch2sim/optim/spec_loop/instructions/*.md",
@@ -104,23 +88,16 @@ AGENT_TEXT_NAMES: tuple[str, ...] = (
     "defaults.csv",
     "step_defaults.csv",
     "handbook_heuristics.csv",
-    "verified_calls.csv",  # B-S1's extract of verified calls (the advising session, 3 Dec)
-    # the handbook's three card files (amendment 119; the page's section 6, items 5 and 6a)
+    "verified_calls.csv",
     "handbook_cards.csv",
     "handbook_sources.csv",
     "handbook_left_out.csv",
 )
 RECORD_FILES: tuple[str, ...] = ("run_case_command.json", "run_manifest.json", "base/handover.json")
-"""The run's records whose path-like strings are checked (``--run-folder``): the chain's
-command, a search run's manifest, and the ``chain`` block of the handover."""
 SKIPPED_KEYS: tuple[str, ...] = ("git_status",)
-"""Keys of the records that hold no input (the tree's own state at the run)."""
 _PATH_LIKE = re.compile(r"[/\\]|\.[A-Za-z][A-Za-z0-9]{0,4}$")
 SEARCHED: tuple[str, ...] = ("sketch2sim", "tools")
-"""Top-level packages whose modules the import walk follows (standard and third-party
-libraries are not followed)."""
 SOURCE_FOLDERS: tuple[str, ...] = ("sketch2sim", "tools", "tests", "docs")
-"""Folders of the audited tree that an output must never be written into."""
 CLASSES: tuple[str, ...] = ("names", "values and species")
 KINDS: tuple[str, ...] = ("name", "path", "hash-only", "species", "number")
 MIN_SIG = 4
@@ -172,10 +149,7 @@ METHOD = (
 
 
 class AuditError(Exception):
-    """A refusal (exit 2)."""
-
-
-# -- the token list ---------------------------------------------------------------------------
+    pass
 
 
 @dataclass(frozen=True)
@@ -196,7 +170,6 @@ def _norm_path(text: str) -> str:
 
 
 def read_tokens(path: Path) -> tuple[list[Token], str]:
-    """The tokens and the SHA-256 of the list file."""
     if not path.is_file():
         raise AuditError(f"the token list {path} does not exist")
     data = path.read_bytes()
@@ -237,10 +210,7 @@ def read_tokens(path: Path) -> tuple[list[Token], str]:
     return tokens, digest
 
 
-# -- matching ---------------------------------------------------------------------------------
-
 _NUMBER = re.compile(r"(?<![A-Za-z0-9_.])[-+]?(?:\d[\d_]*\.[\d_]*|\.\d[\d_]*|\d[\d_]*)(?:[eE][-+]?\d+)?")
-"""A number written in a text; Python's digit separators ("_") are read."""
 
 
 def _sig_digits(text: str) -> int:
@@ -258,8 +228,6 @@ def _round_sig(value: Decimal, digits: int) -> Decimal:
 
 
 def numbers_equal(token: str, written: str) -> bool:
-    """A written number matches a number token: equal at the smaller count of significant
-    digits, which must be at least ``MIN_SIG``; the sign is ignored."""
     k = min(_sig_digits(token), _sig_digits(written))
     if k < MIN_SIG:
         return False
@@ -271,8 +239,6 @@ def numbers_equal(token: str, written: str) -> bool:
 
 
 def _word_pattern(text: str) -> re.Pattern[str]:
-    """A token as a pattern. A folder path token also matches without its last "/", when
-    no letter, digit or "_" follows."""
     text = text.replace("\\", "/")
     folder = text.endswith("/")
     core = text.rstrip("/") if folder else text
@@ -286,7 +252,6 @@ def _word_pattern(text: str) -> re.Pattern[str]:
 
 
 def _excepted_at(low: str, start: int, excepted: tuple[str, ...]) -> bool:
-    """Whether the text from ``start`` on is one of the excepted paths (at a boundary)."""
     for path in excepted:
         end = start + len(path)
         if low.startswith(path, start) and (end == len(low) or not (low[end].isalnum() or low[end] == "_")):
@@ -295,8 +260,6 @@ def _excepted_at(low: str, start: int, excepted: tuple[str, ...]) -> bool:
 
 
 class Matcher:
-    """Finds the tokens in one line of text: ``[(token, start, end)]``."""
-
     def __init__(self, tokens: list[Token]) -> None:
         self.tokens = tokens
         self._words = [
@@ -311,10 +274,10 @@ class Matcher:
         low = text.lower()
         found: list[tuple[Token, int, int]] = []
         for token, pattern, needle in self._words:
-            if needle in low:  # a quick test before the pattern
+            if needle in low:
                 for match in pattern.finditer(text):
                     if token.excepted and _excepted_at(low, match.start(), token.excepted):
-                        continue  # the path that " except " takes out of the folder token
+                        continue
                     found.append((token, match.start(), match.end()))
         if self._numbers:
             for match in _NUMBER.finditer(text):
@@ -325,7 +288,6 @@ class Matcher:
         return found
 
     def mask(self, text: str) -> str:
-        """``text`` with every token in it replaced by ``<token N>`` (for what is printed)."""
         spans = sorted(self.find(text), key=lambda f: (f[1], -f[2]))
         out, at = [], 0
         for token, start, end in spans:
@@ -339,22 +301,18 @@ class Matcher:
 
 
 def under_bench(path: str, tokens: list[Token]) -> Token | None:
-    """The bench path token that a repository path (or an input path) is, or lies under."""
     target = _norm_path(path).rstrip("/")
     for token in tokens:
         if token.kind != "path":
             continue
         bench = _norm_path(token.text)
-        if token.folder:  # the folder itself, or anything under it, relative or absolute
+        if token.folder:
             hit = f"/{bench}" in f"/{target}/"
         else:
             hit = target == bench or target.endswith(f"/{bench}")
         if hit and not any(target == e or target.endswith(f"/{e}") for e in token.excepted):
             return token
     return None
-
-
-# -- the source tree --------------------------------------------------------------------------
 
 
 @dataclass
@@ -369,19 +327,15 @@ class Edge:
 class Walk:
     root: Path
     reached: dict[str, str] = field(default_factory=dict)
-    """repository path -> how it was first reached"""
     edges: list[Edge] = field(default_factory=list)
     listed: list[dict[str, Any]] = field(default_factory=list)
     trees: dict[str, ast.Module] = field(default_factory=dict)
     from_imports: list[tuple[str, int, str, str, str]] = field(default_factory=list)
-    """(importer, line, module, name, place) of every ``from module import name``"""
 
     def rel(self, path: Path) -> str:
         return path.resolve().relative_to(self.root.resolve()).as_posix()
 
     def module_files(self, dotted: str) -> list[Path]:
-        """The files that importing ``dotted`` loads: each package's ``__init__`` on the
-        way, and the module's own file. Empty when it is not in the searched packages."""
         parts = dotted.split(".")
         if not parts or parts[0] not in SEARCHED:
             return []
@@ -393,7 +347,7 @@ class Walk:
             if init.is_file():
                 files.append(init)
             elif here.is_dir() and i < len(parts) - 1:
-                continue  # a namespace package
+                continue
             elif here.with_suffix(".py").is_file() and i == len(parts) - 1:
                 files.append(here.with_suffix(".py"))
             elif not here.is_dir():
@@ -415,9 +369,6 @@ class Walk:
 
 
 def _bare_strings(tree: ast.Module) -> list[ast.Expr]:
-    """Every string that stands alone as a statement: the docstrings of modules, classes
-    and functions, and the attribute docstrings of PEP 257 (a string after an
-    assignment). Such a string has no effect when the module runs."""
     return [
         node
         for node in ast.walk(tree)
@@ -455,9 +406,6 @@ def _is_path_node(node: ast.AST) -> bool:
 
 
 def _path_parts(node: ast.AST) -> list[str]:
-    """The parts of a path that code builds: ``a / "b"``, ``Path("a", "b")``,
-    ``os.path.join("a", "b")``, ``p.joinpath("a")``, ``"/".join(["a", "b"])``; a part that
-    is not a written string is ``*``."""
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
         return _path_parts(node.left) + _path_parts(node.right)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
@@ -483,7 +431,6 @@ def _path_parts(node: ast.AST) -> list[str]:
 
 
 def _concat_parts(node: ast.AST) -> list[str]:
-    """The parts of a text that code joins with ``+``."""
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
         return _concat_parts(node.left) + _concat_parts(node.right)
     if _is_path_node(node):
@@ -492,10 +439,6 @@ def _concat_parts(node: ast.AST) -> list[str]:
 
 
 def joined_paths(tree: ast.Module) -> list[tuple[int, int, str, str]]:
-    """``(first line, last line, text, place)`` of every path or text that code builds from
-    parts with at least one written string: ``a / "b" / "c"``, ``Path("a", "b")``,
-    ``os.path.join("a", "b")``, ``p.joinpath("a")``, ``"/".join(["a", "b"])``,
-    ``"a" + b``. Only the whole expression counts, not each of its parts again."""
     inner: set[int] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Div, ast.Add)):
@@ -520,8 +463,6 @@ def joined_paths(tree: ast.Module) -> list[tuple[int, int, str, str]]:
 
 
 def _code_texts(tree: ast.Module) -> list[tuple[int, int, str, str]]:
-    """``(first line, last line, text, place)`` of the value of every string of code (bare
-    string statements left out: they are docstrings) and of every joined path or text."""
     docs = _docstring_nodes(tree)
     out = [
         (node.lineno, node.end_lineno or node.lineno, node.value, "code")
@@ -532,7 +473,6 @@ def _code_texts(tree: ast.Module) -> list[tuple[int, int, str, str]]:
 
 
 def _standalone_literals(tree: ast.Module, names: Sequence[str]) -> dict[int, set[str]]:
-    """Lines that hold a string of code which is exactly one of ``names`` (case ignored)."""
     wanted = {n.lower() for n in names}
     out: dict[int, set[str]] = {}
     docs = _docstring_nodes(tree)
@@ -544,8 +484,6 @@ def _standalone_literals(tree: ast.Module, names: Sequence[str]) -> dict[int, se
 
 
 def _unshielded(found: list[tuple[Token, int, int]]) -> list[tuple[Token, int, int]]:
-    """``(token, start, end)`` of the tokens found, less those inside a hash-only name (a
-    token inside such a name counts once, with it)."""
     shields = [(s, e) for t, s, e in found if t.kind == "hash-only"]
     return [
         (t, s, e)
@@ -555,7 +493,6 @@ def _unshielded(found: list[tuple[Token, int, int]]) -> list[tuple[Token, int, i
 
 
 def _own_spans(text: str) -> list[tuple[int, int]]:
-    """Where the audit's own names stand in ``text``."""
     return [m.span() for m in _OWN.finditer(text)]
 
 
@@ -584,7 +521,6 @@ def _is_type_checking(test: ast.expr) -> bool:
 
 
 def _imports(tree: ast.Module) -> list[tuple[ast.AST, str]]:
-    """Every import node with its place: at top, inside a function, type-checking."""
     out: list[tuple[ast.AST, str]] = []
 
     def visit(node: ast.AST, place: str) -> None:
@@ -628,19 +564,13 @@ def _call_name(node: ast.Call) -> str | None:
 _MODULE_STRING = re.compile(r"(?:sketch2sim|tools)(?:\.[A-Za-z_][A-Za-z0-9_]*)+")
 _SCRIPT_STRING = re.compile(r"tools[/\\][A-Za-z0-9_./\\-]+\.py")
 _RUN_MODULE = re.compile(r"(?<!\S)-m\s+((?:sketch2sim|tools)(?:\.[A-Za-z_][A-Za-z0-9_]*)+)(?![\w.])")
-"""A child command inside a longer string: ``-m <module>``."""
 _RUN_SCRIPT = re.compile(
     r"(?<![\w.-])(?:python[0-9.]*(?:\.exe)?|py)[\"']?\s+[\"']?(tools[/\\][A-Za-z0-9_./\\-]+\.py)(?![\w])",
     re.IGNORECASE,
 )
-"""A child command inside a longer string: ``python <script>`` (``python.exe``, ``py``)."""
 
 
 def run_targets(text: str) -> tuple[list[str], list[str]]:
-    """The modules and scripts that a string of code starts: the whole string when it is
-    one (an item of an argument list), else each ``-m <module>`` and ``python <script>``
-    inside it (a command line, also in an f-string). A module or script only named in a
-    longer text (a citation, a message) is not one; the string audit reads that text."""
     whole = text.strip()
     if _MODULE_STRING.fullmatch(whole):
         return [whole], []
@@ -650,9 +580,6 @@ def run_targets(text: str) -> tuple[list[str], list[str]]:
 
 
 def walk_tree(root: Path, is_bench: Any = lambda rel: False) -> Walk:
-    """Every module that the entry points load. The walk stops at a bench module: it is
-    reached (and its import is a hit), but its own imports are not followed, so that
-    what lies behind it is not counted twice; it goes when the chain's import goes."""
     walk = Walk(root)
     queue: list[str] = []
 
@@ -669,7 +596,7 @@ def walk_tree(root: Path, is_bench: Any = lambda rel: False) -> Walk:
             rel = walk.rel(file)
             walk.edges.append(Edge(importer, line, rel, place))
             reach(file, place)
-        if files and place in ("entry point", "named in a string"):  # run with python -m
+        if files and place in ("entry point", "named in a string"):
             main = root.joinpath(*dotted.split(".")) / "__main__.py"
             if main.is_file():
                 walk.edges.append(Edge(importer, line, walk.rel(main), place))
@@ -738,12 +665,10 @@ def walk_tree(root: Path, is_bench: Any = lambda rel: False) -> Walk:
                         {"kind": "dynamic import, module not written out", "file": rel, "line": node.lineno, "module": None}
                     )
             elif isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
-                # a child command: a module or script that a string of code starts (the
-                # whole string, or "-m <module>" / "python <script>" inside a longer one)
                 modules, scripts = run_targets(node.value)
                 for dotted in modules:
                     while dotted.count(".") and not walk.exists(dotted):
-                        dotted = dotted.rpartition(".")[0]  # an attribute after the module
+                        dotted = dotted.rpartition(".")[0]
                     if dotted.split(".")[0] in SEARCHED and "." in dotted and walk.exists(dotted):
                         walk.listed.append({"kind": "named in a string", "file": rel, "line": node.lineno, "module": dotted})
                         reach_module(dotted, rel, node.lineno, "named in a string")
@@ -770,18 +695,11 @@ def agent_texts(root: Path) -> list[str]:
     return sorted(found)
 
 
-# -- the audit ----------------------------------------------------------------------------------
-
-
 GIT_TIMEOUT_S = 30
-"""The most seconds one git call may take, as the launcher allows (``plain_base.code_identity``)."""
 
 
 def _git(root: Path, *args: str) -> str | None:
-    """What ``git -C <root> <args>`` prints, or None when git cannot say (no repository, no
-    git, no answer within ``GIT_TIMEOUT_S``). Read as UTF-8, so that a file's name never
-    stops the audit."""
-    try:  # --no-optional-locks: the audited tree's index is not refreshed (nothing written)
+    try:
         done = subprocess.run(
             ["git", "--no-optional-locks", "-C", str(root), *args],
             capture_output=True,
@@ -797,11 +715,6 @@ def _git(root: Path, *args: str) -> str | None:
 
 
 def _code_commit(root: Path) -> str | None:
-    """The audited tree's commit, with ``+dirty`` when a tracked file differs from it or git
-    cannot read the status: the launcher's own rule (``plain_base.code_identity``, ``git
-    status --porcelain --untracked-files=no``). An untracked file, such as the protected
-    copy that a main checkout keeps, leaves it clean; ``_untracked_code_files`` counts the
-    untracked code. None when git cannot say."""
     head = (_git(root, "rev-parse", "HEAD") or "").strip()
     if not head:
         return None
@@ -810,11 +723,6 @@ def _code_commit(root: Path) -> str | None:
 
 
 def _untracked_code_files(root: Path) -> int | None:
-    """How many files that git does not track, with names that end in ``.py``, lie under the
-    packages that the walk follows (``SEARCHED``: ``sketch2sim/`` and ``tools/``): code that
-    could be imported, which ``code_commit`` does not mark (a staged file marks it). Git's
-    own ignore rules apply, as in ``git status``. None when git cannot say. The audit fails
-    nothing on this number."""
     names = _git(root, "ls-files", "--others", "--exclude-standard", "-z", "--", *SEARCHED)
     if names is None:
         return None
@@ -822,7 +730,6 @@ def _untracked_code_files(root: Path) -> int | None:
 
 
 def _strings(value: Any, key: str) -> Iterator[tuple[str, str]]:
-    """``(key path, text)`` of every string in a JSON value."""
     if isinstance(value, dict):
         for name, item in value.items():
             if str(name) not in SKIPPED_KEYS:
@@ -835,9 +742,6 @@ def _strings(value: Any, key: str) -> Iterator[tuple[str, str]]:
 
 
 def record_paths(run_folder: Path) -> list[tuple[str, str, str]]:
-    """``(record, key path, path)`` of every path-like string of the run's records
-    (``RECORD_FILES``). A ``--flag=value`` string is read by its value, so that neither an
-    abbreviated flag nor a flag that this audit does not know hides an input."""
     out: list[tuple[str, str, str]] = []
     for name in RECORD_FILES:
         path = run_folder / name
@@ -871,7 +775,6 @@ def _import_hit(file: str, line: int | None, module: str, place: str, what: str,
 
 
 def audit(root: Path, tokens: list[Token], token_sha: str, run_folder: Path | None = None) -> dict[str, Any]:
-    """The audit of the tree ``root`` (and of ``run_folder``'s input paths)."""
     def is_bench(rel: str) -> bool:
         return under_bench(rel, tokens) is not None
 
@@ -889,14 +792,13 @@ def audit(root: Path, tokens: list[Token], token_sha: str, run_folder: Path | No
             listed.append({"kind": "parser module", "file": edge.importer, "line": edge.line, "module": edge.target})
         elif bench is not None:
             import_hits.append(_import_hit(edge.importer, edge.line, edge.target, edge.place, "bench module", bench))
-    # a bench function: a name token "module.function", imported by name from that module
     functions = [t for t in tokens if t.kind == "name" and "." in t.text.strip(".")]
     hit_lines = {(h["file"], h["line"]) for h in import_hits}
     for importer, line, base, name, place in walk.from_imports:
         for token in functions:
             module_last, _, function = token.text.lower().rpartition(".")
             if name.lower() == function and base.rpartition(".")[2].lower() == module_last:
-                if (importer, line) not in hit_lines:  # one import line, one hit
+                if (importer, line) not in hit_lines:
                     hit_lines.add((importer, line))
                     import_hits.append(_import_hit(importer, line, f"{base}.{name}", place, "bench function", token))
     if run_folder is not None:
@@ -918,7 +820,7 @@ def audit(root: Path, tokens: list[Token], token_sha: str, run_folder: Path | No
     for rel in sorted(set(walk.reached) | set(texts)):
         path = root / rel
         if not path.is_file() or is_bench(rel):
-            continue  # a bench module reached is an import hit; its own text is bench
+            continue
         source = path.read_text(encoding="utf-8", errors="replace")
         is_py = rel.endswith(".py")
         tree = walk.trees.get(rel) if is_py else None
@@ -926,8 +828,6 @@ def audit(root: Path, tokens: list[Token], token_sha: str, run_folder: Path | No
         comments = _comment_columns(source) if is_py else {}
         standalone = _standalone_literals(tree, hash_names) if tree is not None else {}
         new = rel in NEW_FILES
-        # (token, place, own): own is True for a token inside one of the audit's own names,
-        # which a module may write anywhere (agents' texts get no such exception)
         by_line: dict[int, list[tuple[Token, str, bool]]] = {}
         for number, line in enumerate(source.split("\n"), start=1):
             own_spans = _own_spans(line) if is_py else []
@@ -941,13 +841,11 @@ def audit(root: Path, tokens: list[Token], token_sha: str, run_folder: Path | No
                 else:
                     place = "code"
                 by_line.setdefault(number, []).append((token, place, _inside_any(start, end, own_spans)))
-        if tree is not None:  # what a line of source does not show: string values, joined paths
+        if tree is not None:
             for first, last, text, place in _code_texts(tree):
                 own_spans = _own_spans(text)
                 for token, start, end in _unshielded(matcher.find(text)):
                     own = _inside_any(start, end, own_spans)
-                    # skipped only when the source line already shows this token as code; a
-                    # comment or docstring that names it on the same line hides no code hit
                     if any(
                         t.line == token.line and o == own and p not in _NOTE_PLACES
                         for n in range(first, last + 1)
@@ -995,9 +893,6 @@ def audit(root: Path, tokens: list[Token], token_sha: str, run_folder: Path | No
 
 
 def _json_leaves(text: str) -> list[tuple[str, str, int]]:
-    """``(key, text, offset)`` of every leaf of a JSON text: a string by its decoded value, a
-    number, true, false or null by its written text; a list's items under the list's key; the
-    offset is where the leaf is written. The text must be valid JSON."""
     decoder = json.JSONDecoder()
     out: list[tuple[str, str, int]] = []
     ws = re.compile(r"[ \t\n\r]*")
@@ -1014,11 +909,11 @@ def _json_leaves(text: str) -> list[tuple[str, str, int]]:
                 return i + 1
             while True:
                 name, i = json.decoder.scanstring(text, skip(i) + 1)
-                i = skip(i) + 1  # the ":"
+                i = skip(i) + 1
                 i = skip(value(i, name))
                 if text[i] == "}":
                     return i + 1
-                i += 1  # the ","
+                i += 1
         if ch == "[":
             i = skip(i + 1)
             if text[i] == "]":
@@ -1043,17 +938,13 @@ def _json_leaves(text: str) -> list[tuple[str, str, int]]:
 def registry_scan(
     root: Path, matcher: Matcher
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
-    """The registry ``REGISTRY``, by the key of each leaf of its parsed JSON (escapes undone):
-    a token in an evidence field (``condition``, ``result``) is a mention; a token in any other
-    field is a string hit. The line is where the leaf is written. A registry missing from the
-    tree is listed; one that is not UTF-8 or not JSON is refused."""
     path = root / REGISTRY
     if not path.is_file():
         return [], [], [{"kind": "registry not in the tree", "file": REGISTRY, "line": None, "module": None}]
     try:
         text = path.read_bytes().decode("utf-8-sig")
         json.loads(text)
-    except ValueError:  # UnicodeDecodeError and JSONDecodeError are both ValueErrors
+    except ValueError:
         raise AuditError(f"the registry {REGISTRY} is not valid UTF-8 JSON") from None
     mentions: list[dict[str, Any]] = []
     hits: list[dict[str, Any]] = []
@@ -1091,15 +982,12 @@ _XML_TAG = re.compile(r"<[^>]*>")
 
 
 def _xml_text(xml: str) -> str:
-    """The text of an XML member: one line per shared string, cell, row or paragraph, with the
-    runs of one string joined (a word split into runs is found whole) and entities undone."""
     import html
 
     return html.unescape(_XML_TAG.sub("", _XML_BREAK.sub("\n", xml)))
 
 
 def _decode(data: bytes) -> str | None:
-    """A text file's text (UTF-8, or UTF-16/32 by its byte-order mark), or None if binary."""
     for bom, codec in ((b"\xef\xbb\xbf", "utf-8-sig"), (b"\xff\xfe\x00\x00", "utf-32"), (b"\x00\x00\xfe\xff", "utf-32"),
                        (b"\xff\xfe", "utf-16"), (b"\xfe\xff", "utf-16")):
         if data.startswith(bom):
@@ -1112,10 +1000,6 @@ def _decode(data: bytes) -> str | None:
 def fork_text_scan(
     root: Path, matcher: Matcher, skipped: set[str]
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Every token in the fork's own instruction and recipe files: ``fork_text_mentions``
-    (never hits). A workbook's text members are searched by their text (XML tags removed); a
-    member or a file that is not text is listed, not searched; a module that the walk reaches
-    and an agent's text are left to the string audit (``skipped``)."""
     mentions: list[dict[str, Any]] = []
     listed: list[dict[str, Any]] = []
 
@@ -1160,9 +1044,6 @@ def fork_text_scan(
     return mentions, listed
 
 
-# -- the command line ---------------------------------------------------------------------------
-
-
 def _inside(path: Path, folder: Path) -> bool:
     try:
         path.resolve().relative_to(folder.resolve())
@@ -1172,8 +1053,6 @@ def _inside(path: Path, folder: Path) -> bool:
 
 
 def _check_out(out: Path, root: Path, run_folder: Path | None) -> None:
-    """Nothing is written into the audited tree, except under its ``runs/`` or ``logs/``
-    folder or the run folder given (never into its sources)."""
     if not _inside(out, root):
         return
     for name in SOURCE_FOLDERS:
@@ -1221,7 +1100,7 @@ def main(argv: list[str] | None = None) -> int:
         text = f"{kind}{error}"
         print(f"audit_no_cs4 refused: {Matcher(tokens).mask(text) if tokens else text}", file=sys.stderr)
         return EXIT_REFUSED
-    mask = Matcher(tokens).mask  # what is printed names a token by its line, never its text
+    mask = Matcher(tokens).mask
     print(
         f"audit_no_cs4 of {mask(str(root))} at {result['code_commit']}: {result['hits']} hit(s) "
         f"({len(result['import_hits'])} import, {len(result['string_hits'])} string), "

@@ -74,7 +74,6 @@ def _without_duplicate_keys(pairs):
 
 
 def materiality_basis(report, variant):
-    """Bind a study to one actual report generation, without including derived views."""
     return _digest(
         {
             "search_id": report["search_id"],
@@ -98,8 +97,6 @@ def materiality_basis(report, variant):
 
 
 def _testability(register, variant, observed):
-    # Physical omissions in the approved register are distinct from a merely
-    # absent receipt. A changed statement must be interpreted on its own terms.
     from sketch2sim.optim.scenario_evidence import _absent, scenario_variants
 
     definition = next(
@@ -188,7 +185,6 @@ def _estimate_gaps(report):
             "source-backed estimate applicability to the current search, register, USD capital costs, calendar and maturity"
         )
     else:
-        # When the quoted basis names its units or year, it must agree with its typed provenance.
         terms = " ".join(
             estimate[k]
             for k in ("cost_basis", "calendar_basis")
@@ -281,7 +277,6 @@ def _load_study(report, variant, raw, expected):
 
 
 def _subjects(report, variant):
-    """Check published source witnesses before qualifying a subject economically."""
     from sketch2sim.optim.scenario_evidence import (
         _historical_native,
         _historical_tray,
@@ -406,7 +401,6 @@ def _overlap(first, second):
 
 
 def _covers(target, boxes, axis=0):
-    """Closed axis-aligned boxes. Sweep each slab and keep boxes spanning that slab."""
     if not boxes:
         return False
     if axis == len(target):
@@ -529,7 +523,6 @@ def _applicable_inputs(domain, inputs, idx):
 
 
 def _metric_bounds(study, subject, side, idx, metric):
-    """Require the independently evidenced reference condition to contain the measured value."""
     if not _number(subject.get(metric)):
         return None
     values = {}
@@ -590,7 +583,6 @@ def _cost_bounds(table, observed, factors, idx):
 
 
 def _modeled_class_inputs(subjects, cohort, parameters, low, high):
-    """Identify the class draws even when two named percentages are coupled."""
     names = set()
     for side in PERIODS:
         rows = subjects.get(side)
@@ -613,7 +605,6 @@ def _modeled_class_inputs(subjects, cohort, parameters, low, high):
 
 
 def _capital_exposure(report, variant, study, cohort, cells, tables):
-    """Account for the applicable estimate band, separately from the economic scenarios."""
     offsets = {s: {} for s in PERIODS}
     problems = {}
     estimate = report.get("estimate_basis")
@@ -794,13 +785,11 @@ def _capital_gap_offsets(first, second):
     key_a, lo_a, hi_a = first
     key_b, lo_b, hi_b = second
     if key_a is not None and key_a == key_b:
-        # Same signed percentage on both components, including unequal exposed amounts.
         return min(lo_a - lo_b, hi_a - hi_b), max(lo_a - lo_b, hi_a - hi_b)
     return lo_a - hi_b, hi_a - lo_b
 
 
 def _with_capital_range(tables, offsets, factors):
-    """Absolute ranges matter to minimax even if a shared capital term cancels in TAC gaps."""
     widened = {s: {} for s in PERIODS}
     for side in PERIODS:
         for idx, values in tables[side].items():
@@ -821,7 +810,6 @@ def _with_capital_range(tables, offsets, factors):
 
 
 def _score_intervals(tables, ids, name, frame):
-    """Use F1 for point comparisons and its exact multiplied-score convention for bounds."""
     weights, ideal, nadir = (frame[k] for k in ("weights", "ideal", "nadir"))
     if (
         any(
@@ -888,8 +876,6 @@ def _region_gaps(study, pair, metric, side, first, second, observed):
         al, ah = first[name]
         bl, bh = second[name]
         lo, hi = _bounds((al - bh, ah - bl))
-        # A source-backed paired bound can be narrower than differencing two
-        # marginal ranges, for instance when a tariff moves both estimates together.
         records = []
         for record in entry.get("paired_bounds", []):
             order = record.get("pair")
@@ -1055,7 +1041,6 @@ def _pairs(
 
 
 def _bounded_winners(scores, gap_records, side, metric, name):
-    """A winning set must weakly beat every other subject in the same joint region."""
     gaps = {}
     for a, b in itertools.combinations(sorted(scores), 2):
         low = scores[a][0] - scores[b][1]
@@ -1221,14 +1206,6 @@ def _selection(mode, frame, cohort, cells, study, tables, missing, errors, gap_r
 def variant_materiality(
     report, variant, *, study_bytes=None, expected_study_sha256=None
 ):
-    """Compare nominal and alternative selections on the same sourced uncertainties.
-
-    Supply a freshly reconstructed scenario_report and one of its variants.
-    Positive claims require the original economic study bytes and their SHA-256
-    from a separate trusted inventory. A digest read from the submitted study
-    cannot establish that authority. W9 rechecks the archived witnesses and the
-    installed evidence-reader identity without invoking the process model.
-    """
     cohort, cells, errors, factors = _subjects(report, variant)
     observed = any(i not in errors for i in cells)
     physical = _testability(report["custody"]["register"], variant, observed)

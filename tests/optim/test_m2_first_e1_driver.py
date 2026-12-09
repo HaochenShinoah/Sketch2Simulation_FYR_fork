@@ -11,13 +11,11 @@ from .fake_hysys import no_real_hysys  # noqa: F401
 from .test_m2_first_e1_attestation import begin, fake_invocation, prepare_settings
 from .test_m2_run6_evidence import fingerprint
 
-# Expose the guarded synthetic fixtures to pytest in this module.
 offline = attestation_fixtures.offline
 study = attestation_fixtures.study
 
 
 def synthetic_point(study, base, plan, request):
-    """Supply fake endpoint measurements to the real fixed-point identity and evaluator."""
     m = study.m
     sample = request.physical
     operating = {v.id: v.initial for v in sample.variables.variables}
@@ -69,7 +67,6 @@ def synthetic_point(study, base, plan, request):
 
 @pytest.fixture
 def owner_case(study, monkeypatch):
-    """Fake host provenance and physical surveys; actual M2/E1, source identities, C0 and ledger."""
     m, a = study.m, study.a
     frozen = prepare_settings(study, a.STUDY)
     folder = begin(a.STUDY, settings=frozen)
@@ -381,7 +378,7 @@ def test_session_must_be_the_registered_object_before_open_or_spend(owner_case):
 
         def foreign_session(path):
             first = create(path)
-            create(path)  # The host has now registered a different unopened session.
+            create(path)
             return first
 
         code = case.m.run_first_e1_owner(

@@ -21,7 +21,7 @@ FRACTIONS = [
     0.0,
     0.5,
     0.5,
-]  # the stand-in's order: Hydrogen, Methane, Benzene, Toluene
+]
 
 
 def _open(tmp_path, fake):
@@ -35,7 +35,6 @@ def _open(tmp_path, fake):
 
 
 def _build(session, units):
-    """The fork's build, by hand: streams and units attached under the hold."""
     fs = session.case.Flowsheet
     session.hold()
     for name, type_, feed, product, energy in units:
@@ -284,7 +283,7 @@ def test_a_release_past_its_deadline_raises_and_is_logged(tmp_path):
             clock=fake.clock,
         )
     assert [e for e, _ in log][-1] == "release_timeout"
-    assert fake.table.killed  # the session's own process, killed by its deadline
+    assert fake.table.killed
 
 
 def test_the_column_parts_and_specifications_are_written(tmp_path):
@@ -438,9 +437,6 @@ def test_the_lookup_refuses_what_it_does_not_serve(tmp_path):
         st.make_lookup(session)("stream", "S1")
 
 
-# -- review 2 of the writer and the status (2 December) -------------------------------------
-
-
 class _Clock:
     def __init__(self):
         self.now = 0.0
@@ -453,9 +449,6 @@ class _Clock:
 
 
 class _HeldSession:
-    """A session whose solve never settles and whose deadline never fires (its kill
-    failed): only the poll's own time check can end the wait."""
-
     def __init__(self):
         self.case = SimpleNamespace(Solver=SimpleNamespace(IsSolving=True))
         self.holds = self.releases = 0
@@ -509,7 +502,7 @@ def test_the_settle_poll_ends_at_its_deadline_and_keeps_the_writes():
     assert not first.ok and first.error["class"] == "NotUnderHold"
     assert second.ok and looked == [
         ("stream", "S1")
-    ]  # the tray count was never written
+    ]
     events = [e for e, _ in log]
     assert events.index("write_begin") < events.index("write", 2)
     assert events[-1] == "release_timeout"
@@ -536,12 +529,10 @@ def test_a_release_error_carries_the_writes():
 
 
 def test_any_error_of_the_release_carries_the_writes_and_is_logged():
-    """The P4 re-run's review, should-fix 2: a COM error at the release, not only a
-    :class:`SessionError`, carries the writes made and is logged as ``release_error``."""
     session = _HeldSession()
 
-    def release():  # what a call raises once the wall watchdog has ended HYSYS
-        raise _ComError(-2147023174)  # RPC_S_SERVER_UNAVAILABLE
+    def release():
+        raise _ComError(-2147023174)
 
     session.release = release
     events = []
@@ -578,8 +569,6 @@ def test_a_column_name_with_a_slash_is_split_at_its_last_slash():
     assert lookup("condenser", "T-101/A/Condenser") == ("part", "Condenser")
     assert seen == ["T-101/A"]
 
-
-# -- the door: write log, read-back, proposals before the door, logged_block (task 4) ----
 
 from sketch2sim.optim.hysys.com_facts import load_registry  # noqa: E402
 from sketch2sim.optim.spec_loop import templates as tpl  # noqa: E402
@@ -637,9 +626,6 @@ def test_the_door_logs_one_line_per_write_attempt_and_reads_back(tmp_path):
 
 
 def test_a_release_that_raises_a_com_error_logs_the_writes_made_as_made(tmp_path):
-    """The P4 re-run's review, should-fix 2: when the wall watchdog ends HYSYS during a
-    held release, the writes made before it stay ``ok`` in the write log (not
-    ``NotWritten``), unread, and the error goes on to the caller."""
     fake = FakeSpecFlowsheet()
     session, _ = _open(tmp_path, fake)
     _build(session, [("E-1", "heaterop", "S1", "S2", "Q-E-1")])
@@ -647,7 +633,7 @@ def test_a_release_that_raises_a_com_error_logs_the_writes_made_as_made(tmp_path
     door = _door(tmp_path, session, st.make_lookup(session), events=events)
 
     def release():
-        raise _ComError(-2147023174)  # RPC_S_SERVER_UNAVAILABLE
+        raise _ComError(-2147023174)
 
     session.release = release
     with pytest.raises(_ComError):
@@ -660,8 +646,6 @@ def test_a_release_that_raises_a_com_error_logs_the_writes_made_as_made(tmp_path
 
 
 class _Var:
-    """A real variable that keeps a value of its own whatever is written."""
-
     def __init__(self, value):
         self.value = value
 
@@ -691,7 +675,7 @@ class _FreeSession:
 def test_a_read_back_that_differs_is_a_failed_write(tmp_path):
     stream = SimpleNamespace(Temperature=_Var(12.0))
     door = _door(tmp_path, _FreeSession(), lambda word, name: stream)
-    item = _feed_items()[0]  # 50 C written; the stream keeps 12 C
+    item = _feed_items()[0]
     result = door.write([item], part="round0", round_=0, by="builder")
     (line,) = result.lines
     assert line["ok"] is True and line["read_back"] == 12.0
@@ -809,8 +793,6 @@ def test_a_logged_block_logs_each_call_and_refuses_an_unverified_member(tmp_path
 
 
 class _Unreadable:
-    """An object whose reads raise, as HYSYS does for some reads in some states."""
-
     def __init__(self, member):
         object.__setattr__(self, "member", member)
 
@@ -824,7 +806,6 @@ class _Unreadable:
 def test_a_read_back_that_the_registry_records_as_failing_is_not_a_failed_write(
     tmp_path,
 ):
-    """GoalValue's read is negative while the column is unsolved (round 0): not read."""
     door = _door(tmp_path, _FreeSession(), lambda w, n: _Unreadable("GoalValue"))
     goal = Proposal(
         "column_specification",
@@ -867,8 +848,6 @@ def test_a_read_back_without_a_recorded_failure_that_raises_is_a_failed_write(tm
 
 
 class _TimeoutSession(_FreeSession):
-    """A session whose deadline fires at its n-th use (review 4, item 1)."""
-
     def __init__(self, fire_at, *, at_entry=False):
         super().__init__()
         self.uses, self.fire_at, self.at_entry = 0, fire_at, at_entry
@@ -896,7 +875,7 @@ def test_a_deadline_on_free_writes_still_leaves_a_line_per_attempt(tmp_path):
 
 def test_a_deadline_on_the_read_back_still_leaves_a_line_per_attempt(tmp_path):
     stream = SimpleNamespace(Temperature=_Var(50.0))
-    session = _TimeoutSession(fire_at=2, at_entry=True)  # the read-back's deadline
+    session = _TimeoutSession(fire_at=2, at_entry=True)
     door = _door(tmp_path, session, lambda word, name: stream)
     with pytest.raises(TimeoutError):
         door.write(_feed_items()[:1], part="column", round_=0, by="rule", held=False)
@@ -905,8 +884,6 @@ def test_a_deadline_on_the_read_back_still_leaves_a_line_per_attempt(tmp_path):
 
 
 class _SolvingSession(_FreeSession):
-    """A session whose solve settles after a given number of reads."""
-
     def __init__(self, solving_reads=2):
         super().__init__()
         self.left = solving_reads
@@ -922,7 +899,6 @@ class _SolvingSession(_FreeSession):
 
 
 def test_the_block_serves_the_steps_calls_hold_release_and_wait(tmp_path):
-    """Review 4, item 2 (R-S1's request 1): the reaction step's ``_Steps`` form."""
     events = []
     session = _SolvingSession()
     bed = SimpleNamespace(TubeLengthValue=None)
@@ -935,7 +911,6 @@ def test_the_block_serves_the_steps_calls_hold_release_and_wait(tmp_path):
     door.sleep = lambda s: None
     with door.block("reaction", part="reaction", round_=1, by="step:reaction") as block:
         assert block.case is session.case
-        # a read through a registry id: an event, no write-log line
         assert (
             block.call(
                 "simulation_case.Flowsheet.get", lambda: block.case.Flowsheet, {}
@@ -988,7 +963,6 @@ def test_the_block_serves_the_steps_calls_hold_release_and_wait(tmp_path):
         True,
     )
     assert first["source"] == "rule" and first["ref"] == "reaction"
-    # read back after the block's release (amendment 12, 12.2, item 1)
     assert first["read_back"] == 2.5 and first["read_back_ok"] is True
     assert [x["ok"] for x in lines] == [True, False, False, False]
     kinds = [e for e, _ in events]
@@ -997,9 +971,6 @@ def test_the_block_serves_the_steps_calls_hold_release_and_wait(tmp_path):
 
 
 class _UnsolvedGoal:
-    """A specification whose goal, read through ``Goal``, raises while the column is
-    unsolved (as ``GoalValue`` does: registry ``GoalValue.get.2``)."""
-
     def __init__(self):
         self.written = []
         outer = self
@@ -1015,7 +986,6 @@ class _UnsolvedGoal:
 
 
 def test_a_goal_written_through_goal_is_not_failed_when_its_read_raises(tmp_path):
-    """Review 4: the start pair's goal on a column the release did not solve."""
     spec = _UnsolvedGoal()
     door = _door(tmp_path, _FreeSession(), lambda w, n: spec)
     goal = Proposal(
@@ -1038,9 +1008,6 @@ def test_a_goal_written_through_goal_is_not_failed_when_its_read_raises(tmp_path
 
 
 class _HoldingSession(_FreeSession):
-    """A session that knows whether the solver is held (for a stand-in tee that drops a
-    split written under the hold, as fact F1 of R-S1's note records)."""
-
     def __init__(self):
         super().__init__()
         self.held_now = False
@@ -1055,9 +1022,6 @@ class _HoldingSession(_FreeSession):
 
 
 class _DroppingTee:
-    """A tee whose split written under a held solver is dropped without an error (it
-    then reads back empty); with the solver free it is taken."""
-
     def __init__(self, session, *, always_drop=False):
         object.__setattr__(self, "session", session)
         object.__setattr__(self, "split", None)
@@ -1095,8 +1059,6 @@ def _split_items(stream):
 
 
 def test_a_tees_split_is_written_with_the_solver_free_after_the_held_batch(tmp_path):
-    """R-S1's fact F1: a held split can be dropped silently; the door writes it after the
-    batch's release, waits until the solver is idle, then reads it back."""
     session, events = _HoldingSession(), []
     stream = SimpleNamespace(Temperature=_Var(50.0))
     tee = _DroppingTee(session)
@@ -1139,8 +1101,6 @@ def test_a_split_that_reads_back_empty_is_a_failed_write(tmp_path):
 
 
 def test_a_split_is_refused_under_a_held_block_and_in_write_held(tmp_path):
-    """The split path's review, SHOULD 1: F1's silent drop cannot come back through a
-    held block or a direct ``write_held``."""
     session = _HoldingSession()
     tee = _DroppingTee(session)
     door = _door(tmp_path, session, lambda word, name: tee)
@@ -1186,18 +1146,12 @@ def test_a_refused_item_between_others_keeps_the_seqs_and_the_free_writes_need_a
     door.write([split, bad, good], part="round0", round_=0, by="builder", call_id="c-1")
     proposals = _jsonl(tmp_path / "loop" / "r1" / "proposals.jsonl")
     assert [p["written_seq"] for p in proposals] == [2, None, 1]
-    session.held_now, session.held = True, True  # a caller inside a held block
+    session.held_now, session.held = True, True
     with pytest.raises(SessionError, match="with the solver free"):
         door.write([split], part="round0", round_=1, by="builder", call_id="c-1")
 
 
-# -- the read-back of a block's writes (amendment 12, 12.2, item 1) -----------------------
-
-
 class _Bed:
-    """A bed whose length written under a held solver is dropped at the release when
-    ``drop`` is set (it then reads the value it had)."""
-
     def __init__(self, session, length=1.0, *, drop=False):
         self.session, self.TubeLengthValue, self.drop = session, length, drop
         self.kept = length
@@ -1213,8 +1167,6 @@ class _Bed:
 
 
 class _ReleasingSession(_HoldingSession):
-    """A holding session that runs hooks at each release and counts solver reads."""
-
     def __init__(self):
         super().__init__()
         self.on_release, self.reads = [], 0
@@ -1235,8 +1187,6 @@ class _ReleasingSession(_HoldingSession):
 
 
 class _Stream:
-    """A stream whose temperature keeps what ``SetValue`` writes."""
-
     def __init__(self):
         outer = self
         self.value = None
@@ -1258,7 +1208,6 @@ def _block_door(tmp_path, session, objects, events=None):
 
 
 def test_a_put_in_a_free_block_is_read_back_once_the_solver_is_idle(tmp_path):
-    """Seq 3 of the P4 run (a put inside a block) gets its read-back on the line."""
     events, session = [], _ReleasingSession()
     bed = _Bed(session)
     door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed}, events)
@@ -1269,7 +1218,7 @@ def test_a_put_in_a_free_block_is_read_back_once_the_solver_is_idle(tmp_path):
             lambda: setattr(bed, "TubeLengthValue", 2.5),
             {"name": "Bed 1", "value": 2.5, "unit": "m", "ref": "a rule"},
         )
-        assert not log.exists()  # the line waits for its read-back
+        assert not log.exists()
     (line,) = _jsonl(log)
     assert line["ok"] is True and line["hold"] == 0
     assert line["read_back"] == 2.5 and line["read_back_ok"] is True
@@ -1283,8 +1232,6 @@ def test_a_put_in_a_free_block_is_read_back_once_the_solver_is_idle(tmp_path):
 
 
 def test_a_held_blocks_values_are_read_back_after_its_release(tmp_path):
-    """A value dropped at the release (as fact F1's split was) reads back false; a kept
-    one reads back true; both lines carry the hold they were written under."""
     session = _ReleasingSession()
     dropped, kept = _Bed(session, drop=True), _Bed(session)
     stream = _Stream()
@@ -1320,13 +1267,6 @@ def test_a_held_blocks_values_are_read_back_after_its_release(tmp_path):
 
 
 def test_a_block_reads_what_its_opener_asks_after_each_release(tmp_path):
-    """Amendment 107, 107.2, item 5: a block opened with ``after_release`` makes those
-    reads after each release, once the solve has settled and the lines are read back,
-    and logs them as ``block_after_release`` with the hold whose lines they follow and
-    the seconds they took. A read that raises is logged by its error and the block goes
-    on; nothing is read while a basis change of the block is open, nor after the
-    release of a block that ends by an error; a block opened without them reads
-    nothing more."""
     events, session = [], _ReleasingSession()
     bed = _Bed(session)
     door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed}, events)
@@ -1349,7 +1289,7 @@ def test_a_block_reads_what_its_opener_asks_after_each_release(tmp_path):
             )
             block.release()
         block.hold()
-        block.basis_open = True  # made up: a basis change of the block stands open
+        block.basis_open = True
         block.release()
         block.basis_open = False
     with pytest.raises(RuntimeError, match="the step's own error"):
@@ -1375,12 +1315,6 @@ def test_a_block_reads_what_its_opener_asks_after_each_release(tmp_path):
 
 
 def test_a_block_keeps_the_reads_after_its_last_release_for_the_step(tmp_path):
-    """Amendment 110, 110.2, item 2: ``block.loop_state()`` gives the reads after the
-    block's last release as the door logged them, with the hold they follow, and reads
-    nothing itself; a read that raised and a release under an open basis change give
-    their record too. None before the first release, after a release whose settle
-    raised (no earlier state is left behind), and in a block opened without reads. A
-    copy: a step's change of it leaves the door's record as it was."""
     events, session = [], _ReleasingSession()
     door = _block_door(tmp_path, session, {}, events)
     asked: list[int] = []
@@ -1402,13 +1336,13 @@ def test_a_block_keeps_the_reads_after_its_last_release_for_the_step(tmp_path):
             block.hold()
             block.release()
             changed = block.loop_state()
-            changed["column"]["converged"] = False  # the step's own copy
+            changed["column"]["converged"] = False
             seen.append(block.loop_state())
             block.hold()
             block.release()
             seen.append(block.loop_state())
             block.hold()
-            block.basis_open = True  # made up: a basis change of the block stands open
+            block.basis_open = True
             block.release()
             block.basis_open = False
             seen.append(block.loop_state())
@@ -1437,25 +1371,20 @@ def test_a_block_keeps_the_reads_after_its_last_release_for_the_step(tmp_path):
 
 
 def test_a_block_keeps_no_reads_after_a_release_that_raised_or_ended_it(tmp_path):
-    """The review of ``block.loop_state()``, should-fix 1: after a release whose
-    read-back raised (here its deadline) and after the door's release at an error end,
-    the block gives None, with no earlier release's reads left behind. Nit 4: the reads
-    are kept as the log holds them, by the log's own dump (a tuple as a list, an object
-    by its text)."""
     events, session = [], _ReleasingSession()
     bed = _Bed(session)
     fired = []
 
     @contextmanager
     def deadline(seconds):
-        if seconds == wr.READ_BACK_S and fired == ["armed"]:  # the second read-back
+        if seconds == wr.READ_BACK_S and fired == ["armed"]:
             fired.append(seconds)
             raise TimeoutError("the stand-in's read-back deadline")
         yield
 
     session.deadline = deadline
     door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed}, events)
-    door.release_deadline_s = wr.READ_BACK_S / 2  # the wait for the solver passes
+    door.release_deadline_s = wr.READ_BACK_S / 2
 
     class _Named:
         def __str__(self):
@@ -1499,12 +1428,6 @@ def test_a_block_keeps_no_reads_after_a_release_that_raised_or_ended_it(tmp_path
 
 
 def test_the_reads_after_a_release_stand_under_the_read_back_deadline(tmp_path):
-    """Amendment 114, 114.2, item 3: the reads after a release stand under the door's
-    read-back deadline (``read_back_s``), so a read that hangs ends there and not at
-    the command's watchdog. An error of the session there (the deadline's end,
-    :class:`SessionTimeout`, among them) is logged in ``block_after_release`` and then
-    raised, as the session is gone, and the block keeps no reads; any other error of a
-    read is logged and the block goes on, as before."""
     events, session = [], _ReleasingSession()
     opened: list[float] = []
 
@@ -1518,7 +1441,7 @@ def test_the_reads_after_a_release_stand_under_the_read_back_deadline(tmp_path):
 
     session.deadline = deadline
     door = _block_door(tmp_path, session, {}, events)
-    door.release_deadline_s = wr.READ_BACK_S / 2  # the two deadlines told apart
+    door.release_deadline_s = wr.READ_BACK_S / 2
     errors = [
         None,
         RuntimeError("a made-up E_FAIL"),
@@ -1552,14 +1475,10 @@ def test_the_reads_after_a_release_stand_under_the_read_back_deadline(tmp_path):
     ]
     assert kept[0]["column"] == {"converged": True}
     assert kept[1]["error"] == "RuntimeError: a made-up E_FAIL"
-    assert kept[2] is None  # the session is gone: no reads kept
+    assert kept[2] is None
 
 
 def test_a_blocks_kept_reads_stand_through_a_wait_a_free_write_and_a_hold(tmp_path):
-    """Amendment 117, 117.4, item 8: the reads kept after a release stand as they were
-    through a wait (``wait_idle``), a write with the solver free and its wait, and a
-    hold with no release after it; the next release replaces them. A block run under a
-    write's hold, which makes no release of its own, keeps none."""
     events, session = [], _ReleasingSession()
     bed = _Bed(session)
     door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed}, events)
@@ -1609,9 +1528,6 @@ def test_a_blocks_kept_reads_stand_through_a_wait_a_free_write_and_a_hold(tmp_pa
 
 
 def test_a_held_block_that_ends_normally_reads_after_its_last_release(tmp_path):
-    """The review of the reads, should-fix 1: a call of ``reaction`` that returns while
-    it still holds the solver is released at the block's normal end, and that release
-    is read after too, once its lines are read back and before ``block_end``."""
     events, session = [], _ReleasingSession()
     bed = _Bed(session)
     door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed}, events)
@@ -1638,8 +1554,6 @@ def test_a_held_block_that_ends_normally_reads_after_its_last_release(tmp_path):
 def test_a_call_that_writes_no_value_keeps_a_null_read_back_and_goes_in_at_once(
     tmp_path,
 ):
-    """Seq 2 of the P4 run (a call that writes no value) may read null; it goes into the
-    log at once when no earlier line waits."""
     session = _ReleasingSession()
     door = _block_door(tmp_path, session, {})
     log = tmp_path / "loop" / "r1" / "write_log.jsonl"
@@ -1651,7 +1565,7 @@ def test_a_call_that_writes_no_value_keeps_a_null_read_back_and_goes_in_at_once(
         )
         (line,) = _jsonl(log)
         assert line["read_back"] is None and line["read_back_ok"] is None
-    assert session.reads == 0  # nothing to read back: no wait for the solver
+    assert session.reads == 0
 
 
 def test_an_object_that_no_lookup_reaches_is_named_and_a_record_may_bring_its_read(
@@ -1702,7 +1616,7 @@ def test_a_kinetic_reactions_value_is_read_back_through_the_reaction_package_man
         )
     (line,) = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
     assert line["read_back"] == 1 and line["read_back_ok"] is True
-    assert asked == ["Rxn-1"]  # a fresh handle by name, after the release
+    assert asked == ["Rxn-1"]
 
 
 def test_a_member_written_twice_before_its_read_back_names_the_later_line(tmp_path):
@@ -1789,14 +1703,14 @@ def test_a_read_back_deadline_in_a_block_still_writes_every_line(tmp_path):
 
     @contextmanager
     def deadline(seconds):
-        if seconds == wr.READ_BACK_S and not fired:  # the read-back's, at its start
+        if seconds == wr.READ_BACK_S and not fired:
             fired.append(seconds)
             raise TimeoutError("the stand-in's read-back deadline")
         yield
 
     session.deadline = deadline
     door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed})
-    door.release_deadline_s = wr.READ_BACK_S / 2  # the wait for the solver passes
+    door.release_deadline_s = wr.READ_BACK_S / 2
     with pytest.raises(TimeoutError):
         with door.block("geometry", part="reaction", round_=1, by="step:reaction") as b:
             b.call(
@@ -1810,12 +1724,7 @@ def test_a_read_back_deadline_in_a_block_still_writes_every_line(tmp_path):
     assert line["read_back_ok"] is None
 
 
-# -- the review of the read-back (amendment 12, 12.2, item 1) ------------------------------
-
-
 def test_an_object_written_by_its_name_is_read_back_by_its_name(tmp_path):
-    """Finding 1: a reaction set is attached as an object and logged by its name (as
-    R-S1's step does); the read-back compares the object's name."""
     session = _ReleasingSession()
     beds = {name: SimpleNamespace(ReactionSet=None) for name in ("Bed 1", "Bed 2")}
     door = _block_door(
@@ -1838,9 +1747,6 @@ def test_an_object_written_by_its_name_is_read_back_by_its_name(tmp_path):
 
 
 class _BasisManager:
-    """A basis manager whose ``EndBasisChange`` raises ``fails`` times, and a reaction
-    package manager that counts the reactions it is asked for."""
-
     def __init__(self, reaction, *, fails=0):
         self.fails, self.asked = fails, []
 
@@ -1862,8 +1768,6 @@ class _BasisManager:
 
 
 def _law_block(door, bm, reaction):
-    """R-S1's order in one held block: the change, a value of the law, its end (which may
-    raise: then an undo tries the end once more and releases, as R-S1's step does)."""
     with door.block(
         "law", part="reaction", round_=1, by="step:reaction", held=True
     ) as block:
@@ -1882,8 +1786,6 @@ def _law_block(door, bm, reaction):
 
 
 def test_nothing_is_read_while_a_basis_change_of_the_block_is_open(tmp_path):
-    """Finding 2: an undo whose EndBasisChange fails releases the solver with the change
-    still open; the door then reads nothing (no Reactions.Item), and says why."""
     session = _ReleasingSession()
     reaction = SimpleNamespace(ReactionPhase=0)
     bm = _BasisManager(reaction, fails=2)
@@ -1911,7 +1813,6 @@ def test_after_the_basis_change_ends_the_law_is_read_back(tmp_path):
 
 
 def test_a_value_write_whose_record_gives_no_value_keeps_its_read_unjudged(tmp_path):
-    """Finding 3: with no value in the record the read is kept and not judged."""
     session = _ReleasingSession()
     bed = _Bed(session)
     door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed})
@@ -1930,8 +1831,6 @@ def test_a_value_write_whose_record_gives_no_value_keeps_its_read_unjudged(tmp_p
 
 
 def test_the_door_takes_no_other_write_or_block_while_a_block_is_open(tmp_path):
-    """Note 4: a write or a second block inside an open block would put its lines before
-    the block's waiting ones; both are refused, and the door is free after the block."""
     session = _ReleasingSession()
     bed = _Bed(session)
     door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed})
@@ -1953,7 +1852,6 @@ def test_the_door_takes_no_other_write_or_block_while_a_block_is_open(tmp_path):
 
 
 def test_a_block_takes_no_call_and_no_hold_after_its_end(tmp_path):
-    """Note 6: a call after the block's end is refused and logged at once."""
     session = _ReleasingSession()
     bed = _Bed(session)
     door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed})
@@ -1973,8 +1871,6 @@ def test_a_block_takes_no_call_and_no_hold_after_its_end(tmp_path):
 
 
 def test_a_free_block_whose_case_is_gone_ends_without_a_wait(tmp_path):
-    """Note 7: HYSYS ended inside the block and the step caught its error; the block's
-    end writes the lines without a read and raises nothing."""
     session = _ReleasingSession()
     bed = _Bed(session)
     door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed})
@@ -1991,16 +1887,12 @@ def test_a_free_block_whose_case_is_gone_ends_without_a_wait(tmp_path):
 
 
 class _ComError(Exception):
-    """A COM error with its HRESULT, as pywin32's ``com_error`` carries it."""
-
     def __init__(self, hresult):
         super().__init__(hresult, "stand-in", None, None)
         self.hresult = hresult
 
 
 def test_a_read_that_raises_because_hysys_is_gone_reads_null(tmp_path):
-    """Note 7: after a deadline's kill a read raises RPC_S_CALL_FAILED; that tells nothing
-    of the write."""
     session = _ReleasingSession()
     door = _block_door(tmp_path, session, {})
 
@@ -2019,7 +1911,6 @@ def test_a_read_that_raises_because_hysys_is_gone_reads_null(tmp_path):
 
 
 def test_a_bare_setvalue_is_read_back_through_getvalue(tmp_path):
-    """Note 8: ``real_variable.SetValue`` is read back through ``GetValue``."""
     session = _ReleasingSession()
     door = _block_door(tmp_path, session, {})
     with door.block("a variable", part="column", round_=1, by="rule") as block:
@@ -2039,8 +1930,6 @@ def test_a_bare_setvalue_is_read_back_through_getvalue(tmp_path):
 
 
 def test_the_door_keeps_every_proposal_it_wrote_in_order(tmp_path):
-    """Task 9: the export's base reads take the written slots from ``Door.written``: every
-    proposal written without an error, across the door's writes; a refused one is not."""
     stream = SimpleNamespace(Temperature=_Var(12.0))
     door = _door(tmp_path, _FreeSession(), lambda word, name: stream)
     good = _feed_items()[0]
@@ -2057,13 +1946,7 @@ def test_the_door_keeps_every_proposal_it_wrote_in_order(tmp_path):
     assert door.written == [good.proposal, later]
 
 
-# -- task 11: a step's calls under a write's own hold (STRUCTURE.md 6.1, part 1) -----------
-
-
 def _seed_hook(stream, seen, *, value=31.0, raise_after=False):
-    """A stand-in of a step that runs inside the write's hold (the long order's seed of
-    every Recycle): one value written through the block, what it saw, its record."""
-
     def hook(block):
         seen.append(("hold_no", block.hold_no, "held_now", block.door.session.held_now))
         block.call(
@@ -2087,11 +1970,6 @@ def _held_door(tmp_path, events):
 
 
 def test_a_step_under_a_writes_hold_runs_before_its_one_release(tmp_path):
-    """Task 11 (R-S1's request line 1; STRUCTURE.md 6.1, part 1): round 0's held values,
-    then the step's calls under the same hold, then one release. The step's lines take
-    the seqs after the held writes, carry the write's hold and the step's ``by``, and are
-    read back after the release, after the held lines; the step's return value is the
-    result's ``under_hold``."""
     events, seen = [], []
     session, door, seeded = _held_door(tmp_path, events)
     result = door.write(
@@ -2142,8 +2020,6 @@ def test_the_step_under_a_writes_hold_takes_no_hold_or_release_of_its_own(tmp_pa
 
 
 def test_a_step_that_fails_under_a_writes_hold_still_gets_the_one_release(tmp_path):
-    """The release is made whatever the step does; every line goes in without a
-    read-back, and the step's error goes on to the caller."""
     events, seen = [], []
     session, door, seeded = _held_door(tmp_path, events)
     with pytest.raises(RuntimeError, match="made-up failure"):
@@ -2179,9 +2055,6 @@ def test_a_step_under_a_writes_hold_runs_with_no_held_value_too(tmp_path):
 
 
 def test_a_write_with_a_step_under_its_hold_takes_no_free_value(tmp_path):
-    """A tee's split goes with the solver free after the release: the caller writes it
-    in a write of its own after this one (6.1, part 1), so a write with a step under its
-    hold refuses it before any write; so does a write that holds nothing."""
     events, seen = [], []
     session, door, seeded = _held_door(tmp_path, events)
     hook = _seed_hook(seeded, seen)
@@ -2208,10 +2081,6 @@ def test_a_write_with_a_step_under_its_hold_takes_no_free_value(tmp_path):
 
 
 def test_a26_the_door_holds_an_llm_values_ref_against_its_writes_call_id(tmp_path):
-    """Amendment 26, 26.5, item 6 (a): the door gives the check the call id of each
-    write (an item's own when it names who gives it). A value of source ``llm`` is
-    written only under the ref that is that call id; under the model's own label, or in
-    a write that names no call, it is refused and not written."""
     stream = SimpleNamespace(Temperature=_Var(50.0))
     good = _feed_items()[0]
 
@@ -2244,15 +2113,7 @@ def test_a26_the_door_holds_an_llm_values_ref_against_its_writes_call_id(tmp_pat
     ]
 
 
-# -- the door's clock (amendment 87, 87.3) --------------------------------------------------
-
-
 def test_the_doors_time_left_never_raises(tmp_path):
-    """The door's ``time_left`` (amendment 87, 87.3; R-S1's (q2) reads it before each
-    further pass of mode ``closed_loop``): nan with no source, and where the source gives
-    no number or raises; a number as it is, a negative one or -inf past the deadline
-    (R-S1's step holds a further pass back on those, none on nan). A door starts with no
-    source and with no raised deadline of a loop."""
     door = _door(tmp_path, _HeldSession(), lambda word, name: None)
     assert door.time_source is None and door.loop_deadline_s is None
     assert math.isnan(door.time_left())

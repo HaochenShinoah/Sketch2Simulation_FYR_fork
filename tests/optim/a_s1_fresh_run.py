@@ -25,7 +25,7 @@ def main(argv: list[str]) -> int:
     launcher = None
     if way == "bench-module":
         launcher = importlib.import_module("tools.bench.run_search_strict").run
-    elif way in ("bench-alone", "bench-flat"):  # the launcher alone, as its own command starts it
+    elif way in ("bench-alone", "bench-flat"):
         launcher = importlib.import_module("sketch2sim.optim.run_search").run
     from . import a_s1_helpers as h
     from .test_run_search import Case

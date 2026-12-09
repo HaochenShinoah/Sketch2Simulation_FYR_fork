@@ -72,11 +72,8 @@ __all__ = [
 ]
 
 ARM = "qlognei"
-"""The arm of the single-objective runs; its folder carries the budget (:func:`arm_folder`)."""
 
 BRANIN_TOLERANCE = 0.05
-"""Point 14: on Branin, "the best feasible value within 0.05 of 0.397887 on each seed" at
-25 evaluations per variable (the summary's ``within_tolerance``)."""
 
 RUN_FILES: tuple[str, ...] = (
     "rows.jsonl",
@@ -86,24 +83,18 @@ RUN_FILES: tuple[str, ...] = (
     "optimizer_config.json",
     "screening.json",
 )
-"""The files of one run: a folder holding any of them is refused."""
 
 
 def arm_folder(budget_per_variable: int) -> str:
-    """The arm's folder name: the arm and the budget, ``qlognei_b25``."""
     return f"{ARM}_b{int(budget_per_variable)}"
 
 
 def single_objective_problems() -> dict[str, Any]:
-    """The harness problems with one objective (the single-objective runs' choices)."""
     return {k: p for k, p in all_problems().items() if len(p.spec().objectives) == 1}
 
 
-"""The arm of the single-objective runs."""
-
 HARNESS_MORRIS_R = 10
 HARNESS_SOBOL_FACTOR = 2
-"""The workbook's shipped values (schemas section 10), used by the harness."""
 
 _PACKAGES = (
     "numpy",
@@ -117,8 +108,6 @@ _PACKAGES = (
 
 
 def harness_settings(d: int, budget_per_variable: int, seed: int) -> OptimizerSettings:
-    """The optimizer settings of one run: a budget of ``budget_per_variable`` x d search
-    rows and the workbook's shipped values otherwise."""
     return OptimizerSettings(
         solve_budget=int(budget_per_variable) * int(d),
         morris_r=HARNESS_MORRIS_R,
@@ -130,7 +119,6 @@ def harness_settings(d: int, budget_per_variable: int, seed: int) -> OptimizerSe
 
 
 def scalar_reference(problem: HarnessProblem, best: float | None) -> dict[str, Any]:
-    """Describe the observed best value against this analytical problem's reference."""
     optimum = None if math.isnan(problem.optimum) else problem.optimum
     gap = None if best is None or optimum is None else best - optimum
     result = {
@@ -165,8 +153,6 @@ def summarize(
     collapses: int,
     wall_s: float,
 ) -> dict[str, Any]:
-    """The run's summary: best feasible value and its gap to the constrained optimum,
-    the best-so-far per search row, crashes, collapses, the least violation, ``acq_s``."""
     search = [r for r in rows if r["origin"] in REPORT_SEARCH_ORIGINS]
     best, trajectory = math.inf, []
     for r in search:
@@ -211,19 +197,15 @@ _PREDECESSOR_WORKBOOK = (
 
 
 class _SingleObjectiveHarness(Search):
-    """The parked one-objective algorithm; only the analytic harness instantiates it."""
-
     @staticmethod
     def _validate_spec(spec: SearchSpec) -> None:
         if len(spec.objectives) != 1:
             raise ValueError("the analytic qLogNEI harness requires one objective")
 
     def _validate_e1_access(self) -> None:
-        """The analytic run has a harness label and a single objective."""
         self._validate_spec(self.spec)
 
     def choose_kept(self, result: ScreeningResult | None) -> E4Fields:
-        """Only the single-objective benchmark may request its empty screening phase."""
         return self._choose_kept(result)
 
     def _config(self, e4: E4Fields) -> dict[str, Any]:
@@ -260,7 +242,6 @@ class _SingleObjectiveHarness(Search):
     def run(
         self, *, screen: bool, search_id: str | None = None, missing: Any = None
     ) -> SearchResult:
-        """Run the analytic predecessor. Its benchmark has an empty screening design."""
         named = _named(missing, self.objective.id)
         if named:
             raise ObjectiveMissing(
@@ -343,7 +324,6 @@ class _SingleObjectiveHarness(Search):
             for i in range(len(centre_u))
             if i not in set(kept_idx)
         }
-        # dropped variables are held at initial: their coordinate is the base row's
         held_u = self.space.unit_inputs(self.spec.held)
         for i in fixed:
             fixed[i] = float(held_u[i])
@@ -359,7 +339,6 @@ class _SingleObjectiveHarness(Search):
         return self.space.x_from_unit(coords), value, info
 
     def bayes(self) -> str:
-        """Phase 2 until a stop; returns the stop rule (``BudgetSpent`` propagates)."""
         self._region = TrustRegion(d=len(self.space.kept))
         settings = self.settings
         start = incumbent(
@@ -417,8 +396,6 @@ class _SingleObjectiveHarness(Search):
                 self._drift_check()
 
     def _drift_check(self) -> None:
-        """A drift check of the current centre, only when it is a converged row (point
-        12); E1 runs the test and switches itself to cold-per-evaluation."""
         centre = choose_centre(
             eligible_rows(self.rows(), self.base_case_id), self.objective
         )
@@ -445,7 +422,6 @@ def run_single_objective(
     budget_per_variable: int,
     out: str | Path | None = None,
 ) -> dict[str, Any]:
-    """One single-objective run; writes its files into ``out`` when given."""
     problems = single_objective_problems()
     if problem_name not in problems:
         raise ValueError(f"{problem_name!r} is not a single-objective harness problem")

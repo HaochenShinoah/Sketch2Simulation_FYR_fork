@@ -35,26 +35,20 @@ from tests.optim.standin_fork_build import (
 )
 
 COLUMN, FEED, TOP, BOTTOM = "C-1 Column", "Feed 1", "Top 1", "Bottom 1"
-"""The made-up column's HYSYS name and its three streams."""
 
 PACKAGE_BEFORE = ["Alpha", "Beta", "Gamma"]
 REQUIRED = ["Alpha", "Beta"]
-"""Made-up species: the package as the fork's build holds it, and the design basis's
-``components.required`` (D0 removes Gamma)."""
 
 SPECS = [
     {"name": "Top Fraction", "type": "clmcompfracspec", "component": "Alpha"},
     {"name": "Top Recovery", "type": "clmcomprecoveryspec", "component": "Alpha"},
 ]
 STAGES, FEED_STAGE = 20, 9
-"""Point 13's column argument: made-up numbers (10 trays on the build, 20 after D0)."""
 
 RUN_ID = "20261206T120000Z-fixd0e"
 
 
 def column_flowsheet(internal):
-    """The stand-in's column flowsheet of the made-up column: 10 trays, the feed on
-    stage 5, the template's specifications, the stage pressures unknown."""
     return {
         COLUMN: {
             "tray_section": "Main Tower",
@@ -84,8 +78,6 @@ def column_record(feeds):
 
 
 def alone():
-    """The column alone, as the fork's build holds it: the inventory, the column
-    flowsheet, step 7's unit view and step 9's topology."""
     inventory = {
         "operations": [column_record([FEED])],
         "material_streams": [FEED, TOP, BOTTOM],
@@ -117,7 +109,6 @@ def alone():
 
 
 def behind_a_tee():
-    """The same column fed through a tee's ``Products`` (a collection port)."""
     inventory, columns, unit_view, topology = alone()
     inventory["operations"].insert(
         0,
@@ -151,8 +142,6 @@ def behind_a_tee():
 
 
 def block():
-    """The completion block of the made-up case: nothing to substitute, no energy
-    stream to attach and no tear."""
     return {
         "property_package": {"to": "SRK"},
         "substitute_units": [],
@@ -167,8 +156,6 @@ def column_argument():
 
 
 def planned(case, tears=()):
-    """D0's plan of the write side on the stand-in, as ``_from_open`` makes it;
-    ``tears`` goes to ``plan_build`` as the block's (stream id, Recycle) pairs."""
     inventory, columns, unit_view, topology = case
     session, world = standin_session(inventory, columns=columns)
     reading = read_case(session)
@@ -178,7 +165,7 @@ def planned(case, tears=()):
     )
     built = built_case(built_case_data(reading, names.units))
     plan = plan_completion(graph, names, built, block(), REQUIRED, reading.components)
-    assert not plan.preflight().stopped  # P1, P2 and P4 pass; P3 waits for the change
+    assert not plan.preflight().stopped
     build = plan_build(
         reading,
         names,
@@ -193,12 +180,9 @@ def planned(case, tears=()):
     return built, build
 
 
-# -- the plan --------------------------------------------------------------------------
-
-
 def test_the_plan_takes_a_column_whose_feed_comes_from_the_border():
     built, build = planned(alone())
-    assert built.source_of(FEED) is None  # no unit before the column
+    assert built.source_of(FEED) is None
     (column,) = build.columns
     assert (column.unit_id, column.hysys_name, column.tray_section) == (
         "C-1",
@@ -215,26 +199,17 @@ def test_the_plan_takes_a_column_whose_feed_comes_from_the_border():
 
 
 def test_a_feed_that_leaves_a_collection_port_is_still_refused():
-    # a pin of what does not change: a tee's Products would need Products.Add with the
-    # solver free, which no probe measured, so D0 still refuses it before any write
     with pytest.raises(CompletionError, match="'C-1''s feed 'Feed 1'"):
         planned(behind_a_tee())
 
 
 def test_a_border_feed_named_as_a_tear_is_still_refused():
-    # a pin of what does not change (the advising session's review of 6 December
-    # 2026): a feed of the flowsheet that the block names as a tear is refused before
-    # any write, as before the fix; plan_build is given the tear directly, since P4
-    # stops a tear that cuts no cycle earlier on the way through run_d0
     with pytest.raises(CompletionError) as error:
         planned(alone(), tears=(("S1", "RCY-1"),))
     assert "'C-1''s feed 'Feed 1' is neither a feed of the flowsheet" in str(
         error.value
     )
     assert "or is a tear" in str(error.value)
-
-
-# -- the resize ------------------------------------------------------------------------
 
 
 def test_the_resize_leaves_a_feed_of_the_flowsheet_where_it_is():
@@ -259,7 +234,7 @@ def test_the_resize_leaves_a_feed_of_the_flowsheet_where_it_is():
         "trays_before": 10,
         "feed_stages_before": ["5__Main Tower"],
         "trays_after_resize": STAGES,
-        "feed_stages_after_resize": ["10__Main Tower"],  # the stand-in's proportion
+        "feed_stages_after_resize": ["10__Main Tower"],
         "feed": FEED,
         "feed_stage": FEED_STAGE,
         "trays": STAGES,
@@ -268,7 +243,6 @@ def test_the_resize_leaves_a_feed_of_the_flowsheet_where_it_is():
         "top_kPa": None,
         "bottom_kPa": None,
     }
-    # the stage count, the delete and the add: nothing is put on any port
     assert world.calls == [
         ("NumberOfTrays", STAGES, "free"),
         ("DeleteFeedStream", FEED),
@@ -306,9 +280,6 @@ def test_a_source_given_without_its_port_is_refused_before_any_write(
             log=None,
         )
     assert world.calls == []
-
-
-# -- the whole of D0 ---------------------------------------------------------------------
 
 
 def timeouts() -> D0Timeouts:
@@ -372,7 +343,6 @@ def test_d0_completes_a_column_alone_whose_feed_comes_from_the_border(tmp_path):
     assert record["handle_table"]["streams"]["S1"]["hysys_name"] == FEED
     operation = record["structure_operations"][COLUMN]
     assert operation["feeds"] == [FEED]
-    # the feed stays a feed of the flowsheet: no operation holds it as a product
     assert all(
         FEED not in op["products"] for op in record["structure_operations"].values()
     )

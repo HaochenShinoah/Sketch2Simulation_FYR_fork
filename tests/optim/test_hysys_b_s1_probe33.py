@@ -63,9 +63,6 @@ def _refused() -> FakeComError:
     return hysys_error(E_FAIL)
 
 
-# -- the structural stand-in -------------------------------------------------------------
-
-
 class _Names:
     def __init__(self, names: list[str]) -> None:
         self.Names = tuple(names)
@@ -100,9 +97,6 @@ class _Fractions:
 
 
 class Stream:
-    """A main-flowsheet stream: known once its temperature, pressure, molar flow and
-    fractions are written, or once a unit calculated it."""
-
     def __init__(self, case: Case, name: str) -> None:
         self.case, self._name = case, name
         self.written: dict[str, float] = {}
@@ -145,9 +139,6 @@ class Stream:
 
 
 class Copy:
-    """The column flowsheet's copy of a feed (``stage``) or a product (``stage`` None),
-    tied to its exported main-flowsheet stream."""
-
     def __init__(self, case: Case, name: str, stage: int | None, main: Stream) -> None:
         self.case, self._name, self.stage, self.main = case, name, stage, main
 
@@ -164,8 +155,6 @@ class Copy:
 
 
 class Unit:
-    """A unit with one ``FeedStream`` and its products."""
-
     def __init__(self, case: Case, name: str) -> None:
         self.case, self.unit_name = case, name
         self.feed: Stream | None = None
@@ -385,10 +374,6 @@ class Flowsheet:
 
 
 class Solver:
-    """``CanSolve`` and ``IsSolving``; the holds and the releases are counted, so that a
-    test's rule can fail the n-th of them or keep the solve going from the n-th release
-    on."""
-
     def __init__(self, case: Case) -> None:
         self._case = case
         self.holds = self.releases = 0
@@ -423,16 +408,6 @@ class Solver:
 
 
 class Case:
-    """The case: ``W1`` feeds the column on stage 12; the column's distillate ``W3``
-    feeds the unit ``U2``, whose product is ``W4``. Rules: ``one_outlet`` (``as_left``,
-    ``split_one`` or ``never``), ``delete_removes_main`` (True), ``copy_name`` (``manual``,
-    ``follows``: renaming a main stream renames its copy, or ``stuck``), ``stream_name``
-    (``stuck``), ``add_feed`` (``fails``), ``delete`` (``session_error``), ``remove``
-    (``fails``), ``gone_at`` (a call after which HYSYS is gone), ``killed_at`` (the same,
-    by the session's deadline, which then raises), ``hold_fails_at`` and
-    ``release_fails_at`` (the n-th), ``stuck_from_release`` (``IsSolving`` reads true from
-    the n-th release on), ``can_solve_reads`` (``held``)."""
-
     def __init__(self, **rules: Any) -> None:
         self.rules = rules
         self.held = False
@@ -494,8 +469,6 @@ class Case:
         self.detach(stream, feeds=False)
 
     def changed(self) -> None:
-        """The solve: with the solver free, each tee whose feed is known calculates its
-        outlets by its split, or (one outlet) by the case's rule."""
         if self.held:
             return
         rule = self.rules.get("one_outlet", "as_left")
@@ -526,9 +499,6 @@ class Case:
 
 
 class Session:
-    """``HysysSession``'s members that the probe uses; its hold and release are the
-    solver's ``CanSolve``, as the session's."""
-
     def __init__(
         self,
         case: Case,
@@ -588,16 +558,11 @@ class Session:
 
     @contextmanager
     def deadline(self, seconds: float):
-        """As the session's: a block whose process the deadline killed ends in
-        ``SessionTimeout``, and the session holds no case then."""
         self.deadlines.append(seconds)
         yield
         if self._case.killed:
             self.case, self.held = None, False
             raise SessionTimeout(f"a stand-in deadline of {seconds} s ended the block")
-
-
-# -- the parts on the stand-in -----------------------------------------------------------
 
 
 def _measure(probe, case: Case) -> tuple[dict, Any, list, Session]:
@@ -719,7 +684,6 @@ def test_a_tee_with_one_outlet_that_solves_only_after_the_split(probe):
     assert tee["as_left"]["tee_split"] == [UNKNOWN]
     assert tee["split_one"]["put"] is True
     assert tee["split_one"]["state"]["tee_split"] == [1.0]
-    # the split is written with the solver free, as the door writes one (F1)
     assert ("SplitsValue", False) in case.events
     assert any("SplitsValue put (1.0,)" in c for c in _calls(rec, "tee"))
 
@@ -790,7 +754,6 @@ def test_a_rename_that_fails_folds_by_the_name_read_back(probe):
 
 
 def _shape(value: Any) -> Any:
-    """A call's form without its names: the keys, the members, the kinds, the types."""
     if isinstance(value, dict):
         return {key: _shape(item) for key, item in value.items()}
     if isinstance(value, list):
@@ -799,7 +762,6 @@ def _shape(value: Any) -> Any:
 
 
 def test_the_step_is_given_names_of_the_form_a_fold_record_holds(probe, tmp_path):
-    # the fold of the fold module's own neutral build: its record's names for the step
     from .test_spec_loop_reflux_fold import record
 
     _, fork_build, view, topology = record(tmp_path)
@@ -822,8 +784,6 @@ def test_the_step_is_given_names_of_the_form_a_fold_record_holds(probe, tmp_path
     assert calls[0]["args"][0]["args"] == [probe.RETURNED]
     assert calls[1]["expect"]["tee_outlets"] == [probe.ONWARD]
 
-
-# -- the verdicts, read alone ---------------------------------------------------------------
 
 STEP = [{"member": "DeleteFeedStream"}, {"member": "MaterialStreams.Remove"}]
 RETURN = "R9"
@@ -855,12 +815,10 @@ def _line(
 @pytest.mark.parametrize(
     "second, verdicts",
     [
-        # not made: gone before the call, and the read-back as expected
         (
             {"made": False, "note": reflux_fold.GONE_BEFORE, "before": ["W1"]},
             (True, False, True),
         ),
-        # not made for GONE_BEFORE, but the read-back not as expected
         (
             {
                 "made": False,
@@ -870,14 +828,11 @@ def _line(
             },
             (False, False, None),
         ),
-        # made: the stream was still listed after DeleteFeedStream
         ({"before": ["W1", RETURN]}, (True, True, False)),
-        # the removal failed with the stream still listed
         (
             {"made": False, "ok": False, "before": [RETURN], "error": "refused"},
             (False, True, False),
         ),
-        # the streams were not read before the removal
         ({"made": False, "ok": False, "error": "not read"}, (False, None, None)),
     ],
 )
@@ -916,13 +871,11 @@ KNOWN_FLOW = {
     "feed, out, solved",
     [
         (KNOWN_FLOW, KNOWN_FLOW, True),
-        # the feed not known: the tee is not judged (an unknown flow reads -32767)
         ({**KNOWN_FLOW, "MolarFlow": False, "molar_flow": UNKNOWN}, KNOWN_FLOW, None),
         ({**KNOWN_FLOW, "Temperature": False}, KNOWN_FLOW, None),
         ({**KNOWN_FLOW, "Pressure": None}, KNOWN_FLOW, None),
         ({**KNOWN_FLOW, "molar_flow": None}, KNOWN_FLOW, None),
         ({"found": False}, KNOWN_FLOW, None),
-        # the feed known: the outlet unknown, of another flow, or not found
         (KNOWN_FLOW, {**KNOWN_FLOW, "MolarFlow": False, "molar_flow": UNKNOWN}, False),
         (KNOWN_FLOW, {**KNOWN_FLOW, "Pressure": False}, False),
         (KNOWN_FLOW, {**KNOWN_FLOW, "molar_flow": UNKNOWN}, False),
@@ -934,9 +887,6 @@ KNOWN_FLOW = {
 def test_the_tee_is_judged_only_on_a_known_feed(probe, feed, out, solved):
     state = {"streams": {probe.FEED: feed, probe.ONWARD: out}}
     assert probe.tee_solved(state) is solved
-
-
-# -- the parts' guards on the stand-in --------------------------------------------------------
 
 
 def test_a_removal_that_fails_leaves_the_stream_listed_and_the_tee_unjudged(probe):
@@ -969,7 +919,6 @@ def test_a_hold_that_fails_in_part_fold_makes_no_call_of_the_step(probe):
 
 
 def test_a_release_that_fails_in_part_tee_leaves_the_tee_unjudged(probe):
-    # the third release is part tee's: build, fold, tee
     case = Case(one_outlet="split_one", release_fails_at=3)
     found, rec, _, _ = _measure(probe, case)
     tee = found["tee"]
@@ -1024,9 +973,6 @@ def test_the_answers_are_given_only_on_the_templates_form(probe):
         "solves_after_split": None,
         "one_outlet_form": None,
     }
-
-
-# -- the run: the gate and the session ---------------------------------------------------
 
 
 @dataclass
@@ -1087,8 +1033,6 @@ def _hooks(
     *,
     clock: FakeClock | None = None,
 ):
-    """The hooks around ``session``; ``clock`` is shared with a session that takes time
-    to start."""
     clock = FakeClock() if clock is None else clock
 
     def factory(events):
@@ -1126,7 +1070,6 @@ def test_the_run_opens_only_a_copy_writes_its_records_and_ends_clean(probe, setu
     assert (folder / "case.hsc").read_bytes() == setup.case.read_bytes()
     assert session.closed == 1 and session.quits == 1
     assert len(session.deadlines) == 1
-    # the session's own start timer never acts before the wall deadline (20 min)
     assert session.start_timeout_s == 20 * 60.0
     assert not setup.marker.exists()
     result = _result(folder)
@@ -1327,7 +1270,7 @@ def test_hysys_gone_in_part_fold_or_tee_ends_with_exit_4(probe, setup, rules, pa
     assert "HYSYS is gone" in result["stopped"]
     assert result["parts"][part]["complete"] is False
     assert session.quits == 1 and not setup.marker.exists()
-    if part == "fold":  # the step logged its line before the release met HYSYS gone
+    if part == "fold":
         first, second = result["parts"]["fold"]["lines"]
         assert first["ok"] and second["error"].startswith("FakeComError")
         assert result["answers"]["structure_ok"] is None
@@ -1344,7 +1287,7 @@ def test_a_kill_by_the_sessions_deadline_in_the_step_ends_with_exit_4(probe, set
     assert "HYSYS is gone" in result["stopped"]
     assert result["error"]["class"] == "SessionTimeout"
     assert result["parts"]["fold"]["complete"] is False
-    assert session.closed == 0 and session.quits == 1  # no case is left to close
+    assert session.closed == 0 and session.quits == 1
     assert not setup.marker.exists()
     events = [line["event"] for line in _log(folder)]
     assert "probe_stopped" in events and "probe_error" in events
@@ -1353,7 +1296,6 @@ def test_a_kill_by_the_sessions_deadline_in_the_step_ends_with_exit_4(probe, set
 def test_too_little_time_after_the_start_opens_nothing(probe, setup):
     clock = FakeClock()
     session = Session(Case(), clock=clock)
-    # 270 s of wall: less than the end's reserve and a minute of work
     code = probe.main(
         _argv(setup, deadline_min="4.5"),
         hooks=_hooks(probe, setup, session, clock=clock),
@@ -1368,7 +1310,6 @@ def test_too_little_time_after_the_start_opens_nothing(probe, setup):
 
 def test_the_starts_own_time_is_taken_from_the_work(probe, setup):
     clock = FakeClock()
-    # 330 s of wall: 90 s of work before the start, 30 s after a start of 60 s
     session = Session(Case(), clock=clock, start_s=60.0)
     code = probe.main(
         _argv(setup, deadline_min="5.5"),
@@ -1383,11 +1324,10 @@ def test_the_starts_own_time_is_taken_from_the_work(probe, setup):
 
 
 class _Ended(BaseException):
-    """``os._exit``'s place: nothing of the probe runs on, but its finally blocks."""
+    pass
 
 
 def test_the_wall_watchdog_ends_only_the_probes_own_hysys(probe, setup):
-    # the session is HysysSession on the spec loop's COM stand-in, as in probe 32's test
     fake = FakeSpecFlowsheet(column=COLUMN)
     timers = ManualTimers()
     ended: list[int] = []
@@ -1402,7 +1342,7 @@ def test_the_wall_watchdog_ends_only_the_probes_own_hysys(probe, setup):
 
         def open_then_the_wall(path):
             case = opened(path)
-            timers.fire_running()  # the wall deadline falls just after the open
+            timers.fire_running()
             return case
 
         session.open = open_then_the_wall

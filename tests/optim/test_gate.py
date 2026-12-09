@@ -76,9 +76,6 @@ ORACLE = json.loads((RESULTS / "probe11_cs4_oracle.json").read_text(encoding="ut
 CS5 = json.loads((RESULTS / "probe12_cs5_a1.json").read_text(encoding="utf-8"))
 
 
-# -- the guard: no test can start HYSYS ---------------------------------------------------
-
-
 def _refuse(*args: Any, **kwargs: Any) -> Any:
     raise AssertionError(
         "a test of the gate tried to start HYSYS or list its processes"
@@ -87,8 +84,6 @@ def _refuse(*args: Any, **kwargs: Any) -> Any:
 
 @pytest.fixture(autouse=True)
 def no_hysys(monkeypatch: pytest.MonkeyPatch) -> None:
-    """For the length of each test, the real COM factory and the real process table
-    refuse (the idea of probe 14's stand-in, as a fixture, not an import side effect)."""
     monkeypatch.setattr(hysys_session, "_dispatch_ex", _refuse)
     monkeypatch.setattr(hysys_session, "WindowsProcessTable", _refuse)
     monkeypatch.setattr(hysys_processes, "WindowsProcessTable", _refuse)
@@ -100,13 +95,10 @@ def test_the_guard_refuses_a_session_with_the_real_process_table():
         HysysSession()
 
 
-# -- molecular weights: the formulas and IUPAC's abridged standard atomic weights ----
-
 ATOMIC_WEIGHTS = {"H": 1.008, "C": 12.011, "N": 14.007, "O": 15.999}
 
 
 def formula_weight(**atoms: int) -> float:
-    """The molecular weight of a formula, in kg/kgmole."""
     return math.fsum(ATOMIC_WEIGHTS[atom] * n for atom, n in atoms.items())
 
 
@@ -127,7 +119,6 @@ CS5_MW = {
 
 
 def test_an_atom_balanced_reaction_keeps_mass_with_these_weights():
-    # toluene + H2 -> benzene + methane; CH3OH + 1/2 O2 -> HCHO + H2O; CH3OH -> HCHO + H2
     hda = CS4_MW["Toluene"] + CS4_MW["Hydrogen"] - CS4_MW["Benzene"] - CS4_MW["Methane"]
     oxidation = (
         CS5_MW["Methanol"]
@@ -140,12 +131,7 @@ def test_an_atom_balanced_reaction_keeps_mass_with_these_weights():
         assert abs(gap) < 1e-12
 
 
-# -- the fake COM object model ------------------------------------------------------------
-
-
 class ComError(Exception):
-    """A stand-in of pywintypes.com_error: (hresult, text, exception info, argument)."""
-
     def __init__(self, hresult, text="", excepinfo=None, argerror=None):
         super().__init__(hresult, text, excepinfo, argerror)
         self.hresult = hresult
@@ -155,18 +141,10 @@ class ComError(Exception):
 
 
 def hysys_error(scode: int, text: str = "发生意外。") -> ComError:
-    """A HYSYS error as the probe logs record it: DISP_E_EXCEPTION, with HYSYS's own
-    code in the sixth item of the exception information (the text is the localized
-    "Unexpected error" of the logs)."""
     return ComError(DISP_E_EXCEPTION, text, (0, None, None, None, 0, scode), None)
 
 
 class FakeVariable:
-    """A RealVariable: ``IsKnown`` and ``GetValue(unit)``, with a log of the units asked.
-    An unknown variable reads the sentinel (probe 11 counted a stream unknown when its
-    ``MolarFlow.GetValue("kgmole/h")`` read at or below -32766); a unit the fake does not
-    hold raises a HYSYS error."""
-
     def __init__(self, by_unit: dict[str, float], known: bool = True):
         self.by_unit = dict(by_unit)
         self.known = known
@@ -186,10 +164,6 @@ class FakeVariable:
 
 
 class FakeStream:
-    """A material stream: ``MolarFlow`` and ``Temperature`` (RealVariables) and the two
-    component vectors in the fluid package's order, flows in kgmole/s (facts file
-    section 3). An unknown stream reads -32767 everywhere."""
-
     def __init__(self, flows_kgmole_h, order, T_C=25.0, known=True, fractions=None):
         self.order = tuple(order)
         self.vector_reads: list[str] = []
@@ -229,8 +203,6 @@ class FakeEnergyStream:
 
 
 class FakeColumn:
-    """A column's ``ColumnFlowsheet``: the three members the snapshot reads."""
-
     def __init__(self, converged=True, dof=0, solving=False):
         self.CfsConverged = converged
         self.DegreesOfFreedom = dof
@@ -248,16 +220,12 @@ class FakeSolver:
 
 
 class FakeOperation:
-    """A unit operation with the members a test gives it, such as ``DutyValue``."""
-
     def __init__(self, **members: Any):
         for name, value in members.items():
             setattr(self, name, value)
 
 
 class FakeCase:
-    """The objects of a case by (object word, name), and the lookup the gate is given."""
-
     def __init__(self) -> None:
         self.objects: dict[tuple[str, str], Any] = {}
         self.Solver = FakeSolver()
@@ -278,9 +246,7 @@ class FakeCase:
         return self.objects[("stream", name)]
 
 
-# -- cs4: probe 11's oracle ----------------------------------------------------------------
-
-CS4_ORDER = tuple(ORACLE["components"])  # Toluene, Hydrogen, Methane, Benzene
+CS4_ORDER = tuple(ORACLE["components"])
 CS4_ENERGY_STREAMS = tuple(ORACLE["duties_kW"])
 
 CS4_INPUTS: dict[str, Any] = {
@@ -348,8 +314,6 @@ def make_unknown(case: FakeCase, *names: str) -> None:
         stream.set(stream.flows, known=False)
 
 
-# the streams of probe 11's failed points; the log gives the counts only (4 and 13),
-# so the lists are reconstructions: the streams downstream of the failed unit
 PURITY_FAIL_UNKNOWN = ("Drum Gas", "Benzene Product", "Column Bottoms", "Benzene")
 TUBE_LENGTH_0_UNKNOWN = (
     "Reactor Effluent",
@@ -368,13 +332,10 @@ TUBE_LENGTH_0_UNKNOWN = (
 )
 
 
-# -- cs5: probe 12's drawn point -------------------------------------------------------------
-
 CS5_STREAMS = CS5["drawn_streams"]
 CS5_ORDER = tuple(CS5_STREAMS["Water feed"]["flows_kgmole_h"])
 
 CS5_INPUTS: dict[str, Any] = {
-    # the absorber's operation name is illustrative
     "columns": [
         {
             "name": "A-101",
@@ -423,8 +384,6 @@ def cs5_case() -> FakeCase:
     case.add("column_flowsheet", "A-101", FakeColumn())
     return case
 
-
-# -- the catalogue entries of MANIFEST_SCHEMAS.md section 3 ----------------------------
 
 HEATED_FEED_FLOWS = ORACLE["streams"]["Heated Feed"]["flows_kgmole_h"]
 BENZENE_PRODUCT_T_C = ORACLE["streams"]["Benzene Product"]["T_C"]
@@ -519,9 +478,8 @@ PURITY_MIN_CS5: dict[str, Any] = {
     "slack_scale": {"value": 0.7394, "unit": "mol fraction", "from": "1 - purity_min"},
 }
 
-# the outlet entry (W16.1), written as the variables part's code will write it
-OUTLET_REL_TOL = 1e-6  # the approved r; its home in code is session B's completion.py
-V101_TAU = OUTLET_REL_TOL * V101_DRUM_LIQUID_KGMOLE_H  # 1.441e-4 kgmole/h
+OUTLET_REL_TOL = 1e-6
+V101_TAU = OUTLET_REL_TOL * V101_DRUM_LIQUID_KGMOLE_H
 
 OUTLET_V101: dict[str, Any] = {
     "type": "upper_limit",
@@ -537,7 +495,6 @@ OUTLET_V101: dict[str, Any] = {
     "slack_scale": {"value": V101_TAU, "unit": "kgmole/h", "from": "the limit itself"},
 }
 
-# illustrative: H-101's duty, with the gate record example's 8400 kW as its scale
 H101_DUTY_SIGN: dict[str, Any] = {
     "type": "duty_sign",
     "read": {
@@ -569,8 +526,6 @@ def parsed(entries: dict[str, dict[str, Any]]) -> dict[str, Constraint]:
 
 
 class DictReader:
-    """The catalogue's fake backend: values by (name, member), with a log of the reads."""
-
     def __init__(self, values: dict[tuple[str, str], Any]):
         self.values = values
         self.asked: list[Read | RatioTerm] = []
@@ -581,9 +536,6 @@ class DictReader:
 
 
 def oracle_reader(**changes: Any) -> DictReader:
-    """The example entries' reads on probe 11's oracle. Bed 1 has no read there (the
-    beds are not built yet), so its exit is given at 655 C, the design rule of decision
-    15 (1); the H-101 duty is the gate record example's 8400 kW."""
     values: dict[tuple[str, str], Any] = {
         ("R-101 Bed 1 Outlet", "Temperature"): 655.0,
         ("Reactor Effluent", "Temperature"): REACTOR_EFFLUENT_T_C,
@@ -597,15 +549,10 @@ def oracle_reader(**changes: Any) -> DictReader:
 
 
 def cs4_point_case() -> FakeCase:
-    """The oracle with the stream that bed 1's limit reads (at the design rule's 655 C;
-    the beds are not built yet)."""
     case = cs4_case()
     heated = ORACLE["streams"]["Heated Feed"]["flows_kgmole_h"]
     case.add("stream", "R-101 Bed 1 Outlet", FakeStream(heated, CS4_ORDER, T_C=655.0))
     return case
-
-
-# -- the labels -------------------------------------------------------------------------
 
 
 def test_the_nine_failure_labels_of_schemas_section_6():
@@ -644,16 +591,11 @@ def test_the_approved_constants():
     assert SENTINEL == -32767.0
 
 
-# -- the solve outcome --------------------------------------------------------------------
-
-
 def test_a_session_timeout_is_a_timeout():
     assert is_timeout(SessionTimeout("no answer within 60 s: PID 35576 killed"))
 
 
 def test_a_timeout_caused_by_the_com_error_of_its_own_kill_is_a_timeout():
-    # Probe 14: the pending call raised RPC_S_CALL_FAILED once the watchdog had killed
-    # HYSYS; HysysSession.deadline raises SessionTimeout from that error.
     try:
         try:
             raise ComError(RPC_S_CALL_FAILED, "The remote procedure call failed.")
@@ -683,9 +625,6 @@ def test_only_a_session_timeout_is_a_timeout(error):
 
 
 def test_the_codes_of_a_hysys_error():
-    # Probe 8's and probe 2's logs: (-2147352567, ..., (0, None, None, None, 0,
-    # -2147024891), None) on SpecifiedStage before the binding and on
-    # Condenser.VesselPressure.
     assert com_codes(hysys_error(E_ACCESSDENIED)) == (DISP_E_EXCEPTION, E_ACCESSDENIED)
     assert com_codes(hysys_error(E_FAIL)) == (DISP_E_EXCEPTION, E_FAIL)
     assert is_com_error(hysys_error(E_FAIL))
@@ -693,13 +632,11 @@ def test_the_codes_of_a_hysys_error():
 
 def test_a_com_error_without_hysys_s_own_code():
     assert com_codes(ComError(RPC_S_CALL_FAILED)) == (RPC_S_CALL_FAILED, None)
-    # DISP_E_EXCEPTION with no exception information: no inner code
     assert com_codes(ComError(DISP_E_EXCEPTION)) == (DISP_E_EXCEPTION, None)
     assert com_codes(ComError(DISP_E_EXCEPTION, "x", (0, None))) == (
         DISP_E_EXCEPTION,
         None,
     )
-    # an inner code is read only under DISP_E_EXCEPTION
     assert com_codes(ComError(E_FAIL, "x", (0, None, None, None, 0, -1))) == (
         E_FAIL,
         None,
@@ -721,7 +658,7 @@ def test_the_codes_of_pywin32_s_own_com_error():
     [
         None,
         RuntimeError("no hresult"),
-        ComError(True),  # a bool is not an HRESULT
+        ComError(True),
         ComError("-2147467259"),
         SessionTimeout("timeout"),
         "not an exception",
@@ -743,9 +680,6 @@ def test_an_outcome_names_the_step_of_its_error():
         SolveOutcome(ComError(E_FAIL), "release")
     with pytest.raises(GateError, match="must be an exception"):
         SolveOutcome("E_FAIL", "solve")
-
-
-# -- the checks whose test the documents fix -----------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -786,15 +720,11 @@ def test_the_recycle_states():
         (0.0, True),
         (-0.0, True),
         (104.87, False),
-        # a trace is a flow: HYSYS writes 3.5e-29 kgmole/h (constraints_outlet_brief.md)
         (3.5e-29, False),
     ],
 )
 def test_no_product_is_a_flow_of_exactly_zero(flow, none):
     assert no_product(flow) is none
-
-
-# -- the inputs ----------------------------------------------------------------------------
 
 
 def test_the_cs4_inputs_from_json_lists():
@@ -809,7 +739,7 @@ def test_the_cs4_inputs_from_json_lists():
     assert inputs.pin.value == 0.995
     assert isinstance(inputs.extra_reads[0], Read)
     with pytest.raises(ValidationError):
-        inputs.feeds = ("Toluene",)  # frozen
+        inputs.feeds = ("Toluene",)
 
 
 @pytest.mark.parametrize(
@@ -880,13 +810,10 @@ def test_the_cs4_inputs_from_json_lists():
         ),
         ({"surplus": 1}, "Extra inputs are not permitted"),
         ({"feeds": [" "]}, "must not be blank"),
-        # an order taken from a set depends on the hash seed (the vectors are indexed
-        # by it), and a generator's is spent: only a list or a tuple
         ({"component_order": set(CS4_ORDER)}, "must be a list or a tuple"),
         ({"component_order": frozenset(CS4_ORDER)}, "must be a list or a tuple"),
         ({"component_order": (c for c in CS4_ORDER)}, "must be a list or a tuple"),
         ({"feeds": {"Toluene", "Hydrogen"}}, "must be a list or a tuple"),
-        # a stream has one destination and one source
         (
             {
                 "recycles": [
@@ -913,7 +840,6 @@ def test_inputs_that_the_gate_refuses(changes, problem):
 
 
 def test_two_recycles_in_series_are_accepted():
-    # one recycle's outlet may be another's inlet
     inputs = cs4_inputs(
         recycles=[
             {"name": "RCY-1", "inlet": "Separator Gas", "outlet": "Mid"},
@@ -927,9 +853,6 @@ def test_inputs_without_a_pin_columns_or_recycles():
     inputs = cs5_inputs()
     assert inputs.pin is None
     assert inputs.recycles == ()
-
-
-# -- the live reader ---------------------------------------------------------------------------
 
 
 def test_the_live_reader_reads_a_realvariable_in_the_read_s_unit():
@@ -955,8 +878,6 @@ def test_the_live_reader_converts_component_flows_from_kgmole_per_s():
     values = reader(per_h)
     assert list(values) == ["Hydrogen", "Benzene"]
     assert values["Hydrogen"] == pytest.approx(HEATED_FEED_FLOWS["Hydrogen"], rel=1e-14)
-    # the closed table holds kgmole/h only (point 6): the member's own kgmole/s is
-    # refused too
     per_s = per_h.model_copy(update={"unit": "kgmole/s"})
     with pytest.raises(GateError, match="read in kgmole/h, not 'kgmole/s'"):
         reader(per_s)
@@ -973,7 +894,6 @@ def test_the_live_reader_reads_a_ratio_term_in_its_member_s_own_unit():
     )
     values = reader(term)
     assert values["Toluene"] == pytest.approx(HEATED_FEED_FLOWS["Toluene"] / 3600)
-    # the ratio, read live, is the catalogue's 4.840 of schemas section 3
     constraint = parsed({"h2_ratio": H2_RATIO})["h2_ratio"]
     assert round(constraint.ratio(reader), 3) == 4.840
 
@@ -1002,7 +922,7 @@ def test_the_live_reader_returns_an_unknown_read_as_the_sentinel_unconverted():
     stream = case.stream("Benzene")
     flow = Read(object="stream", name="Benzene", member="MolarFlow", unit="kgmole/h")
     assert reader(flow) == SENTINEL
-    assert stream.MolarFlow.asked == []  # IsKnown False: GetValue is not called
+    assert stream.MolarFlow.asked == []
     flows = Read(
         object="stream",
         name="Benzene",
@@ -1011,7 +931,7 @@ def test_the_live_reader_returns_an_unknown_read_as_the_sentinel_unconverted():
         components=("Benzene", "Methane"),
     )
     assert reader(flows) == {"Benzene": SENTINEL, "Methane": SENTINEL}
-    assert stream.vector_reads == []  # MolarFlow unknown: the vector is not read
+    assert stream.vector_reads == []
     duty = Read(object="operation", name="H-101", member="DutyValue", unit="kW")
     assert reader(duty) == SENTINEL
 
@@ -1021,7 +941,7 @@ def test_a_sentinel_entry_of_a_vector_is_not_converted():
     stream = case.stream("Heated Feed")
     flows = dict(stream.flows)
     stream.set(flows)
-    stream.flows["Benzene"] = SENTINEL * 3600  # reads -32767 in kgmole/s
+    stream.flows["Benzene"] = SENTINEL * 3600
     reader = live_reader(case.lookup, CS4_ORDER)
     read = Read(
         object="stream",
@@ -1157,8 +1077,6 @@ def test_the_live_reader_refuses_an_order_that_is_not_a_list_or_tuple(order):
 
 
 def test_a_vector_read_tests_its_stream_s_flow_whatever_its_object_word():
-    # point 5: a vector is known when its stream's MolarFlow.IsKnown reads True; here
-    # the vector holds numbers, but the stream is not solved
     case = cs4_case()
     stream = case.stream("Benzene")
     stream.MolarFlow = FakeVariable({"kgmole/h": 105.4}, known=False)
@@ -1196,7 +1114,7 @@ def test_a_com_error_passes_through_the_live_reader():
     case = cs4_case()
     read = Read(object="stream", name="Benzene Product", member="Temperature", unit="K")
     with pytest.raises(ComError):
-        live_reader(case.lookup, CS4_ORDER)(read)  # the fake holds no K
+        live_reader(case.lookup, CS4_ORDER)(read)
 
 
 def test_a_member_the_object_lacks_raises_as_pywin32_does():
@@ -1204,9 +1122,6 @@ def test_a_member_the_object_lacks_raises_as_pywin32_does():
     read = Read(object="stream", name="Benzene", member="MassFlow", unit="kg/h")
     with pytest.raises(AttributeError):
         live_reader(case.lookup, CS4_ORDER)(read)
-
-
-# -- the snapshot -----------------------------------------------------------------------------
 
 
 def test_the_snapshot_of_the_oracle():
@@ -1218,13 +1133,11 @@ def test_the_snapshot_of_the_oracle():
     assert snapshot.columns["T-101"].degrees_of_freedom == 0
     assert snapshot.recycles == {"RCY-1": 1, "RCY-2": 1}
     assert all(row.known for row in snapshot.reads)
-    # every stream test once: Drum Gas is a column product and a product of the
-    # flowsheet, Column Bottoms a column product and a recycle's inlet
     keys = [(r.object, r.name, r.member, r.unit, r.components) for r in snapshot.reads]
     assert len(keys) == len(set(keys))
     molar = [r.name for r in snapshot.reads if r.member == "MolarFlow"]
     assert molar.count("Drum Gas") == molar.count("Column Bottoms") == 1
-    assert "V-101 Vent" in molar  # a product (and the added outlet's extra read)
+    assert "V-101 Vent" in molar
     duties = {r.name: r.value for r in snapshot.reads if r.member == "HeatFlow"}
     assert duties == ORACLE["duties_kW"]
     pin = snapshot.find(
@@ -1262,7 +1175,7 @@ def test_the_snapshot_is_a_json_object_that_round_trips():
     assert {row["name"] for row in unknown} == {"Flash Gas"}
     assert all(row["value"] is None for row in unknown)
     ratio = [row for row in data["reads"] if "unit" not in row]
-    assert len(ratio) == 2  # the two terms of h2_ratio
+    assert len(ratio) == 2
 
 
 @pytest.mark.parametrize(
@@ -1389,8 +1302,6 @@ def test_a_snapshot_row_must_be_consistent(row, problem):
 
 
 def test_a_known_sentinel_cannot_enter_a_snapshot_through_json():
-    # a JSON snapshot that says an unsolved vent is known would pass stage 1 and give a
-    # slack of about +32767 kgmole/h (constraints_outlet_brief.md, point 7)
     case = cs4_case()
     data = read_snapshot(case.lookup, case.Solver, cs4_inputs()).to_json()
     for row in data["reads"]:
@@ -1401,7 +1312,6 @@ def test_a_known_sentinel_cannot_enter_a_snapshot_through_json():
 
 
 def test_a_value_object_is_read_in_its_components_order_whatever_its_member_order():
-    # RFC 8259: a JSON object's members have no order
     row = ReadRow.model_validate(
         {
             "object": "stream",
@@ -1446,7 +1356,6 @@ def test_a_snapshot_holds_one_row_per_read():
     [{}, {"T-999": False}, {"T-101": False, "T-999": False}, None],
 )
 def test_a_snapshot_names_each_column_s_solving_status(columns_solving):
-    # a SolvingStatus that was not read is not False (point 9's solver_idle)
     case = cs4_case()
     case.objects[("column_flowsheet", "T-101")].SolvingStatus = True
     data = read_snapshot(case.lookup, case.Solver, cs4_inputs()).to_json()
@@ -1459,7 +1368,6 @@ def test_a_snapshot_names_each_column_s_solving_status(columns_solving):
 
 
 def test_stage_1_refuses_a_snapshot_without_a_column_s_solving_status():
-    # the model's own check bypassed (model_construct): the classifier refuses too
     case = cs4_case()
     inputs = cs4_inputs()
     snapshot = read_snapshot(case.lookup, case.Solver, inputs)
@@ -1517,7 +1425,6 @@ def test_the_snapshot_refuses_a_flag_or_a_count_that_cannot_be_one():
 
 
 def test_the_snapshot_uses_only_verified_members():
-    # reads the registry: adding entries cannot break this test
     registry = load_registry()
     assert registry.check(SNAPSHOT_MEMBERS) == []
     table = [
@@ -1527,9 +1434,6 @@ def test_the_snapshot_uses_only_verified_members():
     ]
     assert {member for _, member, _ in table} == set(VALUE_MEMBERS)
     assert registry.check(table) == []
-
-
-# -- stage 1: a healthy case passes ------------------------------------------------------------
 
 
 def test_the_oracle_passes_stage_1():
@@ -1549,8 +1453,6 @@ def test_the_oracle_passes_stage_1():
 
 
 def test_the_oracle_s_balance_after_the_recycles():
-    # The brief's desk calculation: the raw balance is open by 5.58e-5, the two
-    # recycles' mismatches explain all but 2.07e-7 (RCY-2 +0.87 kg/h, RCY-1 -0.27 kg/h).
     stage1 = judge(cs4_case())
     assert stage1.hidden["balance_rel_error"] == pytest.approx(2.07e-7, rel=0.01)
     assert stage1.hidden["balance_rel_error"] < BALANCE_REL_TOL / 400
@@ -1573,24 +1475,19 @@ def test_the_oracle_s_balance_after_the_recycles():
 def test_cs5_passes_stage_1_with_no_purity_test():
     stage1 = judge(cs5_case(), cs5_inputs())
     assert stage1.ok
-    assert stage1.hidden["purity_spec_met"] is None  # no pin, no test
+    assert stage1.hidden["purity_spec_met"] is None
     assert stage1.hidden["recycles"] == {}
-    # no recycle, two reactions that change the mole count: the mass balance closes
     assert stage1.hidden["balance_rel_error"] < 1e-12
     assert stage1.hidden["product_flow_kgmole_h"] == pytest.approx(49.11)
 
 
 def test_cs5_s_molar_balance_would_be_open():
-    # why the balance is in mass: the drawn point's moles are not kept
     def moles(name):
         return CS5_STREAMS[name]["F_kgmole_h"]
 
     feeds = sum(moles(s) for s in CS5_INPUTS["feeds"])
     products = sum(moles(s) for s in CS5_INPUTS["products"])
     assert (products - feeds) / feeds == pytest.approx(4.29e-2, rel=0.01)
-
-
-# -- stage 1: each of the nine labels ---------------------------------------------------------
 
 
 def _timeout_outcome(case):
@@ -1625,7 +1522,6 @@ def scenario_negative_dof(case):
 
 
 def scenario_purity_0_99999(case):
-    # probe 11's first failed point: T-101 failed, 4 streams unknown, RCY-2 unconverged
     case.objects[("column_flowsheet", "T-101")].CfsConverged = False
     make_unknown(case, *PURITY_FAIL_UNKNOWN)
     case.objects[("recycle", "RCY-2")].RecycleConvergence = 0
@@ -1633,8 +1529,6 @@ def scenario_purity_0_99999(case):
 
 
 def scenario_tube_length_0(case):
-    # probe 11's second failed point: 13 streams unknown, T-101 and both recycles
-    # unconverged; the cause is the reactor, which has no flag of its own
     case.objects[("column_flowsheet", "T-101")].CfsConverged = False
     make_unknown(case, *TUBE_LENGTH_0_UNKNOWN)
     for name in ("RCY-1", "RCY-2"):
@@ -1648,7 +1542,6 @@ def scenario_max_iterations(case):
 
 
 def scenario_stale_product(case):
-    # a unit that did not re-solve leaves its product 1 % off: the balance is open
     stream = case.stream("Benzene")
     stream.set({c: f * 1.01 for c, f in stream.flows.items()})
     return SolveOutcome(), "snapshot"
@@ -1661,7 +1554,6 @@ def scenario_purity_off(case):
 
 
 def scenario_no_product(case):
-    # the product stream is solved and empty; its benzene leaves with the column's vent
     product = case.stream("Benzene")
     vent = case.stream("Drum Gas")
     vent.set({c: vent.flows[c] + product.flows[c] for c in CS4_ORDER})
@@ -1720,7 +1612,7 @@ def test_a_timeout_needs_no_snapshot():
 def test_a_solver_that_is_still_solving_gives_timeout():
     stage1 = run_scenario(scenario_still_solving)
     assert stage1.hidden["solver_idle"] is False
-    assert stage1.hidden["timeout"] is False  # no SessionTimeout was raised
+    assert stage1.hidden["timeout"] is False
     case = cs4_case()
     case.objects[("column_flowsheet", "T-101")].SolvingStatus = True
     stage1 = judge(case)
@@ -1748,7 +1640,6 @@ def test_e_accessdenied_is_over_specified_only_when_a_write_raised_it():
         for step in ("read", "solve"):
             stage1 = classify(SolveOutcome(error, step), None, inputs)
             assert stage1.failure_label == "com_error"
-    # another code from a write is a COM error
     stage1 = classify(SolveOutcome(hysys_error(E_FAIL), "write"), None, inputs)
     assert stage1.failure_label == "com_error"
 
@@ -1768,13 +1659,12 @@ def test_probe_11_s_failed_column():
     unknown = {item["name"] for item in hidden["unknown"]}
     assert unknown == set(PURITY_FAIL_UNKNOWN)
     assert hidden["sentinels"] == len(hidden["unknown"])
-    assert hidden["balance_rel_error"] is None  # unknown streams: no balance
+    assert hidden["balance_rel_error"] is None
     assert hidden["purity_spec_met"] is None
     assert hidden["product_flow_kgmole_h"] is None
 
 
 def test_a_column_converged_with_an_unknown_product_has_not_converged():
-    # P12: right after a resize CfsConverged reads True while a product reads unknown
     case = cs4_case()
     make_unknown(case, "Benzene Product")
     stage1 = judge(case)
@@ -1787,8 +1677,6 @@ def test_a_column_with_an_unknown_feed_is_a_victim():
     assert stage1.failure_label == "sentinel"
     assert stage1.hidden["columns"] == {"T-101": False}
     assert stage1.hidden["recycles"] == {"RCY-1": "Unconverged", "RCY-2": "Unconverged"}
-    # the gate lists what it reads: the reactor's own product is not among its reads,
-    # so its unknown downstream streams show the failure
     names = {item["name"] for item in stage1.hidden["unknown"]}
     assert names == set(TUBE_LENGTH_0_UNKNOWN) & gate_streams(cs4_inputs())
     assert names == {
@@ -1804,7 +1692,6 @@ def test_a_column_with_an_unknown_feed_is_a_victim():
 
 
 def gate_streams(inputs: GateInputs) -> set[str]:
-    """The material streams the snapshot reads for these inputs."""
     names = {s for c in inputs.columns for s in (*c.feeds, *c.products)}
     names |= {*inputs.feeds, *inputs.products}
     names |= {s for r in inputs.recycles for s in (r.inlet, r.outlet)}
@@ -1817,9 +1704,9 @@ def gate_streams(inputs: GateInputs) -> set[str]:
 @pytest.mark.parametrize(
     "unknown",
     [
-        ("energy_stream", "Q-E-102"),  # a duty
-        ("stream", "V-101 Vent"),  # a product, so not the extra-read path
-        ("stream", "Toluene"),  # a feed
+        ("energy_stream", "Q-E-102"),
+        ("stream", "V-101 Vent"),
+        ("stream", "Toluene"),
     ],
 )
 def test_an_unknown_duty_feed_or_product_is_a_sentinel(unknown):
@@ -1844,12 +1731,10 @@ def test_a_recycle_that_is_not_converged(code, state):
     stage1 = judge(case)
     assert stage1.failure_label == "recycle_unconverged"
     assert stage1.hidden["recycles"]["RCY-1"] == state
-    # the tear mismatch is judged by the recycle, not by the balance
     assert stage1.hidden["balance_rel_error"] < BALANCE_REL_TOL
 
 
 def test_a_forgotten_product_opens_the_balance():
-    # Flash Gas carries 5.7e-3 of the feed
     inputs = cs4_inputs(products=["Benzene", "S16", "Drum Gas", "V-101 Vent"])
     stage1 = judge(cs4_case(), inputs)
     assert stage1.failure_label == "balance"
@@ -1857,8 +1742,6 @@ def test_a_forgotten_product_opens_the_balance():
 
 
 def test_the_balance_threshold():
-    # toluene fed beyond what the flowsheet accounts for: 0.9e-4 of the feed passes,
-    # 1.1e-4 fails (less the oracle's own 2.07e-7, which has the opposite sign)
     feed_mass = sum(
         CS4_MW[c] * ORACLE["streams"][s]["flows_kgmole_h"][c]
         for s in ("Toluene", "Hydrogen")
@@ -1910,9 +1793,6 @@ def test_a_trace_of_product_is_a_product():
     vent.set({c: vent.flows[c] + product.flows[c] for c in CS4_ORDER})
     product.set({"Benzene": 3.5e-29}, fractions=dict(product.fractions))
     assert judge(case).failure_label is None
-
-
-# -- stage 1: the precedence ----------------------------------------------------------------------
 
 
 def _combine(*scenarios):
@@ -2012,9 +1892,6 @@ def test_stage_1_refuses_inputs_of_the_wrong_kind():
         classify(SolveOutcome(), {"solver": {}}, cs4_inputs())
 
 
-# -- stage 2 -----------------------------------------------------------------------------------
-
-
 def test_stage_2_on_the_probe_11_oracle():
     slacks = measure(parsed(CS4_ENTRIES), oracle_reader())
     assert list(slacks.signed) == list(CS4_ENTRIES)
@@ -2024,7 +1901,6 @@ def test_stage_2_on_the_probe_11_oracle():
         HEATED_FEED_FLOWS["Toluene"] + HEATED_FEED_FLOWS["Benzene"]
     )
     expected = {
-        # (signed, scaled); units: K, K, mol/mol, K, kgmole/h, kW
         "reactor_bed1_T_max": (0.0, 0.0),
         "reactor_bed2_T_max": (
             655 - REACTOR_EFFLUENT_T_C,
@@ -2041,7 +1917,6 @@ def test_stage_2_on_the_probe_11_oracle():
     for entry_id, (signed, scaled) in expected.items():
         assert slacks.signed[entry_id] == pytest.approx(signed, rel=1e-12, abs=1e-12)
         assert slacks.scaled[entry_id] == pytest.approx(scaled, rel=1e-12, abs=1e-12)
-    # the numbers of schemas section 3: 4.840 against 5, and the condenser's 40 K
     assert round(slacks.signed["h2_ratio"], 3) == -0.160
     assert round(slacks.scaled["h2_ratio"], 3) == -0.032
     assert slacks.signed["condenser_utility"] == pytest.approx(40.0, abs=1e-4)
@@ -2091,7 +1966,6 @@ def test_stage_2_on_cs5_s_purity_min(fraction, signed):
 def test_a_completion_outlet_with_flow_gives_a_negative_slack(
     flow_in_tolerances, scaled
 ):
-    # W16.1: a measurable violation, a negative slack; stage 2 gives no label.
     reader = oracle_reader(**{"V-101 Vent|MolarFlow": flow_in_tolerances * V101_TAU})
     slacks = measure(parsed({"outlet_V-101_vapour": OUTLET_V101}), reader)
     assert slacks.signed["outlet_V-101_vapour"] < 0
@@ -2129,7 +2003,6 @@ def test_stage_2_refuses_a_list_of_entries():
 
 
 def test_a_slack_that_cannot_be_computed_is_null_with_its_problems():
-    # A ratio denominator of 0: no slack is invented, and nothing is raised.
     flows = {"Toluene": 0.0, "Hydrogen": 735.0, "Methane": 318.5, "Benzene": 0.0}
     reader = oracle_reader(**{"Heated Feed|ComponentMolarFlowValue": flows})
     slacks = measure(parsed({"h2_ratio": H2_RATIO, **parsed_outlet()}), reader)
@@ -2151,9 +2024,6 @@ def test_stage_2_leaves_its_entries_unchanged():
     assert {k: c.as_entry() for k, c in constraints.items()} == before
 
 
-# -- the record ----------------------------------------------------------------------------------
-
-# the example of MANIFEST_SCHEMAS.md section 6 (2026-11-27), whose keys the record keeps
 SCHEMA_EXAMPLE_KEYS = {
     "status",
     "failure_label",
@@ -2198,8 +2068,6 @@ def test_the_base_case_record_applies_stage_1_only():
 
 
 def test_the_record_of_an_evaluated_point():
-    # at the solved feed (s = 1): run_gate's default stage-2 reader does not scale;
-    # the feed scaling of plan section 7.1 is E1's (test_stage_2_over_a_reader_that_...)
     case = cs4_point_case()
     record = run_gate(
         lookup=case.lookup,
@@ -2210,8 +2078,6 @@ def test_the_record_of_an_evaluated_point():
     assert record["status"] == "ok"
     slacks, scaled = record["slacks"], record["scaled_slacks"]
     assert list(slacks) == list(CS4_ENTRIES) == list(scaled)
-    # one key per entry, a number each: no nesting by unit as in the example's
-    # duty_sign, whose two slacks belong to two entries (schemas section 6)
     assert all(isinstance(v, float) for v in (*slacks.values(), *scaled.values()))
     assert round(slacks["h2_ratio"], 3) == -0.160
     assert round(scaled["h2_ratio"], 3) == -0.032
@@ -2221,13 +2087,10 @@ def test_the_record_of_an_evaluated_point():
     assert scaled["outlet_V-101_vapour"] == 1.0
     assert slacks["duty_H-101"] == pytest.approx(ORACLE["duties_kW"]["Q-H-101"])
     assert record["slack_errors"] == {}
-    # a measurable violation (h2_ratio below 5) is a negative slack, not a label
     assert record["failure_label"] is None
 
 
 def test_an_unsolved_outlet_is_a_sentinel_not_a_large_slack():
-    # constraints_outlet_brief.md, point 7: otherwise -32767 would read as a slack of
-    # about +32767 kgmole/h
     case = cs4_point_case()
     make_unknown(case, "V-101 Vent")
     record = run_gate(
@@ -2246,7 +2109,7 @@ def test_an_unsolved_outlet_is_a_sentinel_not_a_large_slack():
 
 def test_every_read_of_a_slack_is_covered_by_stage_1():
     case = cs4_point_case()
-    case.stream("R-101 Bed 1 Outlet").set({}, known=False)  # read by no other test
+    case.stream("R-101 Bed 1 Outlet").set({}, known=False)
     record = run_gate(
         lookup=case.lookup,
         solver=case.Solver,
@@ -2353,7 +2216,7 @@ def test_the_record_is_written_as_json(tmp_path):
     text = path.read_text(encoding="utf-8")
     assert text.endswith("\n")
     assert json.loads(text) == record
-    assert "发生意外。" in text  # the localized HYSYS text, as UTF-8
+    assert "发生意外。" in text
     assert [p.name for p in tmp_path.iterdir()] == ["gate_record.json"]
 
 
@@ -2393,19 +2256,7 @@ def test_the_records_of_every_label_are_json():
             json.dumps(record, allow_nan=False)
 
 
-# -- cases added after the independent review of 2026-11-27 -----------------------------
-#
-# The review (five lenses, each finding verified by a skeptic) found these cases
-# untested or wrongly handled; the gate was fixed where it was wrong.
-
-# -- the gate's own read: a timeout is the read's outcome (point 8) ----------------------
-
-
 def deadline_like():
-    """A stand-in of HysysSession.deadline after its alarm has acted: the pending call
-    fails with the kill's COM error, and the block ends in SessionTimeout raised from
-    it (session.py, ``deadline``). It starts nothing and kills nothing."""
-
     @contextlib.contextmanager
     def guard():
         try:
@@ -2426,8 +2277,6 @@ def lookup_raising(case: FakeCase, error: BaseException, at=("stream", "S16")):
 
 
 def test_a_timeout_while_the_gate_reads_gives_timeout_and_one_record(tmp_path):
-    # the deadline wraps the read inside run_gate: the kill's RPC failure becomes the
-    # deadline's SessionTimeout there, and the record says timeout, not com_error
     case = cs4_point_case()
     path = tmp_path / "gate_record.json"
     record = run_gate(
@@ -2493,16 +2342,10 @@ def test_the_read_guard_wraps_the_read_only():
         outcome=_timeout_outcome(case),
         read_guard=guard,
     )
-    assert entered == []  # a solve that raised is not read
-
-
-# -- stage 2 over a reader that scales the feed (plan section 7.1; E1's, M2) ---------------
+    assert entered == []
 
 
 def test_stage_2_over_a_reader_that_scales_the_feed():
-    # Illustrative: E1 fixes at M2 which reads scale and the basis of tau and of a
-    # duty's scale; this wrapper scales the extensive reads by s = 1.52 (the ledger
-    # example's scale_factor) and leaves tau at the reference feed.
     s = 1.52
     extensive = {"MolarFlow", "HeatFlow", "DutyValue", "ComponentMolarFlowValue"}
 
@@ -2544,15 +2387,10 @@ def test_stage_2_over_a_reader_that_scales_the_feed():
         assert at_target["slacks"][intensive] == pytest.approx(
             at_reference["slacks"][intensive]
         )
-    assert at_target["failure_label"] is None  # a violation is a slack, not a label
-
-
-# -- a scalar *Value member that reads the sentinel ----------------------------------------
+    assert at_target["failure_label"] is None
 
 
 def test_an_unknown_scalar_value_member_is_a_sentinel_in_the_snapshot():
-    # H-101's duty term (b_invariant_term_form.md, H-101:heater:duty_positive) as an
-    # extra read: DutyValue is a plain number with no IsKnown, so -32767 is unknown
     case = cs4_case()
     case.add("operation", "H-101 Feed Heater", FakeOperation(DutyValue=SENTINEL))
     duty = Read(
@@ -2589,11 +2427,6 @@ def test_a_duty_sign_on_an_unknown_duty_value_is_a_sentinel_not_a_slack():
     assert record["slacks"] is None
 
 
-# -- the completion block's read terms, the extra reads of the base-case build --------------
-
-# the reads of session B's cs4 invariant terms (b_invariant_term_form.md, section 5:
-# the read, total, parts and the relative tolerance's "of"); brief point 5 has stage 1
-# cover them at the base-case build
 INVARIANT_READS: list[dict[str, str]] = [
     {
         "object": "operation",
@@ -2637,8 +2470,6 @@ INVARIANT_READS: list[dict[str, str]] = [
 
 
 def two_bed_case() -> FakeCase:
-    """The oracle with the objects the two-bed terms read. Their values are
-    illustrative: no case of the two beds exists yet (facts file section 18)."""
     case = cs4_case()
     case.add(
         "operation",
@@ -2646,7 +2477,6 @@ def two_bed_case() -> FakeCase:
         FakeOperation(DutyValue=ORACLE["duties_kW"]["Q-H-101"]),
     )
     for bed in ("R-101 Bed 1", "R-101 Bed 2"):
-        # a PFR's HeatFlow is a RealVariable (probe 10 read op.HeatFlow.GetValue("kW"))
         case.add("operation", bed, FakeOperation(HeatFlow=FakeVariable({"kW": 0.0})))
     heated = ORACLE["streams"]["Heated Feed"]["flows_kgmole_h"]
     quench = ORACLE["streams"]["Quench Gas"]["flows_kgmole_h"]
@@ -2683,9 +2513,6 @@ def test_an_unknown_completion_term_read_is_a_sentinel(read):
     assert {item["name"] for item in stage1.hidden["unknown"]} == {read["name"]}
 
 
-# -- the feed rule on a column with two feeds (cs5's absorber) -------------------------------
-
-
 @pytest.mark.parametrize(
     "unknown_feed", ["Cooled product to absorber", "Process water to absorber"]
 )
@@ -2702,8 +2529,6 @@ def test_a_column_with_one_unknown_feed_of_two_is_a_victim(unknown_feed):
 
 
 def test_a_two_feed_column_with_known_feeds_is_the_cause():
-    # the shape of P12's first release: the absorber unconverged, its liquid product
-    # unknown, both feeds solved
     case = cs5_case()
     case.objects[("column_flowsheet", "A-101")].CfsConverged = False
     make_unknown(case, "Absorbed product from absorber")
@@ -2711,14 +2536,8 @@ def test_a_two_feed_column_with_known_feeds_is_the_cause():
     assert stage1.failure_label == "column_unconverged"
 
 
-# -- a completion outlet that carries flow, through the whole gate ---------------------------
-
-
 @pytest.mark.parametrize("k", [3.0, 1000.0])
 def test_a_completion_outlet_with_flow_is_a_negative_slack_and_no_label(k):
-    # W16.1 and plan row D1.1: never a stage-1 label, at the base case or on a point.
-    # The vent's toluene is taken from S16, so the boundary balance stays closed, as
-    # in HYSYS, where the vent's flow comes out of the drum's own feed.
     case = cs4_point_case()
     case.stream("V-101 Vent").set({"Toluene": k * V101_TAU})
     s16 = case.stream("S16")
@@ -2734,9 +2553,6 @@ def test_a_completion_outlet_with_flow_is_a_negative_slack_and_no_label(k):
     assert record["scaled_slacks"]["outlet_V-101_vapour"] == pytest.approx(1 - k)
     base = run_gate(lookup=case.lookup, solver=case.Solver, inputs=cs4_inputs())
     assert base["status"] == "ok" and base["failure_label"] is None
-
-
-# -- stage 2: a reader's own error reaches the caller ------------------------------------------
 
 
 def _raising_reader(error: BaseException):
@@ -2755,8 +2571,6 @@ def _raising_reader(error: BaseException):
     ],
 )
 def test_a_reader_error_that_is_no_constraint_error_reaches_the_caller(error):
-    # point 10 makes a null slack of a ConstraintError only; constraints.py: an error
-    # the reader raises itself reaches the caller unchanged
     with pytest.raises(type(error)) as raised:
         measure(parsed({"h2_ratio": H2_RATIO}), _raising_reader(error))
     assert raised.value is error
@@ -2772,9 +2586,6 @@ def test_a_com_error_of_the_live_reader_reaches_the_caller_of_stage_2():
         )
 
 
-# -- the purity tolerance: 1e-4, absolute ------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("pin", "fraction", "met"),
     [
@@ -2782,8 +2593,6 @@ def test_a_com_error_of_the_live_reader_reaches_the_caller_of_stage_2():
         (0.995, 0.99491, True),
         (0.995, 0.99511, False),
         (0.995, 0.99489, False),
-        # absolute, not relative: 9e-5 from a pin of 0.5 is met, which a relative
-        # 1e-4 x 0.5 would refuse
         (0.5, 0.50009, True),
         (0.5, 0.49991, True),
         (0.5, 0.50011, False),
@@ -2799,13 +2608,7 @@ def test_the_purity_tolerance_is_an_absolute_1e_4(pin, fraction, met):
     assert stage1.failure_label == (None if met else "spec_not_met")
 
 
-# -- an empty plant (a default for Haochen's confirmation) -------------------------------------
-
-
 def test_an_empty_plant_reads_balance_a_default_left_for_confirmation():
-    # Nothing enters, leaves or is mismatched (0/0, which point 1 leaves undefined):
-    # the code gives balance with a null error. d_gate_handback.md lists it for
-    # Haochen, with the option of a closed balance, under which no_product decides.
     case = cs4_case()
     for obj in case.objects.values():
         if isinstance(obj, FakeStream):
@@ -2816,11 +2619,7 @@ def test_an_empty_plant_reads_balance_a_default_left_for_confirmation():
     assert stage1.hidden["product_flow_kgmole_h"] == 0.0
 
 
-# -- cases added after the second review of 2026-11-27 (surviving mutants) ----------------
-
-
 def test_a_guard_that_raises_after_the_read_drops_the_snapshot(tmp_path):
-    # the deadline's late alarm: the read returned, the kill came after it
     @contextlib.contextmanager
     def late_alarm():
         yield
@@ -2844,7 +2643,6 @@ def test_a_guard_that_raises_after_the_read_drops_the_snapshot(tmp_path):
 
 
 def test_a_guard_that_cannot_end_its_process_ends_the_run(tmp_path):
-    # SessionError after a kill that failed: the run's error exit (A9b), no record
     error = SessionError("the own process still runs after the kill")
 
     @contextlib.contextmanager
@@ -2868,9 +2666,7 @@ def test_a_guard_that_cannot_end_its_process_ends_the_run(tmp_path):
 @pytest.mark.parametrize(
     ("stream", "label"),
     [
-        # P12's shape on cs4: T-101 reads converged, its bottoms (RCY-2's inlet) unknown
         ("Column Bottoms", "column_unconverged"),
-        # a tear estimate unknown, nothing else
         ("Separator Gas RCY", "sentinel"),
     ],
 )
@@ -2884,8 +2680,6 @@ def test_an_unknown_recycle_stream_alone_gives_its_label(stream, label):
 
 
 def test_a_known_realvariable_at_the_sentinel_is_a_sentinel_through_the_gate():
-    # point 5: IsKnown True and -32767 is unknown; live_reader returns -32767 either
-    # way, so only the snapshot, whose rows carry "known", shows the rule
     case = cs4_point_case()
     case.stream("V-101 Vent").MolarFlow = FakeVariable({"kgmole/h": SENTINEL})
     record = run_gate(
@@ -2922,8 +2716,6 @@ def _still_solving(case):
     ids=["com_error+still_solving", "com_error+negative_dof"],
 )
 def test_a_com_error_with_a_snapshot_that_adds_a_label(edit, label, over_specified):
-    # LABEL_PRECEDENCE across an error and a snapshot's flags: timeout outranks
-    # com_error, which outranks over_specified
     case = cs4_case()
     edit(case)
     inputs = cs4_inputs()
@@ -2957,10 +2749,8 @@ def test_the_stage_2_reader_is_not_built_on_a_failed_point(scenario):
 
 
 def test_two_unknown_terms_of_one_member_count_once():
-    # point 9: hidden.unknown lists (object, name, member); h2_ratio's two ratio terms
-    # differ only by their components
     case = cs4_point_case()
-    make_unknown(case, "Heated Feed")  # read only by h2_ratio's two terms
+    make_unknown(case, "Heated Feed")
     record = run_gate(
         lookup=case.lookup,
         solver=case.Solver,
@@ -3027,7 +2817,6 @@ def test_the_tuple_fields_take_only_a_list_or_a_tuple(field, model):
 
 
 def test_the_purity_boundary_itself_is_met():
-    # |2e-4 - 1e-4| equals PURITY_PIN_TOL exactly in binary floating point
     assert abs(2e-4 - 1e-4) == PURITY_PIN_TOL
     case = cs4_case()
     stream = case.stream("Benzene")

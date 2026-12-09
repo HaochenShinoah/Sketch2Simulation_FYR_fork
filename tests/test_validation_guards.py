@@ -24,7 +24,7 @@ def test_step_6_validation_ignores_comments_and_checks_roles():
         'connect("P-1", "S1", "single_in")\nconnect("P-1", "S2", "single_out")\n'
         'connect_energy("P-1")\n'
     )
-    ca._validate_step_6(with_energy, UNIT_VIEW)  # energy lines are not pairs
+    ca._validate_step_6(with_energy, UNIT_VIEW)
 
 
 def test_fixed_script_validation_rejects_category_and_helper_tampering():
@@ -52,7 +52,6 @@ def test_fixed_script_validation_rejects_category_and_helper_tampering():
     )
     problems = validate_fixed_script(poked, _COLUMN_STRUCTURE, UNIT_VIEW, original)
     assert any("may only call the helpers" in p for p in problems)
-    # a commented-out skip on a column is not a skip
     commented = original.replace(
         'connect("P-1", "S2", "single_out")\n',
         'connect("P-1", "S2", "single_out")\n'

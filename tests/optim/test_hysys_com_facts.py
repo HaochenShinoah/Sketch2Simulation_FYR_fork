@@ -16,9 +16,6 @@ FACTS = (
     / "optimization"
     / "HYSYS_COM_OPTIMIZATION_FACTS.md"
 )
-"""The facts file, named by the test: the module that the chain imports for its registry
-names no path of it (P-S1's count, amendment 28, 28.2), and its command takes it as
-``--facts``."""
 
 
 def entry(**overrides):
@@ -118,13 +115,10 @@ def test_a_validator_gets_one_line_per_unverified_use(registry):
     assert "tlb" in problems[1]
 
 
-# One member under two accesses of different status, each way round, and a member
-# recorded under one access only: what is verified is a member with its access, so a
-# verified put does not cover the get (the session does not read Solver.CanSolve back).
 TWO_ACCESSES = {
     "hysys": "Aspen HYSYS V11 (build 110395)",
     "members": [
-        entry(),  # pfr.TubeLengthValue: put only
+        entry(),
         entry(
             id="solver.CanSolve.put",
             object="solver",
@@ -196,21 +190,18 @@ def test_the_access_is_part_of_what_is_verified(tmp_path):
 @pytest.mark.parametrize(
     ("mutate", "message"),
     [
-        # the document
         (lambda d: d.pop("hysys"), "exactly the keys"),
         (lambda d: d.update(notes="x"), "exactly the keys 'hysys' and 'members'"),
         (lambda d: d.update(hysys=""), "'hysys' names the HYSYS version"),
         (lambda d: d.update(hysys=11), "'hysys' names the HYSYS version"),
         (lambda d: d.update(members=[]), "'members' is a non-empty list"),
         (lambda d: d.update(members=entry()), "'members' is a non-empty list"),
-        # the keys of an entry
         (lambda d: d["members"][0].pop("condition"), "exactly the keys"),
         (lambda d: d["members"][0].update(note="x"), "exactly the keys"),
-        (  # the key names in a list, not an entry
+        (
             lambda d: d["members"].append(sorted(entry())),
             r"members\[5\]: an entry has exactly the keys",
         ),
-        # the strings
         (lambda d: d["members"][0].update(id=""), "id is a non-empty string"),
         (lambda d: d["members"][0].update(id=["pfr"]), "id is a non-empty string"),
         (lambda d: d["members"][0].update(object=""), "object is a non-empty string"),
@@ -219,10 +210,8 @@ def test_the_access_is_part_of_what_is_verified(tmp_path):
         (lambda d: d["members"][0].update(result=" "), "result is a non-empty string"),
         (lambda d: d["members"][0].update(id={"pfr": 1}), "id is a non-empty string"),
         (lambda d: d["members"][0].update(condition=None), "condition is a string"),
-        # the access and the status
         (lambda d: d["members"][0].update(access="set"), "access is one of"),
         (lambda d: d["members"][0].update(status="maybe"), "status is one of"),
-        # the probes
         (lambda d: d["members"][0].update(probes=[]), "probes is a non-empty list"),
         (lambda d: d["members"][0].update(probes="P10"), "probes is a non-empty list"),
         (lambda d: d["members"][0].update(probes=[10]), "probes is a non-empty list"),
@@ -238,12 +227,11 @@ def test_the_access_is_part_of_what_is_verified(tmp_path):
             lambda d: d["members"][0].update(probes=["P999"]),
             "probes is a non-empty list",
         ),
-        (  # a trailing line end would split the rendered row
+        (
             lambda d: d["members"][0].update(probes=["P1\n"]),
             "probes is a non-empty list",
         ),
         (lambda d: d["members"][4].update(probes=["P2"]), "cites the type library"),
-        # the sections
         (lambda d: d["members"][0].update(sections=[]), "sections is a non-empty list"),
         (lambda d: d["members"][0].update(sections=12), "sections is a non-empty list"),
         (
@@ -262,7 +250,6 @@ def test_the_access_is_part_of_what_is_verified(tmp_path):
             lambda d: d["members"][0].update(sections=[61]),
             "sections is a non-empty list",
         ),
-        # the ids
         (
             lambda d: d["members"][1].update(id="pfr.TubeLengthValue.put"),
             "duplicate id",
@@ -310,12 +297,10 @@ def test_the_rendering_has_one_table_per_object_kind(registry):
         "**solver**",
         "**tray_section**",
     ]
-    assert r"accepted, reads back 10 \| ignored" in text  # a | in a cell is escaped
-    assert cf.render_markdown(registry) == text  # deterministic
+    assert r"accepted, reads back 10 \| ignored" in text
+    assert cf.render_markdown(registry) == text
 
 
-# A | in a condition and in a member, and a line end (LF, CRLF or a lone CR) in a result
-# or a condition: each stays in its cell, and each row stays one line of 7 cells.
 CELLS = {
     "hysys": "Aspen HYSYS V11 (build 110395)",
     "members": [
@@ -338,7 +323,7 @@ def test_every_cell_escapes_a_pipe_and_folds_a_line_end(tmp_path):
     text = cf.render_markdown(load(tmp_path, CELLS))
     assert "\r" not in text
     table = [line for line in text.splitlines() if line.startswith("|")]
-    assert len(table) == 2 + len(CELLS["members"])  # header, delimiter, one row each
+    assert len(table) == 2 + len(CELLS["members"])
     assert table[2:] == [
         r"| `Cr` | put | verified | held released | x \| y \| z | P10 | 12 |",
         "| `CrLf` | put | verified | with the solver held | line one line two | P10 | 12 |",
@@ -352,8 +337,6 @@ def test_every_cell_escapes_a_pipe_and_folds_a_line_end(tmp_path):
 
 @pytest.mark.parametrize("eol", ["\n", "\r\n"])
 def test_a_line_end_in_a_cell_reads_back_as_rendered(tmp_path, eol):
-    # what render writes is what render --check reads back (with universal newlines): a
-    # CR left in a cell would make --check call stale a block that render leaves alone
     registry = load(tmp_path, CELLS)
     facts = tmp_path / "facts.md"
     facts.write_bytes(f"# facts{eol}{eol}{cf.BEGIN}{eol}old{eol}{cf.END}{eol}".encode())
@@ -372,10 +355,10 @@ def test_the_rendering_replaces_the_block_of_the_facts_file_and_keeps_its_line_e
     )
     assert cf.write_into_facts_file(registry, facts) is True
     raw = facts.read_bytes().decode()
-    assert "\n" not in raw.replace("\r\n", "")  # CRLF kept everywhere
+    assert "\n" not in raw.replace("\r\n", "")
     assert cf.rendered_block(raw) == cf.render_markdown(registry)
     assert raw.startswith("# facts\r\n") and raw.endswith("after\r\n")
-    assert cf.write_into_facts_file(registry, facts) is False  # already current
+    assert cf.write_into_facts_file(registry, facts) is False
 
 
 def test_a_facts_file_without_the_block_is_refused(tmp_path, registry):
@@ -386,8 +369,6 @@ def test_a_facts_file_without_the_block_is_refused(tmp_path, registry):
 
 
 def test_a_block_without_its_end_marker_is_refused(tmp_path, registry):
-    # BEGIN lies far enough into the file that, were the missing END taken as index -1,
-    # the block's slice would come out empty and the write would prepend a second block
     original = (
         "# facts\n\n" + "intro\n" * 20 + f"\n{cf.BEGIN}\nold\n\nafter\n"
     ).encode()
@@ -396,12 +377,11 @@ def test_a_block_without_its_end_marker_is_refused(tmp_path, registry):
     assert cf.rendered_block(original.decode()) is None
     with pytest.raises(cf.RegistryError, match="no generated block"):
         cf.write_into_facts_file(registry, facts)
-    assert facts.read_bytes() == original  # left alone
+    assert facts.read_bytes() == original
 
 
 def test_an_end_marker_quoted_before_the_block_does_not_hide_it(tmp_path, registry):
     prose = f"# facts\n\nThe block ends at {cf.END}.\n\n"
-    # an END before BEGIN is not the end of the block
     assert cf.rendered_block(f"{prose}{cf.BEGIN}\nold\n") is None
     facts = tmp_path / "facts.md"
     facts.write_bytes(f"{prose}{cf.BEGIN}\nold\n{cf.END}\n\nafter\n".encode())
@@ -456,7 +436,6 @@ def test_only_the_approved_run_tokens_are_accepted(tmp_path):
             cf.load_registry(path)
 
 
-# --------------------------------------------------------------------------- the shipped registry
 @pytest.fixture(scope="module")
 def shipped():
     return cf.load_registry()
@@ -466,10 +445,6 @@ def test_the_shipped_registry_loads_and_names_its_version(shipped):
     assert shipped.hysys == "Aspen HYSYS V11 (build 110395)"
     statuses = {m.status for m in shipped.members}
     assert statuses == {"verified", "negative", "tlb"}
-    # Section 29 records the first paid E1 evaluation of the accepted Run 6 base;
-    # section 31 records probe 20 (section 30 cites no registry entry); section 32 the
-    # four facts of stream R-S1's tries of 2 December; section 33 probe 32; section 34
-    # probe 33.
     assert all(1 <= s <= 34 for m in shipped.members for s in m.sections)
 
 
@@ -566,8 +541,6 @@ def test_column_profile_evidence_distinguishes_raw_endpoints_and_temperature(shi
     assert "102.368" in temp.result and "104.165" in temp.result
 
 
-# The COM members HysysSession uses (sketch2sim/optim/hysys/session.py): each must be
-# verified. The diagnostic read of CanSolve has its own condition-specific evidence.
 SESSION_USES = [
     ("application", "Visible", "put"),
     ("application", "SimulationCases.Open", "call"),
@@ -615,12 +588,11 @@ def test_run5_records_conditional_access_without_promoting_unexecuted_writes(shi
         for m in observed
     )
 
-    # the save the session makes is the verified one: with the solver free
     conditions = {
         m.condition: m.status for m in shipped.find("simulation_case", "SaveAs", "call")
     }
     assert conditions["with the solver free"] == "verified"
-    assert "negative" in conditions.values()  # held after structural changes (probe 11)
+    assert "negative" in conditions.values()
 
 
 def test_measured_pfr_volume_getter_preserves_p10_write_conditions(shipped):
@@ -712,11 +684,8 @@ def test_run6_records_two_physical_endpoints_and_case_identity(shipped):
 
 
 def test_the_registry_holds_the_facts_the_plan_rests_on(shipped):
-    # A2: the reactor volume is written through the tube length (probe 10)
     assert shipped.is_verified("pfr", "TubeLengthValue", "put")
-    # W2 / probe 13: the segment count is writable with the solver running
     assert shipped.is_verified("pfr", "NumberOfSegments", "put")
-    # W16.6: a stage count written under the hold is ignored (probe 11)
     by_status = {m.status for m in shipped.find("tray_section", "NumberOfTrays", "put")}
     assert by_status == {"verified", "negative"}
     (held,) = [
@@ -727,17 +696,12 @@ def test_the_registry_holds_the_facts_the_plan_rests_on(shipped):
     assert "hold" in held.condition
 
 
-# The module that the chain imports for its registry names no path of the facts file, a
-# bench file (STRUCTURE.md section 10; P-S1's count of night build 4: B-S1's hit at
-# com_facts.py:33; amendment 28, 28.2): who renders into the file or checks it names it.
 def test_the_registry_module_names_no_path_of_the_facts_file():
     assert not hasattr(cf, "FACTS_PATH")
     path = inspect.signature(cf.write_into_facts_file).parameters["path"]
     assert path.default is inspect.Parameter.empty
 
 
-# render and render --check need --facts PATH; without it, argparse's usage error
-# (exit 2)
 @pytest.mark.parametrize("argv", [["render"], ["render", "--check"]])
 def test_render_without_facts_is_a_usage_error(argv, capsys):
     with pytest.raises(SystemExit) as stop:
@@ -751,9 +715,6 @@ def test_the_facts_file_holds_the_rendered_registry(shipped):
     assert cf.rendered_block(text) == cf.render_markdown(shipped)
 
 
-# The command, on a copy of the facts file with either line end and the shipped registry:
-# --check finds the copy current, then stale after a hand edit inside the block, and
-# writes nothing; render restores the copy byte for byte; both then agree it is current.
 @pytest.mark.parametrize("eol", [b"\n", b"\r\n"])
 def test_render_and_render_check_on_a_copy_of_the_facts_file(tmp_path, capsys, eol):
     original = FACTS.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", eol)
@@ -769,11 +730,11 @@ def test_render_and_render_check_on_a_copy_of_the_facts_file(tmp_path, capsys, e
     facts.write_bytes(edited)
     assert cf.main([*render, "--check"]) == 1
     assert capsys.readouterr().out == "stale: run render\n"
-    assert facts.read_bytes() == edited  # --check writes nothing
+    assert facts.read_bytes() == edited
 
     assert cf.main(render) == 0
     assert capsys.readouterr().out == "written\n"
-    assert facts.read_bytes() == original  # only the block rewritten, line ends kept
+    assert facts.read_bytes() == original
     assert cf.main([*render, "--check"]) == 0
     assert capsys.readouterr().out == "current\n"
     assert cf.main(render) == 0

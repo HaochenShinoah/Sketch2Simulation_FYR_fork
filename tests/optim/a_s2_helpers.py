@@ -9,9 +9,6 @@ from .conftest import FIXED_NOW, WorkbookEditor, fill_run
 
 ROOT = Path(__file__).resolve().parents[2]
 BENCH_WORKBOOK = ROOT / "tools" / "bench" / "cs4_settings" / "optim_settings.xlsx"
-"""The cs4 bench workbook (part P12b): the settings template as it stood before the split,
-byte for byte, with the rows written for cs4. The stand-ins of these tests price their feeds
-from its rows, so they do not change when the shipped template becomes the general one."""
 
 
 def loaded_template(
@@ -21,9 +18,6 @@ def loaded_template(
     run: dict | None = None,
     rows: dict[str, list[dict]] | None = None,
 ) -> dict:
-    """A settings workbook (the bench workbook by default) with a named run, loaded
-    through C0 (its ``data``). ``run`` replaces run inputs of ``conftest.CS4_RUN`` and
-    ``rows`` appends rows to named tables, both in the copy in ``folder`` only."""
     path = folder / "optim_settings.xlsx"
     shutil.copyfile(source, path)
     fill_run(path, **(run or {}))
@@ -40,7 +34,6 @@ def _op(type_name, ports, energy=()):
 
 
 def development_shaped_record() -> dict:
-    """A D0 record with the development case's shape and made-up names."""
     ops = {
         "Feed Drum": _op(
             "tankop",
@@ -181,8 +174,6 @@ def development_shaped_record() -> dict:
 
 
 def small_plant_record() -> dict:
-    """A small plant of another shape: feed, pump, heater, valve, flash drum,
-    compressor, cooler and one column."""
     ops = {
         "Feed pump": _op(
             "pumpop", {"FeedStream": ["Feed"], "ProductStream": ["Feed P"]}, ["Q-P"]
@@ -243,8 +234,6 @@ def small_plant_record() -> dict:
 
 
 def small_reactor_record() -> dict:
-    """A small plant with one plug-flow reactor bed and no bed variable: feed pump,
-    heater, the bed, cooler and flash drum (made-up names)."""
     ops = {
         "Charge pump": _op(
             "pumpop",
@@ -291,7 +280,7 @@ def small_reactor_record() -> dict:
 
 
 REACTOR_BED = "Converter bed"
-REACTOR_BED_VOLUME_M3 = 12.0  # invented: the stand-in base folder's bed volume
+REACTOR_BED_VOLUME_M3 = 12.0
 REACTOR_DUTIES = {"HEATER": 900.0, "CHILLER": -700.0}
 REACTOR_UTILITIES = {"HEATER": "LP Steam", "CHILLER": "Cooling Water"}
 REACTOR_POWERS = {"PUMP": 4.0}
@@ -318,8 +307,6 @@ REACTOR_FLOWS = {
 
 
 def stand_in_physical(beds: list[dict]) -> dict:
-    """The ``physical.json`` of a stand-in base folder (``BASE_FOLDER.md``): its beds
-    with ``volume_m3`` (STRUCTURE.md, 4.6 and 4.8, change 4); the other keys empty."""
     return {
         "search_settings": [],
         "reporting_settings": [],
@@ -331,7 +318,6 @@ def stand_in_physical(beds: list[dict]) -> dict:
     }
 
 
-# Invented round readings for the small plant (two made-up components).
 SMALL_WEIGHTS = {"Light": 50.0, "Heavy": 100.0}
 SMALL_DUTIES = {
     "HEATER": 800.0,

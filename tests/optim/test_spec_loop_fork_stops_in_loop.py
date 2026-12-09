@@ -13,11 +13,8 @@ from . import test_spec_loop_stage as stage_tests
 from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
 
 chain = stage_tests.chain
-"""The fixture of ``test_spec_loop_stage.py``: stages fork and d0 run, stage loop's hooks."""
 
 TYPES_ENTRY = '    "column_distillation": ["distillation"],\n'
-"""The last entry of the stand-in script's ``TYPES``; the fork template's own entry for a
-Recycle block, ``"recycle": ["recycle"]``, is put after it."""
 
 BLOCK_UNIT = ("Q13", "U13", "recycle")
 BLOCK_LINES = (
@@ -26,7 +23,6 @@ BLOCK_LINES = (
     "connect('Q13', 'W14', 'single_in')",
     "connect('Q13', 'W15', 'single_out')",
 )
-"""A Recycle block Q13 (U13) that the drawing holds, from the stream W14 to W15."""
 
 BLOCK_QUESTION = {
     "id": "q_drawn_recycle_Q13",
@@ -37,15 +33,12 @@ BLOCK_QUESTION = {
     "outlets": ["W15"],
     "stream_names": {"W14": "N14", "W15": "N15"},
 }
-"""The block's question, without its ``asked``."""
 
 SKIP_LINES = (
     "add_unit('Q7', 'U7', TYPES['valve'])",
     "add_stream('W9', 'N9')",
     "skip('Q7', 'W9', 'single-port unit, no free port')",
 )
-"""A valve Q7 (U7) and a stream W9 (N9) that the fork's script left unconnected, with one
-of the fork template's own reasons."""
 
 
 class _Sentinel(d0_driver.D0DriverStop):
@@ -53,8 +46,6 @@ class _Sentinel(d0_driver.D0DriverStop):
 
 
 def _rewrite_fork_script(chain, *, block: bool, skips: bool) -> None:
-    """The run folder's fork script, written again after stage d0 with the block, the skip
-    or both."""
     script = Path(chain.folder) / run_folder.FORK_OUTPUT_DIR / d0_driver.SCRIPT_NAME
     assert script.is_file(), script
     text = helpers.crop_script(
@@ -69,7 +60,6 @@ def _rewrite_fork_script(chain, *, block: bool, skips: bool) -> None:
 
 
 def _counted_sessions(chain) -> list:
-    """Stage loop's session factory, counted: each call adds its log to the list."""
     made: list = []
     factory = chain.hooks.loop["session_factory"]
     chain.hooks.loop["session_factory"] = lambda log: made.append(log) or factory(log)
@@ -91,11 +81,6 @@ def _work_copies(chain) -> list[Path]:
 def test_stage_loop_calls_the_helper_on_the_fork_record_before_its_session(
     chain, monkeypatch
 ):
-    """Rule (26.6, item 5): stage loop calls ``d0_driver.stop_on_fork_build`` once, on the
-    build that :func:`stage.fork_record` gave back, after that read and before its
-    session. A stop that the helper raises ends the stage there: the exit ``named_stop``,
-    ``questions.json`` of stage loop with the helper's stop, no session and no working
-    copy."""
     made = _counted_sessions(chain)
     read: list = []
     seen: list = []
@@ -120,9 +105,6 @@ def test_stage_loop_calls_the_helper_on_the_fork_record_before_its_session(
 
 
 def test_a_fork_build_without_either_stop_goes_on_to_the_session(chain, monkeypatch):
-    """The control (26.6, item 4: a record whose Recycles are all D0's own passes): on the
-    crop's own build the helper is called once and raises nothing, and the stage goes on
-    to its session and ends ``ok``."""
     made = _counted_sessions(chain)
     seen: list = []
     real = d0_driver.stop_on_fork_build
@@ -134,9 +116,6 @@ def test_a_fork_build_without_either_stop_goes_on_to_the_session(chain, monkeypa
 
 
 def test_a_drawn_recycle_block_stops_stage_loop_before_its_session(chain):
-    """Rule (26.6, items 4 and 5, through the command): a fork build that holds a Recycle
-    block, written after stage d0 as on an older folder, stops stage loop with
-    ``drawn_recycle`` and the block's question, before its session."""
     _rewrite_fork_script(chain, block=True, skips=False)
     made = _counted_sessions(chain)
     assert _run_loop(chain) == command.EXIT["named_stop"]
@@ -150,9 +129,6 @@ def test_a_drawn_recycle_block_stops_stage_loop_before_its_session(chain):
 
 
 def test_a_skipped_stream_stops_stage_loop_first(chain):
-    """Rule (26.6, item 5: ``fork_skipped``, then ``drawn_recycle``): with a skip and a block
-    in the fork's build, stage loop stops ``fork_skipped`` with the skip's question,
-    before its session."""
     _rewrite_fork_script(chain, block=True, skips=True)
     made = _counted_sessions(chain)
     assert _run_loop(chain) == command.EXIT["named_stop"]

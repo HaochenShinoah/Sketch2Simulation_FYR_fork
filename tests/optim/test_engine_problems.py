@@ -16,8 +16,6 @@ from sketch2sim.optim.engine.problems import (
 
 ALL = (BRANIN, HARTMANN3, HARTMANN6)
 
-# The published optimal values and minimizers carry five to six significant digits, so
-# the function at a published minimizer meets the published value to about 1e-6.
 PUBLISHED_TOLERANCE = 1e-5
 
 
@@ -74,7 +72,6 @@ def test_published_minimizers_are_local_minima(problem: AnalyticProblem) -> None
 
 
 def test_branin_by_its_formula() -> None:
-    # Surjanovic & Bingham's form at a point away from the minimizers
     x1, x2 = 1.0, 5.0
     b, c, r, s, t = 5.1 / (4 * math.pi**2), 5 / math.pi, 6.0, 10.0, 1 / (8 * math.pi)
     expected = (x2 - b * x1**2 + c * x1 - r) ** 2 + s * (1 - t) * math.cos(x1) + s

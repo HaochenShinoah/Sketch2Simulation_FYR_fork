@@ -25,14 +25,12 @@ CONTRIBUTORS = ("base", "init", "backbone", "densify")
 
 @pytest.fixture
 def experiment(no_real_hysys):  # noqa: F811
-    """Run the ordinary four-phase policy over a guarded stand-in."""
     return loop._densify_populations()
 
 
 def analytical_sources(port, settings):
     from .test_evaluator import cs4_json
 
-    # The variables and all eleven workbook inputs describe this particular synthetic port.
     source = cs4_json()
     templates = source["variables"]
     variables = []
@@ -138,7 +136,6 @@ def replace_ledger(folder, rows):
 
 
 def scripted(monkeypatch, fn):
-    """Supply deterministic points only for ledger, counting and failure-path tests."""
     calls = []
 
     def proposal(self, rows, centre, region, frame, required, seed):
@@ -263,7 +260,6 @@ def test_five_subproblems_precede_densify_and_preserve_both_boundaries(
     assert result.densify_frame == backbone.archive_frame(
         result.backbone.archive, port.spec.objectives
     )
-    # The capped runs improve the physical OpEx ideal after the three anchors.
     assert (
         result.densify_frame.ideal[IDS[1]]
         < result.backbone.refreshed_frame.ideal[IDS[1]]
@@ -273,8 +269,6 @@ def test_five_subproblems_precede_densify_and_preserve_both_boundaries(
     }
     before = bytes_in(tmp_path)
     monkeypatch.setattr(loop, "_densify_populations", untouched)
-    # The later anchors change an extreme. The stop still holds under every B5
-    # frame compatible with the archived rows, without entering the evaluator.
     assert frame.ideal != result.densify_frame.ideal
     restored = dispatch(
         port, SearchRecord(tmp_path), settings, evaluate=untouched, rows=untouched
@@ -286,11 +280,6 @@ def test_five_subproblems_precede_densify_and_preserve_both_boundaries(
 def test_a_start_set_aside_in_the_backbone_still_completes_it_and_phase_3_starts(
     experiment, monkeypatch, tmp_path
 ):
-    """(f) Amendment 175: the first new backbone row fails, inside run 1's initial set.
-    Every objective rises with x, so run 1's start ranks first in the next subproblem: run
-    2 passes over it, and no later run takes it (a later run that found a lower row before
-    it needs no pass). The backbone still counts as complete, and phase 3 starts through
-    ``completed``, with no densify key in ``search.json``."""
     failing = {}
     problem = _Problem(
         values=lambda x: (2 + x[0], 1 + x[0], 3 + x[0]),
@@ -632,7 +621,6 @@ def test_normal_entry_uses_the_full_archive_when_the_restricted_centre_differs(
         port.base_case_id, port.spec.objectives, result.densify_frame, result.reference
     )
     full = geometry.centre(archive)
-    # This restricted population is an analytical comparison only.
     restricted = geometry.centre([r for r in archive if r["origin"] in CONTRIBUTORS])
     assert full["origin"] == "base" and restricted["origin"] == "init"
     assert proposal["centre"] == full["eval_id"] != restricted["eval_id"]
@@ -647,8 +635,6 @@ def test_dominating_morris_row_affects_measured_hv_and_the_full_archive_centre(
     def evaluations(request):
         result = port.evaluate(request)
         if not result.served and request.origin in ("screening", "densify"):
-            # The Morris point dominates the new candidate. The new candidate
-            # still dominates every base/init/backbone point of this fixture.
             value = 0.01 if request.origin == "screening" else 0.5
             port.rows[-1]["metrics"] = dict.fromkeys(IDS, value)
             return replace(result, row=port.rows[-1].copy())
@@ -682,8 +668,6 @@ def test_dominating_morris_row_affects_measured_hv_and_the_full_archive_centre(
     assert geometry.success(
         geometry.incumbent(eligible), geometry.incumbent([*eligible, new]), served=False
     )
-    # The eligible-only population improves. Under the approved full population,
-    # Morris dominates the candidate and the immutable ledger proves the plateau.
     before = bytes_in(tmp_path)
     monkeypatch.setattr(loop, "_densify_populations", untouched)
     assert not dispatch(
@@ -710,8 +694,6 @@ def test_later_screening_gain_disproves_a_plateau_even_when_eligible_rows_are_fl
     assert result.stop_rule == loop.STOP_PLATEAU
     rows = Ledger(tmp_path).rows
     assert [row["origin"] for row in rows[-2:]] == ["densify", "densify"]
-    # This historical row is outside the returned Morris design. It belongs to
-    # the full archive between the two paid samples but adds no sample itself.
     screening = {
         **rows[-1],
         "origin": "screening",
@@ -804,8 +786,6 @@ def test_served_densify_changes_the_live_frame_at_one_percent_and_leaves_histori
         return (geometry.incumbent(rows).hypervolume - start) / start
 
     assert relative_rise(result.densify_frame) < 0.01 <= relative_rise(result.frame)
-    # A historical implementation discarded returned densify rows from its frame.
-    # Neither the persisted phase-1 frame nor the ledger identifies that version.
     stored = bytes_in(tmp_path)
     solves = port.solves
     for settings in (configured, replace(configured, hv_window=3)):
@@ -847,7 +827,6 @@ def test_historical_frame_proof_checks_512_extrema_states_and_preserves_larger_e
                     "metrics": {**prefix[0]["metrics"], key: value},
                 }
             )
-    # Seven optional higher maxima on each of three axes, plus its original.
     frames = search._possible_plateau_frames(prefix, [*prefix, *alternatives], ())
     assert len(list(frames)) == 8**3
     extra = {
@@ -975,8 +954,6 @@ def test_corroborated_phase_three_scale_rejects_a_full_archive_hypervolume_rise(
 def test_lost_terminal_row_refuses_a_prior_paid_window_that_was_still_improving(
     experiment, tmp_path, monkeypatch
 ):
-    # The first feasible paid point greatly improves the full archive. Its duplicate
-    # objective triple at a different x creates the genuine one-observation plateau.
     points = (0.289731, 0.289732)
     problem = _Problem(
         values=lambda x: (
@@ -1305,8 +1282,6 @@ def test_preboundary_morris_damage_preserves_every_file_before_changed_budget(
     path.write_text(json.dumps(measured), encoding="ascii")
     before = bytes_in(tmp_path)
     if saved_stop:
-        # An unchanged quiet budget certifies its paid count; it does not claim
-        # a fresh comparison of each optional Morris diagnostic.
         assert not dispatch(
             port, SearchRecord(tmp_path), short, evaluate=untouched, rows=untouched
         ).entered
@@ -1554,7 +1529,6 @@ def test_early_final_radius_continues_through_fifth_and_spends_remaining_global_
         nonlocal solver_calls
         solver_calls += 1
         assert options["maxfev"] == 30
-        # A guarded one-call native exit. Run four moves to a point above the cap.
         x = np.array([0.9973]) if solver_calls == 4 else x0
         fun(x)
         maxcv = max(0.0, -min(constraints[0].fun(x))) if constraints else 0.0
@@ -1618,8 +1592,6 @@ def test_global_budget_during_backbone_preserves_partial_without_phase3(
 def test_missing_fixed_completion_constraint_cannot_win_or_advance_plateau(
     experiment, monkeypatch, tmp_path
 ):
-    # Only the first densification point silently omits the required outlet in BOTH maps.
-    # Its seductive objective triple would otherwise be a strict HV improvement.
     outlet = "outlet__Benzene"
     bad = 0.31151
     problem = _Problem(
@@ -1763,7 +1735,6 @@ def test_true_qlognehvi_proposes_at_least_three_times_through_normal_entry(
     original_threads = torch.get_num_threads()
     torch.set_num_threads(1)
     try:
-        # The analytical problem supplies all three physical objective slots as fixtures.
         port = StandInEvaluator(_Problem(crash=lambda x: x[0] < 0.03), solve_budget=80)
         settings = replace(SETTINGS, hv_window=3, hv_plateau_pct=1e8)
         result = dispatch(port, SearchRecord(None), settings)

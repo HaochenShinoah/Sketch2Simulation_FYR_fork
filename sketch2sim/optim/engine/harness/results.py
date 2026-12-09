@@ -29,7 +29,6 @@ from sketch2sim.optim.engine.space import ObjectiveSpec
 from sketch2sim.optim.evaluator import CHECK_ORIGINS, REFERENCE_ORIGINS, SEARCH_ORIGINS
 
 REPORT_SEARCH_ORIGINS = (*SEARCH_ORIGINS, "bayes")
-"""Include the decision-14 origin when summarizing archived harness rows."""
 
 __all__ = [
     "REPORT_SEARCH_ORIGINS",
@@ -43,7 +42,6 @@ __all__ = [
 
 
 def load_rows(folder: str | Path) -> list[dict[str, Any]]:
-    """The rows of one run folder's ``rows.jsonl``."""
     path = Path(folder) / "rows.jsonl"
     return [
         json.loads(line)
@@ -55,9 +53,6 @@ def load_rows(folder: str | Path) -> list[dict[str, Any]]:
 def pooled_reference(
     runs: Iterable[Sequence[dict[str, Any]]], objective_id: str
 ) -> float | None:
-    """The one pooled A15 point of a problem (minimized objective): over the base and
-    initial-design rows of every run, the worst feasible value plus 10 % of the range,
-    from the converged rows when fewer than 10 are feasible; None with no value."""
     pool = [
         r
         for rows in runs
@@ -78,7 +73,6 @@ def pooled_reference(
 def hypervolume_curve(
     rows: Sequence[dict[str, Any]], objective_id: str, reference: float
 ) -> list[float]:
-    """The 1-D hypervolume of the feasible search rows so far, after each search row."""
     best, curve = math.inf, []
     for r in rows:
         if r.get("origin") not in REPORT_SEARCH_ORIGINS:
@@ -93,9 +87,6 @@ def hypervolume_curve(
 def multi_objective_hypervolume(
     points: np.ndarray, reference: Sequence[float]
 ) -> float:
-    """The exact hypervolume of minimized points against a reference point, with moocore
-    (plan 7.1, "Toolchain to pin": "moocore (exact hypervolume ...)"; point 1: BoTorch's
-    ``Hypervolume`` served until moocore was installed on 2026-11-28, point 15)."""
     import moocore
 
     p = np.asarray(points, dtype=float)
@@ -110,15 +101,10 @@ def multi_objective_hypervolume(
     if len(ref) == 1:
         exact = Fraction(float(ref[0])) - Fraction(float(inside[:, 0].min()))
     elif len(ref) in (2, 3):
-        # Use separate power-of-two units. All scaled coordinates have absolute
-        # value <= 1. The difference between two distinct binary64 coordinates
-        # is at least one unit of their axis's smallest binary lattice.
         coordinates = np.vstack((inside, ref))
         _, exponents = np.frexp(np.abs(coordinates).max(axis=0))
         with np.errstate(under="ignore"):
             scaled = np.ldexp(coordinates, -exponents)
-        # Subnormal or lost coordinates take the exact path. For the ordinary
-        # range, even a product of the smallest grid widths stays normal.
         smallest = np.where(scaled != 0, np.abs(scaled), np.inf).min(axis=0)
         _, least_exponents = np.frexp(smallest)
         safe_grid = sum(int(e) - sys.float_info.mant_dig for e in least_exponents)
@@ -146,12 +132,6 @@ def multi_objective_hypervolume(
 
 @dataclass(frozen=True)
 class BenchmarkRun:
-    """One stored harness ledger and its pre-run identity.
-
-    The caller obtains `prefix_complete` from the arm's observed design boundary.
-    A legitimate terminal disposition may occur before that boundary or the budget.
-    """
-
     run_record: Mapping[str, Any]
     rows: Sequence[Mapping[str, Any]]
     prefix_complete: bool
@@ -338,7 +318,6 @@ def _paid_observations(
 def _completed_design(
     run: BenchmarkRun, observations: Sequence[_Observation], native: bool
 ) -> bool:
-    """Check a claimed boundary against a paid post-design row or the sealed end ID."""
     end_id = run.run_record.get("design_prefix_end_eval_id")
     if end_id is not None:
         design_ids = [obs.local.eval_id for obs in observations if obs.design]
@@ -355,7 +334,6 @@ def _completed_design(
 def _pool(
     ledgers: Sequence[Sequence[_Observation]],
 ) -> list[_Observation]:
-    """Resolve receipts against the measured originals before applying A15's count."""
     originals = {
         obs.local: obs
         for ledger in ledgers
@@ -377,8 +355,6 @@ def _pool(
                     "shared design observation has no matching measured design source"
                 )
             if obs.local != obs.source:
-                # Compare the scientific evidence. Run-local numbering, timings and
-                # the receiving arm's role are independent of the borrowed observation.
                 fields = ("x", "gate", "metrics")
                 claimed = [obs.row.get(key) for key in fields]
                 measured = [original.row.get(key) for key in fields]
@@ -397,8 +373,6 @@ def _physical_reference(
     selected: Sequence[_Observation], objectives: Sequence[ObjectiveSpec], rule: str
 ) -> ReferencePoint:
     point = reference_from_rows([obs.row for obs in selected], objectives, rule)
-    # Every selected row has a complete tuple. A very wide finite signed range
-    # can overflow the intermediate subtraction even when the A15 point fits.
     assert point is not None
     values = dict(point.values)
     for index, obj in enumerate(objectives):
@@ -420,7 +394,6 @@ def _histories(
     observations: Sequence[_Observation],
     references: Mapping[str, tuple[float, ...] | None],
 ) -> dict[str, list[float] | None]:
-    """Only a new non-dominated feasible point can change either measured history."""
     curves = {name: [] if ref is not None else None for name, ref in references.items()}
     front: list[tuple[float, ...]] = []
     volumes = dict.fromkeys(references, 0.0)
@@ -461,7 +434,6 @@ _BO_PROTOCOL = "decision11_bounded_bo_v1"
 
 
 def _paired_design(run: BenchmarkRun, paid: Sequence[_Observation]) -> list[dict]:
-    """Authenticate the BO arm's own design geometry against its paid observations."""
     from sketch2sim.optim.engine.config import E4Fields
 
     record = run.run_record
@@ -514,7 +486,6 @@ def _paired_design(run: BenchmarkRun, paid: Sequence[_Observation]) -> list[dict
 
 
 def _paired_bo_status(reports, verified, ledgers) -> dict[str, Any]:
-    """Only the two bounded BO arms require matched controls and measured designs."""
     arms = {arm for arm, _ in reports}
     if not {_PLAIN_BO, _PARTITION_BO} <= arms:
         return {"status": "not_requested", "protocol": None, "issues": []}
@@ -605,27 +576,6 @@ def compare_multiobjective(
     budget: int,
     published_reference: Mapping[str, float] | None = None,
 ) -> dict[str, Any]:
-    """Report one declared benchmark cohort from immutable, observed ledgers.
-
-    `expected` maps each scheduled (arm, seed) to its pre-run input SHA-256.
-    `budget` is the common paid-evaluation limit. Record seals and ledger hashes
-    are checked before measuring either curve. To freeze A15 every scheduled
-    arm needs a verified source and its completed phase-0/1 prefix. The optional
-    published reference is in the original objectives' units. Registered problems
-    that declare it supply the default. For a nonnative arm ending in the design
-    itself, seal its final observed design ID as `design_prefix_end_eval_id`.
-
-    A borrowed design row may carry an analytical-only `observation_source`
-    receipt with the original execution's UUID, input SHA-256 and local eval ID.
-    The original must be present and its measured values must agree. Two separate
-    executions of the same inputs keep their distinct source UUIDs.
-
-    A roster comprising both decision-11 BO arms receives an additional paired
-    check on their shared controls and actual paid designs. If it fails, the
-    published histories and observed common count remain available. The paired
-    count is zero and the pooled scientific reference is withheld. Other cohorts
-    are reported descriptively, including a single through-phase-2 diagnostic.
-    """
     from sketch2sim.optim.engine.harness.provenance import validate_provenance
 
     _integer(budget, 1, "budget")
@@ -675,8 +625,6 @@ def compare_multiobjective(
             raise ValueError("unknown harness provenance status")
         report.update(status=status, source_run_id=run_id)
         if status != "complete":
-            # This identity has no complete ledger seal. Retained rows are
-            # diagnostic only and cannot form or change either measured curve.
             report["unverified_retained_rows"] = len(run.rows)
             continue
         evidence = validate_provenance(run.run_record, rows=run.rows)
@@ -715,8 +663,6 @@ def compare_multiobjective(
                 run, observations, evidence["arm"] == "nsga2"
             )
         except ValueError as exc:
-            # Contradictory design metadata invalidates the BO pairing while the
-            # independently sealed observations still support a published curve.
             if evidence["arm"] not in (_PLAIN_BO, _PARTITION_BO):
                 raise
             complete_design = False
@@ -726,9 +672,6 @@ def compare_multiobjective(
             paid_eval_ids=[obs.local.eval_id for obs in observations],
         )
 
-    # Missing or partial source ledgers can contain the originals of receipts.
-    # Their contents cannot authenticate a measurement. Refuse a dangling
-    # receipt even for a published-point curve.
     observations = _pool(list(ledgers.values()))
     all_prefixes = all(report["prefix_complete"] for report in reports.values())
     paired = _paired_bo_status(reports, verified, ledgers)

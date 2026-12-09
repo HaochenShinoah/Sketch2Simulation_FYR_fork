@@ -30,17 +30,12 @@ DEFAULT_MAX_OUTPUT_TOKENS = 32000  # DEFAULT (brief B-S2 section 5)
 DEFAULT_DEADLINE_S = 600.0  # DEFAULT (brief B-S2 section 5: 600 s per try)
 
 LIVE_ENV = "S2S_OPTIM_LIVE_LLM"
-"""The environment flag a live call needs besides ``AgentContext.live``."""
 
 IMAGE_AGENTS = frozenset({"reader"})
-"""Agents that may send an image in any run: the reader call of B-S1's value agent."""
 
 OPEN_BOOK_IMAGE_AGENTS = frozenset({"builder"})
-"""Agents that may send an image only when the call's context carries ``book`` =
-``"open"`` (``STRUCTURE.md`` section 9, switch 1; ``RULES.md`` rule 23)."""
 
 BOOKS = ("closed", "open")
-"""The values of ``AgentContext.book``; None is a closed-book run."""
 
 LOG_FILE = "llm_calls.jsonl"
 ANSWERS_FILE = "llm_answers.jsonl"
@@ -58,7 +53,6 @@ TRY_OUTCOMES = (ACCEPTED, REJECTED, LLM_ERROR, DEADLINE, PIN_NOT_KEPT)
 
 LLM_DISABLED = "llm_disabled"
 AGENT_ERROR = "agent_error"
-"""The fallback of an agent whose own code failed around the call (``record_agent_error``)."""
 FALLBACK_REASONS = ("rejected_3", LLM_ERROR, DEADLINE, PIN_NOT_KEPT, LLM_DISABLED, AGENT_ERROR)
 _REASON_OF_LAST_TRY = {
     REJECTED: "rejected_3",
@@ -95,49 +89,24 @@ TRY_FIELDS = (
     "harness_version",
     "live",
 )
-"""The fields of one line of ``llm_calls.jsonl`` (brief B-S2 section 6, plus
-``deadline_s``, ``n_images``, ``llm_duration_s``, ``error_class`` and
-``harness_version``). ``duration_s`` is the harness's wall time of the try;
-``llm_duration_s`` is the model layer's own figure when an answer came back."""
 
 ANSWER_FIELDS = ("call_id", "try", "answered_model", "response_id")
-"""The fields of one line of ``llm_answers.jsonl`` (amendment 57, 57.5): the model name and
-the response id that the API answered with, each null when no response object came back (a
-deadline, an error before the response). A try that failed after a response came back (a
-refusal, a cut answer, a failed status) keeps both."""
 
 ANSWER_WRAPPED = ("_invoke_with_param_fallback", "_wait_for_background_response")
-"""The two functions of the fork's ``sketch2sim.llm`` that receive the response object; the
-first returns ``(response, stripped params)``, the second the polled final response."""
 
 PIN_KEYS = ("model", "effort", "max_output_tokens", "deadline_s", "harness_version", "live")
-"""The pin entry's fields that a later call of the same agent must repeat."""
 
 CARD_AGENTS = ("basis", "a1", "reviewer", "builder")
-"""The agents that may get handbook cards, by the switch's names, in the profile's order
-(``briefs/HANDBOOK_RAG_2026-12-04.md``, sections 1, 4 and 8, item 4; amendment 119). A2, A3,
-A4 and the reader get none. The harness calls A1 ``A1``; the switch calls it ``a1``."""
 
 WIRED_CARD_AGENTS = ("basis", "a1", "reviewer")
-"""The agents whose call site is in this build; each step's push adds its name (amendment
-126; the readers' flags-1 and flags-2): the basis agent with step 1, A1 with step 2 and the
-reviewer with step 3, in the order of ``CARD_AGENTS``; the builder comes with step 4
-(B-S1). A command refuses ``--cards`` for an agent that this tuple does not hold, with exit
-2 and nothing written; A-S1's search command reads it for ``--cards a1``."""
 
 EMBEDDING_KEY = "embedding"
-"""The top-level key of ``model_pin.json`` that holds the folder's embedding model
-(``model``, ``fixed_at_utc``); written only when some agent is on (the page, section 3, item 8)."""
 
 CARD_INPUT_KEYS = ("handbook_cards_sha256", "handbook_embedding_model")
-"""The two keys that the ``inputs`` of a wired agent's output get when the agent is on (the
-page, section 3, item 8): the card file's SHA-256 and the embedding model, None when no
-embedding was used. K-S1's ``inputs_of`` names them so; :func:`card_inputs` reads them from the
-retrieval's ``record`` (its keys ``card_file_sha256`` and ``embedding_model``)."""
 
 _AGENT_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,31}$")
-_MAX_ECHO = 20000  # characters of a rejected answer quoted back to the model (amendment 22, 22.4, item 15)
-_MAX_ERROR = 500  # characters of an error text kept in the log
+_MAX_ECHO = 20000
+_MAX_ERROR = 500
 _SECRET_SHAPES = (
     re.compile(r"sk-[A-Za-z0-9_\-\*\.]{4,}"),
     re.compile(r"(?i)bearer\s+[A-Za-z0-9_\-\.=]+"),
@@ -147,40 +116,18 @@ _SECRET_SHAPES = (
 _write_lock = threading.Lock()
 
 _clock = time.monotonic
-"""The clock of a call's wall budget (``run_agent``'s ``budget_s``); tests replace it."""
 
 _sleep = time.sleep
-"""The sleep of a wait before a try (``run_agent``'s ``connection_waits_s``); tests replace it."""
 
 CONNECTION_ERROR_CLASS = "APIConnectionError"
-"""The SDK's error for a transport failure that was not a timeout (amendment 140, 140.6, item 2;
-the advising session's message of about 01:42 UTC on Sat 5 Dec): a class of
-``WAIT_ERROR_CLASSES``."""
 TIMEOUT_ERROR_CLASS = "APITimeoutError"
-"""The SDK's request timeout of the transport, a subclass of ``CONNECTION_ERROR_CLASS`` with a
-name of its own (for example a connect timeout after the SDK's own retries, while the network path
-to the model's host is down): a class of ``WAIT_ERROR_CLASSES`` since FIX-AGENTS, task 1, of
-Sunday 6 December (a search of record whose A3 got three such timeouts in a row; amendment 203)."""
 WAIT_ERROR_CLASSES = (CONNECTION_ERROR_CLASS, TIMEOUT_ERROR_CLASS)
-"""The recorded classes (``error_class``) of a try after which ``connection_waits_s`` waits. The
-names are matched, as the record writes them; an error of the model layer that only carries such
-an error as its cause (``LLMError``) is not one of them, and the harness's own deadline per try
-(the outcome ``deadline``) is no error class at all."""
 LINE_EXTRA_FIELDS = ("wait_before_s", "error_cause")
-"""Keys that a line of ``llm_calls.jsonl`` holds after ``TRY_FIELDS``, each only where it applies:
-``wait_before_s`` on a try made after a wait of ``connection_waits_s``, ``error_cause`` on a try
-that ended ``llm_error``. A line without them is what it was before the waits."""
 CONNECTION_WAITS_S: Mapping[str, tuple[float, ...]] = {
     "A1": (120.0, 240.0),
     "A2": (120.0, 240.0),
     "A3": (120.0, 240.0),
 }
-"""Each agent's waits after a connection error or a request timeout (``WAIT_ERROR_CLASSES``), keyed
-by the agent's name as the harness takes it (Haochen's approval of about 02:07 UTC on Sat 5 Dec;
-amendment 146): A1, A2 and A3 wait 120 s before the first try after such an error and 240 s
-before the second. An agent without an entry
-(A4, the basis agent, the reviewer, the builder, the reader) never waits. ``run_agent`` takes its
-schedule from here when the caller gives none."""
 _URL_QUERY = re.compile(r"(?i)\b((?:https?|wss?)://[^\s?#'\"<>]+)\?[^\s'\"<>]*")
 _SENSITIVE_HEADER = re.compile(
     r"(?i)\b(proxy-authorization|authorization|set-cookie|cookie|x-api-key|api-key|openai-organization|openai-project)"
@@ -189,47 +136,34 @@ _SENSITIVE_HEADER = re.compile(
 
 
 class LiveCallRefused(RuntimeError):
-    """A model call was asked for under pytest without an injected fake."""
+    pass
 
 
 class PinMismatch(RuntimeError):
-    """A call does not keep the folder's pin, or names another model than the
-    fork's configuration."""
+    pass
 
 
 class HarnessError(ValueError):
-    """A call the harness refuses before any try: a bad agent name, a schema that the
-    strict mode cannot take, an image for an agent that may not send one."""
+    pass
 
 
 @dataclass(frozen=True)
 class PinEntry:
-    """What an agent's calls are pinned to: effort, output cap and deadline per try.
-
-    The model is not part of it: it is the fork's configuration's (``configured_model``)."""
-
     effort: str
     max_output_tokens: int
     deadline_s: float
 
 
 AGENT_PIN: Mapping[str, PinEntry] = {
-    # DEFAULT values, proposed in progress/B-S2.md before L0 and fixed at L0
-    # (amendment 6, B-S2 item 4). A2 and A4 are short: HYSYS is held while they think.
     "A1": PinEntry(effort="high", max_output_tokens=32000, deadline_s=600.0),
     "A2": PinEntry(effort="medium", max_output_tokens=32000, deadline_s=300.0),
     "A3": PinEntry(effort="high", max_output_tokens=32000, deadline_s=600.0),
-    "A4": PinEntry(effort="low", max_output_tokens=16000, deadline_s=120.0),  # decision 9
+    "A4": PinEntry(effort="low", max_output_tokens=16000, deadline_s=120.0),
     "L0": PinEntry(effort="high", max_output_tokens=32000, deadline_s=600.0),
-    # Proposed in progress/B-S2.md (STRUCTURE.md section 12, point 5); the advising
-    # session confirms. The basis agent runs before HYSYS starts; the builder thinks
-    # while HYSYS stays open, once per round; the reviewer writes short remarks.
     "basis": PinEntry(effort="high", max_output_tokens=32000, deadline_s=600.0),
     "builder": PinEntry(effort="medium", max_output_tokens=32000, deadline_s=300.0),
     "reviewer": PinEntry(effort="medium", max_output_tokens=16000, deadline_s=300.0),
 }
-"""One entry per agent (amendment 6, B-S2 item 3 (c)). An agent not listed takes
-``DEFAULT_EFFORT``, ``DEFAULT_MAX_OUTPUT_TOKENS`` and ``DEFAULT_DEADLINE_S``."""
 
 
 def pin_entry_for(agent: str) -> PinEntry:
@@ -244,9 +178,6 @@ def pin_entry_for(agent: str) -> PinEntry:
 
 
 def configured_model() -> str:
-    """The one model id that the fork's configuration uses for its language-model roles
-    (``config.model_table()`` without the embeddings). Several ids: ``PinMismatch``,
-    because the pin would then be a choice nobody made."""
     table = {role: model for role, model in config.model_table().items() if role != "embeddings"}
     ids = sorted({model for model in table.values() if model})
     if len(ids) != 1:
@@ -260,20 +191,6 @@ def configured_model() -> str:
 
 @dataclass(frozen=True)
 class AgentContext:
-    """Where an agent logs and how it may call the model.
-
-    ``model``, ``effort``, ``max_output_tokens`` and ``deadline_s`` left at ``None`` take
-    the fork's configuration's model and the agent's own ``AGENT_PIN`` entry, so one
-    context serves every agent of a run. ``call`` is a fake ``llm.complete`` for tests.
-    ``book`` is ``"open"`` only in an open-book run (``STRUCTURE.md`` section 9): then,
-    and only then, the ``builder`` may send the drawing as an image.
-
-    ``cards`` names the agents whose handbook cards are on (a frozenset of names of
-    ``CARD_AGENTS``; empty by default: no agent), and ``handbook`` is the retrieval callable
-    ``retrieve(ctx, agent, queries)``, or None for the tool of ``agents.handbook``
-    (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 3, item 11). The search sets ``cards``
-    with ``dataclasses.replace`` on the context it builds."""
-
     log_dir: Path
     live: bool = False
     model: str | None = None
@@ -295,7 +212,6 @@ class AgentContext:
             raise HarnessError(f"handbook must be a callable or None, not {type(self.handbook).__name__}")
 
     def settings_for(self, agent: str, *, live: bool) -> dict[str, Any]:
-        """The model, effort, output cap and deadline of one agent's call."""
         entry = pin_entry_for(agent)
         if live:
             model = configured_model()
@@ -327,16 +243,14 @@ class AgentContext:
 
 @dataclass(frozen=True)
 class AgentOutcome:
-    agent: str  # "A1" | "A2" | "A3" | "A4" | ...
+    agent: str
     call_id: str
     value: Any
-    source: str  # "llm" | "fallback"
+    source: str
     fallback_reason: str | None
     tries: int
     errors: tuple[tuple[str, ...], ...]
 
-
-# -- schemas -------------------------------------------------------------------------
 
 _STRICT_KEYWORDS = frozenset(
     {"type", "properties", "required", "additionalProperties", "items", "enum", "description", "anyOf"}
@@ -345,11 +259,6 @@ _JSON_TYPES = frozenset({"object", "array", "string", "number", "integer", "bool
 
 
 def strict_schema_problems(schema: Mapping[str, Any], path: str = "$") -> list[str]:
-    """What keeps ``schema`` from the strict mode that ``llm.py`` asks for: the root is an
-    object; every object lists all its properties in ``required`` and sets
-    ``additionalProperties: false``; every array has ``items``; only the keywords
-    ``_STRICT_KEYWORDS`` are used (a conservative subset of what the strict mode takes).
-    A nullable field is typed ``["number", "null"]``."""
     problems: list[str] = []
     if not isinstance(schema, Mapping):
         return [f"{path}: a schema must be a JSON object"]
@@ -430,11 +339,6 @@ def _same_json(a: Any, b: Any) -> bool:
 
 
 def schema_problems(value: Any, schema: Mapping[str, Any], path: str = "$") -> list[str]:
-    """Where ``value`` departs from ``schema`` (the subset of ``strict_schema_problems``).
-
-    The strict mode should make these impossible, but ``llm.py`` may downgrade a schema
-    (it would then be a ``pin_not_kept`` try) and a fake model obeys nothing, so the
-    check in code never relies on the schema alone."""
     if "anyOf" in schema:
         for sub in schema["anyOf"]:
             if not schema_problems(value, sub, path):
@@ -468,9 +372,6 @@ def schema_problems(value: Any, schema: Mapping[str, Any], path: str = "$") -> l
     return problems[:20]
 
 
-# -- small helpers -------------------------------------------------------------------
-
-
 def _sha256(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
@@ -489,7 +390,6 @@ def new_call_id() -> str:
 
 
 def redact(text: str) -> str:
-    """Cut an error text short and remove anything shaped like a key or a token."""
     text = str(text)
     for shape in _SECRET_SHAPES:
         text = shape.sub(lambda m: (m.group(1) if m.groups() else "") + "<redacted>", text)
@@ -498,8 +398,6 @@ def redact(text: str) -> str:
 
 @functools.lru_cache(maxsize=1)
 def code_commit() -> str:
-    """The commit of the code that runs (``git rev-parse HEAD`` in the repository that
-    holds this file), or ``unknown``."""
     root = Path(__file__).resolve().parents[3]
     try:
         done = subprocess.run(
@@ -516,7 +414,6 @@ def code_commit() -> str:
 
 
 def to_jsonable(value: Any) -> Any:
-    """A JSON-safe copy of ``value`` (dataclasses, mappings, sequences, paths)."""
     if value is None or isinstance(value, (bool, int, str)):
         return value
     if isinstance(value, float):
@@ -535,7 +432,7 @@ def to_jsonable(value: Any) -> Any:
     if callable(item):
         try:
             return to_jsonable(item())
-        except Exception:  # not a numpy scalar after all
+        except Exception:
             pass
     return repr(value)
 
@@ -553,9 +450,6 @@ def _append_line(path: Path, payload: Mapping[str, Any]) -> None:
         handle.write(json.dumps(payload, ensure_ascii=False) + "\n")
 
 
-# -- the pin -------------------------------------------------------------------------
-
-
 def read_pin(log_dir: Path) -> dict[str, Any]:
     path = Path(log_dir) / PIN_FILE
     if not path.is_file():
@@ -567,7 +461,6 @@ def read_pin(log_dir: Path) -> dict[str, Any]:
 
 
 def _keep_pin(log_dir: Path, agent: str, entry: Mapping[str, Any]) -> None:
-    """Write the agent's entry at its first call; refuse a call that differs from it."""
     with _write_lock:
         pin = read_pin(log_dir)
         old = pin["agents"].get(agent)
@@ -582,14 +475,6 @@ def _keep_pin(log_dir: Path, agent: str, entry: Mapping[str, Any]) -> None:
 
 
 def keep_embedding_pin(log_dir: Path, model: str) -> dict[str, Any]:
-    """The folder's embedding model (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 3, item 8).
-
-    At the folder's first retrieval, ``model`` (as the tool resolved it for the call) is written
-    into ``model_pin.json`` as the top-level key ``EMBEDDING_KEY``, ``{"model", "fixed_at_utc"}``,
-    under the write lock and beside the agents' entries, never under ``agents``. A later
-    retrieval with the same model gets the kept entry back; one with another model is refused
-    with ``PinMismatch``, before any embedding call (the tool then ends ``exact_only``). The
-    tool calls it only when some agent is on, so a run without cards has no such key."""
     if not isinstance(model, str) or not model.strip():
         raise HarnessError(f"the embedding model must be a non-empty string, not {model!r}")
     with _write_lock:
@@ -608,15 +493,7 @@ def keep_embedding_pin(log_dir: Path, model: str) -> dict[str, Any]:
         return dict(old)
 
 
-# -- the handbook hook (briefs/HANDBOOK_RAG_2026-12-04.md, section 3, item 11) -------------
-
-
 def card_switch(text: str, accepted: Sequence[str]) -> frozenset[str]:
-    """The value of a command's ``--cards`` (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 4,
-    item 1): a comma-separated list of the agents whose cards are on, each one of ``accepted``
-    (the command's own agents, names of ``CARD_AGENTS``), each once, none empty. Anything else
-    is an ``argparse.ArgumentTypeError``, so the command's parser refuses it. The flag left out
-    means no agent; a command gives ``frozenset()`` as its default."""
     if not set(accepted) <= set(CARD_AGENTS):
         raise HarnessError(f"accepted names no wired agent: {sorted(set(accepted) - set(CARD_AGENTS))}")
     names = [part.strip() for part in str(text).split(",")]
@@ -631,34 +508,20 @@ def card_switch(text: str, accepted: Sequence[str]) -> frozenset[str]:
 
 
 def _switch(ctx: Any) -> frozenset[str] | tuple[()]:
-    """The agents that the switch names: none for a context without the field (None, or a
-    stand-in namespace; amendment 123, 123.3, item (b))."""
     return getattr(ctx, "cards", None) or ()
 
 
 def cards_on(ctx: Any, agent: str) -> bool:
-    """Whether the switch names ``agent`` (one of ``CARD_AGENTS``); off for a context without
-    the field. A name that is no wired agent is refused."""
     if agent not in CARD_AGENTS:
         raise HarnessError(f"{agent!r} is no wired agent of the handbook; the switch takes {list(CARD_AGENTS)}")
     return agent in _switch(ctx)
 
 
 EXACT_ONLY = "exact_only"
-"""The ``mode`` of a retrieval whose stage 2 did not run, and of a failed one (K-S1's name)."""
 
 
 @dataclass(frozen=True)
 class FailedRetrieval:
-    """A failed retrieval (the page, section 3, item 11, as amended at 123): the attributes of a
-    retrieval with no card, so that the call runs with no card block and no field ``cards``. Its
-    ``record``, the call record's ``retrievals``, has the keys of a retrieval's record, the mode
-    ``exact_only`` and the error's class (``error_class``, as :func:`record_agent_error` names
-    it), never its text. Its ``seqs`` are those of a retrieval that had returned before the
-    exception at the call site, so that the tool's log lines and the call's record can be tied
-    (the readers' e_a1cards-3, amendment 128), and none otherwise. A retrieval never fails a run
-    (the page, section 3, item 5)."""
-
     error_class: str
     by_query: tuple[tuple[str, ...], ...]
     cards: tuple[Mapping[str, Any], ...] = ()
@@ -680,8 +543,6 @@ class FailedRetrieval:
 
 
 def _returned_seqs(returned: Any) -> tuple[int, ...]:
-    """The ``seqs`` of a retrieval that had returned, or () when there was none or when they are
-    not a list or tuple of ints. It never raises: it runs in a call site's except branch."""
     if returned is None:
         return ()
     try:
@@ -694,11 +555,6 @@ def _returned_seqs(returned: Any) -> tuple[int, ...]:
 
 
 def failed_retrieval(error: BaseException | str, n_queries: int, returned: Any = None) -> FailedRetrieval:
-    """The shape of a failed retrieval for a call of ``n_queries`` queries (amendment 123, 123.3,
-    item (a)): it lives here, not in the tool, because the import of the tool may be the very
-    thing that failed. ``error`` is the exception, or its class's name. ``returned`` is the
-    retrieval that had returned before the exception at the call site, if any: the failed record
-    keeps its ``seqs`` (the readers' e_a1cards-3, amendment 128)."""
     name = error if isinstance(error, str) else type(error).__name__
     return FailedRetrieval(name, tuple(() for _ in range(max(0, int(n_queries)))), seqs=_returned_seqs(returned))
 
@@ -708,19 +564,6 @@ def retrieve_cards(
     agent: str,
     queries: Sequence[tuple[str | None, str | None, str | None]],
 ) -> Any | None:
-    """The agent's retrieval when its cards are on, else None (and nothing is called).
-
-    ``queries`` are tuples ``(unit_kind, hysys_type, decision)`` that the agent's code built
-    from closed fields. The callable is the context's ``handbook`` (read as the switch is: None
-    for a context without the field); when that is None the tool of ``agents.handbook`` is
-    imported here, inside the function, so that no wired module imports it at module level. The
-    returned ``Retrieval`` carries ``cards``, ``ids``, ``by_query``, ``block``, ``mode``,
-    ``seqs`` and ``record`` (the mapping for ``run_agent``'s ``retrievals``).
-
-    Once the agent is on, this function never raises (the page, section 3, item 11, as amended
-    at 123): every exception of the lazy import and of the callable gives
-    :func:`failed_retrieval` instead. A name that is no wired agent still raises. It checks no
-    shape of what the callable returns: each wired call site wraps what follows in its own try."""
     if not cards_on(ctx, agent):
         return None
     queries = list(queries)
@@ -735,27 +578,13 @@ def retrieve_cards(
         return failed_retrieval(error, len(queries))
 
 
-# What a wired agent does with a retrieval: its attributes only (the page, section 3, item 11),
-# so that a stand-in of the tests drives an agent as the tool does. K-S1's module holds helpers of
-# the same meaning (``ids_for``, ``cards_schema``, ``inputs_of``); B-S2's tests pin these against
-# them wherever that module is in the tree.
-
-
 def card_ids(retrieval: Any, indexes: Sequence[int] | None = None) -> tuple[str, ...]:
-    """The ids shown for the queries ``indexes`` (every query when None), in query order, each
-    once, from the retrieval's ``by_query``."""
     by_query = retrieval.by_query
     picked = range(len(by_query)) if indexes is None else indexes
     return tuple(dict.fromkeys(card_id for index in picked for card_id in by_query[index]))
 
 
 def cards_field(ids: Sequence[str]) -> dict[str, Any] | None:
-    """The strict schema fragment of an answer's field ``cards``: an array whose items are an
-    enum of ``ids``, each once. None when ``ids`` is empty: the field is then left out (an enum
-    is never empty), so a schema with no card shown is the off schema. An id that is not a text
-    raises TypeError, inside the call site's try, so that the call runs as for a failed retrieval
-    and the provider never sees a schema that it would refuse on every try (the readers'
-    e_a1cards-2)."""
     if not ids:
         return None
     if not all(isinstance(card_id, str) for card_id in ids):
@@ -764,9 +593,6 @@ def cards_field(ids: Sequence[str]) -> dict[str, Any] | None:
 
 
 def named_cards(given: Any, shown: Sequence[str]) -> list[str]:
-    """The card ids that an answer names in a field ``cards``: those of ``shown``, each once, in
-    the answer's order. Nothing is refused because of cards (the page, section 5): another value
-    is left out, as the strict schema's enum already leaves it out of a live answer."""
     if not isinstance(given, list):
         return []
     allowed = set(shown)
@@ -774,11 +600,6 @@ def named_cards(given: Any, shown: Sequence[str]) -> list[str]:
 
 
 def card_inputs(retrieval: Any) -> dict[str, Any]:
-    """The keys :data:`CARD_INPUT_KEYS` for the ``inputs`` of an output whose agent is on: the
-    card file's SHA-256 and the embedding model, from the retrieval's ``record``. Each is a text
-    or None; any other value raises TypeError, inside the call site's try, so that the call runs
-    as for a failed retrieval and nothing that JSON cannot write reaches the agent's output (the
-    readers' e_a1cards-2)."""
     record = retrieval.record
     out = {
         CARD_INPUT_KEYS[0]: record.get("card_file_sha256"),
@@ -790,18 +611,10 @@ def card_inputs(retrieval: Any) -> dict[str, Any]:
 
 
 def with_card_lines(system_prompt: str, path: Path) -> str:
-    """The system prompt of an agent whose cards are on: its instruction text, a blank line, then
-    the card lines of its own file (the page, section 4, item 3). An agent that is off gets its
-    instruction text alone, byte for byte as before."""
     return system_prompt.rstrip("\n") + "\n\n" + Path(path).read_text(encoding="utf-8")
 
 
 def with_card_lines_where_read(system_prompt: str, path: Path) -> str:
-    """The system prompt of an on call that ends as a failed retrieval: with the card lines where
-    their file reads, else the instruction text alone. A build may hold a card instruction file
-    out after an audit hit (the page, section 6, item 6), and a retrieval never fails a run: a
-    file that is missing or cannot be read (``OSError``), or that is not UTF-8
-    (``UnicodeDecodeError``, a ``ValueError``), gives the instruction text alone."""
     try:
         return with_card_lines(system_prompt, path)
     except (OSError, ValueError):
@@ -809,46 +622,35 @@ def with_card_lines_where_read(system_prompt: str, path: Path) -> str:
 
 
 def wall_clock() -> float:
-    """The clock of the calls' wall budgets, as :func:`run_agent` reads it: a call site that
-    spends time before the call (a retrieval of handbook cards) takes it out of the budget that
-    it passes, so that the fallback is still recorded before its command's cap."""
     return _clock()
 
-
-# -- the answered model and the response id (amendment 57, 57.5) ----------------------
 
 _ANSWER_RETURNS_PAIR = {"_invoke_with_param_fallback": True, "_wait_for_background_response": False}
 _ANSWER_MARK = "_b_s2_answer_wrapper"
 _answers = threading.local()
-"""``slot``: the dict of the live try that runs in this thread, while its call runs."""
 _answer_wrap_lock = threading.Lock()
 
 
 def _note_answer(response: Any) -> None:
-    """Read ``model`` and ``id`` of ``response`` into the open slot of this thread. A thread
-    with no open slot is left alone; a field that cannot be read is not set."""
     slot = getattr(_answers, "slot", None)
     if slot is None:
         return
     for field, attribute in (("answered_model", "model"), ("response_id", "id")):
         try:
             value = getattr(response, attribute, None)
-        except Exception:  # a property that raises: this field stays null
+        except Exception:
             continue
         if isinstance(value, str) and value:
             slot[field] = value
 
 
 def _answer_wrapper(function: Callable[..., Any], returns_pair: bool) -> Callable[..., Any]:
-    """A pass-through wrapper of one function of the model layer: it returns what ``function``
-    returned and raises what it raised, untouched; a capture that fails changes nothing."""
-
     @functools.wraps(function)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
         returned = function(*args, **kwargs)
         try:
             _note_answer(returned[0] if returns_pair else returned)
-        except Exception:  # the capture never changes the call (57.5, item 4 (a))
+        except Exception:
             pass
         return returned
 
@@ -857,9 +659,6 @@ def _answer_wrapper(function: Callable[..., Any], returns_pair: bool) -> Callabl
 
 
 def _ensure_answer_wrappers() -> None:
-    """Put the wrappers on the model layer where they are not in place: at the first live try
-    of a process and at each live try after it, because another wrapper (L0's
-    ``live_check.AnsweredModel``) puts back what it found. Never at import."""
     with _answer_wrap_lock:
         for name in ANSWER_WRAPPED:
             found = getattr(llm, name, None)
@@ -868,13 +667,10 @@ def _ensure_answer_wrappers() -> None:
 
 
 def answer_wrappers_in_place() -> bool:
-    """Whether both wrappers of the answered model are on the model layer now."""
     return all(getattr(getattr(llm, name, None), _ANSWER_MARK, False) for name in ANSWER_WRAPPED)
 
 
 def _write_answer(log_dir: Path, call_id: str, attempt: int, slot: Mapping[str, Any]) -> None:
-    """The line of ``ANSWERS_FILE`` for one live try. A write that fails is named on stderr
-    and changes nothing else of the call (57.5, item 4 (a))."""
     try:
         seen = dict(slot)
         line = {
@@ -891,19 +687,14 @@ def _write_answer(log_dir: Path, call_id: str, attempt: int, slot: Mapping[str, 
             pass
 
 
-# -- the call ------------------------------------------------------------------------
-
-
 def _invoke(fn: Callable[[], llm.LLMResult], deadline_s: float) -> tuple[str, Any]:
-    """Run ``fn`` in a daemon thread; ("ok", result), ("error", exception) or
-    ("deadline", None). A thread past its deadline is left to end on its own."""
     box: dict[str, Any] = {}
     done = threading.Event()
 
     def target() -> None:
         try:
             box["result"] = fn()
-        except BaseException as error:  # every exception of a model call is a failed try
+        except BaseException as error:
             box["error"] = error
         finally:
             done.set()
@@ -918,7 +709,6 @@ def _invoke(fn: Callable[[], llm.LLMResult], deadline_s: float) -> tuple[str, An
 
 
 def _connection_waits(value: Any) -> tuple[float, ...]:
-    """``connection_waits_s`` as a tuple of seconds, each finite and at least 0; refused otherwise."""
     if isinstance(value, (str, bytes)) or not isinstance(value, Sequence):
         raise HarnessError(f"connection_waits_s must be a sequence of seconds, not {value!r}")
     waits = []
@@ -930,18 +720,12 @@ def _connection_waits(value: Any) -> tuple[float, ...]:
 
 
 def _cause_text(cause: BaseException) -> str:
-    """The text of an error's cause for a log line: no query of a URL, no value of a header that
-    carries a key or an identity, and nothing shaped like a key (``redact``)."""
     text = _URL_QUERY.sub(lambda m: f"{m.group(1)}?<redacted>", str(cause))
     text = _SENSITIVE_HEADER.sub(lambda m: f"{m.group(1)}{m.group(2)}<redacted>", text)
     return redact(text)
 
 
 def _error_cause(error: BaseException) -> dict[str, str] | None:
-    """The cause of a try's error (``__cause__``, else the context that Python kept), as its class
-    and its redacted text; None for an error that has none. For the SDK's ``APIConnectionError``
-    the cause is the httpx exception, whose text is the transport's own (for example a failed
-    name lookup)."""
     cause = error.__cause__
     if cause is None and not error.__suppress_context__:
         cause = error.__context__
@@ -951,7 +735,6 @@ def _error_cause(error: BaseException) -> dict[str, str] | None:
 
 
 def _line(entry: Mapping[str, Any]) -> dict[str, Any]:
-    """A try's line of ``llm_calls.jsonl``: ``TRY_FIELDS``, then each of ``LINE_EXTRA_FIELDS`` that the try has."""
     line = {key: entry[key] for key in TRY_FIELDS}
     line.update({key: entry[key] for key in LINE_EXTRA_FIELDS if key in entry})
     return line
@@ -1003,39 +786,6 @@ def run_agent(
     retrievals: Mapping[str, Any] | None = None,
     connection_waits_s: Sequence[float] | None = None,
 ) -> AgentOutcome:
-    """One agent call: up to ``MAX_TRIES`` tries, then the labelled fallback.
-
-    ``validate(parsed)`` gets the parsed JSON object (already checked against the
-    schema's structure) and returns ``(value, problems)``; no problems means accepted.
-    ``fallback(reason)`` returns the labelled default.
-
-    ``budget_s`` (optional) is the call's wall budget for its tries: a try after the first
-    starts only when the time used so far plus the try's deadline fits inside it. When it
-    does not, the call ends at once in its labelled fallback with the reason ``deadline``,
-    and its record is written (with ``budget``). A command whose process has a cap of its
-    own passes a budget below that cap, so that the fallback is recorded before the cap
-    ends the process. Without it, the tries run as before.
-
-    ``retrievals`` (optional) is the handbook retrieval's ``record`` (its ``seq`` values and the
-    card ids shown), passed only when the switch names the agent
-    (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 3, item 7): the call record then gets the
-    keys ``cards`` (the switch, in ``CARD_AGENTS``'s order) and ``retrievals`` beside ``book``.
-    Without it the record is what it was before the hook; the record's format name is the same.
-
-    ``connection_waits_s`` (optional) is the call's schedule of waits after a connection error or
-    a request timeout of the transport (amendment 140, 140.6, item 2; amendment 146; FIX-AGENTS,
-    task 1). Left out or None, it is the agent's entry of ``CONNECTION_WAITS_S`` (no wait for an
-    agent without one); an empty sequence means no wait, which is the behaviour before the waits.
-    Only before a try that follows a try that ended ``llm_error`` with a class of
-    ``WAIT_ERROR_CLASSES``, the harness waits the schedule's next
-    number of seconds (past its end, its last again), and that try sends the message of the try
-    before it, with no feedback block, since the model never saw that try. The wait is no part of
-    the try's ``duration_s``; it is written in that try's line as ``wait_before_s`` and counted in
-    the check against ``budget_s``: a try whose wait and deadline do not fit is not started (no
-    wait is made) and the call ends in its fallback with the reason ``deadline``. Every other
-    outcome takes the path it took before. With or without a schedule, a try's line that ends
-    ``llm_error`` holds ``error_cause``: the error's cause as its class and its redacted text (no
-    key, no header value and no query of a URL), or None."""
     on = _card_switch(agent, ctx, retrievals)
     if budget_s is not None and (
         isinstance(budget_s, bool) or not isinstance(budget_s, (int, float)) or not budget_s > 0
@@ -1100,7 +850,7 @@ def run_agent(
     prompt = user_prompt
     budget_start = _clock()
     budget_stop = False
-    after_connection_error = False  # the try before ended with a WAIT_ERROR_CLASSES class, and a schedule is set
+    after_connection_error = False
     waits_made = 0
     for attempt in range(1, MAX_TRIES + 1):
         wait = waits[min(waits_made, len(waits) - 1)] if after_connection_error else None
@@ -1109,20 +859,20 @@ def run_agent(
             and budget_s is not None
             and _clock() - budget_start + (wait or 0.0) + settings["deadline_s"] > budget_s
         ):
-            budget_stop = True  # this try (with its wait) could not end inside the call's budget
+            budget_stop = True
             break
         if wait is not None:
             if wait > 0:
                 _sleep(wait)
             waits_made += 1
-        answer_slot: dict[str, Any] | None = {} if live else None  # each try opens its slot empty
+        answer_slot: dict[str, Any] | None = {} if live else None
         if live:
             _ensure_answer_wrappers()
         stamp = _utc_now()
         clock = time.monotonic()
 
         def call_once(prompt_text: str = prompt, slot: dict[str, Any] | None = answer_slot) -> llm.LLMResult:
-            _answers.slot = slot  # the try's own thread (``_invoke``): its slot, open while the call runs
+            _answers.slot = slot
             try:
                 return caller(
                     settings["model"],
@@ -1153,7 +903,7 @@ def run_agent(
             error_class = type(payload).__name__
             error_cause = _error_cause(payload)
             problems = [f"{error_class}: {redact(payload)}"]
-        elif result is None:  # a value that is not an LLMResult (None among them): a try with no answer
+        elif result is None:
             outcome = LLM_ERROR
             error_class = type(payload).__name__
             problems = [f"the model layer returned {error_class}, not an LLMResult"]
@@ -1192,7 +942,6 @@ def run_agent(
                 "code_commit": commit,
                 "harness_version": HARNESS_VERSION,
                 "live": live,
-                # transcript only (kept in the record, not in the log line)
                 "_user_prompt": prompt,
                 "_answer_text": answer_text,
             }
@@ -1203,12 +952,12 @@ def run_agent(
             tries[-1]["error_cause"] = error_cause
         with _write_lock:
             _append_line(log_dir / LOG_FILE, _line(tries[-1]))
-            if answer_slot is not None:  # after the line of llm_calls.jsonl, under the same lock
+            if answer_slot is not None:
                 _write_answer(log_dir, call_id, attempt, answer_slot)
         if outcome == ACCEPTED:
             break
         after_connection_error = bool(waits) and outcome == LLM_ERROR and error_class in WAIT_ERROR_CLASSES
-        if not after_connection_error:  # after a connection error the next try sends this try's message again
+        if not after_connection_error:
             prompt = user_prompt + _feedback(attempt, outcome, problems, answer_text, settings["deadline_s"])
 
     last = tries[-1]["outcome"]
@@ -1239,7 +988,6 @@ def run_agent(
 def _check(
     text: str, schema: Mapping[str, Any], validate: Callable[[Any], tuple[Any | None, list[str]]]
 ) -> tuple[str, list[str], Any, Any]:
-    """(outcome, problems, value, parsed answer) of one answer text."""
     try:
         parsed = json.loads(text)
     except (TypeError, ValueError) as error:
@@ -1251,7 +999,7 @@ def _check(
         return REJECTED, problems, None, None
     try:
         value, problems = validate(parsed)
-    except Exception as error:  # a failing check is a rejected answer, never a crash
+    except Exception as error:
         return REJECTED, [f"the check in code failed: {type(error).__name__}: {redact(error)}"], None, None
     problems = [str(problem) for problem in (problems or [])]
     if problems:
@@ -1290,20 +1038,16 @@ def _record(
         n_images=n_images, source=source, reason=reason, tries=tries, value=value,
         answer=answer, book=book,
     )
-    record = _after_book(record, cards)  # only a call whose agent's cards are on: ``cards`` and ``retrievals``
+    record = _after_book(record, cards)
     if budget is not None:
-        record["budget"] = dict(budget)  # only a call with a wall budget has the field
+        record["budget"] = dict(budget)
     return record
 
 
 _SWITCH_NAME = {"basis": "basis", "A1": "a1", "reviewer": "reviewer", "builder": "builder"}
-"""The harness's name of each wired agent -> its name in the switch (``CARD_AGENTS``)."""
 
 
 def _card_switch(agent: str, ctx: AgentContext, retrievals: Mapping[str, Any] | None) -> dict[str, Any] | None:
-    """The record's two keys of a call whose agent's cards are on, or None without
-    ``retrievals``. ``retrievals`` for an agent that the switch does not name is refused
-    before any try: an off call's record stays what it was before the hook."""
     if retrievals is None:
         return None
     if not isinstance(retrievals, Mapping):
@@ -1322,7 +1066,6 @@ def _card_switch(agent: str, ctx: AgentContext, retrievals: Mapping[str, Any] | 
 
 
 def _after_book(record: dict[str, Any], keys: Mapping[str, Any] | None) -> dict[str, Any]:
-    """``record`` with ``keys`` (a call's ``cards`` and ``retrievals``) right after ``book``."""
     if keys is None:
         return record
     ordered: dict[str, Any] = {}
@@ -1398,9 +1141,6 @@ def _record_fields(
     }
 
 
-# -- records and the summary ---------------------------------------------------------
-
-
 def find_record(log_dir: Path, call_id: str) -> Path:
     matches = [
         path
@@ -1419,15 +1159,6 @@ def record_agent_error(
     value: Any,
     retrievals: Mapping[str, Any] | None = None,
 ) -> str:
-    """Record an agent call that ended in its labelled fallback because the agent's own
-    code failed around the call (a refused pin, a fault in building a prompt): source
-    ``fallback``, reason ``agent_error``, no try, the error's class and short text.
-    Returns the record's call id. For an agent that must never raise (A2 inside a run).
-
-    ``retrievals``, which a call site passes only when its agent's cards are on, gives the
-    record the same two keys as :func:`run_agent` right after ``book`` (``cards`` and
-    ``retrievals``), so an on call that ends in an exception keeps its retrieval (amendment
-    123, 123.3, item (d)). Without it the record is as before."""
     keys = _card_switch(agent, ctx, retrievals)
     call_id = new_call_id()
     now = _utc_now()
@@ -1461,9 +1192,6 @@ def record_agent_error(
 
 
 def record_outcome(ctx: AgentContext, call_id: str, outcome: Mapping[str, Any]) -> None:
-    """Add an action's outcome to the record of call ``call_id`` (A4: after the action
-    is applied). The latest is ``action_outcome``; every one is kept in order in
-    ``action_outcomes``."""
     with _write_lock:
         path = find_record(Path(ctx.log_dir), call_id)
         record = _load(path)
@@ -1486,7 +1214,6 @@ def _is_record(path: Path) -> bool:
 
 
 def read_records(log_dir: Path) -> list[dict[str, Any]]:
-    """Every agent record of ``log_dir``, oldest first."""
     records = [
         payload
         for path in sorted(Path(log_dir).glob("*.json"))
@@ -1496,7 +1223,6 @@ def read_records(log_dir: Path) -> list[dict[str, Any]]:
 
 
 def read_tries(log_dir: Path) -> tuple[list[dict[str, Any]], int]:
-    """The lines of ``llm_calls.jsonl`` and the count of unreadable lines."""
     path = Path(log_dir) / LOG_FILE
     if not path.is_file():
         return [], 0
@@ -1525,7 +1251,6 @@ def _first_number(*values: Any) -> int:
 
 
 def usage_tokens(usage: Mapping[str, Any] | None) -> dict[str, int]:
-    """Input, output, reasoning and total tokens of one try, from either API's names."""
     usage = usage or {}
     details_out = usage.get("output_tokens_details") or usage.get("completion_tokens_details") or {}
     inp = _first_number(usage.get("input_tokens"), usage.get("prompt_tokens"))
@@ -1536,10 +1261,6 @@ def usage_tokens(usage: Mapping[str, Any] | None) -> dict[str, int]:
 
 
 def summarize(log_dir: Path) -> dict:
-    """Per agent: calls, tries, accepted on try 1/2/3, fallbacks by reason, tokens, the
-    median and the largest latency (brief B-S2 section 6). ``calls`` counts the distinct
-    ``call_id`` of ``llm_calls.jsonl``; ``records`` counts the agent records, which also
-    hold the calls that made no try (``llm_disabled``)."""
     lines, bad = read_tries(log_dir)
     records = read_records(log_dir)
     agents = sorted({str(line.get("agent")) for line in lines} | {str(r.get("agent")) for r in records})

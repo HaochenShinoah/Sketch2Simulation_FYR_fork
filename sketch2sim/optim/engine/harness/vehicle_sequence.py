@@ -29,7 +29,6 @@ SEEDS = range(5)
 
 
 def _analytical_variables(adapter):
-    """Map the published coordinates and ordinal objective roles to the A11b catalogue."""
     spec = adapter.spec
     objective_ids = [objective.id for objective in spec.objectives]
     return {
@@ -69,7 +68,6 @@ def _analytical_variables(adapter):
 
 
 def _trajectory(paid, adapter, local_ref):
-    """Index physical hypervolume by paid evaluations, including failed observations."""
     published = adapter.problem.literature_ref_point
     frozen = [local_ref[k] for k in NATIVE_AXES] if local_ref is not None else None
     feasible = []
@@ -136,7 +134,6 @@ def run_vehicle_sequence(
     out: str | Path,
     constraint_policy: str | None = None,
 ) -> tuple:
-    """Run or reopen one authenticated analytical slot in a dedicated directory."""
     if type(seed) is not int or seed not in SEEDS:
         raise ValueError("VehicleSafety sequence seeds are 0 through 4")
     if (

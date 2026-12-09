@@ -24,20 +24,20 @@ AGENT = "A3"
 SCHEMA_NAME = "a3_tradeoffs"
 OUTPUT_JSON = "a3_tradeoff.json"
 OUTPUT_MD = "a3_tradeoff.md"
-FORMAT_1 = "b-s2-a3-1"  # the tables of every answer before amendment 48, 48.10
-OUTPUT_FORMAT = "b-s2-a3-2"  # format 1's cells, then the strict front and the carbon steps
+FORMAT_1 = "b-s2-a3-1"
+OUTPUT_FORMAT = "b-s2-a3-2"
 FORMATS = (FORMAT_1, OUTPUT_FORMAT)
 FRONT_FILE = "pareto_front.json"
 HV_FILE = "hv_history.csv"
-RELATIVE_TOLERANCE = 0.01  # the brief's 1 % (section 4, step 4)
+RELATIVE_TOLERANCE = 0.01
 
 OBJECTIVES = ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t")
-METRICS = (*OBJECTIVES, "energy_GJ_t", "purity")  # pareto_verification.PRESENTATION_METRICS
+METRICS = (*OBJECTIVES, "energy_GJ_t", "purity")
 MAXIMIZED = frozenset({"purity"})
 DERIVED = ("tac_MUSD_y", "tac_USD_t", "capex_grassroots_MUSD", "implied_carbon_price_USD_tCO2e")
 SPEARMAN_NOTE = "Spearman rank correlations on the screening and initial-design rows, not on the front"
-STRICT_RANGES = (*METRICS, "tac_MUSD_y")  # format 2's table 'ranges_strict'
-PRICE_TOLERANCE = 1e-9  # relative: two step prices this close are one (format 2)
+STRICT_RANGES = (*METRICS, "tac_MUSD_y")
+PRICE_TOLERANCE = 1e-9
 STRICT_NOTE = (
     "A point is strict when no other verified point is at least as good in all three objectives "
     "and better in one. The front also keeps points that are not strict: a point leaves it only "
@@ -57,7 +57,6 @@ STEPS_NOTE = (
     "carbon price (a tie at a switch price aside)."
 )
 NO_STEP_NOTE = " Here the table 'carbon_steps' holds no step."
-"""The user prompt's two lines of format 2 (B-S2's note, for the prompt audit)."""
 
 SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -120,10 +119,7 @@ Answer with one JSON object that follows the schema."""
 
 
 class A3InputError(ValueError):
-    """Inputs A3 refuses before any model call."""
-
-
-# -- tables --------------------------------------------------------------------------
+    pass
 
 
 @dataclass(frozen=True)
@@ -137,12 +133,12 @@ class Cell:
 @dataclass(frozen=True)
 class A3Tables:
     cells: tuple[Cell, ...]
-    front_ids: tuple[int, ...]  # the verified points of the front
-    spearman: Mapping[str, float | None]  # "a|b" in METRICS order -> value or None
+    front_ids: tuple[int, ...]
+    spearman: Mapping[str, float | None]
     selection: Mapping[str, Any]
-    flags: Mapping[str, Any]  # per point: knee, tac_minimal, at_limit; strict in format 2 (no number)
-    sources: Mapping[str, str]  # file name -> SHA-256
-    table_format: str = OUTPUT_FORMAT  # FORMAT_1 or OUTPUT_FORMAT
+    flags: Mapping[str, Any]
+    sources: Mapping[str, str]
+    table_format: str = OUTPUT_FORMAT
 
     def cell(self, table: str, key: str) -> Cell | None:
         return next((c for c in self.cells if c.table == table and c.key == key), None)
@@ -190,13 +186,10 @@ def _hv_rows(folder: Path) -> list[dict[str, str]]:
 
 
 class _DiagnosticsError(ValueError):
-    """What :func:`_design_diagnostics` raises where the report's own function raises its
-    ``ReportError``."""
+    pass
 
 
 def _objective_value(row: Mapping[str, Any], objective_id: str) -> float | None:
-    """A row's value of one objective from its ``metrics`` block, or ``None``: a copy of
-    ``engine.reference.objective_value``, for :func:`_design_diagnostics`."""
     metrics = row.get("metrics") if isinstance(row, Mapping) else None
     if not isinstance(metrics, Mapping):
         return None
@@ -205,14 +198,12 @@ def _objective_value(row: Mapping[str, Any], objective_id: str) -> float | None:
         return None
     try:
         value = float(value)
-    except (OverflowError, ValueError):  # an int too large for a float
+    except (OverflowError, ValueError):
         return None
     return value if math.isfinite(value) else None
 
 
 def _relation(a, b):
-    """How two tuples compare, each value smaller being better: a copy of the F2 report's
-    private helper of the same name, for :func:`_design_diagnostics`."""
     if a == b:
         return "equal"
     if all(x <= y for x, y in zip(a, b, strict=True)):
@@ -223,14 +214,6 @@ def _relation(a, b):
 
 
 def _design_diagnostics(rows: Sequence[Mapping], base_case_id: str) -> dict:
-    """Correlations and the five-to-three dominance relation on the same measured cohort.
-
-    A3's own copy of the F2 report's ``design_diagnostics`` (amendment 28, 28.2, item 3), so
-    that no module that the chain reaches imports the report. It is the original (the
-    report module's lines 214 to 259 at 748bc54) line for line; only the helpers' names
-    differ (:func:`_converged`, :func:`_objective_value`, :func:`_relation`,
-    :data:`METRICS`, which equals ``pareto_verification.PRESENTATION_METRICS``, and
-    :class:`_DiagnosticsError`). A stand-in test holds the two equal on the same rows."""
     import numpy as np
     from scipy.stats import rankdata
 
@@ -278,12 +261,11 @@ def _design_diagnostics(rows: Sequence[Mapping], base_case_id: str) -> dict:
 def _diagnostics(rows: Sequence[Mapping], base_case_id: str) -> dict[str, Any]:
     try:
         return _design_diagnostics(rows, base_case_id)
-    except Exception as error:  # no cohort: the tables then hold no Spearman value
+    except Exception as error:
         return {"ids": [], "spearman": {}, "error": f"{type(error).__name__}: {error}"}
 
 
 def _converged(row: Mapping) -> bool:
-    """Stage 1 ok (``evaluator.converged``'s rule: the gate record's status)."""
     gate = row.get("gate") if isinstance(row, Mapping) else None
     return isinstance(gate, Mapping) and gate.get("status") == "ok"
 
@@ -297,9 +279,6 @@ def _derived(point: Mapping, name: str) -> Any:
 
 
 def _strict_points(points: Sequence[Mapping]) -> list[Mapping]:
-    """The strict points among ``points`` (format 2), in their order: each holds all three
-    objectives, and no other point that holds them is at least as good in all three and
-    better in one. Two equal points are both strict."""
     full = [p for p in points if all(_number(_metric(p, k)) for k in OBJECTIVES)]
 
     def dominates(q: Mapping, p: Mapping) -> bool:
@@ -311,15 +290,6 @@ def _strict_points(points: Sequence[Mapping]) -> list[Mapping]:
 
 
 def _carbon_steps(points: Sequence[Mapping]) -> tuple[Mapping | None, list[tuple[Mapping, Mapping, float]]]:
-    """The start and the steps along the lower convex hull of TAC per tonne
-    (``derived.tac_USD_t``) against CO2e per tonne (``metrics_verified.co2e_kg_t``), over the
-    points that hold both (format 2).
-
-    The start has the lowest TAC per tonne (on a tie the lower CO2e, then the lower eval id).
-    From the current point the step goes to the point of lower CO2e with the least price,
-    (TAC per tonne of that point - of the current) / (CO2e of the current - of that point) x
-    1000 in USD/tCO2e, F1's formula and units; prices within ``PRICE_TOLERANCE`` of the least
-    are one, and the step goes to the lowest CO2e of them. A step is (from, to, price)."""
     hull = [p for p in points if _number(_derived(p, "tac_USD_t")) and _number(_metric(p, "co2e_kg_t"))]
     if not hull:
         return None, []
@@ -353,8 +323,6 @@ def _carbon_steps(points: Sequence[Mapping]) -> tuple[Mapping | None, list[tuple
 def build_tables(
     search_folder: Path, rows: Sequence[Mapping], base_case_id: str, *, table_format: str = OUTPUT_FORMAT
 ) -> A3Tables:
-    """The tables A3 cites, flattened into cells (module docstring), in the format asked:
-    format 1 (``FORMAT_1``) or format 2 (``OUTPUT_FORMAT``, format 1's cells and then its own)."""
     if table_format not in FORMATS:
         raise A3InputError(f"format {table_format} is not one that A3 knows")
     folder = Path(search_folder)
@@ -428,7 +396,7 @@ def build_tables(
     mine = [r for r in rows if r.get("base_case_id") == base_case_id]
     add("counts", "ledger_rows", len(mine))
     add("counts", "converged_rows", sum(1 for r in mine if _converged(r)))
-    if table_format == OUTPUT_FORMAT:  # format 2: after every cell of format 1
+    if table_format == OUTPUT_FORMAT:
         strict = _strict_points(points)
         strict_ids = sorted(int(p["eval_id"]) for p in strict)
         for p in points:
@@ -466,12 +434,9 @@ def build_tables(
     )
 
 
-# -- the number check ----------------------------------------------------------------
-
 _NUMBER = re.compile(
     r"(?<![\w.])(?<![A-Za-z]-)[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][-+]?\d+)?"
 )
-"""A number written in a text: not part of a word or a tag (``CO2e``, ``X-201``)."""
 
 
 def numbers_in(text: str) -> list[str]:
@@ -490,8 +455,6 @@ def _decimals(written: str) -> int | None:
 
 
 def matches(written: str, value: float) -> bool:
-    """Whether a written number stands for ``value``: within 1 % relative, or the value
-    rounded at the digits written (amendment 6, B-S2 item 6)."""
     number = _parse(written)
     if math.isclose(number, value, rel_tol=RELATIVE_TOLERANCE, abs_tol=0.0):
         return True
@@ -500,30 +463,18 @@ def matches(written: str, value: float) -> bool:
 
 
 _ID_WORD = re.compile(r"\b(?P<word>points?|evals?|evaluations?|eval[ _]ids?|ids?)\s*#?\s*$", re.IGNORECASE)
-"""The words that make the integer right after them a point's id: "point 12", "eval id 12",
-"point #12"."""
 _PLURAL = re.compile(r"points|evals|evaluations|eval[ _]ids|ids", re.IGNORECASE)
 _LIST_COMMA = re.compile(r"\s*,\s*#?")
 _LIST_LAST = re.compile(r"(?:\s*,)?\s+(?:and|or)\s+#?", re.IGNORECASE)
-"""The gaps of a list of ids after a plural id word: ", " between two items, and " and ",
-" or ", ", and " or ", or " before the last item. A list without such a last item is none."""
 _FROM_THE_POINT = re.compile(r"(?<![\w.])[-−]?\.\d+")
-"""A number written from its decimal point (".02", "-.85"), which :data:`_NUMBER` does not
-see; A3's check counts it too (the reviewer's import of :func:`numbers_in` is unchanged)."""
 
 
 def _integer(written: str) -> int | None:
-    """A written number as an integer ("1,095" too), else ``None``."""
     digits = written.replace(",", "")
     return int(digits) if digits.isdigit() else None
 
 
 def _numbers_and_ids(text: str) -> list[tuple[str, bool, str | None]]:
-    """Each number written in ``text``, in order, with whether it is written as a point's id:
-    an integer right after an id word (:data:`_ID_WORD`), or an item of a list after a plural
-    id word whose last item follows "and" or "or" ("points 12, 13 and 14"). The third field is
-    the plural id word as written where the number stands right after it, else ``None``: it
-    only names the fix in the message on a refusal (amendment 103, 103.3, item 5)."""
     text = text or ""
     tokens = sorted([*_NUMBER.finditer(text), *_FROM_THE_POINT.finditer(text)], key=lambda m: m.start())
     as_id = [False] * len(tokens)
@@ -541,7 +492,7 @@ def _numbers_and_ids(text: str) -> list[tuple[str, bool, str | None]]:
             gap, item = text[end : tokens[j].start()], tokens[j]
             if _integer(item.group()) is None:
                 break
-            if _LIST_LAST.fullmatch(gap):  # the list ends with this item
+            if _LIST_LAST.fullmatch(gap):
                 as_id[i + 1 : j + 1] = [True] * (j - i)
                 break
             if not _LIST_COMMA.fullmatch(gap):
@@ -551,28 +502,11 @@ def _numbers_and_ids(text: str) -> list[tuple[str, bool, str | None]]:
 
 
 WORDS_ROUTE = "; an order or a count may be written in words ('the first step', 'three points')"
-"""The last clause of a case (c) message (111.6, point 2, with B-S2's qualifier): the words route
-is offered for an order or a count only, never for a value, which no check reads when it is
-written in words (a stated limit of amendment 103, 103.3)."""
 
 
 def text_problems(
     text: str, tables: A3Tables, where: str, cites: Sequence[Mapping[str, Any]] = ()
 ) -> list[str]:
-    """The number check on one text (amendment 98, 98.3, item 4). A number written as a
-    point's id (:func:`_numbers_and_ids`) must be an eval id of the front. Every other number
-    must be the value of a cell that ``cites`` names (:func:`matches`); an id cell stands for
-    no number written bare. The reason cites no cell, so it may write no number but ids.
-
-    Each refusal's message names its fix by case (amendment 103, 103.3, item 5): (a) a bare
-    integer that is an eval id of the front is written "point N"; (b) an integer right after a
-    plural id word that is no eval id of the front is either an id of the front or, if it is a
-    count, written in words or cited and written before the word (111.6, point 1: the id
-    clause first, the count clause conditional); (c) any other number is written as the cited
-    cell gives it, or its cell is cited, and an order or a count may be written in words
-    (111.6, point 2: :data:`WORDS_ROUTE`). The messages alone differ by case: what is refused
-    does not. Every refusal is fed back, with the front's ids in each message on an id not of
-    the front (111.6, point 3: no cap)."""
     values = [
         cell.value
         for cite in cites
@@ -589,7 +523,7 @@ def text_problems(
                 continue
             if plural is None:
                 problems.append(f"{where}: point {written} is not a verified point of the front ({front})")
-            else:  # (b)
+            else:
                 word = plural.lower()
                 order = f"('{written} {word}', not '{word} {written}')"
                 route = (
@@ -604,7 +538,7 @@ def text_problems(
                 )
         elif any(matches(written, value) for value in values):
             continue
-        elif number in tables.front_ids:  # (a)
+        elif number in tables.front_ids:
             problems.append(
                 f"{where}: the number {written} is written bare, and {number} is an eval id of the front: "
                 f"write an eval id as 'point {number}', with the word right before it; if {written} is a "
@@ -615,7 +549,7 @@ def text_problems(
                     else "write it only in a trade-off statement that cites its cell"
                 )
             )
-        else:  # (c)
+        else:
             problems.append(
                 f"{where}: the number {written} is the value of no cell that it cites"
                 + (
@@ -684,11 +618,7 @@ def check_answer(answer: Mapping[str, Any], tables: A3Tables) -> tuple[dict[str,
     return {**dict(answer), "recommended_eval_id": int(recommended)}, []
 
 
-# -- fallback, prompt, output --------------------------------------------------------
-
-
 def fallback_answer(tables: A3Tables) -> dict[str, Any]:
-    """The rules-only text: only table numbers, the point by the selection's rules."""
     chosen, rule = None, ""
     for name, label in (
         ("recommended_ids", "the selection's recommended point"),
@@ -704,7 +634,7 @@ def fallback_answer(tables: A3Tables) -> dict[str, Any]:
     tradeoffs = []
     for name in OBJECTIVES:
         for table, where in (
-            ("ranges_strict", "the strict points of the verified front"),  # format 2
+            ("ranges_strict", "the strict points of the verified front"),
             ("ranges", "the verified front"),
         ):
             low, high = tables.cell(table, f"{name}.min"), tables.cell(table, f"{name}.max")
@@ -720,7 +650,7 @@ def fallback_answer(tables: A3Tables) -> dict[str, Any]:
                 )
                 break
     steps, cites = [], []
-    count = tables.cell("counts", "carbon_steps")  # format 2, with at least one step
+    count = tables.cell("counts", "carbon_steps")
     for k in range(int(count.value) if count else 0):
         old, new, price = (
             tables.cell("carbon_steps", f"{k}.{name}")
@@ -755,8 +685,6 @@ def fallback_answer(tables: A3Tables) -> dict[str, Any]:
 
 
 def build_user_prompt(tables: A3Tables) -> str:
-    """The user message; format 2 adds ``strict`` to the flags line and the two lines
-    ``STRICT_NOTE`` and ``STEPS_NOTE`` before the tables."""
     two = tables.table_format == OUTPUT_FORMAT
     notes = []
     if two:
@@ -816,9 +744,6 @@ def render_markdown(record: Mapping[str, Any]) -> str:
 def write_tradeoff(
     search_folder: Path, rows: Sequence[Mapping], base_case_id: str, ctx: AgentContext
 ) -> A3Result:
-    """One A3 call on a finished search folder; writes ``a3_tradeoff.json`` and
-    ``a3_tradeoff.md`` there (never ``report.md``). Refuses a folder that holds an A3
-    output already."""
     folder = Path(search_folder)
     json_path, md_path = folder / OUTPUT_JSON, folder / OUTPUT_MD
     if json_path.exists():
@@ -854,8 +779,6 @@ def write_tradeoff(
 
 
 def recheck(search_folder: Path, rows: Sequence[Mapping], base_case_id: str) -> list[str]:
-    """The checks again on the stored answer (the check command's line 5), on the tables of
-    the format that the stored record names; a record that names none is format 1."""
     folder = Path(search_folder)
     record = json.loads((folder / OUTPUT_JSON).read_text(encoding="utf-8"))
     table_format = record.get("format", FORMAT_1)

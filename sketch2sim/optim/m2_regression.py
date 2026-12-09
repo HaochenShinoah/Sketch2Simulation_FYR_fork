@@ -158,7 +158,6 @@ def comparison(
     *,
     first_e1_point=None,
 ):
-    """Observe both E1 and M1 in original units. Compare in ledger units to avoid roundoff from undoing scaling."""
     out = {
         "rows": {},
         "missing": [],
@@ -306,8 +305,6 @@ def comparison(
         group, name, key = entry["group"], entry["name"], entry["key"]
         require(group in definitions, f"unclassified regression read {group}.{key}")
         word, member, unit, scaling = definitions[group]
-        # Historical public projections retained unit and scaling but could omit
-        # object/member. The full study has already matched every field above.
         require(
             (
                 entry.get("object", word),
@@ -417,8 +414,6 @@ def comparison(
             if gap is not None:
                 out["missing"].append(gap)
             priced_loads.append(metrics.Load(stream.key, utility, value, drive))
-        # Shared steam capacity and cooling capacity must see the entire manifest
-        # load set. Rebind the nine measured powers/duties to their actual C0 rows.
         utility_rows = opex.read_rows(settings, [s.utility for s in priced_loads], ())
         rebuilt = opex.compute(
             utility_rows,

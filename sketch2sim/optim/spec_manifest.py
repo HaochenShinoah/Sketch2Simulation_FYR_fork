@@ -92,11 +92,6 @@ __all__ = [
 
 
 class SpecManifestError(ValueError):
-    """A manifest that the reader or a check refuses; ``problems`` lists each problem.
-
-    A single string is one problem.
-    """
-
     def __init__(self, problems: str | list[str] | tuple[str, ...]) -> None:
         if isinstance(problems, str):
             problems = (problems,)
@@ -106,8 +101,6 @@ class SpecManifestError(ValueError):
     def __reduce__(self) -> tuple[type[SpecManifestError], tuple[tuple[str, ...]]]:
         return (type(self), (self.problems,))
 
-
-# -- the defaults decided in auto mode, each in one named place ----------------------------
 
 SECTION_2_KEYS: tuple[str, ...] = (
     "manifest_sha256",
@@ -121,17 +114,12 @@ SECTION_2_KEYS: tuple[str, ...] = (
     "solve_order",
     "solve_order_source",
 )
-"""The top-level keys of MANIFEST_SCHEMAS.md section 2's example; no other is read."""
 
 FILLED_BY_CODE: tuple[str, ...] = ("manifest_sha256", "component_order")
-"""The two fields code fills (point 3): absent from a hand-written file."""
 
 HASH_LEFT_OUT: tuple[str, ...] = ("manifest_sha256", "component_order")
-"""The top-level keys :func:`manifest_sha256` leaves out (point 3)."""
 
 HASH_LEFT_OUT_EVERYWHERE: tuple[str, ...] = ()
-"""Keys the hash leaves out at every depth: none, so prose is hashed (point 3). Naming
-``note`` here is the one change that would stop a changed note from changing the hash."""
 
 UNITS: Mapping[str, str] = {
     "C": "temperature",
@@ -147,29 +135,18 @@ UNITS: Mapping[str, str] = {
     "m": "length",
     "m2": "area",
 }
-"""The closed table of units, each with the kind of quantity it measures (point 1). A
-unit outside it is refused; a value with no unit is a count, a fraction or a ratio."""
 
 EXTENSIVE_KINDS: frozenset[str] = frozenset(
     {"molar_flow", "mass_flow", "power", "volume", "length", "area"}
 )
-"""The kinds of :data:`UNITS` that are extensive (point 1)."""
 
 FEED_MOLAR_FLOW = "feed_molar_flow"
-"""A list entry: the ``molar_flow`` of a stream among the IR's feed ids, which the check
-takes as a required plain argument; a ``molar_flow`` on any other stream is refused."""
 
 BED_VOLUME = "bed_volume"
-"""A list entry: a kinetic bed's ``volume``, the reactor volume at the reference feed
-(A2), ``tunable`` or ``fixed``."""
 
 BED_DIAMETER = "bed_diameter"
-"""A list entry: a bed's ``diameter``, ``fixed``, beside its volume (probe 10: the
-volume is written through the tube length at this diameter)."""
 
 STARTUP_GOAL = "startup_goal"
-"""A list entry: the goal of an inactive column specification whose role is
-``startup only: ...`` (A3's start-up specifications), never one of role ``fixed``."""
 
 EXTENSIVE_LIST: tuple[str, ...] = (
     FEED_MOLAR_FLOW,
@@ -177,27 +154,16 @@ EXTENSIVE_LIST: tuple[str, ...] = (
     BED_DIAMETER,
     STARTUP_GOAL,
 )
-"""The list of extensive values a manifest may hold (plan section 7.1; point 1). An entry
-left out of this tuple no longer stands on the list. A3's declared exception, an active
-overhead vapour rate, is not on it."""
 
 POSITIVE_ENTRIES: frozenset[str] = frozenset(
     {FEED_MOLAR_FLOW, BED_VOLUME, BED_DIAMETER}
 )
-"""The list entries whose value must be above 0: a reference feed, a volume and a
-diameter of 0 or below break exact scaling (a rendering this module adds)."""
 
 ROLE_WORDS: tuple[str, ...] = ("fixed", "tunable", "structural", "derived", "estimate")
-"""The five roles of schemas section 2 (decided)."""
 
 DERIVED_PREFIX = "derived:"
-"""``derived:<rule>`` is role ``derived`` with its rule, as the example's
-``derived:top+30``."""
 
 STARTUP_PREFIX = "startup only:"
-"""The example's role of a start-up specification (``startup only: ...``), accepted on an
-inactive column specification only (point 2a, parked for Haochen: whether a role may only
-be one of the five words is his to say)."""
 
 PROVENANCE_WORDS: tuple[str, ...] = ("drawing", "user", "missing")
 PROVENANCE_PREFIXES: tuple[str, ...] = (
@@ -208,18 +174,12 @@ PROVENANCE_PREFIXES: tuple[str, ...] = (
     "default:",
     "derived:",
 )
-"""The schemas' provenance vocabulary, as forms of a ``provenance`` slot."""
 
 SUM_TOLERANCE = 1e-9
-"""How far a composition's fractions and a tee's splits may sum from 1 (point 2)."""
 
 MODES: tuple[str, ...] = ("adiabatic",)
-"""The reactor modes M1 accepts (A2's second assertion; point 1). A reactor specified by
-its outlet temperature is not built."""
 
 ACTIVE_SPECS: Mapping[str, int] = {"total": 2, "partial": 3}
-"""Active column specifications by condenser type: 2, plus 1 per additional overhead
-product (A3)."""
 
 COLUMN_SPEC_TYPES: tuple[str, ...] = (
     "clmcompfracspec",
@@ -227,24 +187,18 @@ COLUMN_SPEC_TYPES: tuple[str, ...] = (
     "clmtempspec",
     "template",
 )
-"""The column specification types M1 writes (schemas section 2's example)."""
 
 NEW_SPEC_KEYS: Mapping[str, str] = {
     "product_pressure": "pressure",
     "efficiency": "percent",
     "VesselPressureDrop": "pressure",
 }
-"""The ``specs`` keys the schemas' example does not show, for the units it leaves out
-(point 2): a pump's or compressor's outlet pressure and efficiency, a vessel's pressure
-drop."""
 
 SPEC_KEYS: Mapping[str, str] = {
     "PressureDrop": "pressure",
     "product_temperature": "temperature",
     **NEW_SPEC_KEYS,
 }
-"""The closed table of a unit's ``specs`` keys, each with the kind of its unit (point 2):
-the example's two and :data:`NEW_SPEC_KEYS`. D1 maps each key to its COM member (part 2)."""
 
 BED_SPEC_KEYS: Mapping[str, str] = {
     "PressureDrop": "pressure",
@@ -253,17 +207,10 @@ BED_SPEC_KEYS: Mapping[str, str] = {
     "void_fraction": "fraction",
     "volume": "volume",
 }
-"""The ``specs`` of a bed: all five are required (schemas section 2; decision 15 (1))."""
 
 HYSYS_NAME_OPTIONAL: tuple[str, ...] = ("reactor", "recycle")
-"""The unit kinds on which ``hysys_name`` may be left out: a unit that D0 replaces by
-several objects (cs4's R-101, whose beds hold the names) and a recycle (point 2). Every
-other kind must name it."""
 
 ENERGY_STREAM_OPTIONAL: tuple[str, ...] = ("utility", "provenance", "confidence")
-"""The slots an energy stream may leave out; it must hold the others (``hysys_name``).
-``provenance`` and ``confidence`` are point 2's; ``utility`` is this module's: a utility
-left out waits (:func:`waiting`) and keeps the manifest from HYSYS (:func:`check_ready`)."""
 
 DOF_RULES: Mapping[str, tuple[str, frozenset[str], frozenset[str]]] = {
     "heaterop": (
@@ -285,9 +232,6 @@ DOF_RULES: Mapping[str, tuple[str, frozenset[str], frozenset[str]]] = {
     "distillation": ("column", frozenset(), frozenset()),
     "recycle": ("recycle", frozenset(), frozenset()),
 }
-"""Row C2's degree-of-freedom table, by built TypeName: the entry's kind, the spec keys it
-must hold, and the further keys it may hold (point 2). A TypeName outside the table is not
-checked."""
 
 MARK_FIELDS: tuple[str, ...] = (
     "variable_id",
@@ -298,18 +242,10 @@ MARK_FIELDS: tuple[str, ...] = (
     "extensive",
     "list_entry",
 )
-"""The fields of a mark record, in order (point 7): the hand-over to session E."""
 
 ORACLE_RECORD_PATH: Path | None = None
-"""A bench override of the path of the record that step D1's match report reads,
-relative to the fork's root: None in this module, which holds no bench path. The bench
-module ``specification_exec`` holds the path itself and reads this attribute first, so
-that a bench run driver can point D1 at a copy of the record."""
 
 UNIT_KINDS: tuple[str, ...] = ("reactor", "column", "tee", "recycle", "unit")
-
-
-# -- slot types ---------------------------------------------------------------------------
 
 
 def _not_blank(value: str) -> str:
@@ -323,7 +259,7 @@ def _number(value: Any) -> Any:
         raise ValueError(f"must be a number, not {value!r}")
     try:
         finite = math.isfinite(value)
-    except OverflowError:  # an int too large for a float
+    except OverflowError:
         finite = False
     if not finite:
         raise ValueError("must be a finite number that fits a float")
@@ -337,8 +273,6 @@ def _unit_name(value: str) -> str:
 
 
 def role_word(role: str) -> str:
-    """The word of a role: one of :data:`ROLE_WORDS`, or ``startup`` for the form
-    ``startup only: ...``."""
     if role in ROLE_WORDS:
         return role
     if role.startswith(DERIVED_PREFIX) and role[len(DERIVED_PREFIX) :].strip():
@@ -368,9 +302,6 @@ def _provenance(value: str) -> str:
 
 
 def _plain_copy(value: Any, where: str = "") -> Any:
-    """A copy of ``value`` as plain JSON: objects with text keys, lists (a tuple becomes
-    one), text that UTF-8 can hold, finite numbers, booleans and null. Anything else
-    raises ``ValueError`` naming its place."""
     here = where or "the value"
     if isinstance(value, Mapping):
         out = {}
@@ -420,10 +351,6 @@ Sha256 = Annotated[str, AfterValidator(_sha256_text)]
 
 
 class _Strict(BaseModel):
-    """Strict slots: no unknown key, no coercion, finite numbers, no reassignment, and no
-    null: a slot is left out, never written as null (``c_basis_check_brief.md``, point 3:
-    "left out, not written with null values")."""
-
     model_config = ConfigDict(
         extra="forbid", strict=True, frozen=True, allow_inf_nan=False
     )
@@ -451,16 +378,7 @@ def _raise(problems: list[str]) -> None:
         raise SpecManifestError(problems)
 
 
-# -- the models --------------------------------------------------------------------------
-
-
 class Value(_Strict):
-    """One value as the example writes it: ``{value, unit, role, ...}``.
-
-    ``value`` left out is a value that waits (point 4): no null, no new slot. A
-    ``tunable`` or ``structural`` value names its ``variable_id``; no other role does.
-    """
-
     value: Number | None = None
     unit: UnitName | None = None
     role: Role
@@ -477,8 +395,6 @@ class Value(_Strict):
 
 
 class StageCount(Value):
-    """A column's stage count: a value that may also state its ``lower_bound_rule``."""
-
     lower_bound_rule: Text | None = None
 
 
@@ -495,7 +411,6 @@ def _check_mark(word: str, variable_id: str | None, what: str) -> None:
 
 
 def _kind_problems(where: str, value: Value, kind: str) -> list[str]:
-    """The problems of a value whose key wants the given kind of quantity."""
     if kind == "count":
         problems = []
         if value.unit is not None:
@@ -534,9 +449,6 @@ def _specs_problems(
 
 
 class EnergyStream(_Strict):
-    """An energy stream with its utility tag. It must hold every slot that
-    :data:`ENERGY_STREAM_OPTIONAL` does not name."""
-
     hysys_name: Text | None = None
     utility: Text | None = None
     provenance: Provenance | None = None
@@ -554,8 +466,6 @@ class EnergyStream(_Strict):
 
 
 class PlainUnit(_Strict):
-    """A unit with ``specs`` (a closed table of keys) and an optional energy stream."""
-
     hysys_name: Text | None = None
     type: Text | None = None
     specs: dict[Text, Value] = Field(default_factory=dict)
@@ -571,8 +481,6 @@ class PlainUnit(_Strict):
 
 
 class Bed(_Strict):
-    """One kinetic bed: its HYSYS name and its five ``specs``."""
-
     hysys_name: Text
     specs: dict[Text, Value]
 
@@ -593,8 +501,6 @@ class QuenchMixer(_Strict):
 
 
 class Reactor(_Strict):
-    """A reactor that D0 replaces by kinetic beds (cs4's R-101, decision 15 (1))."""
-
     hysys_name: Text | None = None
     type: Text | None = None
     reaction_set: Text
@@ -629,8 +535,6 @@ def _goal(value: Any) -> Any:
 
 
 class ColumnSpec(_Strict):
-    """One column specification, active or a start-up specification of A3."""
-
     name: Text
     type: Text
     component: Text | None = None
@@ -696,8 +600,6 @@ class ColumnEnergy(_Strict):
 
 
 class Column(_Strict):
-    """A distillation column: its condenser type, pressures, stages and specifications."""
-
     hysys_name: Text | None = None
     type: Text | None = None
     condenser_type: Text
@@ -744,8 +646,6 @@ class Column(_Strict):
 
 
 class Split(_Strict):
-    """One split of a tee. A split with no ``role`` is the complement of the others."""
-
     to: Text
     fraction: Number
     role: Role | None = None
@@ -801,7 +701,7 @@ class Recycle(_Strict):
         return self
 
 
-_KIND_OF_MODEL: Mapping[type, str] = {}  # filled below, once the models exist
+_KIND_OF_MODEL: Mapping[type, str] = {}
 
 _KIND_KEYS: tuple[tuple[str, frozenset[str]], ...] = (
     ("reactor", frozenset({"beds", "reaction_set", "mode", "quench_mixer"})),
@@ -821,13 +721,9 @@ _KIND_KEYS: tuple[tuple[str, frozenset[str]], ...] = (
     ("tee", frozenset({"splits"})),
     ("recycle", frozenset({"tear_stream", "max_iterations", "sensitivities"})),
 )
-"""How a unit entry's kind is told from the slots it holds: the first kind any of whose
-keys it holds (a recycle also by ``"type": "recycle"``); else a plain unit."""
 
 
 def _unit_kind(value: Any) -> str:
-    """The kind of a unit entry, decided by the slots it holds (point 2), or by its class
-    when it is a model already."""
     if isinstance(value, BaseModel):
         return _KIND_OF_MODEL.get(type(value), "unit")
     if isinstance(value, Mapping):
@@ -850,8 +746,6 @@ Unit = Annotated[
 
 
 class Stream(_Strict):
-    """A stream: its HYSYS name and, on a feed, its conditions and composition."""
-
     hysys_name: Text
     T: Value | None = None
     P: Value | None = None
@@ -902,8 +796,6 @@ class LedgerEntry(_Strict):
 
 
 class Specification(_Strict):
-    """The manifest without its ``completion`` block: the part this module types."""
-
     name_map_source: Text
     streams: dict[Text, Stream]
     units: dict[Text, Unit]
@@ -924,8 +816,6 @@ class Specification(_Strict):
                     f"units.{unit_id}.reaction_set: {unit.reaction_set!r} is not a key "
                     "of reaction_sets"
                 )
-        # a ledger entry may name a unit the abbreviated example leaves out (its V-101):
-        # ir_problems checks the ids against the IR's units
         seen: set[str] = set()
         for i, entry in enumerate(self.dof_ledger):
             if entry.unit_id in seen:
@@ -956,9 +846,6 @@ class Specification(_Strict):
 
 
 class SpecManifest(Specification):
-    """A whole manifest: the specification, its ``completion`` block and the fields code
-    fills. The block is opaque: a plain-JSON copy of the object given, never read here."""
-
     completion: Plain
     manifest_sha256: Sha256
     component_order: list[Text] | None = None
@@ -972,8 +859,6 @@ _KIND_OF_MODEL = {
     PlainUnit: "unit",
 }
 
-
-# -- reading ---------------------------------------------------------------------------
 
 _SUBPLACE = re.compile(r"^[A-Za-z_][\w\[\]]*(?:\.[\w\[\]-]+)*: ")
 
@@ -989,8 +874,6 @@ def _dotted(path: Sequence[Any]) -> str:
 
 
 def _problems(exc: ValidationError) -> list[str]:
-    """One problem per item, each with its place: the tags of the unit kinds dropped, and
-    a model validator's own place (``stages: ...``) joined on with a dot."""
     problems = []
     for error in exc.errors(include_url=False):
         loc = list(error["loc"])
@@ -1038,13 +921,6 @@ def _top_level(data: Any, what: str) -> list[str]:
 
 
 def parse_specification(data: Mapping[str, Any]) -> Specification:
-    """Validate the manifest without its ``completion`` block (a hand-written part, such
-    as cs4's file) and return its typed model.
-
-    It holds neither ``completion`` (session B's block, added by :func:`assemble`) nor a
-    field code fills (``manifest_sha256``, ``component_order``). Raises
-    :class:`SpecManifestError` with one problem per item.
-    """
     problems = _top_level(data, "a specification")
     for key in ("completion", *FILLED_BY_CODE):
         if key in data:
@@ -1064,14 +940,6 @@ def parse_specification(data: Mapping[str, Any]) -> Specification:
 
 
 def parse_manifest(data: Mapping[str, Any]) -> SpecManifest:
-    """Validate a whole manifest and return its typed model (the one reader's core).
-
-    A manifest without ``completion`` is refused with a message that names the block: a
-    file without it is a hand-written specification, which :func:`assemble` completes.
-    A whole manifest holds its ``manifest_sha256`` (``assemble()`` fills it, and it is
-    the only path to a whole manifest), which must equal :func:`manifest_sha256` of the
-    data.
-    """
     problems = _top_level(data, "a manifest")
     if "completion" not in data:
         raise SpecManifestError(
@@ -1126,9 +994,6 @@ def _pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 def load_json(path: str | Path) -> Any:
-    """Read a JSON file strictly: no NaN or Infinity, no number too large for a float, and
-    no key twice in an object; a UTF-8 byte-order mark is allowed (RFC 8259). A file that
-    is not such JSON raises ``ValueError``."""
     text = Path(path).read_text(encoding="utf-8-sig")
     try:
         return json.loads(
@@ -1150,21 +1015,14 @@ def _read(path: str | Path) -> Any:
 
 
 def read_specification(path: str | Path) -> Specification:
-    """Read a hand-written specification file (the manifest without its block)."""
     return parse_specification(_read(path))
 
 
 def read_manifest(path: str | Path) -> SpecManifest:
-    """Read ``spec_manifest.json``: the one reader of that file."""
     return parse_manifest(_read(path))
 
 
-# -- the hash and assemble() --------------------------------------------------------------
-
-
 def canonical_json(obj: Any) -> bytes:
-    """Sorted keys, no whitespace, no NaN: the settings hash's canonical form, mirrored
-    (``sketch2sim.optim.settings.loader.canonical_json``; a test checks they agree)."""
     return json.dumps(
         obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
     ).encode("utf-8")
@@ -1181,9 +1039,6 @@ def _strip(value: Any) -> Any:
 
 
 def manifest_sha256(manifest: Mapping[str, Any]) -> str:
-    """The sha256 of the canonical JSON of a whole manifest, every key except those of
-    :data:`HASH_LEFT_OUT` at the top and of :data:`HASH_LEFT_OUT_EVERYWHERE` at any
-    depth (point 3)."""
     payload = {k: v for k, v in manifest.items() if k not in HASH_LEFT_OUT}
     try:
         return hashlib.sha256(canonical_json(_strip(payload))).hexdigest()
@@ -1192,13 +1047,6 @@ def manifest_sha256(manifest: Mapping[str, Any]) -> str:
 
 
 def assemble(rest: Mapping[str, Any], completion: Mapping[str, Any]) -> dict[str, Any]:
-    """The whole manifest: the hand-written specification ``rest``, the ``completion``
-    block (a mapping from session B's reader, kept opaque) and the hash (point 6).
-
-    Both inputs are copied as plain JSON (a tuple becomes a list); the result has
-    ``manifest_sha256`` filled and passes :func:`parse_manifest`. Part 1 writes no file:
-    run 3's caller writes it.
-    """
     parse_specification(rest)
     try:
         block = _json_object(completion)
@@ -1209,9 +1057,6 @@ def assemble(rest: Mapping[str, Any], completion: Mapping[str, Any]) -> dict[str
     manifest["manifest_sha256"] = manifest_sha256(manifest)
     parse_manifest(manifest)
     return manifest
-
-
-# -- the slots that hold numbers ----------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -1250,8 +1095,6 @@ _BED_ENTRIES: Mapping[str, str] = {"volume": BED_VOLUME, "diameter": BED_DIAMETE
 
 
 def _slots(spec: Specification, *, feeds: frozenset[str] | None) -> Iterator[_Slot]:
-    """Every slot of the manifest that holds a number, with its path from the root and
-    the entry of :data:`EXTENSIVE_LIST` it stands on (None off the list)."""
     for stream_id, stream in spec.streams.items():
         for key in ("T", "P", "molar_flow"):
             value = getattr(stream, key)
@@ -1304,12 +1147,7 @@ def _is_extensive(unit: str | None) -> bool:
     return unit is not None and UNITS[unit] in EXTENSIVE_KINDS
 
 
-# -- plain arguments ----------------------------------------------------------------------
-
-
 def _names(values: Any, what: str, *, optional: bool = False) -> frozenset[str] | None:
-    """A list of names given as a plain argument: an iterable of text, never one string
-    or bytes; None only where ``optional``."""
     if values is None and optional:
         return None
     if isinstance(values, str | bytes) or not isinstance(values, Iterable):
@@ -1326,19 +1164,7 @@ def _mapping(value: Any, what: str) -> Mapping[Any, Any]:
     return value
 
 
-# -- the checks ---------------------------------------------------------------------------
-
-
 def extensive_problems(spec: Specification, *, feeds: Iterable[str]) -> list[str]:
-    """The list of extensive values (plan section 7.1) and A2's two assertions (point 1).
-
-    ``feeds`` are the IR's feed ids: a ``molar_flow`` stands on the list only on one of
-    them. A value with an extensive unit off :data:`EXTENSIVE_LIST` is a problem, with its
-    path; so is a bed's diameter that is not ``fixed``, a bed's volume that is neither
-    ``tunable`` nor ``fixed``, and a value of :data:`POSITIVE_ENTRIES` of 0 or below. A2:
-    every bed holds a ``fixed`` ``PressureDrop``, and its reactor is ``adiabatic`` with no
-    energy stream (no slot for one exists, so that holds by the model).
-    """
     feed_ids = _names(feeds, "feeds")
     problems = []
     for slot in _slots(spec, feeds=feed_ids):
@@ -1377,8 +1203,6 @@ def extensive_problems(spec: Specification, *, feeds: Iterable[str]) -> list[str
 
 
 def validate(spec: Specification, *, feeds: Iterable[str], **ir: Any) -> None:
-    """Raise :class:`SpecManifestError` with every problem of :func:`extensive_problems`
-    and, when the IR's values are given as keyword arguments, of :func:`ir_problems`."""
     feed_ids = _names(feeds, "feeds")
     problems = extensive_problems(spec, feeds=feed_ids)
     if ir:
@@ -1404,20 +1228,6 @@ def ir_problems(
     utilities: Iterable[str] | None = None,
     reactions: Iterable[str] | None = None,
 ) -> list[str]:
-    """The cross-checks over the IR's values, passed as plain arguments (point 2).
-
-    * ``streams`` and ``units``: the IR ids that remain after completion, each with step
-      9's HYSYS name (None for a unit D0 replaces). Every one has an entry, and no other
-      key stands in the manifest except the ``recycles`` (the completeness check); a
-      ``hysys_name`` present equals step 9's name; each ``dof_ledger`` entry names one of
-      these units or a recycle.
-    * ``feeds``: each feed holds T, P, molar_flow and composition (row C2's table).
-    * ``outlets``: a tee's splits go to exactly its outlets.
-    * ``types``: the built TypeNames; each unit has the kind and keys of :data:`DOF_RULES`.
-    * ``components``, ``stream_names``, ``utilities``, ``reactions``: the design basis's
-      required species, the main flowsheet's stream names, the workbook's utility names
-      and the design basis's reaction names, checked only when given.
-    """
     streams = _mapping(streams, "streams")
     units = _mapping(units, "units")
     feed_ids = _names(feeds, "feeds")
@@ -1560,16 +1370,6 @@ def completion_problems(
     tears: Mapping[str, str],
     energy_units: Iterable[str],
 ) -> list[str]:
-    """The ``completion`` block against the rest, over plain values from session B's
-    reader (point 6); this module never reads the block's entries.
-
-    * ``beds``: each substituted reactor's object names (cs4's R-101: its two beds and its
-      quench mixer); they equal the reactor's beds and quench mixer here, and every
-      reactor here is one the block substitutes.
-    * ``tears``: each recycle unit with its tear stream id; they equal the recycles here.
-    * ``energy_units``: the units whose energy stream D0 creates; exactly those units
-      hold an ``energy_stream`` here.
-    """
     beds = _mapping(beds, "beds")
     tears = _mapping(tears, "tears")
     wanted = _names(energy_units, "energy_units")
@@ -1621,15 +1421,10 @@ def check_completion(
     tears: Mapping[str, str],
     energy_units: Iterable[str],
 ) -> None:
-    """Raise :class:`SpecManifestError` with every problem of :func:`completion_problems`
-    (the name point 6 gives the check)."""
     _raise(completion_problems(spec, beds=beds, tears=tears, energy_units=energy_units))
 
 
 def waiting(spec: Specification) -> list[dict[str, Any]]:
-    """Every slot that waits (point 4): a value with ``value`` left out, and an energy
-    stream with no ``utility``. Each record is ``{path, what}``, ``path`` the list of keys
-    and indices from the root."""
     out = [
         {"path": list(slot.path), "what": "value"}
         for slot in _slots(spec, feeds=None)
@@ -1643,9 +1438,6 @@ def waiting(spec: Specification) -> list[dict[str, Any]]:
 
 
 def check_ready(spec: Specification) -> None:
-    """Refuse a manifest that is not ready for HYSYS (the readiness rule, point 4): any
-    slot that waits, whatever the ledger says, and any ``MISSING`` ledger entry (row C2:
-    "a manifest with `MISSING` entries never reaches HYSYS")."""
     problems = [
         f"{_dotted(item['path'])}: waits ({item['what']} left out)"
         for item in waiting(spec)
@@ -1658,9 +1450,6 @@ def check_ready(spec: Specification) -> None:
     _raise(problems)
 
 
-# -- the hand-overs -----------------------------------------------------------------------
-
-
 class PurityPin(NamedTuple):
     stream: str
     component: str
@@ -1668,13 +1457,6 @@ class PurityPin(NamedTuple):
 
 
 def purity_pin(spec: Specification) -> PurityPin | None:
-    """The purity pin (point 7): the draw, the component and the goal of a column's
-    active ``clmcompfracspec`` of role ``fixed``, or None when no column holds one.
-
-    The stream is the specification's draw, where the pin sits ("the pin sits on the
-    distillate of T-101", schemas section 2); following the product through units that
-    keep its composition is open (plan section 9.4, item 2). More than one pin in the
-    manifest is refused: the gate takes one."""
     pins = [
         PurityPin(s.draw, s.component, s.goal_value)
         for unit in spec.units.values()
@@ -1688,11 +1470,6 @@ def purity_pin(spec: Specification) -> PurityPin | None:
 
 
 def marks(spec: Specification, *, feeds: Iterable[str]) -> list[dict[str, Any]]:
-    """The ``tunable`` and ``structural`` values, as records of :data:`MARK_FIELDS`
-    (point 7): ``path`` the list of keys and indices from the root, ``value`` None while
-    it waits, ``extensive`` whether its unit is extensive, ``list_entry`` the entry of
-    :data:`EXTENSIVE_LIST` it stands on (None for an intensive value or one off the
-    list). A ``variable_id`` marked twice is refused by the model."""
     feed_ids = _names(feeds, "feeds")
     records = []
     for slot in _slots(spec, feeds=feed_ids):
@@ -1716,8 +1493,6 @@ def marks(spec: Specification, *, feeds: Iterable[str]) -> list[dict[str, Any]]:
 
 
 def void_fractions(spec: Specification) -> dict[str, dict[str, float]]:
-    """Each reactor's beds with their void fractions, the shape
-    ``basis_check.validate(void_fractions=...)`` takes (point 7)."""
     out: dict[str, dict[str, float]] = {}
     problems = []
     for unit_id, unit in spec.units.items():
@@ -1735,34 +1510,18 @@ def void_fractions(spec: Specification) -> dict[str, dict[str, float]]:
 
 
 def closure_order(spec: Specification) -> tuple[str, ...]:
-    """The recycles in the order ``solve_order`` closes them (W16.10; point 7)."""
     return tuple(_closes(spec.solve_order))
 
 
 class UtilityTag(NamedTuple):
-    """A utility's HYSYS tag as the workbook's utilities table gives it: the tag, or None
-    when the utility needs none, and whether it needs one."""
-
     hysys_utility_tag: str | None
     needs_tag: bool
 
 
 UTILITY_TAG_KEYS: tuple[str, str] = ("hysys_utility_tag", "needs_tag")
-"""The two keys of a utilities-table row that :func:`utility_tag` reads (decided in auto
-mode on 2026-11-28, for Haochen's confirmation): ``hysys_utility_tag``, the workbook's
-column of the HYSYS utility's name, and ``needs_tag``, whether HYSYS takes a tag for the
-utility (False for Electricity). ``settings_resolved.json`` holds the first in each row;
-the second is the settings catalogue's rule (``UTILITY_RULES[name].needs_tag``), which
-the caller adds, since this module imports nothing of the settings package."""
 
 
 def utility_tag(utility: str, utilities: Mapping[str, Any]) -> UtilityTag:
-    """The HYSYS tag of ``utility`` from ``utilities``, the workbook's utilities table as
-    a plain mapping of rows by utility name, each row holding :data:`UTILITY_TAG_KEYS`.
-
-    A utility that needs no tag hands on no tag, whatever its row holds (Electricity's
-    row holds "Power", which HYSYS is not to be given). A utility that needs one must
-    hold a tag that is not blank. Raises :class:`SpecManifestError` naming the problem."""
     tag_key, needs_key = UTILITY_TAG_KEYS
     if not isinstance(utilities, Mapping):
         raise SpecManifestError(
@@ -1799,19 +1558,6 @@ def d0_arguments(
     energy_units: Iterable[str],
     utilities: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """What D0 takes from outside its block (point 7; session B's point 13, items (3),
-    (4) and (6)): per column, its ``clmcompfracspec`` and ``clmcomprecoveryspec`` items
-    as ``{name, type, component, draw}``, its stage count and its feed stage; and for each
-    of ``energy_units`` (the units of ``completion.energy_streams``, from B's reader)
-    ``{utility, hysys_utility_tag, needs_tag, hysys_name}``. No pressures and no segment
-    count. All utilities are required: a unit with no energy stream or no utility is
-    refused (B's point 3).
-
-    ``hysys_utility_tag`` and ``needs_tag`` come from ``utilities``, the workbook's
-    utilities table as a plain mapping (:func:`utility_tag`): D0 writes the tag, not the
-    utility's display name, and skips a unit whose utility needs no tag (decided in auto
-    mode on 2026-11-28, for Haochen's confirmation: the display names ``Electricity``
-    and ``Fired Heat`` are not the tags HYSYS knows)."""
     units = _names(energy_units, "energy_units")
     if not isinstance(utilities, Mapping):
         raise SpecManifestError(

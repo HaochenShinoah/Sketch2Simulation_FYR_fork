@@ -67,7 +67,6 @@ def write(path, data):
 
 @pytest.fixture
 def source(tmp_path, monkeypatch):
-    """An independent signed pair of surveys at the fake plant's supported operating point."""
     root = tmp_path / "reports"
     root.mkdir()
     d0 = MeasuredD0(
@@ -518,7 +517,7 @@ def test_only_base_origin_and_exact_point_even_at_cache_or_ladder(point, monkeyp
             with pytest.raises(e1.EvaluatorError, match="exactly"):
                 evaluator.evaluate(e1.Request(moved, "base"))
             with pytest.raises(e1.EvaluatorError, match="exactly"):
-                evaluator._checked_x(moved)  # same check used by each G2 step
+                evaluator._checked_x(moved)
         with pytest.raises(e1.EvaluatorError, match="exactly"):
             evaluator.evaluate(e1.Request({**point.x, "T101_N": 25}, "base"))
         with pytest.raises(e1.EvaluatorError, match="base origin"):
@@ -719,8 +718,6 @@ def test_direct_entry_requires_original_registered_c0(point, tmp_path, change):
         ] = OTHER_ID if change == "foreign_uuid" else "replacement"
         write(manifest, data)
     else:
-        # The claimant can copy every editable file, recalculate the sidecar's
-        # directory fingerprint and supply a matching, newly computed six-field pin.
         import shutil
 
         source = study if change == "replaced_study" else study / "inputs"
@@ -893,8 +890,6 @@ def test_b7_retry_preserves_the_first_timed_out_solve_and_actual_cause(
     controls = FixedControls(point)
     backend, args = plant_arguments(point, controls)
     reads = install_control_script(args, backend, controls, ["match", second])
-    # The first primary releases the solver first, then its structural controls
-    # must qualify again after G1 reopens the case for B7.
     backend.stall = stall
     session = args["session"]
     session.start()
@@ -1306,8 +1301,6 @@ def test_unpaid_process_evidence_at_each_first_admission_boundary(
         and session.restarts_without_solve == 0
     )
     assert sum(call.kind == "start" for call in backend.calls) == 1
-    # Only the existing Open/geometry lookup diagnosis runs a process census. A
-    # structural property failure never adds a census to its reviewed duration.
     existing_census = failure.startswith("attribute_") and member in (
         "Open",
         "TubeDiameterValue",

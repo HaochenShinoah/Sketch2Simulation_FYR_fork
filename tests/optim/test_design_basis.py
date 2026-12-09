@@ -28,8 +28,6 @@ CS4 = Path(__file__).parent / "fixtures" / "cs4_inputs" / "design_basis.json"
 KINETICS = ("reactions", 0, "kinetics")
 SET_0 = (*KINETICS, "parameter_sets", 0)
 
-# A recorded range, in the form of the question example of MANIFEST_SCHEMAS.md
-# section 11 (the values of the old basis's luyben_2002 lineage: 700 to 950 C, 1 atm).
 A_RANGE: dict[str, Any] = {
     "temperature": {"min": 700, "max": 950, "unit": "C"},
     "pressure": {"min": 1, "max": 1, "unit": "atm"},
@@ -42,7 +40,6 @@ def cs4() -> dict[str, Any]:
 
 
 def edited(path: tuple[Any, ...], value: Any, data: dict | None = None) -> dict:
-    """A deep copy of the cs4 data (or of ``data``) with one slot set."""
     out = copy.deepcopy(cs4() if data is None else data)
     node = out
     for key in path[:-1]:
@@ -68,9 +65,6 @@ def refused(data: Any) -> tuple[str, ...]:
 
 def where(path: tuple[Any, ...]) -> str:
     return ".".join(str(p) for p in path)
-
-
-# -- the cs4 file ----------------------------------------------------------------------
 
 
 def test_the_cs4_design_basis_holds_the_kinetics_record_of_decision_15():
@@ -124,13 +118,9 @@ def test_the_cs4_file_holds_only_the_typed_keys():
 
 
 def test_the_activation_energy_of_the_cs4_law_is_turton_s():
-    # Turton gives 148.1 kJ/mol for E (Problem 13.11, the value of Example 6.5).
     e_over_r = load_design_basis(CS4).reaction("HDA").kinetics.nominal_set
     e_kj_per_mol = e_over_r.constants["E_over_R"].value * 8.314462618e-3
     assert round(e_kj_per_mol, 1) == 148.1
-
-
-# -- the keys of section 1 ---------------------------------------------------------------
 
 
 def test_the_keys_of_section_1():
@@ -215,9 +205,6 @@ def test_case_is_optional():
     assert parse_design_basis(without(("case",))).case is None
 
 
-# -- the enumerations and the word unknown ---------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("path", "value"),
     [
@@ -258,9 +245,6 @@ def test_unknown_is_a_value_where_no_source_states_a_field(path, value):
 def test_the_catalyst_flag_is_true_false_or_unknown(value, problem):
     path = (*KINETICS, "reactor", "catalyst")
     assert refused(edited(path, value)) == (f"{where(path)}: {problem}",)
-
-
-# -- fitted ranges ------------------------------------------------------------------------
 
 
 def test_a_recorded_range_is_read_with_its_slots():
@@ -330,9 +314,6 @@ def test_a_bad_fitted_range_is_refused(fitted_range, problem):
     assert problems == (f"{where(SET_0)}.{problem}",)
 
 
-# -- the record's cross-checks ----------------------------------------------------------
-
-
 def test_nominal_names_a_set_of_its_record():
     problems = refused(edited((*KINETICS, "nominal"), "luyben_2002"))
     assert problems == (
@@ -387,9 +368,6 @@ def test_a_set_needs_a_constant():
     assert refused(edited((*SET_0, "constants"), {})) == (
         f"{where(SET_0)}: constants must hold at least one constant",
     )
-
-
-# -- the reaction's cross-checks -------------------------------------------------------
 
 
 def test_the_orders_name_species_of_the_reaction():
@@ -475,9 +453,6 @@ def test_the_basis_looks_reactions_up_by_name():
         basis.reaction("hydrodealkylation")
 
 
-# -- provenance, numbers and strings ---------------------------------------------------
-
-
 @pytest.mark.parametrize(
     "value", ["user", "drawing", "drawing:hps", "workbook:run.purity_min", "lit:x"]
 )
@@ -538,9 +513,6 @@ def test_the_model_is_immutable():
     assert isinstance(basis, DesignBasis)
 
 
-# -- the file ---------------------------------------------------------------------------
-
-
 def test_the_reader_refuses_nan_and_a_key_twice(tmp_path):
     nan = tmp_path / "nan.json"
     nan.write_text('{"a": NaN}', encoding="utf-8")
@@ -565,9 +537,6 @@ def test_the_reader_reads_what_was_written(tmp_path):
 def test_a_missing_file_raises_os_error(tmp_path):
     with pytest.raises(OSError):
         load_design_basis(tmp_path / "absent.json")
-
-
-# -- the review of 2026-11-27 -------------------------------------------------------------
 
 
 def test_the_keys_of_a_design_basis_are_strings():
@@ -638,9 +607,6 @@ def test_other_ranges_name_each_quantity_once():
         f"{where(SET_0)}.fitted_range: other names H2 ratio more than once (compared "
         "without case)",
     )
-
-
-# -- the review of 2026-11-28 (session E, of session C's round-2 fixes) -------------------
 
 
 def test_other_ranges_are_compared_without_case_and_each_problem_is_listed_apart():

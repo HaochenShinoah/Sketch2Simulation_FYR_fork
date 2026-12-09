@@ -6,8 +6,6 @@ import pytest
 
 from tests.conftest import REPO_ROOT
 
-# Type strings verified on Aspen HYSYS V11 (2026-10-22) that the tool must keep
-# trying even if the template lists lose them.
 VERIFIED_EXTRAS = {
     "separator_3phase": "sep3op",
     "reactor_cstr": "kineticreactorop",
@@ -23,7 +21,7 @@ def tool():
         "hysys_discover_com_api", REPO_ROOT / "tools" / "hysys_discover_com_api.py"
     )
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)  # imports no win32com at module level
+    spec.loader.exec_module(module)
     return module
 
 
@@ -33,16 +31,12 @@ def test_discovery_tool_covers_template_candidates(tool):
 
     candidates = tool.build_candidate_type_names(types)
     for category, names in types.items():
-        # the template's candidates come first and keep their order
         assert candidates[category][: len(names)] == names, category
         assert category in tool.FAMILY_BY_CATEGORY, category
         assert tool.FAMILY_BY_CATEGORY[category] in tool.ROLES_BY_FAMILY, category
-    # the live-verified 2-phase separator name is tried first
     assert candidates["separator"][0] == "flashtank"
-    # the V11-verified strings are tried whatever the template says
     for category, name in VERIFIED_EXTRAS.items():
         assert name in candidates[category], category
-    # extras never shadow a template spelling (case-insensitive de-duplication)
     for names in candidates.values():
         assert len({n.lower() for n in names}) == len(names)
 
@@ -57,7 +51,6 @@ def test_discovery_tool_covers_template_candidates(tool):
                     role,
                     member,
                 )
-    # every PORTS role of the template is probed by some family
     assert set(ports) <= roles_probed
     assert tool.probe_from_member("Feeds.Add") == ("add", "Feeds")
     assert tool.probe_from_member("FeedStream") == ("set", "FeedStream")
@@ -69,7 +62,6 @@ def test_every_column_category_gets_the_column_probe(tool):
     assert columns
     for category in columns:
         assert tool.FAMILY_BY_CATEGORY[category] in tool.COLUMN_FAMILIES, category
-    # the column probe covers tray feeds, both feed members, the four product members
     assert set(tool.COLUMN_PRODUCT_MEMBERS) == {
         "TopVapourProduct",
         "TopLiquidProduct",
@@ -86,7 +78,6 @@ def test_every_probe_is_read_back_from_the_right_collection(tool):
     for family, bucket in probes.items():
         for probe in bucket:
             assert sides[probe] in {"in", "out", "any"}, (family, probe)
-    # roles ending in "_in" are feeds, every other role is a product
     assert tool.role_side("single_in") == "in"
     assert tool.role_side("heavy_liquid_out") == "out"
     assert tool.role_side("splitter_bottom") == "out"
@@ -94,7 +85,6 @@ def test_every_probe_is_read_back_from_the_right_collection(tool):
     assert sides[("add", "RadInlet")] == "in"
     assert sides[("set", "HeavyLiquidProduct")] == "out"
     assert sides[("set_energy", "EnergyStream")] == "any"
-    # the PFR family probes Feeds.Add and Product (its only outlet member)
     assert ("set", "Product") in probes["pfr"]
     assert tool.FAMILY_BY_CATEGORY["reactor_pfr"] == "pfr"
 

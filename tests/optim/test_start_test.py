@@ -21,7 +21,6 @@ from tests.optim.fake_hysys import RealHysysRefused, no_real_hysys  # noqa: F401
 ROOT = Path(__file__).resolve().parents[2]
 LABEL = "madeup"
 NAMES = ("drawing.png", "made_up.xlsx", "answers.json", "source.json", "reactions.json")
-"""A made-up test folder: one file for each role."""
 HELD_START = "start_test: variables of this window that a test's window holds none of (names only): "
 NODE_START = "start_test: node name of this machine (platform.node()): "
 ACCOUNT_START = "start_test: the model account's variables beside the key that this window holds (names only): "
@@ -36,12 +35,9 @@ PRINT_ONLY_PASSES = "start_test: --print-only: a start would pass every check ab
 WOULD_BE_REFUSED = "start_test: --print-only: a start would be refused (exit 2): "
 QUOTES = "'\u2018\u2019\u201a\u201b"
 FOLDER_STARTS = {"A": "a_test", "B": "new_test", "C": "c_test"}
-"""Each machine's run folder in runs, in the correction's words (item 1)."""
 PROTECTED = "tools/hysys_probes/results/probe16_cs4_oracle.hsc"
-"""The protected file of a main checkout, as git status names it (the correction's item 3)."""
 ENVIRONMENT = "start_test: the environment of the two lines, as the code reads it:"
 OUTSIDE_ASCII = chr(0xE9)
-"""A letter outside ASCII for a made-up path, written so that this file stays ASCII."""
 ATTEMPT_LINE = "start_test: attempt 1 of at most 3: count the attempts of this test over all machines by hand"
 SEARCH_ALONE = (
     "start_test: line 2 did not run to its end here; for a line 1 that ended with exit 0 only, the search alone "
@@ -52,15 +48,10 @@ NOT_AFTER = (
     f"the commit that --head names ({'1' * 40}) is not the commit of the tag test-freeze ({'2' * 40}) or a later "
     "commit of its history"
 )
-"""The stop where the commit that --head names does not follow the tag's (the advising
-session's order of about 20:20 UTC, item 1), for the stand-in commits of ancestry_git."""
 GIT_PLACES = (
     "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
     "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",
 )
-"""git's variables that would send a made-up repository's commits and its tag test-freeze into
-a real repository: taken from the process before the first git call of a test that meets git
-itself (the same order, item 5 (a))."""
 
 
 def _load_helper():
@@ -91,8 +82,6 @@ SAME_COPY_LINE = "start_test: run it from the root of the same copy"
 
 
 def stand_in_git(root, args):
-    """git for the helper: a made-up HEAD with the freeze tag on its commit, and a clean status
-    (both as the facts and as the working tree's check read it); no other commit."""
     args = list(args)
     if args in (["rev-parse", "HEAD"], TAG_ARGS):
         return "1" * 40 + "\n"
@@ -102,19 +91,12 @@ def stand_in_git(root, args):
 
 
 def stand_in_git_exit(root, args):
-    """git's exit for the helper: git merge-base --is-ancestor passes (exit 0); the helper
-    reads no other git command by its exit."""
     if list(args)[:2] == ["merge-base", "--is-ancestor"]:
         return 0
     raise AssertionError(f"git {list(args)} read by its exit")
 
 
 class Table:
-    """A stand-in of the chain's process table (run_case.processes.ProcessTable) for the
-    chain's own census: the PIDs that tasklist would list and the entries that Get-Process
-    would give (a PID without one has a thread count that cannot be read), a listing that
-    fails, or a Get-Process call that fails (every listed PID unreadable). It ends no process."""
-
     def __init__(self, listed=(), entries=None, listing_error=None, entries_error=None):
         self.pids, self.found, self.listing_error = frozenset(listed), dict(entries or {}), listing_error
         self.entries_error = entries_error
@@ -135,7 +117,6 @@ class Table:
 
 
 def run_folder(machine: str = "A", attempt: int = 1) -> Path:
-    """The run folder of an attempt on a machine, from the repository's root."""
     return Path("runs") / f"{FOLDER_STARTS[machine]}_{LABEL}_a{attempt}"
 
 
@@ -145,15 +126,6 @@ def no_start(argv, root):
 
 @pytest.fixture
 def root(tmp_path, monkeypatch):
-    """A temporary repository root, made the working folder: an empty stand-in of
-    tools/sprint/run_case.py (step 1 asks only that it is there) and an empty .git folder (a
-    main checkout's), this checkout's run_case.py, record_check.py, config.py and llm.py read
-    in its place, the checkout's own Python, the console, a process table that lists nothing,
-    stand-in git (the tag on HEAD; a commit that --head names follows the tag), a made-up node
-    name, no variable of step 8 and none of the model account's beside the key in this
-    process, a made-up key in this process and no .env, the two protected cases as empty files
-    in tools/hysys_probes/results, the package sketch2sim under the root, and no line may
-    start."""
     base = tmp_path / "root"
     (base / "tools" / "sprint").mkdir(parents=True)
     (base / "tools" / "sprint" / "run_case.py").write_bytes(b"")
@@ -184,7 +156,6 @@ def root(tmp_path, monkeypatch):
 
 
 def make_inputs(folder: Path, names=NAMES) -> Path:
-    """Empty files under made-up names."""
     folder.mkdir(parents=True, exist_ok=True)
     for name in names:
         (folder / name).write_bytes(b"")
@@ -200,7 +171,6 @@ def plan_of(root: Path, inputs: Path, *extra: str, machine: str = "A"):
 
 
 def refusal(capsys, inputs: Path, *extra: str, machine: str = "A") -> str:
-    """The helper's run, which must stop with exit 2 before any line; its message."""
     capsys.readouterr()
     assert start_test.main(argv(inputs, *extra, machine=machine)) == 2
     err = capsys.readouterr().err
@@ -213,8 +183,6 @@ def commands(plan) -> dict[int, list[str]]:
 
 
 def expected_lines(files: dict[str, Path], *, cards=(), account=None, attempt=1, machine="A"):
-    """The two lines in the order's words, with the numbers of this checkout's code: the
-    profile's from record_check, the search's deadline from run_case."""
     head = [
         "--kind", "test",
         "--case", LABEL,
@@ -265,9 +233,6 @@ def facts_in(out: list[str]) -> list[str]:
     return [line for line in out if line.startswith(FACT_STARTS)]
 
 
-# ---------------------------------------------------------------- step 2: the test's files by role
-
-
 @pytest.mark.parametrize(
     ("names", "chosen"),
     [
@@ -292,9 +257,6 @@ def facts_in(out: list[str]) -> list[str]:
     ids=["exact-names", "names-that-hold-the-word", "no-reaction-sheet"],
 )
 def test_each_role_is_found_at_the_folders_top_level(root, tmp_path, names, chosen):
-    """Each role's one file, the case of a letter aside; an exact name wins over a name that
-    holds the word; Excel's lock file, other files and a subfolder's files do not count; with no
-    reaction sheet the lines carry no --reactions."""
     inputs = make_inputs(tmp_path / "inputs", names)
     (inputs / "made_up_subfolder").mkdir()
     (inputs / "made_up_subfolder" / "second.png").write_bytes(b"")
@@ -337,8 +299,6 @@ def test_a_role_with_no_file_stops_the_helper(root, tmp_path, capsys, gone, role
     ],
 )
 def test_a_role_found_twice_stops_the_helper(root, tmp_path, capsys, names, role, listed):
-    """More than one file for a role stops the helper, the optional reaction sheet too; the
-    message names the role and the files' names, nothing they hold."""
     inputs = make_inputs(tmp_path / "inputs", names)
     err = refusal(capsys, inputs)
     assert f"{role}: " in err and f"({listed}); keep one there, or name it with --" in err
@@ -351,8 +311,6 @@ def test_one_file_for_two_roles_stops_the_helper(root, tmp_path, capsys):
 
 
 def test_a_file_named_on_the_line_takes_the_place_of_the_search(root, tmp_path, capsys):
-    """A file named on the line wins over the search for its role; it must be there, and end
-    as the role's files do."""
     inputs = make_inputs(tmp_path / "inputs", [*NAMES, "made_up_second.png"])
     assert "the drawing: 2 files ending in .png, .jpg or .jpeg" in refusal(capsys, inputs)
     elsewhere = make_inputs(tmp_path / "elsewhere", ["chosen.png", "chosen_answers.json"])
@@ -374,11 +332,6 @@ def test_a_file_named_on_the_line_takes_the_place_of_the_search(root, tmp_path, 
 
 
 def test_which_file_took_each_role_is_printed_before_anything_starts(root, tmp_path, monkeypatch, capsys):
-    """Each role's file, "none" for a reaction sheet that is not there, and the names of the
-    folder's other top-level files: with --print-only before the facts, the environment and
-    the two lines, and before the facts, the attempt's sentence and line 1 where the lines
-    start (a reaction sheet under another name shows there); the census's line comes first,
-    as it is taken."""
     inputs = make_inputs(tmp_path / "inputs", [*NAMES[:-1], "rxn.json", "made_up_notes.txt"])
     shown = [
         f"start_test: the drawing: {inputs / 'drawing.png'}",
@@ -410,9 +363,6 @@ def test_which_file_took_each_role_is_printed_before_anything_starts(root, tmp_p
     assert ENVIRONMENT not in out
 
 
-# ---------------------------------------------------------------- step 6: the two lines
-
-
 @pytest.mark.parametrize("reactions", [False, True], ids=["no-reaction-sheet", "reaction-sheet"])
 @pytest.mark.parametrize("cards", [("basis", "reviewer"), ()], ids=["the-profiles-cards", "no-cards"])
 def test_the_two_lines_are_the_ordered_lists(root, tmp_path, monkeypatch, reactions, cards):
@@ -425,16 +375,12 @@ def test_the_two_lines_are_the_ordered_lists(root, tmp_path, monkeypatch, reacti
 
 
 def chain_git(args):
-    """git for the chain's own checks: a made-up HEAD and a clean status."""
     return "1" * 40 if list(args) == ["rev-parse", "HEAD"] else ""
 
 
 @pytest.mark.parametrize("reactions", [False, True], ids=["no-reaction-sheet", "reaction-sheet"])
 @pytest.mark.parametrize("cards", [("basis", "reviewer"), ()], ids=["the-profiles-cards", "no-cards"])
 def test_both_lines_pass_the_chains_own_argument_checks(root, tmp_path, monkeypatch, reactions, cards):
-    """run_case.parse and run_case.check_arguments refuse neither line: line 1 on its new run
-    folder, line 2 on that folder once it holds a finished base-case attempt of line 1 (stand-in
-    records in the chain's own form: run_case.command_record)."""
     inputs = make_inputs(tmp_path / "inputs", NAMES if reactions else NAMES[:-1])
     (inputs / "answers.json").write_text("{}", encoding="utf-8")
     (inputs / "source.json").write_text("{}", encoding="utf-8")
@@ -470,10 +416,6 @@ def test_both_lines_pass_the_chains_own_argument_checks(root, tmp_path, monkeypa
 
 
 def test_the_chains_deadline_is_the_sum_of_run_cases_own_constants():
-    """460: the caps of checks to dry_run (the loop's 180 since amendment 201, 201.1, item 2;
-    370 before it), the reviewer's cap, the audit's reserve and a grace
-    for each of those stages whose child keeps its own deadline (fork, d0, loop and accept);
-    the least deadline that run_case asks of a development command from checks to dry_run."""
     stages = run_case.STAGES[: run_case.STAGES.index("dry_run") + 1]
     assert stages == ("checks", "fork", "basis", "d0", "loop", "accept", "export", "dry_run")
     own = [stage for stage in stages if stage in run_case.OWN_DEADLINE]
@@ -493,9 +435,6 @@ def test_the_chains_deadline_is_the_sum_of_run_cases_own_constants():
 
 
 def test_the_search_lines_deadline_is_read_from_the_build(root, tmp_path, monkeypatch):
-    """Line 2 takes run_case.TEST_SEARCH_DEADLINE_MIN as the build holds it, and line 1 keeps
-    its 460: a change of the search's deadline in run_case.py needs no change of the helper
-    (the advising session's order of about 20:20 UTC, item 5 (b))."""
     inputs = make_inputs(tmp_path / "inputs")
     monkeypatch.setattr(run_case, "TEST_SEARCH_DEADLINE_MIN", 1234.0)
     line1, line2 = plan_of(root, inputs, "--print-only").lines
@@ -505,8 +444,6 @@ def test_the_search_lines_deadline_is_read_from_the_build(root, tmp_path, monkey
 
 
 def test_a_test_stops_after_one_stage_only(root, tmp_path, monkeypatch, capsys):
-    """Where run_case.TEST_STOP_AFTER names more than one stage, the helper stops (exit 2),
-    --print-only too, and names their number (the same order, item 5 (c))."""
     inputs = make_inputs(tmp_path / "inputs")
     monkeypatch.setattr(run_case, "TEST_STOP_AFTER", ("dry_run", "export"))
     for extra in ((), ("--print-only",)):
@@ -518,7 +455,6 @@ def test_a_test_stops_after_one_stage_only(root, tmp_path, monkeypatch, capsys):
 
 
 def test_the_profile_numbers_are_record_checks_own():
-    """220, 4 and 24 and the seed, read with ast, equal the constants as record_check holds them."""
     flags = record_check.PROFILE_FLAGS
     assert READ_PROFILE(ROOT) == [
         "--solve-budget", str(flags["optimizer.solve_budget"][1]),
@@ -529,8 +465,6 @@ def test_the_profile_numbers_are_record_checks_own():
 
 
 def test_the_profiles_cards_are_the_basis_agents_and_the_reviewers():
-    """basis and reviewer (the order of about 19:17 UTC, item 5), names that the chain
-    forwards, in its switch's order; A1's never."""
     cards = start_test.PROFILE_CARDS
     assert cards == ("basis", "reviewer") and start_test.NEVER_CARDS == ("a1",)
     assert not set(cards) & set(start_test.NEVER_CARDS)
@@ -539,8 +473,6 @@ def test_the_profiles_cards_are_the_basis_agents_and_the_reviewers():
 
 
 def test_both_lines_carry_the_profiles_cards(root, tmp_path):
-    """Both lines of a test carry --cards basis,reviewer, once; the chain gives basis to the
-    basis agent and reviewer to the reviewer, and the search of line 2 takes neither."""
     inputs = make_inputs(tmp_path / "inputs")
     for line in plan_of(root, inputs, "--print-only").lines:
         assert line.count("--cards") == 1 and line[line.index("--cards") + 1] == "basis,reviewer"
@@ -561,9 +493,6 @@ def test_a1s_cards_are_never_on_a_tests_line(root, tmp_path, monkeypatch, capsys
     assert not (root / "logs").exists()
 
 
-# ---------------------------------------------------------------- steps 1, 3, 4 and 5: the stops before any line
-
-
 def test_the_helper_runs_from_the_repositorys_root_only(root, tmp_path, capsys):
     inputs = make_inputs(tmp_path / "inputs")
     (root / "tools" / "sprint" / "run_case.py").unlink()
@@ -571,10 +500,6 @@ def test_the_helper_runs_from_the_repositorys_root_only(root, tmp_path, capsys):
 
 
 def test_a_test_starts_from_a_main_checkout_only(root, tmp_path, capsys):
-    """Where the root's .git is not a folder (a linked worktree's .git is a file) or is not
-    there, the helper stops (exit 2), --print-only too, right after the check of run_case.py
-    and before anything else is printed (amendment 181, 181.2, item 29; the advising session's
-    order of about 20:20 UTC, item 2)."""
     inputs = make_inputs(tmp_path / "inputs")
     words = (
         "start_test: refused (exit 2): this folder is no full clone (its .git is not a folder): a test starts from a "
@@ -592,10 +517,6 @@ def test_a_test_starts_from_a_main_checkout_only(root, tmp_path, capsys):
 
 
 def test_the_lines_run_with_the_checkouts_own_python(root, tmp_path, monkeypatch, capsys):
-    """The chain and each of its stages run with the Python that starts the helper (run_case
-    takes sys.executable for every child): the checkout must have its own .venv folder (the
-    advising session's order of about 20:20 UTC, item 2), and this Python must be that virtual
-    environment's; else a stop before anything starts, --print-only too."""
     inputs = make_inputs(tmp_path / "inputs")
     base = tmp_path / "made_up_python"
     other = tmp_path / "made_up_venv"
@@ -604,8 +525,8 @@ def test_the_lines_run_with_the_checkouts_own_python(root, tmp_path, monkeypatch
     monkeypatch.setattr(sys, "base_prefix", str(base))
     monkeypatch.setattr(sys, "prefix", str(other))
     no_venv = f"this checkout has no .venv folder ({root / '.venv'})"
-    assert REAL_PYTHON_REFUSAL(root) == no_venv  # any virtual environment, where the checkout has no .venv
-    (root / ".venv").write_bytes(b"")  # a file of that name is no folder
+    assert REAL_PYTHON_REFUSAL(root) == no_venv
+    (root / ".venv").write_bytes(b"")
     assert REAL_PYTHON_REFUSAL(root) == no_venv
     (root / ".venv").unlink()
     (root / ".venv").mkdir()
@@ -648,13 +569,13 @@ def test_a_used_run_folder_is_refused(root, tmp_path, capsys):
     inputs = make_inputs(tmp_path / "inputs")
     folder = root / run_folder()
     folder.mkdir(parents=True)
-    assert start_test.main(argv(inputs, "--print-only")) == 0  # an empty folder is new to the chain
+    assert start_test.main(argv(inputs, "--print-only")) == 0
     (folder / "run_case_log.jsonl").write_bytes(b"")
     for step in ("both", "chain"):
         err = refusal(capsys, inputs, "--step", step)
         assert f"{run_folder()}: this run folder is used: an attempt was started there" in err
-    assert start_test.main(argv(inputs, "--print-only", "--attempt", "2")) == 0  # the next attempt's folder is new
-    (root / run_folder(attempt=2)).write_bytes(b"")  # a file in the folder's place
+    assert start_test.main(argv(inputs, "--print-only", "--attempt", "2")) == 0
+    (root / run_folder(attempt=2)).write_bytes(b"")
     assert "this run folder is used: an attempt was started there" in refusal(capsys, inputs, "--attempt", "2")
 
 
@@ -670,10 +591,6 @@ def test_the_search_step_needs_its_attempts_run_folder(root, tmp_path, capsys):
 
 @pytest.mark.parametrize("machine", ["A", "B", "C"])
 def test_each_machine_has_its_own_run_folder(root, tmp_path, capsys, machine):
-    """runs\\a_test_LABEL_aN on machine A, runs\\new_test_LABEL_aN on machine B and
-    runs\\c_test_LABEL_aN on machine C (rule 15 of RULES.md walls a test's run folder by its
-    name): on both lines, in the check of a used folder and in that of --step search; another
-    machine's folder is not this machine's."""
     assert start_test.MACHINES == ("A", "B", "C")
     inputs = make_inputs(tmp_path / "inputs")
     own = run_folder(machine, 2)
@@ -698,9 +615,6 @@ def test_each_machine_has_its_own_run_folder(root, tmp_path, capsys, machine):
 
 
 def status_git(porcelain, asked=None):
-    """git whose status, as the working tree's check reads it, shows ``porcelain`` (None: it
-    cannot be read); every other git command as stand_in_git."""
-
     def git(where, args):
         if list(args) == list(start_test.STATUS_ARGS):
             if asked is not None:
@@ -712,8 +626,6 @@ def status_git(porcelain, asked=None):
 
 
 def stops_for_the_working_tree(kinds: str) -> str:
-    """The whole stop for a working tree that holds more than the protected file: the kinds
-    and numbers of its paths, and no path."""
     return (
         f"start_test: refused (exit 2): git status shows {kinds} in the working tree (the helper names no path): "
         "no line starts while it holds any path but tools\\hysys_probes\\results\\probe16_cs4_oracle.hsc, the "
@@ -727,11 +639,6 @@ def stops_for_the_working_tree(kinds: str) -> str:
     ids=["clean", "the-protected-file", "the-protected-file-in-other-letters"],
 )
 def test_the_working_tree_may_hold_the_protected_file_alone(root, tmp_path, monkeypatch, capsys, porcelain):
-    """A clean working tree, or one that holds the protected file of a main checkout alone,
-    untracked, lets the lines start (Windows names a path in any case of its letters); the
-    status is read with each path in full (-z) and each untracked file by itself
-    (--untracked-files=all), with no optional lock, so that git writes nothing, once for
-    --print-only and once before a line starts."""
     assert start_test.STATUS_ARGS == ("--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=all")
     assert start_test.PROTECTED == PROTECTED
     inputs = make_inputs(tmp_path / "inputs")
@@ -768,11 +675,6 @@ def test_the_working_tree_may_hold_the_protected_file_alone(root, tmp_path, monk
     ],
 )
 def test_any_other_path_in_the_working_tree_stops_the_helper(root, tmp_path, monkeypatch, capsys, porcelain, kinds):
-    """Any path of git status but the protected file, untracked, stops the helper (exit 2),
-    --print-only too, before any line and any folder, and so does the protected file itself
-    in any other state: the message gives the paths' kinds and their numbers, and names no
-    path, which may be a test's file (the whole message is known; a rename's or a copy's
-    first path counts once). --step search, whose run folder must stand, stops the same way."""
     inputs = make_inputs(tmp_path / "inputs")
     monkeypatch.setattr(start_test, "git_text", status_git(porcelain))
     for extra in ((), ("--print-only",), ("--step", "chain")):
@@ -795,11 +697,6 @@ def test_a_status_that_cannot_be_read_stops_the_helper(root, tmp_path, monkeypat
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git is not on this machine")
 def test_the_working_trees_check_reads_gits_own_status(tmp_path, monkeypatch):
-    """With git itself, in a made-up repository with no global or system configuration: an
-    empty working tree, or the protected file alone in folders that git does not track,
-    stops nothing; a file in an untracked folder counts by itself, a name with a space or a
-    letter outside ASCII as one path, and a file added to the index as added. git's variables
-    that name another repository, work tree or index are taken from the process first."""
     for name in GIT_PLACES:
         monkeypatch.delenv(name, raising=False)
     empty = tmp_path / "made_up_gitconfig"
@@ -825,9 +722,6 @@ def test_the_working_trees_check_reads_gits_own_status(tmp_path, monkeypatch):
 
 
 def tag_git(tag="1" * 40, head="1" * 40, named=None):
-    """git with HEAD at ``head`` and the freeze tag at ``tag`` (None: no such commit or tag),
-    each commit id of ``named`` resolving to its full commit; else as stand_in_git."""
-
     def git(where, args):
         args = list(args)
         if args == ["rev-parse", "HEAD"]:
@@ -843,9 +737,6 @@ def tag_git(tag="1" * 40, head="1" * 40, named=None):
 
 
 def test_no_test_starts_before_the_freeze_tag(root, tmp_path, monkeypatch, capsys):
-    """Where the tag test-freeze does not exist, a start stops (exit 2) before any line and
-    any folder; --print-only prints the facts ("no tag"), the environment and both lines, and
-    then ends with exit 2 and the same reason. --step search stops the same way."""
     inputs = make_inputs(tmp_path / "inputs")
     monkeypatch.setattr(start_test, "git_text", tag_git(tag=None))
     words = (
@@ -868,9 +759,6 @@ def test_no_test_starts_before_the_freeze_tag(root, tmp_path, monkeypatch, capsy
 
 
 def test_head_must_be_the_tags_commit(root, tmp_path, monkeypatch, capsys):
-    """The tag on HEAD's commit lets a start pass; on another commit it stops a start (exit 2)
-    with both commits named, and --print-only ends with exit 2 after its print; a HEAD that
-    git cannot read stops a start too."""
     inputs = make_inputs(tmp_path / "inputs")
     monkeypatch.setattr(start_test, "run_line", lambda command, where: (0, False))
     monkeypatch.setattr(start_test, "git_text", tag_git(tag="1" * 40))
@@ -898,10 +786,6 @@ def test_head_must_be_the_tags_commit(root, tmp_path, monkeypatch, capsys):
 
 
 def test_head_names_a_ruled_commit_after_the_tag(root, tmp_path, monkeypatch, capsys):
-    """--head COMMIT: HEAD must be that commit in place of the tag's (equal: a start passes;
-    not equal, or no such commit: exit 2), and the tag must still exist; COMMIT is a commit id
-    of 7 to 40 hexadecimal digits, else a stop at once, --print-only too, and the commit that
-    git reads from it must begin with them (a branch of that name on HEAD's commit: exit 2)."""
     inputs = make_inputs(tmp_path / "inputs")
     monkeypatch.setattr(start_test, "run_line", lambda command, where: (0, False))
     ruled = {"1111111": "1" * 40, "3" * 40: "3" * 40, "5555555": "1" * 40}
@@ -932,10 +816,6 @@ def test_head_names_a_ruled_commit_after_the_tag(root, tmp_path, monkeypatch, ca
 
 
 def ancestry_git(code, asked=None):
-    """git's exit for git merge-base --is-ancestor: ``code`` (None: git cannot start or does
-    not end in time); each call recorded in ``asked``; no other git command is read by its
-    exit."""
-
     def git_exit(where, args):
         args = list(args)
         assert args[:2] == ["merge-base", "--is-ancestor"]
@@ -947,9 +827,6 @@ def ancestry_git(code, asked=None):
 
 
 def test_the_commit_that_head_names_follows_the_tag(root, tmp_path, monkeypatch, capsys):
-    """--head passes where git merge-base --is-ancestor ends with exit 0, a start and
-    --print-only alike; git is given the tag's full id and the named commit's, never the
-    typed text (the advising session's order of about 20:20 UTC, item 1)."""
     inputs = make_inputs(tmp_path / "inputs")
     asked = []
     monkeypatch.setattr(start_test, "git_text", tag_git(tag="2" * 40, named={"1111111": "1" * 40}))
@@ -982,10 +859,6 @@ def test_the_commit_that_head_names_follows_the_tag(root, tmp_path, monkeypatch,
     ids=["not-after-the-tag", "not-after-the-tag-shallow", "not-after-the-tag-unread", "exit-128", "no-exit"],
 )
 def test_a_commit_that_does_not_follow_the_tag_stops_a_start(root, tmp_path, monkeypatch, capsys, code, shallow, words):
-    """Exit 1 of git merge-base --is-ancestor stops a start (exit 2) with both commits named,
-    and where git rev-parse --is-shallow-repository prints true, with the word to fetch the
-    full history; any other exit, or none, stops it too and names the exit; --print-only prints
-    its facts, its environment and both lines, and ends with exit 2 and the same reason last."""
     inputs = make_inputs(tmp_path / "inputs")
     plain = tag_git(tag="2" * 40, named={"1111111": "1" * 40})
 
@@ -1007,11 +880,6 @@ def test_a_commit_that_does_not_follow_the_tag_stops_a_start(root, tmp_path, mon
 
 
 def test_the_helpers_own_git_has_a_time_limit_and_none_of_gits_places(tmp_path, monkeypatch):
-    """git_text and git_exit start git in the checkout's root with a time limit of 60 seconds,
-    its output captured (nothing printed), and an environment without GIT_DIR, GIT_WORK_TREE
-    and GIT_INDEX_FILE in any case of their letters (git_environment; A-S3's review of the
-    build of the order of about 20:20 UTC); where git cannot start or does not end in time,
-    git_exit gives None, and so does git_text."""
     assert start_test.OWN_GIT_DROPS == {
         "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
         "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CEILING_DIRECTORIES", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",
@@ -1057,14 +925,6 @@ def test_the_helpers_own_git_has_a_time_limit_and_none_of_gits_places(tmp_path, 
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git is not on this machine")
 def test_the_tag_and_head_are_read_by_git_itself(tmp_path, monkeypatch, capfd):
-    """With git itself, in a made-up repository with no global or system configuration, after
-    git's variables that name another repository, work tree or index are taken from the
-    process: no tag stops; an annotated tag on HEAD is read as its commit and lets a start
-    pass; --head takes a part of an id in capital letters; after a later commit, HEAD is not
-    the tag's commit, --head names it and passes, and a branch named with hexadecimal digits
-    on that commit does not stand in for a commit's id; a commit before the tag, and a commit
-    of another history, are refused (git merge-base --is-ancestor ends with exit 1); git_exit
-    prints nothing of git's error text."""
     for name in GIT_PLACES:
         monkeypatch.delenv(name, raising=False)
     empty = tmp_path / "made_up_gitconfig"
@@ -1088,7 +948,7 @@ def test_the_tag_and_head_are_read_by_git_itself(tmp_path, monkeypatch, capfd):
     first, tag = git("rev-parse", "HEAD"), "test-freeze"
     assert start_test.commit_check(repo, tag, None) == (start_test.NO_TAG.format(tag=tag), first, None)
     git("tag", "-a", tag, "-m", "made-up tag")
-    assert git("rev-parse", f"refs/tags/{tag}") != first  # an annotated tag is an object of its own
+    assert git("rev-parse", f"refs/tags/{tag}") != first
     assert start_test.commit_check(repo, tag, None) == (None, first, first)
     assert start_test.commit_check(repo, tag, first[:9].upper()) == (None, first, first)
     git("commit", "-q", "--allow-empty", "-m", "made-up second")
@@ -1120,13 +980,6 @@ def test_the_tag_and_head_are_read_by_git_itself(tmp_path, monkeypatch, capfd):
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git is not on this machine")
 def test_gits_places_in_the_window_stop_a_start_by_name(root, tmp_path, monkeypatch, capsys):
-    """With git itself, the temporary root made a made-up repository whose HEAD carries an
-    annotated tag test-freeze: where the window holds GIT_DIR, GIT_WORK_TREE and
-    GIT_INDEX_FILE (made-up places in a temporary folder, where no repository stands), the
-    helper's own git still reads the root, so --print-only prints the root's facts and ends
-    with the window's reason alone, which names the three with their lines and no value, with
-    --head (git merge-base) too, and a start stops with that reason (A-S3's review of the build
-    of the order of about 20:20 UTC)."""
     for name in GIT_PLACES:
         monkeypatch.delenv(name, raising=False)
     empty = tmp_path / "made_up_gitconfig"
@@ -1174,10 +1027,6 @@ def test_gits_places_in_the_window_stop_a_start_by_name(root, tmp_path, monkeypa
 
 
 def test_the_protected_cases_are_run_searchs_own():
-    """The helper holds the protected cases' names itself and never imports run_search (which
-    loads config.py and with it .env): they are run_search.PROTECTED_NAMES, read with ast, and
-    the second one is the protected file that git status may show (the order of about 21:45
-    UTC, item (a))."""
     read = start_test.module_constants(ROOT / "sketch2sim" / "optim" / "run_search.py", ("PROTECTED_NAMES",))
     assert read == {"PROTECTED_NAMES": start_test.PROTECTED_NAMES}
     assert start_test.PROTECTED == "tools/hysys_probes/results/" + start_test.PROTECTED_NAMES[1]
@@ -1197,10 +1046,6 @@ def move(source: Path, target: Path) -> None:
     ["probe16-missing", "probe11-missing", "probe11-twice", "probe16-one-level-deeper", "two-folders"],
 )
 def test_a_protected_case_not_found_once_stops_the_helper(root, tmp_path, capsys, change):
-    """Each protected case must be found exactly once in a results folder one level under the
-    root's tools folder, and both in one folder, as the chain's light gates find them; else the
-    helper stops (exit 2), --print-only too, before anything is printed, naming the file and
-    the hand step (the order of about 21:32 UTC, item (a))."""
     inputs = make_inputs(tmp_path / "inputs")
     results = root / "tools" / "hysys_probes" / "results"
     first, second = start_test.PROTECTED_NAMES
@@ -1239,11 +1084,6 @@ def test_a_protected_case_not_found_once_stops_the_helper(root, tmp_path, capsys
 
 
 def test_the_package_must_lie_under_the_root(root, tmp_path, monkeypatch, capsys):
-    """After run_case.py is loaded, the package sketch2sim that it loaded must lie under the
-    root, else the helper stops (exit 2), --print-only too, before anything is printed; and so
-    where no such package is loaded. package_file reads the package that this process holds:
-    in this test process, the one under this checkout's root, which passes (the order of about
-    21:45 UTC, item (d))."""
     inputs = make_inputs(tmp_path / "inputs")
     elsewhere = tmp_path / "made_up_other_clone" / "sketch2sim" / "__init__.py"
     here = Path.cwd()
@@ -1276,11 +1116,6 @@ def test_the_package_must_lie_under_the_root(root, tmp_path, monkeypatch, capsys
 
 
 def test_a_start_needs_the_key(root, tmp_path, monkeypatch, capsys):
-    """Where this window holds no OPENAI_API_KEY and no line of the root's .env sets it (no
-    .env at all among them), a start stops (exit 2) before any line and any folder, and
-    --print-only ends with exit 2 and the same reason; where both hold the key, a fact says
-    that the window's wins. Presence only: no value is printed (the order of about 21:32 UTC,
-    item (b))."""
     inputs = make_inputs(tmp_path / "inputs")
     value = "made-up-value-0452"
     monkeypatch.delenv("OPENAI_API_KEY")
@@ -1314,13 +1149,6 @@ def test_a_start_needs_the_key(root, tmp_path, monkeypatch, capsys):
 
 
 def test_dot_envs_settings_stop_a_start(root, tmp_path, monkeypatch, capsys):
-    """A line of the root's .env that sets a variable that the window's check would refuse
-    stops a start (exit 2), --print-only last with exit 2, naming each, never a value or a
-    line, the live switch among them (a clean copy's key file holds no S2S_ line: amendment
-    186, 186.2, item 5); the key and any other name stop nothing. The names are read as
-    config.py's load_dotenv reads them (comments, lines without =, "export ", UTF-16 and
-    UTF-8 with their marks), and a .env that cannot be read stops a start with the error's
-    type alone (the order of about 21:32 UTC, item (c))."""
     inputs = make_inputs(tmp_path / "inputs")
     value = "made-up-value-0454"
     dotenv = root / ".env"
@@ -1369,7 +1197,7 @@ def test_dot_envs_settings_stop_a_start(root, tmp_path, monkeypatch, capsys):
     dotenv.write_bytes(b"\xef\xbb\xbfS2S_MADE UP=" + value.encode("ascii") + b"\n")
     assert start_test.env_file_names(dotenv) == ["S2S_MADE UP"]
     assert "sets a name that is no plain name (not shown) (names only" in refusal(capsys, inputs)
-    dotenv.write_bytes(b"\xff\xfe\x41")  # UTF-16 by its mark, with an odd count of bytes: it does not decode
+    dotenv.write_bytes(b"\xff\xfe\x41")
     assert refusal(capsys, inputs) == (
         "start_test: refused (exit 2): the root's .env cannot be read for the names of its lines (UnicodeDecodeError): "
         "no line starts while it is not known which settings it gives the lines\n"
@@ -1394,10 +1222,6 @@ def test_dot_envs_settings_stop_a_start(root, tmp_path, monkeypatch, capsys):
 
 
 def test_a_ctrl_c_while_a_line_starts_waits_for_its_child(tmp_path, monkeypatch):
-    """A Ctrl+C that comes while a line starts is held until the child is in the helper's hand,
-    and counts as one that came while the line ran: the helper waits for the child's own end
-    and starts it once; afterwards, and after a start that fails, the handler of SIGINT is the
-    one it was (the order of about 21:32 UTC, item (g))."""
     original = signal.getsignal(signal.SIGINT)
     made = []
 
@@ -1435,8 +1259,6 @@ def test_a_ctrl_c_while_a_line_starts_waits_for_its_child(tmp_path, monkeypatch)
 
 
 def test_the_last_line_of_a_start_names_the_run_folder_its_level_json_and_the_exit(root, tmp_path, monkeypatch, capsys):
-    """At the end of every start, one line: the run folder (absolute), its level.json ("there"
-    or "not there") and the helper's exit code (the order of about 21:32 UTC, item (f))."""
     inputs = make_inputs(tmp_path / "inputs")
 
     def stand_in(command, where):
@@ -1455,12 +1277,6 @@ def test_the_last_line_of_a_start_names_the_run_folder_its_level_json_and_the_ex
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git is not on this machine")
 def test_a_clean_copys_own_files_stop_nothing_in_the_status_check(tmp_path, monkeypatch):
-    """With git itself and this repository's own .gitignore in a made-up clone: the files that a
-    clean copy holds beside git's (.venv, .env, logs, runs and an egg-info folder) and the
-    protected case that git does not hold stop nothing in the working tree's check, and any
-    other file still does (the order of about 21:32 UTC, item (h)). No global or system
-    configuration of git, and no default excludes file of the machine (XDG_CONFIG_HOME names
-    an empty folder), so that only the repository's .gitignore keeps those files out."""
     for name in GIT_PLACES:
         monkeypatch.delenv(name, raising=False)
     empty = tmp_path / "made_up_gitconfig"
@@ -1498,10 +1314,6 @@ def test_a_clean_copys_own_files_stop_nothing_in_the_status_check(tmp_path, monk
 
 @pytest.mark.parametrize("folder", ["notes_A", "notes_B"])
 def test_a_standing_marker_is_refused(root, tmp_path, capsys, folder):
-    """A marker in logs\\notes_A, or in another logs\\notes_* folder (where the chain reads
-    markers too), stops the helper, with the words to check by hand that no HYSYS runs and no
-    other run uses the machine, and to delete the stale marker file by hand; a note that is no
-    marker stops nothing."""
     inputs = make_inputs(tmp_path / "inputs")
     notes = root / "logs" / folder
     notes.mkdir(parents=True)
@@ -1528,9 +1340,6 @@ def test_a_standing_marker_is_refused(root, tmp_path, capsys, folder):
     ids=["nothing-listed", "an-entry-with-no-thread"],
 )
 def test_the_chains_census_lets_a_start_pass(root, tmp_path, monkeypatch, capsys, table, shown):
-    """Nothing listed, or an entry with no thread (a process that has ended and that tasklist
-    still lists): the chain's census lets its stages start, so the helper passes, --print-only
-    and a start alike, and prints the census's line first."""
     inputs = make_inputs(tmp_path / "inputs")
     monkeypatch.setattr(start_test, "process_table", lambda module: table)
     monkeypatch.setattr(start_test, "run_line", lambda command, where: (0, False))
@@ -1571,10 +1380,6 @@ def test_the_chains_census_lets_a_start_pass(root, tmp_path, monkeypatch, capsys
 def test_the_chains_census_stops_a_start_where_the_chain_would_stop(
     root, tmp_path, monkeypatch, capsys, table, shown, words
 ):
-    """An entry with a thread or more, one whose thread count cannot be read, a Get-Process call
-    that failed (every listed entry unreadable, the one with no thread too), or a listing that
-    failed: the chain's census lets no stage start, so the helper stops (exit 2), --print-only
-    too, with the census's own words after its line, before any line and any folder."""
     inputs = make_inputs(tmp_path / "inputs")
     monkeypatch.setattr(start_test, "process_table", lambda module: table)
     for extra in ((), ("--print-only",)):
@@ -1587,10 +1392,6 @@ def test_the_chains_census_stops_a_start_where_the_chain_would_stop(
 
 
 def test_the_census_is_the_chains_own(root, tmp_path, monkeypatch, capsys):
-    """The helper's table is the chain's, run_case.processes.WindowsProcessTable() (a stand-in
-    module shows the call; in a test the repository's guard refuses the real table, as it
-    refuses it to the chain), its census is run_case.processes.census, and a census that
-    cannot be taken at all stops the helper (exit 2)."""
     made = object()
     assert REAL_PROCESS_TABLE(SimpleNamespace(processes=SimpleNamespace(WindowsProcessTable=lambda: made))) is made
     with pytest.raises(RealHysysRefused):
@@ -1620,9 +1421,6 @@ def test_the_census_is_the_chains_own(root, tmp_path, monkeypatch, capsys):
 
 
 def test_an_inputs_folder_that_cannot_be_listed_stops_the_helper(root, tmp_path, monkeypatch, capsys):
-    """An OSError while the folder that --inputs names is listed stops the helper (exit 2),
-    --print-only too, and the message names the error's type only, never a file of the folder
-    (the advising session's order of about 20:20 UTC, item 6)."""
     inputs = make_inputs(tmp_path / "inputs")
 
     def unlistable(folder):
@@ -1638,9 +1436,6 @@ def test_an_inputs_folder_that_cannot_be_listed_stops_the_helper(root, tmp_path,
 
 
 def test_a_notes_folder_that_cannot_be_made_stops_a_start(root, tmp_path, capsys):
-    """Where logs\\notes_A cannot be made (here a file stands where the folder logs would be),
-    a start stops (exit 2) with the error's type, before any line; --print-only makes no
-    folder and passes (the same order, item 6)."""
     inputs = make_inputs(tmp_path / "inputs")
     (root / "logs").write_bytes(b"")
     assert start_test.main(argv(inputs, "--print-only")) == 0
@@ -1652,8 +1447,6 @@ def test_a_notes_folder_that_cannot_be_made_stops_a_start(root, tmp_path, capsys
 
 
 class Stream:
-    """A stand-in of a standard stream: only whether it is the console."""
-
     def __init__(self, console: bool):
         self.console = console
 
@@ -1662,8 +1455,6 @@ class Stream:
 
 
 def test_a_line_starts_only_with_the_console_passed_through(root, tmp_path, monkeypatch, capsys):
-    """Where the helper's input or output is a pipe or a file, no line starts (exit 2) and
-    nothing is made; --print-only starts nothing and needs no console."""
     assert REAL_CONSOLE_ATTACHED([Stream(True), Stream(True), Stream(True)]) is True
     for streams in (
         [Stream(False), Stream(True), Stream(True)],
@@ -1681,15 +1472,7 @@ def test_a_line_starts_only_with_the_console_passed_through(root, tmp_path, monk
     assert start_test.main(argv(inputs, "--print-only")) == 0
 
 
-# ---------------------------------------------------------------- steps 7 and 8: what is printed and started
-
-
 def test_print_only_starts_no_process(root, tmp_path, monkeypatch, capsys):
-    """--print-only makes the checks, prints the facts and both lines and starts nothing: no
-    line, and of git only the working tree's check, HEAD, the tag and the facts' status; it
-    makes no folder either. The process table and git are the fixture's stand-ins here: the
-    real --print-only also starts tasklist (and Get-Process where an entry is listed) and
-    git, as steps 4, 5 and 7 ask."""
     inputs = make_inputs(tmp_path / "inputs")
     plan = plan_of(root, inputs, "--print-only")
 
@@ -1725,19 +1508,12 @@ def test_print_only_starts_no_process(root, tmp_path, monkeypatch, capsys):
 
 
 def test_print_only_prints_the_environment_of_the_two_lines(root, tmp_path, capsys):
-    """After the roles and before the two lines, --print-only prints a sentence for each
-    variable of the lines' environment with the one PowerShell line that the window takes,
-    or with no line where the chain sets the variable itself (the live switch) or the window
-    keeps it (the model account); the client's time limit, which the chain sets for some
-    children only, takes its line, and so does each setting that config.py reads without the
-    prefix; last, the names of those variables that the window holds. A run that starts the
-    lines prints none of the environment."""
     inputs = make_inputs(tmp_path / "inputs")
     capsys.readouterr()
     assert start_test.main(argv(inputs, "--print-only")) == 0
     out = capsys.readouterr().out.splitlines()
     first, last = out.index(ENVIRONMENT), out.index("start_test: line 1, the chain to the accepted base:")
-    assert first == 13  # after the census's line, the first line, the six of the roles and the five facts
+    assert first == 13
     block = out[first + 1 : last]
     live, limit = run_case.LIVE_ENV, run_case.CLIENT_TIMEOUT_ENV
     assert (live, limit) == ("S2S_OPTIM_LIVE_LLM", "S2S_LLM_TIMEOUT")
@@ -1772,12 +1548,6 @@ def test_print_only_prints_the_environment_of_the_two_lines(root, tmp_path, caps
 
 
 def test_the_environment_is_the_chains_as_its_code_reads_it(root, tmp_path, monkeypatch, capsys):
-    """The sentences hold what run_case does with the composed lines: the live switch for each
-    of its live children, the client's limit for those of CLIENT_TIMEOUT_AGENTS and not for the
-    fork or the loop, which keep the window's; the names are those that run_case, config.py
-    and llm.py give. A config.py that cannot be read stops --print-only and a start alike (a
-    start needs its names for the window's check of step 7); a run_case that names none of
-    its environment stops --print-only, never a start of the lines."""
     inputs = make_inputs(tmp_path / "inputs")
     for line in plan_of(root, inputs, "--print-only").lines:
         args = run_case.parse(line)
@@ -1826,16 +1596,6 @@ def test_the_environment_is_the_chains_as_its_code_reads_it(root, tmp_path, monk
 
 
 def test_the_windows_variables_stop_a_start(root, tmp_path, monkeypatch, capsys):
-    """Where this window holds a variable that --print-only lists as to be emptied (every S2S_
-    variable but the live switch, and each setting that config.py reads without the prefix),
-    a start stops (exit 2) before any line and any folder, naming each, never a value, with
-    the PowerShell line that clears it for this window; --print-only names them last in the
-    environment, prints both lines, and then ends with exit 2 and the same reason. The live
-    switch (for which --print-only gives no line: the chain sets it itself), the model
-    account's variables, the key's among them, and any other variable stop nothing; the live
-    switch is named among the facts all the same. The variables of git and of Python of
-    FOREIGN_ENV stop a start too, each by itself and all at once (the advising session's order
-    of about 20:20 UTC, item 3)."""
     inputs = make_inputs(tmp_path / "inputs")
     value = "made-up-value-0451"
     for name in ("OPENAI_API_KEY", "MADE_UP_OTHER", run_case.LIVE_ENV):
@@ -1861,7 +1621,7 @@ def test_the_windows_variables_stop_a_start(root, tmp_path, monkeypatch, capsys)
         err = refusal(capsys, inputs, *extra)
         assert err == f"start_test: refused (exit 2): {reason}\n" and value not in err
     assert not (root / "logs").exists()
-    shutil.rmtree(root / "runs")  # the search's folder above; --print-only of both lines needs a new one
+    shutil.rmtree(root / "runs")
     capsys.readouterr()
     assert start_test.main(argv(inputs, "--print-only")) == 2
     captured = capsys.readouterr()
@@ -1910,10 +1670,6 @@ def test_the_windows_variables_stop_a_start(root, tmp_path, monkeypatch, capsys)
 
 
 def test_each_variable_has_the_line_that_clears_it():
-    """One variable in the singular; a name that is no plain name as a literal path, quoted;
-    the model account's names are never among the settings to be emptied, and the live switch
-    never among the names that stop a start, whatever the case of its letters (a run_case
-    that does not name it stops the helper)."""
     assert start_test.window_refusal([]) is None
     switch = SimpleNamespace(LIVE_ENV="S2S_MADE_SWITCH")
     assert start_test.to_empty(switch, ["S2S_MADE_SWITCH", "S2S_MADE_UP", "s2s_made_switch"]) == ["S2S_MADE_UP"]
@@ -1942,10 +1698,6 @@ def test_each_variable_has_the_line_that_clears_it():
     ids=["both-end-0", "line-1-ends-4", "line-1-interrupted", "line-2-ends-5", "chain", "search", "windows-ctrl-c-code"],
 )
 def test_line_2_starts_only_after_line_1_ended_with_exit_0(root, tmp_path, monkeypatch, capsys, step, ends, started, code):
-    """Line 2 follows only a line 1 that ended with exit 0 and met no Ctrl+C; the helper's
-    exit code is the last line's (a Windows code of 2**31 or more as the same 32 bits, signed,
-    and printed in both forms), and where line 2 of --step both did not run, never 0: line 1's
-    code where that is not 0, else 1. The attempt's sentence comes right before line 1."""
     inputs = make_inputs(tmp_path / "inputs")
     if step == "search":
         folder = root / run_folder()
@@ -1980,9 +1732,6 @@ def test_line_2_starts_only_after_line_1_ended_with_exit_0(root, tmp_path, monke
 
 
 def test_a_windows_code_is_printed_in_both_forms():
-    """A code of 2**31 or more in both forms, the unsigned number and the one that PowerShell
-    shows; any other code as it is (the advising session's order of about 20:20 UTC, item 4
-    (e))."""
     assert start_test.shown_code(0) == "0"
     assert start_test.shown_code(5) == "5"
     assert start_test.shown_code(2**31 - 1) == "2147483647"
@@ -1991,9 +1740,6 @@ def test_a_windows_code_is_printed_in_both_forms():
 
 
 def answering(answers):
-    """A stand-in start of a line: each answer in turn, an exit code with whether a Ctrl+C came,
-    or an error that the start raises (an OSError, or a Ctrl+C outside the wait for the line's
-    end); and the commands it was given."""
     calls = []
 
     def stand_in(command, where):
@@ -2007,8 +1753,6 @@ def answering(answers):
 
 
 def end_line(attempt: int, there: str, code: int, machine: str = "A") -> str:
-    """The last line of a start (the order of about 21:32 UTC, item (f)), from the working
-    folder, which is the temporary root."""
     folder = start_test.absolute(Path.cwd() / run_folder(machine, attempt))
     return (
         f"start_test: the run folder: {folder}; its level.json: {folder / 'level.json'} ({there}); this helper ends "
@@ -2017,7 +1761,6 @@ def end_line(attempt: int, there: str, code: int, machine: str = "A") -> str:
 
 
 def key_attempt(attempt: int) -> str:
-    """The sentence on the run folder's level.json after a line 1 that did not end with exit 0."""
     start = f"start_test: the key attempt of {run_folder(attempt=attempt)}\\level.json says whether this attempt counts; "
     start += "where level.json is missing (exit 1), the attempt counts (96.6, item 1); "
     if attempt < 3:
@@ -2049,13 +1792,6 @@ def key_attempt(attempt: int) -> str:
 def test_what_follows_a_line_that_did_not_go_through(
     root, tmp_path, monkeypatch, capsys, step, attempt, answers, code, key, alone, ctrl_c
 ):
-    """Where line 1 began and did not end with exit 0, the sentence on the run folder's
-    level.json (the next attempt's flag, or none after the third); where --step both ran line
-    1 to exit 0 and line 2 did not run to its end here, the helper's own command for the search
-    alone, for such a line 1 only; a Ctrl+C outside the wait for a line's end ends the loop and
-    names the lines that ended; exit 2 where a line could not be started, line 2 among them;
-    where line 2 of --step both did not run, line 1's code, else 1 (the advising session's
-    order of about 20:20 UTC, item 4)."""
     inputs = make_inputs(tmp_path / "inputs")
     if step == "search":
         (root / run_folder(attempt=attempt)).mkdir(parents=True)
@@ -2090,10 +1826,6 @@ def test_what_follows_a_line_that_did_not_go_through(
 
 
 def test_the_search_alone_takes_this_starts_values(root, tmp_path, monkeypatch, capsys):
-    """The helper's command for the search alone, after a line 1 that ended with exit 0 and a
-    line 2 that could not be started, carries this start's case, folder, machine, files named
-    on the line, account, --head and attempt, with --step search; read back word for word, it
-    is a command that the helper takes once line 1's run folder stands (--print-only passes)."""
     inputs = make_inputs(tmp_path / "inputs")
     elsewhere = make_inputs(tmp_path / "elsewhere", ["chosen.png"])
     monkeypatch.setattr(start_test, "git_text", tag_git(named={"1111111": "1" * 40}))
@@ -2117,11 +1849,6 @@ def test_the_search_alone_takes_this_starts_values(root, tmp_path, monkeypatch, 
 
 
 def test_the_facts_are_printed_before_line_1(root, tmp_path, monkeypatch, capsys):
-    """HEAD's commit and the tag's, the number of lines of git status --porcelain (its own
-    count, beside the working tree's check), the machine's node name, which of the model
-    account's variables beside the key this window holds (names only, never the key's; the
-    advising session's order of about 20:20 UTC, item 3), and the window's names (none, since
-    they stop a start)."""
     inputs = make_inputs(tmp_path / "inputs")
     monkeypatch.setattr(start_test, "run_line", lambda command, where: (0, False))
     capsys.readouterr()
@@ -2176,8 +1903,6 @@ def test_the_helper_writes_no_file_of_its_own(root, tmp_path, monkeypatch):
 
 
 class FakeChild:
-    """A started line whose first waits each meet a Ctrl+C; it records any attempt to end it."""
-
     def __init__(self, command, cwd=None, interrupts=1):
         self.command, self.cwd, self.interrupts = command, cwd, interrupts
         self.waits = 0
@@ -2201,7 +1926,6 @@ class FakeChild:
 
 @pytest.mark.parametrize("interrupts", [1, 2])
 def test_a_ctrl_c_leaves_the_chain_to_end_by_itself(tmp_path, monkeypatch, interrupts):
-    """run_line waits on through each Ctrl+C for the chain's own end and never ends it."""
     made = []
 
     def popen(command, cwd=None):
@@ -2214,9 +1938,6 @@ def test_a_ctrl_c_leaves_the_chain_to_end_by_itself(tmp_path, monkeypatch, inter
 
 
 def ps_words(text: str) -> list[str]:
-    """The words of one PowerShell line as ps_line writes it, read back as PowerShell reads
-    them: bare words, and single-quoted strings in which a quote followed by a quote is the
-    second one (the test's own reader, for a round trip)."""
     if text.startswith("& "):
         text = text[2:]
     words: list[str] = []
@@ -2261,9 +1982,6 @@ def test_a_line_can_be_pasted_into_powershell():
 
 
 def test_a_whole_line_reads_back_from_its_powershell_text(root, tmp_path):
-    """Both composed lines, with paths that hold a space and quotes, the cards and an account,
-    come back word for word from the one line that ps_line prints, and a quoted program takes
-    the call operator."""
     inputs = make_inputs(tmp_path / "made up's inputs")
     curly = inputs / "made\u2019up answers.json"
     curly.write_bytes(b"")

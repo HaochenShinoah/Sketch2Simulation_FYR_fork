@@ -12,16 +12,12 @@ from . import test_spec_loop_command as command_tests
 from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
 
 setup = command_tests.setup
-"""The fixture of ``test_spec_loop_command.py``: the hooks of stages fork and d0, and a
-run folder that holds nothing yet."""
 
 NAMES = ("case_one.hsc", "case_two.hsc")
 FOLDER = "tools/made_up_cases/results"
-"""Where the ``main`` tests put their made-up cases in the made-up checkout."""
 
 
 def _checkout(tmp_path: Path, places: dict[str, tuple[str, ...]]) -> Path:
-    """A made-up main checkout: under it, each folder of ``places`` with its names."""
     root = tmp_path / "checkout"
     root.mkdir()
     for place, names in places.items():
@@ -38,7 +34,6 @@ def _events(folder: Path, name: str) -> list[dict]:
 
 
 def test_the_folder_is_the_results_folder_under_tools_that_holds_each_name(tmp_path):
-    """Rule: the one ``tools/<folder>/results`` that holds every name, once each."""
     root = _checkout(
         tmp_path, {"tools/probes/results": NAMES, "tools/other/results": ()}
     )
@@ -59,8 +54,6 @@ def test_the_folder_is_the_results_folder_under_tools_that_holds_each_name(tmp_p
     ids=["twice", "missing", "not_results", "two_levels_down", "not_under_tools"],
 )
 def test_a_name_found_other_than_once_is_refused(tmp_path, places, found):
-    """Rule: a name found twice, or not at all, in a ``results`` folder one level under
-    ``tools`` is :class:`Refused`, naming the count; nothing else is searched."""
     root = _checkout(tmp_path, places)
     with pytest.raises(command.Refused) as refused:
         command.protected_folder(root, NAMES)
@@ -68,7 +61,6 @@ def test_a_name_found_other_than_once_is_refused(tmp_path, places, found):
 
 
 def test_names_in_two_folders_are_refused(tmp_path):
-    """Rule: the gate hashes one folder, so the names must lie in one."""
     root = _checkout(
         tmp_path, {"tools/a/results": NAMES[:1], "tools/b/results": NAMES[1:]}
     )
@@ -78,9 +70,6 @@ def test_names_in_two_folders_are_refused(tmp_path):
 
 
 def _made_up_cases(hooks, root: Path, *names: str) -> Path:
-    """Made-up cases ``names`` in the made-up checkout, under :data:`FOLDER`; the
-    stand-in protects each name of :data:`NAMES` (not the bench's names), with the hash
-    of the file when it is there, and gives no folder of its own."""
     root_folder = root / FOLDER
     root_folder.mkdir(parents=True)
     for name in names:
@@ -102,10 +91,6 @@ def _records(folder: Path) -> str:
 def test_without_a_stand_in_folder_the_command_finds_the_cases_in_the_checkout(
     setup, monkeypatch
 ):
-    """Rule: with no folder of the stand-in's, ``main`` takes the main checkout
-    (``main_checkout``) and the folder that :func:`protected_folder` finds there for the
-    names it protects; the gate hashes the cases in it before and after the stage, all
-    equal. The run's records name no such folder (P-S1's audit of run records)."""
     tmp_path, hooks, world, folder, marker, argv = setup
     root = tmp_path / "checkout"
     _made_up_cases(hooks, root, *NAMES)
@@ -131,10 +116,6 @@ def test_without_a_stand_in_folder_the_command_finds_the_cases_in_the_checkout(
 def test_a_case_not_found_once_refuses_before_the_marker_and_any_stage(
     setup, monkeypatch
 ):
-    """Rule: a protected case that is not found once is the exit ``refused``, before
-    the marker, as the command's other refusals before a run: in ``command.jsonl`` and
-    the log, naming the case, with no marker written, no hash taken and no stage
-    started."""
     tmp_path, hooks, world, folder, marker, argv = setup
     root = tmp_path / "checkout"
     _made_up_cases(hooks, root, NAMES[0])

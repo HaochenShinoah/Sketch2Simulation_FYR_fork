@@ -30,8 +30,6 @@ def _response(model: str, status: str) -> SimpleNamespace:
 
 
 class FakeClient:
-    """A client for both APIs that records every request, poll and delete."""
-
     def __init__(self) -> None:
         self.requests: list[dict] = []
         self.polls: list[str] = []
@@ -67,8 +65,6 @@ class FakeClient:
 
 
 SETTINGS = [
-    # the pins of the agents: a strict schema at effort high with a cap of 32000 (L0, A1,
-    # A3, basis), and medium with 16000 (the reviewer); then the layer's own defaults
     {
         "reasoning_effort": "high",
         "max_output_tokens": 32000,
@@ -109,14 +105,12 @@ def test_the_model_layer_treats_gpt_6_2_astra_as_gpt_6_astra(
         results[model] = llm.complete(model, "SYSTEM", "USER", **settings)
     llm.reset_client()
     old, new = clients[OLD], clients[NEW]
-    assert len(old.requests) == len(new.requests) == 1  # one request each, no retry
+    assert len(old.requests) == len(new.requests) == 1
     assert (old.requests[0]["model"], new.requests[0]["model"]) == (OLD, NEW)
-    # the same request but the model's id: the same effort, cap, schema, background mode
-    # and omitted parameters
     same = {k: v for k, v in old.requests[0].items() if k != "model"}
     assert same == {k: v for k, v in new.requests[0].items() if k != "model"}
     assert (len(old.polls), old.deleted) == (len(new.polls), new.deleted)
-    assert bool(new.polls) is background  # background mode polls; the others do not
+    assert bool(new.polls) is background
     for name in ("text", "api", "stripped_params", "omitted_params", "finish"):
         assert getattr(results[OLD], name) == getattr(results[NEW], name), name
     assert results[NEW].model == NEW and results[NEW].text == ANSWER

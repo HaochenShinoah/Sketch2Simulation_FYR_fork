@@ -27,9 +27,6 @@ ROOT = Path(__file__).resolve().parents[2]
 ORACLE2 = ROOT / "docs" / "optimization" / "sprint" / "oracle2"
 TEE = "TEE_FROM_V-102_OVERHEAD"
 CROP_SPECS = (
-    # name, type, goal, active, unit: the template's start-up set on (with its
-    # overhead vapour rate, as the partial-condenser template has it: review 3,
-    # blocker 1), D0's two and the condenser temperature off, no goal written yet
     ("Reflux Ratio", "clmrefluxspec", None, True, ""),
     ("Distillate Rate", "clmdrawspec", None, True, "kgmole/h"),
     ("Ovhd Vap Rate", "clmdrawspec", None, True, "kgmole/h"),
@@ -71,10 +68,6 @@ STOP = {
 
 
 class Harness:
-    """B-S2's ``run_agent`` of the stand-in: the reader reads nothing; A1 gives the
-    fallback's values with the tee's split as its own (source ``llm``, with a reason); a
-    free round's builder gives the scripted answers in turn (then ``stop``)."""
-
     def __init__(self, split=(0.9, 0.1), free=()):
         self.split = None if split is None else list(split)
         self.calls, self.free = [], list(free)
@@ -105,7 +98,7 @@ class Harness:
         if schema_name == "free_round_action":
             call_id = f"builder-{len(self.calls)}"
             answer = self.free.pop(0) if self.free else STOP
-            if callable(answer):  # made from what the call is shown
+            if callable(answer):
                 answer = answer(user_prompt)
             value, problems = validate(answer)
             if problems:
@@ -126,7 +119,7 @@ class Harness:
             }
             for p in fallback("scripted")
         ]
-        if self.split is not None:  # else A1 leaves the tee's split open
+        if self.split is not None:
             items.append(
                 {
                     "slot_id": f"{TEE}:splits",
@@ -138,7 +131,7 @@ class Harness:
                 }
             )
         value, problems = validate({"proposals": items})
-        if problems and self.split is None:  # A1's tries refused: the fallback's values
+        if problems and self.split is None:
             return Outcome(
                 agent, "A1-2", fallback("rejected_3"), "fallback", "rejected_3", 3
             )
@@ -147,8 +140,6 @@ class Harness:
 
 
 def seed_from(record: dict[str, Any]):
-    """Build D0's operations in the stand-in (the column is the stand-in's own)."""
-
     def seed(fake: FakeSpecFlowsheet) -> None:
         for name, op in record["structure_operations"].items():
             for streams in op["ports"].values():
@@ -205,9 +196,6 @@ def chain(tmp_path):
         "--marker",
         str(marker),
         "--deadline-min",
-        # round 0 holds five writes under the release deadline of 240 s (the row
-        # RELEASE-S: amendment 127, 127.3, item 5 (b)), 1620 s with its save: more
-        # than the 1500 s that 40 minutes leave after the end reserve
         "60",
         "--fake",
     ]
@@ -226,9 +214,6 @@ def chain(tmp_path):
     hooks.loop = {
         "session_factory": lambda log: fake.session(log=log),
         "run_agent": Harness(),
-        # the free rounds' try length, given as the command's agent_seam gives the pin's
-        # (R39): 0.0, what the stage took on this branch before R39; the tests of R39
-        # (test_spec_loop_r35_r39.py) take it out or give their own
         "builder_try_s": 0.0,
         "case_basis": helpers.STUB_CASE_BASIS,
         "properties": lambda session, components: {
@@ -260,13 +245,10 @@ def _log(folder: Path) -> list[dict]:
 
 
 def _passes(chain) -> list[dict]:
-    """The pass tests' verdicts (event ``pass_test``): rounds.jsonl holds only the fields
-    that STRUCTURE.md 4.6 names (review T9-r, finding 5)."""
     return [e for e in _log(chain.folder) if e["event"] == "pass_test"]
 
 
 def _loop_end(chain) -> dict:
-    """The last part and the checkpoints (event ``loop_end``; not in loop_result.json)."""
     return [e for e in _log(chain.folder) if e["event"] == "loop_end"][-1]
 
 
@@ -281,13 +263,11 @@ def test_the_loop_stage_builds_the_crop_and_ends_at_built_hsc_and_the_export(cha
     result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
     assert result["solved"] and result["active_pair"] == ["purity", "reflux_ratio"]
     assert "accepted" not in result
-    # the agents on: the free rounds were ready, and no part needed one
     assert result["free_rounds"] == "on" and result["book"] == "closed"
     assert result["rounds"] == 0 and _loop_end(chain)["last_part"] == "open_loop"
     checkpoints = _loop_end(chain)["checkpoints"]
     assert set(checkpoints) == {"d0", "round0", "column", "open_loop"}
     assert all(Path(p).is_file() for p in checkpoints.values())
-    # loop_result.json: the fields of STRUCTURE.md 4.6 and no other (finding 5)
     assert set(result) == {
         "solved",
         "rounds",
@@ -300,12 +280,11 @@ def test_the_loop_stage_builds_the_crop_and_ends_at_built_hsc_and_the_export(cha
         "free_rounds",
         "book",
         "inputs",
-        "answers_unused",  # amendment 26, 26.4, item 7
-        "call_limit",  # amendment 29, 29.3, capped by 31.5 (55 since 137.3, item 3)
-        "beds_off_band",  # amendment 85, 85.3, (r4); its source: 89.3, item 2
+        "answers_unused",
+        "call_limit",
+        "beds_off_band",
     }
-    assert result["beds_off_band"] == {}  # the short order: no reaction part
-    # the reader's call and the builder's (review 4, item 7)
+    assert result["beds_off_band"] == {}
     assert result["call_ids"] == ["reader-1", "A1-2"] and result["calls_used"] == 2
     assert result["seconds"] >= 0
     d0_record = next((chain.folder / "d0").glob("*/d0_record.json"))
@@ -335,11 +314,8 @@ def test_the_loop_stage_builds_the_crop_and_ends_at_built_hsc_and_the_export(cha
         "column",
         "open_loop",
     ]
-    # the column part's fixed action: the column step on the rule's parameters (4.6)
     (step,) = [json.loads(p.read_text("utf-8")) for p in (out / "steps").iterdir()]
     assert step["step"] == "column" and step["by"] == "rule" and step["ok"]
-    # the ramp starts from the product stream's fraction and makes its four steps
-    # (amendment 85, 85.3, (r2)): six runs with the start pair's and the switch's
     ramp = step["result"]["ramp"]
     assert (ramp["from_source"], ramp["steps"], ramp["done"]) == ("stream", 4, 4)
     assert step["result"]["final_pair_active"] and step["result"]["runs"] == 6
@@ -383,15 +359,12 @@ def test_the_loop_stage_builds_the_crop_and_ends_at_built_hsc_and_the_export(cha
         f"column_spec|{column_name}/Benzene Purity|GoalValue|-"
     ] == pytest.approx(0.996)
     assert base_reads["operation|Tee from V-102 (overhead)|SplitsValue[0]|-"] == 0.9
-    # the stage count in B-S2's key (review 4, item 6)
     assert (
         base_reads[f"tray_section|{column_name}/Main Tower|NumberOfTrays|stages"] == 23
     )
-    # built.hsc is saved before the export is read (review 4, item 4)
     names = [e["event"] for e in _log(chain.folder)]
     assert names.index("save_as") < names.index("export_parts") < names.index("built")
     assert all(key.count("|") == 3 for key in base_reads)
-    # acceptance, the base folder and the dry run are later stages of the chain
     assert not list(chain.folder.rglob("accept.json"))
     assert not list(chain.folder.rglob("base_snapshot.json"))
     assert not (chain.folder / "base").exists()
@@ -421,7 +394,7 @@ def test_without_a_property_read_the_stage_stops_and_asks(chain):
     assert code == command.EXIT["named_stop"]
     stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
     assert stop["stage"] == "loop" and stop["stop"] == "properties_unverified"
-    assert not list((chain.folder / "loop").glob("*/work.hsc"))  # nothing opened
+    assert not list((chain.folder / "loop").glob("*/work.hsc"))
 
 
 def test_with_the_agents_off_the_tee_stays_open_and_the_loop_ends_unsolved(chain):
@@ -432,10 +405,7 @@ def test_with_the_agents_off_the_tee_stays_open_and_the_loop_ends_unsolved(chain
     result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
     assert not result["solved"] and result["calls_used"] == 0
     assert not (out / "built.hsc").exists() and not (out / "export").exists()
-    assert result["free_rounds"] == "off"  # STRUCTURE.md 6.5, case (a)
-    # the column converged with the tee still open: the final pair was switched all the
-    # same (P8's first HYSYS run; STRUCTURE.md section 8, "when it has solved"), and the
-    # column part passed; the open loop did not
+    assert result["free_rounds"] == "off"
     assert result["active_pair"] == ["purity", "reflux_ratio"]
     rounds = _jsonl(out / "rounds.jsonl")
     assert ("column", "passed") in [(r["part"], r["action"]) for r in rounds]
@@ -450,8 +420,6 @@ def test_with_the_agents_off_the_tee_stays_open_and_the_loop_ends_unsolved(chain
     assert "Tee from V-102 (overhead)" in result["unsolved"]["unsolved_units"]
     fill = [e for e in _log(chain.folder) if e["event"] == "fill"][0]
     assert [q["slot"] for q in fill["questions"]] == [f"{TEE}:splits"]
-    # the fixed menu (6.5): the working case replaced by the last checkpoint, then the
-    # column's cap raised through the door to COLUMN-CAP-MAX
     resets = [e for e in _log(chain.folder) if e["event"] == "reset"]
     assert [e["checkpoint"] for e in resets] == ["column"]
     lines = _jsonl(out / "write_log.jsonl")
@@ -487,17 +455,12 @@ def test_the_fork_builds_dropped_writes_are_logged_and_switched_off():
     assert all("2.0" not in str(d) and "100.0" not in str(d) for d in dropped)
 
 
-# -- the column's preparation, on a recording stand-in ------------------------------------
-
-
 class _Spec:
     def __init__(self, name, active=False):
         self.name, self.IsActive, self.SpecifiedStage = name, active, None
 
 
 class _StuckSpec(_Spec):
-    """A specification whose switch HYSYS does not take: it stays on."""
-
     @property
     def IsActive(self):  # noqa: N802
         return True
@@ -524,8 +487,6 @@ class _Names:
 
 
 class _Column:
-    """A column flowsheet that records what is made and written."""
-
     def __init__(self, names, stuck=()):
         self.specs = {
             n: (_StuckSpec(n) if n in stuck else _Spec(n, active=True)) for n in names
@@ -638,7 +599,7 @@ def test_a_partial_condenser_gets_its_temperature_spec_made_and_the_start_pair_o
         switch_off=["Ovhd Vap Rate"],
         start=True,
     )
-    assert column.off_after_prepare == set()  # review 3, should-fix 8 (c)
+    assert column.off_after_prepare == set()
     assert column.added == [("Condenser Temperature", "clmtempspec")]
     assert column.specs["Condenser Temperature"].SpecifiedStage.name == "Condenser"
     active = {n: s.IsActive for n, s in column.specs.items()}
@@ -667,8 +628,6 @@ def test_a_partial_condenser_gets_its_temperature_spec_made_and_the_start_pair_o
     ]
     reset = [x for x in lines if x["member"] == "Reset"]
     assert reset and reset[0]["block"] == "reset after the pre-round" and reset[0]["ok"]
-    # amendment 12, 12.2, item 1: the bind (seq 3 of the P4 run, a put inside a block)
-    # carries its read-back; the specification's Add writes no value and reads null
     (bind,) = [x for x in lines if x["member"] == "SpecifiedStage"]
     assert bind["value"] == "Condenser" and bind["read_back"] == "Condenser"
     assert bind["read_back_ok"] is True
@@ -691,8 +650,6 @@ def test_a_total_condenser_gets_its_type_written_with_the_solver_free():
 
 
 def test_every_specification_of_the_column_is_switched_and_read_back():
-    """Review 3, blocker 1: the template's other specifications, on at the start, end
-    off; the active list read back equals the wanted set."""
     names = [
         "Reflux Ratio",
         "Distillate Rate",
@@ -724,14 +681,11 @@ def test_a_switch_that_hysys_does_not_take_is_a_named_stop():
     ]
     with pytest.raises(stg.LoopStop) as stop:
         _prepared(False, names, stuck=("Ovhd Vap Rate",), switch_off=[])
-    # the door's read-back catches it first: a failed write of the switch
     assert stop.value.code == "spec_off_switch"
     assert "Ovhd Vap Rate" in str(stop.value) and "read back differs" in str(stop.value)
 
 
 def test_the_stage_writes_only_through_the_door(chain):
-    """Task 4: one write-log line per write attempt, numbered in order; each proposal
-    that passed its checks names its line; every read-back that was made agrees."""
     assert command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks) == 0
     out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
     lines = _jsonl(out / "write_log.jsonl")
@@ -748,10 +702,7 @@ def test_the_stage_writes_only_through_the_door(chain):
     assert {x["part"] for x in lines} >= {"round0", "column"}
     assert {x["by"] for x in lines} >= {"builder", "rule"}
     holds = {x["hold"] for x in lines}
-    assert 0 in holds and max(holds) >= 3  # free writes, then held passes
-
-
-# -- the export parts (task 5 (b)) ------------------------------------------------------
+    assert 0 in holds and max(holds) >= 3
 
 
 def test_the_recycles_come_from_the_d0_record_with_their_two_streams():
@@ -778,8 +729,6 @@ def test_the_recycles_come_from_the_d0_record_with_their_two_streams():
 
 
 def _reaction_file(steps, n, beds, *, error=None):
-    """``steps/<n>_reaction.json`` as ``FreeRounds`` writes it: R-S1's whole record under
-    ``result`` (H4, question 2: no merge), its ``error`` on both."""
     own = {"step": "reaction", "result": {"beds": beds, "met": True}, "error": error}
     (steps / f"{n}_reaction.json").write_text(
         json.dumps(
@@ -790,7 +739,6 @@ def _reaction_file(steps, n, beds, *, error=None):
 
 
 def _bed(**values):
-    """A bed with every key of R-S1's request 11 (``step_calls.BED_KEYS``)."""
     return {
         "name": "Bed A",
         "volume_m3": 1.0,
@@ -809,7 +757,6 @@ def test_the_beds_come_from_the_last_reaction_step_with_the_d0_outlet(tmp_path):
     steps.mkdir()
     for n, volume in ((1, 2.0), (2, 3.5), (10, 4.25)):
         _reaction_file(steps, n, [_bed(outlet="the step's outlet", volume_m3=volume)])
-    # a refused call after it holds no result: passed over (step_calls.last_beds)
     _reaction_file(steps, 12, [], error={"class": "refused", "problems": ["x"]})
     (steps / "11_column.json").write_text("{}", encoding="utf-8")
     record = {"structure_operations": {"Bed A": {"feeds": ["In"], "products": ["Out"]}}}
@@ -819,7 +766,7 @@ def test_the_beds_come_from_the_last_reaction_step_with_the_d0_outlet(tmp_path):
             "outlet": "Out",
             "area_m2": pytest.approx(math.pi * 0.05**2 / 4.0 * 400),
             "void_fraction": 1.0,
-            "volume_m3": 4.25,  # step 10, not step 2: the numbers sort as numbers
+            "volume_m3": 4.25,
         }
     ]
     assert stg.beds_from_steps(tmp_path / "no steps", record) == []
@@ -843,9 +790,6 @@ def test_a_bed_without_a_key_of_r_s1s_request_11_is_a_named_stop(tmp_path):
 def test_a_bed_volume_that_is_not_a_finite_number_above_zero_is_left_out(
     tmp_path, volume
 ):
-    """A-S2's request of 2 Dec, 15:03: ``volume_m3`` stands in ``physical.json`` only as a
-    finite number above 0 (``plain_base``'s folder check refuses any other value of the
-    key); a bed whose read-back gave no volume keeps its other keys and loses this one."""
     steps = tmp_path / "steps"
     steps.mkdir()
     _reaction_file(steps, 3, [_bed(volume_m3=volume)])
@@ -896,7 +840,7 @@ def test_base_reads_take_each_written_slot_through_a_verified_read():
         lambda word, name: objects[(word, name)],
         [
             proposal("material_stream", "S1", "Temperature.SetValue"),
-            proposal("material_stream", "S1", "Temperature.SetValue"),  # once
+            proposal("material_stream", "S1", "Temperature.SetValue"),
             proposal("material_stream", "S1", "Pressure.SetValue"),
             proposal("tee", "TEE-1", "SplitsValue", "put"),
             proposal("heater", "E-1", "PressureDrop.SetValue"),
@@ -917,9 +861,6 @@ def test_base_reads_take_each_written_slot_through_a_verified_read():
         "operation|E-1|PressureDrop|kPa": "no verified read",
         "column_spec|C-1/Spec A|GoalValue|-": "RuntimeError: E_FAIL",
     }
-
-
-# -- task 5 (i): review 3's should-fix items 6, 8 and 9 ------------------------------------
 
 
 def test_a_dropped_stream_write_is_named_for_its_erase_and_others_are_not():
@@ -993,7 +934,7 @@ def test_the_dropped_stream_writes_are_erased_through_the_door_under_one_hold(tm
             "line": 8,
             "target": {"word": "energy_stream", "name": "Q-1", "variable": "HeatFlow"},
         },
-        {"spec": "Reflux Ratio", "line": 9, "target": None},  # switched off, not erased
+        {"spec": "Reflux Ratio", "line": 9, "target": None},
     ]
     assert stg.erase_dropped(door, door.lookup, dropped, door.log) == 2
     assert flow.erased == 1 and duty.erased == 1 and session.holds == 1
@@ -1025,7 +966,7 @@ def test_a_dropped_write_the_stage_cannot_free_stops_before_hysys(chain, monkeyp
     assert stop["stop"] == "dropped_fork_write"
     assert [q["id"] for q in stop["questions"]] == ["q_fork_write_line_99"]
     assert "5.0" not in json.dumps(stop)
-    assert not list((chain.folder / "loop").glob("*/work.hsc"))  # nothing opened
+    assert not list((chain.folder / "loop").glob("*/work.hsc"))
 
 
 def test_a_missing_molecular_weight_is_a_named_stop_before_any_write(chain):
@@ -1044,10 +985,6 @@ def test_a_missing_molecular_weight_is_a_named_stop_before_any_write(chain):
 def test_a_case_basis_error_in_the_start_pair_fails_the_column_part_by_its_name(
     chain,
 ):
-    """Amendment 76, 76.4, item 2 (a): the stage once stopped by name here; the column
-    part now fails with a step record named ``start_pair_basis``, and the fixed menu
-    takes it."""
-
     class CaseBasisError(ValueError):
         pass
 
@@ -1074,8 +1011,6 @@ def test_a_case_basis_error_in_the_start_pair_fails_the_column_part_by_its_name(
 
 
 def test_the_column_runs_no_specification_during_the_pre_round(chain):
-    """Review 3, should-fix 8 (c): every specification off before the pre-round's
-    release, the reset after it, then the start pair with its goals under one hold."""
     assert command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks) == 0
     events = _log(chain.folder)
     names = [e["event"] for e in events]
@@ -1107,7 +1042,6 @@ def test_the_fork_writes_are_recorded_by_line_and_member_only(tmp_path):
 
 
 def test_a_mass_feed_is_converted_with_the_weights_read():
-    """Review 3, should-fix 9: through case_basis.mass_to_molar_feed (here the stub)."""
     case = SimpleNamespace(feeds={"Feed Stream": "F-1"})
     by_slot = {
         "F-1:molar_flow": {
@@ -1165,11 +1099,6 @@ def _composition_entry(value, basis="mole"):
 
 
 def test_a_composition_meets_the_case_names_before_a_mass_feed_is_converted():
-    """Review of daf0f909, should-fix 2: the molecular weights are read by the case's
-    names, which HYSYS may spell otherwise than the sheet, so a mass feed stopped with
-    no weight for its name. A composition's names are met to the case's order first (by
-    name, else by ``component_key``), in an entry that keeps its id, and the feed is
-    converted with the weights of those names."""
     case = SimpleNamespace(
         feeds={"Feed Stream": "F-1"}, component_order=["Alpha", "BiPhenyl"]
     )
@@ -1212,8 +1141,6 @@ def test_a_composition_meets_the_case_names_before_a_mass_feed_is_converted():
 
 
 def test_a_composition_named_as_the_case_names_it_is_left_as_it_is():
-    """The names of the case, a component at zero among them: the entry stays the same
-    object, and nothing is logged."""
     case = SimpleNamespace(
         feeds={"Feed Stream": "F-1"}, component_order=["Alpha", "Beta"]
     )
@@ -1225,9 +1152,6 @@ def test_a_composition_named_as_the_case_names_it_is_left_as_it_is():
 
 
 def test_a_composition_that_names_a_component_the_case_lacks_stops_the_stage():
-    """Review of daf0f909, nit 4: an answer whose names meet no component of the case
-    gives no vector; the fallback left its slot to a question that a run with the agents
-    on did not stop for. The stage stops now, named, with a question, before the fill."""
     case = SimpleNamespace(
         feeds={"Feed Stream": "F-1"}, component_order=["Alpha", "Beta"]
     )
@@ -1242,12 +1166,7 @@ def test_a_composition_that_names_a_component_the_case_lacks_stops_the_stage():
     assert [q["id"] for q in stop.value.questions] == ["q_F-1_composition_names"]
 
 
-# -- review 4 ----------------------------------------------------------------------------
-
-
 def test_a_round_0_value_that_does_not_land_starts_a_free_round(chain, monkeypatch):
-    """STRUCTURE.md 6.1: round 0's pass test fails when a write reads back different;
-    with the agents on, the builder gets a free round (here it stops)."""
     from sketch2sim.optim.spec_loop import writer
 
     real = writer.Door.read_back
@@ -1255,7 +1174,7 @@ def test_a_round_0_value_that_does_not_land_starts_a_free_round(chain, monkeypat
     def differs(self, proposal):
         record, ok = real(self, proposal)
         if proposal.slot.endswith(":splits"):
-            return record, False  # the tee's split reads back different
+            return record, False
         return record, ok
 
     monkeypatch.setattr(writer.Door, "read_back", differs)
@@ -1274,7 +1193,6 @@ def test_a_round_0_value_that_does_not_land_starts_a_free_round(chain, monkeypat
     ]
     assert _passes(chain)[0]["detail"]["failed_slots"] == [f"{TEE}:splits"]
     assert rounds[1]["call_id"] == "builder-3"
-    # the builder's call saw the part, its pass test and the slots it may write
     asked = chain.hooks.loop["run_agent"].calls[-1]
     assert asked["schema"] == "free_round_action" and asked["budget_s"] > 0
     prompt = json.loads(asked["prompt"])
@@ -1319,17 +1237,12 @@ def test_the_converted_answers_are_recorded_and_citable():
 def test_a_round_0_write_that_fails_ends_unsolved_under_the_fixed_menu(
     chain, monkeypatch
 ):
-    """6.5, case (a): with the agents off, round 0 fails its pass test; the fixed menu
-    replaces the working case by the checkpoint d0 and writes round 0 again, which fails
-    again; the cap raised once does not count as round 0; the build ends unsolved."""
     from sketch2sim.optim.spec_loop import writer
 
     real = writer.Door.write
 
     def write(self, items, **kw):
         result = real(self, items, **kw)
-        # round 0's values (by the fill's origin), not the column's preparation, which
-        # the write log labels round 0 too since review T9-r, finding 5 (by "rule")
         if kw.get("part") == "round0" and kw.get("by") != "rule" and result.lines:
             line = dict(result.lines[0], ok=False, error={"class": "Injected"})
             result.lines[0] = line
@@ -1357,7 +1270,7 @@ def test_a_round_0_write_that_fails_ends_unsolved_under_the_fixed_menu(
     assert [e["checkpoint"] for e in resets] == ["d0"]
     assert set(_loop_end(chain)["checkpoints"]) == {"d0"}
     assert not (out / "built.hsc").exists()
-    assert not list((out / "steps").glob("*.json"))  # the column part never began
+    assert not list((out / "steps").glob("*.json"))
 
 
 @pytest.mark.parametrize(
@@ -1376,9 +1289,6 @@ def test_a_round_0_write_that_fails_ends_unsolved_under_the_fixed_menu(
 def test_a_deadline_ends_the_stage_unsolved(
     chain, monkeypatch, where, calls, reason, part
 ):
-    """Review 4 (STRUCTURE.md 6.4): a release past its deadline, before the parts or
-    inside one (round 0's, or the column step's), ends the stage unsolved, with the
-    reason and the calls made in loop_result.json."""
     from sketch2sim.optim.hysys import SessionTimeout
 
     def times_out(*args, **kwargs):
@@ -1394,18 +1304,13 @@ def test_a_deadline_ends_the_stage_unsolved(
     assert _loop_end(chain)["last_part"] == part
     assert result["call_ids"] == calls and result["calls_used"] == len(calls)
     assert result["inputs"]["d0"]["sha256"]
-    # amendment 26, 26.4, item 7: the answers that the run does not use, here too
     assert [u["id"] for u in result["answers_unused"]] == ["a17", "a20", "a22"]
-    # no reaction part ran, so no bed is listed off its band (85.3, (r4))
     assert result["beds_off_band"] == {}
 
 
 def test_without_case_basis_round_0_is_written_and_read_back_then_it_stops(
     chain, monkeypatch
 ):
-    """Task 6 (P4) before merge 1: the pre-round goes through the door; the start pair,
-    which needs case_basis, is a named stop. The absence is made here, so that the test
-    holds on a tree that has case_basis.py too (sprint/int-gen-1)."""
     import sys
 
     import sketch2sim.optim
@@ -1425,15 +1330,6 @@ def test_without_case_basis_round_0_is_written_and_read_back_then_it_stops(
 
 
 def test_a_final_pair_out_of_reach_at_a_held_reflux_ratio_ends_unsolved(chain):
-    """P8's failure class (try 2 on HYSYS): the start pair converges, the final pair
-    (purity with the start's reflux ratio held) cannot be met, and the fixed menu,
-    which changes no value, cannot repair it. Since amendment 85, 85.3, (r2), the
-    switch takes the ramp's start (here the product stream's fraction); it does not
-    converge, so each call stops as ``purity_ramp_stopped`` with the column set back
-    on its start pair, converged, and the run's result names that first stop. Since
-    amendment 89, 89.3, item 4, a rule's call takes the next purity pair of the brief's
-    order where the ramp stops, so here purity with the distillate rate is out of reach
-    too: each call tries both pairs, and its result names each."""
     chain.fake.out_of_reach = [
         ("Benzene Purity", "Reflux Ratio"),
         ("Benzene Purity", "Distillate Rate"),
@@ -1458,9 +1354,6 @@ def test_a_final_pair_out_of_reach_at_a_held_reflux_ratio_ends_unsolved(chain):
         (out / "steps").glob("*_column.json"), key=lambda p: int(p.name.split("_")[0])
     )
     records = [json.loads(p.read_text("utf-8")) for p in steps]
-    # the start pair, then on each pair the switch that does not converge and the set
-    # back; the column stood converged on the start pair after the first set back, so
-    # no run more before the second switch (89.3, item 4): five runs
     assert [r["result"]["runs"] for r in records] == [5, 5, 5]
     assert all(
         [t["pair"] for t in r["result"]["pairs_tried"]]
@@ -1480,9 +1373,6 @@ def test_a_final_pair_out_of_reach_at_a_held_reflux_ratio_ends_unsolved(chain):
     assert [r["params"]["iteration_cap"] for r in records] == [1000, 1000, 10000]
     stop = result["unsolved"]["first_column_stop"]
     assert (stop["code"], stop["part"]) == (column_step.RAMP_STOPPED, "column")
-
-
-# -- R-S1's request 13 (a), 2 December: the utility of a heater or cooler after the solve ---
 
 
 def _workbook_utilities():
@@ -1508,15 +1398,12 @@ FIRED = {
 
 
 def test_a_provisional_utility_is_chosen_again_from_the_solved_outlet():
-    """D0 tagged the heater by the provisional rule (no outlet was answered before round
-    0); the export, which the cost reads, takes the rule on the solved outlet."""
     rows, dT_min = _workbook_utilities()
     entry = stg.energy_stream_entry(
         "Q-E-103", FIRED, PROVISIONAL, [90.0], utilities=rows, dT_min=dT_min
     )
     assert entry["hysys_name"] == "Q-E-103" and entry["utility"] == "LP Steam"
     assert "utility_by_temperature" in entry["rule"]
-    # D0's record keeps the provisional tag (A-S2's screening CapEx reads it): named
     assert entry["d0_tag"] == {
         "utility": "Fired Heat",
         "rule": "utility_without_outlet",
@@ -1536,8 +1423,6 @@ def test_a_provisional_utility_is_chosen_again_from_the_solved_outlet():
 
 
 def test_an_answered_utility_passes_and_a_provisional_one_is_never_kept_unchosen():
-    """The review of request 13, item 5: before, an unread outlet or an outlet no
-    utility reaches kept the provisional utility, and the cost priced it silently."""
     rows, dT_min = _workbook_utilities()
     answered = {
         "rule": "utility_by_temperature",
@@ -1555,18 +1440,14 @@ def test_an_answered_utility_passes_and_a_provisional_one_is_never_kept_unchosen
     assert stop.value.code == "outlet_not_read"
     assert stop.value.questions[0]["about"] == "E-103"
     no_fire = {k: v for k, v in rows.items() if k != "Fired Heat"}
-    with pytest.raises(stg.d0_driver.NoUtility) as stop:  # 300 C: above every steam
+    with pytest.raises(stg.d0_driver.NoUtility) as stop:
         stg.energy_stream_entry(
             "Q-E-103", FIRED, PROVISIONAL, [300.0], utilities=no_fire, dT_min=dT_min
         )
     assert stop.value.questions[0]["about"] == "E-103"
 
 
-# -- task 9: the parts of STRUCTURE.md 6.1, the free rounds and the open book ---------------
-
-
 def _split_reads_back_different(monkeypatch):
-    """The tee's split reads back different: round 0 fails its pass test."""
     from sketch2sim.optim.spec_loop import writer
 
     real = writer.Door.read_back
@@ -1584,9 +1465,6 @@ def _result(chain) -> tuple[Path, dict]:
 
 
 def test_a_free_round_of_the_builder_writes_the_open_tee_and_the_build_solves(chain):
-    """6.1 and 6.3: A1 leaves the tee's split open, so the open loop fails its pass test;
-    the builder's free round writes the split through the door (the estimate cites its
-    call) and the build solves."""
     write = {
         **STOP,
         "action": "write",
@@ -1644,13 +1522,6 @@ def test_a_free_round_of_the_builder_writes_the_open_tee_and_the_build_solves(ch
 def test_the_builders_call_of_the_column_step_passes_the_column_part(
     chain, monkeypatch
 ):
-    """Review T9-r, finding 1: a free round's params hold scalars only, and the column
-    step takes its pairs and start goals in the flat form (``column_step.from_flat``).
-    The rule's final pair is out of reach at the held reflux ratio; the builder keeps the
-    rule's start goals, moves the final pair to purity with the distillate rate, and the
-    build solves. The order of amendment 89, 89.3, item 4 is cut here to the rule's
-    first pair (``column_step.next_pairs`` gives none), so that the builder's call is
-    the one that moves the final pair."""
     chain.fake.out_of_reach = [("Benzene Purity", "Reflux Ratio")]
     monkeypatch.setattr(column_step, "next_pairs", lambda *args, **kwargs: [])
     shown = []
@@ -1704,14 +1575,11 @@ def test_the_builders_call_of_the_column_step_passes_the_column_part(
     rule, builder = (json.loads(p.read_text("utf-8")) for p in steps)
     assert rule["by"] == "rule" and builder["by"] == "builder"
     assert builder["call_id"] == "builder-3" and builder["ok"] is True
-    # the records hold the step's own form, as the rule's call does
     assert builder["params"]["start_pair"] == ["reflux_ratio", "distillate_rate"]
     assert builder["params"]["final_pair"] == ["purity", "distillate_rate"]
     assert builder["params"]["start_goals"] == rule["params"]["start_goals"]
     assert builder["params"]["iteration_cap"] == 1000
     assert rounds[1]["answer"]["params"] == builder["params"]
-    # each write and call of the builder's step is labelled with who called it (review
-    # T9-r, finding 5): the column part, the free round, the builder and its call
     lines = _jsonl(out / "write_log.jsonl")
     first, last = builder["write_seq"]
     labels = {
@@ -1720,8 +1588,6 @@ def test_the_builders_call_of_the_column_step_passes_the_column_part(
         if first <= x["seq"] <= last
     }
     assert labels == {("column", 1, "builder", "builder-3")}
-    # the column's preparation inside round 0's action: part column, round 0, as on
-    # Wednesday's run, so that every line of part round0 reads back (request 4, (a))
     caps = [x for x in lines if x["member"] == "MaximumIterations"]
     assert (caps[0]["part"], caps[0]["round"], caps[0]["by"]) == ("column", 0, "rule")
     goals = [
@@ -1734,10 +1600,6 @@ def test_the_builders_call_of_the_column_step_passes_the_column_part(
 
 
 def test_a_reset_to_d0_and_one_write_do_not_pass_round_0(chain, monkeypatch):
-    """Review T9-r, finding 2: the tee's split reads back different once; the builder
-    resets to ``d0`` (the case holds none of round 0's values then) and writes the split
-    alone. Round 0 does not pass on that one write: every other slot of it is missing,
-    and no checkpoint ``round0`` is saved from D0's case."""
     from sketch2sim.optim.spec_loop import writer
 
     real, seen = writer.Door.read_back, []
@@ -1795,16 +1657,6 @@ def test_a_reset_to_d0_and_one_write_do_not_pass_round_0(chain, monkeypatch):
 
 
 def test_a_reset_opens_the_checkpoint_it_copies(chain):
-    """The column part fails after its own column step; the builder resets to
-    ``round0``, the checkpoint of the last part that passed (amendment 82, 82.4, (p3): a
-    reset goes no further back): the working case is opened again, and it is round 0's,
-    its specifications and values as round 0's checkpoint saved them. That the stand-in
-    opens a file as the save that wrote it (review T9-r, finding 7) is read by
-    :func:`test_the_stand_in_opens_a_file_as_the_save_that_wrote_it`: here round 0's
-    checkpoint is also the working case's last save, so this test cannot tell the two
-    apart (the review of (p1) to (p3), finding 1). Both purity pairs are out of reach
-    here, so that the rule's order of amendment 89, 89.3, item 4 does not pass the part
-    before the builder's round."""
     chain.fake.out_of_reach = [
         ("Benzene Purity", "Reflux Ratio"),
         ("Benzene Purity", "Distillate Rate"),
@@ -1833,9 +1685,6 @@ def test_a_reset_opens_the_checkpoint_it_copies(chain):
 
 
 def test_the_stand_in_opens_a_file_as_the_save_that_wrote_it(tmp_path):
-    """Review T9-r, finding 7, read directly (the review of (p1) to (p3), finding 1): the
-    stand-in opens a file as the save that wrote it, not as the last save under the
-    file's path, so a checkpoint copied over the working case opens as the checkpoint."""
     fake = FakeSpecFlowsheet()
     first, work = tmp_path / "first.hsc", tmp_path / "work.hsc"
     work.write_bytes(b"a stand-in case")
@@ -1847,7 +1696,7 @@ def test_the_stand_in_opens_a_file_as_the_save_that_wrote_it(tmp_path):
     fake.values[("a stream", "a value")] = 2.0
     fake.specs[name]["active"] = False
     fake.save(str(work))
-    work.write_bytes(first.read_bytes())  # the reset's copy over the working case
+    work.write_bytes(first.read_bytes())
     fake.open(str(work))
     assert fake.values[("a stream", "a value")] == 1.0
     assert fake.specs[name]["active"] is True
@@ -1856,7 +1705,6 @@ def test_the_stand_in_opens_a_file_as_the_save_that_wrote_it(tmp_path):
 def test_with_free_rounds_off_the_fixed_menu_runs_with_the_agents_on(
     chain, monkeypatch
 ):
-    """6.5, case (b): ``--free-rounds off``: the fixed menu; the builder is not called."""
     _split_reads_back_different(monkeypatch)
     argv = [*chain.argv, "--stage", "loop", "--free-rounds", "off"]
     assert command.main(argv, hooks=chain.hooks) == command.EXIT["unsolved"]
@@ -1876,7 +1724,6 @@ def test_with_free_rounds_off_the_fixed_menu_runs_with_the_agents_on(
 def test_three_refused_answers_switch_the_stage_back_to_the_fixed_menu(
     chain, monkeypatch
 ):
-    """6.5, case (c): every try of the builder's call refused: the fixed menu goes on."""
     _split_reads_back_different(monkeypatch)
     bad = {**STOP, "action": "reset", "checkpoint": "no such checkpoint"}
     chain.hooks.loop["run_agent"] = Harness(free=[bad])
@@ -1896,9 +1743,6 @@ def test_three_refused_answers_switch_the_stage_back_to_the_fixed_menu(
 
 
 def test_the_drawing_goes_to_the_builder_only_in_an_open_book_run(chain, monkeypatch):
-    """Section 9: ``--drawing-to-builder`` (with ``--agents on``) opens the book; every
-    builder call carries the drawing: the values call of round 0 (review T9-r, finding
-    4) and the free round."""
     _split_reads_back_different(monkeypatch)
     argv = [*chain.argv, "--stage", "loop", "--agents", "on", "--drawing-to-builder"]
     assert command.main(argv, hooks=chain.hooks) == command.EXIT["unsolved"]
@@ -1962,15 +1806,13 @@ def test_the_orders_the_stage_does_not_build_are_named_stops(change, code):
         "recycles": [],
         "structure_operations": {"T-101": {"type": "distillation", "ports": {}}},
     }
-    stg.stop_on_other_order(record)  # the short order without a reaction part: built
+    stg.stop_on_other_order(record)
     with pytest.raises(stg.LoopStop) as stop:
         stg.stop_on_other_order({**record, **change})
     assert stop.value.code == code
 
 
 def test_a_d0_record_with_a_recycle_stops_before_hysys(chain, monkeypatch):
-    # R-S1's recycle_step is not on this tree; where it is (a merge), it stays out here:
-    # this test is the stop on a missing module (test_spec_loop_long_order.py builds it)
     monkeypatch.setattr(stg, "_import_step", lambda name: None)
     path = next((chain.folder / "d0").glob("*/d0_record.json"))
     record = json.loads(path.read_text(encoding="utf-8"))
@@ -1980,18 +1822,10 @@ def test_a_d0_record_with_a_recycle_stops_before_hysys(chain, monkeypatch):
     assert code == command.EXIT["named_stop"]
     stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
     assert stop["stage"] == "loop" and stop["stop"] == "long_order"
-    assert not list((chain.folder / "loop").glob("*/work.hsc"))  # nothing opened
-
-
-# -- the stop product_not_overhead (amendment 20, 20.3, R1 (a); amendment 21A, 21A.1,
-# point 2): neutral ids (the column Q1 and units Q2 and on, streams W1 and on with their
-# names N1 and on, components Alpha, Beta and Gamma), no name of a development case
+    assert not list((chain.folder / "loop").glob("*/work.hsc"))
 
 
 def _neutral_build(tmp_path, products, *, units=(), connections=()):
-    """A fork build of one column Q1 fed by W1, in the template's form, read by
-    ``d0_driver.read_fork_build``. ``products`` are Q1's (stream, role) pairs; ``units``
-    are (key, type) pairs and ``connections`` (unit, stream, role) triples after Q1."""
     streams = {"W1"} | {s for s, _ in products} | {s for _, s, _ in connections}
     lines = [helpers.SCRIPT_HEAD, "units = {}"]
     lines.append("add_unit('Q1', 'N-Q1', TYPES['column_distillation'])")
@@ -2013,11 +1847,6 @@ def _product(stream: str, component: str = "Beta") -> dict:
 def test_a_binary_columns_heavier_component_drawn_at_the_bottom_takes_the_bottom_rule(
     tmp_path,
 ):
-    """A binary column of Alpha and Beta, Beta the heavier, drawn from the bottoms: the
-    check before HYSYS returns its role, ``bottoms``, so the column part starts it by the
-    rule for a product at the bottom (``start_rule``, H6;
-    ``test_spec_loop_bottom_start.py``). With nothing lighter than its light key, that
-    rule's own stop, ``pure_distillate``, comes later, after round 0."""
     build = _neutral_build(tmp_path, [("W2", "distillate"), ("W3", "bottoms")])
     assert stg.overhead_draw(build, "Q1", _product("N3")) == "bottoms"
 
@@ -2025,9 +1854,6 @@ def test_a_binary_columns_heavier_component_drawn_at_the_bottom_takes_the_bottom
 def test_a_product_that_leaves_at_the_bottom_through_a_pump_and_a_cooler_is_traced(
     tmp_path,
 ):
-    """A column of Alpha, Beta and Gamma whose product Beta leaves at the bottom: the draw
-    is traced up through the pump and the cooler to the bottoms, whose role the check
-    returns (H6)."""
     build = _neutral_build(
         tmp_path,
         [("W2", "distillate"), ("W3", "bottoms")],
@@ -2068,12 +1894,8 @@ def test_a_product_at_the_top_passes_also_through_a_cooler(tmp_path, role):
 def test_a_product_at_the_bottom_passes_the_loop_stage_to_the_bottom_rule(
     chain, tmp_path
 ):
-    """Amendment 21A, 21A.1, point 2, with H6: the sheet's product moves to the column's
-    bottoms, as its heavier key. Stage ``loop`` no longer stops before HYSYS opens: the
-    column part starts the column by the rule for a product at the bottom
-    (``start_rule``), and the stand-in builds it."""
     sheet = json.loads((ORACLE2 / "answers.json").read_text(encoding="utf-8"))
-    bottoms = "11"  # the crop's column bottoms, S11
+    bottoms = "11"
     sheet["product"]["stream"] = bottoms
     sheet["product"]["component"] = "Toluene"
     sheet["product"]["purity"]["location"]["label"] = bottoms
@@ -2086,14 +1908,10 @@ def test_a_product_at_the_bottom_passes_the_loop_stage_to_the_bottom_rule(
     assert not (chain.folder / "questions.json").exists()
     (path,) = (chain.folder / "loop").glob("*/start_pair.json")
     start = json.loads(path.read_text(encoding="utf-8"))
-    # the product is the heavy key, at the sheet's purity in the bottoms
     assert start["side"] == "bottom"
     assert start["keys"][1] == sheet["product"]["component"]
     assert start["x_bottoms"] == sheet["product"]["purity"]["value"]
     assert (path.parent / "built.hsc").is_file()
-
-
-# -- the D0 record's read terms in the claim (amendment 25, 25.1, item 9) --------------------
 
 
 def _read(object_: str, name: str, member: str, unit: str, **more: Any) -> dict:
@@ -2183,22 +2001,14 @@ READ_TERMS = {
         }
     ],
 }
-"""A stand-in completion block with a term of each kind that holds reads: a positive read,
-a zero read with an absolute tolerance (no ``of``), a balance (its total, its parts, and a
-relative tolerance whose ``of`` repeats the total), a zero read with components and a note
-whose relative ``of`` names other components, a read named twice, and a structure term with
-no read. The names are made up; the loop stage reads none of them."""
 EXPECTED_READS = [DUTY, BED, INLET, OUTLET, VENT, SIDE, SIDE_LIGHT]
 
 
 def _as_claimed(read: dict) -> dict:
-    """A read in the claim's format: the gate's ``Read`` dumped as JSON."""
     return {"components": None, "note": None, **read}
 
 
 def _record_with(chain, completion: dict) -> dict:
-    """The stand-in's D0 record with ``completion``'s blocks in place of its own, written
-    back before the loop stage reads it."""
     path = next((chain.folder / "d0").glob("*/d0_record.json"))
     record = json.loads(path.read_text(encoding="utf-8"))
     record["completion"] = {**(record.get("completion") or {}), **completion}
@@ -2214,7 +2024,6 @@ def _exported_claim(chain) -> dict:
 def test_the_d0_records_read_terms_each_once_in_the_records_order():
     record = {"completion": READ_TERMS}
     assert stg.d0_read_terms(record) == EXPECTED_READS
-    # copies: the claim shares no list with the record
     assert stg.d0_read_terms(record)[5]["components"] is not SIDE["components"]
 
 
@@ -2223,11 +2032,9 @@ def test_a_record_with_no_read_terms_gives_an_empty_list():
     assert stg.d0_read_terms({"completion": None}) == []
     only_structure = {"substitute_units": [{"invariant": [STRUCTURE_ONLY]}]}
     assert stg.d0_read_terms({"completion": only_structure}) == []
-    # what is not a block, an item, a term or a read is passed over, as the checker does
     odd = [None, {"invariant": [None, {"read": "S1"}, {"parts": {"a": DUTY}}]}]
     completion = {"substitute_units": {"x": 1}, "add_outlets": odd}
     assert stg.d0_read_terms({"completion": completion}) == []
-    # an absolute tolerance's ``of`` is no read term
     term = {"read": BED, "tolerance": {"rule": "absolute", "value": 1.0, "of": VENT}}
     assert stg.d0_read_terms(
         {"completion": {"add_outlets": [{"invariant": [term]}]}}
@@ -2256,14 +2063,6 @@ def test_on_a_record_with_no_read_terms_the_claim_has_none(chain):
 def test_the_exported_claim_passes_the_checkers_rules_a_to_c_when_the_tree_has_it(
     chain,
 ):
-    """25.1, item 9 (ii), on A-S1's seam (amendment 26, 26.2, item 2; A-S1's note at
-    e31e5a8): the claim that the real export writes, parsed by ``acceptance.check_claim``
-    against the places of the same run folder (its D0 record, the fork record's unit view,
-    the answers file), gives no problem line: rules (a) to (c) of R6 (the main
-    flowsheet's energy streams, the names beyond them, the extra reads) with the columns,
-    Recycles, feeds, products, component order and pin. Runs where the tree has the
-    checker with its seam (A-S1's f7d54e2 and after; not on this branch: the test runs in
-    the builds)."""
     ac = pytest.importorskip("sketch2sim.optim.acceptance")
     if not hasattr(ac, "check_claim") or not hasattr(ac, "d0_reads"):
         pytest.skip("the tree's checker has no seam check_claim with rule (c) of R6")
@@ -2278,19 +2077,12 @@ def test_the_exported_claim_passes_the_checkers_rules_a_to_c_when_the_tree_has_i
     )
     answers = json.loads((ORACLE2 / "answers.json").read_text(encoding="utf-8"))
     places = ac.places_from(record, unit_view, answers)
-    assert len(places.reads) == len(EXPECTED_READS)  # rule (c) has terms to hold
+    assert len(places.reads) == len(EXPECTED_READS)
     _, problems = ac.check_claim(export / "gate_inputs.json", places)
     assert problems == []
 
 
-# -- R-S1's step modules by their names written out (P-S1's request; amendment 25, 25.3) --
-
-
 def test_r_s1s_step_modules_are_imported_by_their_names_written_out():
-    """P-S1's request (its note at 08bef00 of ``sprint/p-s1-paper-tools``; amendment 25,
-    25.3, item 4): P-S1's audit of imports follows only a module name written in
-    the code, so ``_import_step`` names R-S1's two step modules in its imports and
-    computes no module name."""
     import ast
     import inspect
 
@@ -2322,14 +2114,10 @@ def test_a_step_module_on_the_tree_is_found_and_one_off_it_is_none(monkeypatch):
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.reaction_step", stand_in)
     monkeypatch.setattr(optim, "reaction_step", stand_in, raising=False)
     assert stg._import_step("reaction_step") is stand_in
-    # a module that this tree lacks (None in sys.modules: its import fails) is None
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.recycle_step", None)
     monkeypatch.delattr(optim, "recycle_step", raising=False)
     assert stg._import_step("recycle_step") is None
     assert stg._import_step("no_such_step") is None
-
-
-# -- a round's own HYSYS deadlines (amendment 24, 24.8, item 1) --------------------------
 
 
 def test_a_column_calls_hysys_deadlines_come_from_the_step_and_the_door():
@@ -2349,22 +2137,18 @@ def test_a_rounds_hysys_deadlines_by_its_kind():
         steps={"P": 500.0, "Q": 0.0},
         actions={"P": 300.0, "Q": 0.0},
     )
-    reset, save = 200.0, 100.0  # a reset's close and open; the checkpoint after a pass
-    # a free round: the longest of its actions (a write or a cap, a reset, the step)
+    reset, save = 200.0, 100.0
     assert bound("P", "free") == 500.0 + save
     assert bound("Q", "free") == reset + save
-    # the fixed menu: a reset and the part's action; a cap's write, or the part's raise
     assert bound("P", "reset_and_run") == reset + 300.0 + save
     assert bound("Q", "reset_and_run") == reset + save
     assert bound("P", "raise_cap_once") == reset + 300.0 + save
     assert bound("unknown", "free") == reset + save
-    # a part's own action before any round (amendment 76, 76.4, item 2 (d)): no reset
     assert bound("P", "fixed") == 300.0 + save
     assert bound("Q", "fixed") == save
 
 
 def round_deadlines_seen(monkeypatch) -> list:
-    """The ``round_hysys_s`` that the stage gives each engine it makes."""
     import inspect
 
     seen = []
@@ -2389,7 +2173,7 @@ def test_the_short_order_gives_the_engine_each_rounds_hysys_deadlines(
     code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
     assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
     (deadlines,) = seen
-    (column,) = chain.record["columns"].values()  # the stand-in's one column
+    (column,) = chain.record["columns"].values()
     trays = column.get("trays")
     release_s = templates.release_deadline_s(int(trays or 0), templates.load_defaults())
     w = release_s + writer.READ_BACK_S
@@ -2400,16 +2184,12 @@ def test_the_short_order_gives_the_engine_each_rounds_hysys_deadlines(
         "column": both,
         "open_loop": 0.0,
     }
-    # the short order offers the column step, both halves, in each of its parts
     assert deadlines.steps == {"round0": both, "column": both, "open_loop": both}
 
 
 def test_in_the_short_order_open_loop_fails_where_the_purity_goal_is_not_the_sheets(
     chain, monkeypatch
 ):
-    """The review of b-s1-ramp, finding 1: in the short order open_loop comes after the
-    one part column and reads the column as a later part does, so a purity goal left
-    off the sheet's (set off it here behind the pass test's back, made up) fails it."""
     given = stg.pass_open_loop
 
     def spoiled(report, recycles):
@@ -2428,11 +2208,6 @@ def test_in_the_short_order_open_loop_fails_where_the_purity_goal_is_not_the_she
 def test_the_save_fails_a_built_case_whose_column_has_no_active_purity_spec(
     chain, monkeypatch
 ):
-    """Amendment 82, 82.4, (p1): every part passed and the case's status reads
-    solved, but the column's purity specification is not active at the save (made
-    up: switched off behind the status read's back): the loop ends unsolved under
-    its own name, and no built case is saved."""
-
     def at_save(lookup, plan):
         chain.fake.specs["Benzene Purity"]["active"] = False
         return None
@@ -2444,7 +2219,6 @@ def test_the_save_fails_a_built_case_whose_column_has_no_active_purity_spec(
     result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
     assert result["solved"] is False
     assert result["stop_reason"] == stg.PURITY_INACTIVE_AT_SAVE
-    # loop_end logs solved as the check at the save leaves it (82.4, item 8)
     end = _loop_end(chain)
     assert end["solved"] is False and end["stop_reason"] == stg.PURITY_INACTIVE_AT_SAVE
     assert result["unsolved"]["purity_spec"] == "Benzene Purity"
@@ -2453,10 +2227,6 @@ def test_the_save_fails_a_built_case_whose_column_has_no_active_purity_spec(
 
 
 def test_the_purity_check_at_the_save_keeps_the_error_of_a_column_it_cannot_read():
-    """Amendment 82, 82.4, (p1), with the review of (p1) to (p3), note 3: the check at
-    the save reads the column's active specifications alone, so a column that cannot be
-    read fails it with the read's error, not as a column with none active (made-up
-    names)."""
     case = SimpleNamespace(spec_names={"purity": "the purity"}, column="the column")
 
     def column(*names):
@@ -2477,18 +2247,10 @@ def test_the_purity_check_at_the_save_keeps_the_error_of_a_column_it_cannot_read
     }
 
 
-# -- the answers a run does not use (amendment 26, 26.4, items 7 and 8) --------------------
-
-
 def test_with_the_agents_off_each_answer_that_fills_no_slot_is_listed_unused(chain):
-    """26.4, item 7: ``loop_result.json`` gains ``answers_unused``, one ``{"id",
-    "reason"}`` for each answer of the sheet that no slot holds, no derived entry names
-    and no accepted proposal cites. With the agents off the fallback cites only the
-    answers that fill slots, so it lists every answer of ``slots.json``'s ``unmapped``
-    (on the stand-in: three pressures of streams that fill no slot). It stops nothing."""
     del chain.hooks.loop["run_agent"]
     code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
-    assert code == command.EXIT["unsolved"]  # the tee stays open, as before
+    assert code == command.EXIT["unsolved"]
     out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
     result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
     slots = json.loads((out / "slots.json").read_text(encoding="utf-8"))
@@ -2499,10 +2261,6 @@ def test_with_the_agents_off_each_answer_that_fills_no_slot_is_listed_unused(cha
 
 
 class Recite(Harness):
-    """The stand-in's A1 cites the answer a17 (a stream's pressure that fills no slot)
-    for the column's top pressure, which it equals (2.5 bar): a value may cite any answer
-    of the sheet that it equals."""
-
     def __call__(self, **kwargs):
         if kwargs["agent"] != "reader" and kwargs["schema_name"] != "free_round_action":
             import dataclasses
@@ -2522,8 +2280,6 @@ class Recite(Harness):
 
 
 def test_with_the_agents_on_an_answer_that_an_accepted_value_cites_is_used(chain):
-    """26.4, item 7, with the agents on: the values agent gets the whole sheet and may
-    cite an answer that fills no slot; once its value is accepted the answer is used."""
     chain.hooks.loop["run_agent"] = Recite()
     code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
     assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
@@ -2535,9 +2291,6 @@ def test_with_the_agents_on_an_answer_that_an_accepted_value_cites_is_used(chain
 
 
 class Labels(Harness):
-    """The stand-in's A1 gives the tee's split as its own estimate under a ref of its
-    own choosing (part P5's model gave a label of its own), or with none."""
-
     def __init__(self, label):
         super().__init__()
         self.label = label
@@ -2561,9 +2314,6 @@ class Labels(Harness):
 def test_a26_an_llm_value_is_written_under_its_calls_id_not_the_models_ref(
     chain, label
 ):
-    """Amendment 26, 26.5, item 6 (a) (part P5's finding, PARTS.md row P5): whatever
-    ref A1 gives its own estimate, the tee's split is written under the harness's call
-    id of A1's call, which the code sets, and the write log names that call."""
     chain.hooks.loop["run_agent"] = Labels(label)
     code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
     assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
@@ -2574,12 +2324,6 @@ def test_a26_an_llm_value_is_written_under_its_calls_id_not_the_models_ref(
 
 
 def test_a26_round_0_writes_each_value_once_and_the_column_step_none_again(chain):
-    """Amendment 26, 26.5, item 6 (b) (part P5's second fault): in a run that solves
-    with no repair round, each slot whose value round 0 writes is written once, and no
-    later part writes one of them again. P5 ran at 5da8789, whose column step wrote
-    round 0's values again (its hold 4). This branch has had the column step's own
-    writes only since T9 (2eafb5f) and T9-r (a10539a), so the test guards the fault: it
-    passes before 26.5's change and after it."""
     code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
     assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
     out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
@@ -2599,10 +2343,6 @@ def test_a26_round_0_writes_each_value_once_and_the_column_step_none_again(chain
 
 
 def test_a_tees_split_is_refused_when_the_open_case_lists_its_products_otherwise(chain):
-    """B-S1's read-back of a tee's product order (amendment 75, 75.3, item 3): the
-    stand-in opens D0's case with the tee's products in the other order than D0's record
-    lists them; the stage's door reads that order before the fill's split, refuses the
-    split naming both orders, and never writes it."""
     ops = chain.record["structure_operations"]
     (tee,) = [name for name, op in ops.items() if op["type"] == "teeop"]
     seed = chain.fake.seed

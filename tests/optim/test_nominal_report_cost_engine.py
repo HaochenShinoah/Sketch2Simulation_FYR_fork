@@ -13,15 +13,13 @@ def test_the_report_imports_no_strict_cost_module():
 
 def test_the_study_rule_is_the_registered_one(monkeypatch):
     monkeypatch.setattr(metrics, "registered_costing", lambda: None, raising=False)
-    assert f2._full_study_selected({"study": True}) is False  # a chain process: no study
+    assert f2._full_study_selected({"study": True}) is False
     rule = {"full_study_selected": lambda settings: settings.get("study") is True}
     monkeypatch.setattr(metrics, "registered_costing", lambda: rule, raising=False)
     assert f2._full_study_selected({"study": True}) is True and f2._full_study_selected({}) is False
 
 
 def test_the_purge_figure_prints_null_with_its_flag():
-    # a regression guard: the report printed a null purge figure with its flag before
-    # D3 too; every other column holds a number, so the null is the purge column's
     flag = "SYNTHETIC flag: the purge's combustion potential is not computed"
     flux = {"scope1_fired": 1.0, "scope1_steam": 2.0, "scope2": 3.0, "process": 4.0, "purge_combustion": None}
     row = {
@@ -32,5 +30,5 @@ def test_the_purge_figure_prints_null_with_its_flag():
     point = types.SimpleNamespace(subject={"eval_id": 7}, verify=row)
     text = f2._engineering_section(types.SimpleNamespace(front=[point]))
     carbon = next(line for line in text.splitlines() if line.startswith("| 7 |"))
-    assert carbon == "| 7 | 1 | 2 | 3 | 4 | unavailable | 5 | 6 |"  # the purge column alone: null
+    assert carbon == "| 7 | 1 | 2 | 3 | 4 | unavailable | 5 | 6 |"
     assert "SYNTHETIC flag: the purge's combustion potential is not computed" in text

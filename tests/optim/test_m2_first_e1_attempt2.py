@@ -20,7 +20,6 @@ legacy_handoff = original_transfer.handoff
 
 
 def load_program(program):
-    # A normal module import loads declarations; the reviewed entry is never called.
     spec = importlib.util.spec_from_file_location("_e1_layout_standin", program)
     host = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(host)
@@ -53,7 +52,6 @@ def test_executing_program_selects_only_its_own_published_locations(
 ):
     from sketch2sim.optim import m2_driver as m
 
-    # Check the actual source locations, independent of all temporary fixture roots.
     host = load_program(m.run6.ROOT / "tools/hysys_probes" / host_name)
     monkeypatch.setitem(sys.modules, "hysys_owner_first_e1_host", host)
     monkeypatch.setitem(sys.modules, "__main__", host)
@@ -85,8 +83,6 @@ def replacement(tmp_path, monkeypatch):
     program.parent.mkdir(parents=True)
     program.write_bytes((r.ROOT / relative).read_bytes())
     host = load_program(program)
-    # Rebase the host and M2 storage roots. Its real source filename, claim name
-    # and reservation are determined by the production declarations.
     monkeypatch.setattr(r, "ROOT", root)
     monkeypatch.setattr(r, "HOST_LOGS", logs)
     monkeypatch.setattr(host, "LOG_ROOT", logs)
@@ -98,9 +94,6 @@ def replacement(tmp_path, monkeypatch):
         assert tmp_path in candidate.parents
         return candidate
 
-    # Only filesystem transport, external marker state and the loader installation
-    # are simulated here. Both admission functions and the signed claim, context,
-    # phase, event and historical receipt validators are their real implementations.
     monkeypatch.setattr(host, "path", local_path)
     monkeypatch.setattr(host, "both_markers_absent", lambda: True)
     monkeypatch.setattr(r, "__loader__", host.SourceLoader({}))

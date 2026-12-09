@@ -52,9 +52,6 @@ def only_standins(monkeypatch, tmp_path):
     ):
         monkeypatch.setattr(producer, name, no_native)
     assert sha(evidence.DRIVER) == evidence.DRIVER_SHA256
-    # Keep the fake release private to this test process and its temporary roots.
-    # A later registry publication or D1 change must not turn a synthetic
-    # regression into a claim about the historical native inputs.
     monkeypatch.setattr(producer, "LIVE_LOG_ROOT", tmp_path / "unused-fake-host")
     monkeypatch.setattr(producer, "LIVE_RUN_ROOT", tmp_path / "unused-fake-case")
     monkeypatch.setattr(producer, "LIVE_MARKER", tmp_path / "unused-fake-marker")
@@ -84,7 +81,6 @@ def _copy(earlier, dest):
 
 
 def emit_run4_journal(plan, out, private, protocol, record, match, beds, *, offset=0.0):
-    """Run the released D1 executor and journal on a temp-only, explicitly seeded case."""
     from sketch2sim.optim import spec_manifest
     from tests.optim import standin_completed_case as st
     from tests.optim.test_specification_exec import TIMEOUTS, inject_held_stoichiometry
@@ -604,7 +600,6 @@ def test_ordered_raw_producer_reads_cannot_be_repinned_as_success(tmp_path, chan
         del rows[first(release, "solver.IsSolving.get")]
     elif change == "poll-count":
         rows[first(release, "solver.IsSolving.get")]["record"]["result"] = True
-        # Repeating a recorded idle read too early contradicts the genuine poll count.
         for i in delay(release, "solver.IsSolving.get"):
             rows[i]["record"]["result"] = False
     elif change == "inactive-gate":
@@ -633,7 +628,6 @@ def test_ordered_raw_producer_reads_cannot_be_repinned_as_success(tmp_path, chan
         extra["record"]["block"] = "lookup"
         extra["record"]["result"] = -32767
         rows.append(extra)
-    # A reordered or repeated call must fail on its meaning even with fresh, valid stamps.
     for i, row in enumerate(rows):
         row["t_s"] = i + 1
     encoded = [json.dumps(row) for row in rows]
@@ -774,7 +768,6 @@ def test_public_native_gate_has_no_caller_selected_location_or_start(
 
 
 def _stage_audit_boundary(tmp_path, monkeypatch):
-    """Supply the adapter with labelled test files, never a real owner publication."""
     from sketch2sim.optim import m2_driver as m
     from sketch2sim.optim import m2_run4_evidence as r
     from tools.hysys_probes import hysys_cs4_run4_d1 as producer
@@ -814,7 +807,7 @@ def _stage_audit_boundary(tmp_path, monkeypatch):
     summary = batch / "protocol/summary.json"
     doc = json.loads(summary.read_bytes())
     doc["evidence"] = (
-        "HYSYS"  # Exercise the consumer of a successful audit, injected below.
+        "HYSYS"
     )
     registered = batch / "probe16_cs4_oracle.json"
     private = m1 / "run4" / registered.name
@@ -870,7 +863,6 @@ def _stage_audit_boundary(tmp_path, monkeypatch):
             "source_copy": receipts[str(reference)],
         },
     )
-    # These deliberate placeholders cannot satisfy the real frozen verifier.
     for name in (
         "stdout.txt",
         "stderr.txt",
@@ -984,7 +976,6 @@ def test_first_e1_and_search_commands_take_the_versioned_base_through_d15(
     from tools.hysys_probes import hysys_cs4_m2_first_e1 as first
     from tools.hysys_probes import hysys_cs4_m2_search as search
 
-    # The public test port accepts only a project scratch tree and the real fake process table.
     monkeypatch.setattr(m, "PROJECT", tmp_path)
     scratch = tmp_path / "logs/codex_work/scratch/one"
     scratch.mkdir(parents=True)

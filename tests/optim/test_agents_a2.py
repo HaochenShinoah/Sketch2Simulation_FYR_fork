@@ -44,8 +44,6 @@ def spec_of(ids, bounds=None, held=()):
 
 
 def screening(scores, *, r=4, survived=None, usable=USABLE, skipped=None):
-    """A made-up phase-0 result: the score of each variable is its normalized mu* on the
-    first usable metric; the other metrics get a half and a quarter of it."""
     variables = tuple(scores)
     survived = {v: r for v in variables} | dict(survived or {})
     weights = (1.0, 0.5, 0.25)
@@ -82,9 +80,6 @@ def ctx(tmp_path):
     return make
 
 
-# -- d <= 6 ------------------------------------------------------------------------------
-
-
 def test_small_d_keeps_every_variable_and_may_choose_log_scales(ctx):
     ids = ("HX-1_T", "FL-1_P", "TEE-1_split", "COL-1_reflux")
     spec = spec_of(ids, {"TEE-1_split": (0.1, 0.9), "HX-1_T": (-10.0, 50.0)})
@@ -112,11 +107,8 @@ def test_small_d_dropping_a_variable_is_rejected_and_corrected(ctx):
     assert "every searched variable stays active; missing: C" in fake.calls[1]["user_prompt"]
 
 
-# -- d > 6 ---------------------------------------------------------------------------------
-
-
 IDS10 = tuple(f"V{i}" for i in range(1, 11))
-SCORES10 = {v: round(1.0 - 0.09 * i, 3) for i, v in enumerate(IDS10)}  # V1 highest ... V10 lowest
+SCORES10 = {v: round(1.0 - 0.09 * i, 3) for i, v in enumerate(IDS10)}
 
 
 def test_large_d_keeps_six_to_eight_of_the_first_eight(ctx):
@@ -146,8 +138,8 @@ def test_each_keep_rule_breach_is_fed_back(ctx, bad, expected):
 
 def test_under_sampled_and_no_mu_variables_must_be_kept(ctx):
     scores = dict(SCORES10)
-    scores["V10"] = None  # no mu* on any usable metric
-    result = screening(scores, survived={"V9": 1})  # V9: 1 of 4 effects survived
+    scores["V10"] = None
+    result = screening(scores, survived={"V9": 1})
     spec = spec_of(IDS10)
     frame = a2.frame_of(result, spec)
     assert frame.forced == ("V9", "V10") and frame.ranked[-1] == "V9"
@@ -156,7 +148,6 @@ def test_under_sampled_and_no_mu_variables_must_be_kept(ctx):
     assert "must keep (under-sampled or without mu*): V9, V10" in fake.calls[1]["user_prompt"]
     assert e4.active_variables == IDS10[:6] + ("V9", "V10")
     assert e4.rules["V9"] == "fewer than half of its r effects: kept" and e4.rules["V10"] == NO_MU_RULE
-    # the default keeps the same must-keep variables, with the same texts
     default = default_e4(result, spec)
     assert {"V9", "V10"} <= set(default.active_variables)
     assert default.rules["V9"] == e4.rules["V9"] and default.rules["V10"] == e4.rules["V10"]
@@ -209,14 +200,11 @@ def test_the_built_fields_pass_build_config():
     assert list(config.active_variables) == list(IDS10[:7]) and config.scaling == {"V3": "log"}
 
 
-# -- fallback and not called ---------------------------------------------------------------
-
-
 def _same_as_default(e4, result, spec):
     default = default_e4(result, spec)
     assert e4.active_variables == default.active_variables
     assert dict(e4.scaling) == dict(default.scaling)
-    assert e4.source == "fallback" and default.source == "default"  # labelled, not the rule
+    assert e4.source == "fallback" and default.source == "default"
     assert {k: v for k, v in e4.rules.items() if not k.startswith("a2_")} == dict(default.rules)
 
 
@@ -267,12 +255,7 @@ def test_the_schema_is_strict():
     assert strict_schema_problems(a2.SCHEMA) == []
 
 
-# -- inside the stand-in four-phase search -------------------------------------------------
-
-
 def _answer_from_prompt(fake):
-    """A model stand-in that follows the prompt: the first six of the offer plus the
-    must-keep ones (or every variable when d <= 6)."""
     prompt = fake.calls[-1]["user_prompt"]
     offer = re.search(r"May choose from \(ranked, highest first\): (.*)\.", prompt)
     if offer is None:
@@ -304,21 +287,19 @@ def test_a2_drives_e4_in_the_stand_in_four_phase_search(tmp_path, monkeypatch, n
     (tmp_path / "search").mkdir()
     record = SearchRecord(tmp_path / "search")
     if "e4_chooser" in inspect.signature(loop.run_search).parameters:
-        result = dispatch(port, record, settings, e4_chooser=chooser)  # A-S3's hook, after merge 1
+        result = dispatch(port, record, settings, e4_chooser=chooser)
     else:
-        monkeypatch.setattr(loop, "default_e4", chooser)  # the same call site, before the hook
+        monkeypatch.setattr(loop, "default_e4", chooser)
         result = dispatch(port, record, settings)
     stored = record.get("e4")
     assert stored["source"] == "llm" and stored["rules"]["kept"].startswith("A2:")
-    assert result.e4.active_variables == ids[:6]  # U7 has the smallest effect
+    assert result.e4.active_variables == ids[:6]
     assert result.stop_rule is not None and len(fake.calls) == 1
     (a2_record,) = read_records(tmp_path / "agents")
     assert a2_record["source"] == "llm" and stored["rules"]["a2_call_id"] == a2_record["call_id"]
     origins = {row["origin"] for row in port.rows}
     assert {"base", "screening", "init"} <= origins
 
-
-# -- the chooser never raises inside a run (A-S3's request) ---------------------------------
 
 from sketch2sim.optim.agents import _harness as h  # noqa: E402
 from sketch2sim.optim.engine.config import E4Fields  # noqa: E402

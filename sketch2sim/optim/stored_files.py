@@ -11,7 +11,7 @@ __all__ = ["StoredFileError", "plain_path", "single_invocation", "stable_reader"
 
 
 class StoredFileError(ValueError):
-    """A stored file or manifest that cannot be read as it must be."""
+    pass
 
 
 def _require(ok: bool, detail: str) -> None:
@@ -20,8 +20,6 @@ def _require(ok: bool, detail: str) -> None:
 
 
 def plain_path(path: str | os.PathLike[str]) -> Path:
-    """The absolute path, refused when it is redirected: a ``..`` part, a link or a
-    reparse point on the way, or a regular file with more than one name."""
     path = Path(path).absolute()
     _require(path.resolve() == path and ".." not in path.parts, f"redirected path: {path}")
     for part in (path, *path.parents):
@@ -40,7 +38,6 @@ def plain_path(path: str | os.PathLike[str]) -> Path:
 
 
 def single_invocation(manifest: Any, run_id: str) -> Mapping[str, Any]:
-    """The invocation of ``run_manifest.json`` whose ``run_id`` is ``run_id``."""
     _require(
         isinstance(manifest, dict)
         and isinstance(manifest.get("invocations"), list)
@@ -62,7 +59,6 @@ def single_invocation(manifest: Any, run_id: str) -> Mapping[str, Any]:
 
 @contextmanager
 def stable_reader(path: str | os.PathLike[str], *, rename: bool = False) -> Iterator[BinaryIO]:
-    """Open ``path`` for reading, denying writes and replacement while it is open."""
     path = plain_path(path)
     if os.name != "nt":
         raise StoredFileError("Windows share-read is required for the custody of stored files")
@@ -72,7 +68,7 @@ def stable_reader(path: str | os.PathLike[str], *, rename: bool = False) -> Iter
     handle = _winapi.CreateFile(
         str(path),
         _winapi.GENERIC_READ | (0x10000 if rename else 0),
-        1,  # FILE_SHARE_READ: others may read, nobody may write or replace
+        1,
         0,
         _winapi.OPEN_EXISTING,
         0,

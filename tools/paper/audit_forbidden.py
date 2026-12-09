@@ -43,14 +43,10 @@ SKIPPED_DIRS: tuple[str, ...] = (
     ".ruff_cache",
     "node_modules",
 )
-"""Folders never walked in the working-tree mode (``--exclude`` adds more)."""
 
 MASK = "***"
 SHORT_ENTRY = 3
-"""An entry shorter than this many characters is named (by its line number) in a
-warning: it will hit almost everywhere."""
 MAX_MEMBER_BYTES = 64 * 1024 * 1024
-"""A zip member larger than this is not unpacked (counted as binary)."""
 NULL_OID = "0" * 40
 SUBMODULE_MODE = "160000"
 
@@ -64,24 +60,20 @@ _BOMS: tuple[tuple[bytes, str], ...] = (
 
 
 class AuditError(Exception):
-    """A refusal (exit 2). Its text is masked before it is printed."""
+    pass
 
 
 @dataclass(frozen=True)
 class Entry:
     line: int
-    """The entry's line number in the list file (1-based)."""
     text: str
 
 
 @dataclass(frozen=True)
 class Hit:
     where: str
-    """The file as printed (entries already masked), with a ref or a member if any."""
     line: int | None
-    """The line number in the file; None for a hit in a file or folder name."""
     entry: int
-    """The entry's line number in the list file."""
     note: str = ""
 
     def text(self) -> str:
@@ -97,7 +89,6 @@ class Report:
     files: int = 0
     binary: list[str] = field(default_factory=list)
     mixed: int = 0
-    """Files that are not valid UTF-8, searched in both readings."""
     members: int = 0
     unreadable: list[str] = field(default_factory=list)
     _seen: set[Hit] = field(default_factory=set, repr=False)
@@ -109,9 +100,6 @@ class Report:
                 self.hits.append(hit)
 
 
-# -- the list ------------------------------------------------------------------------------
-
-
 def _inside(path: Path, folder: Path) -> bool:
     try:
         path.relative_to(folder)
@@ -121,12 +109,10 @@ def _inside(path: Path, folder: Path) -> bool:
 
 
 def _lines(text: str) -> list[str]:
-    """Lines as git counts them: split at each line feed, a carriage return dropped."""
     return [line[:-1] if line.endswith("\r") else line for line in text.split("\n")]
 
 
 def _list_text(data: bytes) -> str | None:
-    """The list file's one reading: a byte-order mark, else UTF-8, else cp1252."""
     for bom, encoding in _BOMS:
         if data.startswith(bom):
             return data.decode(encoding, errors="replace")
@@ -139,8 +125,6 @@ def _list_text(data: bytes) -> str | None:
 
 
 def read_list(path: str | os.PathLike[str]) -> tuple[list[Entry], str]:
-    """The entries of the list file and the file's SHA-256 (refused when unreadable or
-    empty). No error text holds anything of an entry."""
     file = Path(path)
     if not file.is_file():
         raise AuditError(f"the list file {file} does not exist")
@@ -164,7 +148,6 @@ def check_list_place(
     searched: Sequence[str | os.PathLike[str]],
     repo: str | os.PathLike[str] | None,
 ) -> None:
-    """The list lies outside the repository and outside every searched path."""
     where = Path(list_path).resolve()
     if repo is not None and _inside(where, Path(repo).resolve()):
         raise AuditError(
@@ -176,14 +159,7 @@ def check_list_place(
             raise AuditError(f"the list file lies inside the searched path {path}")
 
 
-# -- decoding and matching ---------------------------------------------------------------------
-
-
 def decode_texts(data: bytes) -> tuple[list[str] | None, str]:
-    """Every reading of the bytes that is searched, and the encoding: one text for a
-    byte-order mark or valid UTF-8; for bytes that are not valid UTF-8 both UTF-8 (bad
-    bytes replaced) and cp1252 (``mixed``); None for bytes with a NUL byte and no
-    byte-order mark (``binary``)."""
     for bom, encoding in _BOMS:
         if data.startswith(bom):
             return [data.decode(encoding, errors="replace")], encoding
@@ -196,14 +172,11 @@ def decode_texts(data: bytes) -> tuple[list[str] | None, str]:
 
 
 def decode_text(data: bytes) -> tuple[str | None, str]:
-    """The first reading of :func:`decode_texts`."""
     texts, encoding = decode_texts(data)
     return (texts[0] if texts else None), encoding
 
 
 class Matcher:
-    """Finds the entries in a text; masks them in anything printed."""
-
     def __init__(self, entries: Sequence[Entry], *, case_sensitive: bool) -> None:
         self.entries = list(entries)
         self.case_sensitive = case_sensitive
@@ -215,7 +188,6 @@ class Matcher:
         return text if self.case_sensitive else text.casefold()
 
     def in_text(self, text: str) -> list[tuple[int, int]]:
-        """``(line number, entry line)`` of every hit, one per entry and line."""
         folded = self._fold(text)
         present = [i for i, key in enumerate(self._keys) if key in folded]
         if not present:
@@ -232,8 +204,6 @@ class Matcher:
         return [e.line for e, key in zip(self.entries, self._keys, strict=True) if key in folded]
 
     def mask(self, text: str) -> str:
-        """Every entry masked, whatever its case; a text in which a variant of an entry
-        is still found (case folding that changes a letter's length) is masked whole."""
         for pattern in self._masks:
             text = pattern.sub(MASK, text)
         folded = text.casefold()
@@ -241,7 +211,6 @@ class Matcher:
 
 
 def _scan_zip(data: bytes, where: str, matcher: Matcher, report: Report, note: str) -> bool:
-    """Search the members of a zip container; False when the bytes are no usable zip."""
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             for info in archive.infolist():
@@ -265,8 +234,6 @@ def _scan_zip(data: bytes, where: str, matcher: Matcher, report: Report, note: s
 
 
 def _scan_bytes(data: bytes, where: str, matcher: Matcher, report: Report, note: str = "") -> None:
-    """Search one file's bytes (both readings of bytes that are not UTF-8; a zip
-    container's members)."""
     report.files += 1
     texts, encoding = decode_texts(data)
     if texts is None:
@@ -282,9 +249,6 @@ def _scan_bytes(data: bytes, where: str, matcher: Matcher, report: Report, note:
 
 def _name_hits(name: str, where: str, matcher: Matcher, note: str = "") -> list[Hit]:
     return [Hit(where, None, e, note) for e in matcher.in_name(name)]
-
-
-# -- the three modes ------------------------------------------------------------------------------
 
 
 def _shown(path: Path) -> str:
@@ -325,7 +289,6 @@ def audit_tree(
     *,
     excludes: Sequence[str] = (),
 ) -> Report:
-    """Search every file under ``paths`` in the working tree."""
     report = Report()
     for given in paths:
         path = Path(given)
@@ -362,7 +325,6 @@ def _git(repo: Path, *args: str, stdin: bytes | None = None) -> bytes:
 
 
 def _pathspecs(paths: Sequence[str | os.PathLike[str]], repo: Path) -> list[str]:
-    """Each PATH relative to the repository's top folder (as git takes it)."""
     out = []
     for given in paths:
         path = Path(given)
@@ -376,7 +338,6 @@ def _pathspecs(paths: Sequence[str | os.PathLike[str]], repo: Path) -> list[str]
 
 
 def _blobs(repo: Path, oids: Sequence[str]) -> dict[str, bytes]:
-    """The contents of these objects, read with one ``git cat-file --batch``."""
     wanted = list(dict.fromkeys(oids))
     if not wanted:
         return {}
@@ -402,7 +363,6 @@ def audit_ref(
     repo: Path,
     excludes: Sequence[str] = (),
 ) -> Report:
-    """Search the files of ``ref`` under ``paths`` without a checkout."""
     specs = _pathspecs(paths, repo)
     listing = _git(repo, "ls-tree", "-r", "-z", ref, "--", *specs)
     entries = [item for item in listing.split(b"\x00") if item]
@@ -430,8 +390,6 @@ _HUNK = re.compile(rb"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
 def _diff_path(raw: bytes) -> str | None:
-    """The path of a ``---``/``+++`` header (None for /dev/null); git's C-style quotes
-    and the tab it puts after a name with a space are undone."""
     text = raw.rstrip(b"\r").rstrip(b"\t")
     if text.startswith(b'"') and text.endswith(b'"') and len(text) >= 2:
         text = text[1:-1].decode("unicode_escape").encode("latin-1")
@@ -442,7 +400,6 @@ def _diff_path(raw: bytes) -> str | None:
 
 
 def _line_texts(raw: bytes) -> list[str]:
-    """The readings of one diff line: UTF-8, or both UTF-8 and cp1252 when it is not."""
     try:
         return [raw.decode("utf-8")]
     except UnicodeDecodeError:
@@ -450,7 +407,6 @@ def _line_texts(raw: bytes) -> list[str]:
 
 
 def _raw_changes(repo: Path, diff: str, specs: Sequence[str]) -> list[dict[str, str]]:
-    """``git diff --raw -z``: each changed file's status, modes, objects and paths."""
     output = _git(repo, "diff", "--raw", "-z", "--no-abbrev", "-M", diff, "--", *specs)
     parts = output.split(b"\x00")
     changes = []
@@ -493,9 +449,6 @@ def audit_diff(
     include_removed: bool = False,
     excludes: Sequence[str] = (),
 ) -> Report:
-    """Search what ``git diff RANGE`` adds: every changed file's name, the added lines,
-    and the whole new version of a changed file whose lines git does not show (and the
-    removed lines and old versions, if asked)."""
     specs = _pathspecs(paths, repo)
     report = Report()
     changes = [
@@ -504,7 +457,6 @@ def audit_diff(
         if not _any_part_excluded(c["new_path"], excludes)
         and not _any_part_excluded(c["old_path"], excludes)
     ]
-    # the lines git shows
     output = _git(repo, "diff", "--no-color", "--no-ext-diff", "-M", "--unified=0", diff, "--", *specs)
     shown_new: set[str] = set()
     shown_old: set[str] = set()
@@ -553,7 +505,6 @@ def audit_diff(
         elif raw.startswith(b" "):
             old_line += 1
             new_line += 1
-    # the names, and the whole versions git shows no lines of
     wanted: list[tuple[str, str, str]] = []
     for c in changes:
         deleted = c["status"].startswith("D")
@@ -574,11 +525,8 @@ def audit_diff(
     for oid, path, note in wanted:
         before = report.files
         _scan_bytes(contents[oid], matcher.mask(path), matcher, report, note)
-        report.files = before  # counted above, by its name
+        report.files = before
     return report
-
-
-# -- the command line -----------------------------------------------------------------------------
 
 
 def _repo_root(given: str | None) -> Path | None:
@@ -638,7 +586,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         git_mode = bool(args.ref or args.diff)
         if git_mode and repo is None:
             raise AuditError("--ref and --diff need a git repository (give --repo)")
-        entries, digest = read_list(args.list)  # read first: every refusal after it is masked
+        entries, digest = read_list(args.list)
         held["matcher"] = matcher = Matcher(entries, case_sensitive=args.case_sensitive)
         check_list_place(args.list, [] if git_mode else args.paths, repo)
         for entry in entries:

@@ -13,8 +13,6 @@ from sketch2sim.optim.settings.loader import TEMPLATE_PATH, load_settings, run_c
 
 
 def main(argv: list[str] | None = None) -> int:
-    # Workbook text (units such as m³, currencies such as €) must not crash the
-    # report on a console or pipe whose code page lacks them (the fork's pattern).
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(errors="replace")

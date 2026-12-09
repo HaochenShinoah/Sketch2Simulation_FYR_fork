@@ -37,9 +37,6 @@ def sha(path) -> str:
 
 
 def private_uses(path: Path) -> list[str]:
-    """Every use of a step module's private name in a driver: through any alias the module is bound to (``import
-    ... as rs``, ``from sketch2sim.optim import reaction_step as rs``), by attribute or by ``getattr``; and any private
-    name imported from a step module."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
     aliases: set[str] = set()
     found: list[str] = []
@@ -70,7 +67,6 @@ def private_uses(path: Path) -> list[str]:
 
 def test_the_driver_calls_no_private_function_of_a_step() -> None:
     assert private_uses(DRIVER) == []
-    # the check finds the pattern this driver removed: probe 30c's resize called the step's internals through an alias
     earlier = private_uses(ROOT / "tools" / "hysys_probes" / "hysys_r_s1_probe30c_composition.py")
     assert {"rs._Steps", "rs._size", "rs._target", "rs._known", "rs._number", "reaction_step._number"} <= set(earlier)
 
@@ -81,7 +77,6 @@ LIMIT = {"id": "lim-1", "quantity": "temperature", "location": {"kind": "unit", 
 
 
 def stand_in_record() -> dict:
-    """Probe 23's stand-in D0 record with one plug-flow bed of the invented reaction's reactor and its species."""
     record = d0_record()
     record["component_order"] = [*record["component_order"], *h.ORDER]
     record["completion"]["substitute_units"] = [{"unit_id": "RX-9", "member": "conversion_reactor_as_pfr", "objects": [
@@ -109,9 +104,9 @@ def setup(tmp_path, monkeypatch):
             "--runs-root", str(tmp_path / "runs"), "--run-name", "z", "--marker", str(tmp_path / "notes" / "HYSYS_IN_USE_R-S1.md"),
             "--protected", *pairs]
     calls: list = []
-    states: dict = {}  # the stand-in's Recycle states follow the closures
-    split_held: list = []  # the solver's state at each tee split's write
-    steps: dict = {}  # (mode, max_passes) -> a result that replaces the passing one
+    states: dict = {}
+    split_held: list = []
+    steps: dict = {}
     original_write = driver.apply_write
 
     def apply_write(block, w, tol=1e-6):
@@ -180,7 +175,7 @@ def test_the_long_order_runs_its_parts_in_order(setup) -> None:
     assert "failed_part" not in record and record["held_at_quit"] is False
     assert all(w["ok"] for w in record["round0_writes"]) and not [w for w in record["round0_writes"] if w["member"] == "SplitsValue"]
     assert len(record["round0_splits"]) == 3 and all(w["ok"] for w in record["round0_splits"])
-    assert setup.split_held == [False, False, False]  # every split written with the solver free, after the release
+    assert setup.split_held == [False, False, False]
     steps = sorted(p.name for p in (tmp / "runs" / "z" / "steps").iterdir())
     assert steps == ["1_recycle.json", "2_reaction.json", "3_recycle.json", "4_recycle.json", "5_reaction.json",
                      "6_recycle.json", "7_reaction.json"]
@@ -247,7 +242,7 @@ def test_each_pass_test_ends_the_run_at_its_part(setup, case, part) -> None:
 
 
 def test_part_6_reads_each_beds_own_sizing_not_the_end_snapshot(setup) -> None:
-    setup.steps[("closed_loop", 1)] = _not("closed_loop", 1, ok=False, met=False, settled=False)  # sizings_met stays true
+    setup.steps[("closed_loop", 1)] = _not("closed_loop", 1, ok=False, met=False, settled=False)
     assert setup.driver.main(setup.args) == 0
     record = read_record(setup.tmp)
     assert next(p for p in record["parts"] if p["part"] == "reaction_resize")["passed"] is True
@@ -275,8 +270,6 @@ def test_refusals_come_before_the_marker(setup, monkeypatch, case) -> None:
     assert driver.main(args) == 2 and calls == [] and not (tmp / "runs" / "z").exists()
     assert not (tmp / "notes" / "HYSYS_IN_USE_R-S1.md").exists()
 
-
-# -- the general step on the topology of the bench D0 record (P3-3's d0_record.json, connections only) ----------------
 
 OPS = {
     "Toluene Storage Drum": ("tankop", ["Fresh toluene", "Toluene-rich column-bottoms recycle RCY", "Feed-pump discharge return to storage RCY"], ["Toluene feed-pump suction", "V-101 Vent"]),
@@ -324,7 +317,6 @@ def test_on_the_bench_topology_the_loop_test_gives_the_split_the_bench_named_by_
 def test_on_the_bench_topology_the_cold_seeds_copy_the_fresh_feeds() -> None:
     record = bench_topology()
     streams = {s: EstimateStream() for op in record["structure_operations"].values() for s in (*op["feeds"], *op["products"])}
-    # invented numbers: only which stream the rule copies is tested; the pumped line is known, and an estimate reaches it
     known(streams["Fresh hydrogen joining the feed-preheater inlet line"], 20.0, 1000.0, 10.0, [0.0, 0.9, 0.1, 0.0])
     known(streams["Fresh toluene"], 20.0, 100.0, 5.0, [1.0, 0.0, 0.0, 0.0])
     known(streams["Pumped toluene to the combined-feed line"], 50.0, 1100.0, 40.0, [1.0, 0.0, 0.0, 0.0])

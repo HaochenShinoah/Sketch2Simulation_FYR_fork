@@ -13,9 +13,6 @@ from sketch2sim.optim.spec_loop import verified_calls as vc
 ROOT = Path(__file__).resolve().parents[2]
 AUDIT_TOKENS = ROOT / "tools" / "paper" / "no_cs4_tokens.txt"
 
-# The guard list of task 5 (j): the case's name, its unit tags, its run ids (matched at a
-# boundary, without regard to case), and its component names (matched anywhere, without
-# regard to case, so that a member such as "<Component>Value" is caught too).
 CASE_NAMES = ("cs4", "HDA", "probe11", "probe16")
 UNIT_TAGS = tuple(
     f"{tag}{sep}{number}"
@@ -46,8 +43,6 @@ WORDS = (
 
 
 def _bounded(token: str) -> re.Pattern[str]:
-    """A token at a boundary: no letter or digit beside a letter at its ends, no digit
-    beside a digit (the audit's rule, so that a tag with a suffix letter still matches)."""
     head = token[0]
     tail = token[-1]
     before = (
@@ -95,7 +90,6 @@ def _registry(*members: Member) -> Registry:
 
 
 def test_the_shipped_csv_is_current():
-    """The committed file equals the rendering of the shipped registry."""
     assert vc.PATH == Path(vc.__file__).with_name("verified_calls.csv")
     assert vc.PATH.is_file()
     assert vc.check() == []
@@ -110,8 +104,6 @@ def test_one_row_per_distinct_entry_of_the_shipped_registry():
 
 
 def test_the_rows_hold_nothing_else_of_an_entry():
-    """A stand-in registry's ids, conditions, results, probes and sections appear nowhere
-    in the rows or in their text."""
     registry = _registry(
         _entry(
             "kind_a",
@@ -242,12 +234,9 @@ def test_the_command_writes_and_checks(tmp_path, capsys):
 
 
 def test_the_extract_names_no_case_thing():
-    """No name of the guard list stands in the shipped file, and no number stands alone
-    in it (a digit only inside a member's name)."""
     text = vc.PATH.read_bytes().decode("utf-8")
     assert _case_hits(text) == []
     assert not re.search(r"(?<![A-Za-z0-9_.])\d", text)
-    # the guard itself finds what it looks for
     assert _case_hits("kind,BenzenePurity,get,verified\nkind,T-101A.Duty,get,tlb") == [
         "T-101",
         "benzene",
@@ -255,8 +244,6 @@ def test_the_extract_names_no_case_thing():
 
 
 def test_no_token_of_the_audit_list_when_the_tree_has_it():
-    """On a tree that holds P-S1's token list (the integration branch), none of its
-    name, path, hash-only or species tokens stands in the extract (the audit's rule)."""
     if not AUDIT_TOKENS.is_file():
         pytest.skip("tools/paper/no_cs4_tokens.txt is not in this tree")
     tokens = []

@@ -60,7 +60,7 @@ KEY_LIKE = re.compile(
 
 
 class Refused(ValueError):
-    """The check is refused before any call."""
+    pass
 
 
 def utc() -> str:
@@ -77,7 +77,6 @@ def append_jsonl(path: Path, data: Mapping[str, Any]) -> None:
 
 
 def git(args: Sequence[str]) -> str | None:
-    """A git command in this checkout; None when it fails."""
     try:
         done = subprocess.run(["git", *args], cwd=REPO, capture_output=True, timeout=60, check=False)
     except (OSError, subprocess.SubprocessError):
@@ -88,7 +87,6 @@ def git(args: Sequence[str]) -> str | None:
 
 
 def sketch2sim_file() -> str | None:
-    """Where ``import sketch2sim`` resolves (RULES.md section 6), found without importing it."""
     spec = importlib.util.find_spec("sketch2sim")
     return None if spec is None else spec.origin
 
@@ -102,7 +100,6 @@ def sdk_version() -> str | None:
 
 
 def configured_model(table: Mapping[str, str]) -> str:
-    """The one model id that the fork's configuration names for its language-model roles."""
     ids = sorted({model for role, model in table.items() if role != "embeddings" and model})
     if len(ids) != 1:
         raise Refused(f"the fork's configuration names {len(ids)} model ids for its roles, not one: {ids}")
@@ -110,8 +107,6 @@ def configured_model(table: Mapping[str, str]) -> str:
 
 
 def is_reasoning_model(model: str) -> bool:
-    """The fork's own test (``sketch2sim.llm.is_reasoning_model``), repeated so that a test
-    of this file needs no import of the fork's client module."""
     name = (model or "").lower().rsplit("/", 1)[-1]
     for prefix in ("azure-", "openai-", "oai-"):
         if name.startswith(prefix):
@@ -122,7 +117,6 @@ def is_reasoning_model(model: str) -> bool:
 
 
 def next_run_folder(runs_dir: Path) -> Path:
-    """``<runs dir>/c_endpoint_<n>`` for the smallest free n from 1, made here."""
     runs_dir.mkdir(parents=True, exist_ok=True)
     n = 1
     while True:
@@ -136,7 +130,6 @@ def next_run_folder(runs_dir: Path) -> Path:
 
 
 def redact(text: str | None, key: str | None) -> str | None:
-    """The text without the key and without anything that looks like a key."""
     if text is None:
         return None
     text = KEY_LIKE.sub("[removed]", text)
@@ -146,9 +139,6 @@ def redact(text: str | None, key: str | None) -> str | None:
             if len(key) > size:
                 text = text.replace(key[-size:], "[removed]")
     return text
-
-
-# --------------------------------------------------------------------------- the request
 
 
 def function_tool(api: str) -> dict[str, Any]:
@@ -172,7 +162,6 @@ def function_tool(api: str) -> dict[str, Any]:
 
 
 def request(api: str, model: str, *, web: bool) -> dict[str, Any]:
-    """The keyword arguments of one call (the key is in the client, never here)."""
     reasoning = is_reasoning_model(model)
     if api == "chat":
         kwargs: dict[str, Any] = {
@@ -216,9 +205,6 @@ def offered(kwargs: Mapping[str, Any]) -> list[str]:
     return names
 
 
-# --------------------------------------------------------------------------- the answer
-
-
 def _get(obj: Any, name: str, default: Any = None) -> Any:
     if isinstance(obj, Mapping):
         return obj.get(name, default)
@@ -252,8 +238,6 @@ def _arguments(text: Any) -> tuple[bool, Any]:
 
 @dataclass
 class Answer:
-    """What one answered call holds."""
-
     status: str | None = None
     served_model: str | None = None
     item_types: list[str] = field(default_factory=list)
@@ -330,7 +314,6 @@ def read_chat(raw: Any) -> Answer:
 
 
 def error_record(error: BaseException, key: str | None) -> dict[str, Any]:
-    """The error by its class, status, code, type and param; the message only redacted."""
     name = type(error).__name__
     status = getattr(error, "status_code", None)
     record: dict[str, Any] = {
@@ -349,8 +332,6 @@ def error_record(error: BaseException, key: str | None) -> dict[str, Any]:
 
 
 def refused_tool(error: BaseException) -> str | None:
-    """Which offered tool the endpoint refused: "web_search", "function", "tools" (a tool,
-    not said which), or None (the call failed for another reason)."""
     if getattr(error, "status_code", None) not in REFUSAL_STATUS:
         return None
     text = " ".join(
@@ -363,9 +344,6 @@ def refused_tool(error: BaseException) -> str | None:
     if TOOL_TEXT.search(text):
         return "tools"
     return None
-
-
-# --------------------------------------------------------------------------- the check
 
 
 @dataclass
@@ -445,7 +423,6 @@ def describe(call: Call) -> str:
 
 
 def answers(check: Check) -> tuple[tuple[str, str], tuple[str, str]]:
-    """(tool calls, reason), (web search, reason) from the calls made; makes call 2 if due."""
     api = check.api
     first = check.call(web=True)
     if first.answer is not None:
@@ -477,11 +454,7 @@ def answers(check: Check) -> tuple[tuple[str, str], tuple[str, str]]:
     return ("not known", f"call 2 failed: {second_name}"), web
 
 
-# --------------------------------------------------------------------------- the command
-
-
 def dry_run(model: str, api: str, base_url: str | None, timeout_s: float) -> dict[str, Any]:
-    """What call 1 would send, without the key (``--dry-run``)."""
     kwargs = request(api, model, web=True)
     return {
         "dry_run": True,

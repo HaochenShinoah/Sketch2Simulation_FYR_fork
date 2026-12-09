@@ -37,7 +37,6 @@ def fingerprint(path):
 
 
 def build_closed(scratch):
-    """Project the common cs4 fake plant onto the two distinct registered Run 6 endpoints."""
     from sketch2sim.optim import m2_run6_evidence as r
     from sketch2sim.optim import specification as sp
     from tests.optim import standin_completed_case as st
@@ -144,9 +143,7 @@ def build_closed(scratch):
                 void_fractions={bed.hysys_name: 1.0 for bed in plan.beds},
             ),
         )
-        # The host compares each endpoint to P16 separately.
         if phase == "reopened":
-            # Change an actual compared channel within its P16 tolerance and retain the measured value.
             import copy
 
             report = copy.deepcopy(report)
@@ -265,7 +262,6 @@ def test_refuses_changed_absent_or_substituted_material(closed, artifact):
                 "hysys_com_facts.json": closed.inputs["registry"],
             }
         ).get(artifact, closed.batch / artifact)
-        # Same bytes with a new independent file identity must also be refused.
         substitution = p.with_name("substitution")
         shutil.copyfile(p, substitution)
         substitution.replace(p)
@@ -368,9 +364,6 @@ def test_native_adapter_uses_only_the_released_readonly_entry(monkeypatch):
 def test_two_public_standin_purposes_preserve_d15_and_paid_accounting(
     tmp_path, monkeypatch, capsys
 ):
-    # Exercise precisely the existing shared first-E1/search contract on Run 6
-    # custody. Its assertions cover an unrelated D15, a paid evaluation, its
-    # ledger-served repeat, and the objective-input stop before more searches.
     from sketch2sim.optim import m2_run6_evidence as r
     from tests.optim import test_m2_run4_evidence as contract
 
@@ -477,7 +470,6 @@ def test_returned_input_identity_cannot_be_reassigned_to_an_equal_workbook(
         accepted.profile.d1_files["workbook"] = twin
     with pytest.raises(TypeError):
         accepted.profile.files[original]["file_id"] = twin.stat().st_ino
-    # Even an explicitly fabricated profile must prove every supplied path.
     altered = {**accepted.profile.d1_files, "workbook": twin}
     changed = replace(accepted, profile=replace(accepted.profile, d1_files=altered))
     with pytest.raises(m.MissingSource, match="missing its registered fingerprint"):
@@ -548,7 +540,6 @@ def test_historical_verdict_is_independent_of_downstream_plan_compatibility(
         return prog
 
     monkeypatch.setattr(m.d1, "plan_d1", observe)
-    # The artifacts and both matched endpoints remain auditable through the same reader.
     again = read(closed)
     assert again.sha256 == accepted.sha256
     with pytest.raises(m.MissingSource, match="complete live D1Plan differs"):
@@ -605,7 +596,6 @@ def test_exact_run6_planner_editions(
     profile = read(closed).profile
     reader_name = "sketch2sim/optim/hysys/com_facts.py"
     path = planner_tree / reader_name
-    # The signed first-E1 archive contains the published Run 6 reader and the old settings.
     if reader == "archived":
         published = path.read_bytes()
         path.write_bytes(
@@ -626,7 +616,6 @@ def test_exact_run6_planner_editions(
     approved = (not study_capex and not study_catalogue) or (
         reader == "first_e1" and study_capex and study_catalogue
     )
-    # Exercise historical source admission without constructing a plan with a different import tree.
     with ExitStack() as holds:
         if approved:
             r.check_paths(profile, profile.d1_files, holds)

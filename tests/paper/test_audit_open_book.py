@@ -70,7 +70,7 @@ def test_the_web_plant_is_traced_to_its_saved_page(tmp_path, capsys):
 
 def test_the_same_number_with_another_origin_is_listed_under_c(tmp_path, capsys):
     run = make_plant(tmp_path, origin="llm")
-    assert ob.main(["--run-folder", str(run)]) == ob.EXIT_PASS  # (c) is for a reader; it does not fail
+    assert ob.main(["--run-folder", str(run)]) == ob.EXIT_PASS
     result = _result(run)
     [other] = result["web_numbers_with_another_origin"]
     assert other["value"] == PLANT and other["source"] == "llm" and other["page_sha256"] == SHA
@@ -79,7 +79,6 @@ def test_the_same_number_with_another_origin_is_listed_under_c(tmp_path, capsys)
 
 
 def test_failures_of_a_b_d_and_e(tmp_path, capsys):
-    # (a) a page changed after it was logged, and a logged page that is gone
     run = make_plant(tmp_path / "a", origin="web")
     (run / "web" / "pages" / "p1.html").write_bytes(PAGE + b" ")
     assert ob.main(["--run-folder", str(run)]) == ob.EXIT_FAIL
@@ -88,7 +87,6 @@ def test_failures_of_a_b_d_and_e(tmp_path, capsys):
     (run / "web" / "pages" / "p1.html").unlink()
     ob.main(["--run-folder", str(run)])
     assert any("does not exist" in p for p in _result(run)["checks"]["a"]["problems"])
-    # (b) a web value its page does not hold; a ref that is no page; a blocked page
     run = make_plant(tmp_path / "b", origin="web")
     _jsonl(run / "loop" / RUN_ID / "write_log.jsonl", [_write(1, 37.5, "web", SHA), _write(2, 3.0, "web", "0" * 64)])
     assert ob.main(["--run-folder", str(run)]) == ob.EXIT_FAIL
@@ -97,12 +95,10 @@ def test_failures_of_a_b_d_and_e(tmp_path, capsys):
     run = make_plant(tmp_path / "b2", origin="web", blocked=True)
     assert ob.main(["--run-folder", str(run)]) == ob.EXIT_FAIL
     assert any("blocked false" in p for p in _result(run)["checks"]["b"]["problems"])
-    # (d) a web call that is not in the call log
     run = make_plant(tmp_path / "d", origin="web")
     _jsonl(run / "agents" / "llm_calls.jsonl", [{"call_id": "other"}])
     assert ob.main(["--run-folder", str(run)]) == ob.EXIT_FAIL
     assert _result(run)["checks"]["d"]["problems"]
-    # (e) the build run says closed while it wrote a web value
     run = make_plant(tmp_path / "e", origin="web", book="closed")
     assert ob.main(["--run-folder", str(run)]) == ob.EXIT_FAIL
     assert any("loop_result.json: book is 'closed'" in p for p in _result(run)["checks"]["e"]["problems"])
@@ -113,23 +109,22 @@ def test_the_page_text_rule():
     text = ob.page_text(PAGE)
     numbers = ob.page_numbers(text)
     assert ob.page_holds(text, numbers, 37.25)
-    assert ob.page_holds(text, numbers, 1200.5)  # a thousands separator
-    assert not ob.page_holds(text, numbers, 99.99)  # inside a script block
-    assert not ob.page_holds(text, numbers, 88.75)  # inside a style block
+    assert ob.page_holds(text, numbers, 1200.5)
+    assert not ob.page_holds(text, numbers, 99.99)
+    assert not ob.page_holds(text, numbers, 88.75)
     assert ob.page_holds(text, numbers, [37.25, 1200.5])
     assert not ob.page_holds(text, numbers, [37.25, 5.0])
     assert ob.page_holds(text, numbers, "feed enters")
-    assert ob.page_holds(text, numbers, 37.3)  # the page's 37.25, rounded half up
-    assert ob.page_holds(text, numbers, 37)  # and to two digits
+    assert ob.page_holds(text, numbers, 37.3)
+    assert ob.page_holds(text, numbers, 37)
     assert not ob.page_holds(text, numbers, 37.4)
-    # a page that prints fewer digits than the written value does not hold it
     coarse = ob.page_text(b"<p>about 37 C, and 1200 kPa</p>")
     few = ob.page_numbers(coarse)
     assert not ob.page_holds(coarse, few, 37.25) and ob.page_holds(coarse, few, 37.0)
     assert ob.page_holds(coarse, few, 1200) and not ob.page_holds(coarse, few, 1200.5)
     assert [ob.written_digits(ob.Decimal(x)) for x in ("37.0", "1200", "0.05", "37.25", "1e-05")] == [2, 4, 1, 4, 1]
-    assert ob.equal_at_fewer(few, ob.Decimal("37.25"))  # (c): equal at the page's two digits
-    assert not ob.equal_at_fewer(ob.page_numbers("7"), ob.Decimal("7.25"))  # one digit: too few
+    assert ob.equal_at_fewer(few, ob.Decimal("37.25"))
+    assert not ob.equal_at_fewer(ob.page_numbers("7"), ob.Decimal("7.25"))
     assert not ob.page_holds(text, numbers, float("nan"))
 
 
@@ -141,9 +136,9 @@ def test_the_log_is_checked_line_by_line_and_calls_need_an_id(tmp_path, capsys):
             {"seq": 1, "time_utc": "t", "call_id": "cw1", "url": "https://example.invalid/a",
              "page_file": "pages/p1.html", "sha256": SHA, "blocked": False},
             {"seq": 2, "time_utc": "t", "call_id": "cw1", "url": "https://example.invalid/a",
-             "page_file": "pages/p1.html", "sha256": "f" * 64, "blocked": False},  # a second line, wrong hash
-            {"seq": 3, "time_utc": "t", "call_id": "cw1", "url": "https://example.invalid/b", "blocked": False},  # no page saved
-            {"seq": 4, "time_utc": "t", "query": "made-up query", "blocked": True},  # no call_id
+             "page_file": "pages/p1.html", "sha256": "f" * 64, "blocked": False},
+            {"seq": 3, "time_utc": "t", "call_id": "cw1", "url": "https://example.invalid/b", "blocked": False},
+            {"seq": 4, "time_utc": "t", "query": "made-up query", "blocked": True},
         ],
     )
     assert ob.main(["--run-folder", str(run)]) == ob.EXIT_FAIL
@@ -152,16 +147,12 @@ def test_the_log_is_checked_line_by_line_and_calls_need_an_id(tmp_path, capsys):
     assert any(p.startswith("web log seq 2:") and "hashes to" in p for p in a)
     assert any(p.startswith("web log seq 3:") and "no page_file" in p for p in a)
     assert not any(p.startswith("web log seq 1:") for p in a)
-    assert result["checks"]["b"]["passed"]  # the line that agrees with the page reads blocked false
+    assert result["checks"]["b"]["passed"]
     assert result["checks"]["d"]["problems"] == ["web log seq 4: no call_id"]
     capsys.readouterr()
 
 
 def test_a_ref_to_a_searchs_result_list_fails_b_and_c_reads_a_list_by_its_hits(tmp_path, capsys):
-    """C-R's request of 2 Dec, 15:51: a value's ref names a fetched page (its log line has url),
-    never a search's result list (its line has query), even when the list prints the value.
-    (c) reads a result list by its hits' titles and snippets only: the query is the model's
-    words and via is the wrapper's own record of the search, neither a page of the web."""
     run = make_plant(tmp_path, origin="web")
     listing = json.dumps(
         {
@@ -180,11 +171,11 @@ def test_a_ref_to_a_searchs_result_list_fails_b_and_c_reads_a_list_by_its_hits(t
     _jsonl(
         run / "loop" / RUN_ID / "write_log.jsonl",
         [
-            _write(1, PLANT, "web", SHA),  # a fetched page: traced
-            _write(2, 12.5, "web", list_sha, member="Pressure"),  # the list prints it, and is no fetched page
-            _write(3, 66.5, "llm", "cb1", member="T2"),  # a hit's title prints it: listed under (c)
-            _write(4, 8742, "llm", "cb1", member="N"),  # only in via: not a web number
-            _write(5, 55.75, "llm", "cb1", member="T3"),  # only in the query: not a web number
+            _write(1, PLANT, "web", SHA),
+            _write(2, 12.5, "web", list_sha, member="Pressure"),
+            _write(3, 66.5, "llm", "cb1", member="T2"),
+            _write(4, 8742, "llm", "cb1", member="N"),
+            _write(5, 55.75, "llm", "cb1", member="T3"),
         ],
     )
     assert ob.main(["--run-folder", str(run)]) == ob.EXIT_FAIL
@@ -197,9 +188,6 @@ def test_a_ref_to_a_searchs_result_list_fails_b_and_c_reads_a_list_by_its_hits(t
 
 
 def test_a_request_that_failed_saved_no_page_and_needs_none(tmp_path, capsys):
-    """The wrapper's lines of a fetch that failed, of a fetch its cap refused and of a search
-    that failed (C-R's web_wrapper.py at afccab1): url or query, blocked false, no page, an
-    error. Check (a) asks a page only of a fetch line without an error."""
     run = make_plant(tmp_path, origin="web")
     none = {"final_url": None, "page_file": None, "sha256": None, "blocked": False, "block_reason": None}
     _add_log(
@@ -245,8 +233,6 @@ def test_a_run_without_web_values_passes_and_the_script_runs_by_its_path(tmp_pat
     assert ob.main(["--run-folder", str(tmp_path / "absent")]) == ob.EXIT_REFUSED
 
 
-# -- check (f): the web block list (amendment 22, 22.6) ----------------------------------------
-
 import pytest  # noqa: E402
 
 CASES = json.loads((Path(__file__).with_name("web_block_cases.json")).read_text(encoding="utf-8"))
@@ -280,7 +266,7 @@ def test_malformed_parts_are_refused_by_line_number_only(tmp_path):
             assert f"line {bad['line']}" in text, bad
         for entry in bad["part"][1:]:
             if not entry.startswith("#"):
-                assert entry not in text, bad  # the entry itself is never printed
+                assert entry not in text, bad
 
 
 def _block_run(tmp_path: Path, parts_files, *, record=None) -> Path:
@@ -312,7 +298,6 @@ def test_f_passes_a_clean_run_and_fails_each_kind_of_leak(tmp_path, capsys):
     result = _result(run)
     assert result["checks"]["f"] == {"passed": True, "problems": []}
     assert [p["kind"] for p in result["block_list"]] == ["general", "case"]
-    # a fetch that went out to a blocked place, a redirect to one, a kept hit, a title, a page text
     listing = json.dumps({"query": "q", "hits": [
         {"url": "https://allowed.example.io/a", "title": "fine", "snippet": ""},
         {"url": "https://shop.publisher.example.net/x", "title": "x", "snippet": ""},
@@ -339,31 +324,27 @@ def test_f_passes_a_clean_run_and_fails_each_kind_of_leak(tmp_path, capsys):
     assert "result list list.json, hit 2: on the block list (case:5)" in problems
     assert "page p2.html: its text holds a text entry (case:4)" in problems
     assert len(problems) == 5
-    assert "journal.example.net" not in capsys.readouterr().out  # an address or entry is never printed
+    assert "journal.example.net" not in capsys.readouterr().out
 
 
 def test_f_refuses_parts_that_differ_from_the_run(tmp_path, capsys):
     files = [_part(tmp_path, "general.txt", CASES["general"]), _part(tmp_path, "case.txt", CASES["case"])]
     args = ["--block-list", str(files[0]), "--block-list", str(files[1])]
     other = _part(tmp_path, "case2.txt", [*CASES["case"], "extra.example.org"])
-    run = _block_run(tmp_path / "a", [files[0], other])  # the run recorded another case part
+    run = _block_run(tmp_path / "a", [files[0], other])
     assert ob.main(["--run-folder", str(run), *args]) == ob.EXIT_REFUSED
     run2 = _block_run(tmp_path / "b", files)
     (run2 / "web" / "block_list.json").unlink()
     assert ob.main(["--run-folder", str(run2), *args]) == ob.EXIT_REFUSED
-    assert ob.main(["--run-folder", str(run2), "--block-list", str(files[0])]) == ob.EXIT_REFUSED  # one part only
+    assert ob.main(["--run-folder", str(run2), "--block-list", str(files[0])]) == ob.EXIT_REFUSED
     err = capsys.readouterr().err
     assert "differ from web/block_list.json" in err and "block_list.json is missing" in err and "one general and one case part" in err
-    # without --block-list, (f) is not run and decides nothing
     assert ob.main(["--run-folder", str(run2)]) == ob.EXIT_PASS
     assert _result(run2)["checks"]["f"] == {"passed": None, "problems": []} and _result(run2)["block_list"] is None
     assert "(f) not run" in capsys.readouterr().out
 
 
 def test_f_alone_fails_a_run_and_reads_each_line_by_its_kind(tmp_path, capsys):
-    """Review 5: a run whose only fault is (f); a hashed address on a line that went out; a
-    refusal after a redirect; a refused line with a saved page; a fetched JSON page that
-    looks like a result list; a search whose query holds a text entry (listed, not failed)."""
     files = [_part(tmp_path, "general.txt", CASES["general"]), _part(tmp_path, "case.txt", CASES["case"])]
     args = ["--block-list", str(files[0]), "--block-list", str(files[1])]
     blocked_page = b"<html><body>a page from a cache</body></html>"

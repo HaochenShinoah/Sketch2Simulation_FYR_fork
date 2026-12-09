@@ -58,7 +58,6 @@ def guard_child(forbid_tools, work):
 
 
 def stage_signed_sources(archive_path, project, pins):
-    """Verify the full historical release before staging any of its Python files."""
     with ZipFile(archive_path) as archive:
         assert sorted(archive.namelist()) == sorted(pins), (
             "attempt-3 source roster differs"
@@ -80,8 +79,6 @@ def stage_signed_sources(archive_path, project, pins):
 
 
 def stage_attempt3_sources(root, work):
-    # The used host owns this release and its hashes. Stage its exact code under
-    # the original relative names, without material from the owner's machine.
     relative_host = Path("tools/hysys_probes/hysys_owner_first_e1_attempt3.py")
     source = (root / relative_host).read_bytes()
     assert hashlib.sha256(source).hexdigest() == (
@@ -135,7 +132,6 @@ def probe(root, mode):
         ):
             m2_driver.qualify_first_e1_owner(None, None, None, locks, host_context=None)
         assert tuple(sys.path) == initial and "tools" not in sys.modules and not denied
-        # Trigger each historical API explicitly. The same deny hook now fires.
         for operation in (
             lambda: evidence.producer,
             lambda: evidence.verify_sources(None),
@@ -147,14 +143,11 @@ def probe(root, mode):
                 operation()
         assert len(denied) == 3 and "producer" not in vars(evidence)
     else:
-        # Conventional, non-native historical callers have the checkout available.
         sys.path.append(str(root))
         from sketch2sim.optim import m2_run3_evidence as evidence
 
         assert "producer" not in vars(evidence) and "tools" not in sys.modules
         if mode == "verify-first":
-            # This is the historical comparison against the independent reviewed
-            # driver pin. Nothing that needs a case or historical log is reached.
             with pytest.raises(evidence.MissingSource, match="gate's reviewed source"):
                 evidence.verify_sources(SimpleNamespace(producer_sha256="0" * 64))
         from sketch2sim.optim.m2_run3_evidence import producer
@@ -198,8 +191,6 @@ def test_rejects_damaged_attempt3_sources_before_staging(tmp_path, damage):
 def test_fresh_process_import_boundary(tmp_path, mode):
     root = Path(__file__).resolve().parents[2]
     venv = root / ".venv/Scripts/python.exe"
-    # Use the venv's normal Python identity with no inherited Python or user
-    # path controls, just as an isolated invocation from a fresh temp directory.
     env = {
         k: os.environ[k]
         for k in ("SystemRoot", "WINDIR", "COMSPEC", "PATH")

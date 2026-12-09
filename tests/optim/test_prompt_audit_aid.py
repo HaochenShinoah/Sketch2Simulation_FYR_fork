@@ -59,11 +59,8 @@ HANDBOOK = (
     "    lines = [heading, *(json.dumps({name: card.get(name) for name in PROMPT_FIELDS}, ensure_ascii=False) for card in cards)]\n"
     "    return '\\n'.join([*lines, BLOCK_END])\n"
 )
-"""A made-up handbook tool module: the three lines of a card block (read by the audit from its
-text), and load_cards and render_block in the forms of the handbook tool (run by the aid)."""
 
 CARD_LINE = '{"card_id": "mc1", "text": "a made-up cooler takes at most the duty of its row", "low": 41.0}'
-"""The line that the made-up render_block writes for the made-up card mc1."""
 
 TREE = {
     "sketch2sim/optim/agents/handbook.py": HANDBOOK,
@@ -74,9 +71,6 @@ TREE = {
     "tests/made_up_fixture.txt": "the made-up product leaves at 77 kg/h\n",
     "docs/optimization/sprint/made_up_plan.md": "cooler.Duty.SetValue(41, 'kW')\n",
 }
-"""The made-up chain's tree: the handbook tool's module and a card file, a prompt's fixed line,
-and two lines that also stand in a run's prompt or script but lie in files that are never
-searched for fixed text (only files under sketch2sim/ with the suffix .py, .md or .txt are)."""
 
 PROMPT = "\n".join([
     "Give each duty in kW, never more than 41 kW at a cooler.",
@@ -95,7 +89,6 @@ CALLS = {
 
 
 def _builder(prompt: str, answer: str = "{}") -> str:
-    """A made-up record of the builder's call with one try."""
     return json.dumps(helpers.harness_record("builder", "b1", prompt, answer))
 
 
@@ -106,7 +99,6 @@ RUN_FILES = {
     "fork/outputs/build.py": "cooler.Duty.SetValue(41, 'kW')\n",
     "prompt_audit.txt": "made-up audit of an older build\nhits: 9\nresult: HITS, listed above\n",
 }
-"""The made-up run folder's files, by their path in it (run_case_command.json apart)."""
 
 COMPARED = "the run's prompt_audit.txt beside this build's audit, heading by heading: "
 
@@ -125,9 +117,6 @@ def _sha(path: Path) -> str:
 
 def _setup(tmp_path: Path, *, tree: dict[str, str] | None = None, files: dict[str, str | None] | None = None,
            kind: str = "development") -> dict[str, Path | str]:
-    """The made-up repository with its one commit (TREE, with ``tree`` added), the case's sheets
-    and the run folder (RUN_FILES, with ``files`` added; a file given None is left out), whose
-    run_case_command.json names the kind ``kind``."""
     repo = tmp_path / "repo"
     for rel, text in {**TREE, **(tree or {})}.items():
         path = repo / rel
@@ -175,13 +164,10 @@ def _out(setup: dict) -> list[str]:
 
 
 def _table(lines: list[str]) -> list[str]:
-    """The rows of the table by digits, place and class."""
     return sorted(line for line in lines if line.startswith("  ") and line.count(" | ") == 3)
 
 
 def _listed(lines: list[str]) -> list[list[str]]:
-    """The fields of each row of the full output's two lists of distinct contexts: matches,
-    names, parts, digits, class, context and, for the classes decided by code, the file."""
     found, inside = [], False
     for line in lines:
         if line.startswith("the distinct contexts "):
@@ -194,7 +180,6 @@ def _listed(lines: list[str]) -> list[list[str]]:
 
 
 def _classes(lines: list[str], piece: str, exact: bool = False) -> list[str]:
-    """The class of each distinct context that holds ``piece`` (that is ``piece``, with ``exact``)."""
     return sorted(fields[4] for fields in _listed(lines) if (fields[5] == piece if exact else piece in fields[5]))
 
 
@@ -215,23 +200,18 @@ def test_the_aid_lists_each_counted_match_by_digits_place_and_class_and_writes_n
     ])
     assert any(line.startswith("check, by place, the matches listed against this build's hit lines") and ": equal (" in line for line in lines)
     assert "matches listed: 9 (" in "\n".join(lines)
-    # the run's own audit stands beside this build's, by its lines that count
     assert "  hits: 9" in lines and "  result: HITS, listed above" in lines
 
 
 def test_the_contexts_mask_every_digit_and_never_show_a_listed_text_or_a_card(tmp_path):
-    """Amendment 160, 160.3, item 4 (c): a text line that is a JSON object with a card_id is shown
-    as "[a card]" in any context, and the context of a match on such a line is the word card and
-    the card's id, so no card text is quoted (the aid at 425c6f1 hid a card block's whole text and
-    wrote no context for a match inside it)."""
     setup = _setup(tmp_path)
     assert _run(setup) == 0
     text = setup["out"].read_text(encoding="utf-8")
     body = text[text.index("table: digits"):]
     assert "41" not in body and "77" not in body and "1234" not in body
     assert "Made-Up Handbook Of Duties" not in text and "Made-Up Book Of Units" not in text
-    assert "made-up cooler takes" not in text  # the card's text
-    assert "the made-up product leaves at <<##>> kg/h" in body  # a line of tests/ is no fixed text: read
+    assert "made-up cooler takes" not in text
+    assert "the made-up product leaves at <<##>> kg/h" in body
     assert "see <<[a listed text]>> for more" in body
     assert "source: <<[a listed text]>>; the made-up duty of #### kW" in body
     assert "kg/h\\n=== made-up cards ===\\n[a card]\\n" in body
@@ -240,7 +220,7 @@ def test_the_contexts_mask_every_digit_and_never_show_a_listed_text_or_a_card(tm
     fixed = [line for line in body.splitlines() if "| fixed text |" in line and "<<" in line]
     assert len(fixed) == 1 and "never more than <<##>> kW at a cooler." in fixed[0]
     read = [line for line in body.splitlines() if "| to read |" in line and "cooler.Duty.SetValue(<<##>>, 'kW')" in line]
-    assert len(read) == 1  # the fork's line stands only in a file of docs/optimization/sprint/, which is never searched
+    assert len(read) == 1
 
 
 def test_a_sheet_marked_match_is_not_listed(tmp_path):
@@ -257,14 +237,7 @@ def test_the_significant_digits_of_a_form(tmp_path):
     assert aid.significant_digits("100") == "1"
 
 
-# ---------------------------------------------------------------- fixed text (160.3, items 3 and 4 (a))
-
-
 def test_a_json_line_that_stands_only_in_a_json_file_and_inside_a_longer_line_of_a_py_file_is_to_read(tmp_path):
-    """160.3, items 3 and 4 (a): the line "value": 41, stands in a .json file under sketch2sim/,
-    which is never searched, and inside a longer line of a .py file, which is no whole line of
-    it; the line is shorter than 24 characters too. Its match is to read (the aid at 425c6f1
-    classed it fixed text, as the piece stood somewhere in the tree)."""
     setup = _setup(
         tmp_path,
         tree={
@@ -278,8 +251,6 @@ def test_a_json_line_that_stands_only_in_a_json_file_and_inside_a_longer_line_of
 
 
 def test_a_line_of_fewer_than_24_characters_that_equals_a_line_of_a_py_file_is_to_read(tmp_path):
-    """160.3, items 3 and 4 (a): a whole line of a .py file under sketch2sim/ is fixed text only
-    where it has at least 24 characters."""
     line = "the cooler takes 41 kW"
     assert len(line) < 24
     setup = _setup(tmp_path, tree={"sketch2sim/made_up_notes.py": f'NOTE = """\n{line}\n"""\n'}, files={"agents/builder_b1.json": _builder(line)})
@@ -288,9 +259,6 @@ def test_a_line_of_fewer_than_24_characters_that_equals_a_line_of_a_py_file_is_t
 
 
 def test_a_match_in_the_drawing_readers_answer_is_never_fixed_text(tmp_path):
-    """160.3, items 3 and 4 (a): the drawing reader's answer is the model's text, never the
-    tree's: a match there is to read, also where its line is a fixed line of the tree, which
-    is fixed text in the builder's prompt."""
     line = "Give each duty in kW, never more than 41 kW at a cooler."
     reader = helpers.harness_record("reader", "r1", "list every value printed on the made-up drawing", line)
     setup = _setup(tmp_path, files={"agents/reader_r1.json": json.dumps(reader)})
@@ -301,10 +269,6 @@ def test_a_match_in_the_drawing_readers_answer_is_never_fixed_text(tmp_path):
 
 
 def test_a_match_in_the_drawing_readers_problems_is_never_fixed_text(tmp_path):
-    """160.3, items 3 and 4 (a): the problems of the drawing reader's tries in a llm_calls.jsonl
-    (their validation errors, the part "..., the reader's problems") are of the reader's answer
-    too: a match there is to read, also where its line is a fixed line of the tree, which is
-    fixed text in the builder's prompt."""
     line = "Give each duty in kW, never more than 41 kW at a cooler."
     tries = [CALLS, {"call_id": "r1", "agent": "reader", "try": 1, "outcome": "rejected", "validation_errors": [line]}]
     setup = _setup(tmp_path, files={"agents/llm_calls.jsonl": "".join(json.dumps(row) + "\n" for row in tries)})
@@ -315,10 +279,6 @@ def test_a_match_in_the_drawing_readers_problems_is_never_fixed_text(tmp_path):
 
 
 def test_a_line_of_24_characters_or_more_inside_a_longer_line_of_a_py_file_and_whole_only_in_a_json_file_is_to_read(tmp_path):
-    """160.3, items 3 and 4 (a): a line long enough to be fixed text that stands whole only in a
-    .json file under sketch2sim/ (never searched) and inside a longer line of a .py file (no whole
-    line of it) is to read; the same line as a whole line of a .py file is fixed text (the aid at
-    425c6f1 classed both fixed text, as the piece stood in the tree)."""
     line = '"made_up_cooler_duty": 41,'
     assert len(line) >= 24
     answer = f'the made-up answer of the builder:\n{{\n  {line}\n  "unit": "kW"\n}}'
@@ -342,9 +302,6 @@ def test_a_line_of_24_characters_or_more_inside_a_longer_line_of_a_py_file_and_w
 
 
 def test_a_line_of_23_characters_is_to_read_and_one_of_24_is_fixed_text(tmp_path):
-    """160.3, item 3: the least length of a fixed line is 24 characters, without the white space
-    at either end: a line of 23 that equals a line of a .py file is to read, one of 24 is fixed
-    text."""
     short, least = "the cooler takes 41 kWh", "the cooler takes 41 kW/h"
     assert (len(short), len(least)) == (23, 24)
     setup = _setup(
@@ -359,9 +316,6 @@ def test_a_line_of_23_characters_is_to_read_and_one_of_24_is_fixed_text(tmp_path
 
 
 def test_each_fixed_text_context_names_a_file_that_holds_its_line_and_the_distinct_files_are_listed(tmp_path):
-    """160.3, item 3: the aid writes, for each fixed-text context, the path of one file that
-    holds the line (the first by path; each line without the white space at either end, so an
-    indented line of a file holds it too), and lists the distinct paths."""
     guide = "Each made-up cooler is sized for 41 kW or less, as a rule."
     setup = _setup(
         tmp_path,
@@ -380,7 +334,6 @@ def test_each_fixed_text_context_names_a_file_that_holds_its_line_and_the_distin
 
 
 def test_no_file_but_those_under_sketch2sim_with_the_suffix_py_md_or_txt_is_searched_for_fixed_text(tmp_path):
-    """160.3, item 3: no other file is searched, whatever its line."""
     heater = "Each made-up heater is sized for 41 kW or less, as a rule."
     pump = "Each made-up pump is sized for 41 kW or less, as a rule."
     setup = _setup(
@@ -394,15 +347,7 @@ def test_no_file_but_those_under_sketch2sim_with_the_suffix_py_md_or_txt_is_sear
     assert _classes(lines, "pump is sized for <<##>>") == ["to read"]
 
 
-# ---------------------------------------------------------------- the two outputs (160.3, item 4 (b) and (f))
-
-
 def test_counts_only_prints_the_counts_and_no_line_id_part_name_context_or_path(tmp_path):
-    """160.3, item 4 (b): --counts-only prints the head, the table by digits, place and class,
-    the counts by class and by digits and the number of distinct contexts to read; no line id,
-    no part name, no context, and no path but those of the files of the chain's tree that hold
-    fixed text, each with its count of matches, in its last lines (169.2, item 2 (c)). Its
-    counts are those of the full output."""
     setup = _setup(tmp_path)
     assert _run(setup) == 0
     full = _out(setup)
@@ -421,10 +366,6 @@ def test_counts_only_prints_the_counts_and_no_line_id_part_name_context_or_path(
 
 
 def test_the_counts_alone_give_the_matches_of_fixed_text_by_the_file_that_holds_their_line(tmp_path):
-    """169.2, item 2 (c): in the counts alone the aid prints each file of the chain's tree that
-    holds the line of a match of fixed text, by its path, with the count of those matches, the
-    list coming from the search itself; the same files and counts as the full output's list,
-    and no line or context of them."""
     cooler = "Each made-up cooler is sized for 41 kW or less, as a rule."
     heater = "Each made-up heater is sized for 41 kW or less, as a rule."
     setup = _setup(
@@ -444,11 +385,6 @@ def test_the_counts_alone_give_the_matches_of_fixed_text_by_the_file_that_holds_
 
 
 def test_a_tests_run_prints_counts_only_and_full_is_refused(tmp_path, monkeypatch, capsys):
-    """160.3, item 4 (b), and 177.1, item 5 (c): where run_case_command.json gives the kind test,
-    the aid prints the counts alone, and --full is refused (exit 2) in every case, here outside
-    any git working tree, the output file left as it stood. The line of success names the output
-    file by the word OUT_FILE where the output is not full, and by its path where it is, as for
-    a development run (172.4, item 2 (a))."""
     monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.resolve()))
     setup = _setup(tmp_path / "test", kind="test")
     assert _run(setup) == 0
@@ -471,10 +407,6 @@ def test_a_tests_run_prints_counts_only_and_full_is_refused(tmp_path, monkeypatc
 
 
 def test_full_for_a_tests_run_is_refused_wherever_the_output_lies(tmp_path, monkeypatch, capsys):
-    """177.1, item 5 (c), in place of 160.3, item 4 (b)'s refusal inside a git working tree alone:
-    with the kind test, --full is refused (exit 2) outside any git working tree and inside one
-    (here the made-up repository's) alike, and nothing is written; the aid asks git nothing about
-    where the output file lies. The counts alone may stand in either place."""
     monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.resolve()))
     setup = _setup(tmp_path, kind="test")
     real = subprocess.run
@@ -494,8 +426,6 @@ def test_full_for_a_tests_run_is_refused_wherever_the_output_lies(tmp_path, monk
 
 
 def test_counts_only_and_full_together_are_refused_and_nothing_is_written(tmp_path, capsys):
-    """160.3, item 4 (b): the two outputs exclude each other: --counts-only with --full is
-    refused (exit 2), and nothing is written."""
     setup = _setup(tmp_path)
     with pytest.raises(SystemExit) as done:
         _run(setup, "--counts-only", "--full")
@@ -505,9 +435,6 @@ def test_counts_only_and_full_together_are_refused_and_nothing_is_written(tmp_pa
 
 
 def test_a_record_with_no_kind_of_development_is_taken_as_a_tests_run(tmp_path, capsys):
-    """160.3, item 4 (b), and 177.1, item 5 (c): a record with no kind, or a kind that the aid
-    does not know, is taken as a test's run, so that the aid prints less, never more: counts
-    only, and --full refused in every case, inside a git working tree or not."""
     for kind in (None, "made-up"):
         setup = _setup(tmp_path / str(kind), kind=kind)
         assert _run(setup) == 0
@@ -523,8 +450,6 @@ def test_a_record_with_no_kind_of_development_is_taken_as_a_tests_run(tmp_path, 
 
 
 def test_the_head_says_what_the_aid_prints(tmp_path):
-    """160.3, item 4 (f): the head's second line says what the output holds, and the output holds
-    those parts and no other."""
     setup = _setup(tmp_path)
     assert _run(setup) == 0
     full = _out(setup)
@@ -558,15 +483,7 @@ def test_the_head_says_what_the_aid_prints(tmp_path):
     ]
 
 
-# ---------------------------------------------------------------- card blocks (160.3, item 4 (c) and (e))
-
-
 def test_a_block_heading_quoted_in_an_answer_with_no_end_line_before_the_next_prompts_block(tmp_path):
-    """160.3, item 4 (c): the audit finds a card block from a first line to the next last line, so
-    a heading that an answer quotes, with no last line before the next prompt's block, starts a
-    block that runs over the answer. A match there is to read, with a context a reader can read;
-    only a match on the line that render_block writes for a card of the card file is a card
-    block (the aid at 425c6f1 classed both a card block)."""
     record = helpers.harness_record("builder", "b1", "the made-up first prompt", "\n".join([
         "as the made-up cards say:",
         "=== made-up cards ===",
@@ -590,11 +507,6 @@ def test_a_block_heading_quoted_in_an_answer_with_no_end_line_before_the_next_pr
 
 
 def test_a_card_line_that_is_not_the_line_of_render_block_is_to_read_and_its_text_stays_hidden(tmp_path):
-    """160.3, item 4 (c): inside a card block, a JSON object with a card_id is a card block only
-    where it equals the line that render_block writes for that card from the card file of the
-    chain's tree; else it is to read. Its context is the word card and the card's id, or says that
-    the card file holds no such id, and its text stays hidden (the aid at 425c6f1 classed every
-    match inside the block a card block)."""
     changed = '{"card_id": "mc1", "text": "a made-up cooler takes 41 kW at most", "low": 41.0}'
     unknown = '{"card_id": "made-up-card", "text": "a made-up card of no file", "low": 41.0}'
     prompt = "\n".join(["=== made-up cards ===", changed, unknown, "=== end of made-up cards ==="])
@@ -611,9 +523,6 @@ def test_a_card_line_that_is_not_the_line_of_render_block_is_to_read_and_its_tex
 
 
 def test_a_match_reported_apart_inside_a_card_block_span_has_a_context_a_reader_can_read(tmp_path):
-    """160.3, item 4 (e): a match reported apart (here in the drawing reader's answer) that lies
-    inside the span of a card block gets its context, with only card lines hidden (the aid at
-    425c6f1 hid the whole span, the match included)."""
     answer = "\n".join(["=== made-up cards ===", "the made-up reader saw 41 kW at the cooler", "=== end of made-up cards ==="])
     reader = helpers.harness_record("reader", "r1", "list every value printed on the made-up drawing", answer)
     setup = _setup(tmp_path, files={"agents/reader_r1.json": json.dumps(reader)})
@@ -624,12 +533,7 @@ def test_a_match_reported_apart_inside_a_card_block_span_has_a_context_a_reader_
     ]
 
 
-# ---------------------------------------------------------------- the two audits side by side (160.3, item 4 (d))
-
-
 def test_one_line_compares_the_runs_prompt_audit_with_this_builds_heading_by_heading(tmp_path):
-    """160.3, item 4 (d): one line compares the run's own prompt_audit.txt with this build's
-    audit, heading by heading: equal, or not equal with both counts."""
     setup = _setup(tmp_path)
     assert _run(setup) == 0
     lines = _out(setup)
@@ -651,12 +555,6 @@ def test_one_line_compares_the_runs_prompt_audit_with_this_builds_heading_by_hea
 
 
 def test_the_counts_alone_show_an_audits_line_only_in_a_known_form_and_count_the_others(tmp_path):
-    """169.2, item 2 (a): in the counts alone a line of an audit is shown only where it is a
-    heading of the audit with its count, that heading on no other line, or one of its result
-    lines; every other line is counted as a line of another form and never shown, also in the
-    line that compares the two audits. Here two made-up ids of hit lines hold a line separator:
-    the first leaves a line with a made-up value, the second a second line of the heading "hits"
-    with a made-up count. The full output of a development run shows the lines as they stand."""
     separator = " "
     audit = "\n".join([
         "made-up audit of an older build",
@@ -683,12 +581,7 @@ def test_the_counts_alone_show_an_audits_line_only_in_a_known_form_and_count_the
     assert "  id of 0.0350 kW: agents/builder_b1.json: 1" in full and "  hits: 4321" in full
 
 
-# ---------------------------------------------------------------- the classes that this order keeps (160.3, item 4 (g))
-
-
 def test_a_match_in_an_errors_cause_is_of_that_class_whatever_its_line(tmp_path):
-    """150.4, item 1 (a): a match in an error's cause is of that class, the first, also where its
-    line is a fixed line of the tree."""
     cause = "made-up refusal of the service at port 41"
     calls = {"call_id": "c1", "agent": "A3", "try": 1, "outcome": "llm_error", "error_cause": {"class": "ConnectError", "text": cause}}
     setup = _setup(tmp_path, tree={"sketch2sim/made_up_errors.py": f'TEXT = """\n{cause}\n"""\n'}, files={"agents/llm_calls.jsonl": json.dumps(calls) + "\n"})
@@ -697,15 +590,10 @@ def test_a_match_in_an_errors_cause_is_of_that_class_whatever_its_line(tmp_path)
 
 
 def test_a_match_in_the_vector_cache_is_a_record_that_is_no_prompt_whatever_its_line(tmp_path):
-    """151.1: a match in the handbook's vector cache is a record that is no prompt, also where its
-    line is a fixed line of the tree."""
     model = "made-up embedding model of 41 dimensions"
     setup = _setup(tmp_path, tree={"sketch2sim/made_up_models.txt": f"{model}\n"}, files={"agents/handbook_vectors.json": json.dumps({"model": model})})
     assert _run(setup) == 0
     assert "  2 | vector | a record that is no prompt | 1" in _table(_out(setup))
-
-
-# ---------------------------------------------------------------- refusals
 
 
 def test_an_input_whose_sha256_differs_from_the_record_is_refused_and_nothing_is_written(tmp_path, capsys):
@@ -745,11 +633,6 @@ def test_a_commit_that_the_repository_does_not_hold_is_refused(tmp_path):
 def test_until_the_output_is_known_to_be_full_a_refusal_names_a_file_by_its_label_and_an_error_shows_its_class_alone(
     tmp_path, monkeypatch, capsys
 ):
-    """169.2, item 2 (b): with --counts-only a refusal names a file by its label alone (a made-up
-    source sheet that is no readable JSON; a made-up answers file that cannot be read), and an
-    error that the aid does not expect (a made-up file of the run folder that cannot be read) is
-    shown by its class alone (exit 1); nothing is written. The full output of a development run
-    names the file by its path, and lets the error rise."""
     setup = _setup(tmp_path / "sheet")
     setup["source"].write_bytes(b"\xff made-up bytes of no JSON")
     record_path = setup["run"] / "run_case_command.json"

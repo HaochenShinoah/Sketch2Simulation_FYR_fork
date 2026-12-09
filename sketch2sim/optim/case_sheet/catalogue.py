@@ -27,33 +27,26 @@ __all__ = [
     "value_kind",
 ]
 
-# -- the formats and their words, imported -----------------------------------------------
-
 ANSWERS_FORMAT = _answers.ANSWERS_FORMAT_ID
 REACTIONS_FORMAT = _reactions.FORMAT
 NOT_GIVEN = _answers.NOT_GIVEN
 UNKNOWN = _basis.UNKNOWN
 DEFAULT_SOURCE = "DEFAULT"
-"""The source of a DEFAULT row (``ANSWERS_FORMAT.md``): its value is null, and its value
-cell is empty."""
 if DEFAULT_SOURCE not in _answers.SOURCES:  # pragma: no cover - a change of the loader
     raise ImportError("the loader's sources no longer hold DEFAULT")
 
 SPEC_QUANTITIES: tuple[str, ...] = tuple(_answers.SPEC_QUANTITIES)
 STAGE_QUANTITIES: tuple[str, ...] = tuple(_answers.STAGE_QUANTITIES)
 COMPOSITION = "composition"
-"""The quantity whose value is a mapping of component to fraction (sheet compositions)."""
 if COMPOSITION not in SPEC_QUANTITIES:  # pragma: no cover - a change of the loader
     raise ImportError("the loader's quantities no longer hold composition")
 
 NO_UNIT_QUANTITIES: tuple[str, ...] = tuple(
     q for q in SPEC_QUANTITIES if tuple(_answers.UNITS[q]) == ("",)
 )
-"""Quantities whose only unit is the empty text: their unit cell stays empty."""
 TEXT_QUANTITIES: tuple[str, ...] = tuple(
     q for q in NO_UNIT_QUANTITIES if q not in STAGE_QUANTITIES
 )
-"""Quantities whose value is a text (a condenser type, a package, a component)."""
 
 
 def _units(*quantities: str) -> tuple[str, ...]:
@@ -89,24 +82,19 @@ SET_ROLES = _literal(_basis.ParameterSet, "role")
 TRUE_WORD = "true"
 FALSE_WORD = "false"
 CATALYST_WORDS = (TRUE_WORD, FALSE_WORD, UNKNOWN)
-"""The catalyst cell: true, false or unknown, written as true, false or "unknown"."""
 RANGES_WORD = "ranges"
 FITTED_RANGE_WORDS = (UNKNOWN, RANGES_WORD)
-"""The fitted-range cell of a set: unknown, or ranges (its rows in sheet fitted_ranges)."""
 
 OWN_RANGE_SLOTS: tuple[str, ...] = tuple(
     name
     for name, field in _basis.FittedRange.model_fields.items()
     if _basis.Bounds in typing.get_args(field.annotation)
 )
-"""The quantities of a fitted range with a slot of their own (temperature, pressure);
-a row of another quantity is one of the range's ``other`` ranges."""
 
 CASE_KIND = "case"
 STREAM_KIND = "stream"
 PRODUCT_ROLE = "product"
 PURITY_BASIS = "mole"
-"""The purity is a mole fraction at the product stream (``ANSWERS_FORMAT.md``)."""
 (PURITY_UNIT,) = _answers.UNITS["purity"]
 if CASE_KIND not in PLACE_KINDS or STREAM_KIND not in PLACE_KINDS:  # pragma: no cover
     raise ImportError("the loader's kinds no longer hold case and stream")
@@ -114,18 +102,11 @@ if PRODUCT_ROLE not in ROLES or PURITY_BASIS not in BASES:  # pragma: no cover
     raise ImportError("the loader's roles or bases changed")
 
 LIMIT_QUANTITIES = ("temperature", "pressure")
-"""The quantities of a limit, as ``read_reactions`` accepts them (held inside that
-function; a stand-in test holds this list against the reader)."""
 LIMIT_BOUNDS = ("max", "min")
-"""The bounds of a limit, as ``read_reactions`` accepts them (held inside that function;
-a stand-in test holds this list against the reader)."""
 LIMIT_UNITS = _units(*LIMIT_QUANTITIES)
 LIMIT_KIND = "unit"
-"""The kind of a limit's location: always a unit (``USER_SHEET.md`` 2.2)."""
 if LIMIT_KIND not in PLACE_KINDS:  # pragma: no cover - a change of the loader
     raise ImportError("the loader's kinds no longer hold unit")
-
-# -- key orders ---------------------------------------------------------------------------
 
 ANSWERS_KEYS = (
     "format",
@@ -157,7 +138,6 @@ LOCATION_KEYS = ("kind", "label", "role", "port", "part")
 PRODUCT_KEYS = ("stream", "component", "purity")
 COLUMN_KEYS = ("label", "stages", "feed_stage", "condenser_type")
 COLUMN_QUANTITY = {"stages": "stage_count", "feed_stage": "feed_stage", "condenser_type": "condenser_type"}
-"""The quantity of the entry under each key of a column (``check_answers``)."""
 QUESTION_KEYS = ("id", "answer")
 REACTIONS_KEYS = ("format", "case", "version", "reactions", "limits")
 LIMIT_KEYS = ("id", "quantity", "location", "bound", "value", "unit", "pressure_basis", "provenance")
@@ -188,8 +168,6 @@ KINETICS_COLUMNS = {
     "note": "kinetics_note",
     "policy": "policy",
 }
-"""The fields of a kinetics record held in a cell of sheet reactions; ``orders``,
-``reactor`` and ``parameter_sets`` are held by their own rows and cells."""
 KINETICS_ROWS = ("orders", "reactor", "parameter_sets")
 REACTOR_COLUMNS = {
     "unit_id": "reactor_unit_id",
@@ -211,8 +189,6 @@ SET_COLUMNS = {
     "provenance": "provenance",
     "note": "note",
 }
-"""The fields of a parameter set held in a cell of sheet parameter_sets; ``constants`` is
-held by rows of sheet constants."""
 
 FORMAT_KEYS = frozenset(
     ANSWERS_KEYS
@@ -232,38 +208,19 @@ FORMAT_KEYS = frozenset(
     + OTHER_BOUNDS_KEYS
     + CONVERSION_KEYS
 )
-"""Every key name of the two formats. A message names a key only if it is one of these;
-any other key (a component, a constant's name) is named by its position."""
 DATA_KEYED = frozenset({"value", "stoichiometry", "orders", "constants"})
-"""The keys whose mapping is keyed by names of the case: a message names its keys by
-their position only."""
-
-# -- columns and sheets -------------------------------------------------------------------
 
 TEXT = "text"
-"""A text cell, formatted as text ('@')."""
 WORD = "word"
-"""A text cell from a dropdown of a closed list, formatted as text ('@')."""
 NUMBER = "number"
-"""A number cell."""
 COUNT = "count"
-"""A number cell that holds a whole number, written as an int."""
 VALUE = "value"
-"""The value of an answer entry: a number, or a text for a text quantity, or empty for a
-composition, whose fractions are rows of sheet compositions."""
 KINDS = (TEXT, WORD, NUMBER, COUNT, VALUE)
 AUDIT = "audit"
 
 
 @dataclass(frozen=True)
 class Column:
-    """One column of a sheet: its header, its kind, its one-line note and its list.
-    ``trimmed``: a name or a reference, which holds no space at either end.
-    ``no_number_text``: a text column that refuses a text that reads as a number (a value
-    given as a text in the source workbook). ``flag``: the one flag cell of the source
-    workbook, which takes a real TRUE or FALSE of Excel, or a word of its list in any case of
-    letters (amendment 231, 231.9 item 4: the one message on the layout, B.4)."""
-
     name: str
     kind: str
     note: str
@@ -277,12 +234,6 @@ class Column:
 
 @dataclass(frozen=True)
 class Sheet:
-    """One sheet: a plain table; ``single`` when it holds exactly one row of cells. The
-    handling of the source workbook's sheets (amendment 231, 231.10: the one message on the
-    layout, C): ``freeze``, the cell at which the panes are frozen; ``auto_filter``, a filter
-    over the table's header and rows; ``growing_notes``, a note box whose height grows with
-    its note. The case workbook keeps the defaults."""
-
     name: str
     columns: tuple[Column, ...]
     single: bool
@@ -303,9 +254,6 @@ class Sheet:
 
 
 def value_kind(quantity: object) -> str:
-    """What the value cell of an answer entry of this quantity holds: ``composition``
-    (empty; the fractions are rows of sheet compositions), ``text``, ``count`` (a whole
-    number) or ``number`` (also for a quantity the cell does not name)."""
     if quantity == COMPOSITION:
         return COMPOSITION
     if quantity in TEXT_QUANTITIES:
@@ -634,7 +582,6 @@ SHEETS: tuple[Sheet, ...] = (
         note="The limits that the problem statement sets on a unit, one per row.",
     ),
 )
-"""The sheets of the case workbook, in the workbook's order."""
 
 ANSWER_SHEETS = ("case", "components", "product", "values", "compositions", "columns", "answers_to_questions")
 REACTION_SHEETS = (
@@ -651,27 +598,17 @@ _BY_NAME = {s.name: s for s in SHEETS}
 
 
 def sheet(name: str) -> Sheet:
-    """The sheet of that name."""
     return _BY_NAME[name]
 
 
-# -- the source workbook ------------------------------------------------------------------
-
 SOURCE_FORMAT = _answers.SOURCE_FORMAT_ID
 QUANTITIES: tuple[str, ...] = tuple(_answers.QUANTITIES)
-"""Every quantity class: those that may be a specification, then the comparison-only ones."""
 SOURCE_CLASSES: tuple[str, ...] = tuple(_answers.SOURCE_CLASSES)
 TARGET_CLASS = "production target"
-"""The class of the one line, at most, that prints the flow of the target product: the
-loader's ``check_source`` refuses a second one, and the reader names it at its cell."""
 if TARGET_CLASS not in SOURCE_CLASSES:  # pragma: no cover - a change of the loader
     raise ImportError("the loader's classes no longer hold production target")
 READINGS = ("user",)
-"""The word of a line's ``reading`` (``ANSWERS_FORMAT.md``). The loader names it inline, in
-``check_against_source``, with no list to import; the self-check ``source_readings`` and a
-stand-in test hold it against that check."""
 FLAG_WORDS = (TRUE_WORD, FALSE_WORD)
-"""A line's ``value_added_in_copy``: true or false, written as true or false."""
 
 SOURCE_KEYS = ("format", "case", "citation", "values", "not_given")
 LINE_KEYS = (
@@ -689,17 +626,11 @@ LINE_KEYS = (
     "value_added_in_copy",
     "note",
 )
-"""The keys of a line of ``values``, in the order of ``ANSWERS_FORMAT.md``; ``note`` last, a
-key that the page does not name and a source may carry."""
 PLACE_KEYS = LOCATION_KEYS
 NOT_GIVEN_KEYS = ("quantity", "place", "answer")
 DRAWING_KEYS = ("case", "source_sheet", "images")
 FILE_KEYS = ("file", "sha256")
-"""The keys of ``source_sheet`` and of ``images`` in the drawing record ``drawing.json``."""
 SOURCE_FORMAT_KEYS = frozenset(SOURCE_KEYS + LINE_KEYS + PLACE_KEYS + NOT_GIVEN_KEYS + DRAWING_KEYS + FILE_KEYS)
-"""Every key name of the source format and of the drawing record. A message names a key only
-if it is one of these; any other key is named by its position. The keys of a value's parts
-are always named by their position."""
 
 
 _ROLE = "Required for a stream: feed, product or internal. Empty for the other kinds."
@@ -716,14 +647,10 @@ def _place_columns(label_note: str, role_note: str = _ROLE) -> tuple[Column, ...
 
 
 def _either(words: tuple[str, ...]) -> str:
-    """Words of a list in a sentence: ``a, b or c``."""
     return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " or " + words[-1]
 
 
 def unit_list() -> str:
-    """The units that an answer's quantity takes, from ``UNITS`` of the loader, each quantity
-    apart: ``QUANTITY unit, unit; QUANTITY unit; ...``, the empty unit written as the word
-    empty (the note of the column unit of sheet lines)."""
     return "; ".join(
         f"{quantity} " + ", ".join(unit if unit else "empty" for unit in units)
         for quantity, units in _answers.UNITS.items()
@@ -732,8 +659,6 @@ def unit_list() -> str:
 
 _SOURCE_LABEL = "The label as the drawing prints it, or the name the source gives where the drawing prints none."
 _CASE_LABEL = "For kind case: the case label, the same text as the cell case of sheet source (no code checks this)."
-# the answer check holds a cited line's place against the entry's location, and the package and the
-# components carry the location of kind case with the case workbook's case (the code wins)
 _LINE_CASE_LABEL = (
     "For kind case: the case label, the same text as the cell case of sheet source (the answer check compares it"
     " only on a line that an answer cites, as the package and the components do)."
@@ -818,9 +743,6 @@ _NOTES = {
         " source does not give."
     ),
 }
-"""The notes of the source workbook's header cells (amendment 231, 231.8: the one message on
-the layout, A), held against the code: the case labels (``answer_problems`` of the chain),
-the place check and ``check_source`` of the loader, and ``UNITS``."""
 
 SOURCE_SHEETS: tuple[Sheet, ...] = (
     Sheet(
@@ -891,8 +813,6 @@ SOURCE_SHEETS: tuple[Sheet, ...] = (
                 QUANTITIES,
                 width=18,
             ),
-            # no check of the run reads a row of not_given, so nothing requires its role: the role note
-            # says so in the words of the note of answer (the code wins)
             *_place_columns(_NOT_GIVEN_LABEL, _ROLE + " No check of the run reads this sheet."),
             Column("answer", TEXT, _NOTES["answer"], width=24, trimmed=True),
         ),
@@ -902,11 +822,9 @@ SOURCE_SHEETS: tuple[Sheet, ...] = (
         growing_notes=True,
     ),
 )
-"""The sheets of the source workbook ``source_CASE.xlsx``, in the workbook's order."""
 
 _SOURCE_BY_NAME = {s.name: s for s in SOURCE_SHEETS}
 
 
 def source_sheet(name: str) -> Sheet:
-    """The sheet of the source workbook of that name."""
     return _SOURCE_BY_NAME[name]

@@ -27,8 +27,6 @@ from .spec_manifest import manifest_sha256
 
 @dataclass(frozen=True)
 class TrayEconomics:
-    """The actual product, stream and credit inputs to the nominal E2 plan builder."""
-
     product: str
     components: tuple[str, ...]
     molecular_weights: Mapping[str, float]
@@ -38,8 +36,6 @@ class TrayEconomics:
 
 @dataclass(frozen=True)
 class ScenarioPacket:
-    """An observation directory and its independent release pin for one W9 attempt."""
-
     eval_id: int
     variant_key: str
     root: Path
@@ -59,7 +55,6 @@ class ScenarioPacket:
         }
 
     def input_sha256(self) -> str:
-        """Identify the planned candidate inputs in a reviewed E2 timing allocation."""
         contents = {
             "eval_id": self.eval_id,
             "variant_key": self.variant_key,
@@ -74,8 +69,6 @@ class ScenarioPacket:
 
 @dataclass(frozen=True)
 class ScenarioInterruption:
-    """A pre-run approval and independently pinned surviving log and ledger after a lost terminal."""
-
     eval_id: int
     variant_key: str
     root: Path
@@ -88,8 +81,6 @@ class ScenarioInterruption:
 
 @dataclass(frozen=True)
 class ScenarioStudy:
-    """A project-produced paired study and estimate with a separate custodian's inventory pin."""
-
     variant_key: str
     root: Path
     inventory_sha256: str
@@ -97,8 +88,6 @@ class ScenarioStudy:
 
 @dataclass(frozen=True)
 class ScenarioTime:
-    """Actual remaining and reserved seconds and route costs for this call."""
-
     remaining_s: float
     protected_s: float
     costs: Mapping[str, Mapping] = field(default_factory=dict)
@@ -107,8 +96,6 @@ class ScenarioTime:
 
 @dataclass(frozen=True)
 class ScenarioOutcome:
-    """The familiar W9 matrix, its immutable receipt, and work undertaken by this call."""
-
     matrix: dict
     receipt: Path
     batch_receipt: Path
@@ -178,7 +165,6 @@ def _requests(packets, variants, cohort):
 
 
 def _bound_control(packet, search_id, variant, row, case_pin, evidence_dir):
-    """Check the pin, candidate and both external file digests before charging E2."""
     kind = "verified_tray_read" if variant["route"] == "E2" else "isolated_native"
     ctrl, ob, _ = w9._package(packet.handoff(), kind, evidence_dir=evidence_dir)
     subject = {
@@ -283,7 +269,6 @@ def _packet_proof(data):
 def _archived_packet(
     packet, cell, documents, settings, row, register_origin, *, control=None
 ):
-    """Deduplicate native *measurements* and authenticate E2 input when reusing it."""
     matches = [link for link in cell["attempts"] if link["attempt"] == packet.attempt]
     if len(matches) > 1:
         raise ValueError(
@@ -483,7 +468,6 @@ def _physical_front(folder, delivery):
 
 
 def _register_fields(document):
-    # Omitting an unknown path preserves the content-addressed legacy plan and scope.
     fields = {"register_sha256": document["sha256"]}
     if "origin_path" in document:
         fields["register_path"] = document["origin_path"]
@@ -493,7 +477,6 @@ def _register_fields(document):
 def _store_register_scope(
     folder, delivery, document, plan, packet, front_pin, path=None
 ):
-    """Record the register used at this item. Only a sound, sealed assessment can confirm it."""
     category = "register_intents"
     completed = {}
     if path is not None:
@@ -582,7 +565,6 @@ def _scoped_register(folder, verification, generation_pin, scope):
             "the W9 register source has an invalid scientific attempt number"
         )
     case_name = f"pareto/point_{i}.hsc"
-    # The verified case and its row identify the science across F1 weight changes.
     case_pin = dict(verification.generation.cases).get(i)
     verified = w9._verified_source(old_point, row, case_pin)
     request = {
@@ -678,7 +660,6 @@ def _scoped_register(folder, verification, generation_pin, scope):
 
 
 def authenticated_register_source(folder, verification):
-    """Find the original register in authenticated W9 assessments of this scientific search."""
     generation_pin = _generation_digest(verification)
     identity = (verification.search_id, verification.base_case_id, generation_pin)
     archives, origins = set(), set()
@@ -743,8 +724,6 @@ def _register_source(folder, delivery):
 
 
 def _admit(variants, pending, packets, valid, time):
-    # Existing observations consume no new simulation or assessment allowance.
-    # For a partially assessed cohort, reserve all remaining assessments together.
     w9.scenario_admission(
         variants=(),
         candidate_ids=(),
@@ -806,23 +785,9 @@ def run_scenarios(
     time: ScenarioTime | None = None,
     publication_owner=None,
 ) -> ScenarioOutcome:
-    """Use authenticated external observations on the currently published nominal cohort.
-
-    Pass a ScenarioPacket per candidate/variant to import. The product/stream inputs
-    on a tray packet come from the nominal E2 plan. Its reviewed cost record names
-    that packet's input_sha256() for each unassessed candidate. Without a time
-    allocation the function can replay existing evidence and import an already
-    measured native packet; it performs no new E2 assessment.
-
-    A distinct E2 attempt requests a new assessment. Reassigning the local number
-    of an already measured native packet reuses its scientific attempt. An archived
-    attempt is reused even if its external files have since moved. The optional
-    owner lends the already-open E1 publication lease and is never asked to solve.
-    """
     if not isinstance(delivery, FrontDelivery):
         raise ValueError("the published FrontDelivery from F1 is required")
     allocation = deepcopy(time) if time is not None else ScenarioTime(0.0, 0.0)
-    # A reviewed cost record can come from JSON or an in-memory planning call.
     for cost in allocation.costs.values():
         if not isinstance(cost, dict) or "candidate_input_pins" not in cost:
             continue

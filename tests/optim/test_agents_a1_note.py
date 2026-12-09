@@ -41,7 +41,6 @@ OPERATIONS = {
 }
 D0 = {
     "structure_operations": OPERATIONS,
-    # what a bench base reads; the note path must not use it (other section, other count)
     "columns": {"COL-1": {"hysys_name": "COL-1", "tray_section": "Other Section", "trays": 99}},
     "handle_table": {"units": {"COL-1": {"specs": [{"name": "Reflux Ratio", "type": "clmrefluxratiospec"}]}}},
 }
@@ -68,15 +67,15 @@ def value(kind, name, member, number, unit, source="llm"):
 
 
 VALUES = [
-    value("material_stream", "F1", "Temperature.SetValue", 30.0, "C", "answer"),  # a feed: no slot rule
+    value("material_stream", "F1", "Temperature.SetValue", 30.0, "C", "answer"),
     value("material_stream", "S1", "Pressure.SetValue", 900.0, "kPa", "DEFAULT"),
     value("material_stream", "S2", "Temperature.SetValue", 400.0, "C", "llm"),
     value("pfr", "B-1", "TubeLengthValue", 4.0, "m", "rule"),
     value("pfr", "B-2", "TubeLengthValue", 2.0, "m", "rule"),
     value("material_stream", "S6", "Temperature.SetValue", 40.0, "C", "drawing"),
     value("tee", "TEE-1", "SplitsValue", [0.9, 0.1], "", "llm"),
-    value("material_stream", "S12", "Temperature.SetValue", 35.0, "C", "llm"),  # a tear stream
-    value("material_stream", "S12e", "Temperature.SetValue", 35.0, "C", "llm"),  # an estimate
+    value("material_stream", "S12", "Temperature.SetValue", 35.0, "C", "llm"),
+    value("material_stream", "S12e", "Temperature.SetValue", 35.0, "C", "llm"),
     value("tray_section", "COL-1/Main Tower", "TopStagePressure.SetValue", 200.0, "kPa", "DEFAULT"),
     value("column_specification", "COL-1/Comp-A Purity", "GoalValue", 0.99, "", "answer"),
     value("column_specification", "COL-1/Comp-A Recovery", "GoalValue", 0.95, "", "llm"),
@@ -147,9 +146,6 @@ def slots_of(folder):
     return inputs, {s.id: s for s in slots}, " | ".join(no_slot)
 
 
-# -- with the hand-over note -------------------------------------------------------------------
-
-
 def test_slots_rest_on_the_values_that_the_note_specifies(tmp_path):
     inputs, by_id, no_slot = slots_of(write_base(tmp_path / "base"))
     assert inputs.handover is not None and inputs.recycles == ("RCY-1",)
@@ -167,15 +163,12 @@ def test_slots_rest_on_the_values_that_the_note_specifies(tmp_path):
     assert (by_id["P-1_P_out"].base_value, by_id["P-1_P_out"].base_source) == (900.0, "handover.json")
     assert by_id["P-1_P_out"].origin == "DEFAULT" and by_id["HX-1_T_out"].origin == "llm"
     assert by_id["TEE-1_split"].base_value == 0.9
-    # the column's parts are the note's, not the D0 record's (bench) columns
     assert by_id["COL-1_P_top"].handle["name"] == "COL-1/Main Tower"
     assert by_id["COL-1_N"].structural and by_id["COL-1_N"].base_value == 18.0
     assert by_id["COL-1_Comp-A_Recovery"].quantity == "recovery"
     assert "COL-1_Reflux_Ratio: the specification is switched off in the base" in no_slot
-    assert "Purity" not in " ".join(by_id)  # the purity spec is pinned: no slot
-    # no slot on a Recycle's tear or estimate stream
+    assert "Purity" not in " ".join(by_id)
     assert "CX-2: its product S12 is a tear or estimate stream of RCY-1" in no_slot
-    # a value the base does not specify gets no slot
     assert "K-1_P_out: the hand-over note shows no specified value here" in no_slot
     for name in ("MX-0", "MX-1", "FL-1", "RCY-1"):
         assert f"{name}: no slot rule for the TypeName" in no_slot
@@ -189,10 +182,8 @@ def test_one_reactor_slot_per_bed_with_its_flow_area(tmp_path):
         assert bed.write_kind == "bed_length"
         assert bed.handle["member"] == "TubeLengthValue" and bed.handle["written_as"]
         assert bed.context == {"flow_area_m2": 2.0, "void_fraction": 0.4}
-    # B-1: physical.json's own volume; B-2: the note's tube length times the flow area
     assert (bed1.base_value, bed1.base_source) == (8.0, "physical.json")
     assert (bed2.base_value, bed2.base_source) == (4.0, "handover.json")
-    # the launcher maps a bed variable to its bed by the handle's name
     assert {b.hysys_name for b in inputs.beds} == {bed1.handle["name"], bed2.handle["name"]}
 
 
@@ -239,23 +230,22 @@ def test_propose_from_the_note_writes_a_complete_file_with_reactor_variables(tmp
     assert check_bounds(file) == ()
     beds = [v for v in file.variables if write_kind(v) == "bed_length"]
     assert {v.id for v in beds} == {"B-1_V", "B-2_V"}
-    assert all(v.opposed_by for v in beds)  # at least one reactor variable is kept
+    assert all(v.opposed_by for v in beds)
     prompt = json.loads((tmp_path / "run" / "agents" / a1.INPUT_FILE).read_text(encoding="utf-8"))
     assert prompt["hand_over_note"] == "handover.json" and prompt["path"] == "slots"
     by_id = {v["id"]: v for v in prompt["variables"]}
     assert by_id["B-2_V"]["context"] == {"flow_area_m2": 2.0, "void_fraction": 0.4}
     assert by_id["HX-1_T_out"]["base_origin"] == "llm"
-    assert '"written_as":' not in json.dumps(prompt)  # only the flag written_as_rule
+    assert '"written_as":' not in json.dumps(prompt)
     assert by_id["B-1_V"]["handle"]["written_as_rule"] is True
 
 
 def test_a_bed_is_specified_by_physical_json_s_volume_when_the_note_lacks_its_length(tmp_path):
-    # the door logs a step's calls without a read-back, so the note may hold no bed length
     values = [v for v in VALUES if v["object_kind"] != "pfr"]
     _, by_id, no_slot = slots_of(write_base(tmp_path / "base", values=values))
     assert (by_id["B-1_V"].base_value, by_id["B-1_V"].base_source) == (8.0, "physical.json")
     assert by_id["B-1_V"].origin is None
-    assert "B-2_V" not in by_id  # no volume_m3 and no length in the note
+    assert "B-2_V" not in by_id
     assert "B-2_V: neither physical.json's volume_m3 nor the hand-over note specifies it" in no_slot
 
 
@@ -320,9 +310,6 @@ def test_a_changed_note_is_refused_by_its_hash(tmp_path):
         a1.load_base_inputs(folder)
 
 
-# -- without the note: a bench base ---------------------------------------------------------------
-
-
 BENCH_READS = {
     "stream|S1|Pressure|kPa": 900.0,
     "stream|S2|Temperature|C": 400.0,
@@ -353,7 +340,7 @@ def test_a_bench_base_takes_its_slots_from_base_reads_and_the_d0_record(tmp_path
         "COL-1_N",
     }
     assert by_id["COL-1_P_top"].handle["name"] == "COL-1/Other Section"
-    assert by_id["COL-1_N"].base_value == 99.0  # the D0 record's count
+    assert by_id["COL-1_N"].base_value == 99.0
     assert (by_id["B-1_V"].base_value, by_id["B-1_V"].base_source) == (8.0, "physical.json")
     assert (by_id["B-2_V"].base_value, by_id["B-2_V"].base_source) == (4.0, "base_reads.json")
     assert "CX-2: its product S12 is a tear or estimate stream of RCY-1" in no_slot
@@ -384,14 +371,11 @@ def test_a_pfr_that_physical_json_does_not_list_gets_no_slot(tmp_path):
     assert "B-2: physical.json lists no bed of this name, so no flow area" in no_slot
 
 
-# -- the chain imports no bench module ------------------------------------------------------------
-
-
 ALLOWED_MODULES = {
     "sketch2sim.optim.agents._harness",
-    "sketch2sim.optim.agents.a1_variables",  # as the member below; K-S1's self-check reads it
-    "sketch2sim.optim.agents.a3_tradeoff",  # the reviewer's number check is A3's
-    "sketch2sim.optim.agents.handbook",  # K-S1's tool, as the member below (amendment 123, 123.2, item 4)
+    "sketch2sim.optim.agents.a1_variables",
+    "sketch2sim.optim.agents.a3_tradeoff",
+    "sketch2sim.optim.agents.handbook",
     "sketch2sim.optim.completion",
     "sketch2sim.optim.completion_exec",
     "sketch2sim.optim.completion_run",
@@ -404,25 +388,18 @@ ALLOWED_MODULES = {
     "sketch2sim.optim.hysys.com_facts",
     "sketch2sim.optim.run_folder",
     "sketch2sim.optim.spec_loop.answers",
-    "sketch2sim.optim.spec_loop.templates",  # as the member below; K-S1's self-check reads it
+    "sketch2sim.optim.spec_loop.templates",
     "sketch2sim.optim.variables",
 }
-"""The modules of sketch2sim that B-S2's chain modules may import from (none is a bench
-module of STRUCTURE.md section 10); a package import must name an allowed member."""
 ALLOWED_MEMBERS = {
     "sketch2sim": {"config", "llm"},
     "sketch2sim.optim": {"completion", "case_basis"},
-    # handbook: K-S1's retrieval tool, which the harness and the wired call sites import inside
-    # a function and only when the switch names the agent (briefs/HANDBOOK_RAG_2026-12-04.md,
-    # section 3, item 11); _harness: what the tool itself takes from the harness
     "sketch2sim.optim.agents": {"_harness", "a1_variables", "a1_slots", "handbook"},
     "sketch2sim.optim.spec_loop": {"d0_driver", "templates"},
 }
 CHAIN_MODULES = (
     "_harness", "a1_slots", "a1_variables", "a2_strategy", "a3_tradeoff", "basis_agent", "reviewer", "handbook",
 )
-"""B-S2's chain modules and K-S1's tool, whose own imports are held to the same rule (amendment
-123, 123.2, item 4); a module that is not in the tree (the tool on B-S2's branch) is skipped."""
 
 
 def _chain_source(module: str) -> str:
@@ -434,7 +411,6 @@ def _chain_source(module: str) -> str:
 
 @pytest.mark.parametrize("module", CHAIN_MODULES)
 def test_the_chain_modules_import_only_allowed_modules(module):
-    """Brief B-S2, section 11, point 2: the chain imports no bench module."""
     source = _chain_source(module)
     found = []
     for node in ast.walk(ast.parse(source)):
@@ -442,7 +418,7 @@ def test_the_chain_modules_import_only_allowed_modules(module):
             found += [alias.name for alias in node.names if alias.name.startswith("sketch2sim")]
         elif isinstance(node, ast.ImportFrom):
             name = node.module or ""
-            if node.level:  # a relative import inside the agents package
+            if node.level:
                 name = "sketch2sim.optim.agents" + (f".{name}" if name else "")
             if not name.startswith("sketch2sim"):
                 continue
@@ -454,14 +430,9 @@ def test_the_chain_modules_import_only_allowed_modules(module):
 
 
 BENCH_REPORT_MODULES = ("nominal_report", "pareto_run")
-"""The two bench modules of the no-cs4 audit (amendment 28, 28.2, items 3 and 4): no module
-that the chain reaches imports them anywhere, at the top, inside a function, or by a dynamic
-import with a written name."""
 
 
 @pytest.mark.parametrize("module", CHAIN_MODULES)
 def test_the_chain_modules_name_neither_module_of_the_bench_report(module):
-    """Amendment 28, 28.2, items 3 and 4: a chain module of B-S2's does not name either
-    module, so it imports neither in any form (A3 has its own copy of the diagnostics)."""
     source = _chain_source(module)
     assert [name for name in BENCH_REPORT_MODULES if name in source] == []

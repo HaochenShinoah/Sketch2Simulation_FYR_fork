@@ -406,7 +406,6 @@ def test_costing_read_expires_under_the_existing_single_gate_timer(
 
     def timed_out(unit):
         assert world.clock.next_deadline() is not None
-        # A native answer that returns after the timer fires cannot become point evidence.
         world.clock.sleep(evaluator._deadline_s("read") + 1.0)
         return original(unit)
 
@@ -414,7 +413,6 @@ def test_costing_read_expires_under_the_existing_single_gate_timer(
     with evaluator:
         row = evaluator.evaluate(evaluator.base_request()).row
         assert row["gate"]["failure_label"] == "timeout" and row["raw"] is None
-        # B7 retries the failed read once; both attempts exhaust the original read block.
         assert row["n_solves"] == 2 and row["metrics"] is None
 
 
@@ -424,7 +422,6 @@ def test_e1_refuses_unrelated_manifest_and_forced_scoped_raw_reads(
     old, new = profiles
     energy = energy_plan(plant_plan)
     engine = e2.MetricsEngine(settings=new, plan=energy)
-    # The fake harness normally supplies its own distinct historical manifest digest.
     with pytest.raises(e1.EvaluatorError, match="authenticated study costing plan"):
         plant.build(
             tmp_path,
@@ -451,7 +448,6 @@ def test_e1_refuses_unrelated_manifest_and_forced_scoped_raw_reads(
 def exercise_public_first(
     loaded, scratch, monkeypatch, capsys, *, scoped, check_registers=False
 ):
-    """Call the normal first-E1 entry and read its stored regression and ledger."""
     from sketch2sim.optim import m2_driver as m
     from sketch2sim.optim.run_folder import RunFolder, write_json_atomic
     from sketch2sim.optim.settings import freeze_settings
@@ -465,8 +461,6 @@ def exercise_public_first(
     world = fake.FakeHysys(quit_frees=False)
     full = scoped == "full"
     if check_registers:
-        # The synthetic case admits these exact bytes. Keep the fixture used to
-        # simulate later source replacement entirely inside the test directory.
         register = scratch / "study_register.json"
         register.write_bytes(custody.profile.register.read_bytes())
         custody = replace(custody, profile=replace(custody.profile, register=register))
@@ -662,8 +656,6 @@ def exercise_public_first(
             scratch, folder, ledger, register, world, reserve, launch, monkeypatch
         )
     elif scoped is True:
-        # Older C0s could legitimately omit the register pair. Reuse still
-        # reproduces the historical engine and its 53 shared quantities.
         history = folder.read_manifest()
         for prior in history["invocations"]:
             for key in ("modelling_register_path", "modelling_register_sha256"):
@@ -710,8 +702,6 @@ def check_full_study_register_claims(
         assert exit_code != 0 and "register" in result.err.lower(), result
         assert len(world.solves()) == calls_before
 
-    # Both a paid producer and a later served C0 must attest the admitted register.
-    # An alternative, byte-identical pathname also has a distinct source identity.
     initial = folder.read_manifest()
     paid = ledger.read_bytes()
     for index in (0, 1):
@@ -725,8 +715,6 @@ def check_full_study_register_claims(
                 == bad["invocations"][index]
             )
             assert ledger.read_bytes() == paid
-    # Even two matching receipts cannot endorse an E2 row with a different
-    # modelling register. Every byte below belongs to this synthetic test.
     for value in (alternate_digest, None):
         changed_row = json.loads(paid)
         amend(changed_row["e2_breakdown"], {digest: value})
@@ -742,8 +730,6 @@ def check_full_study_register_claims(
     ledger.write_bytes(paid)
     write_json_atomic(folder.manifest_path, initial)
 
-    # Break after the real stand-in evaluator has durably published its row,
-    # before the first-E1 regression closes its existing measuring account.
     active = reserve("interrupted", scratch / "interrupted-c0")
 
     def interrupt(*args, **kwargs):
@@ -800,8 +786,6 @@ def test_public_first_e1_compares_only_the_shared_physical_measurements(
 
     monkeypatch.setattr(m, "PROJECT", tmp_path)
     loaded = load_settings(cs4_workbook, now=FIXED_NOW)
-    # Controlled settings for this public-path regression are produced independently
-    # of the project workbook release. The staged workbook also runs this same witness.
     supplied = replace(loaded, data=profiles[scoped])
     with guarded_m2_imports():
         exercise_public_first(
@@ -918,8 +902,6 @@ def test_full_study_prices_only_the_admitting_attempt_at_its_own_scale(
 ):
     plan, settings = study
     group = "fixture_liquid_volume_m3_h"
-    # Stand-in qualification only. No operating-liquid-volume COM member has
-    # been qualified for production. Test the exact conversion without adding one.
     monkeypatch.setitem(
         e2.PHASE_READS,
         group,
@@ -952,8 +934,6 @@ def test_full_study_prices_only_the_admitting_attempt_at_its_own_scale(
             if word != "stream":
                 return obj
             if name in ("Drum Liquid", "Liquid Feed"):
-                # This synthetic positive liquid flow has a positive molar rate
-                # on the same outlet. The vapour stand-in retains its measured zero.
                 obj = WithRead(obj, MolarFlow=Reading(2.0 * state["flow"], "kgmole/h"))
             return WithRead(
                 obj,
@@ -1079,8 +1059,6 @@ def test_public_m2_dispatches_full_study_and_classifies_only_shared_quantities(
     save = synthetic.save
 
     def save_producer_output(path, payload):
-        # Give this synthetic producer an observed record for its ninth control
-        # before freezing and hashing its fixture outputs. No paid case is reused.
         if path.name == "d1_record.json":
             splits = answer["units"]["TEE_FROM_C-101A/B"]["splits"]
             fractions = [s["fraction"] for s in splits]

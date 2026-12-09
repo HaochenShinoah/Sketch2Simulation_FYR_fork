@@ -56,8 +56,6 @@ def compare(
     component: str,
     names: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
-    """The matched streams with their values and deviations, the unmatched ones, and the
-    duties and the column for comparison only."""
     crop_streams = snapshot.get("streams") or {}
     oracle = record.get("snapshot", record)
     oracle_streams = oracle.get("streams") or {}

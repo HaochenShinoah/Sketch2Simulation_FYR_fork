@@ -32,7 +32,6 @@ QUERY = np.array(
 VECTOR = ["0x1.06d2acf964180p-7", "-0x1.49e033478f8a0p-5"]
 REASON = "several possible measured origins in the all-shift enclosure"
 
-# eval_id, stored origin, x1..x5 in the physical box, published f1..f3.
 OBSERVATIONS = """\
 212 backbone 1.0 1.0 1.0 1.4745385390479593 3.0 1674.2838077598403 9.07766477836158 0.05231933558685654
 232 backbone 1.2000000000000002 1.0 1.0 1.474538539047959 3.0 1674.7552734598403 9.201692380325936 0.054479335586856525
@@ -84,8 +83,6 @@ def forbidden(*args, **kwargs):
 
 @pytest.fixture(autouse=True)
 def refuse_science(monkeypatch):
-    # Keep the actual function objects available for the source authentication.
-    # A Python profile stops even a direct accidental call before its body executes.
     import sys
 
     from scipy.optimize import _minimize
@@ -411,7 +408,6 @@ def test_unshifted_bitwise_ambiguity_is_not_an_all_shift_certificate():
     driver = make_replay(events.append)
     first, second = candidate_rows(driver)
     first_key, second_key = unit(first).tobytes(), unit(second).tobytes()
-    # Stand-in for two stored origins with one exact reconstruction.
     driver.run.effective_radii = (0.1, 1)
     driver.raw_by_point[first_key].add(second_key)
     with pytest.raises(backbone._UnknownPoint, match="same bitwise reconstruction"):
@@ -596,7 +592,6 @@ def test_exact_thirteen_slots_reach_real_provenance_registration(monkeypatch, tm
 
 
 def install_registered_replay(monkeypatch):
-    """Replace just science and the pre/post search phases with recorded-data ports."""
     assert backbone._authenticated_native(
         optimize.minimize, optimize.NonlinearConstraint
     )
@@ -632,9 +627,6 @@ def install_registered_replay(monkeypatch):
         return search.evaluate(backbone.Request(x=source_rows[0]["x"], origin="base"))
 
     def exact_preimage(row):
-        # Forward interpolation can map adjacent unit coordinates to different
-        # physical doubles. Select an explicit feasible preimage of each stored
-        # physical coordinate for this fixture; original raw keys were not saved.
         from sketch2sim.optim.engine.space import to_x
 
         result = unit(row)
@@ -692,7 +684,6 @@ def install_registered_replay(monkeypatch):
             x=points[-1],
         )
 
-    # Only this scripted port stands in for the audited callback order in this unit test.
     monkeypatch.setattr(optimize, "minimize", scripted_callbacks)
     monkeypatch.setattr(
         backbone,

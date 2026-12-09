@@ -40,23 +40,11 @@ HV_CURVE = "hv_curve.csv"
 PAPER_SUMMARY = "paper_summary.json"
 USE_KEY = "use_beside_limits"
 HANDBOOK_LOG = "handbook_log.jsonl"
-"""The handbook tool's log in a run folder's ``agents/`` (K-S1;
-``briefs/HANDBOOK_RAG_2026-12-04.md``, section 3, item 7): one JSON line per retrieval, with
-its ``agent`` and its ``mode``, ``embedding`` or ``exact_only``."""
 HANDBOOK_KEY = "handbook"
-"""The key of ``paper_summary.json`` with the switch ``cards`` and :func:`handbook_counts` of
-the search run's log, written only when ``--cards`` was given, so that a run without the
-switch writes today's file (section 11: the retrieval counts by mode and the log's folder)."""
-"""The key of ``paper_summary.json`` that gives each use of the run beside its limit
-(amendment 23, 23.8, A-S1, item 5; R41; Haochen's point 6): a list of objects
-``{"what", "use", "limit", "unit"}``, ``limit`` null where none applies, written by
-``run_search.use_beside_limits`` and printed on one line by ``record_check`` (item 7)."""
 OBJECTIVES: tuple[str, ...] = ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t")
 REPORTED: tuple[str, ...] = ("energy_GJ_t", "purity", "recovery", "co2e_annual_t_y")
 
 CAPEX_LABEL = "CapEx, study estimate"
-"""The words for the CapEx axis in any report or figure text (Haochen's cost rules of
-1 Dec 20:12): a screening estimate by equipment class, never "plant cost"."""
 
 OBJECTIVE_LABELS: dict[str, str] = {
     "capex_MUSD": f"{CAPEX_LABEL} (MUSD)",
@@ -91,7 +79,6 @@ FIELDS: tuple[str, ...] = (
     "plain_base_sha256",
     "launcher_version",
 )
-"""The keys of a paper-ledger line, in order."""
 
 FRONT_COUNTS: tuple[str, ...] = (
     "outside_epsilon_points",
@@ -103,17 +90,11 @@ FRONT_COUNTS: tuple[str, ...] = (
     "resolved_not_delivered",
     "not_delivered_by_disposition",
 )
-"""The fields of ``front.counts`` in ``paper_summary.json`` and in the launcher's JSON line, in
-the order of ``STRUCTURE.md`` 4.10 (amendment 157, 157.3): printed, never checked."""
 DESIGN_DIGITS = 12
-"""Two delivered points are one design when their ``x`` holds the same variables and each
-value is equal after rounding to this many significant digits (``STRUCTURE.md`` 4.10)."""
 
 
 @dataclass(frozen=True)
 class RunFacts:
-    """What every line of one launcher invocation shares."""
-
     seed: int
     arm: str
     code_commit: str
@@ -132,7 +113,6 @@ def _restarts(row: Mapping[str, Any]) -> int:
 
 
 def _capex_basis(row: Mapping[str, Any]) -> tuple[Any, Any]:
-    """A-S2's ``capex_basis`` and its flags, wherever the row holds them (or None)."""
     for block in (row.get("metrics"), row.get("e2_breakdown"), row.get("derived")):
         if isinstance(block, Mapping) and "capex_basis" in block:
             flags = block.get("capex_flags", block.get("capex_basis_flags"))
@@ -149,15 +129,12 @@ def paper_row(
     t_since_start_s: float | None,
     required_slacks: Sequence[str],
 ) -> dict[str, Any]:
-    """The paper-ledger line of one E1 row."""
     converged = engine_rows.converged(row)
     try:
         feasible = bool(reference.measured_feasible(row, required_slacks))
     except (KeyError, TypeError):
         feasible = False
     basis, flags = _capex_basis(row)
-    # the reasons of an unsized point: E1's own (gate.sizing_failure, A-S2's step 6b),
-    # or the launcher's view (costing_failure) for an engine that leaves the gate ok
     gate_record = row.get("gate") if isinstance(row.get("gate"), Mapping) else {}
     reasons = None
     for source in (gate_record.get("sizing_failure"), row.get("costing_failure")):
@@ -192,9 +169,6 @@ def _finite_or_none(value: float | None) -> float | None:
 
 
 class PaperLedger:
-    """``paper_ledger.jsonl`` in a search folder: at most one line per ``eval_id``
-    (a resumed run serves its earlier rows from E1's ledger and writes no second line)."""
-
     def __init__(
         self,
         folder: str | os.PathLike[str],
@@ -213,7 +187,7 @@ class PaperLedger:
         if self.path.exists():
             data = self.path.read_bytes()
             end = data.rfind(b"\n") + 1
-            if end < len(data):  # a line cut by a crash: drop it, write it again later
+            if end < len(data):
                 with open(self.path, "r+b") as handle:
                     handle.truncate(end)
             self.lines = [json.loads(x) for x in data[:end].decode("utf-8").splitlines() if x]
@@ -230,8 +204,6 @@ class PaperLedger:
 
     @staticmethod
     def eval_index(rows: Sequence[Mapping[str, Any]], eval_id: int) -> int | None:
-        """1-based index of a search row among the ledger's search rows; None for a
-        check row."""
         index = 0
         for row in rows:
             if row.get("origin") in SEARCH_ORIGINS:
@@ -247,7 +219,6 @@ class PaperLedger:
         *,
         wall_s: float | None,
     ) -> dict[str, Any] | None:
-        """Append the line of a row E1 has just stored (None if it has one already)."""
         if row["eval_id"] in self.ids:
             return None
         line = paper_row(
@@ -262,8 +233,6 @@ class PaperLedger:
         return line
 
     def reconcile(self, rows: Sequence[Mapping[str, Any]]) -> int:
-        """A line, with no timing, for every E1 row that has none (an interrupted run);
-        returns how many were added."""
         added = 0
         for row in rows:
             if row.get("eval_id") not in self.ids:
@@ -280,16 +249,11 @@ class PaperLedger:
         return added
 
     def ordered(self, rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-        """This search's lines in E1's ledger order."""
         by_id = {line["eval_id"]: line for line in self.lines}
         return [by_id[r["eval_id"]] for r in rows if r.get("eval_id") in by_id]
 
 
-# -- the hypervolume curve and the summary ----------------------------------------------
-
-
 def load_frame_module() -> Any | None:
-    """A-S2's ``hv_frame`` module, or None while it is not on this branch."""
     try:
         from sketch2sim.optim import hv_frame  # type: ignore[attr-defined]
     except ImportError:
@@ -298,8 +262,6 @@ def load_frame_module() -> Any | None:
 
 
 def _curve_rows(lines: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """The search lines, in E1's order, in the shape ``hv_frame.hypervolume_curve``
-    reads (``metrics`` with the three objectives), with the paper's own flags."""
     out = []
     for line in lines:
         if line.get("eval_index") is None:
@@ -319,8 +281,6 @@ def _curve_rows(lines: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _counted(row: Mapping[str, Any]) -> bool:
-    """A row on the paper's curve: converged and feasible as the paper ledger has them
-    (``reference.measured_feasible``; an unsized point is failed, so never counted)."""
     return bool(row["feasible"] and row["converged"])
 
 
@@ -330,10 +290,6 @@ def hv_curve(
     frame_path: str | os.PathLike[str] | None,
     frame_module: Any | None,
 ) -> tuple[list[tuple[int, float, int]], str] | None:
-    """Write ``hv_curve.csv`` through A-S2's ``hv_frame`` (``read_frame``, which checks
-    the file's hash, then ``hypervolume_curve`` with the paper's feasibility); returns
-    the curve and the frame's SHA-256, or None (and no file) when there is no frame
-    file or no frame module yet."""
     if frame_path is None or frame_module is None or not Path(frame_path).is_file():
         return None
     frame, digest = frame_module.read_frame(frame_path)
@@ -344,7 +300,6 @@ def hv_curve(
     for row in rows:
         count += 1 if _counted(row) else 0
         feasible_so_far.append(count)
-    # hypervolume_curve indexes the rows it was given from 1: the search rows, in order
     out = [
         (rows[int(i) - 1]["eval_index"], float(hv), feasible_so_far[int(i) - 1])
         for i, hv in curve
@@ -357,8 +312,6 @@ def hv_curve(
 
 
 def front_size(lines: Sequence[Mapping[str, Any]]) -> int:
-    """How many feasible converged search rows no other such row dominates (all three
-    objectives minimized; a count, not a frame)."""
     points = [
         tuple(line[k] for k in OBJECTIVES)
         for line in lines
@@ -378,13 +331,10 @@ def front_size(lines: Sequence[Mapping[str, Any]]) -> int:
 
 
 def _finite(value: Any) -> bool:
-    """A finite number that is no bool (A3's rule for the values that it counts)."""
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def _design(x: Mapping[str, Any]) -> tuple[tuple[str, Any], ...]:
-    """A point's design: its variables, each number rounded to :data:`DESIGN_DIGITS`
-    significant digits, any other value as its JSON text."""
     return tuple(
         sorted(
             (
@@ -405,17 +355,6 @@ def front_counts(
     epsilon: Mapping[str, float],
     base_case_id: str,
 ) -> dict[str, Any]:
-    """The counts of one delivered front, ``front.counts`` (``STRUCTURE.md`` 4.10; amendment
-    157, 157.3), keyed and ordered as :data:`FRONT_COUNTS`. ``points`` are the delivered points
-    (those of ``pareto_front.json``), ``rows`` the ledger rows that F1 read, ``dispositions``
-    F1's disposition of each search subject, ``epsilon`` F1's measured epsilon of each
-    reported metric (``search.json``'s) and ``base_case_id`` the search's base. A pure count:
-    it reads no file and imports no pareto module. A strict point follows A3's rule
-    (``counts.strict_front_points`` of ``a3_tradeoff.json``): it holds the three objectives,
-    and no other such point is at least as good in all three and better in one; two equal
-    points both count. A subject solved again is a search row of this base with a row of
-    origin ``verify``, counted once."""
-
     def verified(point: Mapping[str, Any], name: str) -> Any:
         return (point.get("metrics_verified") or {}).get(name)
 
@@ -467,12 +406,6 @@ def sha256_of(path: str | os.PathLike[str] | None) -> str | None:
 
 
 def handbook_counts(path: str | os.PathLike[str]) -> dict[str, Any]:
-    """The retrievals of one handbook log (:data:`HANDBOOK_LOG`), per agent and by mode:
-    ``log`` (the path), ``present``, ``retrievals`` (the lines counted), ``by_agent``
-    (``{agent: {mode: count}}``, sorted) and ``unreadable`` (the lines that are not a JSON
-    object with a text ``agent`` and ``mode``); ``error`` where the file cannot be read. A log
-    that does not exist counts 0. It judges nothing: an ``exact_only`` retrieval is counted
-    beside the others and never fails anything (section 3, item 8)."""
     log = Path(path)
     out: dict[str, Any] = {
         "log": str(log),

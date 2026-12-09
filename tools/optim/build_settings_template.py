@@ -35,13 +35,9 @@ from sketch2sim.optim.settings.catalogue import (  # noqa: E402
 )
 from sketch2sim.optim.settings.loader import TEMPLATE_PATH  # noqa: E402
 
-PLAN = "plan"  # docs/optimization/AGENT_STRUCTURE_PLAN.md
+PLAN = "plan"
 SCHEMAS = "MANIFEST_SCHEMAS.md"
 USER = "set per run by the user"
-
-# ---------------------------------------------------------------------------
-# Long-form rows: key -> (value, unit, category, min, max, source, source_year, note)
-# ---------------------------------------------------------------------------
 
 RUN = {
     "run_name": (
@@ -256,15 +252,6 @@ ECONOMICS = {
 }
 
 PLAN_73 = f"{PLAN} section 7.3: shipped default"
-# Tray efficiencies (W13 of the change list of 2026-11-26). The ranges were checked in the
-# full text of Turton's 4th edition on 2026-11-26 (rule 4 of Table 11.14; facts file
-# section 17). The distillation row ships 0.6 and is no longer flagged (decision 15 (2)
-# of the plan, approved by Haochen on 2026-11-26, plan section 9.7): 0.6 is the efficiency
-# Turton assumes for T-101 of cs4 and the one he reports for an operating benzene-toluene
-# column (finding 1 of facts file section 17.5), where the former 0.7 had no source beyond
-# lying inside the range. The min / max cells only exclude impossible values, so a sourced
-# value outside the heuristic's range needs no edit of them; the loader's own limit is
-# 0 < efficiency <= 1.
 TRAY_HEURISTICS = (
     "rule 4 of Table 11.14 of Turton et al., 4th ed. (2012; adapted from Walas, 1988; "
     "checked in the full text on 2026-11-26), gives a tray efficiency of 60 to 90 % for "
@@ -275,7 +262,7 @@ TRAY_TURTON = "the shipped 0.6 is the low end of that range (DEFAULT)"
 
 
 def _tray_distillation_source(sentence: str) -> str:
-    if sentence == TRAY_TURTON:  # the general template: the range first, then the value
+    if sentence == TRAY_TURTON:
         return f"W13 (change list of 2026-11-26): {TRAY_HEURISTICS}; {sentence}; {TRAY_SET_VALUE}"
     return (
         f"W13 (change list of 2026-11-26): {sentence}; it lies inside the range for "
@@ -545,10 +532,6 @@ OPTIMIZER = {
 
 LONG = {"run": RUN, "economics": ECONOMICS, "sizing": SIZING, "optimizer": OPTIMIZER}
 
-# ---------------------------------------------------------------------------
-# Wide tables
-# ---------------------------------------------------------------------------
-
 SENSITIVITY = [
     {
         "label": "project set value: 15 % / 10 y (cf. Towler, restated)",
@@ -607,22 +590,16 @@ CARBON_PRICES = [
     },
 ]
 
-# Ulrich & Vasudevan, "How to estimate utility costs", Chem. Eng., April 2006,
-# pp. 66-69, Table 1 (read on 2026-11-12 on the page image and text layer). Each
-# utility has a process-module row and a grass-roots row; the template ships the
-# process-module row (decided by Haochen on 2026-11-12): the CapEx objective is the
-# total module cost, which leaves the utility plants out, and the process-module
-# price recovers their capital. The grass-roots row is given in each source text.
 UV_SOURCE = (
     "Ulrich & Vasudevan, Chem. Eng., April 2006, pp. 66-69, Table 1, process-module "
     "row (decided 2026-11-12)"
 )
-STEAM_A1 = 2.7e-5  # grass-roots row 2.3e-5
-STEAM_X = (0.06, 40.0)  # 0.06 < m_s < 40 kg/s; 1 < p < 46 barg
-CW_A0, CW_A1 = 1.0e-4, 3.0e-5  # grass-roots row 7e-5 and 2.5e-5
-CW_X = (0.01, 10.0)  # 0.01 < q < 10 m3/s
-REFRIGERATION_A1 = 0.6  # grass-roots row 0.5
-REFRIGERATION_X = (1.0, 1000.0)  # 1 < Q_c < 1000 kJ/s; 0 < T < 300 K
+STEAM_A1 = 2.7e-5
+STEAM_X = (0.06, 40.0)
+CW_A0, CW_A1 = 1.0e-4, 3.0e-5
+CW_X = (0.01, 10.0)
+REFRIGERATION_A1 = 0.6
+REFRIGERATION_X = (1.0, 1000.0)
 REFRIGERATION_T_C = -20
 # Turton et al. 2018, 5th ed., Table 8.3 utility levels, read on secondary sources
 # that cite the 5th edition (ChemEngDPpy opex.py; Luyben, Comput. Chem. Eng. 103,
@@ -678,9 +655,6 @@ HP_STEAM_LATENT_SOURCE = (
     "NIST Chemistry WebBook, saturation enthalpy difference at 42.013 bar absolute "
     "(enthalpies 2799.8 and 1101.8 kJ/kg, read on 2026-12-02)"
 )
-"""The HP steam latent heat's source: the steam table's value, 1698.0 kJ/kg, since
-Haochen's word of 3 Dec 2026, about 00:01 (point 9; review R48); the bench build keeps
-the bench's own value and text (tools/bench/cs4_settings_rows.py)."""
 
 CW_HEAT_CAPACITY_SOURCE = (
     "Cooling-water heat capacity in kJ/(kg K): 4.18, the heat capacity of liquid water "
@@ -697,7 +671,6 @@ FIRED_HEAT_SOURCE = (
     "0.85 on NCV, inside the range of Table 11.11, item 13 (70-90 % on the lower heating "
     "value), Turton et al., 4th ed., a general heuristics table; no case value"
 )
-"""The source cell of the row Fired Heat (amendment 18, K2, Haochen's word of 2 Dec 2026)."""
 
 UTILITIES = [
     _steam(
@@ -842,9 +815,6 @@ EMISSIONS = [
 ]
 
 COMPONENT_HEATING_VALUES: list[dict] = []
-"""No heating value in the general template: a table of species is one whole published
-table, never a selection (RULES.md rule 19), and the chain's base folder credits no stream.
-A case that needs one adds it to its own workbook."""
 
 SINNOTT_121 = (
     "Sinnott & Towler, Chemical Engineering Design, SI ed. 2009 (Coulson & Richardson "
@@ -920,8 +890,6 @@ CAPEX_BASE = f"{TURTON_4E} §7.3.7 Eq. 7.16; Appendix A, Eq. A.4 (base condition
 
 
 CAPEX_ITEMS: list[dict] = []
-"""No scoped purchase in the general template: the scoped rows of a study (the cs4 study's
-in tools/bench/cs4_settings_rows.py) belong to that study's own workbook."""
 CAPEX_PRESSURE = [
     dict(
         pressure_profile=profile,
@@ -967,12 +935,9 @@ GENERIC_SIZING = (
     "generic_preliminary",
     "Table 11.11 rule 8, p. 348. Generic preliminary gas–gas service only; no pressure-specific basis.",
 )
-"""The one general row of ``tbl_capex_sizing`` (scope ``generic``)."""
 
 
 def sizing_rows(tuples) -> list[dict]:
-    """The rows of ``tbl_capex_sizing`` from (scope, item or service, quantity, unit, value,
-    required F, basis, source after the book)."""
     return [
         dict(
             scope=scope,
@@ -990,9 +955,6 @@ def sizing_rows(tuples) -> list[dict]:
 
 CAPEX_SIZING = sizing_rows((GENERIC_SIZING,))
 
-# Preserve the licensed transcription and identify its confirmed fourth-edition basis
-# for the ten purchased curves whose check is recorded (HYSYS facts section 17.2). The
-# bench build asserts that they are the classes of the cs4 study's scoped purchases.
 CHECKED_4E_CLASSES: tuple[str, ...] = (
     "Pressure vessels: Horizontal",
     "Pressure vessels: Vertical",
@@ -1028,15 +990,12 @@ WIDE = {
 
 
 def _bench_rows():
-    """The bench module of the rows written for cs4 (imported only by the bench builds)."""
     from tools.bench import cs4_settings_rows
 
     return cs4_settings_rows
 
 
 def bench_tables() -> tuple[dict, dict]:
-    """The long rows and the wide tables of the cs4 bench workbook: the general template
-    plus the rows of tools/bench/cs4_settings_rows.py and the original texts."""
     bench = _bench_rows()
     items = bench.capex_items(TURTON_4E, CAPEX_BASE)
     classes = {row["equipment_class"] for row in items}
@@ -1114,7 +1073,6 @@ CS4_STUDY_INPUTS = {
 
 
 def cs4_study_tables():
-    """Apply Haochen's full-study sizing choices to a separate set of rows."""
     _, bench_wide = bench_tables()
     CAPEX_ITEMS = bench_wide["tbl_capex_items"]  # noqa: N806
     CAPEX_SIZING = bench_wide["tbl_capex_sizing"]  # noqa: N806
@@ -1183,9 +1141,6 @@ def cs4_study_tables():
     return {**bench_wide, "tbl_capex_items": study_items, "tbl_capex_sizing": sizing}
 
 
-# Lists offered by Excel (inline lists only; the loader checks the values anyway).
-# Columns formatted as Text ("@"), so a typed period such as 2025 or 2026-10 stays
-# text in Excel rather than becoming a number or a date.
 TEXT_COLUMNS = {"tbl_reference_carbon_prices": ("fx_date",)}
 
 TABLE_GAP_ROWS = 2
@@ -1239,11 +1194,6 @@ CORRELATIONS_README = (
 )
 
 
-# ---------------------------------------------------------------------------
-# Writing
-# ---------------------------------------------------------------------------
-
-
 def long_rows(sheet: str, long: dict | None = None) -> list[dict]:
     defaults = (LONG if long is None else long)[sheet]
     specs = keys_of(sheet)
@@ -1279,13 +1229,12 @@ def add_table(
     *,
     extra_validation_rows: int = VALIDATION_EXTENSION_ROWS,
 ) -> int:
-    """Write a caption at ``top``, the Table below it; return the Table's last row."""
     columns = spec.column_names
     ws.cell(top, 1, spec.caption).font = Font(bold=True, size=12)
     header = top + 1
     for j, name in enumerate(columns, start=1):
         ws.cell(header, j, name)
-    rows = rows or [{}]  # an empty Table keeps one blank row, which C0 skips
+    rows = rows or [{}]
     for i, row in enumerate(rows, start=header + 1):
         unknown = set(row) - set(columns)
         if unknown:
@@ -1318,8 +1267,6 @@ def add_table(
         ):
             ws.column_dimensions[letter].width = width
     if spec.name in CAPEX_TABLES:
-        # Shared sheet widths also serve the legacy tables. Wrap the material
-        # bases and citations within those columns.
         for idx in range(header + 1, last + 1):
             lines = 1
             for j in range(1, len(columns) + 1):
@@ -1369,8 +1316,6 @@ def write_readme(
     correlations_line=None,
     meanings=None,
 ) -> None:
-    """The readme sheet. ``meanings`` ((Table, key or column) -> text) replaces the
-    catalogue's meaning of a column in a bench build, which keeps its original texts."""
     ws.column_dimensions["A"].width = 16
     for letter, width in zip("BCDEFGH", (30, 34, 10, 22, 10, 30, 100)):
         ws.column_dimensions[letter].width = width
@@ -1468,9 +1413,7 @@ def write_readme(
 
 
 BENCH_IS_DEFAULT = False
-"""False since the switch: the default build is the general template (A-S2, P12b)."""
 BENCH_WORKBOOK = REPO / "tools" / "bench" / "cs4_settings" / "optim_settings.xlsx"
-"""The bench workbook, which ``--cs4-bench`` writes and ``--readme-only`` refuses."""
 
 
 def build(
@@ -1522,7 +1465,6 @@ def build(
                             if row["key"] == "run_name"
                             else "Approved cs4 full-study production basis."
                         )
-            # Dropdowns may cover blank rows up to the next table's caption.
             extra_rows = (
                 VALIDATION_EXTENSION_ROWS
                 if spec is sheet_tables[-1]
@@ -1537,11 +1479,6 @@ def build(
     if not (cs4_full_study or cs4_bench):
         wb.save(out)
         return
-    # Amendment 19, 19.3, D4: a bench workbook is checked where it is built, for the
-    # approvals of the cs4 study that C0 no longer checks
-    # (tools/bench/cs4_settings_rows.py::check_cs4_purchases). It is written beside its
-    # place and moved there only once the check passes, so a workbook that breaks an
-    # approval never takes the place of the last good one.
     checking = out.with_name(f".{out.stem}.checking.xlsx")
     wb.save(checking)
     try:

@@ -16,8 +16,6 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class Observation:
-    """A physical value in the owning field's unit and its verified source."""
-
     value: float | None
     source: str
     raw_value: float | None = None
@@ -26,8 +24,6 @@ class Observation:
 
 @dataclass(frozen=True)
 class OperatingPressure:
-    """Per-side readings and sources for branch selection and any local gauge datum."""
-
     readings: Mapping[str, Observation] = field(default_factory=dict)
     governing_side: str | None = None
     governing_source: str | None = None
@@ -38,8 +34,6 @@ class OperatingPressure:
 
 @dataclass(frozen=True)
 class SeparatorFlow:
-    """Scaled liquid throughput, its assigned workbook holdup, and capacity evidence."""
-
     liquid_m3_h: Observation
     holdup_setting: str
     holdup_source: str
@@ -48,8 +42,6 @@ class SeparatorFlow:
 
 @dataclass(frozen=True)
 class CostPoint:
-    """The evaluated attempt, including retries of the same ledger evaluation."""
-
     search_id: str
     run_id: str
     eval_id: int
@@ -66,8 +58,6 @@ class CostPoint:
         )
 
 
-# Each quantity has the native operating unit, then its extensive/intensive basis.
-# HYSYS uses kgmole and the study can also express the same amount in kmol.
 _PORT_QUANTITIES = {
     "pressure_kPa_abs": (("kPa absolute",), False),
     "volume_m3_h": (("m3/h",), True),
@@ -81,8 +71,6 @@ _PORT_QUANTITIES = {
 
 @dataclass(frozen=True)
 class _Representation:
-    """A numeric result and the exact arithmetic on its recorded decimal operands."""
-
     value: float
     exact: Fraction
 
@@ -91,8 +79,6 @@ class _Representation:
         return cls(value, Fraction(str(raw)) * Fraction(str(scale)))
 
 
-# Multiplication by a measured ratio converts one unit to the adjoining unit.
-# Only the original qualified observations are edges in this graph.
 _PHASE_RATIOS = {
     ("h", "m3"): "volume_m3_h",
     ("h", "kg"): "mass_kg_h",
@@ -109,8 +95,6 @@ _PHASE_STEPS = {
 
 @dataclass(frozen=True)
 class _PhaseRoute:
-    """A unit conversion through native observations, with no repeated unit."""
-
     steps: tuple[tuple[str, str], ...]
     numerator: tuple[str, ...]
     denominator: tuple[str, ...]
@@ -133,7 +117,6 @@ class _PhaseRoute:
             return None
         if any(readings[key].value == 0 for key in self.denominator):
             return None
-        # Exact intermediates also avoid overflow of a product before division.
         numerator = math.prod(Fraction(readings[key].value) for key in self.numerator)
         denominator = math.prod(
             Fraction(readings[key].value) for key in self.denominator
@@ -166,12 +149,9 @@ _PHASE_ROUTES = {
 
 
 def _reconcile_quantity(methods, conflicts):
-    """Check arithmetic consistency without assigning an engineering measurement tolerance."""
     values = {name: expr.value for name, expr in methods.items()}
     if not methods:
         return None, None, values
-    # A small difference between independent sensors is still a difference.
-    # A common exact result demonstrates rounding from the retained operands.
     if any(
         a.value != b.value and a.exact != b.exact
         for a, b in combinations(methods.values(), 2)
@@ -199,8 +179,6 @@ class PhaseProperties:
 
 @dataclass(frozen=True)
 class StudyPort:
-    """One authenticated D0/D1 port with native and target-basis measurements."""
-
     point: CostPoint
     item: str
     port: str
@@ -225,7 +203,6 @@ class StudyPort:
         }
 
     def value(self, quantity: str, scale_factor: float) -> float | None:
-        """A native intensive or an extensive value already scaled once by E1."""
         read = self.readings.get(quantity)
         value = observed(read)
         if read is None or value is None or value < 0:
@@ -243,7 +220,6 @@ class StudyPort:
         return value
 
     def phase_properties(self, scale_factor: float) -> PhaseProperties:
-        """Reconcile the native and derived properties of this same solved phase."""
         values = {}
         conflicts = []
         for name, read in self.readings.items():
@@ -251,8 +227,6 @@ class StudyPort:
                 continue
             value = self.value(name, scale_factor)
             if value is None:
-                # A genuinely missing read cannot disprove a separately supported value.
-                # A claimed finite result with an inconsistent source, unit or scale can.
                 if any(
                     type(v) in (int, float) and math.isfinite(v) and v != -32767
                     for v in (read.value, read.raw_value)
@@ -320,8 +294,6 @@ class StudyPort:
 
 @dataclass(frozen=True)
 class VapourCapacity:
-    """The evidenced operating limits for this candidate's vertical V-103."""
-
     point: CostPoint
     internals: str
     orientation: str
@@ -336,8 +308,6 @@ class VapourCapacity:
 
 @dataclass(frozen=True)
 class FullStudyInputs:
-    """Evidence for the explicitly selected cs4 full-study costing version."""
-
     point: CostPoint
     scale_factor: float
     ports: Mapping[tuple[str, str], StudyPort] = field(default_factory=dict)
@@ -354,7 +324,6 @@ class FullStudyInputs:
         )
 
     def port(self, item: str, port: str) -> StudyPort | None:
-        """Match the native port, stream, phase and attempt before using its data."""
         expected = _CS4_STUDY_PORTS.get((item, port))
         read = self.ports.get((item, port))
         if not self.valid() or read is None or expected is None:
@@ -371,8 +340,6 @@ class FullStudyInputs:
         return read
 
 
-# These names identify the accepted cs4 connections. A caller must verify them
-# from its own authenticated D0/D1 map, including V-101's added VapourProduct.
 _CS4_STUDY_PORTS = {
     ("V-101", "LiquidProduct"): ("Drum Liquid", "liquid"),
     ("V-101", "VapourProduct"): ("V-101 Vent", "vapour"),
@@ -387,7 +354,6 @@ _CS4_STUDY_PORTS = {
 def study_vessel_pressure(
     study: FullStudyInputs | None, item: str
 ) -> OperatingPressure:
-    """Select the observed full-study pressure in kPa absolute, then convert to barg."""
     reference = Observation(
         101.325, "Haochen's full-study standard-atmosphere assumption"
     )
@@ -437,8 +403,6 @@ def study_vessel_pressure(
 
 @dataclass(frozen=True)
 class PhysicalInputs:
-    """Already bound evidence for one evaluation. Extensive quantities are scaled once."""
-
     pressures: Mapping[str, OperatingPressure] = field(default_factory=dict)
     diameters_m: Mapping[str, Observation] = field(default_factory=dict)
     separators: Mapping[str, SeparatorFlow] = field(default_factory=dict)
@@ -460,7 +424,6 @@ def observed(read: Observation | None) -> float | None:
 
 
 def sourced_value(read: Observation | None, units: tuple[str, ...]) -> float | None:
-    """If a typed setting supplies its native representation, verify the unit and value."""
     value = observed(read)
     if read is None or value is None:
         return None
@@ -503,8 +466,6 @@ def sizing_value(
     *,
     correction: float | None = None,
 ) -> tuple[float | None, str]:
-    """Return the applicable worked/assumed value or the unresolved settings path."""
-
     path = f"capex_inputs.sizing.{scope}.{item}.{quantity}"
     row = _unique(
         _rows(settings, "sizing"), scope=scope, item_or_service=item, quantity=quantity
@@ -546,7 +507,6 @@ def _observation_record(read: Observation, field: str) -> dict:
 def _raw_absolute_bar(
     read: Mapping, subject: str
 ) -> tuple[float | None, tuple[str, str] | None]:
-    """Check a reported raw absolute pressure and retain its original representation."""
     if "raw_unit" not in read:
         return None, None
     raw, unit = read["raw_value"], read["raw_unit"]
@@ -576,7 +536,6 @@ def _pressure_domain_gap(
     sides: Sequence[str],
     reference: Mapping | None,
 ) -> tuple[str, str] | None:
-    """Check the absolute domain of each required reading without assuming atmosphere."""
     reference_bar = None
     if reference is not None:
         raw_bar, gap = _raw_absolute_bar(reference, "gauge reference")
@@ -590,7 +549,6 @@ def _pressure_domain_gap(
         reference_kPa = reference["kPa_abs"]
         if reference_kPa is None or reference_kPa <= 0:
             return "missing_input", "a sourced positive absolute gauge reference in kPa"
-        # Preserve the written decimal boundary: 90.08 kPa gives exactly 0.9008 bar.
         reference_bar = float(Decimal(str(reference_kPa)).scaleb(-2))
         if raw_bar is not None and not math.isclose(
             reference_bar,
@@ -622,7 +580,6 @@ def _pressure_domain_gap(
                     f"{side} absolute and gauge readings imply a nonpositive gauge reference",
                 )
             if reference_bar is not None:
-                # The two representations of this same reading may differ by floating-point roundoff.
                 roundoff = (
                     math.ulp(absolute_bar) + math.ulp(reference_bar) + math.ulp(gauge)
                 )
@@ -647,8 +604,6 @@ def pressure_factors(
     pressure: OperatingPressure | None,
     diameter: Observation | None,
 ) -> dict[str, Any]:
-    """Record the available side observations before determining factor eligibility."""
-
     pressure = pressure or OperatingPressure()
     readings = {
         side: _observation_record(read, "operating_barg")
@@ -723,7 +678,6 @@ def pressure_factors(
             return result(gap[0], reason=gap[1])
         if p < -0.5:
             return result("vessel_vacuum", raw=1.25, usable=1.25, branch="vacuum")
-        # Turton 4e Eq. A.2 (P in barg, D and wall thickness in m).
         absolute = p + 1.0
         denominator = 2 * (850 - 0.6 * absolute)
         if denominator <= 0:
@@ -831,8 +785,6 @@ def _identified(source: str | None) -> bool:
 def module_factors(
     assignment: Mapping, evidence: Mapping, trays: int | None
 ) -> tuple[tuple[float, float] | None, str | None]:
-    """Return (actual, base) multipliers of the same indexed purchased cost."""
-
     form = assignment["form"]
     pressure = evidence["usable_factor"]
     if pressure is None and evidence["disposition"] != "not_applicable":
@@ -847,12 +799,10 @@ def module_factors(
         return None, "missing installed or reference bare-module factor"
     actual, base = assignment["F_BM"], assignment["F_BM0"]
     if form == "fired_heater":
-        # Table A.5, non-boiler heater: F_T = 1, F_P0 = 1.
         actual *= pressure
     elif form == "sieve_trays":
         if not isinstance(trays, int) or isinstance(trays, bool) or trays < 1:
             return None, "missing physical tray count"
-        # Table A.5, fourth edition. Same count/quantity correction at reference conditions.
         log_n = math.log10(trays)
         fq = (
             1.0 if trays >= 20 else 10 ** (0.4771 + 0.08516 * log_n - 0.3473 * log_n**2)

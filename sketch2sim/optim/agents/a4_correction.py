@@ -57,44 +57,28 @@ MENU: tuple[str, ...] = (
     "relax_limit",
     "stop",
 )
-"""The closed menu (brief section 1). Structural changes and "mark region" are not built
-(RULES.md section 10)."""
 
 BASE_MENU: tuple[str, ...] = ("continue", "reset", "restart", "stop")
-"""The menu of the trigger ``base_unconverged`` (brief step 3)."""
 
 RESET_MODES: tuple[str, ...] = ("once", "cold_rest_of_run")
 
 TRIGGER_KINDS: tuple[str, ...] = ("crash", "cluster", "base_unconverged")
 
 LAST_PHASE = "trust-region BO"
-"""The phase that A4 is shown for a row of the engine's last phase (``monitor.PHASES``,
-origin ``densify``)."""
 
 CHECK_PHASE = "check rows"
-"""The phase of a check row (``monitor.PHASES``, the origins of
-``evaluator.CHECK_ORIGINS``): a check request is not a search request, and its phase is
-not the phase the search goes on in."""
 
 STOP_WITHHELD = (
     "stop is not offered at this cluster: the search has reached its last phase "
     f"({LAST_PHASE}), where a stop would stop the search before the engine's own stop "
     "rule, and until that rule ends the search the points found are not checked"
 )
-"""Why ``stop`` is withheld at a cluster once the search has reached its last phase: the
-request at which A4 is asked, or the cluster's last row, lies in it (the case ``last
-phase`` of ``withheld_case``). Fed back by the check, and written in the event
-``action_withheld``. It says only what holds in every case: the run's deadline or another
-end can still come before the points found are checked (the advising session's message of
-4 December, about 10:30, item 2)."""
 
 STOP_WITHHELD_CHECK = (
     "stop is not offered at this cluster: it is decided at a check point, whose phase "
     "is not the phase the search goes on in; at a cluster stop is offered only at a "
     f"search point of a phase before the last one ({LAST_PHASE})"
 )
-"""Why ``stop`` is withheld at a cluster decided at a check request (the case ``check
-point``), such as a drift check after the backbone's last row."""
 
 STOP_WITHHELD_RESUME = (
     "stop is not offered at this cluster: it is decided at the first point after a "
@@ -102,61 +86,41 @@ STOP_WITHHELD_RESUME = (
     "a cluster stop is offered only at a search point of a phase before the last one "
     f"({LAST_PHASE}), other than the first point after a resume"
 )
-"""Why ``stop`` is withheld at a cluster that an earlier invocation left open (the case
-``resume``): it is decided at the resume's first request, which replays a stored row, so
-its phase is not the phase the search goes on in; a deadline can stop a run just before
-the first request of the last phase, and then no row of that phase is stored."""
 
 WITHHELD_CASES: Mapping[str, str] = {
     "resume": STOP_WITHHELD_RESUME,
     "check point": STOP_WITHHELD_CHECK,
     "last phase": STOP_WITHHELD,
 }
-"""The cases in which ``stop`` is withheld at a cluster, in the order in which
-``withheld_case`` tries them, each with the reason fed back and logged (the advising
-session's ruling of 4 December, about 10:55, amendment 87)."""
 
 STOP_WITHHELD_CRASH = (
     "stop is not offered at this crash: the search has reached its last phase "
     f"({LAST_PHASE}), where a stop would stop the search before the engine's own stop "
     "rule, and until that rule ends the search the points found are not checked"
 )
-"""Why ``stop`` is withheld at a crash once the search has reached its last phase (the
-case ``last phase``, the one case at a crash: the advising session's decision on
-Haochen's word of 4 December, amendment 96, 96.5, item 3)."""
 
 STOP_WITHHELD_BASE = (
     "stop is not offered at this unconverged base: the search has reached its last "
     f"phase ({LAST_PHASE}), where a stop would stop the search before the engine's own "
     "stop rule, and until that rule ends the search the points found are not checked"
 )
-"""Why ``stop`` is withheld at an unconverged base once the search has reached its last
-phase (the case ``last phase``, the one case there, as at a crash)."""
 
 LAST_PHASE_REASONS: Mapping[str, str] = {
     "cluster": STOP_WITHHELD,
     "crash": STOP_WITHHELD_CRASH,
     "base_unconverged": STOP_WITHHELD_BASE,
 }
-"""The reason of the case ``last phase`` by the trigger's kind (``withheld_reason``)."""
 
 WITHHELD_EVENT = "action_withheld"
-"""The event of a menu action withheld at a trigger, written before A4 is called."""
 
 TIER = 2
-"""The highest tier of the menu that is built: 2, the bound shrink before the
-Morris-to-Sobol boundary (``relax_limit``, tier 3, waits for Haochen's answer to
-question 2 and is never offered)."""
 
 EVENTS_FILE = "a4_events.jsonl"
 SUMMARY_FILE = "a4_summary.json"
 SPEC_EDITS_FILE = "spec_edits.jsonl"
-"""A4's bound shrinks of a search (tier 2), in its search folder; the engine reads the
-same file (``engine/loop.py``, ``SPEC_EDITS``) for every phase after E4."""
 
 
 def shrunk_ids(search_folder: str | os.PathLike[str]) -> tuple[str, ...]:
-    """The variables shrunk in this search folder (``spec_edits.jsonl``)."""
     path = Path(search_folder) / SPEC_EDITS_FILE
     if not path.exists():
         return ()
@@ -168,8 +132,6 @@ def shrunk_ids(search_folder: str | os.PathLike[str]) -> tuple[str, ...]:
 
 
 def e4_chosen(search_folder: str | os.PathLike[str]) -> bool:
-    """Whether the search folder's ``search.json`` holds E4's fields: the Morris-to-Sobol
-    boundary has passed, so a shrink would come too late."""
     path = Path(search_folder) / "search.json"
     if not path.exists():
         return False
@@ -180,7 +142,6 @@ def e4_chosen(search_folder: str | os.PathLike[str]) -> bool:
 def write_shrink(
     search_folder: str | os.PathLike[str], trigger: Trigger, decision: A4Decision
 ) -> dict[str, Any]:
-    """Append one bound shrink to ``spec_edits.jsonl`` (flushed and synced); the line."""
     edit = {
         "edit_id": f"{trigger.trigger_id[:12]}:{decision.variable_id}",
         "trigger_id": trigger.trigger_id,
@@ -201,20 +162,15 @@ def write_shrink(
 
 
 CLOSING_EVENTS: tuple[str, ...] = ("decision", "not_asked", "not_decided", "a4_error")
-"""The lines that close a trigger: it is never asked again (brief step 2)."""
 
 
 def trigger_id(kind: str, eval_ids: Iterable[int]) -> str:
-    """SHA-256 of the kind and the sorted ``eval_id`` s of the trigger's window."""
     text = kind + ":" + ",".join(str(i) for i in sorted(int(i) for i in eval_ids))
     return hashlib.sha256(text.encode("ascii")).hexdigest()
 
 
 @dataclass(frozen=True)
 class Trigger:
-    """One trigger: its kind, the ``eval_id`` s of its window (ledger order) and the
-    ``eval_id`` of the row whose arrival found it."""
-
     kind: str
     eval_ids: tuple[int, ...]
     at_eval_id: int
@@ -230,10 +186,6 @@ class Trigger:
 
 @dataclass(frozen=True)
 class VariableView:
-    """What A4 may know of a candidate variable: its id, unit and class, whether it is
-    searched, and its interval and base point (used in code to make fractions; never
-    shown to the model in natural units)."""
-
     id: str
     unit: str
     cls: str | None
@@ -243,8 +195,6 @@ class VariableView:
     searched: bool
 
     def fraction(self, value: Any) -> float | None:
-        """``value`` as a fraction of the interval, clipped to [0, 1]; None when it is not
-        a finite number or the interval is empty."""
         try:
             x, lo, up = float(value), float(self.lower), float(self.upper)
         except (TypeError, ValueError):
@@ -255,15 +205,13 @@ class VariableView:
 
 
 def variable_views(source: Any) -> tuple[VariableView, ...]:
-    """The variables of a parsed ``variables.json`` (``VariablesFile``), of a
-    ``SearchSpec``, or a sequence of :class:`VariableView`."""
     if source is None:
         raise ValueError("A4 needs the run's variables")
     if isinstance(source, Sequence) and all(
         isinstance(v, VariableView) for v in source
     ):
         return tuple(source)
-    if hasattr(source, "candidates"):  # a SearchSpec: no unit and no class
+    if hasattr(source, "candidates"):
         return tuple(
             VariableView(c.id, "-", None, c.lower, c.upper, c.initial, bool(c.searched))
             for c in source.candidates
@@ -289,11 +237,6 @@ def variable_views(source: Any) -> tuple[VariableView, ...]:
 
 @dataclass(frozen=True)
 class A4State:
-    """What the observer knows when a trigger is decided (built in code). ``tier`` is
-    the highest tier of the menu offered: 1, the reviewed tier of a run, unless the
-    observer is made with ``menu_tier=2`` (delta review of 2 December, should-fix 1: the
-    model check builds its state with this default too)."""
-
     trigger: Trigger
     window: tuple[Mapping[str, Any], ...]
     variables: tuple[VariableView, ...]
@@ -309,30 +252,14 @@ class A4State:
     before_boundary: bool = False
     heuristic_limits: tuple[str, ...] = ()
     tier: int = 1
-    # the session's limit of restarts in a row (hysys/session.py, 3 by default)
     max_restarts_without_solve: int = 3
-    # the phase of the request at which A4 is asked (``monitor.PHASES`` of its origin):
-    # the phase the search is in now, except at a resume's first request, which replays
-    # a stored row (``resumed``); it differs from ``phase`` (the trigger's last row) when
-    # that row ended a phase; None when it is not known
     phase_now: str | None = None
-    # whether the trigger is one that an earlier invocation left open: it is decided at
-    # the resume's first request, a replayed one, whose phase is not the phase the search
-    # goes on in (the advising session's ruling of 4 December, amendment 87); False in a
-    # state built from a stored ledger (``stored_state``)
     resumed: bool = False
-    # whether the ledger holds a row of the last phase when A4 is asked: the search has
-    # reached its last phase, though the request may not show it (a check request, or a
-    # resume's first request, which replays a stored row); read at a crash and at an
-    # unconverged base (amendment 96, 96.5, item 3)
     last_phase_stored: bool = False
 
 
 @dataclass(frozen=True)
 class A4Decision:
-    """One decision: the action, its arguments (null when unused), the reason, and where
-    it came from (``llm`` or ``fallback``, with the harness's call id and tries)."""
-
     action: str
     reset_mode: str | None = None
     variable_id: str | None = None
@@ -356,14 +283,12 @@ class A4Decision:
     )
 
     def args(self) -> dict[str, Any]:
-        """The arguments that are set."""
         return {
             k: getattr(self, k) for k in self.ARGUMENTS if getattr(self, k) is not None
         }
 
 
 def fallback(reason: str) -> A4Decision:
-    """The labelled fallback: ``continue``, so that only the G2 ladder acts (brief step 3)."""
     return A4Decision(
         "continue",
         reason="labelled fallback: the G2 ladder only",
@@ -373,9 +298,6 @@ def fallback(reason: str) -> A4Decision:
 
 
 def _shrinkable(view: VariableView) -> bool:
-    """Whether a bound shrink can pass for this variable: searched, of a class other than
-    unset and hard, with its base point strictly inside its interval (delta review of 2
-    December, nit 5)."""
     base = view.fraction(view.initial)
     return (
         view.searched
@@ -386,65 +308,6 @@ def _shrinkable(view: VariableView) -> bool:
 
 
 def withheld_case(trigger: Trigger, state: A4State) -> str | None:
-    """The case in which ``stop`` is withheld at this trigger (a key of
-    ``WITHHELD_CASES``), or None where it is offered. One allow rule (the advising
-    session's ruling of 4 December, about 10:55, amendment 87): at a cluster, ``stop`` is
-    offered only where the cluster is decided at a live search request of a phase before
-    the last one (``LAST_PHASE``). It is withheld where the cluster is decided
-
-    - at the first request of a resume (``resume``, ``A4State.resumed``): a cluster that
-      an earlier invocation left open is decided at a replayed request, whose phase is
-      not the phase the search goes on in; a deadline can stop a run just before the
-      first request of the last phase, and then no row of it is stored. The cost: a
-      cluster of an early phase carried over a resume loses its stop once, and the next
-      cluster offers it again;
-    - at a check request (``check point``, ``CHECK_PHASE``), such as a drift check after
-      the backbone's last row, whose phase is not the phase the search goes on in;
-    - once the search has reached its last phase (``last phase``): the request lies in
-      it, or the cluster's last row does, as for a cluster that the backbone's last row
-      completes, decided at the first request of the last phase (review of 4 December).
-      An A4Stop there stops the search with no stop rule of the engine, so neither the
-      front's checks nor the report run on the rows found; without it the phase goes on
-      until the engine's own stop rule, the run's deadline or another end.
-
-    The cases are tried in the order of the allow rule's words (live, search, before the
-    last phase), and the first that holds is named: a cluster of the last phase carried
-    over a resume is the case ``resume``, since its request is a replayed one (review of
-    the allow rule, should-fix 1). At a live request, whose origin is one of
-    ``evaluator.ORIGINS`` and whose phase (``monitor.PHASES``) is a search phase before
-    the last one, the last one or ``CHECK_PHASE``, a cluster that no case names is
-    decided at a search request of a phase before the last one. Without a request
-    (``phase_now`` None: the model check's stored state when no row follows the cluster's
-    last), the phase of the cluster's last row stands for the request's, and stop is
-    offered as at a live request of that phase, though a live run could decide that
-    trigger elsewhere (on a resume, where it is withheld).
-
-    At a crash and at an unconverged base (the advising session's decision on Haochen's
-    word, 4 December, amendment 96, 96.5, item 3) ``stop`` is withheld only once the
-    search has reached its last phase, the case ``last phase``: the request lies in it,
-    the trigger's last row does, or the ledger holds a row of it
-    (``A4State.last_phase_stored``). Before the last phase these two keep today's menu,
-    ``stop`` included, also at a check request and at a resume's first request. Such a
-    request does not show the phase the search goes on in, so the stored rows stand for
-    it there: a crash at a drift check of the last phase that a deadline or another end
-    of the invocation left open is decided at the resume's replayed base request, with a
-    row of the last phase stored. The stored rows show only a phase the search has
-    reached, not one it is about to enter, and this is a stated limit (review of
-    amendment 96's change, should-fix 1): a crash on the backbone's last row, or on its
-    drift check, that a deadline or another end of the invocation (the run's watchdog,
-    exit 1; an error exit) leaves open before the first request of the last phase is
-    decided on the resume with no row of the last phase stored, and keeps ``stop``,
-    though the search goes on in its last phase; decided live, at that first request, it
-    would lose it. The cost: if the model chooses ``stop`` there, the search stops once,
-    and the same command resumes it with that crash closed. Only withholding ``stop`` at
-    every resume would close the edge, which the decision does not allow before the last
-    phase. The stored rows are read from the whole ledger, so if the engine ever solved
-    a new row of an earlier phase after rows of the last phase were stored, a crash
-    there would lose ``stop``, the safe direction (the advising session's reader,
-    amendment 103, 103.2, item 4). The cases ``resume`` and
-    ``check point`` are a cluster's: at these two kinds a trigger decided at such a
-    request in the last phase is named ``last phase``, the case that withholds its
-    stop."""
     now = state.phase_now if state.phase_now is not None else state.phase
     if trigger.kind != "cluster":
         if state.last_phase_stored or LAST_PHASE in (state.phase, now):
@@ -456,35 +319,26 @@ def withheld_case(trigger: Trigger, state: A4State) -> str | None:
         return "check point"
     if LAST_PHASE in (state.phase, now):
         return "last phase"
-    return None  # a live search request of a phase before the last one: stop is offered
+    return None
 
 
 def withheld_reason(trigger: Trigger, case: str) -> str:
-    """Why ``stop`` is withheld at this trigger in ``case`` (a key of ``WITHHELD_CASES``):
-    the case's reason, and in the case ``last phase`` the reason for the trigger's kind
-    (``LAST_PHASE_REASONS``), each true in every case it is given for."""
     if case == "last phase":
         return LAST_PHASE_REASONS[trigger.kind]
     return WITHHELD_CASES[case]
 
 
 def withheld_actions(trigger: Trigger, state: A4State) -> dict[str, str]:
-    """The actions of the menu withheld at this trigger, each with why: ``stop`` in a case
-    of ``withheld_case``, with that case's reason (``withheld_reason``)."""
     case = withheld_case(trigger, state)
     return {} if case is None else {"stop": withheld_reason(trigger, case)}
 
 
 def available_actions(trigger: Trigger, state: A4State) -> dict[str, dict[str, Any]]:
-    """The actions open for this trigger, each with its limits (brief step 3), worked out
-    in code from the state; the model sees exactly these. An action that
-    ``withheld_actions`` names is left out."""
     menu: dict[str, dict[str, Any]] = {"continue": {}}
     modes = ["once"] + ([] if state.cold else ["cold_rest_of_run"])
     menu["reset"] = {"reset_mode": modes}
     if (
-        trigger.kind != "crash"  # G1 restarted HYSYS already
-        # one restart stays in reserve under the session's limit (3 by default)
+        trigger.kind != "crash"
         and state.restarts_without_solve <= state.max_restarts_without_solve - 2
         and state.restarts_by_a4 < state.max_restarts_by_a4
     ):
@@ -514,14 +368,12 @@ def available_actions(trigger: Trigger, state: A4State) -> dict[str, dict[str, A
     }
 
 
-# -- the agent: schema, prompt, check and decider (brief step 3) ------------------------------
-
 AGENT = "A4"
 SCHEMA_NAME = "a4_decision"
 MAX_REASON = 300
-MIN_SHRUNK_WIDTH = 0.5  # a shrink keeps at least half of the interval (brief step 3)
+MIN_SHRUNK_WIDTH = 0.5
 MAX_RELAX = (
-    0.10  # a limit of class heuristic moves outward by at most 10 % (brief step 3)
+    0.10
 )
 
 SCHEMA: dict[str, Any] = {
@@ -551,8 +403,6 @@ SCHEMA: dict[str, Any] = {
     ],
     "additionalProperties": False,
 }
-"""The strict JSON schema of A4's answer (brief step 3): every key required, nothing else
-allowed; an argument the action does not use is null."""
 
 USES: Mapping[str, tuple[str, ...]] = {
     "continue": (),
@@ -562,7 +412,6 @@ USES: Mapping[str, tuple[str, ...]] = {
     "relax_limit": ("limit_id", "relax_fraction"),
     "stop": (),
 }
-"""The arguments each action uses; every other argument is null."""
 
 SYSTEM_PROMPT = f"""\
 You are A4, the self-correction agent of an optimization run. The run searches the inputs
@@ -621,7 +470,6 @@ _TRIGGER_TEXT = {
 }
 
 _TRIED = ("failed", "cured", "timeout", "no_product")
-"""The results of a rung that made a call (the rungs tried)."""
 
 
 def _fraction(value: float | None) -> float | None:
@@ -629,8 +477,6 @@ def _fraction(value: float | None) -> float | None:
 
 
 def _row_for_prompt(row: Mapping[str, Any], variables: Sequence[VariableView]) -> dict:
-    """One row as A4 sees it: ids, the origin, x as fractions, the gate's word, the
-    ladder's words and G1's events by name. No value in natural units."""
     x = row.get("x") if isinstance(row.get("x"), Mapping) else {}
     gate = row.get("gate") if isinstance(row.get("gate"), Mapping) else {}
     ok = gate.get("status") == "ok"
@@ -671,8 +517,6 @@ def _row_for_prompt(row: Mapping[str, Any], variables: Sequence[VariableView]) -
 def build_prompt(
     trigger: Trigger, state: A4State, available: Mapping[str, Mapping[str, Any]]
 ) -> tuple[str, str]:
-    """``(system, user)``: the trigger, the state and the actions open now, in fractions of
-    an interval, counts and ids only (brief step 3)."""
     variables = [
         {
             "id": v.id,
@@ -767,8 +611,6 @@ def _why_not_available(action: str, trigger: Trigger, state: A4State) -> str:
 def validate(
     answer: Mapping[str, Any], trigger: Trigger, state: A4State
 ) -> tuple[A4Decision | None, list[str]]:
-    """The check in code (brief step 3): the decision, or None and the problems, each one
-    plain sentence that the harness feeds back to the model."""
     if not isinstance(answer, Mapping):
         return None, ["the answer must be one JSON object"]
     problems: list[str] = []
@@ -827,9 +669,6 @@ def _number(value: Any) -> float | None:
 
 
 def shrink_problems(answer: Mapping[str, Any], state: A4State) -> list[str]:
-    """The rules of a bound shrink (brief step 3): a searched variable that is not of
-    class hard, shrunk once; ``0 <= new_lower_u < base < new_upper_u <= 1`` in fractions
-    of its interval; at least one side moved; at least half of the width kept."""
     problems: list[str] = []
     name = answer.get("variable_id")
     view = next((v for v in state.variables if v.id == name), None)
@@ -883,11 +722,6 @@ def _relax_problems(answer: Mapping[str, Any], state: A4State) -> list[str]:
 
 
 class A4Decider:
-    """``decide(trigger, state)`` through B-S2's harness: one agent call with up to three
-    tries; the harness feeds each refusal back; after three refusals, or a failed model
-    call, the labelled fallback. ``record_outcome`` adds an action's outcome to the
-    call's record."""
-
     def __init__(
         self,
         ctx: Any,
@@ -935,19 +769,12 @@ def make_decider(
     run_agent: Callable[..., Any] | None = None,
     record_outcome: Callable[[Any, str, Mapping[str, Any]], None] | None = None,
 ) -> A4Decider:
-    """A4's decider for one run folder (``ctx``: the harness's ``AgentContext``, with the
-    log folder ``<run folder>/agents``). The harness's ``run_agent`` and
-    ``record_outcome`` are imported here unless given (the seam the tests use). The
-    deadline per try (120 s) and the effort come from A4's own entry of the pin."""
     if run_agent is None:
-        from sketch2sim.optim.agents import _harness  # B-S2's; imported only here
+        from sketch2sim.optim.agents import _harness
 
         run_agent = _harness.run_agent
         record_outcome = record_outcome or _harness.record_outcome
     return A4Decider(ctx, run_agent, record_outcome)
-
-
-# -- the events log of a search folder (brief step 4) -----------------------------------------
 
 
 def utc_now() -> str:
@@ -955,10 +782,6 @@ def utc_now() -> str:
 
 
 class EventsLog:
-    """``<search folder>/a4_events.jsonl``: one JSON object per line, appended, flushed and
-    synced. A torn last line (a stop in the middle of a write) is cut when the file is
-    opened; every complete line is kept."""
-
     def __init__(self, path: str | os.PathLike[str]) -> None:
         self.path = Path(path)
         self.lines: list[dict[str, Any]] = []
@@ -994,7 +817,6 @@ class EventsLog:
         return [line for line in self.lines if line.get("event") in events]
 
     def closed(self) -> set[str]:
-        """The trigger ids that have a closing line."""
         return {
             str(line.get("trigger_id"))
             for line in self.of(*CLOSING_EVENTS)
@@ -1003,9 +825,6 @@ class EventsLog:
 
 
 def event_counts(lines: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """The counts of an events log that ``a4_summary.json`` holds and ``check_a4``
-    recomputes (brief steps 4 and 7)."""
-
     def of(*events: str) -> list[Mapping[str, Any]]:
         return [line for line in lines if line.get("event") in events]
 
@@ -1040,8 +859,6 @@ def event_counts(lines: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         "errors_by_kind": by(of("a4_error"), "kind"),
         "not_asked": by(of("not_asked"), "kind", "reason"),
         "not_decided": by(of("not_decided"), "kind", "reason"),
-        # once per trigger and action: a trigger asked again after an interruption
-        # (review of 4 December, nit 2) has a line for each time it was asked
         "withheld": by(
             once(of(WITHHELD_EVENT), "trigger_id", "action"), "kind", "action"
         ),
@@ -1051,14 +868,9 @@ def event_counts(lines: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     }
 
 
-# -- the check of a run folder: the A4 lines of the minimum target (brief step 7) -------------
-
 STOP_RULES = ("solve_budget", "plateau", "collapse with no new row")
-"""The engine's stop rules (``engine/loop.py``: ``STOP_BUDGET``, ``STOP_PLATEAU``,
-``STOP_COLLAPSE``), the only ends that line 6 accepts."""
 
 OTHER_TRIGGER_ENDS = ("call cap", "time cap", "reserved for the crash trigger")
-"""The ``not_asked`` reasons that line 5 expects at a trigger other than the crash."""
 
 MIN_CONVERGED_AFTER = 10
 
@@ -1088,7 +900,6 @@ def _converged(row: Mapping[str, Any]) -> bool:
 
 
 def _crash_of(row: Mapping[str, Any]) -> Mapping[str, Any] | None:
-    """G1's ``crash`` event in a ledger row, or None."""
     events = row.get("g1_events") or []
     return next(
         (e for e in events if isinstance(e, Mapping) and e.get("event") == "crash"),
@@ -1097,8 +908,6 @@ def _crash_of(row: Mapping[str, Any]) -> Mapping[str, Any] | None:
 
 
 def _restart_of(row: Mapping[str, Any]) -> Mapping[str, Any] | None:
-    """G1's restart after the row's crash (its ``trigger`` is ``crash``), not one of
-    ``_prepare``'s; the first such event, or None."""
     events = row.get("g1_events") or []
     return next(
         (
@@ -1113,9 +922,6 @@ def _restart_of(row: Mapping[str, Any]) -> Mapping[str, Any] | None:
 
 
 def _budget(folder: Path, search: Mapping[str, Any]) -> int | None:
-    """The solve budget: the engine's stop limits, its configuration, or, for an arm
-    without the engine's record (a baseline arm, the crash-only smoke H1), the plan of
-    the drill that the launcher writes into ``paper_summary.json``."""
     limits = search.get("stop_limits")
     if isinstance(limits, Mapping) and isinstance(limits.get("solve_budget"), int):
         return int(limits["solve_budget"])
@@ -1134,8 +940,6 @@ def _budget(folder: Path, search: Mapping[str, Any]) -> int | None:
 
 
 def _live_accepted(run: Path, call_id: Any) -> tuple[bool, str]:
-    """Whether ``call_id`` has an accepted try in ``agents/llm_calls.jsonl`` with
-    ``live`` true and A4's pinned model (``agents/model_pin.json``)."""
     if not call_id:
         return False, "no call id"
     agents = run / "agents"
@@ -1163,20 +967,6 @@ def check_a4(
     *,
     run_folder: str | os.PathLike[str] | None = None,
 ) -> list[tuple[str, bool, str]]:
-    """Pass or fail for each A4 line of the minimum target (brief section 6, lines 1 to
-    6; amendment 6, item 6 of the definition of done), with line 5's counts as text. It
-    reads the search folder (``evaluations.jsonl``, ``a4_events.jsonl``,
-    ``a4_summary.json``, ``search.json``) and the run folder (every ``session_log.jsonl``
-    under it; ``agents/llm_calls.jsonl`` and ``agents/model_pin.json``). The run folder
-    is the search folder's grandparent (``<run folder>/search/<search id>``) unless
-    given. A-S1's check command calls it for the A4 lines.
-
-    The drill's place and a natural crash beside it (the advising session's order of 5
-    December, about 02:04, on Haochen's word; amendment 146): the drill's count lies
-    inside the initial design, read from the ledger's origins (line 1), and lines 2, 3,
-    4 and 6 judge the drill's own row, the row of the drill line's ``before_eval_id``.
-    Any other crash row must show G1's restart reopened and is named on line 2; A4's
-    decision at its crash trigger is counted on line 5 as at any other trigger."""
     folder = Path(search_folder)
     run = Path(run_folder) if run_folder is not None else folder.parent.parent
     results: list[tuple[str, bool, str]] = []
@@ -1186,7 +976,6 @@ def check_a4(
             key=lambda r: r.get("eval_id", 0),
         )
         events = _read_lines(folder / EVENTS_FILE)
-        # a baseline arm writes no engine record: its lines then read what there is
         search = (
             _read_json(folder / "search.json")
             if (folder / "search.json").exists()
@@ -1194,17 +983,11 @@ def check_a4(
         )
         if not isinstance(search, Mapping):
             raise ValueError("search.json does not hold one JSON object")
-        # inside the guard: a malformed record fails every line (delta review, nit 8)
         budget = _budget(folder, search)
     except (OSError, ValueError) as error:
         why = f"the search folder cannot be read: {type(error).__name__}: {error}"
         return [(f"A4 line {n}", False, why) for n in range(1, 7)]
 
-    # line 1: one crash_drill line, its count inside the initial design: the stored base
-    # and Morris rows are fewer than the count, and the count is fewer than those rows
-    # plus the stored rows of the design, all read from the ledger's origins (a served
-    # Morris repeat moves the crash to a later row of the design, which still passes);
-    # the budget is shown, no longer judged (amendment 146)
     drills = [e for e in events if e.get("event") == "crash_drill"]
     drill = drills[0] if len(drills) == 1 else None
     morris = sum(1 for r in rows if r.get("origin") in ("base", "screening"))
@@ -1239,13 +1022,9 @@ def check_a4(
             )
         )
 
-    # line 2: the drill's own row, the row of the drill line's next eval_id, of origin
-    # init, with the crash of the process the drill ended and G1's restart reopened;
-    # every other crash row (a natural crash beside the drill) must show its restart
-    # reopened, and is named (amendment 146)
     before = (drill or {}).get("before_eval_id")
     if isinstance(before, bool) or not isinstance(before, int):
-        before = None  # a bool would match eval_id 1
+        before = None
     crash_row = next(
         (r for r in rows if before is not None and r.get("eval_id") == before), None
     )
@@ -1288,7 +1067,6 @@ def check_a4(
         )
     )
 
-    # line 3: the session log shows the old process ended and a new one started
     old, new = (drill or {}).get("pid"), (restart or {}).get("pid")
     session_events: list[dict[str, Any]] = []
     for path in sorted(run.rglob("session_log.jsonl")) if run.is_dir() else []:
@@ -1303,7 +1081,7 @@ def check_a4(
     begun = any(
         e.get("event") == "start" and e.get("pid") == new for e in session_events
     )
-    seen_gone = next(  # the drill's own confirmation (since the review of H1's path)
+    seen_gone = next(
         (
             e
             for e in events
@@ -1325,9 +1103,6 @@ def check_a4(
         )
     )
 
-    # line 4: the drill's crash trigger, found by its row (``at_eval_id``, since the
-    # window of a later crash's trigger can hold the drill's row too), decided by the
-    # model, applied, with its outcome; a crash trigger elsewhere is counted on line 5
     crash_id = (crash_row or {}).get("eval_id")
     triggers = {
         e.get("trigger_id")
@@ -1370,7 +1145,6 @@ def check_a4(
         )
     )
 
-    # line 5: other triggers never fail the run; their counts, checked against the summary
     counts = event_counts(events)
     unusual = [
         e
@@ -1407,7 +1181,6 @@ def check_a4(
         )
     )
 
-    # line 6: converged rows after the crash; an engine stop rule
     after = [
         r
         for r in rows
@@ -1427,18 +1200,12 @@ def check_a4(
     return results
 
 
-# -- the replay and the model check without HYSYS (brief step 9) ----------------------------
-
 LIVE_ENV = "S2S_OPTIM_LIVE_LLM"
 MAX_LIVE_CHECK_CALLS = 3
-"""A-S3's model check of A4 takes at most 3 of the 20 calls of the model checks without
-HYSYS (amendment 6, "Live model calls", item 3): one call per stored window."""
 
 
 def replay(search_folder: str | os.PathLike[str]) -> list[Trigger]:
-    """The trigger rules replayed on a stored ledger, read only, without a model call
-    (brief step 9): the triggers a run with A4 would have found in it."""
-    from sketch2sim.optim import monitor  # monitor imports this module at its top
+    from sketch2sim.optim import monitor
 
     rows = _read_lines(Path(search_folder) / "evaluations.jsonl")
     return monitor.TriggerScanner(monitor.A4Settings()).scan_all(rows)
@@ -1452,18 +1219,6 @@ def stored_state(
     *,
     max_restarts_without_solve: int | None = None,
 ) -> A4State:
-    """The state A4 is shown for a trigger of a stored ledger: as the observer builds it,
-    with no restart and no earlier decision (nothing was decided in that run), on the
-    menu of a run's default tier 1 (``A4State.tier``). ``max_restarts_without_solve`` is
-    the run's limit of restarts in a row (the limit the run's session was made with; the
-    session's default 3 when it is not given), so that the prompt names the limit of the
-    run it stands for (review of the restart proposal, a point left for its owners;
-    Haochen's yes, amendment 22). The phase it is asked in (``A4State.phase_now``) is
-    the next stored row's: a live observer asks at the request that stores that row. A
-    stored trigger is never taken for one carried over a resume (``A4State.resumed``
-    False): the model check asks as a live observer would at that request. A row of the
-    last phase counts as stored (``A4State.last_phase_stored``) where the ledger holds one
-    up to the trigger's last row, as the live ledger does at that request."""
     from sketch2sim.optim import monitor
     from sketch2sim.optim.hysys import MAX_RESTARTS_WITHOUT_SOLVE
 
@@ -1498,7 +1253,6 @@ def stored_state(
 
 
 def _windows(triggers: Sequence[Trigger], count: int) -> list[Trigger]:
-    """At most ``count`` stored windows, one per kind first (crash, cluster, base)."""
     chosen: list[Trigger] = []
     for kind in TRIGGER_KINDS:
         chosen.extend([t for t in triggers if t.kind == kind][:1])
@@ -1514,8 +1268,6 @@ def _live_check(args: Any, run_agent: Callable[..., Any] | None) -> int:
     from sketch2sim.optim.hysys import MAX_RESTARTS_WITHOUT_SOLVE
 
     folder, run = Path(args.live_check), Path(args.run_folder)
-    # the run's limit of restarts in a row that A4 is shown (main checks the option); its
-    # own name, since the harness path below reads the client's time limit into ``limit``
     restart_limit = getattr(args, "restart_limit", None)
     if restart_limit is None:
         restart_limit = MAX_RESTARTS_WITHOUT_SOLVE
@@ -1524,8 +1276,6 @@ def _live_check(args: Any, run_agent: Callable[..., Any] | None) -> int:
 
         rows = _read_lines(folder / "evaluations.jsonl")
         variables = load_variables(folder / "variables.json")
-        # a random arm writes no engine record: the budget from the drill's plan, as
-        # in check_a4 (the crash-only smoke H1's folder holds the one crash window)
         search = (
             _read_json(folder / "search.json")
             if (folder / "search.json").exists()
@@ -1643,14 +1393,11 @@ def _live_check(args: Any, run_agent: Callable[..., Any] | None) -> int:
 
 
 class SimpleContext:
-    """The context of a check whose ``run_agent`` is given (a test): its log folder."""
-
     def __init__(self, log_dir: Path) -> None:
         self.log_dir = Path(log_dir)
 
 
 def _tries(agents: Path, call_id: str | None) -> list[dict[str, Any]]:
-    """The outcome and error class of each try of a call (``llm_calls.jsonl``)."""
     path = agents / "llm_calls.jsonl"
     if not call_id or not path.exists():
         return []
@@ -1670,9 +1417,6 @@ def main(
     *,
     run_agent: Callable[..., Any] | None = None,
 ) -> int:
-    """``python -m sketch2sim.optim.agents.a4_correction`` with one of ``--replay``,
-    ``--check`` or ``--live-check`` (brief steps 7 and 9). Each prints JSON with counts,
-    ids, outcomes, error classes and field names only: no value of a case."""
     import argparse
 
     parser = argparse.ArgumentParser(
@@ -1736,8 +1480,6 @@ def main(
 
 
 if __name__ == "__main__":
-    # Run the named module's main: ``monitor`` imports this module by its name, and one
-    # copy of the types (Trigger, A4Decision) keeps every check of type exact.
     from sketch2sim.optim.agents.a4_correction import main as _main
 
     raise SystemExit(_main())

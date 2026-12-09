@@ -43,19 +43,8 @@ TOWLER_2008 = (
 )
 
 
-# --------------------------------------------------------------------------
-# Constants
-
-
 @dataclass(frozen=True)
 class Constant:
-    """One number of this file, with its source.
-
-    ``kind`` is ``"DEFAULT"`` for a constant chosen by hand (a handbook value,
-    RULES.md rule 19), ``"equation"`` for a constant of a cited equation, and
-    ``"unit"`` for the definition of a unit or of a reference state.
-    """
-
     name: str
     value: float
     unit: str
@@ -75,7 +64,6 @@ def _constant(
     return value
 
 
-# DEFAULT: a gauge reading is taken against the standard atmosphere.
 ATMOSPHERE_KPA = _constant(
     "ATMOSPHERE_KPA",
     101.325,
@@ -87,7 +75,6 @@ ATMOSPHERE_KPA = _constant(
     "Section 10, p. 10-8: the normal (standard) barometric pressure, 101.325 kPa",
 )
 
-# DEFAULT: Trouton's rule, for the relative volatility from boiling points.
 TROUTON_RATIO = _constant(
     "TROUTON_RATIO",
     10.0,
@@ -100,7 +87,6 @@ TROUTON_RATIO = _constant(
     "point about 10 R Tn",
 )
 
-# DEFAULT: the stage count as a multiple of the Fenske minimum.
 STAGE_MULTIPLE = _constant(
     "STAGE_MULTIPLE",
     2.0,
@@ -113,7 +99,6 @@ STAGE_MULTIPLE = _constant(
     "thumb, Distillation and gas absorption, item 6 (p. xii)",
 )
 
-# DEFAULT: the start reflux as a multiple of the Underwood minimum.
 REFLUX_FACTOR = _constant(
     "REFLUX_FACTOR",
     1.3,
@@ -126,7 +111,6 @@ REFLUX_FACTOR = _constant(
     "(PDF p. 387)",
 )
 
-# DEFAULT: the declared range of the stage count (both ends included).
 STAGE_RANGE_MIN = int(
     _constant(
         "STAGE_RANGE_MIN",
@@ -156,7 +140,6 @@ STAGE_RANGE_MAX = int(
     )
 )
 
-# Equation constant: the exponent of the Kirkbride equation.
 KIRKBRIDE_EXPONENT = _constant(
     "KIRKBRIDE_EXPONENT",
     0.206,
@@ -167,7 +150,6 @@ KIRKBRIDE_EXPONENT = _constant(
     "Section 11.7, Eq. (11.62), p. 676",
 )
 
-# Reference state: the pressure at which a normal boiling point is measured.
 NORMAL_BOILING_PRESSURE_KPA = _constant(
     "NORMAL_BOILING_PRESSURE_KPA",
     101.325,
@@ -179,7 +161,6 @@ NORMAL_BOILING_PRESSURE_KPA = _constant(
     "pressure equals 101.325 kPa",
 )
 
-# Unit definitions.
 KG_PER_TONNE = _constant(
     "KG_PER_TONNE",
     1000.0,
@@ -217,8 +198,6 @@ KELVIN_AT_0C = _constant(
     "Table 1-11 (Temperature conversion formulas), p. 1-18: K = C + 273.15",
 )
 
-#: The DEFAULT rules of this file and the DEFAULT constants each one reads. A
-#: value that one of them fills is logged as DEFAULT under the rule's name.
 DEFAULT_RULES: dict[str, tuple[str, ...]] = {
     "case_basis.to_kpa_abs": ("ATMOSPHERE_KPA",),
     "case_basis.default_stages": (
@@ -230,7 +209,6 @@ DEFAULT_RULES: dict[str, tuple[str, ...]] = {
     "case_basis.alpha_from_boiling_points": ("TROUTON_RATIO",),
 }
 
-#: The flow units, composition bases and pressure units of ANSWERS_FORMAT.md.
 FLOW_UNITS: tuple[str, ...] = ("kmol/h", "kg/h", "t/h")
 COMPOSITION_BASES: tuple[str, ...] = ("mole", "mass")
 KPA_PER_UNIT: dict[str, float] = {"kPa": 1.0, "bar": KPA_PER_BAR, "MPa": KPA_PER_MPA}
@@ -239,101 +217,56 @@ _KG_H_PER_UNIT = {"kg/h": 1.0, "t/h": KG_PER_TONNE}
 _PRESSURE_BASES = {"gauge": True, "absolute": False}
 
 
-# --------------------------------------------------------------------------
-# Errors
-
-
 class CaseBasisError(ValueError):
-    """A bad input to a function of case_basis; the base of its named errors."""
+    pass
 
 
 class UnknownUnitError(CaseBasisError):
-    """A unit, a composition basis or a pressure basis outside its closed list."""
+    pass
 
 
 class FractionError(CaseBasisError):
-    """A mole or mass fraction outside 0 to 1, at 0 or 1 where a rule needs a
-    value strictly between them, or a composition that does not add up to one
-    within the rounding of its own digits."""
+    pass
 
 
 class VolatilityError(CaseBasisError):
-    """A relative volatility of 1 or less, or boiling points that would give one."""
+    pass
 
 
 class SeparationError(CaseBasisError):
-    """A separation that a column rule cannot serve: fractions out of the order
-    x_bottoms < x_feed < x_distillate, an Underwood minimum reflux that is not
-    a positive number, or a Fenske minimum at or beyond the declared stage
-    range."""
+    pass
 
 
 class InputValueError(CaseBasisError):
-    """A flow, composition, molecular weight, pressure or temperature that is
-    missing, is not a finite number in its range, or gives a result beyond the
-    range of a float."""
-
-
-# --------------------------------------------------------------------------
-# Results
+    pass
 
 
 @dataclass(frozen=True)
 class MolarFeed:
-    """A feed in kmol/h and mole fractions."""
-
     flow_kmol_h: float
-    #: The components of the given composition, in its order.
     mole_fractions: dict[str, float]
-    #: kg/kmol, the mean molecular weight of the feed.
     mean_molecular_weight: float
-    #: The sum of the fractions as given, before they were divided by it.
     composition_sum: float
 
 
 @dataclass(frozen=True)
 class StageEstimate:
-    """The DEFAULT stage count and feed stage of a column.
-
-    Stages are equilibrium stages, counted as the Fenske equation counts them:
-    the reboiler is one, a partial condenser is one, a total condenser is none.
-    Stage 1 is the top stage and stage ``n_stages`` the reboiler. Under a total
-    condenser stage 1 is the top tray; under a partial condenser it is the
-    condenser itself.
-    """
-
-    #: The Fenske minimum number of equilibrium stages (total reflux).
     n_min: float
-    #: STAGE_MULTIPLE times n_min, before rounding and clipping.
     n_from_multiple: float
-    #: The stage count: n_from_multiple rounded up, then clipped to the range.
     n_stages: int
-    #: None, "low" or "high": the end of the declared range that set n_stages.
     clipped: str | None
-    #: Kirkbride's ratio of the stages above the feed to the stages below it.
     kirkbride_ratio: float
-    #: The stages above the feed stage.
     n_above_feed: int
-    #: The feed stage, counted from the top: n_above_feed + 1.
     feed_stage: int
     rule: str = "case_basis.default_stages"
 
 
 @dataclass(frozen=True)
 class RefluxEstimate:
-    """The DEFAULT start reflux ratio of a column with a saturated-liquid feed."""
-
-    #: The root of Underwood's feed equation, between 1 and alpha.
     theta: float
-    #: The Underwood minimum reflux ratio.
     r_min: float
-    #: REFLUX_FACTOR times r_min.
     reflux_ratio: float
     rule: str = "case_basis.default_reflux"
-
-
-# --------------------------------------------------------------------------
-# Checks of the inputs
 
 
 def _number(value: object, what: str, error: type[CaseBasisError]) -> float:
@@ -377,13 +310,6 @@ def _alpha(value: object) -> float:
 
 
 def _rounding_of(value: object) -> float:
-    """Half a unit in the last decimal place of a fraction as given.
-
-    A fraction written with three decimals, 0.333, may be off by 0.0005. The
-    digits are those of the shortest decimal that gives the float back (its
-    repr), which are the digits the number was written with when it was read
-    from text. An int fraction (0 or 1) is exact.
-    """
     if isinstance(value, int):
         return 0.0
     exponent = decimal.Decimal(repr(float(value))).as_tuple().exponent
@@ -396,10 +322,6 @@ def _finite_positive(value: float, what: str) -> float:
     return value
 
 
-# --------------------------------------------------------------------------
-# Feed and pressure
-
-
 def mass_to_molar_feed(
     flow: float,
     unit: str,
@@ -407,26 +329,6 @@ def mass_to_molar_feed(
     basis: str,
     molecular_weights: Mapping[str, float],
 ) -> MolarFeed:
-    """Convert a feed to kmol/h and mole fractions.
-
-    ``flow`` is the feed's total flow in ``unit``: ``"kmol/h"``, ``"kg/h"`` or
-    ``"t/h"`` (the flow units of ANSWERS_FORMAT.md). ``composition`` maps each
-    component to its fraction on ``basis``, ``"mole"`` or ``"mass"``.
-    ``molecular_weights`` maps every component of ``composition`` to its
-    molecular weight in kg/kmol; further entries are not used.
-
-    The fractions must add up to one within the rounding of their own digits:
-    the sum may miss one by at most half a unit in the last decimal place of
-    each fraction as given (0.333 + 0.333 + 0.333 passes; 0.2 + 0.3 does not),
-    plus the rounding of the floats. Beyond that the composition raises
-    FractionError. Within it, the fractions are divided by their sum, and the
-    sum as given is returned as ``composition_sum`` for the caller's log.
-
-    On a mass basis the mole fraction of component i is
-    (w_i / M_i) / sum_j (w_j / M_j). The mean molecular weight is
-    sum_i x_i M_i, and a mass flow divided by it is the molar flow. A flow
-    given in kmol/h keeps its value; only its fractions are converted.
-    """
     unit = _choice(unit, FLOW_UNITS, "the flow unit")
     basis = _choice(basis, COMPOSITION_BASES, "the composition basis")
     flow = _number(flow, "the feed flow", InputValueError)
@@ -498,18 +400,6 @@ def mass_to_molar_feed(
 
 
 def to_kpa_abs(value: float, unit: str, gauge: bool | str) -> float:
-    """Convert a pressure to kPa absolute.
-
-    ``unit`` is ``"kPa"``, ``"bar"`` or ``"MPa"`` (the pressure units of
-    ANSWERS_FORMAT.md). ``gauge`` is True for a gauge reading and False for an
-    absolute one; the ``pressure_basis`` strings of ANSWERS_FORMAT.md,
-    ``"gauge"`` and ``"absolute"``, are taken too. A gauge reading gets
-    ATMOSPHERE_KPA (DEFAULT, the standard atmosphere) added. The result must be
-    above zero.
-
-    A pressure drop is a difference and has no basis: convert its unit with
-    ``KPA_PER_UNIT``, not with this function.
-    """
     unit = _choice(unit, tuple(KPA_PER_UNIT), "the pressure unit")
     if isinstance(gauge, str):
         gauge = _PRESSURE_BASES.get(gauge, gauge)
@@ -523,10 +413,6 @@ def to_kpa_abs(value: float, unit: str, gauge: bool | str) -> float:
     if not kpa > 0.0:
         raise InputValueError(f"the absolute pressure {kpa!r} kPa must be above zero")
     return _finite_positive(kpa, "the absolute pressure in kPa")
-
-
-# --------------------------------------------------------------------------
-# Column rules
 
 
 def default_stages(
@@ -594,10 +480,10 @@ def default_stages(
         n_stages, clipped = STAGE_RANGE_MAX, "high"
 
     ln_b_over_d = math.log(x_d - x_f) - math.log(x_f - x_b)
-    ln_feed_keys = math.log(1.0 - x_f) - math.log(x_f)  # x_F,HK / x_F,LK
-    ln_end_keys = math.log(x_b) - math.log(1.0 - x_d)  # x_B,LK / x_D,HK
+    ln_feed_keys = math.log(1.0 - x_f) - math.log(x_f)
+    ln_end_keys = math.log(x_b) - math.log(1.0 - x_d)
     ln_ratio = KIRKBRIDE_EXPONENT * (ln_b_over_d + ln_feed_keys + 2.0 * ln_end_keys)
-    share_above = 1.0 / (1.0 + math.exp(-ln_ratio))  # r / (1 + r)
+    share_above = 1.0 / (1.0 + math.exp(-ln_ratio))
     n_above = math.floor(n_stages * share_above + 0.5)
     n_above = min(max(n_above, 1), n_stages - 2)
     return StageEstimate(

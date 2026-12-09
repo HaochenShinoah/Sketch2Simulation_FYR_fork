@@ -49,9 +49,6 @@ from sketch2sim.optim.stored_files import single_invocation, stable_reader
 from sketch2sim.optim.variables import load_variables
 
 
-# -- copied from pareto_run.py: F1's part of finish_nominal_search and the names it reaches --
-
-
 _SHA = re.compile(r"[0-9a-f]{64}")
 
 
@@ -59,13 +56,11 @@ _FINISHED = {"verified_front", "diagnostic_no_feasible", "diagnostic_before_phas
 
 
 class StoredRunError(ValueError):
-    """A stored invocation cannot supply the named workflow input."""
+    pass
 
 
 @dataclass(frozen=True)
 class NominalOutcome:
-    """The completed stage outputs and any remaining source or verification gaps."""
-
     invocation_id: str
     verification: VerificationResult
     delivery: FrontDelivery | None
@@ -78,7 +73,6 @@ class NominalOutcome:
 
 
 def _pin(path: Path, custody: ExitStack, *, optional=False) -> Path | None:
-    """Hold Windows report inputs share-read through both publications."""
     path = ordinary_path(path, allow_missing=optional)
     if optional and not path.exists():
         return None
@@ -254,7 +248,6 @@ def _check_repair_guards(edit, before, after, variables):
 
 
 def _audit_edit(edit, current, before_bases, variables):
-    """Work backwards from the gated manifest. No edit is executed or issued."""
     op = edit.get("op")
     if not isinstance(op, str) or op not in _EDIT_MEMBERS:
         raise ValueError("operation is outside the closed repair menu")
@@ -298,8 +291,6 @@ def _audit_edit(edit, current, before_bases, variables):
     outcome = edit.get("outcome")
     if outcome not in ("pass", "fail"):
         raise ValueError("missing D1.1 gate pass or fail")
-    # Reconstruct the other side of the edit. A failed solver attempt still
-    # needs a well-typed proposal; it leaves the physical history at 'current'.
     other = copy.deepcopy(current)
     for target, key, old, new in _edit_fields(other, edit):
         if key not in target:
@@ -383,7 +374,6 @@ def _edit_records(path, final, before_bases, variables, notes):
 
 
 def _edit_bindings(manifest, verification):
-    """Only D1.2 C0 records at or before the verified base can attest to its edits."""
     entries = manifest["invocations"]
     producers = {row["run_id"] for row in verification.rows}
     base_writer = next(
@@ -501,7 +491,6 @@ BENCH_REPORT_LEFT_OUT = (
     "F2's bench report left out: a base made by the chain takes the chain report and "
     "loads no bench module (amendment 19, 19.3, D3)"
 )
-"""The note of an outcome whose caller asked for no bench report."""
 
 
 def finish_nominal_search(
@@ -511,22 +500,6 @@ def finish_nominal_search(
     evaluator: CheckEvaluator | None = None,
     bench_report: bool = True,
 ) -> NominalOutcome:
-    """Join the stopped E3 search to F1, F2 and the existing W9 evidence reader.
-
-    ``bench_report`` False (A-S1, amendment 19, 19.3, D3) leaves F2's bench report out:
-    F1's front and its delivery only, the outcome's report None and its notes saying so.
-    The caller writes the chain report of a base made by the chain instead, and no bench
-    module (the bench report's sources and scenario evidence, which register the bench
-    costing) is loaded, so the search keeps its label to the chain report.
-
-    Select a frozen C0 presentation invocation explicitly. Its run folder is
-    inferred from the search directory. Historical base and manifest identity
-    come from the E1 base row, including for an aggregate-only search.json.
-
-    Supplying E1 is an explicit request for necessary cold verify calls under
-    a separate run-plan approval. The port must own the selected invocation.
-    Omitting it always costs zero solves, even on a first, incomplete delivery.
-    """
     folder = ordinary_path(Path(search_folder), directory=True)
     if folder.parent.name.casefold() != "search":
         raise StoredRunError("expected runs/<name>/search/<search id>")
@@ -564,8 +537,6 @@ def finish_nominal_search(
                 rows[0].get("manifest_sha256"), "the E1 base row's manifest_sha256"
             )
 
-            # A report-only snapshot need not have an E1 row. Any explicit
-            # search/base attribution in the selected C0 record must still agree.
             identity = search_identity(manifest_sha, variables, settings)
             _selected_snapshot(run, run_id, frozen, identity, base)
             if record.get("stop_rule") is not None and (
@@ -597,8 +568,6 @@ def finish_nominal_search(
                 ),
             )
 
-        # Membership uses measured objectives. A missing E2 breakdown prevents
-        # publication of that member's costed delivery, without erasing the check.
         missing_costs = []
         for point in verification.front:
             breakdown = point.verify.get("e2_breakdown")
@@ -624,9 +593,6 @@ def finish_nominal_search(
             )
 
 
-# -- copied from nominal_report.py: the chain report and the names it reaches -------------
-
-
 LABELS = dict(
     zip(
         METRICS,
@@ -646,7 +612,7 @@ PLOT = "plots/fronts.html"
 
 
 class ReportError(ValueError):
-    """The supplied evidence cannot be joined or published as one report."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -736,7 +702,6 @@ def _relation(a, b):
 
 
 def design_diagnostics(rows: Sequence[Mapping], base_case_id: str) -> dict:
-    """Correlations and the five-to-three dominance relation on the same measured cohort."""
     import numpy as np
     from scipy.stats import rankdata
 
@@ -1097,7 +1062,6 @@ def _constraint_diagnostic(diag):
 
 
 def _estimator_section(disclosure):
-    """Disclose both classifications on exactly the cold observations delivered by F1."""
     heading = "### Nearest-rank 95th percentile and linear interpolation"
     if not disclosure:
         return (
@@ -1502,8 +1466,6 @@ def _verification_section(v, delivery, record):
         ),
         {},
     )
-    # The front counts of the launcher's summary (STRUCTURE.md 4.10; amendment 177, 177.1,
-    # item 3): printed, never checked, so a failed count is named and stops nothing.
     try:
         from sketch2sim.optim.paper_log import front_counts
 
@@ -1708,7 +1670,6 @@ document.getElementById('reset').addEventListener('click',()=>{resetters.forEach
 
 
 def _plots(points: Sequence[Mapping], *, status=None) -> tuple[str, str]:
-    """Create a standalone local HTML document. No external script or style request."""
     data = []
     ids = set()
     for point in points:
@@ -1808,8 +1769,6 @@ def _plots(points: Sequence[Mapping], *, status=None) -> tuple[str, str]:
             dict(label=LABELS[k], values=[p["values"][k] for p in complete])
             for k in METRICS
         ]
-        # Plotly's constraint brushes work on the individual axes. Equal-valued
-        # dimensions stay in the trace and retain the actual measurement.
         parallels = go.Figure(
             go.Parcoords(
                 ids=[str(p["id"]) for p in complete],
@@ -1886,8 +1845,6 @@ def _hash_or_none(path):
 
 
 def _retire(pending):
-    # Once the directory has a fresh temporary name, a killed cleanup cannot
-    # leave a half-deleted journal that the next invocation mistakes for live.
     with tempfile.TemporaryDirectory(
         dir=pending.parent, prefix=".nominal-retired-"
     ) as stage:
@@ -1930,7 +1887,6 @@ def _rollback(folder):
 
 
 def _publish(folder: Path, contents: Mapping[str, str], *, validate=None) -> None:
-    """Under F1's publication lock, replace report.md last and recover interrupted writes."""
     if not set(contents) <= _OUTPUTS or not contents:
         raise ReportError("unexpected nominal report output")
     _rollback(folder)
@@ -2081,14 +2037,9 @@ CHAIN_LEFT_OUT: tuple[tuple[str, str], ...] = (
         "a base made by the chain does not have.",
     ),
 )
-"""The sections of :func:`write_report` that only a case's hand-written files can give,
-each with the one line that says why it is left out of :func:`write_chain_report`."""
 
 
 def chain_basis_section(basis: Mapping, variables: Mapping) -> str:
-    """The basis of a chain run, from its base folder (the hand-over note and the gate
-    inputs): the label, the package and the components, the values by origin, the agents'
-    choices, and the searched variables with their bounds."""
     choices = [c for c in basis.get("choices") or () if isinstance(c, Mapping)]
     rows = [
         (v.get("id"), v.get("lower"), v.get("initial"), v.get("upper"), "held" if v.get("opposed_by") == [] else "searched")
@@ -2123,9 +2074,6 @@ def chain_basis_section(basis: Mapping, variables: Mapping) -> str:
 
 
 def _removals_section(basis: Mapping) -> str:
-    """One line per unit whose drawn energy stream D0 removed with a substitution of its
-    closed list (the hand-over note's ``d0_removed_energy_streams``, amendment 23, R40); a
-    unit built adiabatic (a reactor built as adiabatic beds) says so."""
     title = "### Energy streams removed by D0\n\n"
     removed = basis.get("d0_removed_energy_streams")
     if not isinstance(removed, list):
@@ -2157,14 +2105,6 @@ def write_chain_report(
     screening: Mapping | None = None,
     search_record: Mapping | SearchRecord | None = None,
 ) -> ReportFiles:
-    """F2's four views for a run on a base made by the chain, without
-    ``design_basis.json`` and ``modelling_register.json``: ``report.md``,
-    ``basis_sheet.md``, ``hv_history.csv`` and the plots. The basis section takes the
-    package, the components and the agents' choices from the base folder (``basis``, made
-    by the caller from ``handover.json`` and the gate inputs); the sections of
-    :data:`CHAIN_LEFT_OUT` are left out, each with one line that says why. The front, the
-    verification, the flags, the engineering and design sections and the hypervolume
-    history are :func:`write_report`'s own. Nothing is solved."""
     from sketch2sim.optim.pareto_delivery import (
         finance_sensitivities,
         plausibility_findings,

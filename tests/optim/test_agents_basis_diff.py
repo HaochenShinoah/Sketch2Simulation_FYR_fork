@@ -60,7 +60,7 @@ def test_compare_names_what_differs():
     assert out["package"] == {"agent": "Package B", "bench": "Package B", "same": True}
     subs = out["substitute_units"]
     assert subs["both"] == ["H-9", "R-9"] and subs["agent_only"] == [] and subs["bench_only"] == []
-    assert subs["per_unit"]["H-9"]["to"]["same"] is True  # a bench text and a list of one name
+    assert subs["per_unit"]["H-9"]["to"]["same"] is True
     assert subs["per_unit"]["R-9"]["to"]["same"] is False and subs["per_unit"]["R-9"]["streams"]["same"] is False
     assert subs["per_unit"]["R-9"]["hysys_names"] == {"agent": 0, "bench": 3}
     assert out["tears"] == {"both": ["S12"], "agent_only": ["S30"], "bench_only": ["S20"]}
@@ -72,26 +72,24 @@ def test_compare_names_what_differs():
 
 def test_the_tool_writes_once_and_prints_only_the_path_and_the_hash(tmp_path, capsys):
     older, newer = agent_file(package="Package A"), agent_file()
-    # the newer run id is written first and the older one gets the later folder time, so
-    # only an order by run id (never by folder time) picks the newer block
     folder, bench = write_check(tmp_path, ("20261202T110000Z-bbbbbb", newer), ("20261202T100000Z-aaaaaa", older))
     later = time.time() + 3600
     for path in (folder / "basis" / "20261202T100000Z-aaaaaa", folder / "basis" / "20261202T100000Z-aaaaaa" / diff.BLOCK_FILE):
         os.utime(path, (later, later))
     by_time = max((folder / "basis").iterdir(), key=lambda p: p.stat().st_mtime)
-    assert by_time.name == "20261202T100000Z-aaaaaa"  # the folder time points at the older run
+    assert by_time.name == "20261202T100000Z-aaaaaa"
     before = {p: p.read_bytes() for p in (*folder.rglob("*.json"), bench)}
     assert diff.main(["--check-folder", str(folder), "--bench", str(bench)]) == 0
     out = capsys.readouterr().out.strip().splitlines()
     path = folder / diff.DIFF_FILE
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    assert out == [f"basis diff: wrote {path} sha256 {digest}"]  # one line: no name, value or count
+    assert out == [f"basis diff: wrote {path} sha256 {digest}"]
     record = json.loads(path.read_text(encoding="utf-8"))
     assert record["format"] == diff.DIFF_FORMAT
     assert record["agent_block"]["path"].startswith("basis") and "20261202T110000Z-bbbbbb" in record["agent_block"]["path"]
-    assert record["diff"]["package"]["agent"] == "Package B"  # the newest run id, never the folder time
-    assert {p: p.read_bytes() for p in before} == before  # the inputs are untouched
-    assert diff.main(["--check-folder", str(folder), "--bench", str(bench)]) == 2  # once per folder
+    assert record["diff"]["package"]["agent"] == "Package B"
+    assert {p: p.read_bytes() for p in before} == before
+    assert diff.main(["--check-folder", str(folder), "--bench", str(bench)]) == 2
     assert "exists" in capsys.readouterr().err
 
 

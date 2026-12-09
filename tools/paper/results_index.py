@@ -10,7 +10,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-if __package__ in (None, ""):  # run as a file: make ``tools.paper`` importable
+if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.paper import load_run as lr  # noqa: E402
@@ -22,7 +22,6 @@ STOP_RECORD = "stop_record_public.json"
 STATUS_LINES = "status.jsonl"
 COMPARISON = "comparison.md"
 ENGINE_STOP_RULES: tuple[str, ...] = ("solve_budget", "plateau", "collapse with no new row")
-"""The engine's stop rules (``engine/loop.py``), as A-S3's check reads them."""
 PHASES: tuple[str, ...] = ("Morris", "Sobol", "COBYQA backbone", "trust-region BO")
 MIN_CONVERGED = 10
 EXIT_MEANING: dict[int, str] = {
@@ -38,7 +37,6 @@ EXIT_MEANING: dict[int, str] = {
     10: "stopped by A4 (resumable)",
     11: "a try of record ended on a fallback of A1, A2 or A3 (a step)",
 }
-"""The launcher's exit codes (``run_search.py``'s docstring at A-S1's head of 2 Dec)."""
 LEVELS_SEARCH: tuple[str, ...] = ("L3", "L4", "L5")
 
 
@@ -75,11 +73,6 @@ def _read_json(path: Path) -> Any | None:
 
 
 def _launcher_folder(path: Path, notes: list[str]) -> Path | None:
-    """The launcher's run folder: ``path`` itself, a search folder's run folder, or a
-    child of ``path`` that holds ``search/<id>/evaluations.jsonl``; failing these, a
-    folder with the launcher's manifest or the agents' folder (a try that stopped before
-    its search)."""
-
     def holds_search(folder: Path) -> bool:
         root = folder / lr.SEARCH_DIR
         return root.is_dir() and any((d / lr.E1_LEDGER).is_file() for d in root.iterdir() if d.is_dir())
@@ -88,9 +81,6 @@ def _launcher_folder(path: Path, notes: list[str]) -> Path | None:
         return (folder / lr.RUN_MANIFEST).is_file() or (folder / lr.AGENTS_DIR).is_dir()
 
     def inside(predicate) -> list[Path]:
-        """Folders one level down, and two levels down as ``search/<run_id>/`` (the chain
-        command's place of the launcher's run folder, STRUCTURE.md 3.1); by name, so that
-        the newest run id comes last."""
         found = []
         for base in (path, path / lr.SEARCH_DIR):
             if base.is_dir():
@@ -113,8 +103,6 @@ def _launcher_folder(path: Path, notes: list[str]) -> Path | None:
 
 
 def search_level(tables: lr.RunTables) -> tuple[str, list[str]]:
-    """The search levels (L3, L4, L5) that the launcher's evidence shows, with the
-    reason a level is not reached."""
     f = tables.facts
     why: list[str] = []
     if f.get("arm") not in (None, "engine"):
@@ -153,12 +141,11 @@ def search_level(tables: lr.RunTables) -> tuple[str, list[str]]:
 
 
 def _record_check(data: Any) -> str:
-    """Pass or fail from ``record_check.json`` (A-S1's check command), however it holds it."""
     if data is None:
         return ""
     if not isinstance(data, Mapping):
         return "present (format not read)"
-    items = data.get("items")  # A-S1's record_check.json: items with a status
+    items = data.get("items")
     statuses = (
         [(i.get("item"), str(i.get("status"))) for i in items if isinstance(i, Mapping)]
         if isinstance(items, list)
@@ -252,7 +239,6 @@ def _chain_stop(path: Path) -> str | None:
 
 
 def index_row(path: str | Path, *, case: str | None = None) -> IndexRow:
-    """One row of the index for one run folder; never raises for a bad folder."""
     path = Path(path)
     row = IndexRow(case=case or "unknown case", folder=path.name)
     try:
@@ -288,9 +274,6 @@ def _index_row(path: Path, row: IndexRow, case: str | None) -> IndexRow:
         row.arm = str(f.get("arm") or "")
         row.seed = "" if f.get("seed") is None else str(f["seed"])
         row.budget = "" if f.get("budget") is None else str(f["budget"])
-        # the number of points of pareto_front.json (amendment 162, 162.3, item 4); "-" where the summary is in no
-        # known form, as the number delivered is then not known (amendment 169, 169.3, item 2 (c)), and for a
-        # comparison arm without points, as F1 does not run for it (172.4, item 6 (c))
         unknown = f.get("front_counts_source") == "none" and str(f.get("front_counts_reason") or "").startswith(
             lr.UNKNOWN_FORM
         )
@@ -312,7 +295,6 @@ def _index_row(path: Path, row: IndexRow, case: str | None) -> IndexRow:
         row.record_check_sha256 = f.get("record_check_sha256") or ""
         row.record_check = _record_check(f.get("record_check"))
         found, why = search_level(tables)
-        # the line of the sources under the table says that a front file is not shown (amendment 165, 165.6)
         notes.extend(n for n in tables.notes if n != f.get("front_not_shown"))
         if chain_level is not None:
             row.level, row.level_source = chain_level, LEVEL_FILE
@@ -343,14 +325,9 @@ COUNT_SOURCES: dict[str, str] = {
     "computed": "computed here from pareto_front.json, search.json and the ledger",
     "none": "none",
 }
-"""What the note under each table says of the source of a run's front counts."""
 
 
 def _count_cells(r: IndexRow) -> tuple[str, str, str, str]:
-    """The four cells of the front's counts (amendment 157, 157.4, item 4): outside epsilon
-    in an objective / in any reported metric (with the points whose ``within_epsilon`` is
-    unknown), the plain Pareto points, the distinct designs, and the rows solved again /
-    not delivered; ``-`` where a count is missing."""
     c = r.front_counts
     if not isinstance(c, Mapping):
         return "-", "-", "-", "-"
@@ -370,14 +347,12 @@ def _count_cells(r: IndexRow) -> tuple[str, str, str, str]:
 
 
 def _count_source(r: IndexRow) -> str:
-    """Where a run's front counts come from and why, for the line under its table (amendment
-    162, 162.3, item 4: also when the summary's count failed)."""
     if not r.front_counts_source:
         return "none (the run was not read)"
     text = COUNT_SOURCES.get(r.front_counts_source, r.front_counts_source)
     if r.front_counts_reason:
         text += f" ({r.front_counts_reason})"
-    if r.front_not_shown:  # amendment 165, 165.6, item 2
+    if r.front_not_shown:
         older = " (it may be older than the run's last invocation)" if r.front_counts_reason.startswith(
             lr.NO_DELIVERY
         ) else ""

@@ -44,8 +44,6 @@ RULE_TARGET = "one line at most is classed production target: the printed flow o
 
 
 def _names_a_line(text: Any) -> bool:
-    """A reference that can name a line: a text with no space at either end. Any other one
-    is named by its cell's kind already (not_text, spaces)."""
     return isinstance(text, str) and text == text.strip()
 
 
@@ -54,20 +52,16 @@ def _at(where: str, key: str) -> str:
 
 
 def _name(where: str, key: Any, position: int) -> str:
-    # a key of the source format by its name; any other key by its position only
     if isinstance(key, str) and key in cat.SOURCE_FORMAT_KEYS:
         return _at(where, key)
     return f"{where}[{position}]"
 
 
 class _SourceRows(_ToRows):
-    """The rows of the source workbook's sheets; the helpers of the case workbook's way."""
-
     def __init__(self) -> None:
         super().__init__()
         self.rows = {s.name: [] for s in cat.SOURCE_SHEETS}
         self.source_row: dict[str, Any] = {}
-        # the line ids seen so far: sheet parts names a line by its id, which is unique
         self.ids: set[str] = set()
 
     def keys(self, obj: Mapping[Any, Any], allowed: tuple[str, ...], file: str, where: str) -> None:
@@ -76,18 +70,14 @@ class _SourceRows(_ToRows):
                 self.bad("unknown_key", file, _name(where, key, position))
 
     def place(self, cells: dict[str, Any], place: Any, file: str, where: str) -> None:
-        """A line's place or a not_given row's place: one cell per key."""
         if place is ABSENT:
             return
         if not isinstance(place, dict) or not place:
-            # an empty object reads back as no key
             self.bad("shape", file, where)
             return
         self.keys(place, cat.PLACE_KEYS, file, where)
         for key in cat.PLACE_KEYS:
             self.put(cells, key, place.get(key, ABSENT), file, _at(where, key))
-
-    # the source file
 
     def source(self, data: Any) -> None:
         f = SOURCE
@@ -130,14 +120,12 @@ class _SourceRows(_ToRows):
         self.put(cells, "quantity", line.get("quantity", ABSENT), file, _at(where, "quantity"))
         self.place(cells, line.get("place", ABSENT), file, _at(where, "place"))
         self.put(cells, "class", line.get("class", ABSENT), file, _at(where, "class"))
-        # an id that is absent, or that put refused, is not refused a second time for the value's parts
         refused = "id" not in cells
         self.value(cells, line_id, line.get("value", ABSENT), file, where, refused)
         unit = line.get("unit", ABSENT)
         if unit is ABSENT:
             self.bad("shape", file, _at(where, "unit"), RULE_UNIT)
         elif unit != "":
-            # the empty unit is an empty cell
             self.put(cells, "unit", unit, file, _at(where, "unit"))
         for key in ("basis", "pressure_basis", "converted_from", "arithmetic", "reading", "note"):
             self.put(cells, key, line.get(key, ABSENT), file, _at(where, key))
@@ -152,8 +140,6 @@ class _SourceRows(_ToRows):
 
     def value(self, cells: dict[str, Any], line_id: Any, value: Any, file: str, where: str,
               id_refused: bool = False) -> None:
-        """A line's value: a number into cell value, a text into cell value_text, an object
-        or a list into rows of sheet parts, which name the line by its id."""
         at = _at(where, "value")
         if value is ABSENT:
             self.bad("shape", file, at, RULE_LINE_VALUE)
@@ -173,7 +159,6 @@ class _SourceRows(_ToRows):
 
     def parts(self, line_id: str, value: dict[str, Any] | list[Any], file: str, where: str, id_where: str) -> None:
         if not value:
-            # an empty object or list has no row
             self.bad("shape", file, where, RULE_PARTS)
             return
         if isinstance(value, list):
@@ -193,7 +178,6 @@ class _SourceRows(_ToRows):
 
     def part(self, line_id: str, key: Any, position: Any, element: Any, file: str, where: str, id_where: str,
              key_where: str | None = None) -> None:
-        """One row of sheet parts: the line's id, the key or the position, and the value."""
         row: dict[str, Any] = {"line_id": line_id}
         self.mark(row, "line_id", file, id_where)
         if key is not ABSENT:
@@ -223,12 +207,9 @@ class _SourceRows(_ToRows):
         self.place(row, item.get("place", ABSENT), file, _at(where, "place"))
         self.put(row, "answer", item.get("answer", ABSENT), file, _at(where, "answer"))
         if not row:
-            # an empty object reads back as no row
             self.bad("shape", file, where)
             return
         self.rows["not_given"].append(row)
-
-    # the drawing record
 
     def drawing(self, data: Any) -> None:
         f = DRAWING
@@ -242,12 +223,9 @@ class _SourceRows(_ToRows):
         if not isinstance(sheet, dict) or any(key not in sheet for key in cat.FILE_KEYS):
             self.bad("shape", f, "source_sheet", RULE_FILE_RECORD)
         else:
-            # not held: the converter writes it from the source file that it writes
             self.keys(sheet, cat.FILE_KEYS, f, "source_sheet")
         images = data.get("images", ABSENT)
         if not isinstance(images, dict) or any(key not in images for key in cat.FILE_KEYS):
-            # an empty cell of the image's SHA-256 is filled from the image: the record would
-            # not come back as it was given
             self.bad("shape", f, "images", RULE_FILE_RECORD)
             return
         self.keys(images, cat.FILE_KEYS, f, "images")
@@ -255,7 +233,6 @@ class _SourceRows(_ToRows):
         self.put(self.source_row, "image_sha256", images.get("sha256", ABSENT), f, "images.sha256")
 
     def places(self, tables: Mapping[str, Table]) -> dict[tuple[str, str], tuple[str, str]]:
-        """Each filled cell of the tables with the file and the key path that it holds."""
         out: dict[tuple[str, str], tuple[str, str]] = {}
         for sheet in cat.SOURCE_SHEETS:
             table = tables[sheet.name]
@@ -266,14 +243,6 @@ class _SourceRows(_ToRows):
 
 
 def to_tables(source: Any, drawing: Any = ABSENT) -> tuple[dict[str, Table], list[Problem]]:
-    """The tables of the source workbook that hold ``source`` and, unless it is ABSENT, the
-    image's part of ``drawing``; the problems of what they cannot hold.
-
-    When the files can be held, the tables are checked as the reader checks a workbook: their
-    contents by their columns' kinds, their structure (:func:`from_tables`), and each number's
-    precision in a cell. Such a problem names the cell of the workbook that would be written
-    and, where the cell holds a key of a file, that file and the key's path.
-    """
     rows = _SourceRows()
     rows.source(source)
     if drawing is not ABSENT:
@@ -292,17 +261,8 @@ def to_tables(source: Any, drawing: Any = ABSENT) -> tuple[dict[str, Table], lis
     return tables, problems
 
 
-# -- from the tables to the source file ----------------------------------------------------
-
-
 @dataclass
 class SourceBuilt:
-    """The source file built from the tables of the source workbook; the image's part of the
-    drawing record (its ``file`` and ``sha256``, where the cells give them); the problems of
-    the tables' structure; and the cell of each key path that a check names (``case``,
-    ``citation``, ``values``, ``values[2]``, ``not_given[0]``, ``images.file``,
-    ``images.sha256``), and of each column of a line (``values[2].class``)."""
-
     source: dict[str, Any]
     image: dict[str, Any]
     problems: list[Problem] = field(default_factory=list)
@@ -342,8 +302,6 @@ class _SourceFromRows:
         named = self.parts(lines)
         out["values"] = []
         for number, row, line in lines:
-            # a line with two values, or whose parts rows are refused, is named there, not a
-            # second time here
             given = "value" in row or "value_text" in row or line.get("id") in named
             if "value" not in line and not given:
                 self.bad(self.t["lines"], "empty", number, "value", RULE_LINE_VALUE)
@@ -355,7 +313,6 @@ class _SourceFromRows:
         return out, image
 
     def value_of(self, table: Table, number: int, row: Mapping[str, Any]) -> Any:
-        """The one value of a row: its number or its text; ABSENT when it has none or both."""
         if "value" in row and "value_text" in row:
             self.bad(table, "two_values", number, "value_text", RULE_ONE_VALUE)
             return ABSENT
@@ -364,14 +321,12 @@ class _SourceFromRows:
         return row.get("value_text", ABSENT)
 
     def lines(self) -> list[tuple[int, Mapping[str, Any], dict[str, Any]]]:
-        """Each row of sheet lines with its line: the cells in the format's keys."""
         table = self.t["lines"]
         out: list[tuple[int, Mapping[str, Any], dict[str, Any]]] = []
         ids: set[Any] = set()
         for number, row in table.rows:
             self.places[f"values[{len(out)}]"] = ("lines", table.cell(number, "id"))
             for column in table.sheet.columns:
-                # the cell of each column of the line, for a check that names the column at fault
                 self.places[f"values[{len(out)}].{column.name}"] = ("lines", table.cell(number, column.name))
             line: dict[str, Any] = {}
             if "id" not in row:
@@ -390,14 +345,11 @@ class _SourceFromRows:
             value = self.value_of(table, number, row)
             if value is not ABSENT:
                 line["value"] = value
-            # an empty unit cell is the empty text
             line["unit"] = row.get("unit", "")
             for key in ("basis", "pressure_basis", "converted_from", "arithmetic", "reading", "note"):
                 if key in row:
                     line[key] = row[key]
             if "value_added_in_copy" in row:
-                # the cell's rule holds it to a real TRUE or FALSE, or the words true and false
-                # in any case of letters; the file holds the boolean
                 flag = row["value_added_in_copy"]
                 line["value_added_in_copy"] = (
                     flag if isinstance(flag, bool) else isinstance(flag, str) and flag.lower() == cat.TRUE_WORD
@@ -407,16 +359,12 @@ class _SourceFromRows:
             named = line.get("converted_from", ABSENT)
             if _names_a_line(named) and named not in ids:
                 self.bad(table, "reference", number, "converted_from", RULE_REFERENCE)
-        # the loader's check_source refuses a second production target with no place of the
-        # file; the reader names each one after the first at its class cell
         targets = [number for number, _, line in out if line.get("class") == cat.TARGET_CLASS]
         for number in targets[1:]:
             self.bad(table, "duplicate", number, "class", RULE_TARGET)
         return out
 
     def parts(self, lines: list[tuple[int, Mapping[str, Any], dict[str, Any]]]) -> set[Any]:
-        """Put each value made of parts into its line (the first line of its id); the ids
-        that rows of sheet parts name."""
         table = self.t["parts"]
         groups: dict[Any, list[tuple[int, Mapping[str, Any]]]] = {}
         for number, row in table.rows:
@@ -443,21 +391,14 @@ class _SourceFromRows:
             value = self.parts_value(table, rows)
             if value is not ABSENT:
                 line["value"] = value
-        # a line_id with a space at an end is named by its cell; its line is not named again
-        # for a value that it lacks
         return {line_id.strip() if isinstance(line_id, str) else line_id for line_id in groups}
 
     def parts_value(self, table: Table, rows: list[tuple[int, Mapping[str, Any]]]) -> Any:
-        """The value that the parts rows of one line hold: a list, or an object whose parts
-        are values or lists; ABSENT when a row is out of its place. The positions alone give
-        the order of a list's elements; the keys of an object come in the order of their
-        first rows."""
         ok = True
         parts: list[tuple[int, Mapping[str, Any], Any]] = []
         for number, row in rows:
             part = self.value_of(table, number, row)
             if part is ABSENT:
-                # value_of names a row with both value cells; this names a row with neither
                 if "value" not in row:
                     self.bad(table, "empty", number, "value", RULE_ONE_VALUE)
                 ok = False
@@ -466,8 +407,6 @@ class _SourceFromRows:
         if any(named) and not all(named):
             keyed = [number for (number, _, _), has in zip(parts, named) if has]
             plain = [number for (number, _, _), has in zip(parts, named) if not has]
-            # the smaller group is out of place: a stray key on a list, or a name left out;
-            # on a tie, the rows without a key
             if len(keyed) < len(plain):
                 for number in keyed:
                     self.bad(table, "orphan", number, "key", RULE_PARTS_KIND)
@@ -476,7 +415,6 @@ class _SourceFromRows:
                     self.bad(table, "empty", number, "key", RULE_PARTS_KIND)
             return ABSENT
         if not any(named):
-            # the elements of one list
             elements = self.elements(table, parts)
             return elements if ok else ABSENT
         groups: dict[Any, list[tuple[int, Mapping[str, Any], Any]]] = {}
@@ -489,7 +427,6 @@ class _SourceFromRows:
                 obj[key] = self.elements(table, group)
                 ok = ok and obj[key] is not ABSENT
             elif any(listed):
-                # one name is one value or the elements of one list, never both
                 for number, row, _ in group:
                     if "position" not in row:
                         self.bad(table, "empty", number, "position", RULE_PART_NAME)
@@ -502,8 +439,6 @@ class _SourceFromRows:
         return obj if ok else ABSENT
 
     def elements(self, table: Table, parts: list[tuple[int, Mapping[str, Any], Any]]) -> Any:
-        """The elements of one list in the order of their positions, which are 1 to n, each
-        once, for its n rows; ABSENT when a position or a value is out of its place."""
         ok = True
         at: dict[int, Any] = {}
         for number, row, part in parts:
@@ -512,7 +447,6 @@ class _SourceFromRows:
                 self.bad(table, "empty", number, "position", RULE_POSITION)
                 ok = False
             elif not is_whole(position) or not is_finite(position):
-                # the cell's kind names it already
                 ok = False
             elif not 1 <= position <= len(parts):
                 self.bad(table, "position", number, "position", RULE_POSITION)
@@ -523,7 +457,6 @@ class _SourceFromRows:
             else:
                 at[int(position)] = part
             ok = ok and part is not ABSENT
-        # n positions, each once and each in 1 to n, are the positions 1 to n
         return [at[position] for position in range(1, len(parts) + 1)] if ok else ABSENT
 
     def not_given(self) -> list[dict[str, Any]]:
@@ -544,8 +477,6 @@ class _SourceFromRows:
 
 
 def from_tables(tables: Mapping[str, Table]) -> SourceBuilt:
-    """The source file and the image's part of the drawing record that the tables of the
-    source workbook hold, with the problems of their structure, each at its cell."""
     rows = _SourceFromRows(tables)
     source, image = rows.build()
     return SourceBuilt(source, image, rows.problems, rows.places)

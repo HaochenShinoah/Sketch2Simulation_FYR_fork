@@ -15,17 +15,11 @@ from typing import Any, NamedTuple
 BUILDER = "builder"
 SOURCE = "web"
 MAX_SEARCHES = 5
-"""Searches per build run: C-R's ``web_wrapper.MAX_SEARCHES``."""
 MAX_PAGES = 10
-"""Pages fetched per build run: C-R's ``web_wrapper.MAX_FETCHES``."""
 QUERY_CHARS = 200
-"""The longest query, in characters."""
 PAGE_CHARS = 15_000
-"""The characters of one page's text that the values call sees, cut at a space."""
 QUOTE_CHARS = 300
-"""The longest quote that ties a value to its place on a page."""
 TEXT_TYPES = frozenset({"text/html", "application/xhtml+xml", "text/plain"})
-"""The content types whose saved bytes are read as text."""
 INSTRUCTIONS = Path(__file__).resolve().parent / "instructions" / "web_search.md"
 PLAN_SCHEMA_NAME = "web_searches"
 VALUES_SCHEMA_NAME = "web_values"
@@ -52,9 +46,6 @@ def _no_log(event: str, record: dict[str, Any]) -> None:
 
 
 class CallResult(list):
-    """A list of answers with the harness call that gave them: ``call_id`` (None when no
-    call was made) and ``source`` (``"llm"``, ``"fallback"``, or None without a call)."""
-
     def __init__(
         self,
         items: Iterable[Any] = (),
@@ -69,9 +60,6 @@ class CallResult(list):
 
 @dataclass(frozen=True)
 class Page:
-    """A saved page that the values call may read: its address, its saved file, the file's
-    SHA-256 and its text (:func:`page_text`)."""
-
     url: str
     path: Path
     sha256: str
@@ -79,21 +67,13 @@ class Page:
 
 
 class Number(NamedTuple):
-    """A number of a text: its value, its significant digits as printed, its place."""
-
     value: Decimal
     digits: int
     start: int
     end: int
 
 
-# -- the open slots and the counter ----------------------------------------------------------
-
-
 def slot_view(slot: Any) -> dict[str, Any]:
-    """An open slot as both calls see it: ``slot_id``, ``object``, ``quantity``, ``unit``
-    and ``range``. It takes a ``values_agent.SlotInstance``, or a mapping with ``slot_id``
-    (or ``slot``, as a question of ``values_agent.fallback_fill`` names it)."""
     if isinstance(slot, Mapping):
         view = {
             "slot_id": slot.get("slot_id", slot.get("slot")),
@@ -126,8 +106,6 @@ def _views(open_slots: Iterable[Any]) -> dict[str, dict[str, Any]]:
 
 
 def _counter(call_id: Any) -> Callable[[str], Any] | None:
-    """The stage's counter of harness calls, given as ``call_id``: a list (the call's id is
-    appended), a callable (called with it) or None."""
     if call_id is None:
         return None
     append = getattr(call_id, "append", None)
@@ -147,8 +125,6 @@ def _call(
     counter: Callable[[str], Any] | None,
     **kwargs: Any,
 ) -> tuple[Any, str | None, str | None]:
-    """One harness call under ``builder``: (its value when the model answered, else None;
-    its call id; its source). The call's id goes to the counter."""
     if ctx is not None:
         kwargs["ctx"] = ctx
     outcome = run_agent(agent=BUILDER, **kwargs)
@@ -159,11 +135,7 @@ def _call(
     return (outcome.value if source == "llm" else None), call_id, source
 
 
-# -- 1. the plan of searches ---------------------------------------------------------------
-
-
 def plan_schema(slot_ids: Sequence[str]) -> dict[str, Any]:
-    """The strict schema of the plan's answer."""
     return {
         "type": "object",
         "properties": {
@@ -191,9 +163,6 @@ def plan_schema(slot_ids: Sequence[str]) -> dict[str, Any]:
 def validate_plan(
     parsed: Any, slot_ids: Iterable[str], max_searches: int
 ) -> tuple[list[dict[str, Any]] | None, list[str]]:
-    """The plan's check: at most ``max_searches`` searches, each a query of plain words
-    (white space made one space, no web address, at most ``QUERY_CHARS``, no two the same
-    without regard to case) that serves at least one open slot, named by its id."""
     items = parsed.get("searches") if isinstance(parsed, Mapping) else None
     if not isinstance(items, list):
         return None, ["searches must be a list"]
@@ -235,7 +204,6 @@ def plan_prompt(
     max_searches: int,
     context: Mapping[str, Any] | None = None,
 ) -> str:
-    """The plan's user prompt: the open slots, the most searches, the stage's context."""
     payload: dict[str, Any] = {
         "open_slots": [dict(v) for v in views],
         "max_searches": max_searches,
@@ -255,9 +223,6 @@ def plan(
     max_searches: int = MAX_SEARCHES,
     instructions: str | None = None,
 ) -> CallResult:
-    """The searches that the builder wants, ``[{"query", "slots"}]``, from one ``builder``
-    call (none without an open slot or with ``max_searches`` below 1; none on the call's
-    fallback)."""
     counter = _counter(call_id)
     views = _views(open_slots)
     if not views or max_searches < 1:
@@ -284,14 +249,11 @@ def plan(
     return CallResult(value or [], call_id=made, source=source)
 
 
-# -- a page's text and its numbers --------------------------------------------------------
-
 _TAGS = re.compile(r"<(script|style)\b.*?</\1\s*>|<[^>]+>", re.IGNORECASE | re.DOTALL)
 _SPACE = re.compile(r"\s+")
 _NUMBER = re.compile(
     r"(?<![A-Za-z0-9_.])-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][-+]?\d+)?"
 )
-"""A number of a page as P-S1's audit reads it (``_PAGE_NUMBER``)."""
 _DIGITS = frozenset("0123456789")
 _PERCENT_AFTER = re.compile(
     r"\s?(?:(?:mol|mole|wt|mass|vol|volume)\s?)?(?:%|per\s?cent\b)", re.IGNORECASE
@@ -311,15 +273,12 @@ _QUOTE_MAP = str.maketrans(
 
 
 def page_text(content: bytes) -> str:
-    """A saved page's text, read as P-S1's audit reads it, with white space made single."""
     text = _TAGS.sub(" ", content.decode("utf-8", errors="replace"))
     text = html.unescape(text).replace("−", "-")
     return _SPACE.sub(" ", text).strip()
 
 
 def page_numbers(text: str) -> list[Number]:
-    """Each number of a text that is not a part of a longer number: the audit's numbers
-    less those that a digit, or a comma or a point and a digit, joins to another."""
     out: list[Number] = []
     for match in _NUMBER.finditer(text):
         start, end = match.span()
@@ -340,8 +299,6 @@ def page_numbers(text: str) -> list[Number]:
 
 
 def written_digits(value: Decimal) -> int:
-    """The significant digits of a written number in its shortest form: zeros at the end
-    of a fraction do not count, those at the end of an integer do (P-S1's count)."""
     _, digits, exponent = value.as_tuple()
     kept = list(digits)
     if isinstance(exponent, int):
@@ -364,7 +321,6 @@ def _decimal(value: Any) -> Decimal | None:
 def _forms(
     value: Decimal, unit: str, percent_forms: bool
 ) -> list[tuple[Decimal, bool]]:
-    """The numbers that print a value: (number, whether a percent sign must follow it)."""
     forms = [(value, False)]
     if percent_forms:
         low = unit.strip().lower()
@@ -384,8 +340,6 @@ def stands_in(
     spans: Sequence[tuple[int, int]] | None = None,
     numbers: Sequence[Number] | None = None,
 ) -> bool:
-    """Whether a number stands in a text (module docstring): inside one of ``spans`` when
-    they are given; ``unit`` is the value's, for ``percent_forms``."""
     written = _decimal(value)
     if written is None:
         return False
@@ -406,21 +360,14 @@ def stands_in(
 
 
 def quote_spans(text: str, quote: str) -> list[tuple[int, int]]:
-    """Where the quoted words stand in a text: white space made single, typographic quotes
-    and dashes read plain, case ignored."""
     wanted = _SPACE.sub(" ", quote.translate(_QUOTE_MAP)).strip()
     if not wanted:
         return []
-    haystack = text.translate(_QUOTE_MAP)  # one character for one: the places hold
+    haystack = text.translate(_QUOTE_MAP)
     return [m.span() for m in re.finditer(re.escape(wanted), haystack, re.IGNORECASE)]
 
 
-# -- 2. the searches and the pages --------------------------------------------------------
-
-
 def _web_error(error: BaseException) -> str | None:
-    """Which error of the wrapper: "cap" for its cap, "blocked" for a page on the block
-    list (``PageBlocked``), "web" for another, else None."""
     names = {klass.__name__ for klass in type(error).__mro__}
     if "WebCapReached" in names:
         return "cap"
@@ -444,7 +391,6 @@ def _hit_urls(result: Any) -> list[str]:
 
 
 def _in_turn(lists: Sequence[Sequence[str]]) -> Iterator[str]:
-    """The first item of each list, then the second of each, and so on."""
     for i in range(max((len(items) for items in lists), default=0)):
         for items in lists:
             if i < len(items):
@@ -454,7 +400,6 @@ def _in_turn(lists: Sequence[Sequence[str]]) -> Iterator[str]:
 def saved_page(
     fetched: Any, web_folder: Path | str, seen: Iterable[str] = ()
 ) -> tuple[Page | None, str | None]:
-    """The page that a fetch saved, read back from its file; or None, with why not."""
     sha = str(getattr(fetched, "sha256", "") or "")
     page_file = getattr(fetched, "page_file", None)
     kind = str(getattr(fetched, "content_type", "") or "").split(";", 1)[0]
@@ -496,15 +441,6 @@ def gather(
     deadline_at: float | None = None,
     clock: Callable[[], float] = time.monotonic,
 ) -> list[Page]:
-    """The searches through the wrapper, then their hits in turn (an address once), at
-    most ``max_searches`` searches and ``max_pages`` fetches; the pages that
-    :func:`saved_page` reads back. ``call_id`` is the call that asked, the plan's
-    (default: ``searches.call_id``); the wrapper logs it with each request. A request the
-    wrapper refuses or fails is logged and the next one made; after its cap, or after
-    ``deadline_at`` by ``clock``, no request of that kind is made. A page that the
-    block list refuses (``PageBlocked``) uses none of ``max_pages``: the next hit is
-    asked (the wrapper's own cap counts what reached its transport; amendment 22, 22.6).
-    Only the hits are fetched. Any other error is raised."""
     queries: list[str] = []
     for search in searches:
         query = search.get("query") if isinstance(search, Mapping) else None
@@ -557,7 +493,7 @@ def gather(
         hit_lists.append(urls)
     pages: list[Page] = []
     tried: set[str] = set()
-    made = 0  # the fetches that count: each but a page the block list refused
+    made = 0
     for url in _in_turn(hit_lists):
         if made >= max_pages:
             break
@@ -598,13 +534,9 @@ def gather(
     return pages
 
 
-# -- 3. the values of the pages -----------------------------------------------------------
-
-
 def values_schema(
     slot_ids: Sequence[str], units: Sequence[str], shas: Sequence[str]
 ) -> dict[str, Any]:
-    """The strict schema of the values call's answer."""
     return {
         "type": "object",
         "properties": {
@@ -643,7 +575,6 @@ def values_schema(
 
 
 def _validate_values(parsed: Any) -> tuple[list[dict[str, Any]] | None, list[str]]:
-    """The call's own check is the answer's form; each answer is judged after the call."""
     items = parsed.get("answers") if isinstance(parsed, Mapping) else None
     if not isinstance(items, list):
         return None, ["answers must be a list"]
@@ -656,7 +587,6 @@ def _validate_values(parsed: Any) -> tuple[list[dict[str, Any]] | None, list[str
 
 
 def _cut(text: str, limit: int) -> str:
-    """At most ``limit`` characters of a text, cut at a space (a number is never cut)."""
     if len(text) <= limit:
         return text
     head = text[: limit + 1]
@@ -667,8 +597,6 @@ def _cut(text: str, limit: int) -> str:
 def _shown(
     pages: Iterable[Page], page_chars: int, log: LogFn
 ) -> list[tuple[Page, str]]:
-    """Each page once, its text read again from its saved file and cut; a page whose file
-    is gone or no longer hashes to its SHA-256 is not shown."""
     out: list[tuple[Page, str]] = []
     seen: set[str] = set()
     for page in pages:
@@ -693,8 +621,6 @@ def values_prompt(
     *,
     context: Mapping[str, Any] | None = None,
 ) -> str:
-    """The values call's user prompt: the open slots, each page with its SHA-256, its
-    address and its text, the stage's context."""
     payload: dict[str, Any] = {
         "open_slots": [dict(v) for v in views],
         "pages": [
@@ -716,7 +642,6 @@ def _judge(
     percent_forms: bool,
     quote_check: bool,
 ) -> tuple[dict[str, Any], str | None]:
-    """An answer in the kept form, and why it is refused (None: kept)."""
     slot_id, ref = answer.get("slot_id"), answer.get("ref")
     value, listed = answer.get("value"), answer.get("values")
     number = listed if listed is not None else value
@@ -782,10 +707,6 @@ def values(
     quote_check: bool = True,
     log: LogFn = _no_log,
 ) -> tuple[CallResult, CallResult]:
-    """(kept, refused): the answers of one ``builder`` call over the saved pages (module
-    docstring). No call without an open slot or a page that can be shown; nothing kept on
-    the call's fallback. ``quote_check`` False keeps a value that stands anywhere in its
-    page's text, as the interface's first form did."""
     counter = _counter(call_id)
     views = _views(open_slots)
     shown = _shown(pages, page_chars, log) if views else []

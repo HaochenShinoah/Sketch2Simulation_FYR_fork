@@ -23,20 +23,14 @@ from tests.optim.test_agents_cards import tool_module  # noqa: F401 - K-S1's too
 pytestmark = pytest.mark.usefixtures("no_live_llm")
 
 
-# -- made-up base folders with a slot on an edge -----------------------------------------------
-
-
 @pytest.fixture
 def skeleton_inputs(tmp_path):
-    """The skeleton path's made-up inputs of ``test_agents_a1``."""
     path = tmp_path / "skeleton.json"
     path.write_text(json.dumps(ta.skeleton()), encoding="utf-8")
     return a1.load_base_inputs(ta.write_base(tmp_path / "base"), path)
 
 
 def note_values(split: float | None = None, recovery: float | None = None) -> list[dict]:
-    """``test_agents_a1_note``'s values, with the tee's split of outlet 0 or the column's
-    recovery goal at the given base value."""
     out = []
     for v in tn.VALUES:
         if split is not None and v["object_kind"] == "tee":
@@ -57,8 +51,6 @@ def all_slots(inputs) -> list[a1.Slot]:
 
 
 def answer_without(inputs, *left_out: str, cards: bool = False) -> dict:
-    """``test_agents_a1_note``'s made-up answer for every slot except ``left_out``. With
-    ``cards``, each variable names no card (a call with the cards on requires the field)."""
     answer = tn.answer_for([s for s in all_slots(inputs) if s.id not in left_out])
     if cards:
         for item in answer["variables"]:
@@ -84,24 +76,18 @@ EDGES = [
 ]
 
 
-# -- (a) the candidate list ---------------------------------------------------------------------
-
-
 @pytest.mark.parametrize("edges, vid", EDGES)
 def test_a_slot_on_an_edge_is_not_offered_and_an_answer_without_it_passes(tmp_path, edges, vid):
     inputs = note_inputs(tmp_path, **edges)
     slots = {s.id: s for s in all_slots(inputs)}
     result, fake, log_dir = propose(inputs, tmp_path, answer_without(inputs, vid))
     assert result.outcome.source == "llm" and result.outcome.tries == 1, result.outcome.errors
-    # not in the candidate list: not among the schema's ids, in the prompt or among a1_input.json's variables
     schema = fake.calls[0]["json_schema"]
     assert sorted(enum_of(schema)) == sorted(i for i, s in slots.items() if not s.structural and i != vid)
     assert vid not in fake.calls[0]["user_prompt"]
     stored = json.loads((log_dir / a1.INPUT_FILE).read_text(encoding="utf-8"))
     assert vid not in [v["id"] for v in stored["variables"]]
-    # A1's result names it with the reason, and names nothing else
     assert result.not_offered == (f"{vid}: {a1.not_offered_reason(slots[vid])}",)
-    # the file from the model's answer has no entry for it, so the search leaves its base value
     assert vid not in [v["id"] for v in result.variables_json["variables"]]
 
 
@@ -119,11 +105,10 @@ def made_up_slot(quantity: str, base: float, unit: str = "-", kind: str = "conti
 
 
 KINDS = [
-    # (quantity, unit, base value, offered)
     ("split_fraction", "-", 1.0, False),
     ("split_fraction", "-", 0.0, False),
-    ("split_fraction", "-", 1.25, False),  # beyond the edge
-    ("split_fraction", "-", math.nextafter(1.0, 0.0), False),  # no number lies between it and the edge
+    ("split_fraction", "-", 1.25, False),
+    ("split_fraction", "-", math.nextafter(1.0, 0.0), False),
     ("split_fraction", "-", 0.5, True),
     ("recovery", "-", 1.0, False),
     ("recovery", "-", 0.75, True),
@@ -139,14 +124,13 @@ KINDS = [
     ("temperature", "C", a1.ABSOLUTE_ZERO_C, False),
     ("temperature", "C", 25.0, True),
     ("temperature", "K", 300.0, True),
-    ("temperature_difference", "K", 0.0, True),  # a kind whose range the check does not bound
-    ("pressure", "kPa", math.inf, False),  # no bounds contain a base value that is not finite
+    ("temperature_difference", "K", 0.0, True),
+    ("pressure", "kPa", math.inf, False),
     ("temperature_difference", "K", math.nan, False),
 ]
 
 
 def bounds_around(base: float):
-    """Bounds that hold the base value strictly, from very tight to wide."""
     for width in (1e-12, 1e-9, 1e-6, 1e-3, 0.1, 1.0, 10.0, 1e3, 1e6):
         for lower, upper in ((base - width, base + width), (base - width, base + width / 7),
                              (base - width / 7, base + width)):
@@ -185,7 +169,6 @@ def test_a_base_whose_every_candidate_lies_on_an_edge_is_refused_before_any_call
     with pytest.raises(a1.A1InputError, match="no candidate slot is offered: TEE-1_split: not offered"):
         a1.propose(inputs, AgentContext(log_dir=log_dir, call=fake), reader=None)
     assert fake.calls == [] and not (log_dir / a1.INPUT_FILE).exists()
-    # live_check's plan, with no call, names the same refusal
     code = live_check.main(["a1", "--run-folder", str(tmp_path / "plan"), "--base", str(folder)])
     plan = json.loads(capsys.readouterr().out)
     assert code == 0 and plan["refused"].startswith("A1InputError: no candidate slot is offered: TEE-1_split")
@@ -201,12 +184,10 @@ def test_with_the_cards_on_the_slot_is_neither_asked_about_nor_offered(tmp_path)
     ((agent, queries),) = tool.calls
     assert agent == "a1" and [tuple(q) for q in queries if tuple(q)[2] == "split_fraction"] == []
     schema = fake.calls[0]["json_schema"]
-    assert "TEE-1_split" not in enum_of(schema) and "MU-T1" not in json.dumps(schema)  # nor the split's card
+    assert "TEE-1_split" not in enum_of(schema) and "MU-T1" not in json.dumps(schema)
     assert a1.LEAVE_OUT_RULE in fake.calls[0]["system_prompt"]
     assert result.not_offered == (f"TEE-1_split: {a1.NOT_OFFERED_REASON.format(quantity='split_fraction')}",)
 
-
-# -- (b) the message after a rejected try --------------------------------------------------------
 
 VARIABLE_IDS = ("HX1_T", "FL1_P", "TEE1_split", "COL1_reflux", "COL1_P", "FEED_ratio")
 
@@ -239,8 +220,7 @@ def test_the_message_after_a_rejected_try_says_for_each_rejected_variable_that_l
     message = fake.calls[1]["user_prompt"]
     for vid in VARIABLE_IDS:
         assert message.count(a1.LEAVE_OUT_LINE.format(id=vid)) == (1 if vid in rejected else 0), vid
-    assert a1.LEAVE_OUT_LINE.format(id="COL1_N") not in message  # a structural entry is held anyway
-    # the lines end the try's problems, one per rejected variable, in the record as in the message
+    assert a1.LEAVE_OUT_LINE.format(id="COL1_N") not in message
     first = list(result.outcome.errors[0])
     lines = [a1.LEAVE_OUT_LINE.format(id=v) for v in VARIABLE_IDS if v in rejected]
     assert first[len(first) - len(lines):] == lines and not set(lines) & set(first[: len(first) - len(lines)])
@@ -266,29 +246,20 @@ def test_the_check_s_two_rules_and_their_messages_stay_as_published(skeleton_inp
     assert result.outcome.tries == 2 and f"- {expected}\n" in fake.calls[1]["user_prompt"]
 
 
-# -- (c) one general sentence of the instruction text --------------------------------------------
-
-
 def test_one_general_sentence_of_the_instruction_text_says_the_same_rule():
     assert a1.SYSTEM_PROMPT.count(a1.LEAVE_OUT_RULE) == 1
     assert a1.LEAVE_OUT_RULE.startswith("Leaving a variable out of the search is allowed")
     assert "keep false" in a1.LEAVE_OUT_RULE and a1.LEAVE_OUT_RULE.endswith(".")
-    assert a1.LEAVE_OUT_RULE.count(". ") == 0  # one sentence
+    assert a1.LEAVE_OUT_RULE.count(". ") == 0
 
 
 def test_the_three_texts_name_no_case_no_unit_tag_and_no_number():
-    """Rule 21: the reason, the line and the sentence are general."""
     for text in (a1.NOT_OFFERED_REASON, a1.LEAVE_OUT_LINE, a1.LEAVE_OUT_RULE):
         assert not re.search(r"\d", text), text
         assert not re.search(r"\b[A-Z]{1,3}-[A-Z0-9]", text), text
 
 
-# -- the fallback stays as it was ----------------------------------------------------------------
-
-
 def test_the_fallback_is_as_before_and_holds_a_slot_that_is_not_offered(tmp_path):
-    """A pin of today's fallback, true before the change and after it: the fallback reads every
-    slot, so its file holds the slot on the edge, held at its base value with the held bounds."""
     inputs = note_inputs(tmp_path, split=1.0)
     errors = [llm.LLMError("made up"), llm.LLMError("made up"), llm.LLMError("made up")]
     result, _, _ = propose(inputs, tmp_path, *errors)
@@ -300,9 +271,6 @@ def test_the_fallback_is_as_before_and_holds_a_slot_that_is_not_offered(tmp_path
     assert (entry["lower"], entry["initial"], entry["upper"]) == (lower, 1.0, upper)
     assert entry["opposed_by"] == [] and entry["provenance"] == a1.FALLBACK_PROVENANCE
     assert "TEE-1_split" in result.held_by_fallback
-
-
-# -- live_check shows what was not offered ---------------------------------------------------------
 
 
 def test_live_check_names_what_was_not_offered(tmp_path, capsys):

@@ -42,8 +42,6 @@ REFLUX_FOLD_TESTS = HERE.parent / "test_spec_loop_reflux_fold.py"
 
 
 def _stage_d0(folder, monkeypatch, session, d0_run, *, sheet=None):
-    """``stage_d0`` with D0 replaced by ``d0_run`` and the basis block given (the frame of
-    ``test_spec_loop_fold_wiring.run_stage_d0``); returns the exit code."""
     log = command.Log(Path(folder.path) / "spec_loop_log.jsonl")
     root = Path(folder.path).parent
     gate = command.Gate(root / "HYSYS_IN_USE_T.md", root, {}, log, "")
@@ -78,8 +76,6 @@ def _stage_d0(folder, monkeypatch, session, d0_run, *, sheet=None):
 
 
 def _public_place(folder, exit_code: int) -> str:
-    """What the chain's public stop record names as the code place of stage d0, read from
-    the stage's log as ``run_case.run_stage`` reads it (no error output of the child)."""
     log_text = (Path(folder.path) / "spec_loop_log.jsonl").read_text(encoding="utf-8")
     result = run_case.ChildResult(
         child="d0", exit_code=exit_code, started="", ended="", deadline_s=60.0
@@ -99,9 +95,6 @@ def _last_frame(traceback_text: str) -> tuple[str, str]:
     return frames[-1]
 
 
-# -- d0_error ---------------------------------------------------------------------------------
-
-
 def _raise_completion_error(session, **kwargs):
     raise CompletionError("D0 found the fork's build incomplete: " + "x" * 600)
 
@@ -117,22 +110,17 @@ def test_a_d0_error_logs_its_class_its_whole_text_and_the_place_of_its_raise(
     assert code == command.EXIT["error"] and session.events == ["start", "quit"]
     (logged,) = [e for e in events(folder) if e["event"] == "d0_error"]
     assert logged["class"] == "CompletionError"
-    # the whole text, as before the mend (no cut at 500 characters)
     assert logged["error"].endswith("x" * 600)
     path, line = _last_frame(logged["traceback"])
     assert Path(path).resolve() == HERE
     assert "raise CompletionError(" in _source_line(HERE, line)
-    # the chain's public stop record now names this file and the line of the raise
     place = _public_place(folder, code)
     assert place == f"{HERE.relative_to(run_case.REPO).as_posix()}:{line}"
 
 
-# -- a fold whose structure step did not hold -------------------------------------------------
-
-
 def test_a_fold_that_reads_back_wrong_logs_the_line_that_found_it(tmp_path, monkeypatch):
     folder, spec, build = fork_run(tmp_path)
-    session = FoldSession("keeps")  # DeleteFeedStream returns and changes nothing
+    session = FoldSession("keeps")
     code = _stage_d0(folder, monkeypatch, session, _raise_completion_error)
     assert code == command.EXIT["error"]
     (failed,) = [e for e in events(folder) if e["event"] == "fold_failed"]
@@ -214,7 +202,6 @@ def test_each_part_that_does_not_hold_logs_the_line_that_found_it(tmp_path, make
     structure, logged = _make_logged(session, _plan(tmp_path), **options)
     assert structure["ok"] is False and words in structure["error"]
     (failed,) = _failed_events(logged)
-    # the text as before, with the class and the place beside it
     assert failed["error"] == structure["error"]
     assert failed["class"] == "FoldFailed"
     path, line = _last_frame(failed["traceback"])
@@ -243,9 +230,6 @@ def test_a_fold_that_holds_logs_no_failure(tmp_path):
     assert structure["ok"] is True and "fold_failed" not in logged
 
 
-# -- an error that the structure step catches keeps the place of its raise ------------------
-
-
 def _apply(case, calls):
     logged: list[tuple[str, dict]] = []
     lookup = make_lookup(SimpleNamespace(case=case))
@@ -256,7 +240,7 @@ def _apply(case, calls):
 
 
 def test_a_call_that_raises_keeps_the_place_of_its_raise_beside_its_text(tmp_path):
-    case = StandinCase("fails")  # the tray section's DeleteFeedStream raises a COM error
+    case = StandinCase("fails")
     lines, logged = _apply(case, rf.structure_calls(_folded(tmp_path)))
     (line,) = lines
     assert line["ok"] is False and line["error"].startswith("ComFailure")
@@ -265,7 +249,6 @@ def test_a_call_that_raises_keeps_the_place_of_its_raise_beside_its_text(tmp_pat
     assert 'raise ComFailure("DeleteFeedStream: E_FAIL")' in _source_line(
         REFLUX_FOLD_TESTS, number
     )
-    # the logged line is the line of the record
     assert [data for _, data in logged] == lines
 
 
@@ -289,7 +272,7 @@ def test_a_read_that_raises_keeps_the_place_of_its_raise_beside_its_text(tmp_pat
 
 def test_a_read_after_the_release_that_raises_keeps_the_place_of_its_raise(tmp_path):
     def lose_outlets(case):
-        case.outlets = None  # AttachedProducts.Names raises a TypeError
+        case.outlets = None
 
     session = FoldSession(after_release=lose_outlets)
     structure, logged = _make(session, _plan(tmp_path))
@@ -300,17 +283,10 @@ def test_a_read_after_the_release_that_raises_keeps_the_place_of_its_raise(tmp_p
     assert "return tuple(self._read())" in _source_line(REFLUX_FOLD_TESTS, number)
 
 
-# -- a read whose failure the fold tolerates leaves no place (correction B) -------------------
-
-
 class _StagesUnreadable(FoldSession):
-    """``FoldSession`` whose case cannot read its tray section's ``FeedStages``: the one
-    read of the fold whose failure fails no check (``reflux_fold._apply`` in the structure
-    step, ``d0_driver.folded_form`` after the release)."""
-
     def open(self, path):
         case = super().open(path)
-        case.stages = {}  # FeedStages.Names raises a KeyError
+        case.stages = {}
         return case
 
 
@@ -319,8 +295,6 @@ def _stop_b(session, **kwargs):
 
 
 def _unescaped(log_text: str) -> str:
-    """The log's text as ``run_case.error_class_and_code`` reads it (a traceback logged
-    inside JSON has its quotes and backslashes escaped)."""
     return log_text.replace("\\\\", "\x00").replace('\\"', '"').replace("\x00", "\\")
 
 
@@ -332,9 +306,7 @@ def test_a_fold_that_holds_with_a_failed_feed_stages_read_gives_stop_b_no_place(
     assert code == command.EXIT["stop_b"]
     logged = events(folder)
     (record,) = [e for e in logged if e["event"] == "fold_record"]
-    assert record["ok"] is True  # the failed read fails no check: the fold holds
-    # the failed read is kept as its text alone, in the structure step and after the
-    # release, as at the ruled commit
+    assert record["ok"] is True
     stages = [
         e["read_back"]["feed_stages"]
         for e in logged
@@ -345,8 +317,6 @@ def test_a_fold_that_holds_with_a_failed_feed_stages_read_gives_stop_b_no_place(
     assert len(stages) == 2
     assert all(set(read) == {"error"} for read in stages), stages
     assert all(read["error"].startswith("KeyError") for read in stages)
-    # so the stage's log holds no frame, and the public record of stop_b names the
-    # command's module without a line, not the place of the tolerated read
     log_text = (Path(folder.path) / "spec_loop_log.jsonl").read_text(encoding="utf-8")
     assert 'File "' not in _unescaped(log_text)
     assert run_case._TRACE_FRAME.findall(_unescaped(log_text)) == []

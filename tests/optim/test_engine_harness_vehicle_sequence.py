@@ -29,7 +29,6 @@ def native_methods():
 
 @pytest.fixture
 def tiny(monkeypatch, native_methods):
-    """Keep the real 400 ceiling and phase controls. Use a short design and a two-call solver."""
     import scipy.optimize
 
     monkeypatch.setattr(
@@ -69,7 +68,6 @@ def tiny(monkeypatch, native_methods):
     calls = []
 
     def small_proposals(search, current, centre, region, frame, required, seed):
-        # One fresh point inside the failure mask, then only cache hits until a genuine collapse.
         calls.append(seed)
         return (
             {key: 2.0 for key in search.spec.held}
@@ -228,7 +226,6 @@ def test_failed_callback_and_charged_partial_sequence_are_not_replayed(
     folder = tmp_path / "partial"
 
     def unresolved(evaluate, rows, *, base_case_id, space, settings, returned_rows):
-        # A controlled ambiguity after two genuinely observed nearby callbacks.
         first = evaluate(
             Request(x={k: 1.10 for k in space.spec.held}, origin="backbone")
         ).row
@@ -395,7 +392,6 @@ def test_sequence_slot_contract_refuses_before_creating_output(tmp_path, seed, c
 
 
 def test_exact_endpoint_uses_only_the_actual_400th_observation():
-    # Receipt arithmetic only. This fixture pays for no evaluations.
     prefix = [{"paid": i, "eval_id": 2 * i + 1} for i in range(1, 401)]
     assert sequence._budget_endpoint(prefix[:-1], loop.STOP_PLATEAU) == {
         "exact_400_endpoint": None,

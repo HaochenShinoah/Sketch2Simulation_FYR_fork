@@ -187,8 +187,6 @@ def test_pin_rejects_changed_artifact_or_directory(study, alter, monkeypatch):
         try:
             os.link(path, path.with_name("other.json"))
         except PermissionError:
-            # The managed Windows sandbox can independently refuse CreateHardLinkW.
-            # Supply precisely the link count seen by the ordinary path checker.
             original = Path.lstat
 
             def snapshot(candidate):
@@ -217,7 +215,7 @@ def test_pin_rejects_changed_artifact_or_directory(study, alter, monkeypatch):
         path.unlink()
         replacement.rename(
             path
-        )  # Same equipped file at the original name, new parent ID.
+        )
     with pytest.raises(study.m.MissingSource, match="pin|identity|aliased|study"):
         a.read_first_e1_attestation(pin)
 
@@ -459,7 +457,6 @@ def test_public_one_paid_first_only_and_cross_study_import_and_repeat_refused(
     solves = len(request.world.solves())
     assert solves > 0
     assert a.read_first_e1_attestation(pin) == binding
-    # Importing the paid row with a new permanent ID must also fail the existing ledger guard.
     identity = study.m.e1.search_identity(
         binding.manifest_sha256, request.physical.variables, study.m._frozen(foreign)
     )
@@ -574,7 +571,7 @@ def test_replacing_entire_study_cannot_mint_even_with_same_run_id(
         pin = a.write_first_e1_attestation()
     for attempt in range(2):
         a.STUDY.rename(a.STUDY.with_name(f"archived-{attempt}"))
-        begin(a.STUDY)  # Same name and same C0 invocation text in fresh directories.
+        begin(a.STUDY)
         (a.STUDY / "inputs").mkdir()
         with pytest.raises(study.m.MissingSource, match="independent C0 registration"):
             a.write_first_e1_attestation()

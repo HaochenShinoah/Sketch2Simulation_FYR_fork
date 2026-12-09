@@ -70,18 +70,14 @@ def _raised(error: BaseException, cause: BaseException) -> BaseException:
 
 
 def timeout_error() -> BaseException:
-    """The SDK's request timeout, as its base client raises it after a transport timeout."""
     return _raised(openai.APITimeoutError(request=REQUEST), transport.ConnectTimeout(TIMED_OUT))
 
 
 def connection_error() -> BaseException:
-    """The SDK's error of a transport failure that is not a timeout."""
     return _raised(openai.APIConnectionError(request=REQUEST), transport.ConnectError("name lookup failed"))
 
 
 class FakeTime:
-    """The harness's clock and sleep: the clock moves only when the harness sleeps."""
-
     def __init__(self):
         self.now = 0.0
         self.slept: list[float] = []
@@ -107,16 +103,13 @@ def fake_time(monkeypatch) -> FakeTime:
     return fake
 
 
-# -- the mend: a request timeout of the transport waits as a connection error does -------------------
-
-
 @pytest.mark.parametrize("agent", WAITING)
 def test_a1_a2_and_a3_wait_by_the_table_after_a_request_timeout(log_dir, fake_time, agent):
     fake = ScriptedModel(timeout_error(), timeout_error(), GOOD)
     out = call(AgentContext(log_dir=log_dir, call=fake), agent=agent)
     assert (out.source, out.fallback_reason, out.tries) == ("llm", None, 3)
     assert fake_time.slept == list(h.CONNECTION_WAITS_S[agent]) == [120.0, 240.0]
-    assert [c["user_prompt"] for c in fake.calls] == [USER] * 3  # the same message, no feedback block
+    assert [c["user_prompt"] for c in fake.calls] == [USER] * 3
     got = lines(log_dir)
     assert [x["error_class"] for x in got] == ["APITimeoutError", "APITimeoutError", None]
     assert [x.get("wait_before_s") for x in got] == [None, 120.0, 240.0]
@@ -124,9 +117,6 @@ def test_a1_a2_and_a3_wait_by_the_table_after_a_request_timeout(log_dir, fake_ti
 
 
 def test_three_request_timeouts_wait_twice_and_end_in_the_fallback_as_before(log_dir, fake_time):
-    """The run of record's case: three tries, each a request timeout. The deadline per try, the
-    number of tries, the fallback's reason and the record's keys stay as they were; only the two
-    waits come between the tries, and the message is sent again unchanged."""
     fake = ScriptedModel(timeout_error(), timeout_error(), timeout_error())
     out = call(AgentContext(log_dir=log_dir, call=fake))
     assert (out.source, out.fallback_reason, out.tries) == ("fallback", "llm_error", h.MAX_TRIES)
@@ -141,7 +131,7 @@ def test_three_request_timeouts_wait_twice_and_end_in_the_fallback_as_before(log
     kept = record(log_dir, out)
     assert (kept["source"], kept["fallback_reason"], kept["tries"]) == ("fallback", "llm_error", 3)
     text = json.dumps(kept)
-    assert "wait_before_s" not in text and "error_cause" not in text  # the call record keeps its keys
+    assert "wait_before_s" not in text and "error_cause" not in text
 
 
 @pytest.mark.parametrize(
@@ -163,8 +153,6 @@ def test_a_timeout_and_a_connection_error_take_one_schedule(log_dir, fake_time, 
     ids=["no_room_for_the_wait", "room_for_one_wait"],
 )
 def test_a_timeouts_wait_is_counted_in_the_budget(log_dir, fake_time, budget, tries, slept):
-    """With a wait of 100 s and a deadline of 60 s, try 2 needs 0 + 100 + 60 s: it does not fit
-    150 s and is not started; it fits 200 s, and try 3 needs 100 + 100 + 60 s, which does not."""
     fake = ScriptedModel(timeout_error(), timeout_error(), GOOD)
     out = call(
         AgentContext(log_dir=log_dir, call=fake, deadline_s=60.0),
@@ -180,10 +168,7 @@ def test_the_classes_that_wait_are_named_and_the_connection_class_is_kept():
     assert (h.CONNECTION_ERROR_CLASS, h.TIMEOUT_ERROR_CLASS) == h.WAIT_ERROR_CLASSES
     assert {"CONNECTION_ERROR_CLASS", "TIMEOUT_ERROR_CLASS", "WAIT_ERROR_CLASSES"} <= set(h.__all__)
     sdk = {cls.__name__ for cls in openai.APITimeoutError.__mro__}
-    assert set(h.WAIT_ERROR_CLASSES) <= sdk  # the SDK's own names, the timeout under the connection error
-
-
-# -- what does not change ----------------------------------------------------------------------------
+    assert set(h.WAIT_ERROR_CLASSES) <= sdk
 
 
 @pytest.mark.parametrize("agent", NOT_WAITING)
@@ -215,8 +200,6 @@ def test_with_an_empty_schedule_a_timeout_takes_the_path_it_took_before(log_dir,
     ids=["LLMError_caused_by_a_timeout", "builtin_TimeoutError"],
 )
 def test_only_the_sdks_own_classes_wait(log_dir, fake_time, error):
-    """The class of the try's error decides, as before: an error of the model layer that only
-    carries a timeout as its cause, or a timeout that is not the SDK's, keeps the feedback path."""
     fake = ScriptedModel(error(), GOOD)
     out = call(AgentContext(log_dir=log_dir, call=fake))
     assert (out.source, out.tries) == ("llm", 2)

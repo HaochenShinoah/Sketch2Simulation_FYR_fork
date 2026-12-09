@@ -28,17 +28,13 @@ def _lines(out: str) -> list[dict]:
 
 
 def _a_place(where: str) -> bool:
-    """A place of the loader's own names, as :func:`answers.problem_where` reads one."""
     return where == "sheet" or answers.problem_where(where) == where
 
 
 RESOLVED = "Peng Robinson"
-"""A package that ``d0_driver.resolve_package`` resolves (one of its six spellings once
-lower-cased); the made-up sheet's own, ``Package-X``, is none."""
 
 
 def _with_package(value) -> dict:
-    """The made-up sheet with the value of its package entry set to ``value``."""
     sheet = _sheet(_source())
     sheet["property_package"]["value"] = value
     return sheet
@@ -54,7 +50,6 @@ def _basis_on_a_temperature() -> dict:
 
 
 def _child(*args: str) -> subprocess.CompletedProcess:
-    """The command as stage ``checks`` runs it: a child process of its own."""
     return subprocess.run(
         [sys.executable, "-m", MODULE, *args],
         cwd=ROOT,
@@ -126,8 +121,6 @@ DISTINCT = {
 
 
 def _distinct_sheet() -> dict:
-    """The made-up sheet with a distinctive value in each place where a problem's text
-    of the loader quotes what the sheet holds."""
     sheet = _basis_on_a_temperature()
     flow, temperature, pressure = sheet["values"][:3]
     temperature["id"] = DISTINCT["id"]
@@ -169,17 +162,11 @@ def test_the_command_runs_as_a_child_process_on_a_sheet_that_loads(tmp_path):
     assert (done.returncode, done.stdout, done.stderr) == (0, "", "")
 
 
-# -- the package (amendment 70, 70.7, item 1 (a); FIRST_ATTEMPT_RISKS.md, F3-1) ---------
-
-
 def test_a_package_that_d0_does_not_resolve_refuses_the_sheet_at_the_check(
     tmp_path, capsys
 ):
-    """A sheet that loads but names a package that ``resolve_package`` refuses ends with
-    the fixed code and one line, its value nowhere in the output: stage checks then
-    stops the chain before the fork, and not stage basis after it."""
     sheet = _with_package("Package-QZ7411")
-    assert answers.check_answers(sheet) == []  # the loader alone takes it
+    assert answers.check_answers(sheet) == []
 
     code = answers.main(["check", str(_write(tmp_path, sheet))])
 
@@ -214,9 +201,6 @@ def test_every_spelling_that_d0_resolves_passes_and_not_given_is_not_held(
 
 
 def test_a_default_package_row_is_not_held_and_ends_with_exit_0(tmp_path, capsys):
-    """A package entry given as a DEFAULT row (no value, a rule) loads; the check holds
-    no package for it, as before the package check, and leaves its rule to stage checks's
-    own check of the rules (the review of c0efd1e6, nit 2)."""
     sheet = _sheet(_source())
     entry = sheet["property_package"]
     entry.pop("value", None)

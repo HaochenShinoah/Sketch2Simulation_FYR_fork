@@ -33,7 +33,6 @@ def _sha(data: bytes) -> str:
 
 @pytest.fixture
 def setup(tmp_path, probe):
-    """A made-up base, two made-up protected cases and the folders of one machine."""
     base = tmp_path / "main" / "runs" / "m1_cs4" / "d1" / "run6" / "base.hsc"
     base.parent.mkdir(parents=True)
     base.write_bytes(b"a made-up case file")
@@ -102,11 +101,10 @@ def test_every_part_runs_and_logs_before_and_after(probe, setup):
     outcomes = _events(lines, "outcomes")[0]["outcomes"]
     assert outcomes == {p: "done" for p in probe.PARTS}
     releases = _events(lines, "release")
-    # a 3, b 2, c 4, d 2, e 1, f 1: one release per unit tried, two for the column
     assert len(releases) == 13 and all(r["is_solving_reads"] >= 1 for r in releases)
     assert _events(
         lines, "closed_unsaved"
-    )  # the case is closed unsaved before the Quit
+    )
     assert lines[-1]["event"] == "probe_end" and lines[-1]["exit"] == 0
     assert _gate(lines)["exit"] == 0
 
@@ -168,7 +166,6 @@ def test_the_parts_record_what_the_brief_asks(probe, setup):
         for e in _events(lines, "call", part="d")
     )
     assert result["e"]["stream"] == ["MolecularWeightValue"]
-    # an object read is not a working name; a finite number is
     assert "MolecularWeight" not in result["e"]["component"]
     assert "MolecularWeight.GetValue('')" in result["e"]["component"]
     unsolved = result["f"]
@@ -201,7 +198,7 @@ def test_a_stalled_run_meets_its_deadline_and_one_restart_follows(probe, setup):
     assert len(_events(lines, "restarted")) == 1
     assert [e["outcome"] for e in _events(lines, "part_end", part="e")] == ["done"]
     assert [e["outcome"] for e in _events(lines, "part_end", part="f")] == ["done"]
-    assert len(fake.table.killed) == 1  # only its own process, once
+    assert len(fake.table.killed) == 1
 
 
 def test_a_stalled_release_meets_the_release_deadline(probe, setup):
@@ -209,7 +206,7 @@ def test_a_stalled_release_meets_the_release_deadline(probe, setup):
     code, lines = _run(probe, setup, fake, parts=("a",), release_s=50.0)
     end_a = _events(lines, "part_end", part="a")[0]
     assert end_a["outcome"] == "timeout"
-    assert 50.0 <= end_a["seconds"] < 60.0  # the release deadline, not the part's 300 s
+    assert 50.0 <= end_a["seconds"] < 60.0
     assert _events(lines, "kill") and len(fake.table.killed) >= 1
 
 
@@ -228,7 +225,7 @@ def test_the_wall_watchdog_keeps_the_marker_while_a_start_is_pending(probe, setu
     code, lines = _run(probe, setup, fake, exits=exits, deadline_min=8.0)
     assert exits == [probe.EXIT_WALL]
     assert _events(lines, "wall_deadline")[0]["pid"] is None
-    assert fake.table.killed == []  # a pending start is never killed
+    assert fake.table.killed == []
     assert _events(lines, "marker_kept") and paths.marker.exists()
     assert _gate(lines)["exit"] == probe.EXIT_WALL
 
@@ -257,7 +254,7 @@ def test_the_wall_watchdog_kills_only_the_own_process(probe, setup, tmp_path):
     probe.wall_watchdog_action(session, finish, exits.append, {"starting": False})()
     assert len(fake.table.killed) == 1 and exits == [
         probe.EXIT_WALL
-    ]  # once: the second firing does nothing
+    ]
 
 
 def test_protected_paths_are_refused_and_never_opened(probe, setup, tmp_path):

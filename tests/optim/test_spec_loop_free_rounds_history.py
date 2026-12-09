@@ -33,10 +33,6 @@ def _bed(volume, conversion, met, end):
 
 
 def _short_then_refused_then_met(calls):
-    """A reaction step in R-S1's words: its first call builds the beds short of their
-    target, a call with new volumes before a reset is refused (the case holds the
-    build), and a call after the reset meets the target."""
-
     def step(params):
         calls.append(dict(params))
         if len(calls) == 1:
@@ -82,11 +78,6 @@ def _bigger():
 
 
 def test_the_last_step_result_and_the_history_stay_in_view_across_a_reset(tmp_path):
-    """The first try's cycle (R-S1's count of part ``reaction``): a build that ends
-    short, a call with larger volumes that is refused, a reset, and then a call. After
-    the reset ``last_result`` is empty, but ``last_step_result`` still shows the short
-    build's beds, and ``history`` shows the three earlier actions with the refused
-    call's parameters and its error's class."""
     calls = []
     harness = Harness([[_bigger()], [_answer("reset", checkpoint="d0")], [_bigger()]])
     world = _make(tmp_path, agent=harness)
@@ -97,7 +88,6 @@ def test_the_last_step_result_and_the_history_stay_in_view_across_a_reset(tmp_pa
     assert result.solved and len(calls) == 3 and len(harness.made) == 3
     first, second, third = (made["prompt"] for made in harness.made)
 
-    # round 1: the code's build is the last action; nothing is kept beside it
     assert first["last_result"]["step"] == "reaction"
     assert (
         first["last_result"]["result"]["beds"][0]["search_end"] == "trial_budget_used"
@@ -116,7 +106,6 @@ def test_the_last_step_result_and_the_history_stay_in_view_across_a_reset(tmp_pa
         }
     ]
 
-    # round 2: the refused call is the last action; the short build stays in view
     assert second["last_result"]["error"]["class"] == "refused"
     assert second["last_step_result"] == first["last_result"]
     assert second["history"][-1] == {
@@ -130,7 +119,6 @@ def test_the_last_step_result_and_the_history_stay_in_view_across_a_reset(tmp_pa
         "passed": False,
     }
 
-    # round 3, after the builder's reset: no last result, the short build still in view
     assert third["last_result"] is None
     assert third["last_step_result"] == first["last_result"]
     assert [h["action"] for h in third["history"]] == ["start", "call_step", "reset"]
@@ -144,8 +132,6 @@ def test_the_last_step_result_and_the_history_stay_in_view_across_a_reset(tmp_pa
 
 
 def test_a_step_call_that_runs_replaces_the_kept_result(tmp_path):
-    """The kept result is the last step call that ran: a later call that runs takes its
-    place, and while that call is the last action nothing is kept beside it."""
     calls = []
 
     def step(params):
@@ -177,10 +163,8 @@ def test_a_step_call_that_runs_replaces_the_kept_result(tmp_path):
     result = world.engine.run([_reaction_part(world)])
     assert not result.solved and len(calls) == 2
     second, third = harness.made[1]["prompt"], harness.made[2]["prompt"]
-    # the builder's own call is the last action
     assert second["last_step_result"] is None
     assert second["last_result"]["result"]["beds"][0]["volume_m3"] == 2.0
-    # after the write, the builder's call (not the code's first build) stays in view
     assert third["last_step_result"] == second["last_result"]
     assert third["history"][-1]["action"] == "write"
     assert third["history"][-1]["slots"] == ["H-1:outlet_temperature"]
@@ -188,10 +172,6 @@ def test_a_step_call_that_runs_replaces_the_kept_result(tmp_path):
 
 
 def test_the_history_shows_at_most_the_latest_actions(tmp_path):
-    """The same action again and again (here a reset to the same checkpoint) stands in
-    the history once for each round, the oldest dropped beyond :data:`HISTORY_SHOWN`
-    but the part's start, which stays first (amendment 82, 82.4, item 8). The part's
-    first round already shows the part's start."""
     n = fr.HISTORY_SHOWN + 3
     again = _answer("reset", checkpoint="d0")
     harness = Harness([[again]] * n + [[_answer("stop")]])
@@ -220,8 +200,6 @@ def test_the_history_shows_at_most_the_latest_actions(tmp_path):
 
 
 def test_the_fixed_actions_parameters_stay_in_the_history(tmp_path):
-    """Amendment 82, 82.4, item 8: the part's own action by rule, a step call, stays the
-    history's first entry with its parameters, however many rounds follow."""
     n = fr.HISTORY_SHOWN + 2
     again = _answer("reset", checkpoint="d0")
     harness = Harness([[again]] * n + [[_answer("stop")]])
@@ -249,9 +227,6 @@ def test_the_fixed_actions_parameters_stay_in_the_history(tmp_path):
 
 
 def test_a_step_call_that_reports_nothing_leaves_the_kept_result(tmp_path):
-    """A step that raised gives an empty result (``call_step`` records ``{}``), as a
-    column call that ran nothing does: the kept result stays the last one that reported
-    something (the review of 0df27570, its should-fix 1)."""
     calls = []
 
     def step(params):
@@ -282,10 +257,6 @@ def test_a_step_call_that_reports_nothing_leaves_the_kept_result(tmp_path):
 
 
 def test_a_refused_step_call_leaves_the_kept_result(tmp_path):
-    """A step call that its step refused by name ran nothing (made up: a refusal whose
-    record holds the state the step read, as the column step's refusal of the final
-    half on a column that has not converged does): the kept result stays the last call
-    that ran (the review of (r1) to (r5), note 10)."""
     calls = []
 
     def step(params):
@@ -326,8 +297,6 @@ def test_a_refused_step_call_leaves_the_kept_result(tmp_path):
 
 
 def test_a_recycles_cap_stands_in_the_history_with_its_object_and_value(tmp_path):
-    """A cap on a Recycle, the one cap left on the menu (request 9), is recorded with
-    its object and value, the door's failed lines and the refused slots."""
     world = _make(tmp_path, agent=Harness([]))
     engine = world.engine
     engine.round_ = 4
@@ -351,8 +320,6 @@ def test_a_recycles_cap_stands_in_the_history_with_its_object_and_value(tmp_path
 
 
 def test_each_part_starts_its_own_history(tmp_path):
-    """The record is the part's own: a later part's first prompt holds none of an
-    earlier part's actions, and no step result kept from it."""
     calls = []
     write = _answer(
         "write",
@@ -387,8 +354,6 @@ def test_each_part_starts_its_own_history(tmp_path):
 
 
 def test_a_reset_for_a_changed_case_stands_in_the_history(tmp_path):
-    """R-S1's ``case_changed``: code resets the case before the builder's next call. The
-    history names that reset as code's, after the step call that changed the case."""
     calls = []
 
     def step(params):
@@ -414,13 +379,10 @@ def test_a_reset_for_a_changed_case_stands_in_the_history(tmp_path):
     assert prompt["history"][-1]["checkpoint"] == "d0"
     assert prompt["history"][0]["error_class"] == "stop"
     assert prompt["last_result"]["reset_to"] == "d0"
-    # the step that changed the case ran nothing
     assert prompt["last_step_result"] is None
 
 
 def test_the_builder_sees_why_each_beds_search_ended():
-    """R-S1's proposal 2 (62.11, item 3): ``search_end`` is one of the keys of each bed
-    that the builder sees; a bed without it shows the other keys as before."""
     assert "search_end" in fr.BED_VIEW
     record = {
         "step": "reaction",
@@ -440,9 +402,6 @@ def test_the_builder_sees_why_each_beds_search_ended():
 
 
 def test_the_builder_sees_why_a_bed_is_short_of_its_band_and_its_budget():
-    """Amendment 85, 85.3, (r4) (the order of amendment 79, (j)): ``short_of_band`` and
-    ``trial_budget`` are keys of each bed that the builder sees, where the bed has
-    them; a bed without them shows the other keys as before."""
     assert {"short_of_band", "trial_budget"} <= set(fr.BED_VIEW)
 
     def seen(bed):
@@ -468,8 +427,6 @@ def test_the_builder_sees_why_a_bed_is_short_of_its_band_and_its_budget():
 
 
 def test_the_builders_instructions_name_the_record_and_the_kept_result():
-    """One sentence of ``builder.md`` names both keys; it carries no number and no word
-    of a case (62.11, item 2)."""
     text = fr.INSTRUCTIONS.read_text(encoding="utf-8")
     for key in ("history", "last_step_result"):
         assert f"`{key}`" in text
@@ -478,8 +435,6 @@ def test_the_builders_instructions_name_the_record_and_the_kept_result():
 
 
 def test_the_prompt_stays_json_with_the_record(tmp_path):
-    """The record holds only what JSON can carry: the prompt is the JSON text the
-    harness reads back."""
     calls = []
     harness = Harness([[_bigger()], [_answer("reset", checkpoint="d0")], [_bigger()]])
     world = _make(tmp_path, agent=harness)
@@ -492,9 +447,6 @@ def test_the_prompt_stays_json_with_the_record(tmp_path):
 
 
 def test_a_steps_error_shows_case_changed_false_when_the_step_does_not_say_it():
-    """B-S1's answer to amendment 73, 73.4, item 9: a refused call that left the case as
-    it was shows ``case_changed`` false, so the builder sees that no reset is owed; a
-    step that says it changed the case shows it true."""
     refused = {
         "step": "reaction",
         "n": 2,
@@ -516,11 +468,6 @@ def test_a_steps_error_shows_case_changed_false_when_the_step_does_not_say_it():
 
 
 def test_a_step_that_wrote_without_saying_case_changed_shows_no_value_of_it():
-    """The review's point 1: a step whose error does not say ``case_changed`` but
-    whose record holds writes of the door (a column step's stop after its
-    preparation's writes) changed the case, and code made no reset for it: the view
-    shows neither false (the case as it was) nor true (code has reset it). A value
-    the step gives is shown as it is, writes or not."""
     refused = {
         "step": "column",
         "n": 4,

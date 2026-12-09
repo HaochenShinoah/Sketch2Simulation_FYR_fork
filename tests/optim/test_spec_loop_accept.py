@@ -20,7 +20,6 @@ from .fake_hysys import no_real_hysys  # noqa: F401 - the autouse guard
 from .fake_spec_flowsheet import COLUMN, COMPONENTS, FakeSpecFlowsheet
 
 UNITS = [
-    # name, type, feeds, products, energy
     ("E-102", "coolerop", ["S9"], ["S9b"], "Q-E-102"),
     ("V-102", "flashtank", ["S9b"], ["S8v", "S8l"], None),
     ("TEE-1", "teeop", ["S8v"], ["S8", "S16"], None),
@@ -206,13 +205,10 @@ COMPRESSOR_P = FULL[8]
 
 
 class Filler:
-    """The stand-in filler: a fixed fill, then scripted repairs."""
-
     def __init__(self, proposals, repairs=()):
         self.proposals, self.repairs, self.asked = list(proposals), list(repairs), []
 
     def fill(self, report):
-        # the call id that its llm values name as their ref (26.5, item 6 (a))
         return FillResult(list(self.proposals), [], "llm", "c1")
 
     def choose_repair(self, report, round_, history):
@@ -449,8 +445,6 @@ def test_molecular_weights_carry_their_source_or_stop():
         acc.molecular_weights_for(["A", "C"], read=lambda c: None, table={"A": 1.0})
 
 
-# -- the export through a stub of A-S1's plain_base (BASE_FOLDER.md, section 7.1) ------------
-
 FILES = {
     "gate_inputs": "gate_inputs.json",
     "lookup": "lookup.json",
@@ -466,8 +460,6 @@ def _sha(path: Path) -> str:
 
 
 class StubPlainBase:
-    """``write_plain_base`` and ``check_folder`` as section 7.1 gives them (test only)."""
-
     @staticmethod
     def write_plain_base(
         dest,
@@ -493,7 +485,6 @@ class StubPlainBase:
         assert not dest.exists()
         dest.mkdir(parents=True)
         shutil.copyfile(base_hsc, dest / "base.hsc")
-        # as A-S1's writer: manifest, d0_record and gate_record may be paths
         manifest, d0_record, gate_record = (
             json.loads(Path(v).read_text(encoding="utf-8"))
             if isinstance(v, (str, Path))

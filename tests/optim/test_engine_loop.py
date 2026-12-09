@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-pytest.importorskip("SALib")  # the Morris design of phase 0
-pytest.importorskip("scipy")  # the Sobol design of phase 1
+pytest.importorskip("SALib")
+pytest.importorskip("scipy")
 
 import copy
 import dataclasses
@@ -37,7 +37,7 @@ from sketch2sim.optim.evaluator import BudgetSpent, EvaluatorError, Request, is_
 BRANIN = HARNESS_PROBLEMS["branin_c20"]
 F = ObjectiveSpec("f")
 PHASES = ("base", "screening", "init", "backbone", "densify")
-HELD = BRANIN.spec().held  # u = 0.25 in both coordinates
+HELD = BRANIN.spec().held
 SHA = "0" * 64
 SKIPPED = {"drift_check": "skipped: the centre is not a converged row"}
 
@@ -48,10 +48,6 @@ def _settings(**changes) -> OptimizerSettings:
 
 
 class _Log:
-    """E1's ``evaluate`` through the stand-in: each request (logged before it is
-    answered), whether it was served (None: the stand-in raised), the solves after it,
-    a copy of each new row; ``alter(request, row)`` may change a new row first."""
-
     def __init__(self, standin, alter=None):
         self.standin, self.alter, self.calls, self.made = standin, alter, [], []
 
@@ -69,16 +65,15 @@ class _Log:
         call["eval_id"] = evaluation.row["eval_id"]
         return evaluation
 
-    def of(self, *origins):  # the calls of these origins (default: all)
+    def of(self, *origins):
         return [c for c in self.calls if not origins or c["request"].origin in origins]
 
-    def keys(self, *origins):  # (origin, x, verifies) of each request
+    def keys(self, *origins):
         requests = [c["request"] for c in self.of(*origins)]
         return [(r.origin, r.x, r.verifies) for r in requests]
 
 
 def _run(folder=None, problem=BRANIN, standin=None, alter=None, settings=None, **kw):
-    """One regression of the analytic predecessor with a Morris phase on its stand-in."""
     settings = settings or _settings()
     standin = standin or StandInEvaluator(problem, solve_budget=settings.solve_budget)
     log = _Log(standin, alter)
@@ -98,9 +93,6 @@ _TARGETS = ((0.9, 0.1), (0.1, 0.9))
 
 
 class _Masked(HarnessProblem):
-    """Branin with its disc, converging on the Morris grid only ("grid": every base,
-    init and densify row fails) or within 0.01 of ``_TARGETS`` only ("islands")."""
-
     def crashes(self, u):
         if self.name == "grid":
             return not np.allclose(3 * np.asarray(u), np.round(3 * np.asarray(u)))
@@ -112,7 +104,6 @@ GRID, ISLANDS = _Masked("grid", *_FIELDS), _Masked("islands", *_FIELDS)
 
 
 def _hit(search, index):
-    """The random proposer, but the two islands at proposals 2 and 5."""
     if index in (2, 5):
         u = _TARGETS[index == 5]
         return search.space.x_from_unit({"x1": u[0], "x2": u[1]}), {"hit": index}
@@ -120,8 +111,6 @@ def _hit(search, index):
 
 
 class _Tail(HarnessProblem):
-    """Eight candidates on [0, 1]: x1..x6 matter, x7 barely, x8 is not searched."""
-
     def spec(self):
         spec = super().spec()
         last = dataclasses.replace(spec.candidates[-1], searched=False)
@@ -138,7 +127,6 @@ TAIL = _Tail("tail8", _EIGHT, lambda x, u: 1.0, 1.0, 10.0, math.nan)
 
 @pytest.fixture(scope="module")
 def main(tmp_path_factory):
-    """The branin_c20 search at the brief's settings; its clock ticks 1.5 s a call."""
     folder, clock = tmp_path_factory.mktemp("main"), itertools.count(0, 1.5).__next__
     return (*_run(folder, search_id="s-1", settings_sha256=SHA, clock=clock), folder)
 
@@ -152,22 +140,21 @@ def test_the_phases_in_order_until_solve_budget_then_the_eps_pairs(main) -> None
     assert set(origins[len(head) + len(pairs) :]) == {"densify", "drift_check"}
     assert (result.stop_rule, result.entered) == (loop.STOP_BUDGET, True)
     last = log.calls[-1]
-    assert (last["request"].origin, last["served"]) == ("densify", None)  # BudgetSpent
+    assert (last["request"].origin, last["served"]) == ("densify", None)
     search = [r["origin"] for r in standin.rows if r["origin"] in PHASES]
     assert search == sorted(search, key=PHASES.index) and len(search) == 60
     distinct = {tuple(c["request"].x.values()) for c in log.of("screening")}
-    assert search.count("screening") == len(distinct) < 12  # repeated Morris points
+    assert search.count("screening") == len(distinct) < 12
     assert [c["served"] for c in log.of("screening")].count(True) == 12 - len(distinct)
     assert (search.count("base"), search.count("init")) == (1, 6)
-    # one eps pair per converged row of phases 0 and 1 and the base row (point 12)
     rows = {r["eval_id"]: r for r in standin.rows}
     phase = [r for r in standin.rows if r["origin"] in PHASES[:3]]
     done = [r["eval_id"] for r in phase if converged(r)]
-    assert 0 < len(done) < len(phase)  # failed rows are not paired
+    assert 0 < len(done) < len(phase)
     assert [c["request"].verifies for c in pairs] == done == sorted(done)
     assert all(c["request"].x == rows[c["request"].verifies]["x"] for c in pairs)
     checks = len(pairs) + len(log.of("drift_check"))
-    assert len(standin.rows) == 60 + checks > 60 + len(pairs)  # never counted
+    assert len(standin.rows) == 60 + checks > 60 + len(pairs)
 
 
 def test_search_json_optimizer_config_and_screening_json(main) -> None:
@@ -178,11 +165,10 @@ def test_search_json_optimizer_config_and_screening_json(main) -> None:
     e4 = {"active_variables": ["x1", "x2"], "scaling": {}, "source": "default"}
     kept = "d <= 6: every searched candidate kept"
     assert data["e4"] == {**e4, "rules": {"kept": kept}}
-    # A15 over the base row and phases 0 and 1, frozen when phase 1 ends (point 13)
     pool = [r for r in standin.rows if r["origin"] in PHASES[:3] and converged(r)]
     values = [r["metrics"]["f"] for r in pool]
     feasible = [r["metrics"]["f"] for r in pool if is_feasible(r)]
-    assert 2 <= len(feasible) < 10  # the point from the converged rows
+    assert 2 <= len(feasible) < 10
     worst, best = max(values), min(values)
     point = {"values": {"f": worst + 0.1 * (worst - best)}, "rule": "converged"}
     point["n_rows"] = len(pool)
@@ -191,7 +177,7 @@ def test_search_json_optimizer_config_and_screening_json(main) -> None:
     assert (data["reference_point"], data["frame"]) == (point, frame)
     assert (result.reference.as_json(), result.frame.as_json()) == (point, frame)
     later = [r for r in standin.rows if r["origin"] == "densify" and is_feasible(r)]
-    assert min(r["metrics"]["f"] for r in later) < min(feasible)  # and stayed frozen
+    assert min(r["metrics"]["f"] for r in later) < min(feasible)
     config, stored = _read(folder, "optimizer_config.json"), data["e4"]
     assert config["active_variables"] == stored["active_variables"]
     assert (
@@ -201,42 +187,42 @@ def test_search_json_optimizer_config_and_screening_json(main) -> None:
     ) == (SHA, ["f"], ["g"])
     assert [p["name"] for p in config["phases"]] == ["screening", "init", "bayes"]
     assert config["phases"][2]["acquisition"] == "qLogNEI"
-    assert config["phases"][1]["points"] == 6  # sobol_factor x (d + 1)
+    assert config["phases"][1]["points"] == 6
     screening = _read(folder, "screening.json")
     assert (screening["not_searched"], screening["kept"]) == ([], ["x1", "x2"])
     assert (screening["r"], screening["metrics_used"]) == (4, ["f"])
     assert list(screening["variables"]) == ["x1", "x2"]
     for entry in screening["variables"].values():
         assert entry["kept"] and entry["one_signed"] is None
-        assert entry["reason"].startswith("not evaluated")  # one objective, not three
+        assert entry["reason"].startswith("not evaluated")
     ids = [c["eval_id"] for c in log.of("screening")]
     assert screening["trajectories"] == [ids[k : k + 3] for k in range(0, 12, 3)]
 
 
 def test_each_request_names_the_candidates_inside_their_bounds(main) -> None:
     _, standin, log, _ = main
-    assert log.calls[0]["request"].x == HELD  # the base row: each candidate at initial
+    assert log.calls[0]["request"].x == HELD
     for q in (c["request"] for c in log.calls):
         assert set(q.x) == {"x1", "x2"}
         assert all(c.lower <= q.x[c.id] <= c.upper for c in standin.spec.candidates)
-        assert q.acq_s == (1.5 if q.origin == "densify" else None)  # densify rows only
+        assert q.acq_s == (1.5 if q.origin == "densify" else None)
     assert {r["acq_s"] for r in standin.rows} == {None, 1.5}
-    assert log.made == standin.rows  # E3 never changes a row
-    _, _, log = _run(clock=itertools.count(10**6, -1).__next__)  # a clock run back
+    assert log.made == standin.rows
+    _, _, log = _run(clock=itertools.count(10**6, -1).__next__)
     assert {c["request"].acq_s for c in log.of("densify")} == {0.0}
 
 
 def test_the_centre_is_an_eligible_row_and_the_random_point_lies_in_its_box() -> None:
     seen = []
 
-    def best(request, row):  # every converged Morris row beats every other row
+    def best(request, row):
         if request.origin == "screening" and converged(row):
             row["metrics"]["f"] = -1000.0 - row["eval_id"]
 
     def spy(search, index):
         centre, lo, up = search.region_box()
         x, info = random_proposer(search, index)
-        assert random_proposer(search, index) == (x, info)  # seeded by the index
+        assert random_proposer(search, index) == (x, info)
         u = search.space.unit_inputs(x)
         assert np.all(lo - 1e-12 <= u) and np.all(u <= up + 1e-12)
         assert np.all(up - lo <= search._region.length + 1e-12)
@@ -247,9 +233,9 @@ def test_the_centre_is_an_eligible_row_and_the_random_point_lies_in_its_box() ->
 
     result, standin, _ = _run(alter=best, proposer=spy)
     assert any(is_feasible(r) for r in standin.rows if r["origin"] == "screening")
-    assert {s[0] for s in seen} <= {"base", "init", "densify"}  # never a Morris row
+    assert {s[0] for s in seen} <= {"base", "init", "densify"}
     assert {s[2] for s in seen} == {2} and seen[0][1] == 0.8 > min(s[1] for s in seen)
-    assert any(e.get("success") for e in result.events)  # B4 reads the eligible rows
+    assert any(e.get("success") for e in result.events)
 
 
 def test_a_reentered_search_repeats_phases_0_and_1_all_served(tmp_path) -> None:
@@ -262,12 +248,12 @@ def test_a_reentered_search_repeats_phases_0_and_1_all_served(tmp_path) -> None:
     assert second.keys(*phases) == first.keys(*phases)
     assert all(c["served"] and c["solves"] == solved for c in second.of(*phases))
     assert standin.solves == solved + 10 and _read(tmp_path)["e4"] == e4
-    SearchRecord(tmp_path).set("stop_rule", None)  # the same limits, the rule cleared
+    SearchRecord(tmp_path).set("stop_rule", None)
     result, _, third = _run(tmp_path, standin=standin, settings=raised)
-    assert (result.entered, standin.solves) == (True, solved + 10)  # all served
+    assert (result.entered, standin.solves) == (True, solved + 10)
     assert third.keys(*phases) == first.keys(*phases)
     other = _run(settings=_settings(seed=1))[2]
-    assert other.keys("screening") != first.keys("screening")  # the seed decides
+    assert other.keys("screening") != first.keys("screening")
 
 
 def test_a_finished_search_with_unchanged_stop_limits_is_not_entered(tmp_path) -> None:
@@ -280,22 +266,22 @@ def test_a_finished_search_with_unchanged_stop_limits_is_not_entered(tmp_path) -
     assert (tmp_path / "search.json").read_bytes() == stored
     for change in ({"hv_window": 31}, {"hv_plateau_pct": 2.0}, {"solve_budget": 61}):
         result, _, log = _run(tmp_path, standin=standin, settings=_settings(**change))
-        assert result.entered and log.calls[0]["served"]  # a changed limit enters it
+        assert result.entered and log.calls[0]["served"]
         assert _read(tmp_path)["stop_limits"] == _settings(**change).stop_limits()
 
 
 @pytest.mark.parametrize("new", [0, 1])
 def test_a_repeated_proposal_is_a_served_failure_and_ends_it(tmp_path, new) -> None:
-    x = {"x1": 1.0, "x2": 5.0} if new else HELD  # a new point once, or the base row's
+    x = {"x1": 1.0, "x2": 5.0} if new else HELD
 
     def same(search, index):
-        assert index < 100, "the loop did not stop"  # a guard against a hang
+        assert index < 100, "the loop did not stop"
         return dict(x), {}
 
     result, standin, log = _run(tmp_path, proposer=same)
     served = [c["served"] for c in log.of("densify")]
     assert served[:new] == [False] * new and set(served[new:]) == {True}
-    assert new or len(served) == 7 * 4  # seven halvings of max(4, d) failures each
+    assert new or len(served) == 7 * 4
     events = [e["event"] for e in result.events if e["event"]]
     assert events == ["shrink"] * 6 + ["collapse", *["shrink"] * 6] * new + ["stop"]
     assert not any(e["success"] for e in result.events if e["served"])
@@ -306,8 +292,8 @@ def test_a_repeated_proposal_is_a_served_failure_and_ends_it(tmp_path, new) -> N
 
 @pytest.mark.parametrize("crash", [False, True])
 def test_the_plateau_rule_counts_feasible_densify_rows_only(crash) -> None:
-    def near(search, index):  # distinct feasible points by the base row, no better
-        if crash and index % 2 == 0:  # a crashed row has no hypervolume
+    def near(search, index):
+        if crash and index % 2 == 0:
             return search.space.x_from_unit({"x1": 1e-3 * (index + 1), "x2": 0.0}), {}
         return search.space.x_from_unit({"x1": 0.25 + 1e-4 * (index + 1)}), {}
 
@@ -341,7 +327,7 @@ def test_every_other_exception_passes_through(tmp_path, origin) -> None:
 
     with pytest.raises(error, match=origin):
         _run(tmp_path, alter=refuse)
-    assert _read(tmp_path)["stop_rule"] is None  # entered, never finished
+    assert _read(tmp_path)["stop_rule"] is None
 
 
 def test_no_converged_row_when_phase_1_ends(tmp_path) -> None:
@@ -354,10 +340,10 @@ def test_no_converged_row_when_phase_1_ends(tmp_path) -> None:
     rules = {"kept": "no usable metric: nothing screened out"}
     assert data["e4"]["rules"] == rules and not log.of("eps_pair")
     densify = [e for e in result.events if "event" in e]
-    assert {e["centre"] for e in densify} == {1}  # around the failed base row
+    assert {e["centre"] for e in densify} == {1}
     events = [e["event"] for e in densify[24:32]]
     assert events == [None] * 3 + ["collapse"] + [None] * 3 + ["shrink"]
-    assert densify[28]["length"] == 0.8  # the length and the counters start again
+    assert densify[28]["length"] == 0.8
     assert result.events[loop.DRIFT_EVERY] == SKIPPED and not log.of("drift_check")
     assert result.stop_rule == loop.STOP_BUDGET and not any(map(converged, log.made))
 
@@ -375,7 +361,7 @@ def test_the_first_converged_row_of_phase_2_sets_point_and_frame(tmp_path) -> No
     result, standin, _ = _run(tmp_path, problem=ISLANDS, proposer=_hit)
     first, second = [r for r in standin.rows if converged(r)][:2]
     assert (first["origin"], second["origin"]) == ("densify", "densify")
-    assert second["metrics"]["f"] < first["metrics"]["f"]  # a better row moves nothing
+    assert second["metrics"]["f"] < first["metrics"]["f"]
     f, rule, data = first["metrics"]["f"], "first converged row", _read(tmp_path)
     point = {"values": {"f": f}, "rule": rule, "n_rows": 1}
     frame = {"ideal": {"f": f}, "nadir": {"f": f}, "rule": rule, "n_rows": 1}
@@ -383,7 +369,7 @@ def test_the_first_converged_row_of_phase_2_sets_point_and_frame(tmp_path) -> No
     assert (data["reference_point"], data["frame"]) == (point, frame)
     assert (result.reference.as_json(), result.frame.as_json()) == (point, frame)
     centres = [e.get("centre") for e in result.events]
-    assert centres[:4] == [1, 1, None, first["eval_id"]]  # the base row until then
+    assert centres[:4] == [1, 1, None, first["eval_id"]]
 
 
 def test_a_reentered_search_keeps_the_point_its_phase_2_set(tmp_path) -> None:
@@ -395,14 +381,14 @@ def test_a_reentered_search_keeps_the_point_its_phase_2_set(tmp_path) -> None:
 
 
 def test_a_drift_check_after_every_25th_new_densify_row() -> None:
-    def alternate(search, index):  # every other proposal is the base row's x: served
+    def alternate(search, index):
         return (dict(HELD), {}) if index % 2 else random_proposer(search, index)
 
     def noisy(request, row):
         if request.origin == "drift_check":
             row["warm_start_noise"] = True
 
-    settings = _settings(solve_budget=100, hv_window=1000)  # no plateau
+    settings = _settings(solve_budget=100, hv_window=1000)
     result, standin, log = _run(settings=settings, proposer=alternate)
     new, due = 0, []
     for i, call in enumerate(log.calls):
@@ -411,7 +397,7 @@ def test_a_drift_check_after_every_25th_new_densify_row() -> None:
             due += [i + 1] if new % 25 == 0 else []
     origins = [c["request"].origin for c in log.calls]
     drifts = [i for i, origin in enumerate(origins) if origin == "drift_check"]
-    assert drifts == due and len(due) == 3  # a served proposal is not counted
+    assert drifts == due and len(due) == 3
     for call in (log.calls[i] for i in drifts):
         before = [r for r in standin.rows if r["eval_id"] < call["eval_id"]]
         centre = choose_centre(eligible_rows(before, "harness"), F)
@@ -420,7 +406,7 @@ def test_a_drift_check_after_every_25th_new_densify_row() -> None:
     noise = [e["warm_start_noise"] for e in result.events if "drift_check" in e]
     assert noise == [False] * 3 and loop.DRIFT_EVERY == 25
     again, _, other = _run(settings=settings, proposer=alternate, alter=noisy)
-    assert other.keys() == log.keys()  # E3 records a drift and does nothing else
+    assert other.keys() == log.keys()
     noise = [e["warm_start_noise"] for e in again.events if "drift_check" in e]
     assert noise == [True] * 3
 
@@ -435,12 +421,12 @@ def test_dropped_and_not_searched_variables_are_held_at_initial(tmp_path) -> Non
     settings = _settings(solve_budget=55)
     result, _, log = _run(tmp_path, problem=TAIL, settings=settings, proposer=spy)
     kept = ("x1", "x2", "x3", "x4", "x5", "x6")
-    assert result.e4.active_variables == kept and seen == {(6, kept)}  # d = kept count
+    assert result.e4.active_variables == kept and seen == {(6, kept)}
     assert (len(log.of("screening")), len(log.of("init"))) == (4 * (7 + 1), 2 * (6 + 1))
-    assert {c["request"].x["x8"] for c in log.calls} == {0.25}  # held in every request
+    assert {c["request"].x["x8"] for c in log.calls} == {0.25}
     assert len({c["request"].x["x7"] for c in log.of("screening")}) > 1
     after = log.of("init", "densify", "drift_check")
-    assert {c["request"].x["x7"] for c in after} == {0.25}  # dropped: held after it
+    assert {c["request"].x["x7"] for c in after} == {0.25}
     screening = _read(tmp_path, "screening.json")
     assert (screening["not_searched"], screening["kept"]) == (["x8"], list(kept))
     assert list(screening["variables"]) == [f"x{i}" for i in range(1, 8)]
@@ -469,10 +455,10 @@ def test_the_harness_calls_the_phases_and_budget_spent_propagates(tmp_path) -> N
         standin.evaluate, rows, objective=F, proposer=random_proposer, **kw
     )
     assert search.base_row()["x"] == HELD
-    e4 = search.choose_kept(None)  # the harness's empty phase 0 (point 14)
+    e4 = search.choose_kept(None)
     assert e4.rules["kept"] == "phase 0 empty (harness): every searched candidate kept"
     assert _read(tmp_path, "screening.json")["phase_0"] == "empty (harness)"
-    phase_0 = _read(tmp_path, "optimizer_config.json")["phases"][0]  # never a setting
+    phase_0 = _read(tmp_path, "optimizer_config.json")["phases"][0]
     assert (phase_0["design"], phase_0["morris_r"]) == ("morris", 4)
     assert [r["origin"] for r in search.initial_design()] == ["init"] * 6
     search.eps_pairs()

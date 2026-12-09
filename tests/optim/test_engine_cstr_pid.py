@@ -42,16 +42,12 @@ TEST_GAINS = (
     -0.07, 0.77, 0.3, -0.13, 0.14, 0.44, 0.08, 0.14, -0.3, 0.14, 0.22, 0.24, 0.22, -0.07,
     -0.21, 6.23, 0.23, -1.95,
 )  # fmt: skip
-"""A gain vector of the box with every gain nonzero; Tc is inside its limits over 55 of
-the 100 intervals and Fin over 83, and the run is well conditioned."""
-
-# -- the repository's model, written again (CSTR_PID.py: __init__, cstr, PID) --------------
 
 _X0 = (0.87725294608097, 0.0, 0.0, 324.475443431599, 100.0)
 _T_FEED, _CA_FEED, _F_OUT, _RHO, _CP, _UA = 350.0, 1.0, 100.0, 1000.0, 0.239, 5e4
 _DH_AB, _ER_AB, _K0_AB = 5e4, 8750.0, 7.2e10
 _DH_BC, _ER_BC, _K0_BC = 5e4, 10750.0, 8.2e10
-_PID_ORDER = (1, 3, 0, 2, 4)  # Cb, T, Ca, Cc, V
+_PID_ORDER = (1, 3, 0, 2, 4)
 _FINE_TOL = 1e-12
 _REL_TOL = 1e-6
 
@@ -85,7 +81,7 @@ def _fine_objective(gains) -> float:
         e, total, last = setpoint - x, history.sum(axis=0), history[-1]
         terms = np.array([(e[s], total[s], e[s] - last[s]) for s in _PID_ORDER]).ravel()
         fin_terms = terms.copy()
-        fin_terms[:3] = (e[0], total[0], e[1] - last[0])  # Fin's Cb term, as there
+        fin_terms[:3] = (e[0], total[0], e[1] - last[0])
         tc = float(np.clip(k[0, :15] @ terms + k[0, 15], 290.0, 302.0))
         fin = float(np.clip(k[1, :15] @ fin_terms + k[1, 15], 97.0, 105.0))
         solution = solve_ivp(
@@ -106,9 +102,6 @@ def _fine_objective(gains) -> float:
     tracking = np.abs(history[:, 3]).sum()
     moves = (np.diff(tcs) ** 2 / 12.0**2 + np.diff(fins) ** 2 / 8.0**2).sum() / 50.0
     return float(tracking + moves)
-
-
-# -- the objective --------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("gains", [BASE_POINT, TEST_GAINS], ids=["base", "test"])
@@ -145,14 +138,12 @@ def test_the_time_grid_and_the_setpoint_schedule():
     assert [t_setpoint(i) for i in range(100)] == [330.0] * 50 + [325.0] * 50
 
 
-# -- the PID laws and the clipping ------------------------------------------------------------
-
-_ERROR = (0.5, 0.25, 0.75, 2.0, 1.5)  # Ca, Cb, Cc, T, V
+_ERROR = (0.5, 0.25, 0.75, 2.0, 1.5)
 _SUM = (1.0, 0.5, 0.25, 3.0, 2.0)
 _LAST = (0.125, 0.0625, 0.375, 1.0, 0.5)
 _TC_TERMS = (0.25, 0.5, 0.1875, 2.0, 3.0, 1.0, 0.5, 1.0, 0.375, 0.75, 0.25, 0.375)
 _TC_TERMS += (1.5, 2.0, 1.0)
-_FIN_TERMS = (0.5, 1.0, 0.125) + _TC_TERMS[3:]  # Fin's Cb term reads Ca's columns
+_FIN_TERMS = (0.5, 1.0, 0.125) + _TC_TERMS[3:]
 _TC_BIAS, _FIN_BIAS = 296.0, 101.0
 
 
@@ -206,8 +197,8 @@ def test_the_clipping_over_whole_runs():
 def test_the_first_interval_reads_the_repository_starting_row():
     pytest.importorskip("scipy.integrate")
     gains = [0.0] * 32
-    gains[1], gains[15] = 1.0, 6.0  # KiCbT: sum(H[:, Cb]) is Tc's lower limit, 290
-    gains[20], gains[31] = 1.0, 3.0  # KiTF: sum(H[:, T]) is Fin's lower limit, 97
+    gains[1], gains[15] = 1.0, 6.0
+    gains[20], gains[31] = 1.0, 3.0
     run = simulate(gains)
     assert run.tc[:3].tolist() == [296.0, 290.0, 290.0]
     assert run.fin[:3].tolist() == [100.0, 97.0, 97.0]
@@ -225,11 +216,8 @@ def test_the_inert_gains_never_act():
         assert np.array_equal(run.tc, reference.tc)
         assert np.array_equal(run.fin, reference.fin)
     gains = list(TEST_GAINS)
-    gains[17] += 0.5  # x18, KiCbF, acts
+    gains[17] += 0.5
     assert simulate(gains).objective != reference.objective
-
-
-# -- the bounds and the base point -------------------------------------------------------------
 
 
 def test_the_bounds_are_the_box_of_the_benchmark_runs_and_the_base_is_its_centre():
@@ -258,9 +246,6 @@ def test_bounds_k_and_the_repository_start_are_recorded():
         base_point=REPOSITORY_START,
     )
     assert other.spec().held["x16"] == 183.520459
-
-
-# -- determinism and the crash path --------------------------------------------------------
 
 
 def test_an_evaluation_is_deterministic_and_draws_no_random_number():
@@ -318,9 +303,6 @@ def test_a_point_of_the_wrong_shape_or_not_finite_is_refused():
         simulate(np.full(32, np.nan))
     with pytest.raises(ProblemError, match="32 gains"):
         pid_outputs([0.0] * 31, _ERROR, _SUM, _LAST)
-
-
-# -- the harness protocol --------------------------------------------------------------------
 
 
 def test_spec_names_x1_to_x32_on_the_box_at_the_base_point():

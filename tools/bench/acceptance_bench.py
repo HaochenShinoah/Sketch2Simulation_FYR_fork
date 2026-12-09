@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 _ROOT = Path(__file__).resolve().parents[2]
-if str(_ROOT) not in sys.path:  # run by its path: this tree's code, not an installed one
+if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from sketch2sim.optim import acceptance as acc  # noqa: E402
@@ -27,8 +27,6 @@ BROKEN: tuple[tuple[str, str, str], ...] = (
     ("b", "B4", "b_purity_spec_off.hsc"),
     ("c", "B3", "c_unit_deleted.hsc"),
 )
-"""Each broken copy: its key, the line of ACCEPTANCE.md on which the checker must fail
-it, and its file name."""
 CASES: tuple[tuple[str, str], ...] = (("copy", COPY), *((key, name) for key, _, name in BROKEN))
 FORK_FILES = ("step7_unit_view.json", "step9_topology.json")
 EDIT_MEMBERS: tuple[tuple[str, str, str], ...] = (
@@ -50,9 +48,6 @@ EDIT_MEMBERS: tuple[tuple[str, str, str], ...] = (
     ("simulation_case", "SaveAs", "call"),
     ("simulation_case", "Close", "call"),
 )
-"""The (object kind, member, access) of every COM step of the edits, as the registry lists
-them. The operations of (c) are read back with D0's own reader,
-``completion_exec.read_case``, as the checker reads them."""
 IDLE_POLL_S = 0.25
 
 EXIT_DONE = 0
@@ -69,13 +64,11 @@ _clock: Callable[[], float] = time.monotonic
 
 
 class BenchError(Exception):
-    """A refusal or a failed edit, with the reason."""
+    pass
 
 
 @dataclass(frozen=True)
 class Choice:
-    """One object to edit, chosen by its rule from the base folder's records."""
-
     key: str
     line: str
     file: str
@@ -93,12 +86,7 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-# -- the choices, from the bench base folder's own records (no HYSYS) ------------------------
-
-
 def choose(d0_record: Mapping[str, Any], claim: Mapping[str, Any]) -> dict[str, Choice]:
-    """The three objects to edit, by the rules of the module's docstring; BenchError names
-    every rule that finds nothing."""
     problems: list[str] = []
     out: dict[str, Choice] = {}
     recycles = sorted(
@@ -160,8 +148,6 @@ def choose(d0_record: Mapping[str, Any], claim: Mapping[str, Any]) -> dict[str, 
         return [str(s) for s in (operations.get(str(unit.get("hysys_name"))) or {}).get("products") or ()]
 
     def shares_energy(unit: Mapping[str, Any]) -> bool:
-        """An energy stream that another operation also names links the unit to it (heat
-        integration): such a unit is not at the edge (review of a25bf52, nit 3)."""
         own = str(unit.get("hysys_name"))
         return any(
             energy_users.get(str(e), set()) - {own}
@@ -200,8 +186,6 @@ def choose(d0_record: Mapping[str, Any], claim: Mapping[str, Any]) -> dict[str, 
                 "unit_id": uid,
                 "type": unit.get("type"),
                 "products": outlets(unit),
-                # B5 repeats B1 to B4 after the reopen; a unit that makes the product stream
-                # leaves that stream without a flow, so B4 fails beside B3
                 "expected_failing_lines": ["B3", "B5"] if apart else ["B3", "B4", "B5"],
             },
         )
@@ -216,16 +200,11 @@ def choose(d0_record: Mapping[str, Any], claim: Mapping[str, Any]) -> dict[str, 
     return out
 
 
-# -- the edits, on a fresh copy open in the session ------------------------------------------
-
-
 def _names(collection: Any) -> list[str]:
     return [str(n) for n in (collection.Names or ())]
 
 
 def wait_idle(case: Any, seconds: float) -> None:
-    """Wait until ``Solver.IsSolving`` reads False; the caller's deadline bounds the wait,
-    and so does this clock over the same seconds, should the deadline's kill fail."""
     solver = case.Solver
     end = _clock() + seconds
     while bool(solver.IsSolving):
@@ -235,7 +214,6 @@ def wait_idle(case: Any, seconds: float) -> None:
 
 
 def operation_types(session: Any) -> dict[str, str]:
-    """The operations of the open case with their type names, by D0's own reader."""
     from sketch2sim.optim import completion_exec
 
     return {name: op.type for name, op in completion_exec.read_case(session).operations.items()}
@@ -344,8 +322,6 @@ def make_copies(
     echo: Callable[[str], Any] = print,
     deadline_at: float | None = None,
 ) -> dict[str, Any]:
-    """The copy and the three broken copies, written into ``record`` as they are made, so
-    that a failed edit leaves the record of everything before it (the caller writes it)."""
     base = base_folder / "base.hsc"
     choices = choose(_json(base_folder / "d0_record.json"), _json(base_folder / "gate_inputs.json"))
     base_sha = acc.sha256_file(base)
@@ -363,7 +339,7 @@ def make_copies(
         }
         record["broken"].append(entry)
         target = out / name
-        with session.deadline(acc.seconds_left(deadline_at, edit_s)):  # the wall deadline too
+        with session.deadline(acc.seconds_left(deadline_at, edit_s)):
             session.open(fresh)
             entry["edit"] = EDITS[key](session, choice, idle_s=edit_s, read_operations=read_operations)
             session.save_as(target)
@@ -378,12 +354,7 @@ def make_copies(
     return record
 
 
-# -- the layout for the checker's --bench run (no HYSYS) --------------------------------------
-
-
 def layout(base_folder: Path, copies: Path, fork_files: Path, into: Path) -> dict[str, Any]:
-    """One bench run folder per case, as the module's docstring says; refuses a folder
-    that exists and a copy whose hash differs from ``bench_copies.json``."""
     made = _json(copies / RECORD)
     if made.get("exit") != EXIT_DONE:
         raise BenchError(f"{copies / RECORD}: the copies run ended with exit {made.get('exit')!r}, not 0")
@@ -410,7 +381,7 @@ def layout(base_folder: Path, copies: Path, fork_files: Path, into: Path) -> dic
         for u in _json(sources["step7_unit_view.json"]).get("units_unit_view") or ()
         if isinstance(u, Mapping)
     }
-    if str(deleted) not in viewed:  # B3 checks the units of the fork record's unit view only
+    if str(deleted) not in viewed:
         raise BenchError(
             f"(c): the deleted unit {deleted!r} is not a unit of the fork record's unit view, "
             "so B3 would not see it missing"
@@ -440,17 +411,12 @@ def layout(base_folder: Path, copies: Path, fork_files: Path, into: Path) -> dic
     return record
 
 
-# -- the command --------------------------------------------------------------------------------
-
-
 def main(
     argv: Sequence[str] | None = None,
     *,
     session_factory: Callable[[], Any] | None = None,
     read_operations: Callable[[Any], dict[str, str]] = operation_types,
 ) -> int:
-    """The two commands; ``session_factory`` and ``read_operations`` replace the HYSYS
-    session and D0's reader in tests."""
     parser = argparse.ArgumentParser(
         prog="python tools/bench/acceptance_bench.py",
         description="The broken copies and the layout of the checker's bench test (ACCEPTANCE.md, section 6).",
@@ -497,7 +463,7 @@ def _copies(
     if not args.deadline_min > 0 or not args.edit_s > 0:
         print("refused: --deadline-min and --edit-s are above 0")
         return EXIT_REFUSED
-    try:  # every rule finds its object before HYSYS starts
+    try:
         choose(_json(args.base / "d0_record.json"), _json(args.base / "gate_inputs.json"))
         if not (args.base / "base.hsc").is_file():
             raise BenchError(f"{args.base / 'base.hsc'} is missing")
@@ -508,7 +474,7 @@ def _copies(
         print(f"refused: {args.out} exists: the copies are never rewritten")
         return EXIT_REFUSED
     deadline_at = time.monotonic() + args.deadline_min * 60.0
-    try:  # every refusal before HYSYS is exit 2 with its reason, never a traceback
+    try:
         fork = args.fork_root or rs.fork_root()
         protected = tuple(args.protected) if args.protected else rs.default_protected(fork)
         light = rs.LightGate(
@@ -536,7 +502,7 @@ def _copies(
         args.out.mkdir(parents=True)
         if session_factory is not None:
             session = session_factory()
-        else:  # the live path runs on HYSYS only
+        else:
             from sketch2sim.optim.hysys import HysysSession
 
             session = HysysSession(visible=False)

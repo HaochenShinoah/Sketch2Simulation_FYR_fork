@@ -34,9 +34,6 @@ def _product(stream_id, from_unit, name, point="side"):
 
 
 def test_feed_heater_with_air_and_combustion_products_only_cs4_v8():
-    """cs4 third run: the extractor sent no fuel gas to H-101, only air in and
-    combustion products out. Still a fired heater: the air is its burner feed
-    (no mixer, no burner mixer) and the flue gas is not teed."""
     structure = {
         "units": [
             {"id": "E-101", "name": "Feed Preheater", "tags": ["E-101"]},
@@ -76,29 +73,20 @@ def test_fired_heater_evidence_guards():
         }
         return structure["units"][0], structure
 
-    # a heater that burns fuel without a drawn flue gas is still a fired heater
     assert is_fired_heater(*unit_with("Crude Heater", ["crude", "fuel gas"], ["hot"]))
-    # a heater whose process stream is the fuel is a plain heater
     assert not is_fired_heater(*unit_with("Fuel Gas Heater", ["fuel gas"], ["hot"]))
-    # an air preheater receives the flue gas: not a fired heater
     assert not is_fired_heater(
         *unit_with(
             "Air Preheater", ["combustion air", "flue gas"], ["hot air", "stack"]
         )
     )
-    # only heaters are promoted by stream evidence (an FCC regenerator is not)
     assert not is_fired_heater(
         *unit_with("Regenerator", ["air", "spent cat"], ["flue"])
     )
-    # name wins whatever the streams say
     assert is_fired_heater(*unit_with("Furnace", ["oil"], ["hot oil"]))
 
 
 def test_preheater_crossed_by_the_reactor_effluent_is_an_exchanger_cs4():
-    """cs4 first and third runs: hydrogen, toluene and the reactor effluent all
-    enter E-101 "Feed Preheater", which has two outlets. It is a two-stream
-    exchanger: the effluent keeps its own side, only hydrogen + toluene are
-    mixed, and no tee is inserted after it."""
     structure = {
         "units": [
             {"id": "P-101A/B", "name": "Toluene Feed Pumps", "tags": []},
@@ -134,7 +122,6 @@ def test_preheater_crossed_by_the_reactor_effluent_is_an_exchanger_cs4():
         "S7",
         "S_MIXER_TO_E-101",
     ]
-    # idempotent, and the splitting normaliser leaves the two outlets alone
     assert normalize_mixing_points(copy.deepcopy(out)) == out
     split = normalize_splitting_points(copy.deepcopy(out))
     assert "TEE_FROM_E-101" not in [u["id"] for u in split["units"]]
@@ -180,15 +167,11 @@ def test_heater_with_one_outlet_keeps_its_mixer_and_a_three_inlet_two_outlet_wit
         "product_streams": [_product("S4", "E-1", "x"), _product("S5", "E-1", "y")],
     }
     out = normalize_mixing_points(copy.deepcopy(no_match))
-    # three inlets that no outlet continues: the old behaviour (one mixer)
     assert [u["id"] for u in out["units"]] == ["MIXER_TO_E-1", "E-1"]
     assert out["units"][1]["tags"] == []
 
 
 def test_heat_duty_labels_drawn_as_streams_are_dropped_cs3_v9():
-    """cs3 third run: the sketch label "Q-trim" was emitted as a column feed on
-    stage 8. Duty labels are dropped by the first normaliser, listed under
-    removed_streams, and the coupling normaliser keeps that list."""
     from sketch2sim.coupling_normalizer import couple_extraction
 
     structure = {
@@ -216,15 +199,10 @@ def test_heat_duty_labels_drawn_as_streams_are_dropped_cs3_v9():
     coupled = couple_extraction(out)
     assert {r["id"] for r in coupled["removed_streams"]} == {"Q-trim", "Q-101", "Qreb"}
     assert [u["id"] for u in coupled["units"]] == ["T-1"]
-    # idempotent
     assert normalize_mixing_points(copy.deepcopy(out)) == out
 
 
 def test_exchanger_with_three_inlets_always_keeps_one_side_for_the_mixer():
-    """cs4 first-run names: both outlets find an inlet by name ("Toluene feed"
-    -> "Preheated toluene feed", "Reactor effluent" -> "Cooled reactor
-    effluent"); the weaker match joins the hydrogen in the mixer so that the
-    exchanger ends with exactly two inlets."""
     structure = {
         "units": [{"id": "E-101", "name": "Feed Preheater", "tags": ["E-101"]}],
         "feed_streams": [_feed("S3", "E-101", "Hydrogen")],
@@ -246,17 +224,13 @@ def test_exchanger_with_three_inlets_always_keeps_one_side_for_the_mixer():
         "R-101_to_E-101",
         "S_MIXER_TO_E-101",
     ]
-    # ids like "<unit>_to_<unit>" share tokens with every stream of the unit and
-    # must not drive the pairing: with nameless outlets nothing matches by id
     nameless = copy.deepcopy(structure)
     for s in nameless["intermediate_streams"]:
         if s["from_unit"] == "E-101":
             s["name"] = ""
     out = normalize_mixing_points(nameless)
-    # no name match and three inlets: the old one-mixer behaviour, no tag
     assert [u["id"] for u in out["units"]] == ["MIXER_TO_E-101", "E-101"]
     assert "heat exchanger" not in out["units"][1]["tags"]
-    # three outlets never make an exchanger (two ports): mixer + tee as before
     three_out = copy.deepcopy(structure)
     three_out["product_streams"] = [_product("S9", "E-101", "Drain")]
     out = normalize_splitting_points(normalize_mixing_points(three_out))
@@ -299,8 +273,6 @@ def test_combustion_air_and_natural_gas_are_burner_streams_not_flue_gas():
 
 
 def test_air_preheater_is_an_exchanger_and_never_promoted_later():
-    """Flue gas in and stack gas out: an exchanger (both sides matched by name),
-    and the splitting normaliser must not promote it to a fired heater."""
     aph = {
         "units": [{"id": "E-9", "name": "Air Preheater", "tags": []}],
         "feed_streams": [
@@ -316,8 +288,6 @@ def test_air_preheater_is_an_exchanger_and_never_promoted_later():
     out = normalize_splitting_points(normalize_mixing_points(copy.deepcopy(aph)))
     assert [u["id"] for u in out["units"]] == ["E-9"]
     assert out["units"][0]["tags"] == ["heat exchanger"]
-    # and a heater whose inlets were merged by the first normaliser is not
-    # re-judged by the second one on the mixer outlet alone
     plain = {
         "units": [{"id": "H-2", "name": "Charge Heater", "tags": []}],
         "feed_streams": [_feed("S1", "H-2", "crude"), _feed("S2", "H-2", "Flue gas")],
@@ -367,7 +337,6 @@ def test_reflux_names_and_reflux_leaving_the_folded_overhead_system():
     for name in kept:
         out = couple_extraction(column_with(name))
         assert [s["id"] for s in out["product_streams"]] == ["X", "S5"], name
-    # the reflux drawn as a product leaving the folded pump or drum is internal
     for unit in ("P-1", "V-1", "E-1"):
         out = couple_extraction(column_with("Reflux", from_unit=unit))
         assert [s["id"] for s in out["product_streams"]] == ["S5"], unit

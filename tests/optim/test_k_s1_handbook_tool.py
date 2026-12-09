@@ -20,10 +20,6 @@ NINE = tuple(f"SI-0{n}" for n in range(1, 10))
 
 @pytest.fixture(autouse=True)
 def no_service(monkeypatch):
-    """The fork's ``embed_texts`` is replaced by a function that keeps each call and raises.
-    The tool runs its embedder in a thread of its own and turns any exception into
-    ``exact_only``, so the raise alone could not fail a test: the kept calls are checked
-    when the test ends."""
     from sketch2sim import llm
 
     calls: list[tuple] = []
@@ -48,8 +44,6 @@ def ctx(tmp_path):
 
 
 class Pins:
-    """A stand-in pin keeper: keeps each call; raises ``error`` when given one."""
-
     def __init__(self, error: BaseException | None = None) -> None:
         self.calls: list[tuple[Path, str]] = []
         self.error = error
@@ -74,7 +68,6 @@ def log_lines(ctx):
 
 
 def rewrite_cards(path: Path, change) -> None:
-    """Rewrite the card file with ``change(rows)`` applied to its rows (dicts)."""
     with open(path, encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle))
     rows = change(rows)
@@ -82,9 +75,6 @@ def rewrite_cards(path: Path, change) -> None:
         writer = csv.DictWriter(handle, fieldnames=hb.CARD_COLUMNS, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
-
-
-# -- the loader ------------------------------------------------------------------------------------
 
 
 def test_the_loader_takes_the_cards_on_the_fixed_list(files):
@@ -105,9 +95,9 @@ def test_the_loader_takes_the_cards_on_the_fixed_list(files):
         ("book A", "List 4.1 rule 2; PDF p. 9", True),
         ("book A", "List 4.1 rule 4a (a made-up remark); PDF p. 9", True),
         ("book A", "List 4.1 note a", True),
-        ("book A", "List 4.1", False),  # the prefix alone names no rule
-        ("book A", "List 4.1, rule 3", False),  # not the prefix and one space
-        ("book A", "List 4.1  rule 3", False),  # two spaces
+        ("book A", "List 4.1", False),
+        ("book A", "List 4.1, rule 3", False),
+        ("book A", "List 4.1  rule 3", False),
         ("book A", "List 4.12 rule 2", False),
         ("book A", "List 4.1.2 rule 1", False),
         ("book A", "List 4.1a rule 1", False),
@@ -199,7 +189,7 @@ def test_a_file_refused_as_a_whole_shows_no_card(files, ctx, monkeypatch, capsys
 )
 def test_the_loader_refuses_a_card(files, column, value, words):
     def change(rows):
-        rows[8][column] = value  # SI-09: low 10, high 60
+        rows[8][column] = value
         return rows
 
     rewrite_cards(files[0], change)
@@ -232,11 +222,6 @@ def test_two_cards_without_an_id_refuse_only_themselves(files):
 
 
 def test_a_line_of_the_fixed_list_without_a_prefix_covers_nothing(files):
-    """The readers on build 29cd860 (f_code-6, the second test): a line of the source list
-    with a source and no locator_prefix gives one problem line, and its file and line stand
-    in ``refused_lines`` as e_ktool1 rules (amendment 128, section 3, item 3: the log names
-    each line of the fixed list that covers no card), with no value of the line; the cards
-    stay."""
     with open(files[1], "a", encoding="utf-8", newline="") as handle:
         handle.write(f"{hb.STAND_IN_SOURCE},,1,0,0,a made-up line\n")
     loaded = hb.load_cards(*files)
@@ -249,16 +234,13 @@ def test_a_line_of_the_fixed_list_without_a_prefix_covers_nothing(files):
     assert not any("a made-up line" in entry for entry in (*loaded.problems, *loaded.refused_lines))
 
 
-# -- stage 1 and stage 2 ---------------------------------------------------------------------------
-
-
 def test_stage_two_finds_the_nearest_other_cards(files, ctx):
     pins, embedder = Pins(), hb.StandInEmbedder()
     got = embedding_tool(files, embedder, pins)(ctx, "a1", [HEATER_OUT, COLUMN_REFLUX])
     assert got.mode == "embedding"
     assert got.by_query == (
-        ("SI-05", "SI-06", "SI-08", "SI-09", "SI-01"),  # exact; then 0.8, 0.2 and a tie at 0 by id
-        ("SI-04", "SI-02", "SI-03", "SI-07"),  # exact; then three ties at 0.2 by id
+        ("SI-05", "SI-06", "SI-08", "SI-09", "SI-01"),
+        ("SI-04", "SI-02", "SI-03", "SI-07"),
     )
     assert got.ids == ("SI-05", "SI-06", "SI-08", "SI-09", "SI-01", "SI-04", "SI-02", "SI-03", "SI-07")
     shown = {card["card_id"]: card for card in got.cards}
@@ -285,7 +267,7 @@ def test_one_batched_call_per_agent_call(files, ctx):
     queries = [HEATER_OUT, COLUMN_REFLUX, HEATER_OUT, ("cooler", "coolerop", "outlet_temperature")]
     embedding_tool(files, embedder)(ctx, "a1", queries)
     (texts,) = embedder.calls
-    assert len(texts) == 9 + 3  # every card and each distinct query text, in one call
+    assert len(texts) == 9 + 3
     assert all("Design rule for the unit kind" in text for text in texts)
     assert texts[9:] == [
         hb.query_embed_text(hb.resolve("a1", query), query[2])
@@ -384,7 +366,7 @@ def test_the_cache_keeps_what_another_call_wrote_meanwhile(files, ctx):
     path = ctx.log_dir / hb.VECTORS_FILE
     inner = hb.StandInEmbedder()
 
-    def embedder(texts, model):  # another agent call writes the cache while this one embeds
+    def embedder(texts, model):
         cache = json.loads(path.read_text(encoding="utf-8"))
         cache["query_vectors"]["a made-up query of another call"] = [1.0, 0.0]
         path.write_text(json.dumps(cache), encoding="utf-8")
@@ -401,7 +383,7 @@ def test_cached_vectors_of_another_length_end_exact_only(files, ctx):
     cache = json.loads(path.read_text(encoding="utf-8"))
     cache["card_vectors"] = {key: [1.0, 0.0] for key in cache["card_vectors"]}
     path.write_text(json.dumps(cache), encoding="utf-8")
-    got = embedding_tool(files)(ctx, "a1", [COLUMN_REFLUX])  # a new query, embedded at the stand-in's length
+    got = embedding_tool(files)(ctx, "a1", [COLUMN_REFLUX])
     assert got.mode == "exact_only" and got.ids == ("SI-04",)
     assert "not of one length" in log_lines(ctx)[-1]["error"]
 
@@ -417,7 +399,7 @@ def test_the_log_line(files, ctx, capsys):
     assert (first["match_unit_kind"], first["match_topic"], first["problem"]) == ("heater", "outlet_temperature", None)
     book = {card.card_id: card for card in hb.FIXTURE_CARDS}
 
-    def entry(card_id, stage, score):  # the book and the locator stay in the log (section 3, items 7 and 9)
+    def entry(card_id, stage, score):
         return {"card_id": card_id, "stage": stage, "score": score, "source": book[card_id].source, "locator": book[card_id].locator}
 
     assert first["returned"] == [
@@ -441,7 +423,6 @@ def test_the_log_line(files, ctx, capsys):
     assert first["embedded_texts"] == 11
     assert first["card_file_sha256"] == hashlib.sha256(files[0].read_bytes()).hexdigest()
     assert (first["card_file_error"], first["cards_refused"]) == (None, 2)
-    # the refused cards: the file name and the line number of each, no value of the file (e_ktool1)
     refused = [f"{hb.CARDS_CSV.name} line 11", f"{hb.CARDS_CSV.name} line 12"]
     assert first["cards_refused_lines"] == second["cards_refused_lines"] == refused
     assert hb.load_cards(*files).refused_lines == tuple(refused)
@@ -452,16 +433,13 @@ def test_the_log_line(files, ctx, capsys):
 
 
 def test_refused_lines_are_bounded_and_hold_no_value(files, ctx):
-    """The readers' e_ktool1: the log names a refused card or line by its file and its line
-    only; ``cards_refused`` counts every refusal, ``cards_refused_lines`` keeps the first
-    MAX_REFUSED_LINES."""
     def change(rows):
         made_up = [{**rows[0], "card_id": f"SI-{60 + index}", "unit_kind": "made_up_free_text"} for index in range(48)]
         return [*rows, *made_up, {**rows[0], "card_id": "made up id!"}]
 
     rewrite_cards(files[0], change)
     loaded = hb.load_cards(*files)
-    assert len(loaded.problems) == len(loaded.refused_lines) == 51  # the fixture's two and 49 made-up rows
+    assert len(loaded.problems) == len(loaded.refused_lines) == 51
     assert sum("(no id of the id shape)" in problem for problem in loaded.problems) == 1
     assert not any("made up id" in problem for problem in loaded.problems)
     make_tool(files)(ctx, "a1", [HEATER_OUT])
@@ -481,7 +459,7 @@ def test_a_line_of_the_fixed_list_that_covers_no_card_is_named_by_its_file_and_l
 
 
 def test_the_log_is_written_in_ascii(files, ctx):
-    gone = files[0].with_name("cards_\u00e9.csv")  # a made-up name outside ASCII, of no file
+    gone = files[0].with_name("cards_\u00e9.csv")
     hb.HandbookTool(cards_csv=gone, sources_csv=files[1], left_out_csv=files[2])(ctx, "a1", [HEATER_OUT])
     assert (ctx.log_dir / hb.LOG_FILE).read_bytes().isascii()
     (line,) = log_lines(ctx)
@@ -492,7 +470,7 @@ def test_the_log_is_written_in_ascii(files, ctx):
     ("agent", "query", "problem"),
     [
         ("builder", (None, "heaterop", "Widget E-1 outlet"), "the field decision is not an identifier (a closed field)"),
-        ("builder", ("Widget", "T100", "widget_fraction"), hb.NOT_IN_TABLE),  # shaped as identifiers, on no list
+        ("builder", ("Widget", "T100", "widget_fraction"), hb.NOT_IN_TABLE),
         ("a1", ("heater\n", "heaterop", "outlet_temperature"), "the field unit_kind is not an identifier (a closed field)"),
         ("Widget E-1 outlet", HEATER_OUT, hb.NO_WIRED_AGENT),
     ],
@@ -522,7 +500,7 @@ def test_a_call_with_no_resolvable_query_makes_no_embedding_call(files, ctx):
 
 def test_the_cap_per_decision_never_cuts_an_exact_card(files, ctx, monkeypatch):
     monkeypatch.setattr(hb, "MAX_CARDS_PER_DECISION", 1)
-    got = make_tool(files)(ctx, "reviewer", [("column", "distillation", "review")])  # the guard: exact only
+    got = make_tool(files)(ctx, "reviewer", [("column", "distillation", "review")])
     assert got.by_query == (("SI-01", "SI-02", "SI-03", "SI-04", "SI-06"),)
     (line,) = log_lines(ctx)
     assert line["cut"] == [] and line["over_cap"] is True
@@ -530,8 +508,6 @@ def test_the_cap_per_decision_never_cuts_an_exact_card(files, ctx, monkeypatch):
 
 
 def test_the_review_leaves_each_undecided_topic_to_stage_two(tmp_path, ctx):
-    """Amendment 125, section 6: a card of each topic that no wired agent decides is not returned
-    for ``review`` by stage 1, and can still be returned by stage 2."""
     assert hb.UNDECIDED_TOPICS == ("sizing", "structure", "general")
     extra = tuple(
         hb.Card(f"SI-{n}", "column", topic, f"A made-up rule for tests on a made-up {topic} choice.",
@@ -544,7 +520,7 @@ def test_the_review_leaves_each_undecided_topic_to_stage_two(tmp_path, ctx):
     assert {card.card_id: card.topic for card in loaded.cards if card.topic in hb.UNDECIDED_TOPICS} == undecided
     review = ("column", "distillation", "review")
 
-    exact = make_tool(files)(ctx, "reviewer", [review])  # the guard: stage 1 only
+    exact = make_tool(files)(ctx, "reviewer", [review])
     assert exact.mode == "exact_only" and exact.ids == ("SI-01", "SI-02", "SI-03", "SI-04", "SI-06")
 
     got = embedding_tool(files)(ctx, "reviewer", [review])
@@ -552,7 +528,7 @@ def test_the_review_leaves_each_undecided_topic_to_stage_two(tmp_path, ctx):
     assert got.mode == "embedding"
     assert [card_id for card_id, stage in stages.items() if stage == "exact"] == list(exact.ids)
     assert {card_id: stages.get(card_id) for card_id in undecided} == dict.fromkeys(undecided, "nearest")
-    assert hb.cap_bounds(loaded.cards) == (5, 11)  # the bound per decision counts no undecided card
+    assert hb.cap_bounds(loaded.cards) == (5, 11)
 
 
 @pytest.mark.parametrize(
@@ -575,7 +551,7 @@ def test_the_cap_per_decision_bounds_the_stage_two_cards(files, ctx, monkeypatch
 def test_the_cap_per_call_cuts_stage_two_cards_only(files, ctx, monkeypatch):
     monkeypatch.setattr(hb, "MAX_CARDS_PER_CALL", 2)
     got = embedding_tool(files)(ctx, "a1", [HEATER_OUT, COLUMN_REFLUX])
-    assert got.ids == ("SI-05", "SI-06", "SI-04")  # three exact cards: past the cap, all shown
+    assert got.ids == ("SI-05", "SI-06", "SI-04")
     assert all(card["stage"] == "exact" for card in got.cards)
     first, second = log_lines(ctx)
     assert first["cut"] == ["SI-08", "SI-09", "SI-01"] and second["cut"] == ["SI-02", "SI-03", "SI-07"]
@@ -586,8 +562,8 @@ def test_the_cap_per_call_cuts_stage_two_cards_only(files, ctx, monkeypatch):
 def test_the_caps_margin_check_fails_on_four_made_up_cards(tmp_path, monkeypatch):
     loaded = hb.load_cards(*hb.write_fixture_files(tmp_path / "four", hb.FIXTURE_CARDS[:4]))
     assert [card.card_id for card in loaded.cards] == ["SI-01", "SI-02", "SI-03", "SI-04"]
-    assert hb.cap_bounds(loaded.cards) == (4, 4)  # column: three cards and the one of any
-    assert hb.cap_bounds(hb.STAND_IN_CARDS) == (5, 7)  # SI-07, of the topic sizing, is not counted
+    assert hb.cap_bounds(loaded.cards) == (4, 4)
+    assert hb.cap_bounds(hb.STAND_IN_CARDS) == (5, 7)
     assert hb.cap_margin_problems(loaded.cards) == [] and hb.label_margin_problem(loaded.cards) is None
     monkeypatch.setattr(hb, "MAX_CARDS_PER_DECISION", 3)
     monkeypatch.setattr(hb, "MAX_CARDS_PER_CALL", 3)
@@ -597,9 +573,6 @@ def test_the_caps_margin_check_fails_on_four_made_up_cards(tmp_path, monkeypatch
     assert "bound_per_decision (4)" in problems[0] and "bound_per_call (4)" in problems[1]
     longest = max(len(text) for card in loaded.cards for text in (card.quantity, card.unit))
     assert hb.label_margin_problem(loaded.cards) == f"the label limit (3) is below three times the longest label ({longest})"
-
-
-# -- failures: every retrieval of the agent call is exact_only ----------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -687,9 +660,6 @@ def test_the_harness_pin(files, ctx):
     assert json.loads(pin_path.read_text(encoding="utf-8"))[hb.PIN_KEY]["model"] == MODEL
 
 
-# -- the guard of the fork's embedder -----------------------------------------------------------------
-
-
 def test_the_forks_embedder_is_never_called_under_pytest(files, ctx):
     ctx.live = True
     pins = Pins()
@@ -724,7 +694,7 @@ def test_a_live_call_uses_the_forks_embedder_and_model(files, ctx, monkeypatch):
 
     monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
     monkeypatch.setenv(hb.LIVE_ENV, "1")
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)  # were the patch below bypassed, the fork's call fails closed
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     stand_in = hb.StandInEmbedder()
     monkeypatch.setattr(llm, "embed_texts", stand_in)
     ctx.live = True
@@ -735,15 +705,12 @@ def test_a_live_call_uses_the_forks_embedder_and_model(files, ctx, monkeypatch):
     assert got.record["embedding_model"] == config.EMBEDDING_MODEL
 
 
-# -- the entry point ----------------------------------------------------------------------------------
-
-
 def test_no_log_folder_no_file_and_no_embedding(files, tmp_path):
     embedder = hb.StandInEmbedder()
     got = embedding_tool(files, embedder)(None, "a1", [HEATER_OUT])
     assert got.mode == "exact_only" and got.ids == ("SI-05", "SI-06") and got.seqs == ()
     assert embedder.calls == []
-    assert [path.name for path in tmp_path.iterdir()] == ["files"]  # nothing written beside the three files
+    assert [path.name for path in tmp_path.iterdir()] == ["files"]
     assert sorted(path.name for path in (tmp_path / "files").iterdir()) == sorted(path.name for path in files)
 
 
@@ -754,9 +721,9 @@ def test_a_retrieval_never_raises(files, ctx, monkeypatch, capsys):
     sha256 = make_tool(files).load().sha256
     reads, load_cards = [], hb.load_cards
     monkeypatch.setattr(hb, "load_cards", lambda *args: reads.append(args) or load_cards(*args))
-    monkeypatch.setattr(hb, "exact_matches", broken)  # a failure after the card file loaded
+    monkeypatch.setattr(hb, "exact_matches", broken)
     got = embedding_tool(files)(ctx, "a1", [HEATER_OUT, COLUMN_REFLUX])
-    assert len(reads) == 1  # the failure branch keeps the file that the call read; no second read
+    assert len(reads) == 1
     assert got.by_query == ((), ()) and got.ids == () and got.mode == "exact_only" and got.block == ""
     assert got.record["error_class"] == "RuntimeError" and got.seqs == (1, 2) and got.record["seqs"] == [1, 2]
     assert got.record["card_file_sha256"] == sha256 and got.record["embedding_model"] is None
@@ -766,10 +733,9 @@ def test_a_retrieval_never_raises(files, ctx, monkeypatch, capsys):
     assert all(line["error"] == "the tool failed: RuntimeError" for line in lines)
     assert all(line["error_class"] == "RuntimeError" for line in lines)
     assert all(line["card_file_sha256"] == sha256 and line["returned"] == [] for line in lines)
-    # the card file as the failing call loaded it: its refusals too
     assert all((line["card_file_error"], line["cards_refused"], len(line["cards_refused_lines"])) == (None, 2, 2) for line in lines)
     assert "the retrieval failed" in capsys.readouterr().err
-    monkeypatch.setattr(hb, "load_cards", broken)  # the loader itself fails: no SHA-256 to keep
+    monkeypatch.setattr(hb, "load_cards", broken)
     again = embedding_tool(files)(ctx, "a1", [HEATER_OUT])
     assert again.record["error_class"] == "RuntimeError" and again.record["card_file_sha256"] is None
     assert again.seqs == (3,) and log_lines(ctx)[-1]["card_file_sha256"] is None
@@ -799,11 +765,11 @@ def test_queries_that_raise_when_read_give_no_card(files, ctx):
 
     got = embedding_tool(files)(ctx, "a1", queries())
     assert got.by_query == () and got.ids == () and got.record["error_class"] == "ValueError"
-    assert got.record["card_file_sha256"] is None  # the call failed before it loaded the card file
+    assert got.record["card_file_sha256"] is None
 
 
 def test_a_log_that_cannot_be_written_leaves_the_cards(files, ctx, capsys):
-    (ctx.log_dir / hb.LOG_FILE).mkdir(parents=True)  # a folder where the log file would be
+    (ctx.log_dir / hb.LOG_FILE).mkdir(parents=True)
     got = make_tool(files)(ctx, "a1", [HEATER_OUT])
     assert got.ids == ("SI-05", "SI-06") and got.seqs == () and got.record["seqs"] == []
     assert "the log was not written" in capsys.readouterr().err
@@ -813,7 +779,7 @@ def test_a_torn_last_line_of_the_log_is_passed_over(files, ctx):
     tool = make_tool(files)
     tool(ctx, "a1", [HEATER_OUT])
     path = ctx.log_dir / hb.LOG_FILE
-    torn = b'{"seq": 2, "agent": "a1", "cut short \xe2\x82'  # a write cut short, inside a character
+    torn = b'{"seq": 2, "agent": "a1", "cut short \xe2\x82'
     with open(path, "ab") as handle:
         handle.write(torn)
     second, third = tool(ctx, "a1", [HEATER_OUT]), tool(ctx, "a1", [HEATER_OUT])

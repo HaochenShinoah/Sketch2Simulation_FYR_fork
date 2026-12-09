@@ -12,20 +12,16 @@ import pytest
 from sketch2sim.optim.hysys import Entry, HysysSession
 from sketch2sim.optim.hysys.com_facts import load_registry
 
-# -- the guard: no test may start HYSYS (orch_rules.md rule 7) ---------------------------
-
 GUARDED: tuple[tuple[str, str], ...] = (
     ("sketch2sim.optim.hysys.session", "_dispatch_ex"),
     ("sketch2sim.optim.hysys.session", "WindowsProcessTable"),
     ("sketch2sim.optim.hysys.processes", "WindowsProcessTable"),
     ("sketch2sim.optim.hysys", "WindowsProcessTable"),
 )
-"""The names the guard replaces: the real ``DispatchEx`` and the real Windows process
-table (copied from ``tests/optim/standin_fork_build.py``'s ``GUARDED``)."""
 
 
 class RealHysysRefused(RuntimeError):
-    """A test reached for the real HYSYS or the real Windows process table."""
+    pass
 
 
 def refuse_real_hysys(*args: Any, **kwargs: Any) -> Any:
@@ -36,8 +32,6 @@ def refuse_real_hysys(*args: Any, **kwargs: Any) -> Any:
 
 
 def guard_real_hysys() -> Iterator[None]:
-    """Patch the guarded names, yield, put the real names back (a generator, so that a
-    test can drive it as pytest drives the fixture)."""
     patch = pytest.MonkeyPatch()
     try:
         for module, name in GUARDED:
@@ -48,27 +42,15 @@ def guard_real_hysys() -> Iterator[None]:
 
 
 no_real_hysys = pytest.fixture(autouse=True, name="no_real_hysys")(guard_real_hysys)
-"""The guard as an autouse fixture: import it by name into each test module."""
 
-
-# -- COM errors in the forms the probe logs record (point 7) -----------------------------
 
 DISP_E_EXCEPTION = -2147352567
-"""HYSYS raises its own errors under this HRESULT, with its code as the ``scode``, the
-sixth item of ``excepinfo`` (``gate.DISP_E_EXCEPTION``)."""
 E_ACCESSDENIED = -2147024891
-"""A refused write of a calculated value (P1:23, ``fail.overspecify``)."""
 E_INVALIDARG = -2147024809
-"""A temperature below absolute zero (P1:19, ``fail.below_absolute_zero``)."""
 E_FAIL = -2147467259
-"""A spec read while the column is unsolved (``column_specification.CurrentValue.get.2``,
-``GoalValue.get.2``; P11:57)."""
 DISP_E_TYPEMISMATCH = -2147352571
-"""A bare HRESULT with ``argerror`` 1 and no ``excepinfo`` (P8:4, :5)."""
 RPC_S_CALL_FAILED = -2147023170
-"""The pending call when its HYSYS is killed, bare (P15:42, P14:19)."""
 RPC_S_SERVER_UNAVAILABLE = -2147023174
-"""A later call through a member used before the kill (P15:42's read-back, P15:44)."""
 
 STRERROR: dict[int, str] = {
     DISP_E_EXCEPTION: "发生意外。",
@@ -76,15 +58,9 @@ STRERROR: dict[int, str] = {
     RPC_S_CALL_FAILED: "远程过程调用失败。",
     RPC_S_SERVER_UNAVAILABLE: "RPC 服务器不可用。",
 }
-"""The texts the logs record (``str(com_error)`` on the probe machine's locale): "Exception
-occurred.", "Type mismatch.", "The remote procedure call failed.", "The RPC server is
-unavailable." The gate reads only ``hresult`` and the ``scode``."""
 
 
 class FakeComError(Exception):
-    """The shape of pywin32's ``pywintypes.com_error``: ``args`` are ``(hresult,
-    strerror, excepinfo, argerror)``, and each is an attribute too."""
-
     def __init__(
         self,
         hresult: int,
@@ -100,8 +76,6 @@ class FakeComError(Exception):
 
 
 def hysys_error(scode: int) -> FakeComError:
-    """HYSYS's own error: ``excepinfo`` is ``(0, None, None, None, 0, scode)``, the
-    shape of every ``excepinfo`` the logs record."""
     return FakeComError(
         DISP_E_EXCEPTION,
         STRERROR[DISP_E_EXCEPTION],
@@ -127,39 +101,32 @@ def server_unavailable() -> FakeComError:
 
 
 def member_lookup_failed(name: str) -> AttributeError:
-    """pywin32's failed lookup of a member to get or call (P1:36 "Item.Pressure")."""
     return AttributeError(name)
 
 
 def property_put_failed(name: str) -> AttributeError:
-    """pywin32's failed lookup of a member to put (P1:35; ``dynamic.py`` line 699)."""
     return AttributeError(f"Property '{name}' can not be set.")
 
 
 class FakeRefusal(RuntimeError):
-    """The fake refuses to pretend: no COM error, so the gate passes it through."""
+    pass
 
 
 class UnverifiedMember(FakeRefusal):
-    """A member the registry marks ``tlb``, has no entry for at this access, or the fake
-    does not serve, or a handle the fake cannot honour (a closed case's)."""
+    pass
 
 
 class UnrecordedInput(FakeRefusal):
-    """A value no probe records HYSYS's answer to (:data:`DOMAINS`): waits for a probe."""
+    pass
 
 
 class Stalled(RuntimeError):
-    """A call stalled while no deadline could kill its process: HYSYS would hang here."""
+    pass
 
-
-# -- the served members (point 3) ---------------------------------------------------------
 
 REGISTRY = load_registry()
-"""The COM registry, read once: the strict members follow its statuses."""
 
 SENSITIVITIES: tuple[str, ...] = ("Flow", "Temp", "Pres", "Comp", "Enth", "VapFrac")
-"""A recycle's six sensitivities, ``<name>SensitivityValue`` (P11:52's ``rcy`` record)."""
 
 SERVED: tuple[tuple[str, str, str], ...] = (
     ("application", "Visible", "put"),
@@ -180,8 +147,6 @@ SERVED: tuple[tuple[str, str, str], ...] = (
     ("column_flowsheet", "MaximumIterations", "put"),
     ("column_flowsheet", "ColumnAlgorithm", "get"),
     ("column_flowsheet", "Operations.Item", "get"),
-    # P2:11 and P11 (hysys_cs4_oracle.py lines 667 and 863) used named lookup.
-    # R4 journal lines 394-406 retrieved the seven T-101 specs under the hold.
     ("column_flowsheet", "Specifications.Item", "get"),
     ("column_flowsheet", "MaterialStreams.Item", "get"),
     ("column_specification", "GoalValue", "get"),
@@ -200,9 +165,6 @@ SERVED: tuple[tuple[str, str, str], ...] = (
         for access in ("get", "put")
     ),
     ("material_stream", "MolarFlow", "get"),
-    # P1 and P2 recorded RealVariable.SetValue in kgmole/h. R4 lines 234-235
-    # verified the held Hydrogen feed write that variables.json models. P1:23
-    # records E_ACCESSDENIED on a calculated heater outlet.
     ("material_stream", "MolarFlow.SetValue", "call"),
     ("material_stream", "Temperature", "get"),
     ("material_stream", "Temperature.SetValue", "call"),
@@ -218,10 +180,8 @@ SERVED: tuple[tuple[str, str, str], ...] = (
     ("pfr", "TubeLengthValue", "put"),
     ("heater", "DutyValue", "get"),
 )
-"""Members the fake serves with a verified registry entry under its recorded conditions."""
 
 OVERRIDES: dict[tuple[str, str, str], str] = {}
-"""Members served though the registry does not mark them verified, each with its source."""
 
 HOLD_ONLY_PUTS: dict[str, str] = {
     "MaximumIterationsValue": "recycle.MaximumIterationsValue.put, .put.2",
@@ -231,8 +191,6 @@ HOLD_ONLY_PUTS: dict[str, str] = {
         if s != "Flow"
     },
 }
-"""Recycle members whose put the registry verifies only under the hold (P11, P15);
-``FlowSensitivityValue`` also with the solver running (P5)."""
 
 UNVERIFIED: dict[tuple[str, str, str], str] = {
     ("column_flowsheet", "ClearAllEstimates", "call"): "registry tlb",
@@ -246,8 +204,6 @@ UNVERIFIED: dict[tuple[str, str, str], str] = {
         "stream's (waits for a probe)"
     ),
 }
-"""Members the fake refuses with :class:`UnverifiedMember`, each with its reason; any
-other unserved member is judged by the registry (:meth:`_Com._unserved`)."""
 
 
 def unverified(kind: str, member: str, access: str) -> UnverifiedMember:
@@ -255,10 +211,7 @@ def unverified(kind: str, member: str, access: str) -> UnverifiedMember:
     return UnverifiedMember(f"{kind}.{member}.{access}: {reason}")
 
 
-# -- fixtures of the fake flowsheet (point 4) ----------------------------------------------
-
 COMPONENTS: tuple[str, ...] = ("Toluene", "Hydrogen", "Methane", "Benzene")
-"""cs4's component order (D0's sample handle table)."""
 
 MOLECULAR_WEIGHTS: dict[str, float] = {
     "Toluene": 92.14,
@@ -266,20 +219,12 @@ MOLECULAR_WEIGHTS: dict[str, float] = {
     "Methane": 16.043,
     "Benzene": 78.113,
 }
-"""Fixture molecular weights, rounded so that toluene + hydrogen gives benzene + methane
-with the mass balance closed exactly (92.14 + 2.016 = 16.043 + 78.113)."""
 
 TOLUENE_FEED_KGMOLE_H = 108.7
-"""The fresh toluene feed (``variables.json``, H2_to_tol_fresh: "written as ratio x 108.7
-kgmole/h")."""
 
 
 @dataclass(frozen=True)
 class Variable:
-    """One cs4 search variable: its ``variables.json`` id and a test box around a base
-    value. The base values are schemas section 7's example ``x`` (illustrative; not
-    probe 11's oracle, which is at the old basis); the boxes are fixtures."""
-
     id: str
     base: float
     lower: float
@@ -314,7 +259,6 @@ STREAMS: tuple[str, ...] = (
     "Column Bottoms RCY",
     "S16",
 )
-"""Main-flowsheet streams the fake serves (cs4's names, D0's sample handle table)."""
 
 DOWNSTREAM: dict[str, tuple[str, ...]] = {
     "R-101": (
@@ -330,12 +274,9 @@ DOWNSTREAM: dict[str, tuple[str, ...]] = {
     ),
     "T-101 Benzene Column": ("Benzene Product", "Benzene", "Column Bottoms"),
 }
-"""The streams a failure of each unit leaves unknown: its products and every stream after
-them in the fake's topology (point 8). The facts' counts belong to the real flowsheet."""
 
 COLUMN = "T-101 Benzene Column"
 TRAY_SECTION = f"{COLUMN}/Main Tower"
-"""The tray section's name as ``variables.json`` writes it."""
 COLUMN_PRODUCTS: tuple[str, ...] = ("Benzene Product", "Column Bottoms")
 RECYCLES: tuple[str, ...] = ("RCY-1", "RCY-2")
 RECYCLE_STREAMS: dict[str, tuple[str, str]] = {
@@ -343,8 +284,6 @@ RECYCLE_STREAMS: dict[str, tuple[str, str]] = {
     "RCY-2": ("Column Bottoms", "Column Bottoms RCY"),
 }
 CONVERGED = 1
-"""``RecycleConvergence`` codes: 0 Unconverged, 1 Converged, 3 MaxIterations (facts
-section 7; ``recycle.RecycleConvergence.get``)."""
 
 ENERGY_STREAMS: dict[str, tuple[tuple[str, ...], float]] = {
     "Q-P-101AB": ((), 3.0),
@@ -357,22 +296,14 @@ ENERGY_STREAMS: dict[str, tuple[tuple[str, ...], float]] = {
     "Q-Condenser": (COLUMN_PRODUCTS, 2300.0),
     "Q-Reboiler": (COLUMN_PRODUCTS, 2450.0),
 }
-"""cs4's seven unit energy streams (D0's sample handle table) and the column's two: the
-streams whose unknown makes the duty unknown (the unit's products in the fake's topology;
-both products for the column's duties), and the duty at the base in kW. The duties of
-H-101, E-102, the condenser and the reboiler are schemas section 7's example
-(illustrative); the other five are fixtures."""
 
 HEATERS: dict[str, str] = {
     "H-101 Feed Heater": "Q-H-101",
     "E-101 Feed Preheater": "Q-E-101",
     "E-103 Tower Feed Heater": "Q-E-103",
 }
-"""cs4's heaters (``heaterop``) and their energy streams: ``DutyValue`` reads that duty."""
 
 HEATER_INLET_C: dict[str, float] = {"H-101 Feed Heater": 210.0}
-"""H-101's inlet temperature, "Preheated Feed" (a fixture): an outlet written below it
-solves to a negative duty with every value known (P1:21; facts section 3)."""
 
 WRITES: dict[tuple[str, str], str] = {
     ("Heated Feed", "Temperature"): "H101_Tout",
@@ -380,40 +311,26 @@ WRITES: dict[tuple[str, str], str] = {
     ("Hydrogen", "MolarFlow"): "H2_to_tol_fresh",
     (TRAY_SECTION, "TopStagePressure"): "T101_P",
 }
-"""The specified values the fake models a write of, and the variable each sets."""
 
 SPECIFIED: frozenset[tuple[str, str]] = frozenset(
     {*WRITES, ("Toluene", "MolarFlow"), ("Column Feed", "Temperature")}
 )
-"""Every specified value the fake knows (the rest are calculated: a write raises
-E_ACCESSDENIED, P1:23); Column Feed's temperature is specified (P13), the fresh toluene's
-flow too; the fake does not model a write of either (:class:`UnverifiedMember`)."""
 
 SPECS: dict[str, str | None] = {"Benzene Recovery": "T101_rec", "Benzene Purity": None}
-"""T-101's two specs (D0's sample handle table): the recovery is the variable T101_rec;
-the purity is pinned (:data:`PURITY_GOAL`), and the fake models no write of it."""
 
 PURITY_GOAL = 0.995
-"""The pinned purity (P11:57 reads goal 0.995)."""
 
 CAP_SHORTFALL: dict[str, float] = {
     "Benzene Recovery": 5.7e-4,
     "Benzene Purity": 3.05e-3,
 }
-"""How far a spec's current value stays below its goal at the cap (P11:52: recovery
-0.98943 against 0.99, purity 0.99694 against 0.99999): fixtures with their source."""
 
 BED_VOLUMES: dict[str, str] = {"R-101 Bed 1": "R101_V1", "R-101 Bed 2": "R101_V2"}
 BASE_LENGTHS_M: dict[str, float] = {"R-101 Bed 1": 10.0, "R-101 Bed 2": 5.0}
-"""Fixture bed lengths at the base volumes: a length write sets the bed volume in
-proportion (``variables.json``: the volume is "written as" a tube length)."""
 
 BASE_TRAYS, BASE_FEED_STAGE = 25, 12
-"""T-101's 25 trays with the feed on 12 (decision 15; P13's resize 42 to 25 put the feed
-from 20 on 12: ``tray_section.NumberOfTrays.put.3``)."""
 
 UNKNOWN = -32767.0
-"""HYSYS's sentinel of an unknown value (facts section 3)."""
 
 ABSOLUTE_ZERO_C = -273.15
 
@@ -451,65 +368,44 @@ DOMAINS: dict[str, tuple[Callable[[Any], bool], str]] = {
         "a purge of 0 (P3:8) or from 0.05 to 0.2, the purges P3:7 solved",
     ),
 }
-"""The values whose answer the fake models, per written quantity, outside of which a write
-raises :class:`UnrecordedInput` (waits for a probe). Recorded edges are modelled, not
-refused: -300 C raises E_INVALIDARG (P1:19); a heater outlet below its inlet solves to a
-negative duty (P1:21); a bed length of 0 or -10 is accepted and fails (P10:56, P11:57); a
-purge of 0 runs RCY-1 to its maximum (P3:8). Non-finite values are refused everywhere."""
-
-# -- time (point 10) and repeatability (point 9) --------------------------------------------
 
 TIMES_S: dict[str, float] = {
-    "start": 77.0,  # the longest of the nine DispatchEx times of facts section 1
-    "first_open": 8.6,  # P13
-    "reopen_step": 1.1,  # each later open in one process (SimulationCases.Open.call.2)
-    "warm_solve": 0.8,  # P11's warm re-solves, 0.26 to 1.47 s
-    "quit_gone": 5.0,  # application.Quit.call: returns at once, the PID gone after ~5 s
-    "kinetic_call": 0.006,  # P10:62, release_s 0.0063
-    "kinetic_settle": 7.9,  # P10:62, solve_s 7.924
-    "slow_settle": 7.4,  # P1:18, a healthy evaluation's 7.424 s wait
-    "close": 0.05,  # simulation_case.Close.call: 0.03 to 0.06 s
-    "save": 0.2,  # simulation_case.SaveAs.call: 0.2 s
-    "zero_length_release": 0.010,  # solver.CanSolve.put.3; P11:57 total_s
-    "zero_length_run": 0.007,  # column_flowsheet.Run.call.6; P11:57 column s
-    "column_run": 0.0199,  # T-101's 5 iterations (P11:53, :55) at 3.98e-3 s (P11:54)
-    "resize": 0.04,  # tray_section.NumberOfTrays.put.3: 0.04 s each
-    "recycle_iteration": 0.15,  # cs4's RCY-1: 0.253 s at 1, 0.354 at 2, 0.817 at 5
-    # iterations (P11:48, :47, :40), about 0.10 to 0.15 s per iteration
-    "sleep_min": 1e-3,  # a fixture: a sleep of 0 cannot freeze the clock
-    "read": 1e-3,  # a fixture: a value read (held writes "about 1 ms each": CanSolve.put)
+    "start": 77.0,
+    "first_open": 8.6,
+    "reopen_step": 1.1,
+    "warm_solve": 0.8,
+    "quit_gone": 5.0,
+    "kinetic_call": 0.006,
+    "kinetic_settle": 7.9,
+    "slow_settle": 7.4,
+    "close": 0.05,
+    "save": 0.2,
+    "zero_length_release": 0.010,
+    "zero_length_run": 0.007,
+    "column_run": 0.0199,
+    "resize": 0.04,
+    "recycle_iteration": 0.15,
+    "sleep_min": 1e-3,
+    "read": 1e-3,
 }
-"""The fake clock's modelled times, each a fixture with its record. On cs4 a P3 or P2
-time is a fixture taken from another flowsheet."""
 
 ITERATIONS_NEEDED: dict[str, int] = {"column": 5, "recycle": 5}
-"""The iterations a cs4 solve needs, the most recorded: T-101 5 after a release
-(P11:53, :55; 3 at P11:58, 2 at ``MaximumIterations.put.2``), RCY-1 up to 5 (P11:40) and
-RCY-2 5 (``recycle.IterationNumberValue.get``). A cap or a maximum below it stops the
-unit there, unconverged (P11:52; ``RecycleConvergence.get``: 3 at the maximum)."""
 
 CAP_TIMES_S: dict[int, tuple[float, float]] = {
-    10000: (39.791, 39.335),  # P11:52: the release, then cf.Run()
-    1000: (3.587, 3.98),  # P11:54
+    10000: (39.791, 39.335),
+    1000: (3.587, 3.98),
 }
-"""A column run to its cap: (release, cf.Run()) in s at the two recorded caps. Any other
-cap takes :data:`PER_ITERATION_S` per iteration for both."""
 
 PER_ITERATION_S = 3.98e-3
-"""The largest recorded time per iteration at the cap (P11:54's cf.Run(), 3.98 s at
-1000); ``column_flowsheet.Run.call.6``: "about 4 ms per iteration"."""
 
 SAVED_SETTINGS: dict[str, float] = {
     "column_cap": 10000,
     "recycle_sensitivity": 1.0,
     "recycle_maximum": 100,
 }
-"""What a reopened base reads (P14:16; P15 and P17, step 1)."""
 
 
 def base_settings() -> dict[str, float]:
-    """The base's settings by member: the column's cap, and each recycle's maximum and
-    six sensitivities (:data:`SAVED_SETTINGS`)."""
     out: dict[str, float] = {"column_cap": SAVED_SETTINGS["column_cap"]}
     for rcy in RECYCLES:
         out[f"{rcy}.MaximumIterationsValue"] = SAVED_SETTINGS["recycle_maximum"]
@@ -519,44 +415,25 @@ def base_settings() -> dict[str, float]:
 
 
 CONVERSION_BANDS: dict[float, float] = {1.0: 1.9e-4, 10.0: 2.7e-3}
-"""The spread of re-solved conversions by recycle sensitivity (P11:51; facts section 11,
-item 11): fixtures with their source. The band follows the largest of the twelve
-sensitivities; one between the two takes the larger band, one below 1 the band at 1."""
 
 BASE_CONVERSION = 0.75
-"""The toluene conversion of the probe-11 oracle (facts section 13), the fake's base."""
 
 POST_KILL_FORMS: tuple[str, ...] = ("cache", "unavailable", "lookup")
-"""How calls after a kill fail (point 6). ``cache``, the default: a member used before on
-that object raises RPC_S_SERVER_UNAVAILABLE, one never used raises pywin32's lookup
-``AttributeError`` (an inference from pywin32's caching that fits P14 and P15);
-``unavailable`` and ``lookup`` give one form to every call."""
 
-
-# -- failure regions (point 5) --------------------------------------------------------------
 
 KINDS: dict[str, bool] = {
-    "recycle_max_iterations": False,  # P3:8; facts section 9
-    "column_cap": False,  # P11:52
-    "incomplete_kinetics": False,  # P10:62; registry solver.CanSolve.put.5
-    "slow_settle": False,  # P1:18 (a healthy point)
+    "recycle_max_iterations": False,
+    "column_cap": False,
+    "incomplete_kinetics": False,
+    "slow_settle": False,
     "balance_off": True,
     "no_product": True,
     "negative_dof": True,
 }
-"""The region kinds and whether each is ``synthetic`` (no probe records it in x). A
-bed length of 0 or less and a purge of 0 are no regions: they follow the written value
-(P11:57, P3:8). A stall is set by naming the call (``FakeHysys.stall``) and is synthetic
-too: no probe places one in x. During ``incomplete_kinetics`` and ``slow_settle``,
-``IsSolving`` reads True after the release returns: no probe records that reading (the
-harsher of two unrecorded readings, decision 8). Not built: a write refusal or an invalid
-value placed in x, ``spec_not_met`` and P1:43's vector state."""
 
 
 @dataclass(frozen=True)
 class Region:
-    """A box in [0, 1] of the variables' test boxes (missing ids span [0, 1])."""
-
     kind: str
     box: Mapping[str, tuple[float, float]]
     recycle: str = "RCY-1"
@@ -575,12 +452,7 @@ class Region:
         return all(lo <= unit_x[k] <= hi for k, (lo, hi) in self.box.items())
 
 
-# -- the clock, its timers and the process table (points 6 and 10) --------------------------
-
-
 class VirtualTimer:
-    """``threading.Timer``'s surface on the virtual clock: it falls due at start + s."""
-
     def __init__(self, clock: VirtualClock, seconds: float, action: Callable[[], Any]):
         self.clock, self.seconds, self.action = clock, seconds, action
         self.daemon = False
@@ -601,9 +473,6 @@ class VirtualTimer:
 
 
 class VirtualClock:
-    """A clock that only ``sleep`` and modelled calls advance; due timers fire in order.
-    It never moves back, also when a timer's action advances it."""
-
     def __init__(self) -> None:
         self.now = 0.0
         self.timers: list[VirtualTimer] = []
@@ -635,11 +504,6 @@ class VirtualClock:
 
 
 class FakeProcessTable:
-    """``ProcessTable`` over the backend's processes; it starts with the two dead
-    entries listed on the laptop (PIDs 16716 and 24848, no thread: AGENTS.md). Its
-    ``kill`` answers as ``WindowsProcessTable.kill`` does: True when it ended the process
-    or the process is gone (also when another process has the PID now)."""
-
     def __init__(self, clock: VirtualClock) -> None:
         self.clock = clock
         self.processes: dict[int, Entry] = {16716: Entry(0), 24848: Entry(0)}
@@ -665,7 +529,7 @@ class FakeProcessTable:
         self._settle()
         entry = self.processes.get(pid)
         if entry is None or entry.threads == 0 or entry.started != started:
-            return True  # gone, ended, or the PID is another process's now
+            return True
         self.processes[pid] = Entry(0, entry.started)
         self.gone_at.pop(pid, None)
         self.killed.append(pid)
@@ -673,13 +537,8 @@ class FakeProcessTable:
         return True
 
 
-# -- the COM objects (point 3) -----------------------------------------------------------------
-
-
 @dataclass
 class Call:
-    """One entry of the call record (point 11): the object's name and its kind."""
-
     t: float
     pid: int | None
     object: str
@@ -690,11 +549,6 @@ class Call:
 
 
 class _Com:
-    """A strict COM object. It keeps the process (PID) and the case generation it came
-    from; a call through it after a kill or a quit raises the post-kill form, and one
-    after a reopen raises :class:`UnverifiedMember`. A put is served by a method
-    ``_put_<member>``."""
-
     _kind = "object"
 
     def __init__(
@@ -719,7 +573,6 @@ class _Com:
             object.__setattr__(self, "_" + key, value)
 
     def _child(self, cls: type, *args: Any, **kwargs: Any) -> Any:
-        """An object reached through this one: it keeps this one's process and case."""
         gen = self._gen if self._gen is not None else self._backend.case_gen
         return cls(self._backend, *args, pid=self._pid, gen=gen, **kwargs)
 
@@ -746,9 +599,6 @@ class _Com:
         self._backend.stall_point(f"{self._kind}.{member}")
 
     def _got(self, member: str, value: Any) -> Any:
-        """A value read: it costs :data:`TIMES_S` ``read`` on the clock (a deadline can
-        fire on a poll, and two snapshots of a solve that has not settled differ), and it
-        is recorded when the backend's ``record_reads`` is set."""
         backend = self._backend
         backend._spend(TIMES_S["read"])
         if backend.record_reads:
@@ -766,9 +616,6 @@ class _Com:
         return value
 
     def _unserved(self, name: str, access: str) -> Exception:
-        """The error of a member the fake does not serve. A dead object gives the
-        post-kill form (pywin32 caches only members it found, so the member counts as
-        never used); else :data:`UNVERIFIED`'s reason, else the registry's statuses."""
         put = access == "put"
         if self._dead():
             return self._post_kill(name, put, used=False)
@@ -776,13 +623,13 @@ class _Com:
             return unverified(self._kind, name, access)
         if access == "get" and (self._kind, name, "call") in UNVERIFIED:
             return unverified(self._kind, name, "call")
-        kind, prefix = self._registry  # a collection's members are its parent's
+        kind, prefix = self._registry
         found = REGISTRY.find(kind, prefix + name)
         absent = all(
             m.status == "negative" and "does not exist" in m.result.lower()
             for m in found
         )
-        if absent:  # no record of it on this kind, or recorded as not existing
+        if absent:
             full = f"{self._username}.{name}"
             return property_put_failed(full) if put else member_lookup_failed(full)
         statuses = sorted({m.status for m in found if m.access == access})
@@ -806,9 +653,6 @@ class _Com:
 
 
 class RealVariable(_Com):
-    """A HYSYS RealVariable: ``IsKnown``, ``GetValue(unit)``, ``SetValue(value, unit)``.
-    Its record names its owner (``Heated Feed``) and the owner's member."""
-
     _kind = "real_variable"
 
     def __init__(
@@ -879,9 +723,6 @@ class EnergyStream(_Com):
 
 
 class Heater(_Com):
-    """A heater (``heaterop``): ``DutyValue`` reads its energy stream's duty in kW
-    (``heater.DutyValue.get``); its put is ``tlb``."""
-
     _kind = "heater"
 
     @property
@@ -959,10 +800,6 @@ class TraySection(_Com):
 
 
 class _Items(_Com):
-    """A collection reached by name: ``Item(name)``. A name it does not hold raises
-    :class:`UnverifiedMember`: the registry's failed reads through ``Item`` do not
-    separate ``Item`` from what it returned (``ReactionSets.Item.get.2``)."""
-
     _kind = "collection"
 
     def __init__(self, backend, name: str, make: Callable[[str], Any], **kwargs):
@@ -977,13 +814,11 @@ class _Items(_Com):
                 f"{self._name}.Item({name!r}): the collection holds no such name, and "
                 "no probe records the form of that error"
             )
-        object.__setattr__(found, "_username", "Item")  # P1:36 "Item.Pressure"
+        object.__setattr__(found, "_username", "Item")
         return found
 
 
 class ColumnCopy(_Com):
-    """The column-internal copy of a stream: reachable, but its values are refused."""
-
     _kind = "column_copy"
 
     def __getattr__(self, name: str) -> Any:
@@ -1010,7 +845,7 @@ class ColumnFlowsheet(_Com):
     @property
     def SolvingStatus(self) -> bool:  # noqa: N802
         self._enter("SolvingStatus")
-        return self._got("SolvingStatus", False)  # False after Run() returns (P2)
+        return self._got("SolvingStatus", False)
 
     @property
     def MaximumIterations(self) -> int:  # noqa: N802
@@ -1020,7 +855,7 @@ class ColumnFlowsheet(_Com):
     @property
     def ColumnAlgorithm(self) -> int:  # noqa: N802
         self._enter("ColumnAlgorithm")
-        return self._got("ColumnAlgorithm", 0)  # 0, HYSIM Inside-Out (registry, P2)
+        return self._got("ColumnAlgorithm", 0)
 
     def Run(self) -> None:  # noqa: N802
         self._enter("Run")
@@ -1067,9 +902,6 @@ class ColumnFlowsheet(_Com):
 
 
 class Recycle(_Com):
-    """A recycle: ``RecycleConvergence``, ``MaximumIterationsValue`` and the six
-    sensitivities, each read back as written (:data:`HOLD_ONLY_PUTS`)."""
-
     _kind = "recycle"
     _settings = (
         "MaximumIterationsValue",
@@ -1159,9 +991,6 @@ class Application(_Com):
         self._backend.record(self, "Visible", "setting", bool(value))
 
 
-# -- the state of one solve ----------------------------------------------------------------
-
-
 @dataclass
 class SolveState:
     column_converged: bool = True
@@ -1172,29 +1001,23 @@ class SolveState:
     unknown: frozenset[str] = frozenset()
     settles_at: float = 0.0
     conversion: float = BASE_CONVERSION
-    column_failure: str | None = None  # "cap" or "feed_unknown" (R-101 failed)
+    column_failure: str | None = None
     synthetic: frozenset[str] = frozenset()
 
 
-# -- the backend ------------------------------------------------------------------------------
-
-
 def _key(path: Any) -> str:
-    """A case file's key: its resolved path, as ``HysysSession.open`` passes it (no file
-    is read or written)."""
     return str(Path(path).resolve())
 
 
 def _finite(value: Any, what: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise type_mismatch()  # a wrong argument type (P8:4, :5)
+        raise type_mismatch()
     if not math.isfinite(value):
         raise UnrecordedInput(f"{what} = {value!r}: no probe writes a value not finite")
     return float(value)
 
 
 def check_domain(domain: str, value: Any, what: str) -> None:
-    """Raise :class:`UnrecordedInput` when ``value`` lies outside :data:`DOMAINS`."""
     accepts, text = DOMAINS[domain]
     if not accepts(value):
         raise UnrecordedInput(
@@ -1204,11 +1027,6 @@ def check_domain(domain: str, value: Any, what: str) -> None:
 
 
 class FakeHysys:
-    """One fake HYSYS: its clock, process table, case files, flowsheet and call record.
-
-    ``quit_frees`` False keeps the process running after ``Quit`` returns, so that a
-    caller's fallback kill can be tested."""
-
     def __init__(
         self,
         *,
@@ -1234,7 +1052,7 @@ class FakeHysys:
                     f"0 <= lo <= hi <= 1 (unknown ids: {unnamed})"
                 )
         self.post_kill = post_kill
-        self.stall = stall  # "<kind>.<member>" of the call that stalls, or None
+        self.stall = stall
         self.quit_frees = quit_frees
         self.clock = VirtualClock()
         self.table = FakeProcessTable(self.clock)
@@ -1250,8 +1068,6 @@ class FakeHysys:
         self.files: dict[str, dict] = {}
         self._load(self._base())
 
-    # -- case files and the state ------------------------------------------------------
-
     def _base(self) -> dict:
         x = {k: v.base for k, v in self.variables.items()}
         return {
@@ -1260,15 +1076,12 @@ class FakeHysys:
             "trays": BASE_TRAYS,
             "feed_stage": BASE_FEED_STAGE,
             "lengths": dict(BASE_LENGTHS_M),
-            "p_bottom": x["T101_P"] + 20.0,  # a fixture bottom-stage pressure, kPa
+            "p_bottom": x["T101_P"] + 20.0,
             "column": (False, False, frozenset()),
-            "state": None,  # the base: the solution its inputs give
+            "state": None,
         }
 
     def _saved(self) -> dict:
-        """What a save stores: the inputs, the settings, the stages and lengths, and the
-        column's own condition, so the case reopens with the solution it was saved with
-        (``CfsConverged.get.3``)."""
         return {
             "x": dict(self.x),
             "settings": dict(self.settings),
@@ -1287,7 +1100,6 @@ class FakeHysys:
         }
 
     def add_case(self, path: str) -> str:
-        """A case file the fake holds (no file on disk): the base point and settings."""
         path = _key(path)
         self.files[path] = self._base()
         return path
@@ -1300,15 +1112,12 @@ class FakeHysys:
         self.lengths = dict(saved["lengths"])
         self.p_bottom = saved["p_bottom"]
         self.held = False
-        self.held_writes = False  # any write or setting since the hold (SaveAs.call.4)
+        self.held_writes = False
         self.pending: dict[str, float] = {}
         reset, resized, needed = saved["column"]
         self.reset_unrun, self.resized_unrun = reset, resized
         self.pressures_needed: set[str] = set(needed)
         self.last_conversion: float | None = None
-        # An open runs no solve: the case reads its stored solution (CfsConverged.get.3).
-        # A saved case stores the state it was saved in; the base stores the state its
-        # inputs give, so a region stays deterministic in x.
         stored = saved["state"]
         if stored is None:
             self.state = self._evaluate(self._nominal_conversion())[0]
@@ -1316,13 +1125,7 @@ class FakeHysys:
         else:
             self.state = replace(stored, recycles=dict(stored.recycles))
 
-    # -- the session's side -------------------------------------------------------------
-
     def dispatch(self, prog_id: str) -> Application:
-        """``DispatchEx``: the process is listed at once and the call returns after the
-        modeled start time. If an injected kill ends the process before the call
-        returns, the fake raises :class:`UnverifiedMember`. The native error after a
-        kill during DispatchEx has no probe record."""
         self.next_pid += 4
         self.pid, self.alive = self.next_pid, True
         self.opens_in_process = 0
@@ -1342,7 +1145,6 @@ class FakeHysys:
         return Application(self, "HYSYS.Application", username="HYSYS.Application")
 
     def session(self, **kwargs: Any) -> HysysSession:
-        """A ``HysysSession`` over this backend: its table, dispatch, sleep, clock, timer."""
         options = {"poll_s": 1.0, **kwargs}
         return HysysSession(
             processes=self.table,
@@ -1361,7 +1163,6 @@ class FakeHysys:
         )
 
     def _raise_if_killed(self) -> None:
-        """A call whose process was killed while it ran fails as P15:42's pending call."""
         if self.pid is not None and not self.alive:
             raise call_failed()
 
@@ -1386,14 +1187,11 @@ class FakeHysys:
 
     def close(self, case: Case, save: bool) -> None:
         self._spend(TIMES_S["close"])
-        self.case_gen += 1  # the case's handles reach nothing now
+        self.case_gen += 1
         self.case_open = False
         self.record(case, "Close", "close", save)
 
     def save(self, path: str, case: Case) -> None:
-        """``SaveAs``: the case's inputs, settings, stages and lengths. A save with the
-        solver held after writes stores nothing (``SaveAs.call.4``, the harsher of the
-        two held records)."""
         self._spend(TIMES_S["save"])
         key = _key(path)
         if self.held and self.held_writes:
@@ -1403,8 +1201,6 @@ class FakeHysys:
         self.record(case, "SaveAs", "save", key)
 
     def stall_point(self, where: str) -> None:
-        """A call named by ``stall`` outlasts every deadline until one kills its process;
-        then it fails as the pending call (point 6). With no deadline left, Stalled."""
         if self.stall != where:
             return
         while self.alive:
@@ -1423,12 +1219,7 @@ class FakeHysys:
         call.object_kind = obj._record_kind
         self.calls.append(call)
 
-    # -- the lookup (point 3) -----------------------------------------------------------------
-
     def lookup(self, word: str, name: str) -> Any:
-        """``gate.Lookup``: ``stream`` is always the main-flowsheet stream. With no case
-        open (before the first open, after a close or a failed open) there is no flowsheet
-        to look in: ``LookupError``. After a kill the objects come from the dead process."""
         if not self.case_open:
             raise LookupError(f"no case is open: the fake has no {word} {name!r}")
         cls: type | None = None
@@ -1452,10 +1243,7 @@ class FakeHysys:
             raise LookupError(f"{word} {name!r}: waits for E1")
         raise LookupError(f"the fake has no {word} {name!r}")
 
-    # -- writes (point 7) -----------------------------------------------------------------------
-
     def written(self, key: str) -> float:
-        """A written member reads back its new value under the hold (P10:53)."""
         return self.pending.get(key, self.x[key])
 
     def write_x(
@@ -1477,9 +1265,9 @@ class FakeHysys:
             )
         target = (var._name, var._member)
         if target not in SPECIFIED and var._member != "BottomStagePressure":
-            raise hysys_error(E_ACCESSDENIED)  # a calculated value (P1:23)
+            raise hysys_error(E_ACCESSDENIED)
         if var._member == "Temperature" and value < ABSOLUTE_ZERO_C:
-            raise hysys_error(E_INVALIDARG)  # below absolute zero (P1:19)
+            raise hysys_error(E_INVALIDARG)
         if var._member.endswith("StagePressure"):
             check_domain("pressure", value, what)
             self.pressures_needed.discard(var._member)
@@ -1494,10 +1282,10 @@ class FakeHysys:
             raise UnverifiedMember(
                 f"{what}.SetValue: a specified value the fake does not model"
             )
-        shown = value  # the record holds the value written, in its unit
+        shown = value
         if key == "H2_to_tol_fresh":
             check_domain(key, value, what)
-            value = value / TOLUENE_FEED_KGMOLE_H  # kgmole/h to the ratio
+            value = value / TOLUENE_FEED_KGMOLE_H
         effluent = self.written("H101_Tout") + 40.0 * self.state.conversion
         if key == "E102_Tout" and value > effluent:
             raise UnrecordedInput(
@@ -1521,7 +1309,7 @@ class FakeHysys:
     def write_length(self, bed: str, value: Any, obj: Pfr) -> None:
         value = _finite(value, f"{bed}.TubeLengthValue")
         self.record(obj, "TubeLengthValue", "write", value)
-        self.lengths[bed] = max(value, 0.0)  # -10 reads back 0.0 (P10:56)
+        self.lengths[bed] = max(value, 0.0)
         key = BED_VOLUMES[bed]
         volume = self.lengths[bed] * self.variables[key].base / BASE_LENGTHS_M[bed]
         if self.held:
@@ -1545,18 +1333,17 @@ class FakeHysys:
         check_domain("trays", trays, "NumberOfTrays")
         self.record(obj, "NumberOfTrays", "write", trays)
         if self.held:
-            return  # dropped: reads back unchanged (tray_section.NumberOfTrays.put.4)
+            return
         if trays == self.trays:
             return
-        if trays > self.trays:  # the cs5 record (P12) applied to cs4
+        if trays > self.trays:
             self.pressures_needed = {"TopStagePressure", "BottomStagePressure"}
-        # HYSYS moves the feed in proportion, to a whole stage (P13: 20 on 42 to 12 on 25)
         self.feed_stage = round(self.feed_stage * trays / self.trays)
         self.trays = trays
         self.resized_unrun = True
         self._spend(TIMES_S["resize"])
         self.state = self._evaluate(self.state.conversion)[0]
-        self.record_solve()  # the flowsheet re-solves, the products unknown (P13)
+        self.record_solve()
 
     def write_setting(self, key: str, domain: str, value: Any, obj: _Com) -> None:
         member = key.rsplit(".", 1)[-1] if "." in key else "MaximumIterations"
@@ -1565,8 +1352,6 @@ class FakeHysys:
         check_domain(domain, value, member)
         self.settings[key] = value
         self.record(obj, member, "setting", value)
-
-    # -- the solve (points 5, 8 and 9) ------------------------------------------------------------
 
     def can_solve(self, on: bool, solver: Solver) -> None:
         self.record(solver, "CanSolve", "release" if on else "hold", on)
@@ -1604,8 +1389,6 @@ class FakeHysys:
         return PER_ITERATION_S * cap
 
     def _evaluate(self, conversion: float | None = None) -> tuple[SolveState, float]:
-        """The state the current inputs give, and the release's time. With
-        ``conversion`` given (a column run, a reset, a resize) no new draw is made."""
         now = self.clock.now
         state = SolveState()
         active = [r for r in self.regions if r.contains(self.unit_x())]
@@ -1619,9 +1402,6 @@ class FakeHysys:
             conversion = nominal + self.random.uniform(-band / 2, band / 2) + path
         state.conversion = conversion
         seconds = TIMES_S["warm_solve"]
-        # A recycle runs to its maximum (RecycleConvergence 3, nothing unknown, no
-        # exception: P3:8, facts section 9) in a region, at a purge of 0 (P3:8, applied
-        # to cs4's RCY-1), or when its maximum is below the iterations cs4 needs.
         maxed = {r.recycle for r in active if r.kind == "recycle_max_iterations"}
         if self.x["purge"] == 0.0:
             maxed.add("RCY-1")
@@ -1635,30 +1415,24 @@ class FakeHysys:
             seconds += TIMES_S["recycle_iteration"] * limit
         capped = self.settings["column_cap"] < ITERATIONS_NEEDED["column"]
         if min(self.lengths.values()) <= 0.0 or "incomplete_kinetics" in kinds:
-            # R-101's products unknown: the cs4 record of P11:57 (pfr.TubeLengthValue
-            # .put.3): T-101 unconverged with its feed unknown, both recycles 0
             state.column_failure = "feed_unknown"
             state.column_converged = False
             state.recycles = dict.fromkeys(RECYCLES, 0)
             state.unknown = frozenset(DOWNSTREAM["R-101"])
             seconds = TIMES_S["zero_length_release"]
-        elif "column_cap" in kinds or capped:  # P11:52, :54; a cap below the need
+        elif "column_cap" in kinds or capped:
             state.column_failure = "cap"
             state.column_converged = False
             state.recycles["RCY-2"] = 0
             state.unknown = frozenset(DOWNSTREAM[COLUMN])
             seconds += self._cap_seconds(release=True) - TIMES_S["warm_solve"]
-        if "incomplete_kinetics" in kinds:  # P10:62; CanSolve.put.5
+        if "incomplete_kinetics" in kinds:
             seconds = TIMES_S["kinetic_call"]
             state.settles_at = now + seconds + TIMES_S["kinetic_settle"]
-        elif "slow_settle" in kinds:  # P1:18, a healthy point
+        elif "slow_settle" in kinds:
             state.settles_at = now + seconds + TIMES_S["slow_settle"]
-        if "negative_dof" in kinds:  # synthetic
+        if "negative_dof" in kinds:
             state.dof = -1
-        # The column's own condition stays until cf.Run(): a reset clears the solution
-        # (column_flowsheet.Reset.call); a resize leaves CfsConverged True and the
-        # products unknown (CfsConverged.get.2, NumberOfTrays.put.3). RCY-2 then reads
-        # as in P11:52, where T-101's products were unknown.
         if self.reset_unrun:
             state.column_converged = False
         if self.reset_unrun or self.resized_unrun:
@@ -1666,15 +1440,13 @@ class FakeHysys:
             state.recycles["RCY-2"] = 0
         synthetic = {k for k in kinds if KINDS[k]}
         if self.written("T101_P") > self.p_bottom:
-            synthetic.add("pressure_inverted")  # a top above the bottom: no record
+            synthetic.add("pressure_inverted")
         if self.x["E102_Tout"] > self.x["H101_Tout"] + 40.0 * conversion:
-            synthetic.add("cooler_above_inlet")  # no record (only P1:21's heater)
+            synthetic.add("cooler_above_inlet")
         state.synthetic = frozenset(synthetic)
         return state, seconds
 
     def _spend(self, seconds: float, killed: Callable[[], Exception] = call_failed):
-        """Advance the clock by a call's modelled time. A deadline that kills the process
-        meanwhile fails the call at once, as P15:42's pending call."""
         end = self.clock.now + max(seconds, 0.0)
         while True:
             due = self.clock.next_deadline()
@@ -1689,7 +1461,7 @@ class FakeHysys:
 
     def solve(self) -> None:
         state, seconds = self._evaluate()
-        self._spend(seconds)  # a deadline may fire during a long release
+        self._spend(seconds)
         self.state = state
         self.last_conversion = self._nominal_conversion()
         self.record_solve()
@@ -1707,10 +1479,6 @@ class FakeHysys:
             )
 
     def column_run(self, cf: ColumnFlowsheet) -> None:
-        """``cf.Run()`` runs the column: it ends a reset, and a resize once both stage
-        pressures are written again (P12, P13); then the point gives what it gives. At
-        the cap it runs to the cap again (``Run.call.6``), with R-101's products unknown
-        it fails in 0.007 s (P11:57)."""
         self._refuse_under_hold("Run")
         self.reset_unrun = False
         if not self.pressures_needed:
@@ -1734,11 +1502,6 @@ class FakeHysys:
         self.state.settles_at = settles_at
 
     def spec_value(self, spec: str, which: str) -> float:
-        """A spec's goal or current value. A column not run since a reset or a resize
-        raises E_FAIL (``GoalValue.get.2``, ``CurrentValue.get.2``); at the cap both read,
-        the current below the goal (P11:52, :54); with R-101's products unknown the
-        recovery's current raises E_FAIL and the purity's reads its goal (P11:57). The
-        current value is the solved state's: a held goal write moves only the goal."""
         if self.reset_unrun or self.resized_unrun:
             raise hysys_error(E_FAIL)
         key = SPECS[spec]
@@ -1752,14 +1515,9 @@ class FakeHysys:
             raise hysys_error(E_FAIL)
         return solved
 
-    # -- the values the reads return (point 4) ----------------------------------------------------
-
     def _flows(self, stream: str) -> tuple[float, ...] | None:
-        """Component flows in kgmole/h, or None when the stream is unknown."""
         if stream in self.state.unknown:
             return None
-        # Until the solve settles (point 8), values drift, so two snapshots differ; the
-        # drift's size is a fixture.
         drift = 1.0 + 1e-4 * max(self.state.settles_at - self.clock.now, 0.0)
         tol = TOLUENE_FEED_KGMOLE_H * drift
         h2 = self.x["H2_to_tol_fresh"] * tol
@@ -1768,7 +1526,7 @@ class FakeHysys:
         slip = rec * (1 - PURITY_GOAL) / PURITY_GOAL
         if "balance_off" in self.state.synthetic and stream == "S16":
             h2 = h2 * 1.01
-        feed = (tol, 4.84 * tol, 50.0, 0.0)  # fixture recycle content
+        feed = (tol, 4.84 * tol, 50.0, 0.0)
         table = {
             "Toluene": (tol, 0.0, 0.0, 0.0),
             "Hydrogen": (0.0, h2, 0.0, 0.0),
@@ -1778,15 +1536,12 @@ class FakeHysys:
             "Preheated Feed": feed,
             "Heated Feed": feed,
         }
-        if "no_product" in self.state.synthetic:  # synthetic: the product goes to S16
+        if "no_product" in self.state.synthetic:
             table["S16"] = tuple(a + b for a, b in zip(table["S16"], table["Benzene"]))
             table["Benzene"] = (0.0, 0.0, 0.0, 0.0)
         return table.get(stream, (tol, h2, extent, extent))
 
     def temperature(self, stream: str) -> float:
-        """A stream's temperature in C (fixtures; the condenser at 80 C at the base:
-        variables.json's note). A written outlet reads back its new value under the hold;
-        the values that depend on it are the old state's (P10:53)."""
         conversion = self.state.conversion
         return {
             "Preheated Feed": HEATER_INLET_C["H-101 Feed Heater"],
@@ -1806,21 +1561,17 @@ class FakeHysys:
         if member == "BottomStagePressure":
             return UNKNOWN if member in self.pressures_needed else self.p_bottom
         key = WRITES.get((owner, member))
-        if key is not None:  # a specified value reads what was written (P10:53)
+        if key is not None:
             value = self.written(key)
             return value * TOLUENE_FEED_KGMOLE_H if key == "H2_to_tol_fresh" else value
         flows = self._flows(owner)
         if flows is None:
             return UNKNOWN
         if member == "MolarFlow":
-            return sum(flows)  # kgmole/h
+            return sum(flows)
         return self.temperature(owner)
 
     def duty(self, energy_stream: str) -> float:
-        """A duty in kW, unknown when a stream it depends on is (:data:`ENERGY_STREAMS`).
-        H-101's follows its outlet against its inlet, so an outlet below the inlet gives
-        a negative duty (P1:21); E-102's follows its inlet against its outlet; the
-        column's follow the benzene recovered; the rest are constant fixtures."""
         depends, base = ENERGY_STREAMS[energy_stream]
         if any(s in self.state.unknown for s in depends):
             return UNKNOWN
@@ -1850,8 +1601,6 @@ class FakeHysys:
         total = sum(flows)
         return tuple(f / total if total else 0.0 for f in flows)
 
-    # -- what the tests see (point 11) ------------------------------------------------------------
-
     def solves(self) -> list[Call]:
         return [c for c in self.calls if c.kind == "solve"]
 
@@ -1862,8 +1611,6 @@ class FakeHysys:
 def place_regions(
     backend_seed: int, kinds: tuple[str, ...], size: float = 0.2
 ) -> tuple[Region, ...]:
-    """Regions placed by a seeded generator: one box of side ``size`` per kind, in the
-    reactor volumes' unit square (the locations are fixtures)."""
     draw = random.Random(backend_seed)
     out = []
     for kind in kinds:

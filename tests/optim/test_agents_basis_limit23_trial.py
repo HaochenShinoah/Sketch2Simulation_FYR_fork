@@ -15,7 +15,7 @@ REPO = Path(__file__).resolve().parents[2]
 ORACLE3 = REPO / "docs" / "optimization" / "sprint" / "dev_cases" / "oracle3"
 TRIAL = Path(__file__).resolve().parent / "data" / "limit23_trial"
 COUNTS = {"above": 150, "below": 5}
-TRAYS = {  # the tray section by the chain's own conversion: total, then partial condenser
+TRAYS = {
     "above": (149, 148),
     "below": (4, 3),
 }
@@ -79,12 +79,9 @@ def test_the_chain_checks_and_loads_the_trial_sheets(name):
     sheet, source = read(folder / "answers.json"), read(folder / "source.json")
     assert run_case.answer_problems(sheet, source, sha256(folder / "source.json"), case) == []
     assert run_case.CASE_LABEL.fullmatch(case)
-    # the freeze check of a development case: drawing.json beside the source sheet holds the
-    # image's SHA-256 under "images" and the source sheet's under "source_sheet"
     drawing = read(folder / "drawing.json")
     assert sha256(ORACLE3 / "oracle3_clean.png") in set(run_case._strings(drawing.get("images")))
     assert drawing["source_sheet"]["sha256"] == sha256(folder / "source.json")
-    # the builder's own loader (spec_loop/answers.py), as the chain's loader stage runs it
     assert check_lines(folder / "answers.json") == []
     assert load_answers(folder / "answers.json").data["case"] == case
 
@@ -97,7 +94,7 @@ def test_copy_from_sheet_takes_the_trial_count_with_the_real_seam(name, partial)
     record = SimpleNamespace(graph=SimpleNamespace(units={"T-101": "T-101"}), built_names={})
     copied = ba.copy_from_sheet(sheet, record, "T-101", seam, partial)
     count = COUNTS[name]
-    assert not seam.stage_range[0] <= count <= seam.stage_range[1]  # outside the agent's range
+    assert not seam.stage_range[0] <= count <= seam.stage_range[1]
     assert (copied.package, copied.feed_stage, copied.basis) == (None, None, "theoretical")
     assert {k: copied.stages[k] for k in ("what", "value", "source", "call_id")} == {
         "what": "column.T-101.stages",
@@ -110,7 +107,6 @@ def test_copy_from_sheet_takes_the_trial_count_with_the_real_seam(name, partial)
 
 
 def test_the_trial_sheets_leave_oracle3s_files_unchanged():
-    """The trial's copies are new files: Oracle 3's own sheets still tie to each other."""
     source = ORACLE3 / "source.json"
     assert read(ORACLE3 / "answers.json")["source_sheet_sha256"] == sha256(source)
     assert read(ORACLE3 / "drawing.json")["source_sheet"]["sha256"] == sha256(source)

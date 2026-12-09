@@ -27,7 +27,7 @@ from sketch2sim.optim.engine.space import SearchSpec
 AGENT = "A2"
 SCHEMA_NAME = "a2_e4_fields"
 REASON_MAX = 300
-UNDERSAMPLED_RULE = "fewer than half of its r effects: kept"  # default_e4's own text
+UNDERSAMPLED_RULE = "fewer than half of its r effects: kept"
 
 SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -60,13 +60,11 @@ Answer with one JSON object that follows the schema."""
 
 @dataclass(frozen=True)
 class A2Frame:
-    """What the prompt and the check of one call rest on."""
-
     searched: tuple[str, ...]
-    ranked: tuple[str, ...]  # scored variables, highest score first (default_e4's order)
-    offer: tuple[str, ...]  # ranked[:E4_OFFER]
-    forced: tuple[str, ...]  # under-sampled or without mu*: always kept
-    forced_rules: Mapping[str, str]  # default_e4's text for each of them
+    ranked: tuple[str, ...]
+    offer: tuple[str, ...]
+    forced: tuple[str, ...]
+    forced_rules: Mapping[str, str]
     lower: Mapping[str, float]
     upper: Mapping[str, float]
     default: E4Fields
@@ -76,13 +74,10 @@ class A2Frame:
         return len(self.searched)
 
     def count_range(self) -> tuple[int, int]:
-        """How many of ``offer`` the kept set holds, at least and at most."""
         return min(KEEP_DEFAULT, len(self.ranked)), min(E4_OFFER, len(self.ranked))
 
 
 def ranking(result: ScreeningResult, spec: SearchSpec) -> tuple[str, ...]:
-    """The searched variables with a score, highest first, ties in the file's order
-    (``default_e4``'s ranking)."""
     order = {v: i for i, v in enumerate(spec.searched)}
     return tuple(
         sorted(
@@ -93,8 +88,6 @@ def ranking(result: ScreeningResult, spec: SearchSpec) -> tuple[str, ...]:
 
 
 def forced_variables(result: ScreeningResult, spec: SearchSpec) -> tuple[str, ...]:
-    """Every searched variable that ``default_e4`` keeps whatever its rank: under-sampled,
-    or with no mu* on any usable metric."""
     return tuple(
         v for v in spec.searched if result.undersampled(v) or result.score.get(v) is None
     )
@@ -179,7 +172,6 @@ def build_user_prompt(result: ScreeningResult, spec: SearchSpec, frame: A2Frame)
 
 
 def check_answer(answer: Mapping[str, Any], frame: A2Frame) -> tuple[E4Fields | None, list[str]]:
-    """The rules of the module docstring, in code. Returns the ``E4Fields`` to use."""
     problems: list[str] = []
     active = list(answer.get("active_variables") or [])
     logs = list(answer.get("log_variables") or [])
@@ -251,7 +243,6 @@ def _fallback(frame: A2Frame) -> Callable[[str], E4Fields]:
 
 
 def call_a2(result: ScreeningResult, spec: SearchSpec, ctx: AgentContext) -> AgentOutcome:
-    """One A2 call through the harness (the screening must have a usable metric)."""
     frame = frame_of(result, spec)
     return run_agent(
         agent=AGENT,
@@ -266,13 +257,6 @@ def call_a2(result: ScreeningResult, spec: SearchSpec, ctx: AgentContext) -> Age
 
 
 def choose_e4(result: ScreeningResult | None, spec: SearchSpec, ctx: AgentContext) -> E4Fields:
-    """E4's two fields from the model, or ``default_e4`` (labelled) when A2 is not called
-    or falls back. The A2 call's id is in ``rules["a2_call_id"]``.
-
-    It never raises inside a run (A-S3's request: an exception of the chooser would end
-    the search with the error exit): a fault of A2's own code, or a refused pin, gives
-    ``default_e4`` labelled ``rules["a2_fallback"] = "agent_error"``, with a record of
-    the error that ``summarize`` counts. Only the pytest guard's refusal passes through."""
     if result is None or not result.usable:
         default = default_e4(result, spec)
         why = "no screening result" if result is None else "no usable screening metric"
@@ -283,19 +267,17 @@ def choose_e4(result: ScreeningResult | None, spec: SearchSpec, ctx: AgentContex
         return replace(fields, rules={**fields.rules, "a2_call_id": outcome.call_id})
     except LiveCallRefused:
         raise
-    except Exception as error:  # never end the search here: the labelled default instead
+    except Exception as error:
         default = default_e4(result, spec)
         fields = replace(default, source="fallback", rules={**default.rules, "a2_fallback": AGENT_ERROR})
         try:
             call_id = record_agent_error(ctx, AGENT, error, fields)
-        except Exception:  # the record itself failed: the label still says what happened
+        except Exception:
             call_id = "unrecorded"
         return replace(fields, rules={**fields.rules, "a2_call_id": call_id})
 
 
 def make_e4_chooser(ctx: AgentContext) -> Callable[[ScreeningResult | None, SearchSpec], E4Fields]:
-    """The chooser the engine takes in place of ``default_e4`` (A-S3's ``e4_chooser``)."""
-
     def chooser(result: ScreeningResult | None, spec: SearchSpec) -> E4Fields:
         return choose_e4(result, spec, ctx)
 

@@ -13,7 +13,7 @@ from tools.bench import acceptance_bench as bench
 from . import a_s1_helpers as h
 from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
 
-h.require_cost_engine()  # the bench script's command imports the launcher (D3)
+h.require_cost_engine()
 
 STATE = {
     "operations": {"MIX-1": "mixerop", "HX-2": "heaterop", "COL-1": "distillation", "RCY-A": "recycle", "RCY-B": "recycle"},
@@ -36,7 +36,6 @@ D0 = {
             "U-3": {"hysys_name": "COL-1", "type": "distillation"},
             "U-2": {"hysys_name": "HX-2", "type": "heaterop"},
             "U-1": {"hysys_name": "MIX-1", "type": "mixerop"},
-            # a drum whose vapour leaves and whose liquid feeds the mixer: not at the edge
             "U-1A": {"hysys_name": "FL-1A", "type": "flashtank"},
             "U-0": {"objects": [{"hysys_name": "PFR-a"}, {"hysys_name": "PFR-b"}]},
         }
@@ -51,9 +50,6 @@ D0 = {
     },
 }
 CLAIM = {"product": {"stream": "Product", "component": "Comp-B"}}
-
-
-# -- the stand-in session -------------------------------------------------------------------
 
 
 class Spec:
@@ -122,9 +118,6 @@ class Operations:
 
 
 class Session:
-    """The verified session calls the script uses: open, holding, deadline, save_as,
-    close, start, quit; the case answers through the made-up state."""
-
     def __init__(self, *, deaf=False):
         self.deaf, self.state, self.held = deaf, None, False
         self.opened, self.saved, self.calls = [], [], []
@@ -184,16 +177,11 @@ def saved_state(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
-# -- the rules ------------------------------------------------------------------------------------
-
-
 def test_the_rules_choose_from_the_base_folders_records():
     choices = bench.choose(D0, CLAIM)
     assert choices["a"].hysys_name == "RCY-A" and choices["a"].line == "B2"
     assert choices["b"].hysys_name == "COL-1" and choices["b"].line == "B4"
     assert choices["b"].detail == {"column_unit_id": "U-3", "purity_spec": "Purity", "record_specs": ["Recovery"]}
-    # U-0 is two objects, U-3 the column, MIX-1 feeds the column, FL-1A's liquid feeds the
-    # mixer though its vapour leaves (review of a25bf52, should-fix 1): HX-2 is at the edge
     assert choices["c"].hysys_name == "HX-2" and choices["c"].line == "B3"
     assert choices["c"].detail == {
         "unit_id": "U-2", "type": "heaterop", "products": ["Side-hot"],
@@ -205,12 +193,12 @@ def test_the_unit_at_the_edge_that_makes_no_product_stream_goes_first():
     d0 = json.loads(json.dumps(D0))
     ops = d0["structure_operations"]
     ops["COL-1"]["products"] = ["Draw", "Bottom", "Side"]
-    ops["HX-2"] = {"type": "coolerop", "feeds": ["Draw"], "products": ["Product"]}  # the product cooler
+    ops["HX-2"] = {"type": "coolerop", "feeds": ["Draw"], "products": ["Product"]}
     d0["handle_table"]["units"]["U-5"] = {"hysys_name": "VLV-5", "type": "valveop"}
     ops["VLV-5"] = {"type": "valveop", "feeds": ["Side"], "products": ["Vent"]}
     choice = bench.choose(d0, CLAIM)["c"]
     assert choice.hysys_name == "VLV-5" and choice.detail["expected_failing_lines"] == ["B3", "B5"]
-    del d0["handle_table"]["units"]["U-5"]  # only the product cooler is at the edge: it is taken
+    del d0["handle_table"]["units"]["U-5"]
     choice = bench.choose(d0, CLAIM)["c"]
     assert choice.hysys_name == "HX-2" and choice.detail["products"] == ["Product"]
     assert choice.detail["expected_failing_lines"] == ["B3", "B4", "B5"]
@@ -218,17 +206,17 @@ def test_the_unit_at_the_edge_that_makes_no_product_stream_goes_first():
 
 def test_without_a_unit_at_the_edge_rule_c_finds_nothing():
     d0 = json.loads(json.dumps(D0))
-    d0["structure_operations"]["HX-2"]["products"] = ["Feed"]  # it feeds the mixer: no edge
+    d0["structure_operations"]["HX-2"]["products"] = ["Feed"]
     with pytest.raises(bench.BenchError, match=r"\(c\): the D0 record's handle table has no unit at the edge"):
         bench.choose(d0, CLAIM)
-    shared = json.loads(json.dumps(D0))  # heat integration: an energy stream of two units
+    shared = json.loads(json.dumps(D0))
     shared["structure_operations"]["HX-2"]["energy"] = ["Q-shared"]
     shared["structure_operations"]["COL-1"]["energy"] = ["Q-shared"]
     with pytest.raises(bench.BenchError, match=r"\(c\)"):
         bench.choose(shared, CLAIM)
-    shared["structure_operations"]["COL-1"]["energy"] = ["Q-own"]  # its own energy stream only
+    shared["structure_operations"]["COL-1"]["energy"] = ["Q-own"]
     assert bench.choose(shared, CLAIM)["c"].hysys_name == "HX-2"
-    del d0["structure_operations"]  # no connections in the record: no edge either
+    del d0["structure_operations"]
     with pytest.raises(bench.BenchError, match=r"\(c\)"):
         bench.choose(d0, CLAIM)
 
@@ -243,16 +231,12 @@ def test_a_rule_that_finds_nothing_is_named():
 
 
 def test_the_purity_spec_is_the_columns_one_on_the_product_component_at_any_draw():
-    # the sheet's product may lie after a product cooler: the draw is not tested (review, finding 2)
     claim = {"product": {"stream": "Other", "component": "Comp-B"}}
     assert bench.choose(D0, claim)["b"].detail["purity_spec"] == "Purity"
     two = json.loads(json.dumps(D0))
     two["columns"]["U-3"]["specs"].append({"name": "Bottom Purity", "type": "clmcompfracspec", "component": ["Comp-B"]})
     with pytest.raises(bench.BenchError, match=r"\(b\): 2 purity specifications"):
         bench.choose(two, claim)
-
-
-# -- the copies -----------------------------------------------------------------------------------
 
 
 def make(tmp_path, session=None, **kw):
@@ -274,7 +258,6 @@ def test_each_broken_copy_holds_its_one_edit_and_base_hsc_is_never_opened(tmp_pa
     assert a["ignored"] == {"RCY-A": True, "RCY-B": False}
     assert b["specs"]["COL-1"] == {"Purity": False, "Recovery": True, "Reflux Ratio": True, "Boilup": False}
     assert "HX-2" not in c["operations"] and set(c["operations"]) == set(STATE["operations"]) - {"HX-2"}
-    # the record: every hash, every edit
     sha = acc.sha256_file(base / "base.hsc")
     assert record["base"]["sha256"] == record["base"]["sha256_after"] == sha
     assert record["copy"]["sha256"] == sha == acc.sha256_file(out / bench.COPY)
@@ -292,7 +275,7 @@ def test_without_another_spec_in_the_record_the_first_inactive_live_spec_is_swit
     d0 = json.loads(json.dumps(D0))
     d0["columns"]["U-3"]["specs"] = d0["columns"]["U-3"]["specs"][:1]
     _, _, record = make(tmp_path, d0=d0)
-    assert record["broken"][1]["edit"]["switched_on"] == "Boilup"  # sorted live names, inactive
+    assert record["broken"][1]["edit"]["switched_on"] == "Boilup"
 
 
 def test_an_edit_that_does_not_read_back_stops_the_copies(tmp_path):
@@ -305,9 +288,6 @@ def test_the_purity_spec_must_be_active_in_the_copy(tmp_path):
     state["specs"]["COL-1"]["Purity"] = False
     with pytest.raises(bench.BenchError, match=r"\(b\): the purity specification 'Purity' is not active"):
         make(tmp_path, state=state)
-
-
-# -- the command under the light gate ---------------------------------------------------------------
 
 
 def gate(tmp_path):
@@ -362,9 +342,6 @@ def test_the_command_refuses_before_hysys(tmp_path, capsys, why):
     assert "refused:" in capsys.readouterr().out
 
 
-# -- the layout for the checker ------------------------------------------------------------------
-
-
 def copies_done(tmp_path):
     base, _, record = make(tmp_path)
     record["exit"] = 0
@@ -399,7 +376,7 @@ def test_the_layout_refuses(tmp_path, damage):
     base, fork = copies_done(tmp_path)
     if damage == "into exists":
         (tmp_path / "bench_runs").mkdir()
-    if damage == "deleted unit not in the view":  # B3 would not see (c)'s unit missing
+    if damage == "deleted unit not in the view":
         view = [{"unit_id": u} for u in ("U-0", "U-1", "U-3")]
         (fork / "step7_unit_view.json").write_text(json.dumps({"units_unit_view": view}), encoding="utf-8")
     if damage == "a copy changed":
@@ -409,9 +386,6 @@ def test_the_layout_refuses(tmp_path, damage):
         path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), "exit": 8}), encoding="utf-8")
     with pytest.raises(bench.BenchError):
         bench.layout(base, tmp_path / "out", fork, tmp_path / "bench_runs")
-
-
-# -- the script itself ------------------------------------------------------------------------------
 
 
 def test_every_com_step_is_a_verified_registry_member():

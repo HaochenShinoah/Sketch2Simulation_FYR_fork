@@ -27,12 +27,6 @@ RAISED = "reflux raise"
 
 
 class _RaiseColumn(_PairColumn):
-    """:class:`_PairColumn` whose reach with the reflux ratio held depends on that
-    specification's goal: ``ratio_reach(goal)`` is the highest purity at which a run
-    converges there; with the distillate rate held the reach is ``rate_reach``. With
-    ``start_limit`` the start pair converges only at a reflux ratio goal up to it. Every
-    number made up."""
-
     def __init__(
         self, names, *, ratio_reach, rate_reach=0.975, start_limit=None, **kwargs
     ):
@@ -58,14 +52,10 @@ class _RaiseColumn(_PairColumn):
 
 
 def _needs(ratio):
-    """Made up: with the reflux ratio held the column reaches any purity once that
-    ratio's goal is at least ``ratio``, else no purity above 0.975."""
     return lambda goal: 1.0 if goal is not None and goal >= ratio else 0.975
 
 
 def _never(goal):
-    """Made up: with the reflux ratio held no goal of it lets the column reach a purity
-    above 0.975."""
     return 0.975
 
 
@@ -74,14 +64,11 @@ def _column(**column):
 
 
 def _call(made, *, params=PARAMS, **kwargs):
-    """A call of the step on the column of ``made`` (``_setup``): half ``both`` and the
-    sheet's purity 0.99 unless named."""
     column, lookup, case, door, events, out = made
     return cs.run(door, door.session, lookup, case, params, purity=0.99, **kwargs)
 
 
 def _normal(lines):
-    """The write log's lines without their time."""
     return [{k: v for k, v in x.items() if k != "time_utc"} for x in lines]
 
 
@@ -90,10 +77,6 @@ def _raise_writes(out):
 
 
 def _with_and_without(column, *, prepare=None, **kwargs):
-    """The same call on two fresh stand-ins of the same column: first with
-    ``reflux_raise``, then without the keyword, today's path, which the existing tests of
-    the column step pin. ``prepare(made)`` runs on each stand-in first. Returns both
-    records and both write logs."""
     asked, today = _column(**column), _column(**column)
     for made in (asked, today):
         if prepare is not None:
@@ -104,21 +87,13 @@ def _with_and_without(column, *, prepare=None, **kwargs):
 
 
 def _no_raise(record, before, lines, before_lines):
-    """No raise is made, and the call writes and ends as today's, line by line."""
     assert "reflux_raises" not in (record["result"] or {})
     assert not [x for x in lines if str(x.get("ref") or "").startswith(RAISED)]
     assert lines == before_lines
     assert (record["error"], record["result"]) == (before["error"], before["result"])
 
 
-# -- failing before, passing after ----------------------------------------------------
-
-
 def test_t1_a_rules_call_raises_the_reflux_ratio_once_and_passes():
-    """T1: a rule's call (half ``both``, ``in_order``, ``reflux_raise``); the ramp stops
-    on both pairs, and the column reaches the sheet's purity at 1.5 times the start
-    goal of the reflux ratio (made up): one raise, one write under the ref ``reflux
-    raise 1 of 4``, the call passes on purity with the reflux ratio."""
     made = _column(ratio_reach=_needs(3.0))
     column, lookup, case, door, events, out = made
     record = _call(made, in_order=True, reflux_raise=True)
@@ -147,7 +122,6 @@ def test_t1_a_rules_call_raises_the_reflux_ratio_once_and_passes():
     assert [t["pair"] for t in result["pairs_tried"]] == [ON_RATIO, ON_RATE, ON_RATIO]
     assert result["pairs_tried"][1]["reflux_raise"]["k"] == 1
     assert column.specs["Reflux Ratio"].GoalValue == 3.0 and column.purity == 0.99
-    # the distillate rate's goal is not written again: the start half's write only
     rates = [
         x
         for x in _lines(out)
@@ -158,8 +132,6 @@ def test_t1_a_rules_call_raises_the_reflux_ratio_once_and_passes():
 
 
 def test_t2_a_second_raise_follows_where_the_first_ramp_stops():
-    """T2: the column reaches the sheet's purity only at 1.5 squared times the start goal
-    (made up): the first raise's ramp stops, the second's passes."""
     made = _column(ratio_reach=_needs(4.5))
     column, lookup, case, door, events, out = made
     record = _call(made, in_order=True, reflux_raise=True)
@@ -178,9 +150,6 @@ def test_t2_a_second_raise_follows_where_the_first_ramp_stops():
 
 
 def test_t3_where_no_raise_is_enough_the_call_stops_after_four_naming_each():
-    """T3: no goal of the reflux ratio lets the column reach the sheet's purity (made
-    up): four raises, then ``purity_ramp_stopped`` as today; its words name each raise;
-    the column stands converged, so the case is not changed."""
     made = _column(ratio_reach=_never)
     column, lookup, case, door, events, out = made
     record = _call(made, in_order=True, reflux_raise=True)
@@ -205,9 +174,6 @@ def test_t3_where_no_raise_is_enough_the_call_stops_after_four_naming_each():
 
 
 def test_t4_a_raise_whose_start_run_does_not_converge_says_the_case_changed():
-    """T4: the start pair does not converge at the raised goal (made up: not above
-    2.5): the call stops by the ramp's true name with ``case_changed``, so that the free
-    round resets the case to the part's checkpoint."""
     made = _column(ratio_reach=_never, start_limit=2.5)
     column, lookup, case, door, events, out = made
     record = _call(made, in_order=True, reflux_raise=True)
@@ -222,10 +188,6 @@ def test_t4_a_raise_whose_start_run_does_not_converge_says_the_case_changed():
 
 
 def _needs_a_higher_reflux_ratio(fake, ratio=1.25):
-    """Made up, on the stage tests' stand-in flowsheet: with the purity held beside
-    either specification of the start pair, the column reaches no purity beyond half the
-    impurity of the first purity goal it ran, unless the reflux ratio's goal is at least
-    ``ratio`` times the one it first ran the purity with (the rule's start goal)."""
     real = fake.run_column
     purity = next(n for n, s in fake.specs.items() if s["type"] == "clmcompfracspec")
     seen: dict = {}
@@ -248,8 +210,6 @@ def _needs_a_higher_reflux_ratio(fake, ratio=1.25):
 
 
 def _keywords(monkeypatch):
-    """Each call of the column step that the stage makes: (part, half, in_order,
-    reflux_raise)."""
     seen = []
     real = cs.run
 
@@ -272,10 +232,6 @@ def test_t5_through_the_stage_a_column_that_needs_a_higher_reflux_ratio_ends_sol
     chain,  # noqa: F811 - the stage tests' fixture
     monkeypatch,
 ):
-    """T5: the short order on the stage's stand-in, whose column reaches the sheet's
-    purity on neither pair at the rule's start goal of the reflux ratio (made up): the
-    column part's own call raises it once and passes; the stage ends solved with no
-    free round and no builder's call."""
     _needs_a_higher_reflux_ratio(chain.fake)
     asked = _keywords(monkeypatch)
     code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
@@ -299,11 +255,6 @@ def test_t5_through_the_stage_a_column_that_needs_a_higher_reflux_ratio_ends_sol
 
 
 def test_t6_the_rows_of_the_raise_and_their_readers():
-    """T6: the two rows of ``defaults.csv`` (label DEFAULT, quantity other, rule value,
-    source operational limit, directly after the ramp's two rows), at the values that
-    Haochen approved; the readers refuse a count below 0 or not whole and a factor of 1
-    or less, and no row; both rows set the run (``RUN_ROWS``), so the fill's prompt
-    shows neither."""
     rows = tpl.load_defaults()
     factor, count = rows[ROW_FACTOR], rows[ROW_COUNT]
     for row, value in ((factor, 1.5), (count, 4.0)):
@@ -342,7 +293,6 @@ def test_t6_the_rows_of_the_raise_and_their_readers():
 
 
 def _row_value(monkeypatch, row, value):
-    """The stage reads ``defaults.csv`` with ``row`` of ``value`` (``"drop"``: no row)."""
     real = stage.load_defaults
 
     def rows():
@@ -376,9 +326,6 @@ def test_t6_a_bad_row_of_the_raise_ends_the_stage_before_hysys(
     value,
     said,
 ):
-    """T6: the rows of the raise are read when the stage reads ``defaults.csv``,
-    before its session, as the ramp's rows are: a bad one ends the stage there, no
-    HYSYS, no model call."""
     _row_value(monkeypatch, row, value)
     sessions: list = []
     factory = chain.hooks.loop["session_factory"]
@@ -395,9 +342,6 @@ def test_t6_a_bad_row_of_the_raise_ends_the_stage_before_hysys(
     assert sessions == [] and chain.hooks.loop["run_agent"].calls == []
 
 
-# -- guards: no raise, and the write log is today's line by line ---------------------
-
-
 def test_g1_with_the_count_row_at_0_no_raise_is_made():
     def no_raise(made):
         door = made[3]
@@ -411,8 +355,6 @@ def test_g1_with_the_count_row_at_0_no_raise_is_made():
 
 
 def test_g2_without_the_keyword_no_raise_is_made():
-    """G2: a rule's call that does not ask stops after both pairs as today, though a
-    raise would let it pass; ``reflux_raise=False`` gives the same."""
     made, off = _column(ratio_reach=_needs(3.0)), _column(ratio_reach=_needs(3.0))
     record = _call(made, in_order=True)
     assert record["error"]["code"] == cs.RAMP_STOPPED
@@ -423,9 +365,6 @@ def test_g2_without_the_keyword_no_raise_is_made():
 
 
 def test_g3_a_builders_call_and_a_final_half_make_no_raise():
-    """G3: a call without ``in_order`` (the builder's) keeps the pair it names and makes
-    no raise, though it asks; nor does a call of the final half (part ``column_final``
-    of the long order), which writes no start goal."""
     record, before, lines, before_lines = _with_and_without(
         {"ratio_reach": _needs(3.0)}, in_order=False
     )
@@ -447,8 +386,6 @@ def test_g3_a_builders_call_and_a_final_half_make_no_raise():
 
 
 def test_g4_a_first_ramp_that_goes_down_makes_no_raise():
-    """G4: the column reads a purity above the sheet's on its start pair, so the first
-    ramp goes down (made up: its steps never converge, the switch does)."""
     column = {
         "ratio_reach": lambda goal: 1.0,
         "rate_reach": 1.0,
@@ -463,8 +400,6 @@ def test_g4_a_first_ramp_that_goes_down_makes_no_raise():
 
 
 def test_g5_a_switch_to_purity_with_the_reflux_ratio_that_did_not_converge():
-    """G5: the last ramp on purity with the reflux ratio has no converged switch (made
-    up: no purity goal converges)."""
     record, before, lines, before_lines = _with_and_without(
         {"ratio_reach": _needs(3.0), "step_limit": 0.5}, in_order=True
     )
@@ -473,9 +408,6 @@ def test_g5_a_switch_to_purity_with_the_reflux_ratio_that_did_not_converge():
 
 
 def test_g6_a_raise_that_the_time_left_does_not_hold_is_not_made():
-    """G6: the time left holds no two writes and two runs once both pairs have stopped
-    (made up: short from the first read of the clock after today's last): the call
-    stops as today with ``out_of_time`` before the raise, and writes nothing more."""
     reads: list = []
     today = _column(ratio_reach=_needs(3.0))
     before = _call(today, in_order=True, time_left=lambda: reads.append(1) or 1e6)
@@ -498,8 +430,6 @@ def test_g6_a_raise_that_the_time_left_does_not_hold_is_not_made():
 
 
 def test_g7_a_raised_goal_above_the_slots_range_is_not_made():
-    """G7: the start goal of the reflux ratio is so high that 1.5 times it lies above
-    the slot's range (0.01 to 1000): no raise, the stop of today."""
     high = {**PARAMS, "start_goals": {"reflux_ratio": 700.0, "distillate_rate": 100.0}}
     record, before, lines, before_lines = _with_and_without(
         {"ratio_reach": _never}, params=high, in_order=True
@@ -509,8 +439,6 @@ def test_g7_a_raised_goal_above_the_slots_range_is_not_made():
 
 
 def test_g8_where_the_second_pair_passes_no_raise_is_made():
-    """G8: the ramp stops on purity with the reflux ratio and passes on purity with the
-    distillate rate (the path of whole cs4 and of the two opened sets): no raise."""
     record, before, lines, before_lines = _with_and_without(
         {"ratio_reach": _never, "rate_reach": 1.0}, in_order=True
     )
@@ -520,8 +448,6 @@ def test_g8_where_the_second_pair_passes_no_raise_is_made():
 
 
 def test_g8b_a_call_whose_first_purity_pair_holds_the_distillate_rate():
-    """Item 3 (b): a call whose first purity pair is purity with the distillate rate
-    has no pair after it; its ramp stops (made up), and no raise is made."""
     on_rate = {**PARAMS, "final_pair": ON_RATE}
     record, before, lines, before_lines = _with_and_without(
         {"ratio_reach": _needs(3.0)}, params=on_rate, in_order=True
@@ -534,8 +460,6 @@ def test_g9_through_the_stage_the_long_orders_rule_calls_ask_no_raise(
     long_chain,  # noqa: F811 - the long order tests' fixture
     monkeypatch,
 ):
-    """G9: the long order (parts ``column_start``, ``column_final``,
-    ``reaction_closed``) calls the column step without asking for the raise."""
     asked = _keywords(monkeypatch)
     code, out = long_run(long_chain)
     assert code == command.EXIT["ok"]

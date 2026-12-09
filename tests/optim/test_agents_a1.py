@@ -23,9 +23,9 @@ from tests.optim.agents_guard import (
 
 pytestmark = pytest.mark.usefixtures("no_live_llm")
 
-HAND_BOUND = 111.111  # a "hand-written bound" of the skeleton: it must reach no prompt
-PROSE_NUMBER = "123.456"  # a number inside a handle's written_as prose
-NOTE_NUMBER = "987.65"  # a number inside a note
+HAND_BOUND = 111.111
+PROSE_NUMBER = "123.456"
+NOTE_NUMBER = "987.65"
 
 OPERATIONS = {
     "HX-1": {"type": "heaterop", "feeds": ["S1"], "products": ["S2"]},
@@ -160,9 +160,6 @@ def run(inputs, tmp_path, *script, rows=ROWS, reader=None):
     return result, fake, ctx
 
 
-# -- the base folder -------------------------------------------------------------------------
-
-
 def test_load_base_inputs_reads_the_folder_and_the_skeleton(inputs):
     assert inputs.case_name == "madeup" and inputs.operations["TEE-1"].type == "teeop"
     assert inputs.base_reads["stream|S2|Temperature|C"] == 150.0
@@ -182,9 +179,6 @@ def test_a_changed_file_or_a_failed_gate_is_refused(tmp_path):
         a1.load_base_inputs(base)
 
 
-# -- accepted on try 1 ---------------------------------------------------------------------------
-
-
 def test_accepted_on_try_1_writes_a_complete_file(inputs, tmp_path):
     result, fake, ctx = run(inputs, tmp_path, good_answer())
     assert result.outcome.source == "llm" and result.outcome.tries == 1
@@ -199,7 +193,7 @@ def test_accepted_on_try_1_writes_a_complete_file(inputs, tmp_path):
     assert by_id["FL1_P"].provenance == "derived:a1 FL1_P" and by_id["FL1_P"].class_ == "guess"
     assert by_id["COL1_P"].opposed_by == () and by_id["COL1_reflux"].opposed_by == ()
     assert by_id["TEE1_split"].opposed_by == ("opex_MUSD_y", "s2_T_max")
-    assert by_id["FEED_ratio"].hysys_handle.written_as.endswith("kgmole/h")  # the handle is unchanged
+    assert by_id["FEED_ratio"].hysys_handle.written_as.endswith("kgmole/h")
     (n,) = file.structural_tier
     assert (n.lower, n.initial, n.upper) == (15.0, 20.0, 30.0)
     assert data["constraints"] == skeleton()["constraints"] and data["objectives"] == OBJECTIVES
@@ -227,9 +221,6 @@ def test_the_prompt_holds_no_bound_class_or_prose_of_the_skeleton(inputs, tmp_pa
     assert "note" not in data["constraints"][0]["read"]
     assert [r["row_id"] for r in data["handbook_rows"]] == ["T-HX", "SPLIT", "RR"]
     assert fake.calls[0]["images_b64"] == ()
-
-
-# -- each check once -------------------------------------------------------------------------
 
 
 def _with(change):
@@ -272,7 +263,7 @@ def test_each_check_is_fed_back_and_corrected(inputs, tmp_path, change, expected
 def test_an_unwritable_handle_is_refused_before_any_call(tmp_path):
     base = write_base(tmp_path / "base")
     data = skeleton()
-    data["variables"][1]["hysys_handle"] = {"object": "stream", "name": "S2", "member": "Pressure"}  # no setter
+    data["variables"][1]["hysys_handle"] = {"object": "stream", "name": "S2", "member": "Pressure"}
     path = tmp_path / "skeleton.json"
     path.write_text(json.dumps(data), encoding="utf-8")
     inputs = a1.load_base_inputs(base, path)
@@ -322,9 +313,6 @@ def test_a_slot_without_a_base_value_is_refused_and_the_reader_or_initial_serve(
     assert json.loads((tmp_path / "c" / a1.INPUT_FILE).read_text())["variables"][1]["base_source"] == "skeleton initial"
 
 
-# -- fallback, once per folder, no image -----------------------------------------------------
-
-
 def test_three_rejections_give_the_labelled_fallback(inputs, tmp_path):
     bad = _with(lambda a: _var(a, "HX1_T").update(lower=160.0))
     result, _, ctx = run(inputs, tmp_path, bad, bad, bad)
@@ -335,34 +323,31 @@ def test_three_rejections_give_the_labelled_fallback(inputs, tmp_path):
     assert {v["provenance"] for v in data["variables"]} == {"default:a1_fallback"}
     assert {v["class"] for v in data["variables"]} == {"guess"}
     assert {v["confidence"] for v in data["variables"]} == {a1.FALLBACK_CONFIDENCE}
-    assert (by_id["HX1_T"]["lower"], by_id["HX1_T"]["upper"]) == (50.0, 400.0)  # the row's range
+    assert (by_id["HX1_T"]["lower"], by_id["HX1_T"]["upper"]) == (50.0, 400.0)
     assert (by_id["TEE1_split"]["lower"], by_id["TEE1_split"]["upper"]) == (0.05, 0.95)
     assert (by_id["COL1_reflux"]["lower"], by_id["COL1_reflux"]["upper"]) == (1.0, 5.0)
-    # no handbook range: held at its base value, with no span invented (amendment 18, K8)
     for vid, base in (("FL1_P", 500.0), ("FEED_ratio", 2.0)):
         assert by_id[vid]["opposed_by"] == [] and vid in result.held_by_fallback, vid
         assert (by_id[vid]["lower"], by_id[vid]["initial"], by_id[vid]["upper"]) == (
             a1.held_bounds(base)[0], base, a1.held_bounds(base)[1]), vid
         assert by_id[vid]["upper"] - by_id[vid]["lower"] <= 2e-6 * base, vid
-    (stages,) = data["structural_tier"]  # held: the neighbouring whole numbers
+    (stages,) = data["structural_tier"]
     assert (stages["lower"], stages["initial"], stages["upper"]) == (19.0, 20.0, 21.0)
-    assert by_id["COL1_P"]["opposed_by"] == []  # held in the skeleton: still held
+    assert by_id["COL1_P"]["opposed_by"] == []
     assert by_id["HX1_T"]["opposed_by"] == [o["id"] for o in OBJECTIVES]
     (record,) = read_records(ctx.log_dir)
     assert record["source"] == "fallback" and record["fallback_reason"] == "rejected_3"
 
 
 def test_the_fallback_holds_each_variable_that_no_handbook_range_bounds(inputs, tmp_path):
-    rows = (ROWS[3],)  # only a "temperature span" row: a range of no slot's own quantity
+    rows = (ROWS[3],)
     result, _, _ = run(inputs, tmp_path, llm.LLMError("x"), llm.LLMError("x"), llm.LLMError("x"), rows=rows)
     assert result.outcome.fallback_reason == "llm_error"
     by_id = {v["id"]: v for v in result.variables_json["variables"]}
-    # no span from that row, no +-25 % (amendment 18, K8): each is held at its base value
     for vid, base in (("HX1_T", 150.0), ("FL1_P", 500.0), ("TEE1_split", 0.2), ("COL1_reflux", 2.0), ("FEED_ratio", 2.0)):
         assert by_id[vid]["opposed_by"] == [] and vid in result.held_by_fallback, vid
         assert (by_id[vid]["lower"], by_id[vid]["upper"]) == a1.held_bounds(base), vid
         assert by_id[vid]["initial"] == base, vid
-    # nothing is left to search, and the layer's own check of the file says so
     assert result.fallback_problems == ("no variable is kept: keep at least one",)
 
 
@@ -383,9 +368,6 @@ def test_the_schema_is_strict_and_closed(inputs):
     assert ids == ["HX1_T", "FL1_P", "TEE1_split", "COL1_reflux", "COL1_P", "FEED_ratio"]
     no_structural = a1.build_schema([s for s in slots if not s.structural])
     assert "structural" not in no_structural["properties"] and strict_schema_problems(no_structural) == []
-
-
-# -- the handbook table ----------------------------------------------------------------------
 
 
 def test_load_handbook_checks_the_marker_and_the_columns(tmp_path):
@@ -411,22 +393,16 @@ def test_the_skeleton_is_not_changed(inputs, tmp_path):
     assert inputs.skeleton == before
 
 
-# -- the shipped handbook table --------------------------------------------------------------
-
-
 def test_the_shipped_table_loads_and_every_row_is_general_and_cited():
     rows = a1.load_handbook()
     assert 20 <= len(rows) <= 40
     for row in rows:
         assert row.marker == "DEFAULT" and row.source and "PDF p." in row.locator
         text = " ".join(str(v) for k, v in row.__dict__.items() if k != "row_id")
-        # no row tied to a unit of a drawing (a tag such as "X-201") or to a named case
         assert not re.search(r"\b[A-Z]{1,3}-\d{2,4}[A-Z]?\b", text), text
         assert row.unit_kind in {"valve", "pump", "compressor", "heater", "cooler", "air_cooler", "column", "any"}
     kinds = {row.unit_kind for row in rows}
     assert {"heater", "cooler", "compressor", "column", "any"} <= kinds
-    # the fallback's old half-width row (slot "temperature_span") is gone (amendment 18, K8);
-    # the minimum approach stays as a row shown with an outlet temperature
     assert not any(row.slot == "temperature_span" for row in rows)
     assert any(row.slot == "outlet_temperature" and row.unit == "K" and row.typical for row in rows)
 
@@ -437,8 +413,8 @@ def test_a_row_beside_the_slot_may_be_cited_without_its_range_and_another_unit_m
     approach = next(r for r in rows if r.slot == "outlet_temperature" and r.unit == "K")
 
     def shipped(answer, row_id):
-        _var(answer, "HX1_T").update(handbook_row=row_id)  # bounds 100-250, outside steam's range
-        _var(answer, "TEE1_split").update({"handbook_row": None, "class": "guess"})  # no made-up rows
+        _var(answer, "HX1_T").update(handbook_row=row_id)
+        _var(answer, "TEE1_split").update({"handbook_row": None, "class": "guess"})
 
     ok = _with(lambda a: shipped(a, steam.row_id))
     result, _, _ = run(inputs, tmp_path, ok, rows=rows)
@@ -454,15 +430,11 @@ def test_the_fallback_with_the_shipped_table_holds_a_temperature_that_no_range_b
     rows = a1.load_handbook()
     result, _, _ = run(inputs, tmp_path, llm.LLMError("x"), llm.LLMError("x"), llm.LLMError("x"), rows=rows)
     by_id = {v["id"]: v for v in result.variables_json["variables"]}
-    # the shipped rows beside a heater's outlet temperature are utilities and approaches,
-    # not a range of the outlet temperature itself: held at its base value (K8)
     assert by_id["HX1_T"]["opposed_by"] == [] and "HX1_T" in result.held_by_fallback
     assert (by_id["HX1_T"]["lower"], by_id["HX1_T"]["upper"]) == a1.held_bounds(150.0)
 
 
 def test_a_range_that_does_not_hold_the_base_value_bounds_nothing(inputs, tmp_path):
-    # the made-up heater row covers 50 to 400 C; a base value of 450 C lies outside it, so
-    # the row is not widened to reach it (no span invented): the slot is held (K8)
     data = skeleton()
     base = tmp_path / "base_hot"
     reads = {**BASE_READS, "stream|S2|Temperature|C": 450.0}

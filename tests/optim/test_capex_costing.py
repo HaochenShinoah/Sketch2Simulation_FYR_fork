@@ -169,7 +169,6 @@ def settings():
                 "source": "Turton worked example or recorded assumption",
             }
         )
-    # Synthetic Cp0=1000 USD for every purchase, with real selected size ranges.
     classes = {
         compressor: ("kW", 450, 3000),
         motor: ("kW", 75, 2600),
@@ -267,7 +266,6 @@ def observed_pressure(side, value):
 
 @pytest.fixture
 def study_costs(settings):
-    """Synthetic full-study binding; native measurements are at the reference feed."""
     settings["sizing"]["vessel_L_over_D"] = scalar(3, "-")
     rows = settings["capex_inputs"]["sizing"]
     for row in rows:
@@ -580,7 +578,6 @@ def test_study_turton_drum_geometry_is_reproduced_only_with_independent_fixture_
     for tag, length, diameter in [("V-101", 5.595, 1.865), ("V-103", 2.956, 0.985)]:
         assert sizes[tag]["length_m"] == pytest.approx(length, abs=0.0005)
         assert sizes[tag]["diameter_m"] == pytest.approx(diameter, abs=0.0005)
-    # Turton's S17 (2.8 bar) and S18 (2.9 bar) cannot establish the study vessel pressure.
     study.ports["V-103", "LiquidProduct"].readings["pressure_kPa_abs"] = (
         cap.Observation(290, "S18", 290, "kPa absolute")
     )
@@ -822,7 +819,6 @@ def test_phase_subsets_admit_only_independently_supported_quantities(
         quantity, unit, extensive = _PHASE_FIXTURE[key]
         gas[quantity] = _phase_qty(raw[key], unit, extensive=extensive)
     has_volume = any(basis <= supplied for basis in _POSITIVE_VOLUME_BASES)
-    # Zero/zero rates cannot supply a density or molecular weight.
     density_bases = (
         _POSITIVE_DENSITY_BASES if target_flow else ({"rho"}, {"molar_rho", "mw"})
     )

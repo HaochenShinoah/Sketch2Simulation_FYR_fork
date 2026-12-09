@@ -13,7 +13,6 @@ VARIABLES = (
     VariableView("b", "kPa", "heuristic", 100.0, 300.0, 200.0, True),
     VariableView("c", "-", "hard", 0.0, 1.0, 0.25, False),
 )
-"""Three made-up candidates: two searched, one held."""
 
 
 def row(
@@ -28,8 +27,6 @@ def row(
     rungs: Sequence[tuple[int, str, str]] = (),
     ended: str | None = None,
 ) -> dict[str, Any]:
-    """One hand-made ledger row. ``crash`` adds G1's two events, a crash and a restart
-    ``reopened`` with ``restart_pid``; such a row failed stage 1 with ``com_error``."""
     if crash:
         ok, label = False, label or "com_error"
     gate = (
@@ -86,8 +83,6 @@ class FakeLedger:
 
 
 class FakeEvaluator:
-    """``evaluate`` stores the next scripted row (a served request returns a stored row)."""
-
     def __init__(
         self, rows: Iterable[Mapping[str, Any]] = (), script: Iterable[Any] = ()
     ) -> None:
@@ -105,7 +100,7 @@ class FakeEvaluator:
         item = self.script.pop(0)
         if isinstance(item, BaseException):
             raise item
-        if isinstance(item, int):  # served: the stored row with this eval_id
+        if isinstance(item, int):
             stored = next(r for r in self.ledger.rows if r["eval_id"] == item)
             return SimpleNamespace(row=dict(stored), served=True)
         stored = dict(item)
@@ -117,8 +112,6 @@ class FakeEvaluator:
 
 
 class FakeSession:
-    """The members of ``HysysSession`` that A4 uses."""
-
     open_timeout_s = 120.0
 
     def __init__(self, *, fail: str | None = None) -> None:
@@ -132,7 +125,6 @@ class FakeSession:
 
     @contextlib.contextmanager
     def deadline(self, seconds: float) -> Iterator[None]:
-        """``HysysSession.deadline``: here it only records the seconds of each block."""
         self.deadlines.append(seconds)
         yield
 
@@ -153,9 +145,6 @@ class FakeSession:
 
 
 class ScriptedDecider:
-    """A fake decider: each call takes the next item (an ``A4Decision``, an exception to
-    raise, or a callable of (trigger, state)); it records what it was asked."""
-
     def __init__(self, *items: Any) -> None:
         self.items = list(items)
         self.asked: list[tuple[Any, Any]] = []
@@ -192,13 +181,6 @@ def request(origin: str = "densify") -> Any:
 
 
 class FakeHarness:
-    """``run_agent`` and ``record_outcome`` with the signatures of B-S2's harness
-    (``BRIEF_B-S2_agents.md`` section 7; ``_harness.py`` at 936acd9), for the tests until
-    the harness is merged. Each try takes the next scripted answer (a dict, or an
-    exception: a failed model call); the answer goes through ``validate``; the problems of
-    a refused try are put into the next prompt, as the harness does; after three failed
-    tries the labelled fallback, with the reason of the last try. No model is called."""
-
     MAX_TRIES = 3
 
     def __init__(self, *answers: Any) -> None:
@@ -276,10 +258,6 @@ class FakeHarness:
 
 
 class RecordingHarness(FakeHarness):
-    """The fake harness, writing in ``ctx.log_dir`` the files that B-S2's harness writes
-    there (``model_pin.json``, ``llm_calls.jsonl``, ``A4_<call_id>.json``), with ``live``
-    false: no model is called, so ``check_a4``'s line 4 finds no live try."""
-
     MODEL = "stand-in-model"
 
     def run_agent(self, *, ctx: Any, **kwargs: Any) -> Any:
@@ -334,7 +312,6 @@ class RecordingHarness(FakeHarness):
 
 
 def answer(action: str = "continue", **kwargs: Any) -> dict[str, Any]:
-    """A well-formed answer of A4's schema (every key present)."""
     out = {
         "action": action,
         "reset_mode": None,
@@ -350,16 +327,12 @@ def answer(action: str = "continue", **kwargs: Any) -> dict[str, Any]:
 
 
 def e1(tmp_path: Any, **kwargs: Any) -> tuple[Any, Any]:
-    """E1 on the fake HYSYS backend, built as ``test_evaluator.build`` builds it (its
-    stand-in variables file and settings); no number is written here."""
     from .test_evaluator import build
 
     return build(tmp_path, **kwargs)
 
 
 def at_fraction(evaluator: Any, fraction: float, origin: str = "screening") -> Any:
-    """A request at the base point with the first searched candidate moved to
-    ``fraction`` of its interval: a point of the stand-in without a number of a case."""
     from sketch2sim.optim.evaluator import Request
 
     x = dict(evaluator.base_request().x)
@@ -378,7 +351,6 @@ def opens(backend: Any) -> int:
 
 
 def kill_own(backend: Any) -> int:
-    """End the fake backend's own process, as the identity-checked kill would."""
     pid = backend.pid
     backend.table.kill(pid, backend.table.processes[pid].started)
     return pid
@@ -387,8 +359,6 @@ def kill_own(backend: Any) -> int:
 def killing(
     evaluate: Callable[[Any], Any], evaluator: Any, backend: Any, after: int
 ) -> Callable[[Any], Any]:
-    """``evaluate`` that ends the backend's process once, before the call that follows
-    ``after`` stored search rows (the stand-in of a crash; the drill is step 5's)."""
     done: list[int] = []
 
     def call(request: Any) -> Any:
@@ -401,8 +371,6 @@ def killing(
 
 
 class Clock:
-    """A clock that a decider can move."""
-
     def __init__(self) -> None:
         self.now = 0.0
 

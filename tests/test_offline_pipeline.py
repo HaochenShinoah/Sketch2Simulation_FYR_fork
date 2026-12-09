@@ -33,7 +33,6 @@ def test_pipeline_offline_cs1(fake_llm, repo_cwd, tmp_path):
     )
     result = run_pipeline(cfg)
 
-    # every LLM-backed step ran exactly once, in order
     assert [c["label"] for c in fake_llm.calls] == [
         "descriptor",
         "description_validator",
@@ -55,20 +54,17 @@ def test_pipeline_offline_cs1(fake_llm, repo_cwd, tmp_path):
         "product_streams",
     ]
 
-    # the instruction files reach the two coding agents verbatim
     inst_text = Path(inst_files[0]).read_text(encoding="utf-8").strip()
     conf_text = Path(conf_files[0]).read_text(encoding="utf-8").strip()
     assert inst_text in fake_llm.calls[4]["user_prompt"]
     assert conf_text in fake_llm.calls[5]["user_prompt"]
     assert "[INSTRUCTIONS START]" in fake_llm.calls[4]["user_prompt"]
 
-    # Basis prompt carries the RAG knowledge base for every feed material
     basis_prompt = fake_llm.calls[3]["user_prompt"]
     assert "Feed materials:\n- Crude oil\n- water\n- Demulsifier agent" in basis_prompt
     assert "Mixture_name: Crude Oil" in basis_prompt
     assert "Mixture_name: Demulsifier Agent" in basis_prompt
 
-    # logs and outputs
     logs = tmp_path / "logs"
     for name in [
         "step0_run_config.json",
@@ -86,7 +82,7 @@ def test_pipeline_offline_cs1(fake_llm, repo_cwd, tmp_path):
         assert (logs / name).exists(), name
 
     final = Path(result.combined_path).read_text(encoding="utf-8")
-    ast.parse(final)  # valid Python
+    ast.parse(final)
     for marker in [
         "# === Step 1:",
         "# === Step 2:",
@@ -100,7 +96,6 @@ def test_pipeline_offline_cs1(fake_llm, repo_cwd, tmp_path):
     assert 'case_name = "Crude_Oil_Desalting"' in final
     assert 'property_package = "PengRob"' in final
     assert "FILL_" not in final
-    # all units and streams of the normalised structure are instantiated
     structure = json.loads(
         (logs / "step4C_splitting_points_normalized.json").read_text()
     )
@@ -110,7 +105,6 @@ def test_pipeline_offline_cs1(fake_llm, repo_cwd, tmp_path):
         for stream in structure[group]:
             assert f'add_stream("{stream["id"]}", ' in final
     assert re.search(r'connect\("ELECTROSTATIC_SEPARATOR", "S7", "vapour_out"\)', final)
-    # the template's helper layer survived the basis splice
     assert final.count("# === Step 3b: HYSYS COM helpers") == 1
     assert "def add_unit(" in final and "def connect_column_feed(" in final
     assert "finish_connections(" in final and "save_case(" in final

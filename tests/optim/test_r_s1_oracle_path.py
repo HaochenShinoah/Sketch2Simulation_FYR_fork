@@ -9,8 +9,6 @@ BENCH_RECORD = Path("tools/hysys_probes/results/probe16_cs4_oracle.json")
 
 
 def _code_strings(path: Path) -> list[str]:
-    """Every string constant of a module's code that is not a docstring: a bare string statement (a module, class,
-    function or attribute docstring) is left out."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
     docstrings = {id(node.value) for node in ast.walk(tree)
                   if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)}
@@ -30,15 +28,13 @@ def test_the_bench_module_holds_the_path_and_a_set_attribute_overrides_it(monkey
 
     assert sx.ORACLE_RECORD_PATH == BENCH_RECORD
     assert sx.oracle_record_path() == BENCH_RECORD
-    assert str(sx.oracle_record_path()) == str(BENCH_RECORD)  # the match report's field reads as before
+    assert str(sx.oracle_record_path()) == str(BENCH_RECORD)
     copy = tmp_path / "copy_of_the_record.json"
-    monkeypatch.setattr(sm, "ORACLE_RECORD_PATH", copy)  # as the frozen run drivers of D1 do
+    monkeypatch.setattr(sm, "ORACLE_RECORD_PATH", copy)
     assert sx.oracle_record_path() == copy
 
 
 def test_a_frozen_run_driver_still_reads_and_sets_the_attribute(tmp_path) -> None:
-    """The run drivers of D1 (frozen) read the attribute, set it to a copy around a run, and set the value they read
-    back; step D1 reads the copy in between (``_read_oracle`` returns nothing for a missing file)."""
     from sketch2sim.optim import specification_exec as sx
 
     previous = sm.ORACLE_RECORD_PATH

@@ -353,7 +353,6 @@ def test_vehicle_native_prefix_and_phase_two_stay_diagnostic(tmp_path, monkeypat
         compare_multiobjective,
     )
 
-    # Pass the native result and ledger to the consumer without repairing any fields.
     roster = {(evidence["arm"], evidence["seed"]): evidence["input_sha256"]}
     report = compare_multiobjective(
         [BenchmarkRun(record, rows, True)], expected=roster, budget=400
@@ -380,7 +379,6 @@ def test_vehicle_native_prefix_and_phase_two_stay_diagnostic(tmp_path, monkeypat
         source["eval_id"] <= record["design_prefix_end_eval_id"]
         for source in report["reference_sources"]
     )
-    # The observed stopping count does not replace the pre-run limit of the experiment.
     with pytest.raises(ValueError, match="budget|limit"):
         compare_multiobjective(
             [BenchmarkRun(record, rows, True)], expected=roster, budget=len(paid)
@@ -483,8 +481,6 @@ def test_vehicle_reports_observed_cap_disposition_in_native_axes(monkeypatch, ca
 
     import scipy.optimize
 
-    # Keep the real analytical observations, native constraint reads, and stored rows.
-    # Only the fifth cap and the solver's two-call final-radius exit are prescribed.
     def prescribed_caps(rows, objectives, frame, required):
         return {objectives[0].id: cap}
 

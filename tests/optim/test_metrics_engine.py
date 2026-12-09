@@ -61,7 +61,6 @@ def frozen(cs4_workbook: Path) -> dict:
 
 @pytest.fixture
 def earlier_settings(frozen):
-    """A frozen pre-OpEx input, independent of which complete workbook now ships."""
     for machine in ("compressor", "pump"):
         frozen["sizing"].pop(f"electric_drive_efficiency_{machine}", None)
     for name in ("toluene", "hydrogen"):
@@ -92,7 +91,6 @@ def frozen_drives(frozen):
 
 
 def _cs4_arithmetic_settings(data: dict) -> dict:
-    """K's approved 13 values (28 Nov); the arithmetic uses no transaction category."""
     result = _with_drives(data, compressor=0.90, pump=0.86)
     for level, latent in (
         ("HP Steam", 1699.3),
@@ -478,7 +476,6 @@ class TestConfigurationIdentity:
         )
         assert a.configuration_sha256 == b.configuration_sha256
         assert a.read_plan() == b.read_plan()
-        # Bed order is the reactor's physical sequence.
         reordered["units"]["R-101"]["beds"].reverse()
         reversed_beds = metrics_engine.MetricsEngine(
             settings=frozen, plan=_plan(reordered, credited=["S16", "S17", "S19"])
@@ -493,7 +490,6 @@ class TestConfigurationIdentity:
         digest = engine.configuration_sha256
         raw = _raw(oracle, 1.0)
         first = engine(results=raw, utilities=_utilities(plan), settings=frozen)
-        # Caller-owned mappings can still change after construction.
         plan.beds["R-101"] = ("other bed",)
         plan.molecular_weights["Hydrogen"] = 200.0
         frozen["sizing"]["tray_spacing_m"]["value"] = 3.0
@@ -549,7 +545,7 @@ class TestCall:
         ]
         assert f["recovery"] == [metrics_engine.FLAG_RECOVERY]
         assert all(isinstance(v, list) and v == sorted(v) and v for v in f.values())
-        json.dumps(out, allow_nan=False)  # plain JSON
+        json.dumps(out, allow_nan=False)
 
     def test_ledger_derived_gives_none_for_the_shipped_case(
         self, frozen, manifest, oracle
@@ -701,7 +697,7 @@ class TestCall:
         self, frozen_drives, manifest, oracle, exponent, active
     ):
         for name in ("LP Steam", "MP Steam", "HP Steam"):
-            frozen_drives["utilities"][name]["latent_heat_kJ_kg"] = 2000.0  # synthetic
+            frozen_drives["utilities"][name]["latent_heat_kJ_kg"] = 2000.0
         hp = frozen_drives["utilities"]["HP Steam"]
         hp.update(pressure_barg=None, by=exponent)
         plan = _plan(manifest)
@@ -724,7 +720,7 @@ class TestCall:
 
         plan = replace(_plan(manifest), units=("R-101",))
         row = metrics.correlation_row(frozen, "Pressure vessels: Vertical")
-        row.update(B1=1.0, B2=2.0, F_M=1.0)  # synthetic applied only in this test
+        row.update(B1=1.0, B2=2.0, F_M=1.0)
         engine = metrics_engine.MetricsEngine(settings=frozen, plan=plan)
         out = engine(
             results=_raw(oracle, 1.0), utilities=_utilities(plan), settings=frozen
@@ -752,8 +748,6 @@ class TestDriveEfficiency:
                 assert key != "basis", "E2 read the hydrogen transaction basis"
                 return super().__getitem__(key)
 
-        # C0 has already frozen an unmodified copy of the shipped numerical rows.
-        # Keep its stored identity and forbid reading the reporting label from E2.
         guarded = GuardedPrice()
         guarded.data = frozen["prices"]["hydrogen"]
         frozen["prices"]["hydrogen"] = guarded
@@ -776,8 +770,6 @@ class TestDriveEfficiency:
     def test_probe11_cs4_whole_feed_and_three_credits_with_both_drive_scenarios(
         self, frozen, manifest, oracle
     ):
-        # Archived probe-11 JSON is arithmetic input on its recorded basis.
-        # N13's independent predictions use the approved conversion rows.
         approved = _cs4_arithmetic_settings(frozen)
         unity = _with_drives(approved, compressor=1.0, pump=1.0)
         plan = _plan(manifest, credited=["S16", "S17", "S19"])
@@ -931,7 +923,6 @@ class TestPurgePotential:
                 ].items()
             }
             out = engine(results=raw, utilities=_utilities(plan), settings=frozen)
-            # Stoichiometric prediction from the old probe-11 JSON, at reference feed.
             assert out["e2_breakdown"]["co2e_kg_h"][
                 "purge_combustion"
             ] == pytest.approx(6094.896987375 * scale, abs=1e-8)
@@ -1077,8 +1068,6 @@ class TestReadPlan:
     def test_the_reads_the_fake_serves_pass_through_the_gate_reader(
         self, frozen_drives, manifest
     ):
-        # The fake backend, a session on it, the gate's live reader: the read plan's
-        # entries for what the fake serves become constraints.Read and are read.
         backend = fake.FakeHysys()
         base = "C:/fake/cs4_base.hsc"
         backend.add_case(base)
@@ -1173,8 +1162,6 @@ class TestObjectivePreflight:
     def costable_case(self, frozen, manifest):
         from sketch2sim.optim import metrics
 
-        # Reuse the synthetic vessel correlation of test_item_costing_flags_reach_the_engine_report.
-        # Uninstalled classes retain their shipped missing factors.
         metrics.correlation_row(frozen, "Pressure vessels: Vertical").update(
             B1=1.0, B2=2.0, F_M=1.0
         )
@@ -1523,7 +1510,6 @@ class TestObjectivePreflight:
     ):
         from sketch2sim.optim import metrics, sizing
 
-        # The existing floating-head fixture in test_sizing supplies the costing rows.
         name = "Heat exchangers: Floating head"
         metrics.correlation_row(frozen, name).update(B1=1.63, B2=1.66, F_M=1.0)
         plan = replace(_plan(manifest, credited=()), units=("E-102",))
@@ -1536,7 +1522,6 @@ class TestObjectivePreflight:
         assert "capex_MUSD" not in engine.missing_by_objective
         raw = _scaled_cs4_raw(oracle, plan)
         inlet, outlet = sizing.CS4_EXCHANGER_STREAMS["E-102"]
-        # A synthetic physical row exercises each sign of the terminal differences.
         raw["stream_T_C"] = {inlet: 120.0, outlet: 85.0}
         good = engine(results=raw, utilities=_utilities(plan), settings=frozen)
         assert good["metrics"]["capex_MUSD"] > 0

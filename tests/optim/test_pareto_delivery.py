@@ -35,7 +35,7 @@ def _store(path, record):
 
 
 class UnitGeneration(VerificationGeneration):
-    """Explicit upstream stand-in for isolated numeric and filesystem tests."""
+    pass
 
 
 @pytest.fixture(autouse=True)
@@ -53,8 +53,6 @@ def _unit_generation_seam(monkeypatch):
 
 
 class Search:
-    """F1 delivery in isolation. Genuine producer custody is tested separately below."""
-
     def __init__(self, root: Path, settings: dict, values=()):
         identity = search_identity("a" * 64, cs4_json(), settings)
         self.folder = root / "search" / identity.search_id
@@ -100,7 +98,7 @@ class Search:
                 tolerances="reporting",
                 eval_id=len(values) + i,
                 scale_factor=2.75,
-                derived={"tac_MUSD_y": -9000},  # deliberately stale: F1 must recompute
+                derived={"tac_MUSD_y": -9000},
                 e2_breakdown={
                     "capex_by_unit_MUSD": {
                         "R": {
@@ -373,7 +371,6 @@ def test_historical_selection_is_read_only_until_explicit_rerender(tmp_path, fro
     case = Search(tmp_path, frozen, [(1, 10, 50), (10, 1, 50)])
     settings = _change(frozen, "run.weights.capex_MUSD", 9.0)
     out = case.publish(settings)
-    # Reproduce the previous F1 format for a genuine disagreement between the readings.
     selection = dict(out.selection)
     del selection["weight_convention"], selection["estimator_disclosure"]
     selection.update(
@@ -406,8 +403,6 @@ def test_delivery_carries_every_estimator_difference_from_its_verification(
 
     @dataclass(frozen=True)
     class DisclosedResult(VerificationResult):
-        """Detached X23 result supplied by the unit-generation fixture."""
-
         estimator_disclosure: dict = field(default_factory=dict)
 
     case = Search(tmp_path, frozen, [(2, 5, 80), (2.01, 5, 80)])
@@ -656,7 +651,6 @@ def test_rule_findings_keep_source_and_do_not_change_front(frozen, tmp_path):
 def test_normal_verification_feeds_delivery_then_read_only_weight_rerender(
     tmp_path, frozen, monkeypatch
 ):
-    """Use X23's inert E1 port with real SearchRecord, Ledger, A11b and C0 settings."""
     from sketch2sim.optim.pareto_verification import verify_front
 
     from . import test_pareto_verification as standin
@@ -898,7 +892,6 @@ def test_live_e1_owner_can_present_without_reacquiring_its_lock(tmp_path):
 
 
 def _produced_case(tmp_path, frozen, monkeypatch, *, raw_slack=5e-324):
-    """A genuine stopped E3 search on X23's inert process-shaped evaluator."""
     from .test_pareto_verification import produced_nominal
 
     monkeypatch.setenv("TORCH_EXTENSIONS_DIR", str(tmp_path / "torch-extensions"))

@@ -97,9 +97,6 @@ class Obj:
 
 
 class RefusingTee(Obj):
-    """A stand-in for HYSYS in try P7-1 (a split of exactly (1, 0) refused without an error, the fractions then read
-    back empty): this tee refuses any split with a fraction of exactly 0."""
-
     def __setattr__(self, name, value):
         if name == "SplitsValue" and any(float(v) == 0.0 for v in value):
             return
@@ -184,7 +181,7 @@ def test_a_full_try_on_stand_ins_writes_every_value_and_the_step_record(setup) -
     run = tmp / "runs" / "c_r-s1_p7_test"
     record = json.loads((run / "probe23b_record.json").read_text(encoding="utf-8"))
     assert all(w["ok"] for w in record["bench_writes"]) and record["marker_removed"] is True
-    assert any(w["origin"].get("pass") == "refined" for w in record["bench_writes"]) is False  # stand-in reads are unknown
+    assert any(w["origin"].get("pass") == "refined" for w in record["bench_writes"]) is False
     assert (run / "steps" / "1_reaction.json").exists() and len(calls) == 1
     assert record["reactions"]["sha256"] and not (tmp / "notes" / "HYSYS_IN_USE_R-S1.md").exists()
     assert record["saved_case"]["sha256"]

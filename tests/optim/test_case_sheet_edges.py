@@ -61,7 +61,6 @@ def _row_of(book: Path, sheet: str, column: str, value: Any) -> int:
 
 
 def _rewrite(book: Path, member: str, change: Callable[[str], str]) -> None:
-    """Change one part of the workbook's zip file, as a hand or another tool might."""
     with zipfile.ZipFile(book) as source:
         parts = [(info, source.read(info.filename)) for info in source.infolist()]
     with zipfile.ZipFile(book, "w", zipfile.ZIP_DEFLATED) as target:
@@ -69,9 +68,6 @@ def _rewrite(book: Path, member: str, change: Callable[[str], str]) -> None:
             if info.filename == member:
                 data = change(data.decode("utf-8")).encode("utf-8")
             target.writestr(info, data)
-
-
-# -- paths and partial writes (reader C) ---------------------------------------------------
 
 
 def test_to_json_refuses_an_out_that_is_a_file(tmp_path, capsys):
@@ -82,7 +78,6 @@ def test_to_json_refuses_an_out_that_is_a_file(tmp_path, capsys):
 
 
 def test_to_json_refuses_a_folder_that_holds_a_file_of_its_names(tmp_path, capsys):
-    # the workbook holds no reaction, and the folder holds a reactions file of its own
     book = _book(tmp_path, capsys, examples.answers_example())
     out = tmp_path / "out"
     out.mkdir()
@@ -218,9 +213,6 @@ def test_the_converter_reads_json_as_strictly_as_the_loaders_do(tmp_path, data):
     assert ours == theirs
 
 
-# -- files that are not workbooks; the formats of a cell (readers A and B) -----------------
-
-
 def test_a_workbook_is_read_whatever_its_file_is_named(tmp_path, capsys):
     book = _book(tmp_path, capsys, examples.answers_example())
     for name in ("case.xls", "case"):
@@ -239,7 +231,6 @@ def test_a_file_that_is_no_workbook_is_refused_as_such(tmp_path, capsys):
 
 
 def test_check_reads_only_the_cells_that_the_file_holds(tmp_path, capsys):
-    # a style on the sheet's last cell makes the used range the whole sheet
     book = _book(tmp_path, capsys, examples.answers_example())
     wb = openpyxl.load_workbook(book)
     wb["values"]["XFD1048576"].number_format = "0.00"
@@ -250,7 +241,6 @@ def test_check_reads_only_the_cells_that_the_file_holds(tmp_path, capsys):
 
 
 def test_check_refuses_a_number_in_a_built_in_format_that_openpyxl_does_not_know(tmp_path, capsys):
-    # id 30 is a date format of an East Asian locale; openpyxl reads it as General
     assert 30 not in BUILTIN_FORMATS
     book = _book(tmp_path, capsys, examples.answers_example())
     wb = openpyxl.load_workbook(book)
@@ -281,9 +271,6 @@ def test_check_refuses_a_format_that_hides_a_number(tmp_path, capsys):
     wb["values"]["G2"].number_format = ";;;"
     wb.save(book)
     assert _run(capsys, "check", str(book)) == (3, [{"code": "number_format", "sheet": "values", "cell": "G2"}])
-
-
-# -- texts that a cell cannot hold (readers A and B) ----------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -331,7 +318,6 @@ def test_check_refuses_spaces_at_the_end_of_a_reference_and_an_escape_in_a_text(
     assert code == 3
     assert {"code": "spaces", "sheet": "columns", "cell": "D2", "rule": tables.RULES["spaces"]} in lines
     assert {"code": "text", "sheet": "values", "cell": "C3", "rule": tables.RULES["text"]} in lines
-    # a prose cell (the rate law's form) may hold spaces at its ends
     assert not [line for line in lines if line.get("sheet") == "reactions"]
 
 
@@ -345,9 +331,6 @@ def test_the_cell_rules_of_a_text(tmp_path):
     assert tables.cell_problem(cat.TEXT, note, " \u3000 ") == "blank_text"
     assert tables.cell_problem(cat.TEXT, note, "a" * (tables.TEXT_LIMIT + 1)) == "text"
     assert tables.cell_problem(cat.TEXT, note, "a\tb\nc") is None
-
-
-# -- keys given twice, rows that nothing names, empty cells (readers A, B and C) ------------
 
 
 def test_check_names_a_limit_a_question_and_a_column_given_twice(tmp_path, capsys):
@@ -424,19 +407,12 @@ def test_a_loader_problem_at_an_empty_cell_names_that_cell(tmp_path, capsys):
     assert not out.exists()
 
 
-# -- numbers (reader A) --------------------------------------------------------------------
-
-
 def test_a_negative_zero_comes_back_as_zero_and_is_named_by_its_place(tmp_path, capsys):
     answers = examples.answers_example()
     answers["values"][2]["value"] = -0.0
     a = _write(tmp_path / "answers.json", answers)
     assert _run(capsys, "roundtrip", "--answers", str(a)) == (
         0, [{"code": "number_type", "file": "answers", "where": "values[2].value"}])
-
-
-# -- key order (exit 6), the limits absence (exit 7), and the refusals that stay ------------
-# (the advising session's rulings of 20:36, 21:04 and 21:11, amendment 128, A.9 and A.20)
 
 
 def _reversed(mapping: dict[str, Any]) -> dict[str, Any]:
@@ -507,7 +483,6 @@ def test_from_json_writes_the_twin_at_6_and_its_record_counts_the_two_kinds(tmp_
     book, record = tmp_path / "case.xlsx", tmp_path / "sheet_conversion.json"
     assert _run(capsys, "from-json", *argv, "--record", str(record), str(book)) == (6, [*_FOUND, _COUNTS])
     assert json.loads(record.read_text(encoding="ascii"))["listed"] == {"key_order": 2, "absent_key": 0}
-    # the twin holds the keys in the formats' order: 6 against its files, 0 against that order
     assert _run(capsys, "compare", "--workbook", str(book), *argv) == (6, [*_FOUND, _COUNTS])
     plain = _argv(_folder(tmp_path, "plain"), examples.answers_example(), examples.reactions_full())
     assert _run(capsys, "compare", "--workbook", str(book), *plain) == (0, [])
@@ -520,7 +495,6 @@ def test_a_reactions_file_without_limits_ends_with_exit_7_and_gets_its_twin(tmp_
     book, record = tmp_path / "case.xlsx", tmp_path / "sheet_conversion.json"
     assert _run(capsys, "from-json", *argv, "--record", str(record), str(book)) == (7, [_ABSENT, _ONE_ABSENCE])
     assert json.loads(record.read_text(encoding="ascii"))["listed"] == {"key_order": 0, "absent_key": 1}
-    # the twin holds an empty list of limits: 7 against its file, 0 against a file that gives one
     assert _run(capsys, "compare", "--workbook", str(book), *argv) == (7, [_ABSENT, _ONE_ABSENCE])
     given = _argv(_folder(tmp_path, "empty"), examples.answers_example(), _empty_limits())
     assert _run(capsys, "compare", "--workbook", str(book), *given) == (0, [])
@@ -538,7 +512,6 @@ def test_keys_in_another_order_with_the_limits_absence_end_with_exit_7(tmp_path,
 
 
 def test_a_null_list_of_limits_stays_refused(tmp_path, capsys):
-    # only the absence of the key is given exit 7 (the ruling of 21:11, item 2)
     reactions = examples.reactions_full()
     reactions["limits"] = None
     argv = _argv(tmp_path, examples.answers_example(), reactions)
@@ -555,7 +528,6 @@ def test_another_difference_wins_over_key_order(tmp_path, capsys):
     book = _original_book(tmp_path, capsys)
     assert _run(capsys, "compare", "--workbook", str(book), *argv) == (
         4, [*_FOUND, {"code": "differs", "file": "answers", "where": "values[2].value"}, _COUNTS])
-    # a refusal of the file wins too: nothing is compared
     answers, reactions = _shuffled()
     answers["values"][0][MARK] = 1
     position = len(answers["values"][0]) - 1
@@ -570,7 +542,6 @@ def test_another_difference_wins_over_the_limits_absence(tmp_path, capsys):
     argv = _argv(tmp_path, answers, _no_limits())
     assert _run(capsys, "compare", "--workbook", str(book), *argv) == (
         4, [_ABSENT, {"code": "differs", "file": "answers", "where": "values[2].value"}, _ONE_ABSENCE])
-    # a refusal of the file wins too: nothing is compared, and from-json writes no twin
     answers = examples.answers_example()
     answers["values"][0][MARK] = 1
     position = len(answers["values"][0]) - 1
@@ -582,10 +553,6 @@ def test_another_difference_wins_over_the_limits_absence(tmp_path, capsys):
 
 
 def test_the_two_loaders_on_shuffled_keys_and_on_the_two_absences(tmp_path):
-    # amendment 128's condition (A.9), on made-up files: read_reactions reads shuffled keys
-    # and a file without limits as the formats' forms; load_answers hands each object's keys
-    # on in the file's order and keeps an absent value apart from null; the basis stage
-    # writes the files as it reads them into its prompt (W-S1's note, Requests, items 2, 3)
     read = reaction_step.read_reactions
     shuffled = _reversed(examples.reactions_full())
     shuffled["reactions"][0] = _reversed(shuffled["reactions"][0])
@@ -612,7 +579,6 @@ def test_the_two_loaders_on_shuffled_keys_and_on_the_two_absences(tmp_path):
 
 
 def test_the_order_of_a_mapping_of_names_is_kept(tmp_path, capsys):
-    # a composition's and a reaction's components are rows, and rows keep their order
     answers = examples.answers_example()
     answers["values"][1]["value"] = _reversed(answers["values"][1]["value"])
     reactions = examples.reactions_full()
@@ -623,7 +589,6 @@ def test_the_order_of_a_mapping_of_names_is_kept(tmp_path, capsys):
 
 
 def test_a_default_entry_without_its_value_key_is_refused_with_its_rule_and_gets_no_twin(tmp_path, capsys):
-    # code reads the missing key otherwise than null (the ruling of 21:11, item 3)
     answers = examples.answers_example()
     assert answers["values"][4]["source"] == "DEFAULT"
     del answers["values"][4]["value"]
@@ -634,7 +599,6 @@ def test_a_default_entry_without_its_value_key_is_refused_with_its_rule_and_gets
     assert _run(capsys, "from-json", "--answers", str(a), str(book)) == refused
     assert not book.exists()
     assert _run(capsys, "roundtrip", "--answers", str(a)) == refused
-    # with keys in another order and the limits absence, the refusal still wins
     shuffled, reactions = _shuffled()
     del shuffled["values"][4]["value"]
     del reactions["limits"]
@@ -642,7 +606,6 @@ def test_a_default_entry_without_its_value_key_is_refused_with_its_rule_and_gets
     assert _run(capsys, "from-json", *argv, str(book)) == refused
     assert not book.exists()
     assert _run(capsys, "roundtrip", *argv) == refused
-    # compare converts no file: a workbook of the null form differs from it (exit 4)
     twin = _book(_folder(tmp_path, "twin"), capsys, examples.answers_example())
     assert _run(capsys, "compare", "--workbook", str(twin), "--answers", str(a)) == (
         4, [{"code": "extra", "file": "answers", "where": "values[4].value"}])

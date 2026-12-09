@@ -42,7 +42,6 @@ def result(
     finish: str = "completed",
     duration_s: float = 0.01,
 ) -> llm.LLMResult:
-    """An ``LLMResult`` as the fork's model layer returns it (a dict becomes JSON text)."""
     return llm.LLMResult(
         text=json.dumps(text) if isinstance(text, dict) else text,
         model=model,
@@ -57,12 +56,10 @@ def result(
 
 
 class ScriptedModel:
-    """A fake ``llm.complete``: one script item per try, every call recorded."""
-
     def __init__(self, *script: Any):
         self.script = list(script)
         self.calls: list[dict[str, Any]] = []
-        self.release = threading.Event()  # for items that block until the test ends
+        self.release = threading.Event()
 
     def __call__(self, model, system_prompt, user_prompt, **kwargs) -> llm.LLMResult:
         self.calls.append(
@@ -82,9 +79,6 @@ class ScriptedModel:
         return item
 
     def block(self, then: Any) -> Callable[[ScriptedModel], Any]:
-        """A script item that waits until ``release`` is set (past any deadline of a
-        test), then answers ``then``."""
-
         def waiter(fake: ScriptedModel) -> Any:
             fake.release.wait(10.0)
             return result(then) if isinstance(then, (str, dict)) else then

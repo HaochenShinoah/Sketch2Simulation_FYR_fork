@@ -17,7 +17,6 @@ from sketch2sim.optim.settings import SettingsError, load_settings
 
 from .conftest import WorkbookEditor
 
-# The rules' own message texts (workbook.py).
 FORMULA = "type the value itself (C0 never evaluates formulas)"
 A_DATE = "a date where a number belongs"
 SCALED = "a number format that divides the shown number by 1000 or more"
@@ -26,8 +25,6 @@ ERROR_VALUE = "Excel error value"
 NOT_A_PERIOD = "is not a date (YYYY, YYYY-MM or YYYY-MM-DD)"
 
 CARBON = "tbl_reference_carbon_prices"
-# '3-4' typed into a General cell by zh-CN Excel: serial 46085 (2026-03-04 in the
-# 1900 date system) under the bare built-in id 58, which openpyxl does not know.
 SERIAL = 46085
 
 
@@ -38,12 +35,10 @@ def refused(path: Path) -> list[str]:
 
 
 def has(problems: list[str], where: str, phrase: str) -> bool:
-    """Whether a problem about the cell or range ``where`` carries ``phrase``."""
     return any(p.startswith(f"{where}: ") and phrase in p for p in problems)
 
 
 def stored(path: Path, sheet: str, ref: str):
-    """The cell as openpyxl reads it back from the saved file: what C0 sees."""
     wb = openpyxl.load_workbook(path)
     try:
         return wb[sheet][ref]
@@ -51,24 +46,12 @@ def stored(path: Path, sheet: str, ref: str):
         wb.close()
 
 
-# ---------------------------------------------------------------------------
-# Rewriting the saved .xlsx: the encodings only Excel writes
-# ---------------------------------------------------------------------------
-
 _MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 _DOC_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 _PKG_REL = "http://schemas.openxmlformats.org/package/2006/relationships"
 
 
 class ExcelXml:
-    """Rewrite XML parts of a saved .xlsx in place, as Excel would have saved them.
-
-    openpyxl writes inline strings, plain formulas and custom number formats;
-    Excel also writes shared strings, shared / array / data-table formulas and
-    bare built-in number-format ids. :meth:`cell` replaces one stored ``<c>``
-    element, so the cell must hold a value first (set it with WorkbookEditor).
-    """
-
     def __init__(self, path: Path):
         self.path = Path(path)
 
@@ -117,7 +100,6 @@ class ExcelXml:
         t: str | None = None,
         num_fmt_id: int | None = None,
     ) -> None:
-        """Store ``<c r=ref t=t>content</c>``, keeping its style unless restyled."""
         part = self._sheet_part(sheet)
         xml = self._text(part)
         found = re.findall(rf'<c\s[^>]*?\br="{ref}"[^>]*?(?:/>|>.*?</c>)', xml, re.S)
@@ -135,12 +117,10 @@ class ExcelXml:
         self._put(part, xml.replace(found[0], f"<c {attributes}>{content}</c>"))
 
     def shared_string(self, text: str) -> int:
-        """Add a string to the shared-string table; return its index."""
         self.strings.append(text)
         return len(self.strings) - 1
 
     def date1904(self) -> None:
-        """Switch the workbook to the 1904 date system (old Excel for Mac)."""
         workbook, count = re.subn(
             r"<workbookPr\b", '<workbookPr date1904="1"', self._text("xl/workbook.xml")
         )
@@ -148,9 +128,8 @@ class ExcelXml:
         self._put("xl/workbook.xml", workbook)
 
     def _add_cell_format(self, num_fmt_id: int) -> int:
-        """Append a cell format with a bare built-in number-format id; return its index."""
         styles = self._text("xl/styles.xml")
-        assert f'<numFmt numFmtId="{num_fmt_id}"' not in styles  # bare: no format code
+        assert f'<numFmt numFmtId="{num_fmt_id}"' not in styles
         block = re.search(r"<cellXfs\b[^>]*>(.*?)</cellXfs>", styles, re.S)
         assert block is not None
         index = len(re.findall(r"<xf\b", block.group(1)))
@@ -165,7 +144,6 @@ class ExcelXml:
         return index
 
     def _add_shared_strings(self) -> None:
-        # openpyxl writes inline strings, so the saved file has no table yet.
         assert "xl/sharedStrings.xml" not in self.parts
         items = "".join(
             f'<si><t xml:space="preserve">{escape(s)}</t></si>' for s in self.strings
@@ -194,11 +172,6 @@ class ExcelXml:
         )
 
 
-# ---------------------------------------------------------------------------
-# (a) Encodings only Excel writes
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize("format_id", [58, 31])
 def test_a_number_under_a_bare_east_asian_date_format_is_refused_as_a_date(
     cs4_workbook, format_id
@@ -212,7 +185,6 @@ def test_a_number_under_a_bare_east_asian_date_format_is_refused_as_a_date(
 
 
 def _fx_date_serial(path: Path, format_id: int) -> tuple[str, str]:
-    """Store the date serial under a bare format id in the first row's fx_date."""
     with WorkbookEditor(path) as wb:
         label = wb.wide_rows(CARBON)[0]["label"]
         cell = wb.set_wide(CARBON, {"label": label}, "fx_date", SERIAL)
@@ -246,8 +218,8 @@ def test_the_fx_date_serial_is_read_in_the_workbooks_1904_date_system(cs4_workbo
 @pytest.mark.parametrize("text", ["", "   "])
 def test_a_shared_string_that_is_empty_or_spaces_is_a_blank_cell(cs4_workbook, text):
     with WorkbookEditor(cs4_workbook) as wb:
-        purity = wb.long_cell("run", "purity_min").coordinate  # required number
-        tax = wb.set("economics", "tax_rate", 0.25).coordinate  # optional number
+        purity = wb.long_cell("run", "purity_min").coordinate
+        tax = wb.set("economics", "tax_rate", 0.25).coordinate
     with ExcelXml(cs4_workbook) as xlsx:
         index = xlsx.shared_string(text)
         xlsx.cell("run", purity, f"<v>{index}</v>", t="s")
@@ -297,18 +269,13 @@ def test_the_refusal_of_an_array_formula_quotes_its_formula(cs4_workbook):
     assert has(refused(cs4_workbook), f"optimizer!{seed}", "formula '=1+1'")
 
 
-# ---------------------------------------------------------------------------
-# (b) Number formats
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("key", "value", "number_format", "why"),
     [
-        ("salvage_MUSD", 5_000_000, "#,##0.0,,", SCALED),  # shown as 5.0 (MUSD)
-        ("salvage_MUSD", 5_000, "0.00,", SCALED),  # shown as 5.00
+        ("salvage_MUSD", 5_000_000, "#,##0.0,,", SCALED),
+        ("salvage_MUSD", 5_000, "0.00,", SCALED),
         ("interest_rate", 0.1, "0.0%_)", PERCENT),
-        ("interest_rate", 0.1, '0.0"%"', PERCENT),  # 0.1 shown as 0.1%
+        ("interest_rate", 0.1, '0.0"%"', PERCENT),
     ],
 )
 def test_a_number_shown_through_a_scaling_format_is_refused(
@@ -339,11 +306,6 @@ def test_a_percent_format_on_a_cell_that_holds_no_number_is_accepted(
     assert loaded.data["economics"]["interest_rate"]["value"] == 0.1
 
 
-# ---------------------------------------------------------------------------
-# (c) A cell of only spaces is blank
-# ---------------------------------------------------------------------------
-
-
 def test_a_value_of_spaces_on_a_required_number_row_is_routed_like_a_text_row(
     cs4_workbook,
 ):
@@ -369,11 +331,6 @@ def test_a_grown_table_row_holding_only_spaces_is_skipped(cs4_workbook):
         wb.add_row("tbl_u_by_service", {"source": "  "})
     loaded = load_settings(cs4_workbook)
     assert len(loaded.data["sizing"]["u_by_service_W_m2K"]) == services
-
-
-# ---------------------------------------------------------------------------
-# (d) Hidden sheets, (e) Excel error values
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("state", ["hidden", "veryHidden"])
@@ -407,13 +364,7 @@ def test_an_excel_error_value_is_refused_in_a_text_or_number_cell(
     )
 
 
-# ---------------------------------------------------------------------------
-# (f) The Table frame
-# ---------------------------------------------------------------------------
-
-
 def _rename_column(wb: WorkbookEditor, table_name: str, old: str, new: str) -> None:
-    """Rename a Table column as Excel does: the header cell and the Table's column."""
     ws, table = wb.table(table_name)
     min_col, min_row, _, _ = range_boundaries(table.ref)
     for offset, column in enumerate(table.tableColumns):
@@ -454,7 +405,7 @@ def test_a_renamed_column_header_is_refused_as_a_missing_column(cs4_workbook):
 
 def test_a_duplicate_column_header_is_refused(cs4_workbook):
     with WorkbookEditor(cs4_workbook) as wb:
-        _rename_column(wb, "tbl_run", "category", "note ")  # 'note' once stripped
+        _rename_column(wb, "tbl_run", "category", "note ")
         ws, table = wb.table("tbl_run")
         min_col, min_row, max_col, _ = range_boundaries(table.ref)
         note = next(
@@ -468,7 +419,7 @@ def test_a_duplicate_column_header_is_refused(cs4_workbook):
 def test_a_table_moved_to_another_sheet_is_refused(cs4_workbook):
     with WorkbookEditor(cs4_workbook) as wb:
         sizing, table = wb.table("tbl_u_by_service")
-        optimizer = wb.wb["optimizer"]  # the optimizer table ends above this table
+        optimizer = wb.wb["optimizer"]
         min_col, min_row, max_col, max_row = range_boundaries(table.ref)
         for row in range(min_row, max_row + 1):
             for col in range(min_col, max_col + 1):
@@ -516,11 +467,6 @@ def test_a_deleted_table_is_refused_as_missing(cs4_workbook):
     assert has(problems, "sizing", "the Table 'tbl_u_by_service' is missing")
 
 
-# ---------------------------------------------------------------------------
-# (g) fx_date
-# ---------------------------------------------------------------------------
-
-
 def _set_fx_date(path: Path, value, number_format: str) -> tuple[str, str]:
     with WorkbookEditor(path) as wb:
         label = wb.wide_rows(CARBON)[0]["label"]
@@ -532,8 +478,8 @@ def _set_fx_date(path: Path, value, number_format: str) -> tuple[str, str]:
 @pytest.mark.parametrize(
     ("typed", "number_format", "read"),
     [
-        (2025, "General", "2025"),  # a year retyped in a General cell
-        ("2026-10", "@", "2026-10"),  # a month stays a month, not 2026-10-01
+        (2025, "General", "2025"),
+        ("2026-10", "@", "2026-10"),
         ("2024-02-29", "@", "2024-02-29"),
     ],
 )
@@ -552,11 +498,6 @@ def test_fx_date_refuses_a_month_or_a_day_that_does_not_exist(cs4_workbook, type
     )
 
 
-# ---------------------------------------------------------------------------
-# (h) A formatted empty cell far away
-# ---------------------------------------------------------------------------
-
-
 def test_a_formatted_empty_cell_far_away_neither_refuses_nor_slows_the_load(
     cs4_workbook,
 ):
@@ -566,11 +507,6 @@ def test_a_formatted_empty_cell_far_away_neither_refuses_nor_slows_the_load(
     start = time.perf_counter()
     load_settings(cs4_workbook)
     assert time.perf_counter() - start < 5.0
-
-
-# ---------------------------------------------------------------------------
-# (i) One pass per layer
-# ---------------------------------------------------------------------------
 
 
 def test_cell_problems_come_first_and_relation_problems_once_every_cell_reads(

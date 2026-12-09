@@ -13,8 +13,6 @@ from sketch2sim.optim.case_sheet import commands, examples, selfcheck
 from sketch2sim.optim.spec_loop import answers as answers_loader
 
 PIN_CELL = {"sheet": "case", "cell": "E2"}
-# the fixed names of case-to-json (amendment 227, 227.3 item 3), written out here rather than
-# taken from the constant under test
 CASE_OUT_NAMES = ("source.json", "answers.json", "reactions.json", "drawing.json", "sheet_conversion.json")
 
 
@@ -31,7 +29,6 @@ def _run(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, list[dict
 
 
 def _case(tmp_path: Path) -> tuple[Path, Path, dict[str, Any]]:
-    """The made-up source file and answers file, the answers pinned to the source's bytes."""
     source = _write(tmp_path / "source.json", examples.source_sheet())
     answers = examples.answers_example()
     answers["source_sheet_sha256"] = hashlib.sha256(source.read_bytes()).hexdigest()
@@ -54,16 +51,12 @@ def _record(folder: Path) -> dict[str, Any]:
     return json.loads((folder / "sheet_conversion.json").read_text(encoding="ascii"))
 
 
-# -- from-json and compare with --empty-pin -------------------------------------------------
-
-
 def test_from_json_with_empty_pin_leaves_the_cell_empty_and_its_record_says_so(tmp_path, capsys):
     _, answers_path, _ = _case(tmp_path)
     record = tmp_path / "record.json"
     book = _book(tmp_path, capsys, answers_path, "--record", str(record), "--empty-pin")
     assert _pin_cell(book) is None
     assert json.loads(record.read_text(encoding="ascii"))["source_sheet_sha256_cell"] == "left empty"
-    # without the flag the cell holds the typed pin, and the record does not name it
     other, record_2 = tmp_path / "other", tmp_path / "record_2.json"
     other.mkdir()
     typed = other / "case.xlsx"
@@ -75,7 +68,6 @@ def test_from_json_with_empty_pin_leaves_the_cell_empty_and_its_record_says_so(t
 def test_compare_leaves_the_pin_out_only_with_empty_pin(tmp_path, capsys):
     _, answers_path, _ = _case(tmp_path)
     book = _book(tmp_path, capsys, answers_path, "--empty-pin")
-    # one line names the key that is left out; it changes no exit code (amendment 228, 228.3 item 3)
     not_compared = {"code": "not_compared", "file": "answers", "where": "source_sheet_sha256",
                     "rule": commands.RULE_EMPTY_PIN}
     assert _run(capsys, "compare", "--workbook", str(book), "--answers", str(answers_path), "--empty-pin") == (
@@ -89,11 +81,7 @@ def test_compare_with_empty_pin_refuses_a_workbook_whose_pin_is_typed(tmp_path, 
     book = _book(tmp_path, capsys, answers_path)
     assert _run(capsys, "compare", "--workbook", str(book), "--answers", str(answers_path), "--empty-pin") == (
         3, [{"code": "typed_pin", **PIN_CELL, "rule": commands.RULE_EMPTY_PIN}])
-    # without the flag the typed pin is compared as any key
     assert _run(capsys, "compare", "--workbook", str(book), "--answers", str(answers_path)) == (0, [])
-
-
-# -- to-json and case-to-json with the source file -----------------------------------------
 
 
 @pytest.mark.parametrize("command", ["to-json", "case-to-json"])
@@ -103,7 +91,6 @@ def test_an_empty_pin_is_filled_from_the_source_file_at_its_place(tmp_path, caps
     out = tmp_path / "out"
     argv = [str(book)] if command == "to-json" else ["--case-workbook", str(book)]
     assert _run(capsys, command, *argv, "--out", str(out), "--source-sheet", str(source)) == (0, [])
-    # the filled pin stands where a typed one stands (after status): the file comes back byte for byte
     assert (out / "answers.json").read_bytes() == commands.dump(answers)
     record = _record(out)
     assert record["command"] == command
@@ -138,8 +125,6 @@ def test_a_typed_pin_of_another_file_is_refused_at_its_cell_and_nothing_is_writt
 
 @pytest.mark.parametrize("command", ["to-json", "case-to-json"])
 def test_a_typed_pin_in_upper_case_letters_is_refused_at_its_cell(tmp_path, capsys, command):
-    # the compare stays exact, as the chain's is: a hash is written in lower-case letters (amendment
-    # 234, 234.4 item 6 (d))
     source, answers_path, answers = _case(tmp_path)
     book = _book(tmp_path, capsys, answers_path)
     wb = openpyxl.load_workbook(book)
@@ -178,8 +163,6 @@ def test_an_empty_pin_with_a_source_file_that_is_not_json_or_missing_is_refused(
 
 @pytest.mark.parametrize("command", ["to-json", "case-to-json"])
 def test_an_empty_pin_is_not_filled_from_a_file_that_is_not_a_source_sheet(tmp_path, capsys, command):
-    # the answers file itself given as the source file: the source format's check names its
-    # places and the loader's code words, never a text of the check
     _, answers_path, answers = _case(tmp_path)
     book = _book(tmp_path, capsys, answers_path, "--empty-pin")
     out = tmp_path / "out"
@@ -192,8 +175,6 @@ def test_an_empty_pin_is_not_filled_from_a_file_that_is_not_a_source_sheet(tmp_p
     assert len(lines) == len({json.dumps(line, sort_keys=True) for line in lines})
     assert {line["loader_code"] for line in lines} <= set(answers_loader.ERRORS)
     assert not out.exists()
-    # the same file under a typed pin that names it: the pin is the user's word for the file,
-    # and the source format is the chain's check
     answers["source_sheet_sha256"] = hashlib.sha256(answers_path.read_bytes()).hexdigest()
     (tmp_path / "typed").mkdir()
     typed = _book(tmp_path / "typed", capsys, _write(tmp_path / "typed" / "answers.json", answers))
@@ -209,14 +190,12 @@ def test_an_empty_pin_without_a_source_file_stays_a_refusal(tmp_path, capsys):
     assert _run(capsys, "to-json", str(book), "--out", str(out)) == (
         3, [{"code": "answers_loader", **PIN_CELL, "file": "answers", "where": "source_sheet_sha256",
              "loader_code": "format"}])
-    # the folder that the command made is removed with what it wrote
     assert not out.exists()
 
 
 def test_the_pin_fill_and_the_source_lines_fill_go_together(tmp_path, capsys):
     source, answers_path, answers = _case(tmp_path)
     book = _book(tmp_path, capsys, answers_path, "--empty-pin")
-    # empty every source_ref cell as well: both fills come from the one source file
     wb = openpyxl.load_workbook(book)
     for ws in wb.worksheets:
         for cell in ws[1]:
@@ -230,7 +209,6 @@ def test_the_pin_fill_and_the_source_lines_fill_go_together(tmp_path, capsys):
     assert (out / "answers.json").read_bytes() == commands.dump(answers)
     record = _record(out)
     assert record["source_sheet_sha256_cell"] == "filled"
-    # each entry that comes from the drawing or from the user's answer, in the file's order
     wanted = [entry["id"] for _, entry in answers_loader.iter_entries(answers)
               if entry.get("source") in ("drawing", "answer")]
     assert wanted and record["filled_source_ref"] == wanted
@@ -253,9 +231,6 @@ def test_case_to_json_writes_the_reactions_file_where_the_workbook_holds_a_react
     assert [entry["file"] for entry in record["outputs"]] == ["answers.json", "reactions.json"]
     assert record["loaders"] == {"answers": "load_answers: accepted", "reactions": "read_reactions: accepted"}
     assert record["source_sheet_sha256_cell"] == "filled"
-
-
-# -- case-to-json: its folder and its arguments ----------------------------------------------
 
 
 @pytest.mark.parametrize("name", CASE_OUT_NAMES)
@@ -293,9 +268,6 @@ def test_case_to_json_without_one_of_its_files_is_a_usage_error(capsys, argv):
         cli.main(["case-to-json", *argv])
     assert stop.value.code == 2
     assert capsys.readouterr().out.splitlines()[-1] == json.dumps({"code": "usage"})
-
-
-# -- the self-check ---------------------------------------------------------------------------
 
 
 def test_the_self_check_covers_both_ways_of_the_pin():

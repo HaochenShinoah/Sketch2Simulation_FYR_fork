@@ -23,8 +23,8 @@ def _line(seq, kind, name, member, value, unit, source, ref, ok=True, back=True)
 LOG = [
     _line(1, "stream", "FEED-X", "Temperature", 41.0, "C", "answer", "ans-1"),
     _line(2, "stream", "FEED-X", "Pressure", 300.0, "kPa", "answer", "ans-2"),
-    _line(3, "heater", "HX-Q", "OutletTemperature", 120.0, "C", "llm", "c1", ok=False),  # failed, then
-    _line(4, "heater", "HX-Q", "OutletTemperature", 125.0, "C", "llm", "c1"),  # written again
+    _line(3, "heater", "HX-Q", "OutletTemperature", 120.0, "C", "llm", "c1", ok=False),
+    _line(4, "heater", "HX-Q", "OutletTemperature", 125.0, "C", "llm", "c1"),
     _line(5, "column", "COL-Q", "RefluxRatio", 2.5, "-", "DEFAULT", "COLUMN-R"),
     _line(6, "stream", "FEED-X", "MolarFlow", 77.0, "kmol/h", "drawing", "d-3"),
     _line(7, "column", "COL-Q", "SpecActive", 1, "-", "repair", "switch_pair"),
@@ -76,8 +76,8 @@ def test_a_consistent_run_prints_one_table_per_origin(tmp_path, capsys):
     assert text.count("| PASS |") == 4
     assert "## user sheet (`answer`): 2" in text
     assert "## agent estimate (`llm`): 1" in text and "| 125.0 |" in text and "| 120.0 |" not in text
-    assert "## user answer added after a failure (`user_added`): 0" in text  # always printed
-    assert "## saved web page" not in text  # an origin without values is left out
+    assert "## user answer added after a failure (`user_added`): 0" in text
+    assert "## saved web page" not in text
     rows = list(csv.DictReader(open(out / "values_by_origin.csv", encoding="utf-8")))
     assert [r["source"] for r in rows] == ["answer", "answer", "drawing", "DEFAULT", "llm", "repair"]
     assert rows[2]["name_in_tables"] == "drawing label" and rows[2]["ref"] == "d-3"
@@ -86,7 +86,7 @@ def test_a_consistent_run_prints_one_table_per_origin(tmp_path, capsys):
 
 def test_a_value_that_is_not_the_last_good_write_fails(tmp_path, capsys):
     values = _values(LOG)
-    values[0] = {**values[0], "value": 42.0}  # the hand-over note says 42, the door wrote 41
+    values[0] = {**values[0], "value": 42.0}
     run = make_run(tmp_path, values=values)
     assert vo.main([str(run)]) == 1
     text = capsys.readouterr().out
@@ -109,7 +109,7 @@ def test_hash_counts_and_coverage_mismatches_fail(tmp_path, capsys):
     run2 = make_run(tmp_path / "b", counts={"answer": 2, "llm": 1})
     assert vo.main([str(run2)]) == 1
     assert "origin_counts" in capsys.readouterr().out
-    run3 = make_run(tmp_path / "c", values=_values(LOG)[:-1])  # the switch is missing from values
+    run3 = make_run(tmp_path / "c", values=_values(LOG)[:-1])
     assert vo.main([str(run3)]) == 1
     assert "column/COL-Q/SpecActive: written and read back, but not in values" in capsys.readouterr().out
 
@@ -139,8 +139,6 @@ def test_an_entry_of_values_that_is_no_object_fails_and_a_bad_log_is_refused(tmp
     assert "cannot be read (UnicodeDecodeError)" in capsys.readouterr().err
 
 
-# -- the section feed (amendment 12, 12.2, item 10) and the cold seeds (amendment 11, 11.3) --------
-
 ANSWERS = {
     "format": "s2s-answers-1",
     "values": [
@@ -161,7 +159,7 @@ def make_section_run(root: Path, *, remark=vo.SECTION_REMARK, log=None, sha=None
     handover["remark"] = remark
     handover["chain"]["user_sheet"] = {"answers_sha256": sha or hashlib.sha256(answers.read_bytes()).hexdigest()}
     (run / "base" / "handover.json").write_text(json.dumps(handover), encoding="utf-8")
-    written = "sheet/answers.json"  # relative: found from a folder above the run folder
+    written = "sheet/answers.json"
     argv = ["--answers", written] if argv_style == "pair" else [f"--answers={written}"]
     (run / "run_case_command.json").write_text(json.dumps({"argv": ["--kind", "development", *argv]}), encoding="utf-8")
     return run, answers
@@ -174,7 +172,7 @@ def test_a_section_run_prints_the_section_feed_in_its_own_row(tmp_path, capsys):
     text = capsys.readouterr().out
     assert text.count("| PASS |") == 5
     assert f"## {vo.SECTION_ROW} (`answer`): 2" in text
-    assert "## user sheet (`answer`): 1" in text  # the value at a unit stays a user-sheet value
+    assert "## user sheet (`answer`): 1" in text
     assert "| ans-1 |" in text.split("## user sheet")[0] and "| ans-9 |" in text.split("## user sheet")[1]
     rows = {r["ref"]: r["row"] for r in csv.DictReader(open(out / "values_by_origin.csv", encoding="utf-8"))}
     assert rows["ans-1"] == rows["ans-2"] == vo.SECTION_ROW and rows["ans-9"] == ""
@@ -201,7 +199,7 @@ def test_a_section_run_with_another_sheet_fails_and_without_a_sheet_is_refused(t
     assert "is not found; pass --answers" in capsys.readouterr().err
     moved = tmp_path / "elsewhere.json"
     moved.write_text(json.dumps(ANSWERS), encoding="utf-8")
-    assert vo.main([str(run2), "--answers", str(moved)]) == 0  # the same bytes, named by hand
+    assert vo.main([str(run2), "--answers", str(moved)]) == 0
     capsys.readouterr()
 
 
@@ -228,8 +226,8 @@ def test_cold_seeds_are_counted_by_origin_rule_and_the_recycle_step(tmp_path, ca
 def test_cold_seeds_by_the_recycle_steps_record_and_the_chains_recorded_sheet(tmp_path, capsys):
     seed = [
         {**_line(8, "material_stream", "TEAR-E", "Temperature", 60.0, "C", "rule", "x"), "by": "rule"},
-        {**_line(9, "recycle", "RCY-1", "MaxIterations", 20, "-", "rule", "y"), "by": "step:recycle"},  # no stream
-        {**_line(10, "material_stream", "TEAR-G", "Pressure", 90.0, "kPa", "rule", "z"), "by": "rule"},  # outside
+        {**_line(9, "recycle", "RCY-1", "MaxIterations", 20, "-", "rule", "y"), "by": "step:recycle"},
+        {**_line(10, "material_stream", "TEAR-G", "Pressure", 90.0, "kPa", "rule", "z"), "by": "rule"},
     ]
     run = make_run(tmp_path, log=[*LOG, *seed])
     steps = run / "loop" / BUILD / "steps"
@@ -237,7 +235,6 @@ def test_cold_seeds_by_the_recycle_steps_record_and_the_chains_recorded_sheet(tm
     (steps / "3_recycle.json").write_text(json.dumps({"step": "recycle", "n": 3, "write_seq": [8, 9]}), encoding="utf-8")
     assert vo.main([str(run)]) == 0
     assert "written by the recycle step): 1 value(s) on 1 stream(s)." in capsys.readouterr().out
-    # the sheet: the path that the chain recorded under inputs.answers wins over argv
     run2, answers = make_section_run(tmp_path / "s")
     command = json.loads((run2 / "run_case_command.json").read_text(encoding="utf-8"))
     command["argv"] = ["--answers", "no/such/answers.json"]

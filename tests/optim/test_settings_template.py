@@ -56,8 +56,6 @@ SECTION_10_COLUMNS = {
                            "mode", "C1", "C2", "C3", "source"],
     "tbl_capex_sizing": ["scope", "item_or_service", "quantity", "value", "unit",
                          "required_F", "basis", "source"],
-    # the schemas name the utilities columns loosely ("supply and return
-    # temperature or pressure", "efficiency with its heating_value basis")
     "tbl_utilities": ["utility", "hysys_utility_tag", "price_method", "supply_T_C",
                       "return_T_C", "pressure_barg", "a0", "a1", "ax", "at", "b0", "b1",
                       "by", "bt", "x_quantity", "x_min", "x_max", "price", "unit",
@@ -86,10 +84,9 @@ SECTION_10_DEFAULTS = {
                   "cobyqa_radius_final": 0.001, "hv_plateau_pct": 1.0, "hv_window": 30,
                   "eval_timeout_s": 60, "seed": 0},
 }  # fmt: skip
-# the run inputs with no default (run_name is required; a blank one is refused)
 RUN_BLANK = ["run_name", "production_target", "product_name", "purity_min", "notes",
              "answers_file"]  # fmt: skip
-UTILITIES = {  # name -> price method (fixed per row)
+UTILITIES = {
     "LP Steam": "ulrich_vasudevan",
     "MP Steam": "ulrich_vasudevan",
     "HP Steam": "ulrich_vasudevan",
@@ -98,13 +95,6 @@ UTILITIES = {  # name -> price method (fixed per row)
     "Electricity": "market",
     "Fired Heat": None,
 }
-# W13: the two tray efficiencies with their shipped values, and what the source of
-# each row has to say: the ranges are rule 4 of Turton's Table 11.14, checked in
-# the full text of the 4th edition on 2026-11-26; an efficiency is a set value and
-# never a search variable. The distillation row ships 0.6 with three sources in
-# the book for this column and is not flagged (decision 15 (2) of the plan,
-# section 9.7; facts file section 17.5, finding 1); the absorption row's 0.15 is a
-# project choice inside its range.
 TRAY_EFFICIENCIES = {
     "tray_efficiency_distillation": 0.6,
     "tray_efficiency_absorption": 0.15,
@@ -117,7 +107,6 @@ TRAY_SOURCE_PHRASES = (
     "checked in the full text",
     "never a search variable",
 )
-# what the source says about the shipped value itself, row by row
 TRAY_SHIPPED_PHRASES = {
     "tray_efficiency_distillation": (
         "the shipped 0.6 is the efficiency Turton assumes for T-101 of cs4",
@@ -139,7 +128,7 @@ def template():
 
 @pytest.fixture(scope="module")
 def bench_template():
-    from .a_s2_helpers import BENCH_WORKBOOK  # part P12b: cs4's rows, bench input
+    from .a_s2_helpers import BENCH_WORKBOOK
 
     wb = openpyxl.load_workbook(BENCH_WORKBOOK)
     yield wb
@@ -168,7 +157,6 @@ def long_values(wb, sheet):
 
 
 def values_to_check(wb) -> list[str]:
-    """The readme's list of the values still to be checked against their sources."""
     rows = wb["readme"].iter_rows(min_col=1, max_col=2, values_only=True)
     for title, _ in rows:
         if isinstance(title, str) and title.startswith("Values to check"):
@@ -176,7 +164,7 @@ def values_to_check(wb) -> list[str]:
     else:
         raise AssertionError("the readme sheet has no list of values to check")
     lines = []
-    for title, line in rows:  # the lines follow their title, down to a blank row
+    for title, line in rows:
         if title is not None or line is None:
             break
         lines.append(line)
@@ -226,8 +214,8 @@ def test_the_bracketed_defaults_of_section_10(template):
     assert run["run_name"]["required"] is True
     assert long_values(template, "economics")["tax_rate"]["value"] is None
     optimizer = long_values(template, "optimizer")
-    assert optimizer["eval_timeout_s"]["unit"] == "s"  # B7; the 60 s placeholder
-    assert "tr_collapses" not in optimizer  # deleted by A14b
+    assert optimizer["eval_timeout_s"]["unit"] == "s"
+    assert "tr_collapses" not in optimizer
     assert list(optimizer) == list(SECTION_10_DEFAULTS["optimizer"])
 
 
@@ -246,7 +234,7 @@ def test_the_tables_of_section_10(template):
     assert all(r["fx_to_USD"] and r["fx_date"] for r in carbon)
     assert len(table_rows(template, "tbl_u_by_service")) == 4
     correlations = table_rows(template, "tbl_correlations")
-    assert len(correlations) == 94  # every Turton Table A.1 row of the seed
+    assert len(correlations) == 94
     assert all(r["cost_year"] == 2001 and r["cepci"] == 397 for r in correlations)
     emissions = table_rows(template, "tbl_emissions")
     assert all(r["gwp_basis"] == "AR5 GWP100" for r in emissions)
@@ -265,7 +253,6 @@ def test_the_tables_of_section_10(template):
 def test_the_utilities_rows_and_the_decided_ulrich_vasudevan_row(template):
     rows = {r["utility"]: r for r in table_rows(template, "tbl_utilities")}
     assert {name: r["price_method"] for name, r in rows.items()} == UTILITIES
-    # process-module row of Ulrich & Vasudevan's Table 1 (decided 2026-11-12)
     assert rows["LP Steam"]["a1"] == pytest.approx(2.7e-5)
     assert (rows["Cooling Water"]["a0"], rows["Cooling Water"]["a1"]) == pytest.approx(
         (1.0e-4, 3.0e-5)
@@ -298,10 +285,9 @@ def test_every_default_carries_a_source_and_a_year(template):
             if "key" in row and (row["value"] is None or row["key"] in user_inputs):
                 continue
             if all(value is None for value in row.values()):
-                continue  # the blank row of an empty Table, which C0 skips (part P12b)
+                continue
             assert row.get("source"), (name, row)
             if name in {"tbl_capex_items", "tbl_capex_pressure", "tbl_capex_sizing"}:
-                # These three tables carry their edition and year in the citation.
                 assert (
                     "Turton et al. (2012)" in row["source"]
                     and "4th ed." in row["source"]
@@ -316,7 +302,7 @@ def test_the_readme_sheet_is_rendered_from_the_schema(template):
     rows = {
         tuple(
             cell.value or None for cell in row[:8]
-        )  # an empty string reads back blank
+        )
         for row in ws.iter_rows()
         if row[0].value is not None
     }
@@ -365,11 +351,6 @@ def test_the_filled_template_is_accepted(template_copy):
     assert len(data["correlations"]) == 94
 
 
-# ---------------------------------------------------------------------------
-# W13: the two tray efficiencies of the sizing sheet
-# ---------------------------------------------------------------------------
-
-
 def test_the_tray_efficiencies_load_with_their_shipped_values_and_sources(
     cs4_workbook,
 ):
@@ -383,30 +364,24 @@ def test_the_tray_efficiencies_load_with_their_shipped_values_and_sources(
         for phrase in TRAY_SOURCE_PHRASES + TRAY_SHIPPED_PHRASES[key]:
             assert phrase in setting["source"], (key, phrase)
         assert f"the shipped {shipped:g} is " in setting["source"]
-        # the row's min and max exclude impossible values only
         assert loaded.ranges[f"sizing.{key}"] == (0.0, 1.0)
 
 
 def test_the_readme_lists_no_tray_efficiency_among_the_values_to_check(template):
     lines = values_to_check(template)
-    # the list the rows flagged before W13 are on
     assert any(line.startswith("economics.contingency_fee_factor: ") for line in lines)
     sizing = long_values(template, "sizing")
     for key in TRAY_EFFICIENCIES:
-        # the book check confirmed both ranges, and decision 15 (2) sourced the
-        # distillation value for cs4: neither row is flagged
         assert f"sizing.{key}: {sizing[key]['source']}" not in lines, key
         assert not any(line.startswith(f"sizing.{key}: ") for line in lines), key
     assert "not yet" not in sizing["tray_efficiency_distillation"]["source"]
 
 
 def test_the_shipped_efficiency_makes_the_25_stages_of_cs4_42_trays(cs4_workbook):
-    # decision 15 (3): T-101 of cs4 has 25 stages, costed as Turton's 42 trays
     efficiency = load_settings(cs4_workbook).data["sizing"][
         "tray_efficiency_distillation"
     ]["value"]
     assert real_trays(25, efficiency) == 42
-    # the probe-11 oracle's 42 stages would be 70 trays at this efficiency
     assert real_trays(42, efficiency) == 70
 
 
@@ -414,12 +389,11 @@ def test_an_efficiency_outside_the_heuristics_ranges_needs_no_new_min_or_max(
     cs4_workbook,
 ):
     with WorkbookEditor(cs4_workbook) as wb:
-        wb.set("sizing", "tray_efficiency_distillation", 1)  # ideal trays
+        wb.set("sizing", "tray_efficiency_distillation", 1)
         wb.set("sizing", "tray_efficiency_absorption", 0.5)
     sizing = load_settings(cs4_workbook).data["sizing"]
     assert sizing["tray_efficiency_distillation"]["value"] == 1.0
     assert sizing["tray_efficiency_absorption"]["value"] == 0.5
-    # every efficiency C0 accepts is one real_trays takes
     assert real_trays(42, sizing["tray_efficiency_distillation"]["value"]) == 42
     assert real_trays(10, sizing["tray_efficiency_absorption"]["value"]) == 20
 

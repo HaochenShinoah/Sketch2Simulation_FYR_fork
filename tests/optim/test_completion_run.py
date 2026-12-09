@@ -85,8 +85,6 @@ REGISTRY = Path(completion_run.__file__).parent / "hysys" / "hysys_com_facts.jso
 
 CS4_REQUIRED = ["Hydrogen", "Methane", "Benzene", "Toluene"]
 E103_TEST_UTILITY = "MP Steam"
-"""A test value only: the manifest's utility for E-103 waits for Haochen (session F's cs4
-file, ``units.E-103.energy_stream``)."""
 UTILITY_TAGS = {
     "Electricity": (None, False),
     "LP Steam": ("LP Steam", True),
@@ -95,15 +93,9 @@ UTILITY_TAGS = {
     "Cooling Water": ("Cooling Water", True),
     "Fired Heat": ("Fired Heat (1000)", True),
 }
-"""Each utility's ``(hysys_utility_tag, needs_tag)`` as session F's ``d0_arguments`` hands
-it: the template workbook's ``hysys_utility_tag`` column and the settings catalogue's
-``needs_tag`` (``test_the_contract_with_session_fs_manifest_model`` checks them against
-both). A utility not listed here takes its own name as its tag, a test value."""
 
 
 def energy_argument(utility, hysys_name, **changed):
-    """One unit's energy argument in point 3's shape of 2026-11-28: ``{utility,
-    hysys_utility_tag, needs_tag, hysys_name}``."""
     tag, needs = UTILITY_TAGS.get(utility, (utility, True))
     argument = {
         "utility": utility,
@@ -124,8 +116,6 @@ CS4_ENERGY_ARGS = {
     "E-103": energy_argument(E103_TEST_UTILITY, "Q-E-103"),
     "E-105": energy_argument("Cooling Water", "Q-E-105"),
 }
-"""Point 13, item 4, as session F's ``d0_arguments`` hands it for cs4 (its file's names
-and utilities: probe 11's names, the workbook's utility names and HYSYS tags)."""
 CS4_SPECS = [
     {
         "name": "Benzene Purity",
@@ -141,14 +131,10 @@ CS4_SPECS = [
     },
 ]
 CS4_COLUMNS = {"T-101": {"specs": CS4_SPECS, "stages": 25, "feed_stage": 12}}
-"""Point 13, items 3 and 6 (session F's cs4 file: the two specs, 25 stages, the feed at
-stage 12)."""
 TEMPLATE_SPECS = {"T-101": list(standin.TEMPLATE_SPECS)}
-"""T-101's specifications on the fork's build, as the read before planning gives them."""
 RUN_ID = "20261128T060000Z-abc123"
 BUILD_BYTES = b"the fork's build"
 TASK_2_KEYS = ("recycles", "tags", "columns", "completed_case")
-"""The keys of d0_record.json whose values the write side reads (stage 2b)."""
 
 
 def load(name: str):
@@ -229,8 +215,6 @@ def build(reading, names, built, plan, block):
 
 
 def completed_inventory(plan, build):
-    """The stand-in's inventory edited to the completed case the plan and the build
-    describe: what the write side of stage 2 makes, as names, TypeNames and ports."""
     data = load_inventory()
     removed_ops = {o for p in plan.substitutions for o in p.remove_operations}
     removed = {s for p in plan.substitutions for s in p.remove_streams}
@@ -298,8 +282,6 @@ SPEC_HANDLES = {
 
 
 def run_folder_with_build(tmp_path):
-    """A run folder with the build's copy under fork/outputs and the fork's IR under
-    fork/logs, as run 2's driver leaves it (point 17)."""
     folder = RunFolder(tmp_path, "m1_cs4")
     case = folder.path / CASE_PATH
     case.parent.mkdir(parents=True)
@@ -310,9 +292,6 @@ def run_folder_with_build(tmp_path):
     return folder, case
 
 
-# -- the tracked cs4 block (point 9) ------------------------------------------------------
-
-
 def test_the_tracked_block_is_the_completion_value_without_d0s_lists(block):
     raw = load_json(TRACKED)
     assert list(raw) == [
@@ -321,7 +300,7 @@ def test_the_tracked_block_is_the_completion_value_without_d0s_lists(block):
         "energy_streams",
         "tears",
         "preflight",
-    ]  # no wrapper, no _fixture, no $ref, and none of the three D0 lists
+    ]
     assert block.given_lists == {}
     r101 = next(e for e in raw["substitute_units"] if e["unit_id"] == "R-101")
     assert r101["streams"] == {"feed": "S6", "cold_shot": "S7", "product": "S9"}
@@ -343,7 +322,6 @@ def test_the_tracked_block_is_the_completion_value_without_d0s_lists(block):
 
 
 def agree(given, copy_, where="completion"):
-    """Every value both hold is equal; a mapping is compared on its common keys."""
     if isinstance(given, dict) and isinstance(copy_, dict):
         for key in set(given) & set(copy_):
             yield from agree(given[key], copy_[key], f"{where}.{key}")
@@ -357,7 +335,6 @@ def agree(given, copy_, where="completion"):
 
 
 def test_the_tracked_block_agrees_with_the_schemas_structural_copy():
-    # point 9: wherever both hold a value (completion_block.json drops the prose)
     copy_ = load("completion_block.json")
     copy_.pop("_fixture")
     assert list(agree(load_json(TRACKED), copy_)) == []
@@ -379,13 +356,11 @@ def test_the_block_offers_session_f_its_plain_values(block):
     assert block.beds == {"R-101": ["R-101 Bed 1", "R-101 Quench Mixer", "R-101 Bed 2"]}
     assert block.recycles == {"RCY-1": "S8", "RCY-2": "S11"}
     mapping = block.mapping()
-    mapping["tears"].clear()  # a copy: the block is unchanged
+    mapping["tears"].clear()
     assert len(block.data["tears"]) == 2
 
 
 def workbook_utilities():
-    """The utilities table as run 2's driver hands it to session F's ``d0_arguments``:
-    the template workbook's ``hysys_utility_tag`` and the catalogue's ``needs_tag``."""
     from sketch2sim.optim.settings import loader
     from sketch2sim.optim.settings.catalogue import UTILITY_RULES
 
@@ -400,9 +375,6 @@ def workbook_utilities():
 
 
 def test_the_contract_with_session_fs_manifest_model(block):
-    # point 9: F's assembler takes B's block as a mapping; the driver or a test calls
-    # both, and neither module imports the other (skipped only on an ImportError).
-    # Point 3's argument of 2026-11-28: F hands each unit's HYSYS tag and needs_tag.
     try:
         from sketch2sim.optim import spec_manifest
 
@@ -412,7 +384,7 @@ def test_the_contract_with_session_fs_manifest_model(block):
     for utility, (
         tag,
         needs,
-    ) in UTILITY_TAGS.items():  # the test table is the workbook's
+    ) in UTILITY_TAGS.items():
         assert utilities[utility]["needs_tag"] is needs, utility
         if needs:
             assert utilities[utility]["hysys_utility_tag"] == tag, utility
@@ -423,8 +395,6 @@ def test_the_contract_with_session_fs_manifest_model(block):
     spec_manifest.check_completion(
         spec, beds=block.beds, tears=block.recycles, energy_units=block.energy_units
     )
-    # F's hand-over is point 13's list; with E-103's utility filled (it waits for
-    # Haochen in F's file) it passes D0's own checks
     filled = copy.deepcopy(rest)
     filled["units"]["E-103"]["energy_stream"]["utility"] = E103_TEST_UTILITY
     handed = spec_manifest.d0_arguments(
@@ -469,9 +439,6 @@ def test_the_record_file_is_the_one_the_register_reads():
     from sketch2sim.optim.register import TERMS_FILE
 
     assert RECORD_FILE == TERMS_FILE
-
-
-# -- the block reader ---------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -548,7 +515,7 @@ def test_the_ir_files_are_read_from_the_fork_copy_with_their_hashes(tmp_path):
 
 def test_a_null_list_of_step_9_reads_as_empty():
     topology = load("step9_topology.json")
-    topology["units"]["V-101"]["products"] = None  # as name_map reads it
+    topology["units"]["V-101"]["products"] = None
     assert topology_energy(topology) == ["E-R-101 Reactor"]
 
 
@@ -566,9 +533,6 @@ def test_a_malformed_topology_is_refused(change, message):
     change(topology)
     with pytest.raises(CompletionError, match=message):
         topology_energy(topology)
-
-
-# -- the checks before the case opens --------------------------------------------------
 
 
 def checked(block, graph, **changed):
@@ -733,7 +697,6 @@ def test_an_energy_unit_the_block_replaces_by_several_objects_is_refused(graph):
 
 
 def test_a_tear_that_is_no_ir_stream_is_left_to_p4(block, graph):
-    # stage 1's approved check_tears: an unknown tear fails P4, which is stop (b)
     data = load_json(TRACKED)
     data["tears"][1]["stream_id"] = "S99"
     checked(read_block(data), graph)
@@ -744,7 +707,7 @@ def test_the_timeouts_have_no_default_and_must_be_positive():
         assert item.default is dataclasses.MISSING
         assert item.default_factory is dataclasses.MISSING
     with pytest.raises(TypeError):
-        D0Timeouts()  # every deadline is a required argument
+        D0Timeouts()
     for bad in (0, -1.0, float("nan"), float("inf"), None, True, "60"):
         with pytest.raises(ValueError, match="positive"):
             timeouts(tags_s=bad)
@@ -778,7 +741,7 @@ def test_the_inputs_are_hashed_with_the_version(tmp_path, block):
     case = tmp_path / "build.hsc"
     case.write_bytes(BUILD_BYTES)
     first = hashed(case, block)
-    assert first == hashed(case, block)  # deterministic
+    assert first == hashed(case, block)
     assert first["d0_version"] == completion_run.D0_VERSION
     assert set(first["hashes"]) == {
         "case",
@@ -788,7 +751,6 @@ def test_the_inputs_are_hashed_with_the_version(tmp_path, block):
         "design_basis",
         "arguments",
     }
-    # the build's copy and the IR files by their bytes (the approved record shape)
     assert first["hashes"]["case"] == sha256_file(case)
     assert first["hashes"]["unit_view"] == sha256_file(
         FIXTURES / "step7_unit_view.json"
@@ -847,12 +809,7 @@ def test_the_version_changes_the_key_and_the_identity_and_timeouts_do_not(
     assert hashed(case, block)["sha256"] != first
 
 
-# -- the checks at planning, before any write ---------------------------------------------
-
-
 def test_the_given_lists_equal_to_the_plan_pass(plan):
-    # completion_block.json holds the schemas' three lists (its add_outlets entry has
-    # no port, so only the slots it holds are compared)
     schemas = load("completion_block.json")
     given = {
         k: schemas[k] for k in ("add_components", "remove_components", "add_outlets")
@@ -862,7 +819,7 @@ def test_the_given_lists_equal_to_the_plan_pass(plan):
     with_prose["add_outlets"][0].update(
         reason="prose", status="prose", port="VapourProduct"
     )
-    with_prose["add_components"] = ["benzene"]  # compared on the component key
+    with_prose["add_components"] = ["benzene"]
     with_prose["remove_components"] = with_prose["remove_components"][::-1]
     assert given_lists_problems(with_prose, plan) == []
 
@@ -935,7 +892,7 @@ def test_the_build_on_cs4_takes_the_manifests_names(build):
     assert {e.unit_id: (e.tag, e.needs_tag) for e in build.energy} == {
         u: (a["hysys_utility_tag"], a["needs_tag"]) for u, a in CS4_ENERGY_ARGS.items()
     }
-    assert build.energy[0].tag is None  # P-101A/B: Electricity needs no tag
+    assert build.energy[0].tag is None
     rcy1, rcy2 = build.recycles
     assert (rcy1.recycle_unit, rcy1.tear, rcy1.estimate) == (
         "RCY-1",
@@ -989,22 +946,19 @@ def test_without_given_names_the_energy_streams_take_probe_11s_rendering(
 def test_the_given_names_are_reserved_before_any_rendering(
     reading, names, built, plan, block
 ):
-    # point 5: the manifest's names are data; a rendering takes ' 2' when a given name
-    # holds it, whichever unit comes first in the block
     arguments = copy.deepcopy(CS4_ENERGY_ARGS)
-    arguments["P-101A/B"]["hysys_name"] = None  # renders Q-P-101AB, first in the block
-    arguments["E-101"]["hysys_name"] = "Q-P-101AB"  # given to a later unit
+    arguments["P-101A/B"]["hysys_name"] = None
+    arguments["E-101"]["hysys_name"] = "Q-P-101AB"
     build = make_build(reading, names, built, plan, block, energy=arguments)
     planned = {e.unit_id: (e.hysys_name, e.source) for e in build.energy}
     assert planned["E-101"] == ("Q-P-101AB", NAME_FROM_MANIFEST)
     assert planned["P-101A/B"] == ("Q-P-101AB 2", NAME_RENDERED)
-    arguments["E-102"]["hysys_name"] = "Toluene"  # a material stream of the case
+    arguments["E-102"]["hysys_name"] = "Toluene"
     with pytest.raises(CompletionError, match="'Toluene' given for 'E-102' is taken"):
         make_build(reading, names, built, plan, block, energy=arguments)
 
 
 def planned_on(data, graph, topology, block, tears=None, columns=None, specs=None):
-    """plan_build on a stand-in inventory, with the block's tears replaced if given."""
     session, _ = standin_session(data, check=False)
     reading = read_case(session)
     energy = [e for _, e in topology["energy"]]
@@ -1032,12 +986,12 @@ def test_the_build_refuses_what_d0_cannot_place(graph, topology, block):
     with pytest.raises(CompletionError, match="holds the energy stream 'Q-Pump'"):
         planned_on(data, graph, topology, block)
     tears = copy.deepcopy(block.data["tears"])
-    tears[1]["stream_id"] = "S10"  # Column Feed enters T-101's Feeds
+    tears[1]["stream_id"] = "S10"
     with pytest.raises(CompletionError, match="through 'Feeds'") as error:
         planned_on(load_inventory(), graph, topology, block, tears=tears)
-    assert "or is a tear" in str(error.value)  # and T-101's feed is then a tear
+    assert "or is a tear" in str(error.value)
     tears = copy.deepcopy(block.data["tears"])
-    tears[1]["recycle_unit"] = "e-101 feed preheater"  # an operation's name
+    tears[1]["recycle_unit"] = "e-101 feed preheater"
     with pytest.raises(CompletionError, match="Recycle name"):
         planned_on(load_inventory(), graph, topology, block, tears=tears)
     with pytest.raises(CompletionError, match="the arguments give"):
@@ -1045,10 +999,9 @@ def test_the_build_refuses_what_d0_cannot_place(graph, topology, block):
 
 
 def test_a_tear_on_a_reactors_feeds_is_refused(graph, topology):
-    # point 1: Feeds.Remove and Feeds.Add are verified on vessels and mixers only
     data = load_json(TRACKED)
-    data["substitute_units"] = [data["substitute_units"][0]]  # R-101 stays
-    data["tears"][0]["stream_id"] = "S6"  # Heated Feed enters R-101's Feeds
+    data["substitute_units"] = [data["substitute_units"][0]]
+    data["tears"][0]["stream_id"] = "S6"
     block = read_block(data)
     with pytest.raises(CompletionError, match="conversionreactorop.*'Feeds'"):
         planned_on(load_inventory(), graph, topology, block)
@@ -1091,9 +1044,6 @@ def test_the_build_refuses_a_taken_specification_name_and_a_wrong_draw(
         make_build(reading, names, built, plan, block, columns=columns)
 
 
-# -- the handle table of the completed case (point 11) ------------------------------------
-
-
 @pytest.fixture()
 def completed(names, built, plan, build):
     session, _ = standin_session(completed_inventory(plan, build))
@@ -1117,7 +1067,7 @@ def test_the_handle_table_holds_the_recycles_and_the_specs(
     }
     assert units["RCY-2"]["inlet"] == "Column Bottoms"
     assert units["RCY-2"]["estimate"]["hysys_name"] == "Column Bottoms RCY"
-    assert table["streams"]["S8"]["hysys_name"] == "Separator Gas"  # keeps its entry
+    assert table["streams"]["S8"]["hysys_name"] == "Separator Gas"
     assert units["T-101"]["specs"] == SPEC_HANDLES["T-101"]
     assert table["energy_streams"]["E-101"] == {
         "hysys_name": "Q-E-101",
@@ -1125,7 +1075,7 @@ def test_the_handle_table_holds_the_recycles_and_the_specs(
         "rule": "exact",
         "name_source": NAME_FROM_MANIFEST,
     }
-    assert len(units) == 17  # the 15 IR units that stay and the two Recycles
+    assert len(units) == 17
     assert recheck_handle_table(table, completed) == []
 
 
@@ -1138,7 +1088,7 @@ def test_the_handle_table_refuses_a_recycle_wired_otherwise(names, built, plan, 
     reading = read_case(standin_session(data, check=False)[0])
     with pytest.raises(NameResolutionError, match="not the tear 'S8'"):
         completed_handle_table(names, plan, built, reading, build, specs=SPEC_HANDLES)
-    rcy["type"] = "teeop"  # the TypeName re-check
+    rcy["type"] = "teeop"
     rcy["ports"] = {"FeedStream": "Separator Gas RCY", "Products": ["Separator Gas"]}
     reading = read_case(standin_session(data, check=False)[0])
     with pytest.raises(NameResolutionError, match="not 'recycle'"):
@@ -1150,7 +1100,7 @@ def test_the_handle_table_refuses_the_wrong_estimate_energy_name_or_key(
 ):
     data = completed_inventory(plan, build)
     rcy = next(op for op in data["operations"] if op["name"] == "RCY-1")
-    rcy["attached_products"] = ["Column Bottoms RCY"]  # RCY-2's estimate
+    rcy["attached_products"] = ["Column Bottoms RCY"]
     rcy["ports"]["ProductStream"] = "Column Bottoms RCY"
     reading = read_case(standin_session(data, check=False)[0])
     with pytest.raises(NameResolutionError, match="not the estimate stream"):
@@ -1219,7 +1169,7 @@ def test_the_recheck_names_every_handle_that_no_longer_reads_back(
         if op["name"] == "RCY-2":
             op["name"] = "RCY-2b"
         if op["name"] == "R-101 Quench Mixer":
-            op["type"] = "pfreactorop"  # the same ports, another TypeName
+            op["type"] = "pfreactorop"
         if op["name"] == "E-101 Feed Preheater":
             op["type"] = "coolerop"
     data["material_streams"] = [s for s in data["material_streams"] if s not in lost]
@@ -1245,7 +1195,6 @@ def test_the_recheck_names_every_handle_that_no_longer_reads_back(
 
 
 def test_the_recheck_reads_an_ir_units_recycle_as_a_plain_unit(completed):
-    # an IR unit of TypeName 'recycle' has a plain entry, with no inlet or estimate
     table = {
         "units": {
             "RCY-100": {"hysys_name": "RCY-1", "type": "recycle", "rule": "exact"}
@@ -1269,13 +1218,7 @@ def test_the_column_specs_are_read_for_the_recheck():
     }
 
 
-# -- d0_record.json (point 15), its writer and the copy-in of point 4 ----------------------
-
-
 def written_record(tmp_path):
-    """The d0_record.json a completed run_d0 writes on the cs4 stand-in (stage 2b): the
-    basis change, the write side's reads, the handle table and structure_operations of
-    the case read back after completion."""
     folder, session, world, events, arguments = run(tmp_path)
     result = run_d0(session, **arguments)
     assert result.outcome == "completed", result
@@ -1307,13 +1250,10 @@ def test_the_record_holds_the_approved_shape_then_point_15s_fields(tmp_path):
     assert record["inputs"]["case_path"] == CASE_PATH
     assert record["inputs"]["d0_version"] == completion_run.D0_VERSION
     assert record["completion"]["tears"] == load_json(TRACKED)["tears"]
-    json.dumps(record, allow_nan=False)  # plain JSON
+    json.dumps(record, allow_nan=False)
 
 
 def test_the_record_sample_is_what_the_writer_gives(tmp_path):
-    # tracked for session F2's reader of d0_record.json: a change of the record's shape,
-    # all fourteen keys, turns this test red. The sample is the record a completed
-    # run_d0 writes on the cs4 stand-in.
     _, record = written_record(tmp_path)
     assert record == load_json(SAMPLE)
 
@@ -1336,8 +1276,6 @@ def test_the_record_is_written_once_below_d0(tmp_path):
 def test_the_terms_of_the_record_resolve_for_the_basis_check_and_the_variables(
     tmp_path,
 ):
-    # the contract with sessions C and E (Appendix B): the register's keys resolve on
-    # the record, and the outlet's entry is written from it
     _, record = written_record(tmp_path)
     if importlib.util.find_spec("sketch2sim.optim.basis_check") is None:
         pytest.skip("sketch2sim.optim.basis_check is not in place")
@@ -1356,7 +1294,7 @@ def test_the_terms_of_the_record_resolve_for_the_basis_check_and_the_variables(
         pytest.skip("sketch2sim.optim.variables is not in place")
     from sketch2sim.optim.variables import outlet_entries
 
-    def reader(read):  # the gated base case, as E's writer reads it (a Read)
+    def reader(read):
         return 144.10 if read.name == "Drum Liquid" else 0.0
 
     entries = outlet_entries(record["completion"]["add_outlets"], reader)
@@ -1376,13 +1314,9 @@ def test_the_copy_in_takes_the_blocks_own_form_back(tmp_path, block, plan):
     package = copied["completion"]["property_package"]
     assert (package["from"], package["to"]) == ("Peng-Robinson", "SRK")
     assert copied["completion"]["add_outlets"][0]["invariant"] == "no_flow"
-    # the round trip: a block holding the copy passes the reader and point 9's check
     data = {**block.mapping(), **copied["completion"]}
     again = read_block(data)
     assert given_lists_problems(again.given_lists, plan) == []
-
-
-# -- stop (b) (points 8 and 14) and the entry point's first steps ---------------------------
 
 
 def run(
@@ -1410,7 +1344,7 @@ def run(
 
 def bad_tears():
     block = load_json(TRACKED)
-    block["tears"] = [block["tears"][0]]  # the toluene loop is left uncut: P4 fails
+    block["tears"] = [block["tears"][0]]
     return block
 
 
@@ -1422,7 +1356,6 @@ def test_p4_failing_is_stop_b_at_once_with_p3_not_evaluated(tmp_path):
     folder, session, world, events, arguments = run(tmp_path, block=bad_tears())
     result = run_d0(session, **arguments)
     assert result.outcome == "stop_b" and result.close == "returned"
-    # nothing written into the case, nothing saved; closed unsaved
     assert world.calls == [("Close", False)]
     assert arguments["case_path"].read_bytes() == BUILD_BYTES
     assert world.opened == [str(Path(arguments["case_path"]).resolve())]
@@ -1498,8 +1431,6 @@ def test_a_free_port_is_stop_b_with_no_target(tmp_path):
     folder, session, world, events, arguments = run(
         tmp_path, world_options={"case_data": data, "check": False}
     )
-    # the IR's E-105 product is then attached to no unit: name_map finds Benzene among
-    # MaterialStreams.Names, and P2 stops on it (stage 1's renderings)
     result = run_d0(session, **arguments)
     assert result.outcome == "stop_b"
     report = (folder.path / REPORT_FILE).read_text(encoding="utf-8")
@@ -1527,8 +1458,6 @@ def test_p3_failing_is_stop_b_after_the_basis_change(tmp_path):
         questions["questions"][0]["id"]
         == "D0:spec_manifest:completion.component_names.Benzene"
     )
-    # the write side is planned before the basis change; each of its writes and reads
-    # is logged as it returns
     order = [
         r.get("step") or f"basis:{r.get('call') or r.get('read')}" for e, r in events
     ]
@@ -1547,7 +1476,6 @@ def test_p3_failing_is_stop_b_after_the_basis_change(tmp_path):
 
 
 def test_each_block_takes_its_own_deadline(tmp_path):
-    # the general rule: every block under HysysSession.deadline, each its own timeout
     seconds = {
         "open_s": 11.0,
         "read_s": 12.0,
@@ -1649,7 +1577,7 @@ def test_the_refusals_before_the_case_opens(tmp_path):
 
 def test_a_session_with_a_case_open_is_refused(tmp_path):
     folder, _, _, events, arguments = run(tmp_path)
-    session, world = standin_session()  # the copy is open already
+    session, world = standin_session()
     with pytest.raises(CompletionError, match="a case is open"):
         run_d0(session, **arguments)
     assert world.calls == []
@@ -1661,13 +1589,11 @@ def test_a_stale_given_list_is_the_error_exit_before_any_write(tmp_path):
     folder, session, world, events, arguments = run(tmp_path, block=block)
     with pytest.raises(CompletionError, match="remove_components"):
         run_d0(session, **arguments)
-    assert world.opened and world.calls == []  # no write, and the error exit no Close
+    assert world.opened and world.calls == []
     assert not (folder.path / QUESTIONS_FILE).exists()
 
 
 def test_a_stale_given_list_waits_while_p1_p2_or_p4_stops_b(tmp_path):
-    # point 6 (1): a failed P4 is stop (b) at once; point 9's comparison with the plan
-    # comes after it, still before any write (second review pass)
     block = bad_tears()
     block["remove_components"] = ["Ethane"]
     folder, session, world, events, arguments = run(tmp_path, block=block)
@@ -1713,9 +1639,6 @@ def test_the_stage_2_members_are_listed_once_with_their_registry_status():
             assert status.get(member.id) != "verified", member.id
 
 
-# -- the write side, end to end on the stand-in (stage 2b: point 6, steps 4 to 10) --------
-
-
 def full_run(tmp_path, **options):
     folder, session, world, events, arguments = run(tmp_path, **options)
     result = run_d0(session, **arguments)
@@ -1745,8 +1668,6 @@ STRUCTURE_KINDS = (
     ]
     + ["IsIgnored"] * 2
 )
-"""The structural block's writes in the order of point 6, step 4, as the stand-in logs
-them."""
 TAGGED = [
     ("SetUtilityTagName", "Q-E-101", "HP Steam"),
     ("SetUtilityTagName", "Q-H-101", "Fired Heat (1000)"),
@@ -1754,8 +1675,6 @@ TAGGED = [
     ("SetUtilityTagName", "Q-E-103", E103_TEST_UTILITY),
     ("SetUtilityTagName", "Q-E-105", "Cooling Water"),
 ]
-"""The tags D0 writes on cs4: the workbook's HYSYS tags; P-101A/B and C-101A/B
-(Electricity) need none and are skipped."""
 
 
 def test_d0_completes_the_cs4_build_on_the_stand_in(tmp_path):
@@ -1766,8 +1685,8 @@ def test_d0_completes_the_cs4_build_on_the_stand_in(tmp_path):
     assert result.record == out / RECORD_FILE
     assert not (folder.path / QUESTIONS_FILE).exists()
     assert not (folder.path / REPORT_FILE).exists()
-    assert arguments["case_path"].read_bytes() == BUILD_BYTES  # fork/ is never written
-    assert session.case is None and PID in world.table.threads  # HYSYS: the driver's
+    assert arguments["case_path"].read_bytes() == BUILD_BYTES
+    assert session.case is None and PID in world.table.threads
     record = load_json(result.record)
     assert record["completed_case"] == {
         "path": f"d0/{RUN_ID}/completed.hsc",
@@ -1802,13 +1721,13 @@ def test_d0_completes_the_cs4_build_on_the_stand_in(tmp_path):
         "trays_before": 10,
         "feed_stages_before": ["5__Main Tower"],
         "trays_after_resize": 25,
-        "feed_stages_after_resize": ["12__Main Tower"],  # run 2, before re-creation
+        "feed_stages_after_resize": ["12__Main Tower"],
         "feed": "Column Feed",
         "feed_stage": 12,
         "trays": 25,
         "feed_stages": ["12__Main Tower"],
         "attached_feeds": ["Column Feed"],
-        "top_kPa": None,  # unknown: D1 writes the stage pressures
+        "top_kPa": None,
         "bottom_kPa": None,
     }
     assert column["specs"] == [
@@ -1842,7 +1761,7 @@ def test_the_writes_follow_point_6s_order_and_holds(tmp_path):
     calls = world.calls
     holds = [i for i, c in enumerate(calls) if c == HELD]
     releases = [i for i, c in enumerate(calls) if c == FREE]
-    assert len(holds) == len(releases) == 2  # the basis change's, then the structure's
+    assert len(holds) == len(releases) == 2
     assert holds[0] < releases[0] < holds[1] < releases[1]
     structural = calls[holds[1] + 1 : releases[1]]
     assert [c[0] for c in structural] == STRUCTURE_KINDS
@@ -1853,7 +1772,7 @@ def test_the_writes_follow_point_6s_order_and_holds(tmp_path):
     ]
     assert structural[8] == ("Operations.Add", "H-101 Feed Heater", "heaterop")
     energy = [c[1] for c in structural if c[0] == "EnergyStreams.Add"]
-    units = load_block(TRACKED).energy_units  # the block's order, not the arguments'
+    units = load_block(TRACKED).energy_units
     assert energy == [CS4_ENERGY_ARGS[u]["hysys_name"] for u in units]
     added = [c[1] for c in structural if c[0] == "Operations.Add"]
     assert added == [
@@ -1883,8 +1802,6 @@ def test_the_writes_follow_point_6s_order_and_holds(tmp_path):
         ("AddFeedStream", "Column Feed", 12, False),
         ("put", "E-103 Tower Feed Heater", "ProductStream", "Column Feed"),
     ]
-    # Run 2 read the automatic move before deleting the feed, then read it again
-    # after E-103 was reconnected, even though both reads gave the target stage.
     feed_trace = []
     for event, row in events:
         if event != "d0.column":
@@ -1909,7 +1826,6 @@ def test_the_writes_follow_point_6s_order_and_holds(tmp_path):
 
 
 def test_no_estimate_value_is_written_by_d0(tmp_path, build):
-    # point 1's boundary: D1 writes the estimates; D0 leaves both streams empty
     assert [d0_estimate_writes(r) for r in build.recycles] == [(), ()]
     assert d0_tags(build) == build.energy
     assert d0_resized_columns(build) == build.columns
@@ -1945,7 +1861,7 @@ def test_each_call_of_the_write_side_is_logged_as_it_returns(tmp_path):
         for r in structure
         if "call" in r and "Item(" not in r["call"] and not r["call"].startswith("Flow")
     ]
-    assert len(writes) == 1 + len(STRUCTURE_KINDS)  # the hold, then each write
+    assert len(writes) == 1 + len(STRUCTURE_KINDS)
     steps = [r["step"] for e, r in events if e == "d0"]
     assert steps == [
         "inputs",
@@ -2028,7 +1944,6 @@ def test_every_block_of_a_full_run_takes_its_own_deadline(tmp_path):
 def test_a_call_that_raises_in_the_structure_is_the_error_exit_with_the_solver_held(
     tmp_path, member
 ):
-    # point 16: logged, raised at once, the solver left held; no release, save or Close
     folder, session, world, events, arguments = run(
         tmp_path, world_options={"fail_at": {member: "raise"}}
     )
@@ -2053,7 +1968,7 @@ def test_a_recycle_that_is_not_ignored_is_the_error_exit_with_the_solver_held(
 ):
     original = standin._Operation.__setattr__
 
-    def dropping(self, name, value):  # the write returns and is lost
+    def dropping(self, name, value):
         if name == "IsIgnored":
             self._world.used("recycle.IsIgnored.put")
             return
@@ -2081,7 +1996,6 @@ def test_a_recycle_that_is_not_ignored_is_the_error_exit_with_the_solver_held(
     ],
 )
 def test_a_call_that_raises_in_a_later_block_is_the_error_exit(tmp_path, member):
-    # point 16, every later block: raised at once; no save and no Close
     folder, session, world, events, arguments = run(
         tmp_path, world_options={"fail_at": {member: "raise"}}
     )
@@ -2089,7 +2003,7 @@ def test_a_call_that_raises_in_a_later_block_is_the_error_exit(tmp_path, member)
         run_d0(session, **arguments)
     kinds = [c[0] for c in world.calls]
     assert "SaveAs" not in kinds and "Close" not in kinds
-    assert session.case is not None  # not closed: the driver ends HYSYS
+    assert session.case is not None
     assert not (folder.path / D0_DIR).exists()
 
 
@@ -2121,7 +2035,7 @@ def test_a_block_that_does_not_return_ends_in_the_session_timeout(
     assert not (folder.path / D0_DIR / RUN_ID / RECORD_FILE).exists()
     assert not (folder.path / QUESTIONS_FILE).exists()
     kinds = [c[0] for c in world.calls]
-    assert "Close" not in kinds  # the stalled call is the last one made
+    assert "Close" not in kinds
     if field != "close_s":
         assert "SaveAs" not in kinds
     raised = [
@@ -2155,7 +2069,7 @@ def test_a_tag_that_reads_back_otherwise_is_the_error_exit(tmp_path):
     with pytest.raises(CompletionError, match="reads back the utility tag 'LP Steam'"):
         run_d0(session, **arguments)
     tagged = [c for c in world.calls if c[0] == "SetUtilityTagName"]
-    assert tagged == TAGGED[:1]  # at once: no later unit is tagged
+    assert tagged == TAGGED[:1]
     assert not any(c[0] in ("SaveAs", "Close") for c in world.calls)
 
 
@@ -2282,7 +2196,7 @@ def test_the_inventory_diff_names_what_differs(names, built, plan, build):
 
 
 def test_a_completed_case_that_differs_from_the_plan_is_the_error_exit(tmp_path):
-    def drop_vent(world):  # on the structural release, the vent comes off V-101
+    def drop_vent(world):
         if world.calls.count(FREE) < 2:
             return
         v101 = world.operations["V-101 Toluene Storage Drum"]._record
@@ -2312,7 +2226,6 @@ def test_a_save_that_writes_no_file_is_the_error_exit(tmp_path):
 
 
 def test_the_saved_case_reopens_to_the_handle_table(tmp_path):
-    # run 3's caller: the completed case reopened, the handle table rechecked (point 11)
     folder, session, world, events, arguments, result = full_run(tmp_path)
     record = load_json(result.record)
     world.accesses.clear()
@@ -2327,12 +2240,7 @@ def test_the_saved_case_reopens_to_the_handle_table(tmp_path):
     assert set(world.accesses) <= every
 
 
-# -- what the review of task 2 found unpinned (lens 5's majors, lens 3's F4 and F8) -------
-
-
 def test_the_hashed_fixtures_and_the_saved_case_have_lf_line_ends(tmp_path):
-    # the sample pins these files' sha256: a CRLF copy would differ on every checkout
-    # that git (text=auto eol=lf) rewrites, and a text-mode save on every other machine
     for name in (*IR_FILES, "d0_record_sample.json"):
         assert b"\r" not in (FIXTURES / name).read_bytes(), name
     folder, session, world, events, arguments, result = full_run(tmp_path)
@@ -2346,13 +2254,12 @@ def test_the_release_comes_before_the_wait_and_the_reads(tmp_path, monkeypatch):
     )
     release = [r.get("call") or r.get("read") for e, r in events if e == "d0.release"]
     assert release[:2] == ["release", "Solver"]
-    assert release[2:5] == ["Solver.IsSolving"] * 3  # True, True, then False
+    assert release[2:5] == ["Solver.IsSolving"] * 3
     assert release.index("RCY-1.RecycleConvergence") > 4
     assert "Solver.IsSolving" not in release[5:]
 
 
 def test_the_release_wait_ends_by_its_own_clock(tmp_path, monkeypatch):
-    # should the deadline's kill fail, the wait still ends (review of task 2, F4)
     now = [0.0]
 
     def clock():
@@ -2374,7 +2281,6 @@ def test_the_release_wait_ends_by_its_own_clock(tmp_path, monkeypatch):
 
 
 def test_each_earlier_result_is_logged_before_a_failed_call(tmp_path):
-    # point 16: "the failed call and every earlier result are logged"
     folder, session, world, events, arguments = run(
         tmp_path, world_options={"fail_at": {"flowsheet.Operations.Add.call": "raise"}}
     )
@@ -2404,7 +2310,7 @@ def test_the_reads_are_logged_one_by_one(tmp_path):
     operations = [r for r in reads if str(r.get("read", "")).startswith("operation ")]
     first = load_inventory()["operations"]
     final = load_json(result.record)["structure_operations"]
-    assert len(operations) == len(first) + len(final)  # the first read and step 9's
+    assert len(operations) == len(first) + len(final)
     assert reads[1] == {
         "read": "MaterialStreams.Names",
         "value": load_inventory()["material_streams"],
@@ -2434,7 +2340,7 @@ def test_a_read_that_raises_is_logged_before_it_propagates(tmp_path):
 def test_a_recycle_that_reads_not_ignored_after_the_release_is_the_error_exit(
     tmp_path,
 ):
-    def lose_rcy1(world):  # on the structural release
+    def lose_rcy1(world):
         if world.calls.count(FREE) == 2:
             world.operations["RCY-1"]._record["ignored"] = False
 
@@ -2451,7 +2357,7 @@ def test_a_recycle_that_reads_not_ignored_after_the_release_is_the_error_exit(
 def test_a_stage_count_that_is_dropped_stops_before_the_feed_is_deleted(
     tmp_path, monkeypatch
 ):
-    def dropped(self, name, value):  # the write returns and is lost (as .put.4)
+    def dropped(self, name, value):
         self._world.used("tray_section.NumberOfTrays.put.2")
         self._world.calls.append(("NumberOfTrays", value, "dropped"))
 
@@ -2615,14 +2521,13 @@ def test_a_close_that_raises_after_the_save_keeps_the_case_and_writes_no_record(
     with pytest.raises(StandinComError, match="the test's choice"):
         run_d0(session, **arguments)
     out = folder.path / D0_DIR / RUN_ID
-    assert (out / "completed.hsc").is_file()  # D0 deletes nothing
+    assert (out / "completed.hsc").is_file()
     assert not (out / RECORD_FILE).exists()
     closes = [r for e, r in events if e == "d0" and r.get("step") == "close"]
     assert closes and closes[-1]["outcome"].startswith("raised StandinComError")
 
 
 def test_the_saved_file_is_waited_for(tmp_path, monkeypatch):
-    # point 7: a bounded wait for the file; here it appears at the second pause
     folder, session, world, events, arguments = run(
         tmp_path,
         world_options={"save_writes": False},
@@ -2635,7 +2540,7 @@ def test_the_saved_file_is_waited_for(tmp_path, monkeypatch):
         pauses.append(seconds)
         now[0] += seconds
         if len(pauses) == 2:
-            assert not case.exists()  # SaveAs returned and wrote nothing yet
+            assert not case.exists()
             case.write_bytes(b"x")
 
     monkeypatch.setattr(completion_run, "_pause", pause)
@@ -2669,7 +2574,6 @@ def test_the_wait_for_the_file_is_bounded(tmp_path, monkeypatch):
     ],
 )
 def test_a_stall_on_a_dead_server_ends_in_the_session_timeout(tmp_path, member):
-    # every use after the kill fails, as on a server that is gone (review, F8)
     folder, session, world, events, arguments = run(
         tmp_path,
         world_options={"fail_at": {member: "stall"}, "dead_after_kill": True},
@@ -2682,7 +2586,6 @@ def test_a_stall_on_a_dead_server_ends_in_the_session_timeout(tmp_path, member):
 
 
 def test_the_arguments_order_does_not_change_the_writes(tmp_path):
-    # session F's d0_arguments hands the units sorted; the block's order decides
     shuffled = dict(sorted(CS4_ENERGY_ARGS.items()))
     folder, session, world, events, arguments, result = full_run(
         tmp_path, energy=shuffled

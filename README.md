@@ -535,6 +535,6 @@ Research/prototype workflow, ported to the OpenAI API. Steps 1–8 are exercised
 
 ## Pages that are not in this repository
 
-The code, its comments, the settings workbooks and the pages under `docs/` cite amendments, briefs and progress notes of the sprint (the build phase whose pages stand in `docs/optimization/sprint/`), and plan pages of before the sprint (for example `AGENT_STRUCTURE_PLAN.md`, or the "plan section N" of each settings workbook). They belong to the project's design log, which the authors keep in a private repository and show on request.
+The code, the settings workbooks and the pages under `docs/` cite amendments, briefs and progress notes of the sprint (the build phase whose pages stand in `docs/optimization/sprint/`), and plan pages of before the sprint (for example `AGENT_STRUCTURE_PLAN.md`, or the "plan section N" of each settings workbook). They belong to the project's design log, which the authors keep in a private repository and show on request.
 
 A reader with a question opens an issue in the repository.

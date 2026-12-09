@@ -311,7 +311,6 @@ def test_tie_can_change_the_conclusion(reported):
     selection = result["selections"]["tac"]
     assert [1, 3] in selection["winner_sets"]["nominal"]
     assert [2, 3] in selection["winner_sets"]["alternative"]
-    # C ties in both periods of that setting. A always leaves and B always enters.
     assert selection["status"] == "robust_change"
     assert selection["entering_ids"] == [2] and selection["leaving_ids"] == [1]
 
@@ -392,7 +391,7 @@ def test_unsupported_emissions_have_independent_visibility(reported):
     assert out["selections"]["tac"]["status"] == "robust_change"
     assert (
         out["selections"]["recommended"]["status"] == "robust_change"
-    )  # zero carbon weight
+    )
     emission = next(p for p in out["pairs"] if p["metric"] == w9.OBJECTIVES[2])
     assert emission["status"] == "unresolved"
 
@@ -648,7 +647,7 @@ def test_estimate_and_exposure_must_actually_apply(reported, mutation):
     if mutation in ("missing_exposure", "unaccounted_residual"):
         assert (
             out["selections"]["recommended"]["status"] == "robust_change"
-        )  # OpEx only
+        )
 
 
 def test_contradictory_discarded_emissions_does_not_alter_cost_claim(reported):
@@ -706,7 +705,6 @@ def test_continuous_certificates_and_contained_measured_points(reported, case):
     if case == "uncovered":
         study["responses"]["low"]["input_ranges"]["third_charge"] = [-0.25, -0.125]
     if case == "contradiction":
-        # A certified interval claims C >= 91.125 even at the measured reference, C=91.
         for side in ("nominal", "alternative"):
             study["responses"]["high"][side]["3"][w9.OBJECTIVES[1]] = [91.125, 91.25]
     out = reduce(report, variant, study)
@@ -756,7 +754,7 @@ def test_separate_capital_components_can_reverse_a_one_million_gap(reported):
     assert 3 in out["selections"]["tac"]["plausible_ids"]["nominal"]
     assert (
         out["selections"]["recommended"]["status"] == "robust_change"
-    )  # only OpEx has positive weight
+    )
 
 
 @pytest.mark.parametrize(
@@ -885,7 +883,6 @@ def test_zero_class_base_depends_only_on_sourced_nonclass_inputs(reported, case)
         for side in ("nominal", "alternative"):
             for idx, row in exposures[side].items():
                 multiplier = 1 + (c if idx == "3" else ab) / 100
-                # This falsified baseline offsets its own class draw even at a fixed quote.
                 base = (
                     100 + equipment
                     if case == "priced_equipment"
@@ -908,7 +905,7 @@ def test_zero_class_base_depends_only_on_sourced_nonclass_inputs(reported, case)
     out = reduce(report, variant, study)
     tac = out["selections"]["tac"]
     assert tac["status"] == "unresolved"
-    assert out["selections"]["recommended"]["status"] == "robust_change"  # OpEx alone
+    assert out["selections"]["recommended"]["status"] == "robust_change"
     if case != "priced_equipment":
         assert tac_pair(out)["status"] == "unresolved"
         assert any("zero-class base" in item for item in tac["missing"])
@@ -949,8 +946,6 @@ def test_common_capital_can_change_a_multiobjective_recommendation_despite_pair_
 ):
     report, variant = reported
     capital, operating, _ = w9.OBJECTIVES
-    # Fixed nominal F1 frame. Above 102 MUSD, a common class charge makes the three
-    # normalized CapEx coordinates dominate their separate operating-cost scores.
     report["frame"]["weights"] = {**report["frame"]["weights"], capital: 1}
     report["frame"]["ideal"][capital] = 100
     report["frame"]["nadir"][capital] = 102

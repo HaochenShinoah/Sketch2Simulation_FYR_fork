@@ -23,7 +23,6 @@ FROM_TREE = f"this checkout's page (the tag {TAG} does not exist)"
 
 
 def git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
-    """A git command in a made-up repository, with no hook of the machine's own setup."""
     hooks = repo.parent / "no_hooks"
     hooks.mkdir(exist_ok=True)
     return subprocess.run(
@@ -63,7 +62,6 @@ def commit_all(repo: Path, message: str) -> str:
 
 
 def page_with(sections: dict[str, list[str]], marker: str) -> str:
-    """A made-up page in the form of ``helpers.write_freeze_md``, with a marker in its title."""
     parts = [f"# Made-up freeze page ({marker})", ""]
     for heading, hashes in sections.items():
         parts += [
@@ -186,9 +184,6 @@ def test_the_check_finds_the_hashes_only_on_the_page_that_it_read(checkout, tmp_
 
 
 def test_a_moved_tag_needs_the_forced_fetch_of_its_own_ref(tmp_path, monkeypatch):
-    """Point 8, step 1, the fourth case: a tag moved on the remote with force is not moved
-    by a plain ``git fetch --tags`` (git 2.20 and later), and the chain then reads the old
-    page; the fetch of ``+refs/tags/test-freeze:refs/tags/test-freeze`` moves it."""
     origin = made_up_repo(tmp_path / "origin_work")
     write_page(origin, page_with({"Test case madeup": ["0" * 64]}, "first tag"))
     commit_all(origin, "the page at the first tag")

@@ -39,15 +39,11 @@ SCHEMA_NAME = "a1_variables"
 INPUT_FILE = "a1_input.json"
 INPUT_FORMAT = "b-s2-a1-input-1"
 CARD_SWITCH = "a1"
-"""A1's name in the handbook switch (``ctx.cards``); the harness's own name stays ``AGENT``."""
 CARD_INSTRUCTIONS = Path(__file__).with_name("instructions") / "a1_cards.md"
-"""A1's card lines, after ``SYSTEM_PROMPT`` only when its cards are on (the page, section 4, item 3)."""
 PLAIN_BASE_FORMAT = "s2s-plain-base-1"
 HANDOVER_FORMAT = "s2s-handover-1"
 HANDOVER_VALUE_KEYS = ("object_kind", "object_name", "member", "value", "unit", "source", "ref")
 BENCH_NOTE = "no hand-over note (bench base)"
-"""What ``a1_input.json`` says of a base folder without ``handover.json``: a run on it is
-a bench run only (brief B-S2, task 2)."""
 
 KIND_OF_TYPE: Mapping[str, str] = MappingProxyType(
     {
@@ -65,8 +61,6 @@ KIND_OF_TYPE: Mapping[str, str] = MappingProxyType(
         "recycle": "recycle",
     }
 )
-"""The registry's object kind of each HYSYS type name A1 meets (the kinds of
-``hysys_com_facts.json``); another type name is its own kind and gets no slot."""
 HANDBOOK_CSV = Path(__file__).with_name("handbook_heuristics.csv")
 HANDBOOK_COLUMNS = (
     "row_id",
@@ -83,56 +77,36 @@ HANDBOOK_COLUMNS = (
 )
 
 DROPPED_FROM_SKELETON = ("lower", "upper", "class", "confidence", "justification")
-"""What A1 drops from a skeleton before it builds a prompt (amendment 6, B-S2 item 5)."""
 
 _PROSE_KEYS = frozenset({"note", "from", "source", "slack_scale", "handled_by", "enforced_by", "status"})
-"""Free-text keys left out of everything the model sees (they may hold numbers)."""
 
 FALLBACK_CONFIDENCE = 0.3
-"""DEFAULT (brief B-S2 section 4, step 3): the label ``confidence`` of a fallback entry. It
-only labels the entry; no code reads it to decide anything."""
 
 FALLBACK_PROVENANCE = "default:a1_fallback"
 
 HELD_SPAN_REL = 1e-6
 HELD_SPAN_MIN = 1e-9
-"""A held variable's bounds: its base value +- ``HELD_SPAN_REL`` of itself (at least
-``HELD_SPAN_MIN``), only so that the file's rule ``lower < initial < upper`` holds. A held
-variable is never searched, so these bounds are a numerical tolerance, not a range of the
-process. In a fallback, A1 holds each variable that has no handbook range at its base
-value; no span is invented around a base value (amendment 18, K8)."""
-ABSOLUTE_ZERO_C = -273.15  # physics, not a handbook value
+ABSOLUTE_ZERO_C = -273.15
 CLASSES = ("heuristic", "guess")
 
 RATIO_SCALE = ("pressure", "flow", "volume", "feed_ratio")
-"""Quantities that are positive on a ratio scale: bounds above 0."""
 
 NOT_OFFERED_REASON = (
     "not offered: its base value lies on the edge of the range that the check enforces for a "
     "{quantity}, or beyond it, so no bounds can contain it strictly and pass the check; it keeps "
     "its base value"
 )
-"""Why the candidate list leaves a slot out (amendment 159, 159.2, item 1 (a); :func:`not_offered_reason`)."""
 NOT_OFFERED_KEY = "not_offered"
-"""The key of ``a1_input.json`` that names each slot left out of the candidate list, written only
-when one is (amendment 164, 164.4, item 2; :func:`not_offered_entries`). The prompt is not built
-from it."""
 LEAVE_OUT_LINE = (
     "{id}: leaving {id} out of the search is allowed: answer it with keep false, and it stays at "
     "its base value; its bounds must still contain the base value strictly and pass the other checks"
 )
-"""The line that the message after a rejected try holds once for each rejected variable
-(amendment 159, 159.2, item 1 (b); :func:`leave_out_lines`)."""
 LEAVE_OUT_RULE = (
     "Leaving a variable out of the search is allowed: answer it with keep false, and it stays at "
     "its base value."
 )
-"""The one general sentence of A1's instruction text that says the same (159.2, item 1 (c)). The
-reason, the line and the sentence name no case, no unit's tag and no number (rule 21)."""
 
 REGISTRY_USE: Mapping[str, Callable[[Any, str], tuple[str, str, str]]] = {
-    # E1's write (evaluator.Evaluator._write) -> the registry entry it needs:
-    # (object kind, member, access). Checked against hysys_com_facts.json on 1 Dec.
     "set_value": lambda h, m: (
         "material_stream" if h.object == "stream" else "tray_section",
         f"{m}.SetValue",
@@ -143,7 +117,6 @@ REGISTRY_USE: Mapping[str, Callable[[Any, str], tuple[str, str, str]]] = {
     "spec_goal": lambda h, m: ("column_specification", "GoalValue", "put"),
     "bed_length": lambda h, m: ("pfr", "TubeLengthValue", "put"),
 }
-"""The registry entry that E1's write of each kind uses (amendment 6, B-S2 item 5)."""
 
 _OPERATION_KIND = {"tee_split": "tee", "bed_length": "pfr"}
 
@@ -152,15 +125,10 @@ DEFAULT_OBJECTIVES: tuple[Mapping[str, str], ...] = (
     {"id": "opex_MUSD_y", "direction": "min", "unit": "MUSD/y"},
     {"id": "co2e_kg_t", "direction": "min", "unit": "kg CO2e per tonne of product"},
 )
-"""The objectives of a file without a skeleton: the engine's three process objectives,
-in its order (``engine.config.require_process_objectives``)."""
 
 
 class A1InputError(ValueError):
-    """Inputs A1 refuses before any model call (named, so the launcher can report it)."""
-
-
-# -- the handbook table --------------------------------------------------------------
+    pass
 
 
 @dataclass(frozen=True)
@@ -178,21 +146,15 @@ class HandbookRow:
     marker: str
 
     def relevant(self, slot: Slot) -> bool:
-        """Shown with the slot: the same unit kind (or ``any``) and the same slot."""
         return self.unit_kind in (slot.unit_kind, "any") and self.slot == slot.slot
 
     def fits(self, slot: Slot) -> bool:
-        """May be cited for the slot: relevant and in the slot's unit."""
         return self.relevant(slot) and self.unit == slot.unit
 
     def bounds_slot(self, slot: Slot) -> bool:
-        """Its ``low``-``high`` is a range of the slot's own quantity, so the bounds
-        must lie inside it (most rows are a utility or a limit beside the slot)."""
         return self.fits(slot) and self.quantity == slot.quantity
 
     def as_prompt(self) -> dict[str, Any]:
-        """The row as the model sees it: without its book and page, which stay in the
-        table (no book citation enters a prompt; ``STRUCTURE.md`` 4.1, item 4)."""
         return {
             "row_id": self.row_id,
             "unit_kind": self.unit_kind,
@@ -219,8 +181,6 @@ def _optional_number(text: str, where: str) -> float | None:
 
 
 def load_handbook(path: Path | str = HANDBOOK_CSV) -> tuple[HandbookRow, ...]:
-    """The handbook rows (every one marked DEFAULT, with its source and locator). A
-    missing file is an empty table."""
     path = Path(path)
     if not path.is_file():
         return ()
@@ -262,9 +222,6 @@ def load_handbook(path: Path | str = HANDBOOK_CSV) -> tuple[HandbookRow, ...]:
     return tuple(rows)
 
 
-# -- inputs --------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class OperationInfo:
     type: str
@@ -274,9 +231,6 @@ class OperationInfo:
 
 @dataclass(frozen=True)
 class Bed:
-    """A plug-flow bed of ``physical.json`` (``STRUCTURE.md`` 4.6): its HYSYS name, its
-    outlet stream, its flow area, its void fraction and its volume (each as read)."""
-
     hysys_name: str
     outlet: str
     area_m2: float
@@ -286,10 +240,6 @@ class Bed:
 
 @dataclass(frozen=True)
 class HandOverNote:
-    """The ``values`` of the base folder's ``handover.json`` (``STRUCTURE.md`` 4.8): per
-    (object kind, object name, member) the last write that was read back equal, with its
-    value, unit, origin (``source``) and reference."""
-
     values: Mapping[tuple[str, str, str], Mapping[str, Any]]
     book: str | None
     sha256: str
@@ -300,13 +250,6 @@ class HandOverNote:
 
 @dataclass(frozen=True)
 class A1Inputs:
-    """What ``load_base_inputs`` read from a plain base folder (and the skeleton).
-
-    ``handover`` is None for a base folder without ``handover.json`` (a bench base); only
-    then does ``bench_handle_table`` hold the D0 record's ``handle_table``. ``d0_columns``
-    is the D0 record's ``columns`` (each column's stage count, D0's, for the held
-    structural entry; on a bench base also its tray section)."""
-
     base_folder: Path
     case_name: str
     operations: Mapping[str, OperationInfo]
@@ -334,9 +277,6 @@ def _read_json(path: Path, what: str) -> Any:
 
 
 def operations_of(d0_record: Mapping[str, Any]) -> dict[str, OperationInfo]:
-    """The operations of a D0 record: its ``structure_operations`` (HYSYS name ->
-    TypeName, feeds, products). On a base with a hand-over note A1 needs nothing else of
-    the record."""
     given = d0_record.get("structure_operations") if isinstance(d0_record, Mapping) else None
     if not isinstance(given, Mapping):
         raise A1InputError("d0_record.json has no structure_operations")
@@ -352,8 +292,6 @@ def operations_of(d0_record: Mapping[str, Any]) -> dict[str, OperationInfo]:
 
 
 def _beds_of(physical: Any) -> tuple[Bed, ...]:
-    """The beds of ``physical.json``: each with a name, an outlet and a flow area above 0;
-    ``void_fraction`` and ``volume_m3`` when given."""
     given = physical.get("beds") if isinstance(physical, Mapping) else None
     if given is None:
         return ()
@@ -388,7 +326,6 @@ def _recycles_of(lookup: Any) -> tuple[str, ...]:
 
 
 def _hand_over_note(path: Path) -> HandOverNote:
-    """``handover.json``'s ``values``, keyed by (object kind, object name, member)."""
     note = _read_json(path, "handover.json")
     if not isinstance(note, Mapping) or note.get("format") != HANDOVER_FORMAT:
         raise A1InputError(f"{path}: not a hand-over note of format {HANDOVER_FORMAT}")
@@ -408,12 +345,6 @@ def _hand_over_note(path: Path) -> HandOverNote:
 
 
 def load_base_inputs(base_folder: Path | str, skeleton: Path | str | None = None) -> A1Inputs:
-    """Read the plain base folder (``docs/optimization/sprint/BASE_FOLDER.md``;
-    ``STRUCTURE.md`` 4.8): the index and its hashes, the gate record (status ok), the D0
-    record's operations, the optional ``base_reads.json``, the beds of
-    ``physical.json``, the Recycle names of ``lookup.json`` and the hand-over note
-    ``handover.json`` (optional: a bench base has none); and the skeleton variables file
-    when one is given (a bench test). ``base.hsc`` is never opened."""
     folder = Path(base_folder)
     index_path = folder / "plain_base.json"
     index = _read_json(index_path, "plain_base.json")
@@ -449,9 +380,9 @@ def load_base_inputs(base_folder: Path | str, skeleton: Path | str | None = None
     recycles: tuple[str, ...] = ()
     if "lookup" in files:
         recycles = _recycles_of(_read_json(folder / files["lookup"], "lookup.json"))
-    d0_columns = dict(d0_record.get("columns") or {})  # D0's stage counts
+    d0_columns = dict(d0_record.get("columns") or {})
     bench_handle_table: Mapping[str, Any] = {}
-    if handover is None:  # a bench base: the D0 record alone gives the columns' specs
+    if handover is None:
         bench_handle_table = dict(d0_record.get("handle_table") or {})
     base_reads: dict[str, float] = {}
     if "base_reads" in optional:
@@ -488,9 +419,6 @@ def load_base_inputs(base_folder: Path | str, skeleton: Path | str | None = None
     )
 
 
-# -- slots ---------------------------------------------------------------------------
-
-
 def _finite(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
@@ -507,24 +435,21 @@ def _member(member: str) -> str:
 
 @dataclass(frozen=True)
 class Slot:
-    """One choice A1 asks for: a candidate variable (continuous) or a structural entry
-    (integer, held during the search)."""
-
     id: str
     equipment: str
-    kind: str  # "continuous" | "integer"
+    kind: str
     unit: str
-    handle: Mapping[str, Any]  # the hysys_handle as written into variables.json
-    write_kind: str | None  # E1's write kind; None for a structural entry
-    unit_kind: str  # the registry kind of the unit the slot belongs to, or "stream"
-    slot: str  # the slot's name, e.g. outlet_temperature (matches the handbook's)
+    handle: Mapping[str, Any]
+    write_kind: str | None
+    unit_kind: str
+    slot: str
     quantity: str
     held: bool
     base_value: float
     base_source: str
-    entry: Mapping[str, Any] = field(default_factory=dict)  # the skeleton's entry, if any
-    origin: str | None = None  # the hand-over note's origin of the base value, if any
-    context: Mapping[str, Any] | None = None  # e.g. a bed's flow area, shown to the model
+    entry: Mapping[str, Any] = field(default_factory=dict)
+    origin: str | None = None
+    context: Mapping[str, Any] | None = None
 
     @property
     def structural(self) -> bool:
@@ -570,8 +495,6 @@ def _quantity_and_slot(variable: Variable, kind: str, unit_kind: str) -> tuple[s
 
 
 def unit_kind_of(handle: Any, operations: Mapping[str, OperationInfo]) -> str:
-    """The registry kind of the unit a handle belongs to: the operation itself, the
-    column of a spec or tray section, or the unit that makes a stream; else "stream"."""
     name = str(handle.name)
     if handle.object == "operation":
         op = operations.get(name)
@@ -592,7 +515,6 @@ def _kind(type_name: str) -> str:
 
 
 def registry_problems(variable: Variable, kind: str, registry: Registry, operations: Mapping[str, OperationInfo]) -> list[str]:
-    """What keeps E1's write of this handle from a verified registry entry."""
     handle = variable.hysys_handle
     use = REGISTRY_USE[kind](handle, _member(handle.member))
     problems = registry.check([use])
@@ -605,8 +527,6 @@ def registry_problems(variable: Variable, kind: str, registry: Registry, operati
 
 
 def base_read_keys(handle: Any, unit: str) -> list[str]:
-    """The ``base_reads.json`` keys of a handle, most specific first: a column spec's
-    name is ``<column>/<spec>``, a vector member's ``<member>[<index>]``."""
     member = _member(handle.member)
     keys = []
     if getattr(handle, "spec", None) is not None:
@@ -628,7 +548,7 @@ def _base_value(variable: Variable, inputs: A1Inputs, reader: Callable[[Any], An
     if reader is not None:
         try:
             raw = reader(Read(object=handle.object, name=handle.name, member=member, unit=variable.unit))
-        except Exception:  # a reader that cannot serve this handle: try the next source
+        except Exception:
             raw = None
         if _finite(raw) and raw != -32767:
             return float(raw), "reader"
@@ -644,7 +564,6 @@ def skeleton_slots(
     reader: Callable[[Any], Any] | None,
     registry: Registry,
 ) -> list[Slot]:
-    """The slots of the skeleton path: each candidate variable and structural entry."""
     if inputs.skeleton is None:
         raise A1InputError("the skeleton path needs a skeleton variables file")
     file = parse_variables(inputs.skeleton)
@@ -694,9 +613,6 @@ def skeleton_slots(
     return slots
 
 
-# -- the prompt ----------------------------------------------------------------------
-
-
 def _without_prose(value: Any) -> Any:
     if isinstance(value, Mapping):
         return {k: _without_prose(v) for k, v in value.items() if k not in _PROSE_KEYS}
@@ -706,19 +622,16 @@ def _without_prose(value: Any) -> Any:
 
 
 def _rows_for(slot: Slot, rows: Sequence[HandbookRow]) -> list[HandbookRow]:
-    """The rows shown with a slot."""
     return [row for row in rows if row.relevant(slot)]
 
 
 def objectives_of(inputs: A1Inputs) -> list[Mapping[str, Any]]:
-    """The skeleton's objectives, or the three process objectives without one."""
     if inputs.skeleton is not None and inputs.skeleton.get("objectives"):
         return list(inputs.skeleton["objectives"])
     return [dict(o) for o in DEFAULT_OBJECTIVES]
 
 
 def constraints_of(inputs: A1Inputs) -> list[Mapping[str, Any]]:
-    """The skeleton's constraints, or none without one."""
     return list((inputs.skeleton or {}).get("constraints") or [])
 
 
@@ -728,13 +641,12 @@ def build_input(
     rows: Sequence[HandbookRow],
     answers: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
-    """Everything the prompt is built from (written to ``a1_input.json``)."""
     objectives = [
         {"id": o.get("id"), "direction": o.get("direction"), "unit": o.get("unit")}
         for o in objectives_of(inputs)
     ]
     constraints = [
-        {k: v for k, v in _without_prose(c).items() if k != "class"}  # class follows kind
+        {k: v for k, v in _without_prose(c).items() if k != "class"}
         for c in constraints_of(inputs)
     ]
     fitting = {row.row_id for slot in slots for row in _rows_for(slot, rows)}
@@ -760,7 +672,7 @@ def build_input(
             out["context"] = dict(s.context)
         return out
 
-    return {  # no case label: it never enters a prompt
+    return {
         "format": INPUT_FORMAT,
         "path": "skeleton (bench test only)" if inputs.skeleton is not None else "slots",
         "hand_over_note": "handover.json" if inputs.handover is not None else BENCH_NOTE,
@@ -802,8 +714,6 @@ Use each id exactly once. Answer with one JSON object that follows the schema.""
 
 
 def build_user_prompt(data: Mapping[str, Any], related: str = "") -> str:
-    """The user prompt; ``related``, the block of the tool's other cards (only when A1's cards
-    are on), comes right after the handbook rows. Without it the prompt is as before."""
     lines = [
         "Objectives (all minimized unless stated):",
         json.dumps(data["objectives"], ensure_ascii=False),
@@ -825,10 +735,6 @@ def build_user_prompt(data: Mapping[str, Any], related: str = "") -> str:
 
 
 def build_schema(slots: Sequence[Slot], card_ids: Sequence[str] = ()) -> dict[str, Any]:
-    """The strict schema of one call: the ids are closed lists; a case without a
-    structural entry has no ``structural`` list. With ``card_ids`` (the ids shown in a call
-    whose cards are on), each variable gets the required field ``cards``, an enum of them;
-    with none, the schema is as before."""
     variable_ids = [s.id for s in slots if not s.structural]
     structural_ids = [s.id for s in slots if s.structural]
     schema: dict[str, Any] = {
@@ -884,9 +790,6 @@ def build_schema(slots: Sequence[Slot], card_ids: Sequence[str] = ()) -> dict[st
     return schema
 
 
-# -- checks and the file -------------------------------------------------------------
-
-
 def _physical_problems(slot: Slot, lower: float, upper: float) -> list[str]:
     problems = []
     if slot.quantity in RATIO_SCALE and not lower > 0:
@@ -901,15 +804,6 @@ def _physical_problems(slot: Slot, lower: float, upper: float) -> list[str]:
 
 
 def not_offered_reason(slot: Slot) -> str | None:
-    """Why the candidate list does not offer ``slot``, or None when it does (amendment 159,
-    159.2, item 1 (a)). A slot is left out when its base value lies on the edge of the range
-    that the check enforces for its kind, or beyond it: no bounds can then contain the base
-    value strictly and pass the check, so no try could repair a choice of it. The test is the
-    check's own :func:`_physical_problems` on the tightest bounds, the two numbers next to the
-    base value: each of its rules bounds the lower from below or the upper from above, so when
-    the tightest bounds fail every wider pair fails too. A base value that is not a finite
-    number is left out as well, since no bounds contain it strictly. A structural entry, held
-    during the search, is never left out here."""
     if slot.structural:
         return None
     base = float(slot.base_value)
@@ -921,8 +815,6 @@ def not_offered_reason(slot: Slot) -> str | None:
 
 
 def offered_slots(slots: Sequence[Slot]) -> tuple[list[Slot], tuple[str, ...]]:
-    """The candidate list that A1 shows the model, and the texts ``"<id>: <reason>"`` of the
-    slots that it leaves out (:func:`not_offered_reason`), each in the slots' order."""
     offered: list[Slot] = []
     left_out: list[str] = []
     for slot in slots:
@@ -935,7 +827,6 @@ def offered_slots(slots: Sequence[Slot]) -> tuple[list[Slot], tuple[str, ...]]:
 
 
 def candidate_list(slots: Sequence[Slot]) -> tuple[list[Slot], tuple[str, ...]]:
-    """:func:`offered_slots`, refused with ``A1InputError`` when no variable slot is offered."""
     offered, left_out = offered_slots(slots)
     if not any(not s.structural for s in offered):
         raise A1InputError("no candidate slot is offered: " + "; ".join(left_out))
@@ -943,9 +834,6 @@ def candidate_list(slots: Sequence[Slot]) -> tuple[list[Slot], tuple[str, ...]]:
 
 
 def not_offered_entries(slots: Sequence[Slot]) -> list[dict[str, Any]]:
-    """The entries of :data:`NOT_OFFERED_KEY`: for each slot that the candidate list leaves out
-    (:func:`not_offered_reason`), in the slots' order, its ``id``, ``equipment``, ``quantity``,
-    ``unit``, ``base_value`` and ``reason`` (amendment 164, 164.4, item 2)."""
     entries: list[dict[str, Any]] = []
     for slot in slots:
         reason = not_offered_reason(slot)
@@ -964,13 +852,9 @@ def not_offered_entries(slots: Sequence[Slot]) -> list[dict[str, Any]]:
 
 
 NO_ANSWER = "no answer for "
-"""The start of the check's problem that lists the variables with no answer."""
 
 
 def _rejects(problem: str, variable_id: str) -> bool:
-    """Whether ``problem`` is about the variable: it starts with the id (``"<id>: ..."``,
-    ``"<id> is ..."``), or it lists the id after :data:`NO_ANSWER`. An id named later in a
-    problem of another variable (an ``opposed_by`` entry, say) is not that variable's."""
     if problem.startswith((f"{variable_id}: ", f"{variable_id} ")):
         return True
     if problem.startswith(NO_ANSWER):
@@ -979,9 +863,6 @@ def _rejects(problem: str, variable_id: str) -> bool:
 
 
 def leave_out_lines(problems: Sequence[str], slots: Sequence[Slot]) -> list[str]:
-    """For each variable of ``slots`` that a problem is about (:func:`_rejects`), in the slots'
-    order, the line that leaving it out of the search is allowed (amendment 159, 159.2, item 1
-    (b)). A structural entry gets none; the problems themselves are not changed."""
     return [
         LEAVE_OUT_LINE.format(id=slot.id)
         for slot in slots
@@ -1018,15 +899,12 @@ def _structural_entry(slot: Slot, lower: int, upper: int) -> dict[str, Any]:
 
 
 def _skeleton_rest(inputs: A1Inputs) -> dict[str, Any]:
-    """The file's keys besides the variables: the skeleton's unchanged, or without one
-    no constraint and the three process objectives."""
     if inputs.skeleton is None:
         return {"constraints": [], "objectives": [dict(o) for o in DEFAULT_OBJECTIVES]}
     return {k: v for k, v in inputs.skeleton.items() if k not in ("variables", "structural_tier")}
 
 
 def check_file(data: Mapping[str, Any], inputs: A1Inputs, registry: Registry) -> list[str]:
-    """The built file through the layer's own checks (brief section 4, step 3)."""
     try:
         file = parse_variables(data)
         check_ready_for_search(file)
@@ -1061,7 +939,7 @@ def check_answer(
     names = {o.get("id") for o in objectives_of(inputs)}
     names |= {c.get("id") for c in constraints_of(inputs) if c.get("kind") == "outcome"}
     given = list(answer.get("variables") or [])
-    structural = list(answer.get("structural") or [])  # absent when the case has none
+    structural = list(answer.get("structural") or [])
     ids = [item.get("id") for item in given]
     wanted = [s.id for s in slots if not s.structural]
     for v in sorted({i for i in ids if ids.count(i) > 1}):
@@ -1158,8 +1036,6 @@ def check_answer(
 def fallback_file(
     inputs: A1Inputs, slots: Sequence[Slot], rows: Sequence[HandbookRow], registry: Registry
 ) -> tuple[dict[str, Any], tuple[str, ...]]:
-    """The labelled fallback (module docstring); returns the file and the slots it held
-    because no rule bounds them."""
     objectives = [o.get("id") for o in objectives_of(inputs)]
     variables, held = [], []
     for slot in slots:
@@ -1168,7 +1044,7 @@ def fallback_file(
         lower, upper = _fallback_bounds(slot, rows)
         keep = not slot.held and lower is not None
         if lower is None:
-            held.append(slot.id)  # no handbook range: held at its base value (K8)
+            held.append(slot.id)
             lower, upper = held_bounds(slot.base_value)
         skeleton_opposed = list(slot.entry.get("opposed_by") or [])
         variables.append(
@@ -1181,8 +1057,6 @@ def fallback_file(
     structural = []
     for slot in slots:
         if slot.structural:
-            # held during every search: the neighbouring whole numbers, so that the file's
-            # rule lower < initial < upper holds (no span invented around the base value)
             base = int(slot.base_value)
             structural.append(_structural_entry(slot, max(1, base - 1), base + 1))
     data = {"variables": variables, "structural_tier": structural, **_skeleton_rest(inputs)}
@@ -1190,16 +1064,11 @@ def fallback_file(
 
 
 def held_bounds(base: float) -> tuple[float, float]:
-    """The formal bounds of a held variable (``HELD_SPAN_REL``): never searched."""
     span = max(abs(base) * HELD_SPAN_REL, HELD_SPAN_MIN)
     return base - span, base + span
 
 
 def _fallback_bounds(slot: Slot, rows: Sequence[HandbookRow]) -> tuple[float | None, float | None]:
-    """The range of a handbook row of the slot's own quantity that holds the base value
-    strictly inside it and passes the physical checks; else ``(None, None)``: the slot is
-    held at its base value (amendment 18, K8). A range that does not hold the base value
-    bounds nothing here; no span is invented around a base value."""
     base = slot.base_value
     for row in _rows_for(slot, rows):
         if not row.bounds_slot(slot) or row.low is None or row.high is None:
@@ -1211,14 +1080,8 @@ def _fallback_bounds(slot: Slot, rows: Sequence[HandbookRow]) -> tuple[float | N
     return None, None
 
 
-# -- the call ------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class A1Call:
-    """What one A1 call sends: ``a1_input.json``'s data, the prompts and the schema, with the
-    retrieval's record (the call record's ``retrievals``) only when A1's cards are on."""
-
     data: dict[str, Any]
     system_prompt: str
     user_prompt: str
@@ -1236,18 +1099,6 @@ def _on_call(
 def card_call(
     ctx: AgentContext, inputs: A1Inputs, slots: Sequence[Slot], rows: Sequence[HandbookRow], data: Mapping[str, Any]
 ) -> A1Call:
-    """The call of A1 with its cards on (the page, section 5, step 2, with the words of amendment
-    123): one query per pair of unit kind and slot, with the HYSYS type of the slot's equipment;
-    the tool's other cards as the related block; the enum of a variable's cards is the
-    retrieval's ids (``retrieval.ids``) that the model is shown: those of the related block and
-    those that stand as a handbook row shown, so that no enum names a card that the model was not
-    shown (the readers' e_a1cards-1, as the basis agent's site since c9d74ab5).
-
-    K-S1's tool is imported here, only when on. Everything after the card lines is in this
-    function's own try (amendment 123, 123.3, item (b)): on any exception the call runs with no
-    card block and no field ``cards``, and its record is the failed retrieval's, with the
-    ``seqs`` of a retrieval that had returned (the readers' e_a1cards-3). The card lines are read
-    first, because a build may hold the file out (the page, section 6, item 6; 127.8, item 1)."""
     queries: list[Any] = []
     retrieval = None
     try:
@@ -1277,7 +1128,7 @@ class A1Result:
     no_slot: tuple[str, ...] = ()
     held_by_fallback: tuple[str, ...] = ()
     fallback_problems: tuple[str, ...] = ()
-    not_offered: tuple[str, ...] = ()  # "<id>: <reason>" of each slot left out of the candidate list
+    not_offered: tuple[str, ...] = ()
 
 
 def propose(
@@ -1289,14 +1140,6 @@ def propose(
     handbook: Sequence[HandbookRow] | None = None,
     registry: Registry | None = None,
 ) -> A1Result:
-    """One A1 call: the slots, ``a1_input.json``, the model's answer checked in code, or
-    the labelled fallback. Refuses a second call into a folder that holds
-    ``a1_input.json`` (A1 runs once per run folder; a resume reuses the stored file). With
-    A1's cards on (``ctx.cards`` names ``a1``), the call is :func:`card_call`'s.
-
-    The model is shown the candidate list of :func:`offered_slots`, and its answer is checked
-    against it; the fallback reads every slot, as before (amendment 159, 159.2, items 1 and
-    3). A base whose every candidate is left out is refused before any call."""
     rows = tuple(load_handbook() if handbook is None else handbook)
     registry = registry or load_registry()
     if inputs.skeleton is None:
@@ -1312,23 +1155,23 @@ def propose(
         raise A1InputError(f"{input_path} exists: A1 ran in this folder already; reuse its variables.json")
     data = build_input(inputs, offered, rows, answers)
     left_out = not_offered_entries(slots)
-    if left_out:  # a record of the slots left out; no prompt reads it (164.4, item 2)
+    if left_out:
         data[NOT_OFFERED_KEY] = left_out
-    for forbidden in DROPPED_FROM_SKELETON:  # before any retrieval: a refused input asks none
+    for forbidden in DROPPED_FROM_SKELETON:
         if _has_key(data, forbidden):
             raise A1InputError(f"the prompt input holds the key {forbidden!r}")
     if cards_on(ctx, CARD_SWITCH):
         call = card_call(ctx, inputs, offered, rows, data)
     else:
         call = A1Call(data, SYSTEM_PROMPT, build_user_prompt(data), build_schema(offered))
-    data = call.data  # the two card keys, only when on (none of them is refused)
+    data = call.data
     log_dir.mkdir(parents=True, exist_ok=True)
     input_path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     held_by_fallback: list[str] = []
     fallback_problems: list[str] = []
 
     def fallback(reason: str) -> dict[str, Any]:
-        file, held = fallback_file(inputs, slots, rows, registry)  # every slot, as before (159.2, item 3)
+        file, held = fallback_file(inputs, slots, rows, registry)
         held_by_fallback.extend(held)
         fallback_problems.extend(check_file(file, inputs, registry))
         return file

@@ -54,22 +54,14 @@ __all__ = [
 ]
 
 SCREENING_VERSION = "e2-6-screening"
-"""The engine built with ``costing_scope="screening"`` (sprint A-S2): CapEx is
-the screening estimate by equipment class of ``screening_sizing``."""
 
 SCREENING_SCOPE = "screening"
 
 _SCREENING_PRICING = "sketch2sim.optim.screening_sizing"
-"""The only module whose rule prices the screening scope (review S2, sprint A-S2)."""
 
 SCREENING_FLOW_PREFIX = "screening:"
-"""Prefix of the screening scope's component-flow read keys (``screening:<stream>/<component>``)."""
 
 REFRIGERATION_CO2E_APPROVED = True
-"""Amendment 3: the CO2e rule for a refrigeration load (A-S2's question 3), approved by
-Haochen on 1 Dec 2026 at about 22:45. Were it False, a point with a refrigeration load
-would be a failed evaluation (amendment 1, rule 4): OpEx and CapEx computed, energy and
-CO2e leaving the load out, and the row saying why."""
 
 FLAG_UTILITY_FALLBACK = "utility_fallback"
 
@@ -81,7 +73,6 @@ FLAG_STRICT_NO_TABLE = (
 )
 
 ENGINE_KEYS: tuple[str, ...] = ("metrics", "e2_breakdown", "prices_used", "flags")
-"""What the engine returns, exactly (``orch_decisions_i_e1_2.md``, point 1)."""
 
 METRIC_KEYS: tuple[str, ...] = (
     "capex_MUSD",
@@ -92,7 +83,6 @@ METRIC_KEYS: tuple[str, ...] = (
     "purity",
     "recovery",
 )
-"""The keys of ``metrics``, schemas 7's seven."""
 
 READ_MEMBERS: dict[str, tuple[str, str, str, str]] = {
     "duties_kW": ("energy_stream", "HeatFlow", "kW", "extensive"),
@@ -105,15 +95,7 @@ READ_MEMBERS: dict[str, tuple[str, str, str, str]] = {
         "extensive",
     ),
 }
-"""Point 4, reading (b): each raw group E2 needs, as (object word, member, unit,
-class under E1's scaling). Registry: ``energy_stream.HeatFlow.GetValue.call``,
-``material_stream.Temperature.get`` with ``real_variable.GetValue.call``, and
-``material_stream.ComponentMolarFlowValue.get`` through ``gate.VALUE_MEMBERS``
-(kgmole/s x 3600), all verified. E1 accepts these groups in its raw read plan
-and scales extensive component flows together with the duties and powers."""
 
-# Additional intensive observations for purchase-specific costing. They do not
-# participate in stage 1 and never replace a D1 comparison with another reading.
 COSTING_READ_MEMBERS = {
     "costing_stream_P_kPa": ("stream", "Pressure", "kPa", "intensive"),
     "costing_stream_T_C": ("stream", "Temperature", "C", "intensive"),
@@ -121,9 +103,6 @@ COSTING_READ_MEMBERS = {
 }
 
 
-# P16 and D1 measured total molar flow on each separated outlet. P14 measured
-# molar density on a solved SRK vapour stream. No native liquid density or
-# operating volumetric read has been qualified for these ports.
 @dataclass(frozen=True)
 class PhaseRead:
     phase: str
@@ -174,9 +153,6 @@ def costing_read_members() -> dict[str, tuple[str, str, str, str]]:
 
 
 def scaled_costing(reference, expected, scale, members=None):
-    """Convert a complete snapshot of qualified reads to the target basis once.
-    ``members``: the read members to scale by (the evaluator passes those it knows,
-    a registered costing's among them); by default this engine's own."""
     if type(scale) not in (int, float) or not math.isfinite(scale) or scale <= 0:
         raise MetricsError("full-study costing requires a finite positive scale")
     if not isinstance(reference, Mapping) or set(reference) != set(expected):
@@ -208,8 +184,6 @@ def scaled_costing(reference, expected, scale, members=None):
 
 
 CO2_COMPONENTS: tuple[str, ...] = ("CO2", "Carbon dioxide", "CarbonDioxide")
-"""Point 12: a case whose components include CO2 is refused at build, until a rule
-and a ``process_vent`` row exist."""
 
 FLAG_UTILITIES_FROM_BUILD = "utilities: none passed, the build-time table used"
 
@@ -224,11 +198,9 @@ FLAG_PURGE_NOT_COMPUTED = (
     "the carbon atoms of each component, which the chain takes from no source "
     "(amendment 19, 19.3, D6); scope 1+2 excludes this potential"
 )
-"""D6: ``co2e_kg_h.purge_combustion`` is null at every point of a chain base."""
 
 _REFUSAL_PREFIX = "the engine cannot be built"
 
-# N12: HYSYS unit type -> the dimensionless motor efficiency in sizing.
 _DRIVE_EFFICIENCY_ROWS = {
     "compressor": "electric_drive_efficiency_compressor",
     "pumpop": "electric_drive_efficiency_pump",
@@ -237,21 +209,16 @@ _DRIVE_EFFICIENCY_ROWS = {
 
 @dataclass(frozen=True)
 class EnergyStreamPlan:
-    """One energy stream: its raw key and group, its unit, HYSYS name and utility."""
-
     key: str
     unit: str
     hysys_name: str
     utility: str
-    # A manifest utility tag acquires its group when joined to the workbook.
     group: str | None
     unit_type: str | None = None
 
 
 @dataclass(frozen=True)
 class StreamPlan:
-    """A feed or credited stream: manifest id, HYSYS name, material id, components."""
-
     stream: str
     hysys_name: str
     components: tuple[str, ...]
@@ -260,8 +227,6 @@ class StreamPlan:
 
 @dataclass(frozen=True)
 class EnginePlan:
-    """The manifest's facts the engine needs, as plain values (point 3, Q5)."""
-
     product: str
     components: tuple[str, ...]
     molecular_weights: Mapping[str, float]
@@ -275,7 +240,6 @@ class EnginePlan:
 
 
 def _utility_identifiers(utilities: Mapping[str, Any]) -> dict[str, str]:
-    """Index names and tags together so no row can overwrite another owner."""
     owners = {name: name for name in utilities}
     for name, row in utilities.items():
         tag = row.get("hysys_utility_tag") if isinstance(row, Mapping) else None
@@ -303,14 +267,12 @@ def _utility_row(value: str, owners: Mapping[str, str]) -> str:
 
 
 def resolve_utility(value: str, utilities: Mapping[str, Any]) -> str:
-    """Return the unique workbook row identified by its name or tag (point 6)."""
     return _utility_row(value, _utility_identifiers(utilities))
 
 
 def _drive_efficiency(
     settings: Mapping[str, Any], stream: EnergyStreamPlan
 ) -> tuple[float | None, str | None]:
-    """Resolve the motor row for a shaft-power read before E1 evaluates a point."""
     key = _DRIVE_EFFICIENCY_ROWS.get(stream.unit_type)
     if key is None:
         return (
@@ -352,7 +314,6 @@ def _frozen_digest(settings: Any) -> str:
 
 
 def _json(value: Any) -> Any:
-    """Plain JSON: mappings with text keys, lists, text, finite numbers, None."""
     if value is None or isinstance(value, (bool, str)):
         return value
     if isinstance(value, (int, float)):
@@ -370,11 +331,9 @@ def _json(value: Any) -> Any:
 
 
 def _calculation_settings(settings: Mapping[str, Any]) -> dict[str, Any]:
-    """Snapshot E2's price inputs without reading transaction-basis labels."""
     snapshot = dict(settings)
     prices = settings.get("prices")
     if isinstance(prices, Mapping):
-        # heating_value is the fuel's physical energy basis (HHV/NCV).
         columns = ("role", "value", "unit", "source_year", "heating_value")
         snapshot["prices"] = {
             name: {key: row[key] for key in columns if key in row}
@@ -392,7 +351,6 @@ def _objective_map(**gaps: set[str]) -> Mapping[str, tuple[str, ...]]:
 
 
 def _row_gaps(gaps: tuple[str, ...], path: str) -> set[str]:
-    """Return diagnostics emitted for this resolved row, including named C1.1 needs."""
     found = set()
     for gap in gaps:
         key = gap.partition(" (")[0]
@@ -407,7 +365,6 @@ def _co2_input_gaps(
     heating_bases: Mapping[str, str | None],
     drive_gaps: set[str],
 ) -> tuple[set[str], set[str]]:
-    """Scope 1+2 per tonne only uses the active heating and electricity branches."""
     known = set(drive_gaps)
     conditional: set[str] = set()
     if "electricity" in families.values():
@@ -440,7 +397,6 @@ def _opex_input_gaps(
     heating_bases: Mapping[str, str | None],
     drive_gaps: set[str],
 ) -> tuple[set[str], set[str]]:
-    """Partition the active rows by the zero-quantity branches in opex.compute."""
     known = set(drive_gaps)
     conditional: set[str] = set()
     if (families or plan.feeds or plan.credited_streams) and rows.hours is None:
@@ -466,8 +422,6 @@ def _opex_input_gaps(
             }
         else:
             quantity_fields = set()
-        # A missing conversion prevents even a zero-duty quantity. Missing UV
-        # coefficients, active axes and purchased prices matter at nonzero load.
         known.update(gaps & quantity_fields)
         conditional.update(gaps - quantity_fields)
 
@@ -502,7 +456,7 @@ def _opex_input_gaps(
         else:
             fields = {f"{path}.value"}
             if credits or has_fired:
-                fields.add(f"{path}.heating_value")  # UV uses the numeric price.
+                fields.add(f"{path}.heating_value")
             fuel_gaps = fields.intersection(rows.missing)
         if credits:
             known.update(fuel_gaps)
@@ -518,9 +472,6 @@ def _opex_input_gaps(
     return known, conditional - known
 
 
-# -- the general kernels, copied from sizing.py and capex_costing.py at cfd9cc3 -----------
-
-# Point 14 (1): F of a heater or cooler on a utility (no document gives it).
 F_UTILITY_EXCHANGER = 1.0
 
 
@@ -529,8 +480,6 @@ NO_COST_ITEM = "no cost item"
 
 @dataclass(frozen=True)
 class CostSpec:
-    """One cost item of a unit: its key, correlation class, size kind and reason."""
-
     key: str
     equipment_class: str
     size: str
@@ -539,7 +488,6 @@ class CostSpec:
 
 
 def lmtd(dt1: float, dt2: float) -> float:
-    """Log-mean temperature difference of two terminal differences, both above 0."""
     a = metrics.positive("terminal difference 1 (K)", dt1)
     b = metrics.positive("terminal difference 2 (K)", dt2)
     if a == b:
@@ -549,7 +497,6 @@ def lmtd(dt1: float, dt2: float) -> float:
     relative_difference = delta / lo
     if math.isfinite(relative_difference):
         return delta / math.log1p(relative_difference)
-    # The ratio can overflow even when the logarithmic mean is representable.
     return delta / (math.log(hi) - math.log(lo))
 
 
@@ -561,12 +508,6 @@ def terminal_differences(
     *,
     heating: bool,
 ) -> tuple[float, float]:
-    """The two terminal differences of a counter-current utility exchanger (K).
-
-    A blank return is a condensing utility at its supply temperature. Heating:
-    (supply - process out, return - process in); cooling: (process in - return,
-    process out - supply).
-    """
     t_in = metrics.finite("process inlet (C)", process_in_C)
     t_out = metrics.finite("process outlet (C)", process_out_C)
     supply = metrics.finite("utility supply (C)", supply_C)
@@ -579,7 +520,6 @@ def terminal_differences(
 
 
 def exchanger_area_m2(duty_kW: float, u_W_m2K: float, f: float, lmtd_K: float) -> float:
-    """A = |Q| / (U F dT_lm), with Q in kW and U in W/m2 K (plan 7.3, row CapEx)."""
     return (
         abs(metrics.finite("duty_kW", duty_kW))
         * 1000.0
@@ -592,7 +532,6 @@ def exchanger_area_m2(duty_kW: float, u_W_m2K: float, f: float, lmtd_K: float) -
 
 
 def cylinder_from_volume(volume_m3: float, l_over_d: float) -> tuple[float, float]:
-    """A plain cylinder's diameter and length (m) from its volume and L/D."""
     v = metrics.positive("volume (m3)", volume_m3)
     ratio = metrics.positive("L/D", l_over_d)
     diameter = (4.0 * v / (math.pi * ratio)) ** (1.0 / 3.0)
@@ -600,7 +539,6 @@ def cylinder_from_volume(volume_m3: float, l_over_d: float) -> tuple[float, floa
 
 
 def compressor_fluid_power_kW(power_drawn_kW: float, efficiency: float) -> float:
-    """Fluid power = power drawn x the compressor's efficiency (point 14 (4))."""
     eff = metrics.positive("compressor efficiency", efficiency)
     if eff > 1.0:
         raise MetricsError(
@@ -609,9 +547,6 @@ def compressor_fluid_power_kW(power_drawn_kW: float, efficiency: float) -> float
     return abs(metrics.finite("power_kW", power_drawn_kW)) * eff
 
 
-# Point 14: the size kinds of the table, with the unit of each and the field
-# under which e2_breakdown.sizes reports it (a code-side key beyond schemas 7's
-# diameter_m and height_m).
 SIZE_KINDS: dict[str, tuple[str, str]] = {
     "shaft_power": ("kW", "shaft_power_kW"),
     "fluid_power": ("kW", "fluid_power_kW"),
@@ -625,7 +560,6 @@ SIZE_KINDS: dict[str, tuple[str, str]] = {
 
 
 def service_u(settings: Mapping[str, Any], service: str) -> tuple[float | None, str]:
-    """The resolved service coefficient in W/m2 K and its settings path."""
     path = f"sizing.u_by_service_W_m2K.{service}"
     sizing_rows = settings.get("sizing", {})
     table = (
@@ -655,8 +589,6 @@ def _rows(settings: Mapping, name: str) -> Sequence[Mapping]:
 def module_factors(
     assignment: Mapping, evidence: Mapping, trays: int | None
 ) -> tuple[tuple[float, float] | None, str | None]:
-    """Return (actual, base) multipliers of the same indexed purchased cost."""
-
     form = assignment["form"]
     pressure = evidence["usable_factor"]
     if pressure is None and evidence["disposition"] != "not_applicable":
@@ -671,12 +603,10 @@ def module_factors(
         return None, "missing installed or reference bare-module factor"
     actual, base = assignment["F_BM"], assignment["F_BM0"]
     if form == "fired_heater":
-        # Table A.5, non-boiler heater: F_T = 1, F_P0 = 1.
         actual *= pressure
     elif form == "sieve_trays":
         if not isinstance(trays, int) or isinstance(trays, bool) or trays < 1:
             return None, "missing physical tray count"
-        # Table A.5, fourth edition. Same count/quantity correction at reference conditions.
         log_n = math.log10(trays)
         fq = (
             1.0 if trays >= 20 else 10 ** (0.4771 + 0.08516 * log_n - 0.3473 * log_n**2)
@@ -688,9 +618,6 @@ def module_factors(
 
 
 class MetricsEngine:
-    """E2 of a chain base in the screening scope: built once from the frozen settings,
-    the plan and the screening cost table."""
-
     version: str = SCREENING_VERSION
 
     def __init__(
@@ -704,35 +631,22 @@ class MetricsEngine:
         base_bed_volumes_m3: Mapping[str, float] | None = None,
     ) -> None:
         self._digest = _frozen_digest(settings)
-        # A caller can retain its input dictionaries. Size and cost each row
-        # from the same frozen settings used to build the kernels.
         self._settings = _calculation_settings(settings)
         settings = self._settings
         if not isinstance(plan, EnginePlan):
             raise MetricsError(f"plan must be an EnginePlan, got {plan!r}")
         self._screening_reads: dict[str, tuple[str, ...]] | None = None
-        # The chain's engine prices the screening scope only (amendment 19, 19.3, D1).
         if costing_scope != SCREENING_SCOPE:
             raise MetricsError(
                 f"costing_scope must be {SCREENING_SCOPE!r}, got {costing_scope!r}"
             )
         self._costing_scope = costing_scope
-        # Rule 1 (Haochen, 1 Dec 2026): one material class per unit for the whole
-        # run; given by the launcher (from the run folder), or decided at the first
-        # priced point (the base row). Not in the configuration hash, so a resumed
-        # run that passes the stored classes keeps its identity.
         self._materials: dict[str, str] | None = (
             None if material_classes is None else dict(material_classes)
         )
         self._materials_evidence: dict[str, Any] | None = None
         self._materials_basis = "given" if material_classes is not None else None
-        # Brief A-S2 (cost, general), task 2: the base folder's bed volumes
-        # (screening_sizing.base_bed_volumes). A bed that no search variable moves is
-        # sized from its base volume times the point's scale factor. None or an empty
-        # mapping: no bed is held, and the configuration hash is unchanged.
         self._base_beds: dict[str, float] = {}
-        # Copy the supported mapping inputs before validation and row setup.
-        # The canonical identity and every subsequent read share this snapshot.
         plan = deepcopy(
             replace(
                 plan,
@@ -802,9 +716,6 @@ class MetricsEngine:
         if absent:
             raise MetricsError(f"{_REFUSAL_PREFIX}: the cost table lacks {absent}")
         self._cost_table = deepcopy({unit: cost_table[unit] for unit in plan.units})
-        # The screening table carries its own sizing and pricing rule (the module
-        # screening_sizing, attribute ``pricing`` of the table build_cost_table
-        # returns), so E2 still imports only K's modules, metrics and economics.
         self._pricing = getattr(cost_table, "pricing", None)
         if getattr(self._pricing, "__name__", None) != _SCREENING_PRICING:
             self._pricing = None
@@ -823,8 +734,6 @@ class MetricsEngine:
                 )
         self.version = SCREENING_VERSION
         if self._materials is not None:
-            # Delta review, item 5: given classes fit this table exactly, or a unit
-            # would be priced as carbon steel without a word.
             priced = {
                 u for u, s in self._cost_table.items() if not isinstance(s, str) and s
             }
@@ -863,7 +772,6 @@ class MetricsEngine:
                 str(name): metrics.positive(f"the base bed volume of {name}", volume)
                 for name, volume in sorted(base_bed_volumes_m3.items())
             }
-        # The screening scope lists its own gaps below (_screening_build).
         gaps: tuple[str, ...] = ()
         for name, weight in plan.molecular_weights.items():
             metrics.positive(f"molecular weight of {name}", weight)
@@ -885,12 +793,8 @@ class MetricsEngine:
             metrics.utility_family(row) == "refrigeration"
             for row in self._resolved.values()
         ):
-            # Delta review, item 3: the CO2e rule of a refrigeration load is part
-            # of what a row means; a plant without one keeps its hash.
             configuration["refrigeration_co2e_approved"] = REFRIGERATION_CO2E_APPROVED
         if self._base_beds:
-            # Task 2: held bed volumes price every point; a base without them
-            # keeps its hash.
             configuration["screening_base_bed_volumes_m3"] = dict(self._base_beds)
         self._configuration_sha256 = hashlib.sha256(
             json.dumps(
@@ -902,8 +806,6 @@ class MetricsEngine:
             ).encode("utf-8")
         ).hexdigest()
         self._utilities = {s.key: s.utility for s in plan.energy_streams}
-        # Amendment 3 (a), Haochen 1 Dec 2026: in the screening scope a purchased
-        # feed with no price row is left out of OpEx, flagged at every point.
         prices = (
             settings.get("prices")
             if isinstance(settings.get("prices"), Mapping)
@@ -927,7 +829,7 @@ class MetricsEngine:
             )
         )
         energy_rows_used = rows_used
-        if self._refrigeration_keys:  # only in the screening scope (refused above)
+        if self._refrigeration_keys:
             energy_rows_used = sorted(
                 {
                     ("Electricity" if REFRIGERATION_CO2E_APPROVED else None)
@@ -961,7 +863,6 @@ class MetricsEngine:
         self._temperature_names = tuple(sorted(temperature_names))
         self._missing = tuple(sorted(missing))
         families = {name: metrics.utility_family(name) for name in rows_used}
-        # The resolved physical basis is still known when its efficiency cell is blank.
         heating_bases = {}
         for name, family in families.items():
             if family in metrics.HEATING_FAMILIES:
@@ -1007,12 +908,6 @@ class MetricsEngine:
     def _screening_build(
         self, settings: Mapping[str, Any]
     ) -> tuple[set[str], set[str]]:
-        """The screening scope's static gaps and stream temperatures (sprint A-S2).
-
-        Setup errors raise (a class the workbook lacks, an item whose planned
-        utility contradicts its class); a gap every point would share is listed,
-        as the strict scopes list theirs, so the loop refuses at its start.
-        """
         plan = self._plan
         groups = {s.key: s.group for s in plan.energy_streams}
         power_units = {s.unit for s in plan.energy_streams if s.group == "power_kW"}
@@ -1102,7 +997,6 @@ class MetricsEngine:
     def _screening_capex(
         self, results, duties, powers, temperatures, flows, beds, scale_factor=None
     ):
-        """Size and price every item of the screening table at one point."""
         settings = self._settings
         if scale_factor is not None:
             scale_factor = metrics.positive("the scale factor", scale_factor)
@@ -1114,7 +1008,6 @@ class MetricsEngine:
                 self._group(results, "costing_stream_P_kPa") or {}
             ).items()
         }
-        # The screening temperatures are costing reads, taken after stage 1.
         temperatures = {
             **(temperatures or {}),
             **{
@@ -1132,7 +1025,6 @@ class MetricsEngine:
             if key.startswith(SCREENING_FLOW_PREFIX):
                 stream, _, component = key[len(SCREENING_FLOW_PREFIX) :].rpartition("/")
                 stream_flows.setdefault(stream, {})[component] = value
-        # A stream with any component unread is left out: its sizes wait, flagged.
         stream_flows = {s: c for s, c in stream_flows.items() if set(c) == components}
         items, sizes, size_flags = self._pricing.size_screening(
             settings,
@@ -1178,7 +1070,6 @@ class MetricsEngine:
             )
             for unit in sorted(set(size_flags) | set(priced.flags_by_unit))
         }
-        # The class-based strict path beside the screening value is a bench path.
         strict, strict_missing = None, (FLAG_STRICT_NO_TABLE,)
         return {
             "capex_MUSD": priced.capex_MUSD,
@@ -1206,9 +1097,6 @@ class MetricsEngine:
         }
 
     def _refrigeration_gaps(self, settings: Mapping[str, Any]) -> set[str]:
-        """Amendment 3 (b)'s inputs, checked at build (delta review, item 4): a gap
-        that every point with a refrigeration load would share is listed, so the loop
-        refuses at its start instead of stopping at the first such row."""
         gaps: set[str] = set()
         numbers: dict[str, float] = {}
         for name in (
@@ -1270,12 +1158,6 @@ class MetricsEngine:
         return gaps
 
     def _refrigeration_as_electricity(self, loads, flags):
-        """Amendment 3 (b): a refrigeration duty enters energy and CO2e as the
-        electricity of its machine, |Q| / COP, COP = sizing.refrigeration_cop_fraction
-        x T_cold / (T_hot - T_cold), T_cold the refrigeration row's supply_T_C, T_hot
-        the cooling-water row's return_T_C + sizing.dT_min_C (heat rejected to
-        cooling water), drawn through the compressor drive's efficiency. OpEx keeps
-        the refrigeration row's own price."""
         settings = self._settings
         out = []
         for load in loads:
@@ -1319,7 +1201,7 @@ class MetricsEngine:
                 if cold is not None and back is not None and load.kW is not None:
                     t_cold, t_hot = cold + 273.15, back + approach + 273.15
                     lift = t_hot - t_cold
-                    if lift > 0 and fraction > 0:  # delta review, item 4
+                    if lift > 0 and fraction > 0:
                         cop = fraction * t_cold / lift
                         kW = abs(load.kW) / cop
                         text += f"; COP {cop:.3g}"
@@ -1337,52 +1219,37 @@ class MetricsEngine:
 
     @property
     def material_classes(self) -> dict[str, str] | None:
-        """The run's material class per unit (rule 1), None until decided."""
         return None if self._materials is None else dict(self._materials)
 
     @property
     def base_bed_volumes_m3(self) -> dict[str, float]:
-        """The base folder's bed volumes that the screening scope holds, by bed (brief
-        A-S2, cost general, task 2); empty when none is given."""
         return dict(self._base_beds)
 
     @property
     def costing_scope(self) -> str | None:
-        """``"screening"`` for the screening engine (sprint A-S2), else None."""
         return self._costing_scope
 
     @property
     def costing_manifest_sha256(self) -> str | None:
-        """None: the chain's engine holds no purchase assignment of a study."""
         return None
 
     @property
     def configuration_sha256(self) -> str:
-        """Canonical digest of the E2 inputs outside E1's frozen settings identity."""
         return self._configuration_sha256
 
     @property
     def missing(self) -> tuple[str, ...]:
-        """Every settings or plan gap found at build, by its path; none raises."""
         return self._missing
 
     @property
     def missing_by_objective(self) -> Mapping[str, tuple[str, ...]]:
-        """Definite blockers for active physical objectives before any E1 call.
-
-        A key is present only when every point lacks that objective from these
-        inputs. A clear preflight still requires valid duties, flow and sizing
-        evidence at the point. Malformed inputs retain their normal errors.
-        """
         return self._missing_by_objective
 
     @property
     def conditional_missing_by_objective(self) -> Mapping[str, tuple[str, ...]]:
-        """Known missing settings whose use depends on load or heating-value basis."""
         return self._conditional_by_objective
 
     def read_plan(self) -> tuple[dict[str, Any], ...]:
-        """Plain data for the caller's ``raw_reads``, one entry per read (point 4)."""
         entries: list[dict[str, Any]] = []
         table = {**READ_MEMBERS, **costing_read_members()}
 
@@ -1414,8 +1281,6 @@ class MetricsEngine:
                     [component],
                 )
         if self._costing_scope == SCREENING_SCOPE:
-            # Port pressures (intensive, read after stage 1) and the component flows
-            # of drum outlets and column tops (extensive, scaled with the snapshot).
             reads = self._screening_reads or {}
             for name in reads.get("temperature", ()):
                 add("costing_stream_T_C", name, name, None)
@@ -1430,8 +1295,6 @@ class MetricsEngine:
                         [component],
                     )
         return tuple(entries)
-
-    # -- one call ----------------------------------------------------------------
 
     def _number(self, group: str, key: str, value: Any) -> float:
         if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -1647,7 +1510,6 @@ class MetricsEngine:
                 )
         flags.setdefault("recovery", []).append(FLAG_RECOVERY)
         flags.setdefault("co2e_kg_t", []).append(FLAG_PROCESS_CO2)
-        # D6: the combustion potential of a purge is not computed (FLAG_PURGE_NOT_COMPUTED).
         flags.setdefault("purge_combustion", []).append(FLAG_PURGE_NOT_COMPUTED)
         purge = None
         out_metrics = {
@@ -1675,8 +1537,6 @@ class MetricsEngine:
             "prices_used": list(cost.prices_used),
         }
         breakdown.update(screening["breakdown"])
-        # Rule 4 (amendment 1) also takes a point whose objective an approved
-        # rule cannot yet give (amendment 3: a refrigeration load's CO2e).
         if refrigeration_pending:
             breakdown["screening_failed"] = refrigeration_pending
             out_metrics["co2e_kg_t"] = None
@@ -1691,11 +1551,6 @@ class MetricsEngine:
         return _json(out)
 
 
-# -------------------------------------------------------------------------------
-# A plan from the hand-written manifest (plain JSON; no import of spec_manifest)
-# -------------------------------------------------------------------------------
-
-
 def plan_from_manifest(
     manifest: Mapping[str, Any],
     *,
@@ -1705,14 +1560,6 @@ def plan_from_manifest(
     feeds: Mapping[str, str],
     credited_streams: Sequence[str] | None,
 ) -> EnginePlan:
-    """An :class:`EnginePlan` from ``spec_manifest.json`` read as plain JSON.
-
-    ``feeds`` maps a feed stream's manifest id to its material id;
-    ``credited_streams`` lists the streams credited at the fuel price, or None while
-    they are not named. The components of a feed are those of its manifest
-    composition; a credited stream's are all of ``components``. No purge stream is
-    identified (amendment 19, 19.3, D6) and no costing binding of a study is made.
-    """
     units = manifest.get("units")
     streams = manifest.get("streams")
     if not isinstance(units, Mapping) or not isinstance(streams, Mapping):
@@ -1721,15 +1568,11 @@ def plan_from_manifest(
     beds: dict[str, tuple[str, ...]] = {}
     columns: dict[str, tuple[int, bool]] = {}
     efficiency: dict[str, float] = {}
-    # A JSON object's member order carries no case information. Sort these
-    # mappings before producing ordered read lists and the configuration hash.
     unit_ids = tuple(sorted(units))
     for unit_id in unit_ids:
         unit = units[unit_id]
         single = unit.get("energy_stream")
         if isinstance(single, Mapping):
-            # A tag's owner depends on this case's workbook. Defer it to the
-            # engine build, retaining the original manifest value for E1.
             utility = single["utility"]
             family = metrics.UTILITY_FAMILIES.get(utility)
             group = None
@@ -1772,9 +1615,6 @@ def plan_from_manifest(
             spec = unit.get("specs", {}).get("efficiency", {})
             if spec.get("unit") == "%" and isinstance(spec.get("value"), (int, float)):
                 efficiency[unit_id] = float(spec["value"]) / 100.0
-    # In a validated spec only external feeds have a stream-level molar_flow.
-    # Recycle estimates live in completion.tears, and a composition alone may
-    # describe a draw. The price map cannot be the source of the feed list.
     external_feeds = {
         stream_id
         for stream_id, entry in streams.items()

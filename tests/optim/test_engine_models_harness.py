@@ -34,7 +34,6 @@ FILES = {"rows.jsonl", "summary.json", "run.json", "search.json", "screening.jso
 
 
 def _x(problem, u) -> dict[str, float]:
-    """A request's x at unit coordinates u."""
     values = problem.base.from_unit(np.asarray(u, dtype=float))
     return {f"x{i + 1}": float(v) for i, v in enumerate(values)}
 
@@ -44,7 +43,6 @@ def _base(s: StandInEvaluator) -> dict:
 
 
 def _row(eval_id, origin, f=None, slack=None, ok=True, **extra) -> dict:
-    """A row in E1's shape: converged with objective f and slack g, or failed."""
     maps = {"slacks": {"g": slack}, "scaled_slacks": {"g": slack}} if ok else {}
     gate = {"status": "ok" if ok else "failed", **maps}
     row = {"eval_id": eval_id, "base_case_id": "harness", "origin": origin, "x": {}}
@@ -55,7 +53,7 @@ def _read(folder: Path, name: str):
     return json.loads((folder / name).read_text(encoding="utf-8"))
 
 
-def _toolchain() -> None:  # a run's run.json names these packages' versions
+def _toolchain() -> None:
     names = ("scipy", "torch", "botorch", "gpytorch", "SALib")
     if missing := [n for n in names if importlib.util.find_spec(n) is None]:
         pytest.skip(f"run.json names the versions of {missing}")
@@ -95,14 +93,14 @@ def test_the_problems_their_radii_optima_and_spec() -> None:
         assert p.name == name and p.dim == {"branin": 2, "hartmann6": 6}[family]
         assert p.crash_radius == hp.CRASH_RADIUS[(family, SHARE[case])]
         optimum = 5 / (4 * math.pi) if family == "branin" else -3.32237
-        optimum = math.nan if case == "0pct" else optimum  # a 0 % case has none
+        optimum = math.nan if case == "0pct" else optimum
         assert p.optimum == pytest.approx(optimum, abs=1e-12, nan_ok=True)
     spec = PROBLEMS["branin_c20"].spec()
     assert spec.held == {"x1": -1.25, "x2": 3.75} and spec.not_searched == ()
     assert [(c.lower, c.upper) for c in spec.candidates] == [(-5, 10), (0, 15)]
     assert spec.objectives == (ObjectiveSpec("f", "min"),) and spec.gp_slacks == ("g",)
     assert set(PROBLEMS["hartmann6_2pct"].spec().held.values()) == {0.25}
-    for minimizer in BRANIN.minimizers:  # the disc removes two of the three minima
+    for minimizer in BRANIN.minimizers:
         o = PROBLEMS["branin_c20"].evaluate(np.asarray(minimizer))
         assert (not o.crashed and o.slack >= 0) == (minimizer == Z["branin"])
     assert np.linalg.norm(Z["hartmann6"]) == pytest.approx(0.9463, abs=1e-4)
@@ -121,22 +119,22 @@ def test_shares_by_monte_carlo_the_minimizer_u0_and_the_base_point(name: str) ->
     feasible = np.array([not o.crashed and o.slack >= 0 for o in outcomes])
     if case == "2pct":
         assert abs(feasible.mean() - 0.02) <= 0.01
-    if case == "0pct":  # never feasible: the least violation is 0.1 (at u0)
+    if case == "0pct":
         assert not feasible.any()
         assert max(o.slack for o in outcomes if not o.crashed) <= -0.1
-    if name == "branin_c20":  # the 20 % region lies wholly outside the disc
+    if name == "branin_c20":
         disc = (x[:, 0] - 2.5) ** 2 + (x[:, 1] - 7.5) ** 2
         assert np.all(disc[crashed[: len(x)]] > 50)
-    for o in outcomes[:500]:  # a crash carries no objective and no slack
+    for o in outcomes[:500]:
         if o.crashed:
             assert (o.objective, o.slack, o.scaled_slack) == (None, None, None)
         else:
             assert o.scaled_slack == pytest.approx(o.slack / p.slack_scale)
-    at_z = p.evaluate(np.asarray(Z[family]))  # the constrained minimizer
+    at_z = p.evaluate(np.asarray(Z[family]))
     assert not at_z.crashed and (at_z.slack >= 0) == (case != "0pct")
     if case != "0pct":
         assert at_z.objective == pytest.approx(p.optimum, abs=1e-5)
-    else:  # u0 = 0.6 does not crash and holds the least violation, 0.1
+    else:
         at_u0 = p.evaluate(p.base.from_unit(np.full(p.dim, 0.6)))
         assert not at_u0.crashed and at_u0.scaled_slack == pytest.approx(-0.1)
     base = p.evaluate(p.base.from_unit(np.full(p.dim, hp.BASE_U)))
@@ -154,7 +152,7 @@ def test_all_problems_adds_modules_that_exist_and_skips_absent(monkeypatch) -> N
     monkeypatch.setattr(importlib, "import_module", find)
     assert hp.all_problems() == {**PROBLEMS, **extra.PROBLEMS}
     monkeypatch.setattr(importlib, "import_module", lambda n: find(n, "not_installed"))
-    with pytest.raises(ModuleNotFoundError):  # a module that misses a dependency
+    with pytest.raises(ModuleNotFoundError):
         hp.all_problems()
 
 
@@ -169,8 +167,8 @@ def test_the_standin_refuses_what_e1_refuses_and_writes_nothing() -> None:
     _base(s)
     made = [((0, 0), "init"), ((0.5, 0.5), "densify"), ((0.4, 0.4), "screening")]
     for u, origin in made:
-        s.evaluate(Request(x=_x(p, u), origin=origin))  # rows 2 (crashed), 3 and 4
-    s.evaluate(Request(x=held, origin="eps_pair", verifies=1))  # row 5
+        s.evaluate(Request(x=_x(p, u), origin=origin))
+    s.evaluate(Request(x=held, origin="eps_pair", verifies=1))
     before, solves, x = copy.deepcopy(s.rows), s.solves, [r["x"] for r in s.rows]
     refused = [
         ({"x1": held["x1"]}, "init", None, "exactly"),
@@ -179,9 +177,9 @@ def test_the_standin_refuses_what_e1_refuses_and_writes_nothing() -> None:
         ({**held, "x2": -1e-9}, "init", None, "bounds"),
         (x[1], "eps_pair", 2, "failed"),
         (x[1], "verify", 2, "failed"),
-        (x[2], "eps_pair", 3, "origin"),  # a densify row is no eps_pair subject,
-        (x[3], "drift_check", 4, "origin"),  # nor a screening row a drift check's
-        (held, "verify", 5, "stored search"),  # a check row is never checked
+        (x[2], "eps_pair", 3, "origin"),
+        (x[3], "drift_check", 4, "origin"),
+        (held, "verify", 5, "stored search"),
         (held, "verify", 99, "stored search"),
         (x[2], "verify", 1, "x of the row"),
     ]
@@ -201,12 +199,12 @@ def test_the_lookup_serves_a_solved_x_and_a_solved_check() -> None:
     assert (s.solves, len(s.rows)) == (2, 2)
     assert s.evaluate(Request(x=s.spec.held, origin="densify")).row["eval_id"] == 1
     assert s.evaluate(Request(x=s.spec.held, origin="base")).served
-    again.row["gate"]["status"] = "failed"  # a served row is a copy
+    again.row["gate"]["status"] = "failed"
     assert s.rows[1]["gate"]["status"] == "ok"
     for origin, subject in [("eps_pair", 1), ("drift_check", 1), ("verify", 2)]:
         checked = s.rows[subject - 1]
         request = Request(x=checked["x"], origin=origin, verifies=subject)
-        made = s.evaluate(request).row  # it solves to the values of its subject
+        made = s.evaluate(request).row
         assert (made["origin"], made["verifies"]) == (origin, subject)
         assert (made["gate"], made["metrics"]) == (checked["gate"], checked["metrics"])
         assert s.evaluate(request).served
@@ -223,7 +221,7 @@ def test_budget_spent_at_solve_budget_search_rows_check_rows_not_counted() -> No
     s.evaluate(Request(x=_x(s.problem, (0.6, 0.4)), origin="init"))
     with pytest.raises(BudgetSpent) as caught:
         s.evaluate(Request(x=new, origin="densify"))
-    assert not isinstance(caught.value, EvaluatorError)  # a stop, not an error exit
+    assert not isinstance(caught.value, EvaluatorError)
     assert s.evaluate(Request(x=a, origin="densify")).served
     assert not s.evaluate(Request(x=a, origin="eps_pair", verifies=2)).served
     with pytest.raises(BudgetSpent):
@@ -257,19 +255,17 @@ def test_pooled_reference_over_the_base_and_init_rows_of_every_run() -> None:
     b = [_row(1, "base", 5.0, 1.0), _row(2, "init", 1.0, 0.2)]
     b += [_row(3, "drift_check", 80.0, 1.0, verifies=1)]
     pooled = results.pooled_reference
-    # fewer than 10 feasible: the converged rows, 9 + 0.1 x (9 - 1)
     assert pooled([a, b], "f") == pytest.approx(9.8) == pooled(iter([a, b]), "f")
     assert pooled([a], "f") == pytest.approx(9.6) and pooled([a], "opex") is None
     negative = [_row(1, "base", -5.0, 1.0), _row(2, "init", -2.0, 1.0)]
-    assert pooled([negative], "f") == pytest.approx(-1.7)  # an additive margin
+    assert pooled([negative], "f") == pytest.approx(-1.7)
     for nothing in ([], [[]], [[_row(1, "base", ok=False), _row(2, "densify", 1, 1)]]):
         assert pooled(nothing, "f") is None
-    # 10 feasible in the runs together (in neither alone): the feasible rows, 1 to 10
     c = [_row(1, "base", 1.0, 1.0)] + [_row(i, "init", i, 0.0) for i in range(2, 7)]
     d = [_row(1, "base", 7.0, 1.0)] + [_row(i, "init", i + 6, 1.0) for i in range(2, 5)]
     d += [_row(5, "init", 40.0, -0.5)]
     assert pooled([c, d], "f") == pytest.approx(10.9)
-    assert pooled([d], "f") == pytest.approx(43.3)  # 4 feasible: the converged rows
+    assert pooled([d], "f") == pytest.approx(43.3)
 
 
 def test_hypervolume_curve_one_value_per_search_row(tmp_path) -> None:
@@ -286,7 +282,7 @@ def test_hypervolume_curve_one_value_per_search_row(tmp_path) -> None:
     assert curve([], "f", 1.0) == []
     text = "".join(json.dumps(r) + "\n" for r in rows) + "\n"
     (tmp_path / "rows.jsonl").write_text(text, encoding="utf-8")
-    assert results.load_rows(tmp_path) == rows  # the curves are computed from the file
+    assert results.load_rows(tmp_path) == rows
 
 
 def test_archived_bayes_rows_still_count_in_a_harness_report() -> None:
@@ -302,7 +298,7 @@ def test_multi_objective_hypervolume_hand_computed() -> None:
     pytest.importorskip("moocore")
     hv, points = results.multi_objective_hypervolume, np.array([[1, 3], [2, 2], [3, 1]])
     assert hv(points, (4, 4)) == pytest.approx(6.0)
-    extra = np.array([[3, 3], [2, 2], [5, 0], [4, 1]])  # dominated, repeated, outside
+    extra = np.array([[3, 3], [2, 2], [5, 0], [4, 1]])
     assert hv(np.vstack([points, extra]), (4, 4)) == pytest.approx(6.0)
     assert hv(points, (1, 1)) == 0.0 and hv(np.empty((0, 2)), (4, 4)) == 0.0
     assert hv(np.ones((1, 3)), [2, 3, 4]) == pytest.approx(6.0)
@@ -312,7 +308,7 @@ def test_multi_objective_hypervolume_hand_computed() -> None:
 
 
 def test_summarize_stand_in_rows_with_the_workbook_settings() -> None:
-    settings = runner.harness_settings(6, 25, 3).__dict__  # no setting for phase 0
+    settings = runner.harness_settings(6, 25, 3).__dict__
     assert settings == {
         "solve_budget": 150,
         "morris_r": 10,
@@ -329,8 +325,8 @@ def test_summarize_stand_in_rows_with_the_workbook_settings() -> None:
     p = PROBLEMS["branin_c20"]
     s = StandInEvaluator(p, solve_budget=10)
     f0 = _base(s)["metrics"]["f"]
-    s.evaluate(Request(x=_x(p, (0, 0)), origin="init", acq_s=9.0))  # crashed
-    s.evaluate(Request(x=_x(p, (0.99, 0.5)), origin="init"))  # converged, infeasible
+    s.evaluate(Request(x=_x(p, (0, 0)), origin="init", acq_s=9.0))
+    s.evaluate(Request(x=_x(p, (0.99, 0.5)), origin="init"))
     s.evaluate(Request(x={"x1": math.pi, "x2": 2.275}, origin="densify", acq_s=0.25))
     s.evaluate(Request(x=s.spec.held, origin="eps_pair", verifies=1))
     s.evaluate(Request(x=_x(p, (0.5, 0.5)), origin="densify", acq_s=0.75))
@@ -350,7 +346,7 @@ def test_summarize_stand_in_rows_with_the_workbook_settings() -> None:
     nones = ("best_feasible", "optimum", "gap", "acq_s_mean", "acq_s_max")
     assert [zero[k] for k in nones] == [None] * 5 and zero["best_so_far"] == [None] * 2
     assert zero["least_violation"] == pytest.approx(0.1)
-    json.dumps(zero, allow_nan=False)  # the run writes it with allow_nan=False
+    json.dumps(zero, allow_nan=False)
 
 
 def test_noisy_williams_otto_reports_observed_signed_gaps() -> None:
@@ -430,7 +426,6 @@ def test_one_run_writes_its_files(tmp_path) -> None:
     assert {
         k: v for k, v in summary.items() if k not in {"input_sha256", "source_run_id"}
     } == (runner.summarize(p, rows, "solve_budget", 0, summary["wall_s"]))
-    # 3 x d = 6 search rows: the base row and 5 of the 2 (d + 1) Sobol points
     assert [r["origin"] for r in rows] == ["base"] + ["init"] * 5
     assert rows[0]["x"] == p.spec().held and rows[-1]["eval_id"] == 6
     run = _read(out, "run.json")
@@ -445,13 +440,13 @@ def test_one_run_writes_its_files(tmp_path) -> None:
         "seed": 0,
     }
     assert set(run["packages"]) == {"numpy", *HEAVY} - {"moocore"}
-    digests = run["engine_sha256"]  # every module of the engine, by its sha256
+    digests = run["engine_sha256"]
     assert re.fullmatch(r"[0-9a-f]{64}", digests["harness/runner.py"])
     search = _read(out, "search.json")
     assert (search["seed"], search["stop_rule"]) == (0, "solve_budget")
     assert search["e4"]["active_variables"] == ["x1", "x2"]
-    assert "reference_point" not in search  # the budget ended phase 1
-    config = _read(out, "optimizer_config.json")  # the empty phase 0 is no field of it
+    assert "reference_point" not in search
+    config = _read(out, "optimizer_config.json")
     assert set(config) == set(OptimizerConfig.model_fields)
     assert config["phases"][2]["acquisition"] == "qLogNEI"
     assert config["objectives"] == ["f"]
@@ -465,8 +460,6 @@ def test_one_run_writes_its_files(tmp_path) -> None:
 
 
 def test_a_run_into_a_used_folder_is_refused(tmp_path) -> None:
-    # an earlier run of this seed left its frozen point: the new run refuses the folder
-    # instead of inheriting it (session M's fix; the arm's folder names its budget)
     old = {"values": {"f": 99.0}, "rule": "converged", "n_rows": 7}
     (tmp_path / "search.json").write_text(json.dumps({"reference_point": old}), "utf-8")
     before = sorted(p.name for p in tmp_path.iterdir())
@@ -484,13 +477,12 @@ def test_the_single_command_refuses_a_multi_objective_problem(tmp_path) -> None:
     every = hp.all_problems().items()
     if not (many := [n for n, p in every if len(p.spec().objectives) > 1]):
         pytest.skip("no multi-objective harness problem exists")
-    with pytest.raises(SystemExit):  # argparse: single-objective problems only
+    with pytest.raises(SystemExit):
         main(["single", many[0], "--seed", "0", "--out", str(tmp_path / "run")])
 
 
 @pytest.fixture(scope="module")
 def fitted():
-    """fit_models on 12 points in 3-D; a third failed (nan); one output on one row."""
     torch = pytest.importorskip("torch")
     pytest.importorskip("botorch")
     pytest.importorskip("gpytorch")
@@ -502,7 +494,7 @@ def fitted():
     objective = np.where(ok, -np.sum((x - 0.3) ** 2, axis=1), np.nan)
     slacks = {"g": np.where(ok, 0.6 - x[:, 0], np.nan), "h": np.r_[1.0, [np.nan] * 11]}
     threads = torch.get_num_threads()
-    torch.set_num_threads(1)  # faster for models this small, and the CPU is shared
+    torch.set_num_threads(1)
     try:
         m = models.fit_models(x, labels, objective, slacks, seed=7)
         t = SimpleNamespace(torch=torch, models=models, acq=acquisition, m=m)
@@ -520,7 +512,7 @@ def test_fit_models_gives_the_three_models_lengthscales_and_log_p(fitted) -> Non
     t, m = fitted, fitted.m
     assert isinstance(m.objective, SingleTaskGP) and list(m.slacks) == ["g"]
     assert m.left_out == {"h": f"fewer than {t.models.MIN_GP_ROWS} rows carry it"}
-    for gp in (m.objective, m.slacks["g"]):  # BoTorch's defaults, on the rows with it
+    for gp in (m.objective, m.slacks["g"]):
         assert isinstance(gp.outcome_transform, Standardize)
         assert isinstance(gp.covar_module, RBFKernel)
         assert gp.train_inputs[0].dtype == t.torch.double
@@ -529,7 +521,7 @@ def test_fit_models_gives_the_three_models_lengthscales_and_log_p(fitted) -> Non
     assert np.allclose(y.detach().numpy().ravel(), t.objective[t.ok])
     assert isinstance(m.classifier, t.models.FeasibilityClassifier)
     assert isinstance(m.classifier.covar_module, ScaleKernel)
-    inducing = m.classifier.variational_strategy.inducing_points  # every row, fixed
+    inducing = m.classifier.variational_strategy.inducing_points
     assert np.array_equal(inducing.detach().numpy(), t.x) and not inducing.requires_grad
     assert np.array_equal(m.baseline_x, t.x[t.ok])
     lengthscales, gp = t.models.lengthscales, m.objective
@@ -539,10 +531,9 @@ def test_fit_models_gives_the_three_models_lengthscales_and_log_p(fitted) -> Non
     assert np.array_equal(lengthscales(gp, [2, 0]), every[[2, 0]])
     assert lengthscales(m.slacks["g"], [1]).shape == (1,)
     assert lengthscales(gp, []).shape == (0,)
-    kernel = ScaleKernel(RBFKernel(ard_num_dims=3))  # walked down to the base kernel
+    kernel = ScaleKernel(RBFKernel(ard_num_dims=3))
     scaled = SingleTaskGP(t.X, t.X[:, :1], covar_module=kernel)
     assert np.allclose(lengthscales(scaled, [0, 1, 2]), math.log(2.0))
-    # log P(feasible | x): finite and below 0, even far from the data
     torch, clf, log_p = t.torch, m.classifier, t.models.log_p_feasible
     near, far = log_p(clf, fitted.X), log_p(clf, torch.full((2, 3), 1e3).double())
     for value in (near, far):
@@ -550,7 +541,7 @@ def test_fit_models_gives_the_three_models_lengthscales_and_log_p(fitted) -> Non
     assert near.shape == (12,)
     assert log_p(clf, torch.zeros(5, 1, 3).double()).shape == (5, 1)
     tiny = fitted.models.FeasibilityClassifier(fitted.X).double().eval()
-    with torch.no_grad():  # a latent mean of -1e3: P underflows to 0, log P does not
+    with torch.no_grad():
         tiny.mean_module.constant = torch.tensor(-1e3).double()
     value = log_p(tiny, fitted.X[:2])
     assert torch.isfinite(value).all() and (value < -1e4).all()
@@ -574,8 +565,7 @@ def test_the_acquisition_is_qlognei_plus_log_p_with_qlognei_defaults(fitted) -> 
     expected = q(X) + fitted.models.log_p_feasible(m.classifier, X).sum(dim=-1)
     assert torch.allclose(acq(X), expected)
     samples = torch.tensor([[0.3, 0.2, -0.5]], dtype=torch.double)
-    assert acq_mod._objective(samples).item() == 0.3  # output 0 is the objective
-    # a constraint is -slack: met (<= 0, BoTorch's convention) where the slack is >= 0
+    assert acq_mod._objective(samples).item() == 0.3
     assert [acq_mod._constraint(j)(samples).item() for j in (1, 2)] == [-0.2, 0.5]
 
 
@@ -586,19 +576,19 @@ def test_propose_inside_the_box_with_fixed_dims_exactly_at_their_values(fitted) 
     assert u.shape == (3,) and np.all(lower <= u) and np.all(u <= upper)
     assert u[1] == 0.35 and math.isfinite(value)
     again = acq_mod.propose(fitted.m, lower, upper, {1: 0.35}, seed=11)
-    assert np.array_equal(again[0], u) and again[1] == value  # one seed, one proposal
-    torch.manual_seed(11)  # the value is the acquisition at the candidate
+    assert np.array_equal(again[0], u) and again[1] == value
+    torch.manual_seed(11)
     at_u = acq_mod.LogNEIWithFeasibility(fitted.m)(torch.as_tensor(u).reshape(1, 1, 3))
     assert at_u.item() == pytest.approx(value, rel=1e-6)
     boxes = [([0.5, 0, 0], [0.4, 1, 1]), ([0, 0], [1] * 3), ([[0] * 3], [[1] * 3])]
-    for lo, up in boxes:  # lower above upper, two lengths, not vectors
+    for lo, up in boxes:
         with pytest.raises(ValueError, match="lower and upper"):
             acq_mod.propose(fitted.m, np.array(lo, float), np.array(up, float), {}, 0)
 
 
 def test_with_no_objective_model_the_classifier_term_alone_proposes(fitted) -> None:
     torch, acq_mod, models, m = fitted.torch, fitted.acq, fitted.models, fitted.m
-    nothing = np.full(12, np.nan)  # no converged row yet (point 13)
+    nothing = np.full(12, np.nan)
     alone = models.fit_models(fitted.x, np.zeros(12), nothing, {"g": nothing}, seed=3)
     assert alone.objective is None and dict(alone.slacks) == {}
     assert set(alone.left_out) == {"objective", "g"} and len(alone.baseline_x) == 0
@@ -608,7 +598,7 @@ def test_with_no_objective_model_the_classifier_term_alone_proposes(fitted) -> N
         acq = acq_mod.LogNEIWithFeasibility(case)
         log_p = models.log_p_feasible(case.classifier, X).sum(dim=-1)
         assert acq.qlognei is None and torch.allclose(acq(X), log_p)
-    every_label_0 = models.log_p_feasible(alone.classifier, X)  # still finite, lower
+    every_label_0 = models.log_p_feasible(alone.classifier, X)
     assert torch.isfinite(every_label_0).all()
     assert (every_label_0 < models.log_p_feasible(m.classifier, X)).all()
     u, value = acq_mod.propose(alone, np.zeros(3), np.ones(3), {2: 0.25}, seed=5)

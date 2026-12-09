@@ -15,9 +15,6 @@ from tests.conftest import REPO_ROOT, TEMPLATE_PATH
 
 INSTRUCTIONS_DIR = REPO_ROOT / "sketch2sim" / "instructions"
 
-# Members listed in STUB_REJECT raise like a COM "Member not found" error;
-# members listed in STUB_SILENT are accepted but attach nothing (the HYSYS
-# silent no-op, e.g. HeavyLiquidProduct on a 2-phase separator).
 STUB = textwrap.dedent(
     """
     import json, os, sys, types
@@ -380,7 +377,6 @@ def _generate(fake_llm, tmp_path: Path, case: str) -> Path:
 
 
 def _script_with_steps_4_to_6(tmp_path: Path, steps_4_to_6: str) -> Path:
-    """The filled template with hand-written Steps 4-6 (unit tests of the helpers)."""
     template = TEMPLATE_PATH.read_text(encoding="utf-8")
     code = template.replace('case_name = "FILL_CASE_NAME"', 'case_name = "Unit_Test"')
     code = code.replace(
@@ -403,10 +399,6 @@ needs_instructions = pytest.mark.skipif(
 @needs_instructions
 @pytest.mark.parametrize("case", ["cs1", "cs2", "cs3", "cs4", "cs3b", "cs4b"])
 def test_generated_script_runs_against_com_stub(fake_llm, repo_cwd, tmp_path, case):
-    """cs3b / cs4b are the extractor outputs of the second real run (fuel and
-    air drawn into the fired heater, a "Reflux" product and condenser cooling
-    water): the burner mixer, fuel_in / flue_gas_out and the dropped streams go
-    through the fake agents, the validators and the COM stub."""
     script = _generate(fake_llm, tmp_path, case)
     result = _run_script(script, tmp_path)
     assert result.returncode == 0, result.stdout + result.stderr
@@ -415,15 +407,12 @@ def test_generated_script_runs_against_com_stub(fake_llm, repo_cwd, tmp_path, ca
     assert "[connect] WARNING" not in result.stdout
     assert list((tmp_path / "hsc").glob("*_topology.json")), "topology report"
     if case in ("cs3", "cs4", "cs3b", "cs4b"):
-        # columns get their template loaded and real tray feeds
         assert "distillation, template:" in result.stdout
         assert "AddFeedStream(stage" in result.stdout
     if case in ("cs3", "cs3b"):
-        # the side cuts are real draws now, not notes
-        assert result.stdout.count("AddDrawStream(stage") == 3  # Kero, Diesel, AGO
+        assert result.stdout.count("AddDrawStream(stage") == 3
         assert "NOTE side draw" not in result.stdout
     if case in ("cs3b", "cs4b"):
-        # fuel + air merged into one burner feed, flue gas on its own port
         assert "_BURNER" in result.stdout
         assert "BurnerFeed" in result.stdout and "CombustionProduct" in result.stdout
         assert "skip" not in result.stdout.lower() or "single burner feed" not in (
@@ -432,7 +421,6 @@ def test_generated_script_runs_against_com_stub(fake_llm, repo_cwd, tmp_path, ca
         assert "TEE_FROM_H-101" not in result.stdout
         assert "Cooling Water" not in result.stdout and "Reflux" not in result.stdout
     if case == "cs3":
-        # when HYSYS refuses the draw, that is a failure, not a known limitation
         result = _run_script(script, tmp_path, reject=["AddDrawStream"])
         assert result.returncode == 2, result.stdout + result.stderr
         assert "AddDrawStream" in result.stdout and "FAILED" in result.stdout
@@ -441,20 +429,16 @@ def test_generated_script_runs_against_com_stub(fake_llm, repo_cwd, tmp_path, ca
 @needs_instructions
 def test_generated_script_reports_failed_connections(fake_llm, repo_cwd, tmp_path):
     script = _generate(fake_llm, tmp_path, "cs1")
-    # Pumps: FeedStream rejected -> there is no fallback member any more; exit 2.
     result = _run_script(script, tmp_path, reject=["FeedStream"])
     assert result.returncode == 2, result.stdout + result.stderr
     assert "S1 -> CRUDE_OIL_PUMP" in result.stdout
-    # The separator liquid outlet rejected -> exit 2 after saving.
     result = _run_script(script, tmp_path, reject=["LiquidProduct"])
     assert result.returncode == 2, result.stdout + result.stderr
     assert "Simulation saved at:" in result.stdout
     assert "S8 -> ELECTROSTATIC_SEPARATOR" in result.stdout
-    # A member HYSYS accepts without attaching anything is a failure too.
     result = _run_script(script, tmp_path, silent=["LiquidProduct"])
     assert result.returncode == 2, result.stdout + result.stderr
     assert "not attached" in result.stdout
-    # Non-strict mode keeps exit code 0 but still prints the failure.
     result = _run_script(script, tmp_path, reject=["LiquidProduct"], strict=False)
     assert result.returncode == 0
     assert "connection(s) FAILED" in result.stdout
@@ -559,15 +543,12 @@ def test_column_helpers_and_silent_three_phase_member(tmp_path):
     result = _run_script(_script_with_steps_4_to_6(tmp_path, steps), tmp_path)
     out = result.stdout
     assert result.returncode == 2, out + result.stderr
-    # the heater keeps its product after the feed was exported by the column
     assert "E-1.ProductStream <- S1 (moved to the exported stream)" in out
     assert "T-1.AddFeedStream(stage 5) <- S1" in out
     assert "T-1.AddDrawStream(stage 4, phase 1) <- S5" in out
     assert "T-1.overhead_vapour (TopVapourProduct) <- S2" in out
     assert "R-1.EnergyStream <- 'E-Reactor'" in out
-    # HeavyLiquidProduct on the 2-phase settler is the silent no-op -> failure
     assert "S7 -> V-1" in out and "not attached" in out
-    # ... while the 3-phase vessel attaches it
     assert "V-3.HeavyLiquidProduct <- S10" in out
     topology = json.loads(
         next((tmp_path / "hsc").glob("*_topology.json")).read_text(encoding="utf-8")

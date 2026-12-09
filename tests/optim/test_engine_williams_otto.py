@@ -13,7 +13,6 @@ from sketch2sim.optim.engine.space import Candidate, ObjectiveSpec
 
 START = (6.9, 83.0)
 
-# The steady state at the start point, solved on 2026-11-28 (numpy 2.5.4, SciPy 1.18.1).
 START_FRACTIONS = (
     0.0792622589863436,
     0.5524684217241825,
@@ -25,17 +24,13 @@ START_FRACTIONS = (
 START_OBJECTIVE = 65.68525421407651
 PIN_TOLERANCE = 1e-10
 
-# The corners of the box, the start point and the optimum.
 POINTS = [(4.0, 70.0), (4.0, 100.0), (7.0, 70.0), (7.0, 100.0), START, wo.OPTIMUM_POINT]
 
-# A steady state closes every balance to far less than the module's 1e-10 (largest on
-# the 301 x 301 grid: 1.1e-13), per kg/s fed.
 CLOSED = 1e-12
 GRID = 41
 
 
 def repository_balances(x, fb: float, tr: float) -> list[float]:
-    """The six lines of ``DAE_system``'s ``Aeq`` with the repository's numbers."""
     xa, xb, xc, xe, xp, xg = x
     fa, mt = 1.8275, 2105.2
     k1 = 1.6599e6 * math.exp(-6666.7 / (tr + 273.15))
@@ -57,16 +52,12 @@ def repository_balances(x, fb: float, tr: float) -> list[float]:
 
 @pytest.fixture(scope="module")
 def grid_outcomes() -> list[tuple[float, float, Outcome]]:
-    """The noiseless outcome at every point of a 41 x 41 grid on the bounds."""
     pytest.importorskip("scipy")
     return [
         (fb, tr, wo.WILLIAMS_OTTO.evaluate(np.array([fb, tr])))
         for fb in np.linspace(4.0, 7.0, GRID)
         for tr in np.linspace(70.0, 100.0, GRID)
     ]
-
-
-# -- the repository's numbers ----------------------------------------------------------
 
 
 def test_the_docstring_names_the_source_first() -> None:
@@ -155,7 +146,6 @@ def test_the_balances_are_the_repositorys_six_lines() -> None:
 
 
 def test_the_jacobian_matches_central_differences() -> None:
-    # the balances are quadratic in X, so a central difference is exact but for rounding
     x = np.asarray(START_FRACTIONS)
     fb, tr = START
     step = 1e-4
@@ -168,9 +158,6 @@ def test_the_jacobian_matches_central_differences() -> None:
         )
     analytic = wo.balance_jacobian(x, fb, tr)
     assert np.max(np.abs(analytic - numeric)) <= 1e-9 * np.max(np.abs(analytic))
-
-
-# -- the steady state ------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("point", POINTS)
@@ -194,7 +181,6 @@ def test_the_mass_fractions_sum_to_one(point: tuple[float, float]) -> None:
 
 
 def test_a_plain_newton_iteration_reaches_the_same_root() -> None:
-    # the repository solves with CasADi's Newton rootfinder from the same guess
     pytest.importorskip("scipy")
     newton_steps = 20
     for fb, tr in [*POINTS, (5.5, 85.0), (4.0, 85.0), (5.5, 70.0), (5.5, 100.0)]:
@@ -228,13 +214,9 @@ def test_the_objective_and_slacks_at_the_start_point_by_hand() -> None:
     }
     assert (outcome.objective, outcome.slack, outcome.scaled_slack) == (None,) * 3
     assert f == pytest.approx(START_OBJECTIVE, abs=1e-8)
-    # the start point is feasible: X_A = 0.0793 and X_G = 0.0419
     assert min(outcome.slacks.values()) > 0.0
     assert outcome.metrics() == {"f": f}
     assert outcome.slack_maps() == (outcome.slacks, outcome.scaled_slacks)
-
-
-# -- crashes ---------------------------------------------------------------------------
 
 
 def test_no_point_of_the_box_crashes(grid_outcomes) -> None:
@@ -262,8 +244,6 @@ def test_a_forced_non_convergence_is_a_crash() -> None:
 
 def test_a_negative_root_is_a_crash() -> None:
     pytest.importorskip("scipy")
-    # outside the box (a negative feed of B) the solver converges to a root with
-    # negative fractions
     state = wo.steady_state(-0.1, 83.0)
     assert state.failure == wo.NEGATIVE_FRACTION
     assert state.closure <= CLOSED
@@ -284,9 +264,6 @@ def test_a_non_finite_solve_is_a_crash(monkeypatch: pytest.MonkeyPatch) -> None:
     assert state.failure == wo.NOT_FINITE
     assert wo.WILLIAMS_OTTO.evaluate(np.array(START)) == Outcome(True)
     assert wo.WILLIAMS_OTTO_NOISY.evaluate(np.array(START)) == Outcome(True)
-
-
-# -- the noise -------------------------------------------------------------------------
 
 
 def test_the_noise_is_deterministic_in_x() -> None:
@@ -321,8 +298,6 @@ def test_the_draws_are_standard_normal() -> None:
     )
     assert z.shape == (n * n, 2)
     assert len({tuple(row) for row in z.tolist()}) == n * n
-    # four standard errors: 0.04 on the mean, 0.03 on the standard deviation, 0.02 on
-    # the share within one standard deviation (0.6827), 0.04 on the correlation
     assert np.all(np.abs(z.mean(axis=0)) < 0.04)
     assert np.all(np.abs(z.std(axis=0, ddof=1) - 1.0) < 0.03)
     assert np.all(np.abs(np.mean(np.abs(z) < 1.0, axis=0) - 0.6827) < 0.02)
@@ -343,13 +318,8 @@ def test_the_noisy_slacks_have_the_repositorys_sigma() -> None:
             )
     d = np.asarray(differences)
     assert wo.WILLIAMS_OTTO_NOISY.noise_sigma == 5e-4
-    # n^2 = 961 points: the sample standard deviation within 10 % (4.4 standard errors)
-    # of 5e-4, the mean within four standard errors of 0
     assert np.all(np.abs(d.std(axis=0, ddof=1) / 5e-4 - 1.0) < 0.10)
     assert np.all(np.abs(d.mean(axis=0)) < 4 * 5e-4 / n)
-
-
-# -- the spec and the registry ---------------------------------------------------------
 
 
 def test_spec_and_problems() -> None:
@@ -421,16 +391,12 @@ def test_the_stand_in_stores_a_williams_otto_row() -> None:
     assert standin.solves == 1
 
 
-# -- the optimum -----------------------------------------------------------------------
-
-
 def test_the_optimum_constant() -> None:
     pytest.importorskip("scipy")
     assert wo.OPTIMUM_VALUE == -75.81995320162184
     assert wo.OPTIMUM_POINT == (4.389358031320128, 80.49481940850568)
     outcome = wo.WILLIAMS_OTTO.evaluate(np.array(wo.OPTIMUM_POINT))
     assert outcome.objectives["f"] == pytest.approx(wo.OPTIMUM_VALUE, abs=1e-9)
-    # both limits hold with equality: X_A = 0.12 and X_G = 0.08
     assert all(abs(v) <= 1e-9 for v in outcome.scaled_slacks.values())
 
 
@@ -450,7 +416,6 @@ def test_the_optimum_is_a_kkt_point() -> None:
         e = np.zeros(2)
         e[i] = step
         gradients[:, i] = (values(centre + e) - values(centre - e)) / (2 * step)
-    # grad f = lambda_1 grad s_1 + lambda_2 grad s_2 with both multipliers positive
     multipliers = np.linalg.solve(gradients[1:].T, gradients[0])
     assert multipliers == pytest.approx([8.668, 76.527], rel=1e-3)
     assert np.all(multipliers > 0.0)
@@ -476,7 +441,6 @@ def test_no_feasible_grid_point_beats_the_optimum(grid_outcomes) -> None:
         for _, _, outcome in grid_outcomes
         if min(outcome.slacks.values()) >= 0.0
     ]
-    # 769 of the 41 x 41 points are feasible; the best of them is -74.745
     assert len(feasible) == 769
     assert min(feasible) > wo.OPTIMUM_VALUE
     assert min(feasible) == pytest.approx(-74.74536986941393, abs=1e-8)

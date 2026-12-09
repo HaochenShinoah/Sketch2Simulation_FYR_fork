@@ -66,7 +66,6 @@ class TestRoundTrip:
             ("column_flowsheet", fake.COLUMN, "MaximumIterations")
         ] == 10000
         variables = h.variables()
-        # mapped onto the variable ids by the handle's name (section 7.1)
         assert base.bed_areas_m2(variables) == {
             "R101_V1": h.AREAS["R-101 Bed 1"],
             "R101_V2": h.AREAS["R-101 Bed 2"],
@@ -86,7 +85,6 @@ class TestRoundTrip:
         assert base.notes == ("a test folder over the fake's synthetic flowsheet",)
 
     def test_lookup_plan_serves_case_lookup(self, tmp_path):
-        """The plan has exactly what case_lookup reads with no log."""
         base = pb.check_folder(h.write_base(tmp_path))
         plan = base.lookup_plan()
         assert plan.column == fake.COLUMN
@@ -205,8 +203,6 @@ class TestRefusals:
     }
 
     def test_a_gate_that_fails_on_balance_alone_is_taken(self, tmp_path):
-        # ACCEPTANCE.md, section 3, point 4, option (a) (section 8, entry 5; amendment 18, K7):
-        # the writer and the folder check take it; the label stays in the gate record
         folder = h.write_base(tmp_path, gate_record=self.BALANCE_ONLY)
         index = h.read(folder, pb.INDEX)
         assert index["gate_status"] == "failed"
@@ -237,7 +233,7 @@ class TestRefusals:
     @pytest.mark.parametrize(
         ("record", "taken"),
         [
-            ({"status": "ok", "failure_label": None}, False),  # not failed: no rule needed
+            ({"status": "ok", "failure_label": None}, False),
             ({"status": "failed", "failure_label": "balance", "hidden": {}}, True),
             ({"status": "failed", "failure_label": "balance"}, True),
             ({"status": "failed", "failure_label": "sentinel", "hidden": {}}, False),
@@ -382,9 +378,6 @@ class TestProducers:
             h.write_base(tmp_path, "second", base_reads={"no bars": 1.0})
 
 
-# == a base made by the chain (brief A-S1, intake, task 3, point 2; STRUCTURE.md 4.8) ==========
-
-
 def chain_refused(tmp_path, words, **changes):
     with pytest.raises(pb.PlainBaseError) as caught:
         h.write_base(tmp_path, stage="spec_loop", **changes)
@@ -403,7 +396,7 @@ class TestChainBase:
         chain_refused(tmp_path, "a base made by the chain (stage spec_loop) needs", **{missing: None})
 
     def test_a_bench_base_needs_neither(self, tmp_path):
-        base = pb.check_folder(h.write_base(tmp_path))  # producer.stage d1
+        base = pb.check_folder(h.write_base(tmp_path))
         assert base.acceptance is None and base.handover is None
 
     def test_the_acceptance_is_of_this_case_and_accepted(self, tmp_path):
@@ -414,7 +407,6 @@ class TestChainBase:
         own = _hashlib.sha256(base_bytes).hexdigest()
         chain_refused(tmp_path / "b", "accepted is not true", acceptance=h.acceptance_json(own, accepted=False))
         chain_refused(tmp_path / "c", "format is", acceptance=h.acceptance_json(own, format="other"))
-        # amendment 21A, 21A.6, R10: searchable, and the inputs checked ok
         chain_refused(tmp_path / "d", "searchable is not true", acceptance=h.acceptance_json(own, searchable=False))
         chain_refused(tmp_path / "e", "inputs.inputs_check is not 'ok'",
                       acceptance=h.acceptance_json(own, inputs={"inputs_check": "bench"}))
@@ -477,9 +469,6 @@ class TestChainBase:
             h.write_base(tmp_path, "other", physical=physical)
 
 
-# == export-chain (brief A-S1, intake, task 3, point 3; STRUCTURE.md 3.1, 3.3, 4.8) ============
-
-
 def _w(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     if isinstance(data, (bytes, bytearray)):
@@ -498,8 +487,6 @@ def _lines(path, rows):
 
 
 def _edited(where, change):
-    """A damage of the stand-in chain: change the JSON file ``where(chain)`` in place."""
-
     def damage(chain):
         path = where(chain)
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -510,8 +497,6 @@ def _edited(where, change):
 
 
 class Chain:
-    """A synthetic chain run folder (made-up names and values) that export-chain accepts."""
-
     LOOP, D0, BASIS, ACCEPT = "20261202T040000Z-loop01", "20261202T020000Z-d0rec1", "20261202T010000Z-basis1", "20261202T050000Z-acc001"
 
     def __init__(self, tmp_path):
@@ -601,7 +586,7 @@ class TestExportChain:
         assert note["chain"]["user_sheet"]["answers_sha256"] == pb.sha256_file(chain.answers)
         assert note["chain"]["fork_written_by"] == "stage" and note["chain"]["fork_source_folder"] is None
         assert note["attempts"]["loop"] == [{"run_id": Chain.LOOP, "exit": 0}]
-        assert [v["value"] for v in note["values"]] == [25.0]  # the last good write of each member
+        assert [v["value"] for v in note["values"]] == [25.0]
         assert note["origin_counts"] == {"llm": 1}
         assert note["fallbacks"] == [{"agent": "builder", "call_id": "call-9", "reason": "rejected_3"}]
         whats = [c["what"] for c in note["choices"]]
@@ -610,7 +595,6 @@ class TestExportChain:
     @pytest.mark.parametrize(
         ("damage", "words"),
         [
-            # each check of export_chain its own damage and sentence (amendment 21A, 21A.6, R16)
             (lambda c: _w(c.run / "freeze_check.txt", "image: sha256 0\n"),
              "link 1: the drawing's SHA-256 is not in freeze_check.txt"),
             (_edited(lambda c: c.run / "fork" / "fork_input.json", lambda d: d["image"].update(sha256="0" * 64)),
@@ -677,13 +661,10 @@ class TestExportChain:
         assert pb.main(argv) == 0
         line = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
         assert line["folder"] == str(chain.run / "base")
-        assert pb.main(argv) == 7  # never rewritten
+        assert pb.main(argv) == 7
 
 
 def test_export_copies_the_checkers_gate_files_byte_for_byte(tmp_path):
-    # amendment 21A, 21A.6, R7 (3): base/ holds the accept folder's gate_inputs.json and
-    # gate_record.json as byte copies; the checker writes its own form (indent 2), and the
-    # export does not write it again
     chain = Chain(tmp_path)
     accept = chain.acceptance.parent
     claim = json.dumps(h.GATE_INPUTS.model_dump(mode="json"), indent=2) + "\n"
@@ -694,11 +675,7 @@ def test_export_copies_the_checkers_gate_files_byte_for_byte(tmp_path):
     assert pb.check_folder(base).gate_inputs == h.GATE_INPUTS
 
 
-# -- amendment 23, R40: the export names the energy streams that D0 removed -------------------
-
-
 def _substitution(unit, to, energy, *, attached):
-    """A SYNTHETIC entry of a D0 record's ``completion.substitute_units`` (made-up names)."""
     return {
         "unit_id": unit, "member": "SYNTHETIC member", "from": "SYNTHETIC type", "to": to,
         "removed": {"units": [unit], "operations": [], "streams": [], "energy_streams": energy},
@@ -717,12 +694,10 @@ def _with_substitutions(chain, entries):
 
 
 def test_export_names_each_energy_stream_that_d0_removed(tmp_path):
-    # failing first: the note named no removal (a reactor built adiabatic lost its drawn energy
-    # stream without a word in F2's report)
     chain = Chain(tmp_path)
     _with_substitutions(chain, [
         _substitution("R-SYNTH", ["pfreactorop"], ["E-SYNTH"], attached=False),
-        _substitution("H-SYNTH", ["heaterop"], [], attached=True),  # removed none: no entry
+        _substitution("H-SYNTH", ["heaterop"], [], attached=True),
         _substitution("F-SYNTH", ["heaterop"], ["Q-SYNTH"], attached=True),
     ])
     note = pb.check_folder(chain.export()).handover
@@ -746,7 +721,7 @@ def test_export_refuses_a_d0_substitution_that_names_no_removed_energy_streams(t
 
 def test_a_handover_without_the_removals_stays_valid_and_a_malformed_one_is_refused(tmp_path):
     base = pb.check_folder(h.write_base(tmp_path / "older", "older", stage="spec_loop"))
-    assert pb.HANDOVER_REMOVED not in base.handover  # a base exported before R40
+    assert pb.HANDOVER_REMOVED not in base.handover
     with pytest.raises(pb.PlainBaseError, match=pb.HANDOVER_REMOVED):
         pb.check_folder(h.write_base(tmp_path / "bad", "bad", stage="spec_loop",
                                      handover=h.handover_json(**{pb.HANDOVER_REMOVED: [{"unit_id": "R-SYNTH"}]})))

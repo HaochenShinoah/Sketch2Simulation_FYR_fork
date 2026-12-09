@@ -29,7 +29,6 @@ DATE = "20300101T020304567"
 
 
 def load(name, file, monkeypatch):
-    # Load declarations under a private name. Neither script's entry point runs.
     spec = importlib.util.spec_from_file_location(name, file)
     module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, name, module)
@@ -99,8 +98,6 @@ def third(tmp_path, monkeypatch):
     science = load("_third_candidate_science", root / SCIENCE, monkeypatch)
     assert hashlib.sha256((root / SCIENCE).read_bytes()).hexdigest() == host.SCIENCE_PIN
 
-    # Only external storage roots, marker I/O and the host-installed module loader
-    # are substituted. Registered host names and M2 routing retain their real values.
     monkeypatch.setattr(reader, "ROOT", root)
     monkeypatch.setattr(reader, "HOST_LOGS", logs)
     monkeypatch.setattr(reader, "__loader__", host.SourceLoader({}))
@@ -290,8 +287,6 @@ def test_third_science_and_m2_spend_the_same_c0_point_only_once(
 ):
     h = third
     router = h.m._first_host
-    # D1 reconstruction verifies these project-relative files using the actual
-    # production pins. Stage the same bytes in the disposable project.
     for name in h.r.PLANNER_RELEASE:
         relative = Path(name)
         assert relative.parts[0] == "sketch2sim" and relative.suffix == ".py"
@@ -307,8 +302,6 @@ def test_third_science_and_m2_spend_the_same_c0_point_only_once(
                 stream.write(b" " * (717733 - stream.tell()))
 
     monkeypatch.setattr(simulation, "save", synthetic_save)
-    # Use the shared fake HYSYS case, settings and accepted D1 history. Restore
-    # the live M2 owner selector before qualifying through the actual scientific API.
     study = attestation.study.__wrapped__(tmp_path, monkeypatch)
     case = public.owner_case.__wrapped__(study, monkeypatch)
     monkeypatch.setattr(h.m, "_first_host", router)
@@ -338,8 +331,6 @@ def test_third_science_and_m2_spend_the_same_c0_point_only_once(
         with ExitStack() as locks:
             actual, checked, _ = h.r._first_e1_handoff(ctx, receipt, locks)
             assert actual is h.host and checked == receipt
-            # This disposable Run 6 evidence is produced by the fake plant. No
-            # private auditor or simulator is available in this test.
             yield locks.enter_context(
                 h.r.closed_material(
                     study.world.m1,
@@ -393,8 +384,6 @@ def test_third_science_and_m2_spend_the_same_c0_point_only_once(
                 )
             assert ledger.read_bytes() == before
 
-    # A fresh host registration and a new stack still face the durable single
-    # C0 record after all locks from the completed worker have been released.
     assert h.m._first_grant is None
     h.marker.unlink()
     h.claim["registration_uuid"] = str(uuid4())

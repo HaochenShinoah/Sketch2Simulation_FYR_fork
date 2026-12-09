@@ -9,13 +9,13 @@ def test_new_copies_the_template(tmp_path):
     dest = tmp_path / "projects" / "cs4.xlsx"
     assert main(["new", str(dest)]) == 0
     assert dest.is_file()
-    assert main(["new", str(dest)]) == 2  # never overwrites
+    assert main(["new", str(dest)]) == 2
 
 
 def test_check_and_run(tmp_path, image, capsys):
     workbook = tmp_path / "cs4.xlsx"
     main(["new", str(workbook)])
-    assert main(["check", str(workbook)]) == 2  # blank run_name
+    assert main(["check", str(workbook)]) == 2
     assert "run_name is blank" in capsys.readouterr().err
 
     fill_run(workbook, purity_min=None)

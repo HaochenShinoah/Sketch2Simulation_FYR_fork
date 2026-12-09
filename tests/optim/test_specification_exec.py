@@ -25,7 +25,6 @@ REGISTRY = load_registry()
 BASIS = load_design_basis(st.BASIS_FILE)
 FIELDS = [f.name for f in dataclasses.fields(sp.D1Timeouts)]
 TIMEOUTS = sp.D1Timeouts(*(100.0 + i for i in range(len(FIELDS))))
-"""Each deadline a distinct number of seconds, so that a test can tell them apart."""
 
 
 def make_plan(
@@ -56,8 +55,6 @@ def make_plan(
 
 
 def start(plan, **options):
-    """A started session on the stand-in. Its beds are solved from what D1 writes to
-    them (``bed_physics``), so the reactor check holds only on D1's own writes."""
     world = st.CompletedCase(**options)
     session, world = st.standin_session(world)
     return session, world
@@ -82,28 +79,17 @@ def load(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-# -- the guard ------------------------------------------------------------------------
-
-
 def test_the_guard_refuses_a_session_with_the_real_process_table():
     with pytest.raises(RealHysysRefused):
         HysysSession()
 
 
-# -- the full run ---------------------------------------------------------------------
-
-
 def no_oracle(tmp_path, monkeypatch):
-    """The no-oracle case, whatever the real results folder holds: the oracle's path,
-    the one named setting ``spec_manifest.ORACLE_RECORD_PATH``, at a file that does not
-    exist."""
     monkeypatch.setattr(sm, "ORACLE_RECORD_PATH", tmp_path / "no_oracle_record.json")
 
 
 @pytest.fixture(autouse=True)
 def _isolated_from_the_results_folder(tmp_path, monkeypatch):
-    """Every test here starts in the no-oracle case; a test of the match against a
-    record passes its own record through the same setting."""
     no_oracle(tmp_path, monkeypatch)
 
 
@@ -125,7 +111,7 @@ def test_the_protocol_runs_gates_and_saves_the_base_case(tmp_path, monkeypatch, 
     assert load(tmp_path / "d1" / "run-1" / sp.GATED_MANIFEST_FILE) == sp._thaw(
         plan.manifest
     )
-    assert result.verdict == "waits"  # no oracle record, no tolerance
+    assert result.verdict == "waits"
     report = load(result.match_report)
     assert report["record_exists"] is False and report["oracle_record_read"] is None
     assert load(result.d1_record)["oracle_record"] is None
@@ -156,12 +142,10 @@ def test_the_protocol_runs_gates_and_saves_the_base_case(tmp_path, monkeypatch, 
     ]
     assert world.tags == {"Q-Condenser": "Cooling Water", "Q-Reboiler": "MP Steam"}
     assert logs and all(event == "d1" for event, _r in logs)
-    # every write read back
     writes = [
         w for obj in record["objects"].values() for w in obj["writes"] if "ok" in w
     ]
     assert writes and all(w["ok"] for w in writes)
-    # the reaction set: built once, on both beds, associated with the package
     assert world.reaction_sets == {"HDA Catalytic Set": ["HDA"]}
     assert world.package_sets == ["HDA Catalytic Set"]
     assert {world.state[b]["ReactionSet"] for b in ("R-101 Bed 1", "R-101 Bed 2")} == {
@@ -229,9 +213,6 @@ def test_every_access_is_a_row_of_the_table_and_every_row_is_used(
     assert rows - used == set()
 
 
-# -- the failures ---------------------------------------------------------------------
-
-
 def test_a_block_that_waits_ends_in_timeout_and_no_further_call(tmp_path, monkeypatch):
     plan = make_plan(tmp_path, monkeypatch)
     session, world = start(plan, fail_at={"pfr.TubeLengthValue.put": "stall"})
@@ -257,7 +238,6 @@ def test_a_write_refused_with_e_accessdenied_gives_over_specified(
     assert (result.status, result.failure_label) == ("failed", "over_specified")
     hidden = load(result.gate_record)["hidden"]
     assert hidden["over_specified"] is True and hidden["com_error"]["step"] == "write"
-    # a raise under the hold: CanSolve stays False, and no release, SaveAs or Close follows
     assert world.held is True and world.releases == 0
     assert world.saves == [] and "simulation_case.Close.call" not in world.accesses
     assert world.accesses[-1] == "pfr.TubeLengthValue.put"
@@ -381,7 +361,7 @@ def test_a_column_that_fails_stops_the_protocol_with_no_retry(tmp_path, monkeypa
     )
     assert (
         world.runs == 1 and world.releases == 1
-    )  # one cf.Run() after the release, no retry
+    )
     assert world.saves == [] and result.base_case is None
     assert "stopped" in load(result.d1_record)["blocks"][-1]["outcome"]
 
@@ -469,7 +449,7 @@ def test_the_quiescence_wait_polls_until_two_identical_snapshots(tmp_path, monke
     session, world = start(plan, solving_reads=3)
     result, _logs = run(session, world, plan, tmp_path)
     first = load(result.d1_record)["solves"][0]
-    assert first["polls"] == 5  # three reads solving, then two identical snapshots
+    assert first["polls"] == 5
     assert result.status == "ok"
 
 
@@ -479,7 +459,7 @@ def test_a_reactor_check_mismatch_fails_the_match_and_keeps_the_base_case(
     no_oracle(tmp_path, monkeypatch)
     plan = make_plan(tmp_path, monkeypatch)
 
-    def hotter(world):  # after each solve, bed 1's outlet 2 K off the module's
+    def hotter(world):
         world.values["streams"]["R-101 Bed 1 Outlet"]["T_C"] += 2.0
 
     session, world = start(plan, after_solve=hotter)
@@ -497,9 +477,6 @@ def test_a_save_that_writes_no_file_is_the_error_exit(tmp_path, monkeypatch):
         load(tmp_path / "d1" / "run-1" / sp.D1_RECORD_FILE)["outcome"]["status"]
         == "error"
     )
-
-
-# -- run 3's caller: the contract with basis_check.validate (point 8) -----------------------
 
 
 def test_the_contract_with_basis_check_validate(tmp_path, monkeypatch):
@@ -524,14 +501,11 @@ def test_the_contract_with_basis_check_validate(tmp_path, monkeypatch):
     assert data["verdict"] == "pass", data
 
 
-# -- what the review of 2026-11-28 found untested ---------------------------------------------
-
-
 def test_a_gate_failure_after_a_complete_protocol_saves_nothing(tmp_path, monkeypatch):
     plan = make_plan(tmp_path, monkeypatch)
     product = plan.gate_inputs.products[0]
 
-    def unknown(world):  # a flowsheet product that never solves
+    def unknown(world):
         world.values["streams"].pop(product, None)
 
     session, world = start(plan, after_solve=unknown)
@@ -609,7 +583,6 @@ def test_the_reaction_set_is_built_in_probe_10s_order(tmp_path, monkeypatch):
     active = acc.index("reaction_set.ActiveReactions.Add.call")
     basis = acc.index("kinetic_reaction.Basis.put")
     assert last("kinetic_reaction.ReactantStoichCoefValue.put") < active < basis
-    # the orders read again between the activation and the basis
     assert "kinetic_reaction.ComponentForwardOrderValue.get" in acc[active:basis]
     assert "kinetic_reaction.ComponentReverseOrderValue.get" in acc[active:basis]
     assert acc.index("kinetic_reaction.Basis.put") < acc.index(
@@ -660,7 +633,6 @@ def test_every_solve_waits_for_two_identical_snapshots(tmp_path, monkeypatch):
         if w["member"] == "NumberOfSegments"
     )
     assert segment["polls"] >= 2
-    # the first wait saw SolvingStatus True three times (bed 1's segment write)
     assert segment["polls"] == 5
 
 
@@ -730,8 +702,8 @@ def test_every_failed_solve_is_timed(tmp_path, monkeypatch):
         ({"pfr.TubeLengthValue.get": "raise"}, "read", "writes"),
         ({"pfr.TubeLengthValue.put": "raise"}, "write", "writes"),
         ({"solver.IsSolving.get": "raise"}, "solve", "release"),
-        ({"solver.CanSolve.put": ("raise", 1)}, "write", "reaction_set"),  # the hold
-        ({"solver.CanSolve.put": ("raise", 2)}, "solve", "release"),  # the release
+        ({"solver.CanSolve.put": ("raise", 1)}, "write", "reaction_set"),
+        ({"solver.CanSolve.put": ("raise", 2)}, "solve", "release"),
     ],
 )
 def test_a_com_error_takes_the_step_of_the_call_that_raised(
@@ -827,7 +799,7 @@ def test_the_law_after_endbasischange_as_run_1c_read_it_is_the_error_exit(
     after = record["law_after_end"]
     assert set(after) == {"the Add handle", "a fresh Item"}
     assert "error" in after["a fresh Item"]["ForwardActivationEnergy"]
-    assert world.releases == 0 and world.held is True  # the case is left held
+    assert world.releases == 0 and world.held is True
 
 
 @pytest.mark.parametrize(
@@ -927,7 +899,7 @@ def test_the_waits_navigation_calls_take_the_solve_step(tmp_path, monkeypatch):
     run(session, world, plan, tmp_path)
     release = [i for i, a in enumerate(world.accesses) if a == "solver.CanSolve.put"][1]
     use = "column.ColumnFlowsheet.get"
-    n = world.accesses[:release].count(use) + 1  # the first one inside the wait
+    n = world.accesses[:release].count(use) + 1
     other = tmp_path / "other"
     other.mkdir()
     plan = make_plan(other, monkeypatch)
@@ -1145,7 +1117,6 @@ _WRITTEN = (-1.0, -1.0, 1.0, 1.0)
 
 
 def inject_held_stoichiometry(monkeypatch, world, vectors):
-    """Override only the two ordered observations after EndBasisChange under hold."""
     handles = []
     add = st._Reactions.Add
     get = st._KineticReaction.__getattr__
@@ -1573,11 +1544,7 @@ def test_run3_rejects_each_beds_failed_set_check_without_fallback(
     )
 
 
-# -- the match against an oracle's record (point 7, the record exists) ---------------------------
-
-
 def _flat_key(key):
-    """The record's flat key of one of D1's reading keys (the inverse of the adapter)."""
     rule, _sep, rest = key.partition(":")
     if rule == "conversion":
         return "conversion"
@@ -1593,8 +1560,6 @@ def _flat_key(key):
 
 
 def _record_from(snapshot, law, *, tolerance=0.0):
-    """A record in the oracle's form whose readings are ``snapshot``'s own, each with
-    ``tolerance``, and whose law is ``law`` (D1's ``HysysLaw``): test data."""
     readings = sp.snapshot_readings(snapshot)
     tight = {
         _flat_key(k): {"n": 9, "oracle": v, "max_abs_from_oracle": tolerance}
@@ -1641,7 +1606,6 @@ def test_a_base_case_that_matches_the_oracles_record_passes(tmp_path, monkeypatc
     assert report["record_exists"] is True and report["waits"] == []
     read = load(result.d1_record)["oracle_record"]
     assert read["path"] == str(record) and len(read["sha256"]) == 64
-    # a reading outside its tolerance fails the match, and so does another law
     data = _record_from(snapshot, plan.law)
     data["acceptance_tolerance"]["per_reading"]["tightened"]["conversion"][
         "oracle"
@@ -1676,7 +1640,6 @@ def test_partial_held_stoichiometry_compares_the_fresh_law_to_the_oracle(
     tolerance = sp.READ_BACK_REL_TOL * max(1.0, abs(written_a))
     observed_a = written_a + 0.75 * tolerance
     reference_a = written_a + reference_offset * tolerance
-    # The observed and written values imply opposite oracle verdicts in both cases.
     assert sp.same_law_value("A", observed_a, written_a)
     expect_match = expected_verdict == "pass"
     assert sp.same_law_value("A", observed_a, reference_a) is expect_match
@@ -1724,7 +1687,6 @@ _REGISTRATION = "89590dbd-e1e8-4bb6-9335-b34fccacc53a"
 
 @pytest.fixture
 def conditioned_material(tmp_path, monkeypatch):
-    """Make a complete 208-value private reference from the stand-in's solved case."""
     original = make_plan(
         tmp_path, monkeypatch, run3_acceptance=True, partial_held_stoichiometry=True
     )
@@ -1962,7 +1924,6 @@ def test_conditioned_recycle_hook_and_reopened_case_use_their_own_observations(
 
 
 def _exercise_changed_endpoint(material, tmp_path, phase, change, events):
-    """Apply a stand-in change after first release, to exactly one measured endpoint."""
     plan, reference, oracle, _, raw = material
     session, world = start(plan)
 
@@ -2442,7 +2403,6 @@ def test_conditioned_reference_refuses_aliases_of_protected_files(
     protected.write_bytes(reference.read_bytes())
     alias = tmp_path / "alias.json"
     alias.write_bytes(b"not a numerical reference")
-    # Simulate two names for the same NTFS file without requiring hardlink permission.
     path_type = type(alias)
     stat = path_type.stat
     monkeypatch.setattr(

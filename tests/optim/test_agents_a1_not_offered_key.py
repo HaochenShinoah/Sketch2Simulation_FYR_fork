@@ -15,7 +15,6 @@ from tests.optim.test_agents_cards import tool_module  # noqa: F401 - K-S1's too
 pytestmark = pytest.mark.usefixtures("no_live_llm")
 
 FIELDS = ["id", "equipment", "quantity", "unit", "base_value", "reason"]
-"""The fields of an entry, in their order (164.4, item 2)."""
 
 
 def stored(log_dir) -> dict:
@@ -23,7 +22,6 @@ def stored(log_dir) -> dict:
 
 
 def entry_of(slot: a1.Slot) -> dict:
-    """The entry that the record should hold for ``slot``, built here from the slot itself."""
     return {
         "id": slot.id,
         "equipment": slot.equipment,
@@ -35,7 +33,6 @@ def entry_of(slot: a1.Slot) -> dict:
 
 
 def keys_of(value) -> set[str]:
-    """Every key of a JSON value, at any depth."""
     if isinstance(value, dict):
         return set(value) | {k for v in value.values() for k in keys_of(v)}
     if isinstance(value, list):
@@ -52,9 +49,7 @@ def test_a1_input_names_the_slot_left_out_with_its_six_fields(tmp_path, edges, v
     data = stored(log_dir)
     assert data[a1.NOT_OFFERED_KEY] == [entry_of(slots[vid])]
     assert [list(entry) for entry in data[a1.NOT_OFFERED_KEY]] == [FIELDS]
-    # the same slots and reasons as A1's result names
     assert [f"{e['id']}: {e['reason']}" for e in data[a1.NOT_OFFERED_KEY]] == list(result.not_offered)
-    # the candidate list is as amendment 159 has it: the slot is not among the variables
     assert vid not in [v["id"] for v in data["variables"]]
 
 
@@ -110,8 +105,6 @@ def test_no_field_of_an_entry_is_a_key_that_a1_refuses(tmp_path):
 
 
 def test_the_record_check_finds_no_forbidden_key_in_the_record(tmp_path):
-    """``record_check`` (A-S1's, in a build) fails an ``a1_input.json`` with any key that it
-    forbids, at any depth; the record with ``not_offered`` holds none of them."""
     record_check = pytest.importorskip("sketch2sim.optim.record_check")
     inputs = to.note_inputs(tmp_path, split=1.0)
     _, _, log_dir = to.propose(inputs, tmp_path, to.answer_without(inputs, "TEE-1_split"))
@@ -120,9 +113,6 @@ def test_the_record_check_finds_no_forbidden_key_in_the_record(tmp_path):
 
 
 def test_the_entries_are_the_slots_that_the_candidate_list_leaves_out():
-    """:func:`a1_variables.not_offered_entries` on made-up slots: one entry per slot left out, in
-    the slots' order; none for a slot offered, and none for a structural entry, which is never
-    left out (its base value here could pass no check)."""
     low = dataclasses.replace(to.made_up_slot("split_fraction", 0.0), id="V-0")
     inside = dataclasses.replace(to.made_up_slot("split_fraction", 0.5), id="V-2")
     edge = to.made_up_slot("split_fraction", 1.0)

@@ -69,9 +69,6 @@ def plan(tmp_path, monkeypatch):
     return make_plan(tmp_path, "concentration", monkeypatch=monkeypatch)
 
 
-# -- the kinetics record as HYSYS's values (point 3) --------------------------------------
-
-
 def test_the_law_on_the_concentration_basis_is_the_record_as_printed():
     law = sp.hysys_law(HDA, "concentration")
     assert law.reactants == ("Toluene", "Hydrogen", "Benzene", "Methane")
@@ -92,7 +89,7 @@ def test_the_law_on_the_concentration_basis_is_the_record_as_printed():
 def test_the_law_on_the_partial_pressure_basis_divides_a_by_r_to_the_order_sum():
     law = sp.hysys_law(HDA, "partial_pressure")
     assert (law.basis_code, law.basis_units) == (2, "kPa")
-    assert law.A == pytest.approx(1181667.5, abs=0.05)  # facts file section 18
+    assert law.A == pytest.approx(1181667.5, abs=0.05)
     assert law.A == 2.833e7 / sp.reactor.R_GAS**1.5
     assert law.beta == -1.5 and law.order_sum == 1.5
     assert law.E == sp.hysys_law(HDA, "concentration").E
@@ -191,10 +188,6 @@ def test_the_rate_basis_against_the_oracle_record():
     assert sp.HYSYS_RATE_BASIS == record["hysys_rate_basis"]["value"]
 
 
-# -- the table of COM members (point 2) ----------------------------------------------------
-
-
-# D1's pre-run declaration order. Each starting handle was verified in Run 3.
 _R3_STARTING_HANDLES = (
     "simulation_case.Flowsheet.get",
     "simulation_case.BasisManager.get",
@@ -203,7 +196,6 @@ _R3_STARTING_HANDLES = (
 )
 
 
-# Additional unqualified declarations supported by the current Run 4 publication.
 _R4_ADDITIONAL_USES = {
     "flowsheet.MaterialStreams.Names.get",
     "flowsheet.EnergyStreams.Names.get",
@@ -289,7 +281,6 @@ def test_a_use_outside_the_table_is_refused_and_a_newly_verified_row_reported():
     assert sp.check_members(REGISTRY, ["pfr.TotalVolume.GetValue.call"]).problems == (
         "the use 'pfr.TotalVolume.GetValue.call' is not in D1's table of COM members",
     )
-    # Omit one measured row in this test fixture, then restore the actual public record.
     use = "column_flowsheet.Specifications.Item.get"
     without = Registry(
         REGISTRY.hysys, tuple(m for m in REGISTRY.members if m.id != use)
@@ -317,9 +308,6 @@ def test_use_parts_drops_the_qualifier():
     )
     with pytest.raises(SpecificationError):
         sp.use_parts("solver.get")
-
-
-# -- the reader of d0_record.json (point 4) -------------------------------------------------
 
 
 def test_the_reader_reads_the_tracked_sample():
@@ -353,7 +341,7 @@ def test_the_reader_reads_the_tracked_sample():
     assert d0.operations["R-101 Bed 2"].feeds == ("R-101 Bed 2 Inlet",)
     assert d0.case_sha256 and set(d0.ir_hashes) == {"unit_view", "topology"}
     with pytest.raises(TypeError):
-        d0.units["X"] = None  # frozen
+        d0.units["X"] = None
 
 
 def test_the_reader_is_pinned_by_the_tracked_sample_alone():
@@ -363,7 +351,7 @@ def test_the_reader_is_pinned_by_the_tracked_sample_alone():
     assert set(d0.d0_recycles) == {"RCY-1", "RCY-2"}
     assert all(r["is_ignored"] is True for r in d0.d0_recycles.values())
     assert d0.completed_case["path"].endswith("completed.hsc")
-    assert d0.tags["E-103"]["needs_tag"] is True  # E-103's utility: B2's test value
+    assert d0.tags["E-103"]["needs_tag"] is True
 
 
 @pytest.mark.parametrize(
@@ -406,9 +394,6 @@ def test_the_reader_refuses_malformed_values():
     assert "completion.tears[0].estimate.T: must be a number" in problems
     assert "handle_table.units.P-101A/B.hysys_name: must be a text" in problems
     assert problems_of(sp.read_d0_record, [])[0] == "d0_record: must be an object"
-
-
-# -- the gate's inputs (point 5) ----------------------------------------------------------
 
 
 def test_cs4s_gate_inputs_come_from_the_handle_table_and_the_operations():
@@ -503,9 +488,6 @@ def test_the_gate_inputs_refuse_a_feed_or_a_product_they_cannot_place():
     assert "are not the manifest's feed streams" in problem
 
 
-# -- the planner (points 1, 4, 5 and 12) -----------------------------------------------------
-
-
 def test_the_tracked_cs4_file_plans_with_nothing_waiting(tmp_path):
     session, world = st.standin_session()
     case = st.write_case(tmp_path)
@@ -520,7 +502,7 @@ def test_the_tracked_cs4_file_plans_with_nothing_waiting(tmp_path):
     )
     assert plan.law.basis == sp.HYSYS_RATE_BASIS == "concentration"
     assert [b.volume for b in plan.beds] == [31.038073392511983, 12.428427836366676]
-    assert world.accesses == []  # the plan is pure
+    assert world.accesses == []
 
 
 def test_a_filled_manifest_with_no_rate_basis_is_refused(tmp_path, monkeypatch):
@@ -771,11 +753,11 @@ def test_the_writes_follow_solve_order_and_read_every_value_back(plan):
         0.59221,
         0.39816,
         0.00868,
-    )  # in component order
+    )
     assert all(s.read_back for s in writes if isinstance(s, sp.Write))
     beds = [s for s in writes if isinstance(s, sp.BedGeometry)]
     assert [(b.bed, b.volume, b.diameter) for b in beds] == [
-        ("R-101 Bed 1", 31.038073392511983, 2.3),  # the oracle's volumes
+        ("R-101 Bed 1", 31.038073392511983, 2.3),
         ("R-101 Bed 2", 12.428427836366676, 2.3),
     ]
     assert [s.bed for s in writes if isinstance(s, sp.BedSet)] == [
@@ -832,7 +814,7 @@ def test_the_start_reads_hold_the_manifest_and_d0s_columns(plan):
     assert checks[("RCY-1", "IsIgnored")].expect is True
     assert checks[("R-101 Bed 1", "VoidFraction")].expect == 1.0
     assert checks[("R-101 Bed 1", "NumberOfSegments")].record_only
-    assert checks[("RCY-1", "RecycleConvergence")].expect == 2  # D0's recorded value
+    assert checks[("RCY-1", "RecycleConvergence")].expect == 2
     package = "the fluid package"
     assert checks[(package, "PropertyPackageName")].expect == "SRK"
     assert checks[(package, "ReactionPackage.ReactionSets")].expect == ()
@@ -1033,9 +1015,6 @@ def test_the_plan_imports_nothing_of_session_bs_modules_nor_basis_check():
             ), (module, forbidden)
 
 
-# -- the timeouts (point 10) -----------------------------------------------------------------
-
-
 def test_the_timeouts_are_required_and_positive():
     names = [f.name for f in dataclasses.fields(sp.D1Timeouts)]
     assert all(
@@ -1050,9 +1029,6 @@ def test_the_timeouts_are_required_and_positive():
             sp.D1Timeouts(*([60.0] * (len(names) - 1)), bad)
     with pytest.raises(ValueError):
         timeouts.total(recycles=-1)
-
-
-# -- the reactor check (point 6) ---------------------------------------------------------------
 
 
 def _module_reads(plan, *, dT=0.0):
@@ -1090,7 +1066,6 @@ def test_the_reactor_check_passes_on_reads_the_module_reproduces(
 def test_the_reactor_check_records_a_mismatch_outside_its_band(plan):
     check = sp.reactor_check(plan.law, plan.beds, _module_reads(plan, dT=1.5))
     assert not check["passed"] and check["beds"][0]["within"] is False
-    # the outlet read 1.5 K hot; Zbar takes that read too, which moves the module a little
     assert -1.6 < check["beds"][0]["dT_K"] < -1.4
     inside = sp.reactor_check(plan.law, plan.beds, _module_reads(plan, dT=0.9))
     assert inside["beds"][0]["within"] is True
@@ -1100,9 +1075,6 @@ def test_the_reactor_check_records_a_mismatch_outside_its_band(plan):
 
 def test_the_band_is_one_named_constant():
     assert sp.REACTOR_CHECK_BAND == sp.Band(1.0, 0.005)
-
-
-# -- the match report (point 7) -----------------------------------------------------------------
 
 
 SNAPSHOT = {
@@ -1299,8 +1271,6 @@ def test_the_match_passes_only_when_every_listed_reading_is_within():
         law=law,
         oracle_law=law,
     )
-    # a stream the oracle has and D1 lacks is listed and fails; a reading off the list
-    # is not compared
     assert extra["verdict"] == "failed"
     assert "stream:X:T_C" in extra["failed"] and "stream:X:flow:A" in extra["failed"]
     assert extra["not_compared"] == ["iterations:RCY-1"]
@@ -1319,9 +1289,6 @@ def test_same_value_compares_numbers_relatively_and_the_rest_exactly():
     )
     assert sp.same_value(True, True) and not sp.same_value(1, True)
     assert sp.same_value("SRK", "SRK") and not sp.same_value(math.nan, math.nan)
-
-
-# -- run 3's caller (point 8) -----------------------------------------------------------------
 
 
 def test_the_validator_arguments_are_plain_keyword_arguments(plan):
@@ -1344,9 +1311,6 @@ def test_the_validator_arguments_are_plain_keyword_arguments(plan):
         == "RCY-1"
     )
     assert callable(arguments["reader"])
-
-
-# -- what the review of 2026-11-28 found untested ---------------------------------------------
 
 
 def test_the_reactor_check_fails_on_the_conversion_alone(plan):
@@ -1426,7 +1390,7 @@ def test_the_listed_readings_follow_match_readings_and_refuse_an_unknown_rule(
 def test_the_plan_refuses_a_registry_that_no_longer_verifies_its_table(
     tmp_path, monkeypatch
 ):
-    monkeypatch.setattr(sp, "HYSYS_RATE_BASIS", None)  # a second problem, found early
+    monkeypatch.setattr(sp, "HYSYS_RATE_BASIS", None)
     case = st.write_case(tmp_path)
     found = problems_of(
         sp.plan_d1,
@@ -1443,7 +1407,7 @@ def test_the_plan_refuses_a_registry_that_no_longer_verifies_its_table(
 
 
 def test_the_plan_refuses_a_use_its_table_lacks(tmp_path, monkeypatch):
-    use = "pfr.PressureDropValue.put"  # a use of the plan's own Write steps
+    use = "pfr.PressureDropValue.put"
     monkeypatch.setattr(sp, "MEMBERS", tuple(r for r in sp.MEMBERS if r.use != use))
     found = problems_of(make_plan, tmp_path, monkeypatch=monkeypatch)
     assert found == (f"the use {use!r} is not in D1's table of COM members",)
@@ -1475,7 +1439,6 @@ def test_the_interim_readings_sit_in_named_places_and_the_code_reads_them(
     assert {s.handle for s in steps if isinstance(s, sp.BedSet)} == {"item_after_end"}
     assert {s.retries for s in steps if isinstance(s, sp.ColumnTest)} == {0}
     assert list(plan.uses()) == sorted(plan.uses())
-    # schemas section 2's order of the reaction set
     monkeypatch.setattr(sp, "REACTION_SET_FIRST", False)
     other = tmp_path / "other"
     other.mkdir()
@@ -1491,7 +1454,6 @@ def test_the_interim_readings_sit_in_named_places_and_the_code_reads_them(
     later = built[1:]
     assert [type(s).__name__ for s in later[:2]] == ["BedSet", "BedSet"]
     assert later[2:] and all(getattr(s, "tear", False) for s in later[2:])
-    # the retries and the handle read their constants
     monkeypatch.setattr(sp, "REACTION_SET_FIRST", True)
     monkeypatch.setattr(sp, "COLUMN_RETRIES", 2)
     monkeypatch.setattr(sp, "BED_SET_HANDLE", "add_handle")
@@ -1501,9 +1463,8 @@ def test_the_interim_readings_sit_in_named_places_and_the_code_reads_them(
         s for b in make_plan(third, monkeypatch=monkeypatch).blocks for s in b.steps
     ]
     tests = [s for s in steps if isinstance(s, sp.ColumnTest)]
-    assert [s.retries for s in tests] == [0, 2, 2, 2]  # none at the start-up run
+    assert [s.retries for s in tests] == [0, 2, 2, 2]
     assert {s.handle for s in steps if isinstance(s, sp.BedSet)} == {"add_handle"}
-    # a close of a kind outside IS_IGNORED_KINDS, and a handle D1 does not know
     monkeypatch.setattr(sp, "IS_IGNORED_KINDS", ())
     monkeypatch.setattr(sp, "BED_SET_HANDLE", "fresh")
     fourth = tmp_path / "fourth"
@@ -1544,7 +1505,7 @@ def test_the_plan_turns_a_record_it_cannot_use_into_problems(tmp_path, monkeypat
             for term in item["invariant"]:
                 if isinstance(term.get("read"), dict):
                     term["read"]["components"] = None
-    try:  # a plan or a refusal, never a raw error
+    try:
         make_plan(tmp_path, record=three, monkeypatch=monkeypatch)
     except SpecificationError:
         pass
@@ -1589,13 +1550,7 @@ def test_the_law_after_endbasischange_is_every_member_d1_writes(plan):
         assert row.status == sp.FIRST_EXECUTION and row.use in sp.FIRST_EXECUTIONS_RUN3
 
 
-# -- the adapter to the oracle's record (point 7) ------------------------------------------
-
-
 def _record(**changes):
-    """A record in the oracle's form (probe 16's ``acceptance_tolerance`` and law), test
-    data: a stream whose name holds '/', a bed exit, a duty, the conversion, and keys off
-    D1's list."""
     entry = {"n": 9, "values": [], "oracle": 1.0, "max_abs_from_oracle": 0.5}
     readings = {
         "conversion": {**entry, "oracle": 0.78, "max_abs_from_oracle": 1.6e-4},
@@ -1647,7 +1602,7 @@ def test_the_adapter_maps_the_records_keys_to_d1s_readings():
         "bed_exit_T_C:R-101 Bed 1": 655.0,
         "duty_kW:Q-Reboiler": 2590.0,
     }
-    assert inputs.tolerances["conversion"] == 1.6e-4  # max_abs_from_oracle at 1
+    assert inputs.tolerances["conversion"] == 1.6e-4
     assert inputs.tolerances["bed_exit_T_C:R-101 Bed 1"] == 0.008
     assert inputs.unmapped == ("bed/R-101 Bed 1/V_m3", "column/reflux/L_over_D")
     assert inputs.bad == ()
@@ -1711,7 +1666,7 @@ def test_a_bad_reading_is_listed_and_fails_the_match_and_a_stream_must_map():
         record_exists=True,
         reactor={"passed": True},
     )
-    assert "conversion" in report["failed"]  # no tolerance once the record exists
+    assert "conversion" in report["failed"]
     unknown = _record()
     tight = unknown["acceptance_tolerance"]["per_reading"]["tightened"]
     tight["stream/S1/flow/Xylene"] = {"oracle": 0.0, "max_abs_from_oracle": 0.0}
@@ -1741,7 +1696,7 @@ def test_the_adapter_reads_the_oracles_record_and_its_law_is_d1s(plan):
     tight = record["acceptance_tolerance"]["per_reading"]["tightened"]
     assert inputs.readings["conversion"] == tight["conversion"]["oracle"]
     assert inputs.tolerances["conversion"] == tight["conversion"]["max_abs_from_oracle"]
-    assert "stream:C-101A/B outlet to tee:T_C" in inputs.readings  # a name with '/'
+    assert "stream:C-101A/B outlet to tee:T_C" in inputs.readings
     assert len(inputs.readings) + len(inputs.unmapped) == len(tight)
     report = sp.match_report(
         {},

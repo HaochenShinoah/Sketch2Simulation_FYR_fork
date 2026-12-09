@@ -28,7 +28,6 @@ TOP, BOTTOM = "made-up top product", "made-up bottom product"
 def _rows(
     *, cw_return: float | None = 40.0, refrigeration: bool = True
 ) -> dict[str, drv.Utility]:
-    """Made-up utility rows in the form that ``utilities_from_workbook`` gives."""
     rows = {
         "Cooling Water": drv.Utility(
             "Cooling Water", "made-up tag", True, 30.0, cw_return
@@ -42,21 +41,15 @@ def _rows(
     return rows
 
 
-# -- the rule: d0_driver.condenser_utility_for ----------------------------------------
-
-
 @pytest.mark.parametrize("temperature_C", [39.9998, 40.0, 49.99])
 def test_a_condenser_less_than_dT_min_above_the_return_takes_refrigeration(
     temperature_C,
 ):
-    """(a) Below the cooling water's return plus dT_min, cooling water cannot serve the
-    isothermal condenser by the approach rule: the refrigeration row, a fallback."""
     rows = _rows()
     name, rule = drv.condenser_utility_for(temperature_C, rows, DT_MIN)
     assert name == "Refrigeration"
     assert "utility_fallback" in rule
     assert str(temperature_C) in rule and str(DT_MIN) in rule
-    # the text names the end that failed: the return (the readers' item 3)
     assert f"return {rows['Cooling Water'].return_C} C" in rule
 
 
@@ -64,8 +57,6 @@ def test_a_condenser_less_than_dT_min_above_the_return_takes_refrigeration(
 def test_a_condenser_at_least_dT_min_above_the_return_keeps_cooling_water(
     temperature_C,
 ):
-    """(b) At or above the return plus dT_min, both ends clear it: cooling water, with a
-    rule text that names the temperature, the supply, the return and dT_min."""
     name, rule = drv.condenser_utility_for(temperature_C, _rows(), DT_MIN)
     assert name == "Cooling Water"
     for number in (temperature_C, 30.0, 40.0, DT_MIN):
@@ -74,8 +65,6 @@ def test_a_condenser_at_least_dT_min_above_the_return_keeps_cooling_water(
 
 
 def test_a_cooling_water_row_with_a_blank_return_is_tested_on_its_supply_alone():
-    """(c) A row without a return temperature is tested on its supply alone, as
-    ``utility_for`` tests it: today's outlet-only result."""
     rows = _rows(cw_return=None)
     assert drv.condenser_utility_for(45.0, rows, DT_MIN)[0] == "Cooling Water"
     assert (
@@ -90,8 +79,6 @@ def test_a_cooling_water_row_with_a_blank_return_is_tested_on_its_supply_alone()
 
 
 def test_without_a_refrigeration_row_the_condenser_stops_as_utility_for_stops():
-    """(d) No row serves the condenser: the stop that ``utility_for`` raises when no
-    cooling row serves, with the same question."""
     rows = _rows(refrigeration=False)
     with pytest.raises(drv.NoUtility) as stop:
         drv.condenser_utility_for(45.0, rows, DT_MIN, unit=UNIT)
@@ -106,7 +93,6 @@ def test_without_a_refrigeration_row_the_condenser_stops_as_utility_for_stops():
 
 @pytest.mark.parametrize("unit", [None, UNIT])
 def test_without_a_temperature_the_condenser_stops_as_utility_for_stops(unit):
-    """(e) No temperature: the stop that ``utility_for`` raises, word for word."""
     rows = _rows()
     with pytest.raises(drv.NoUtility) as stop:
         drv.condenser_utility_for(None, rows, DT_MIN, unit=unit)
@@ -118,9 +104,6 @@ def test_without_a_temperature_the_condenser_stops_as_utility_for_stops(unit):
 
 
 def test_utility_for_keeps_its_outlet_rule_for_coolers():
-    """Coolers, heaters and the reboiler keep today's rule: ``utility_for`` tests a
-    cooler's outlet against the supply alone, so it keeps cooling water between the
-    return and the return plus dT_min."""
     rows = _rows()
     for outlet_C in (40.0, 49.99, 50.0):
         assert (
@@ -129,13 +112,7 @@ def test_utility_for_keeps_its_outlet_rule_for_coolers():
     assert drv.utility_for(drv.COOLING, 39.9998, rows, DT_MIN)[0] == "Refrigeration"
 
 
-# -- (f) at the export: stage.export_parts ---------------------------------------------
-
-
 def _export(folder, monkeypatch, top_C: float, bottom_C: float) -> dict:
-    """``stage.export_parts`` on a made-up column whose top and bottom products read
-    ``top_C`` and ``bottom_C``; every other part of the export is a stand-in. Returns
-    the column's ``energy_streams`` from the written ``spec_manifest.json``."""
     temperatures = {TOP: top_C, BOTTOM: bottom_C}
     column = SimpleNamespace(
         name=UNIT,
@@ -194,9 +171,6 @@ def _export(folder, monkeypatch, top_C: float, bottom_C: float) -> dict:
 def test_at_the_export_the_condenser_takes_the_two_end_rule_and_the_reboiler_stays(
     tmp_path, monkeypatch
 ):
-    """(f) A column whose coldest product lies below the return plus dT_min gets the
-    refrigeration row for its condenser, with the new rule text; a column well above it
-    keeps cooling water; the reboiler's entry is today's rule on the hottest product."""
     rows = _rows()
     cold = _export(tmp_path / "cold", monkeypatch, 45.0, 120.0)
     assert cold["condenser"]["utility"] == "Refrigeration"
@@ -221,15 +195,7 @@ def test_at_the_export_the_condenser_takes_the_two_end_rule_and_the_reboiler_sta
         }
 
 
-# -- the readers' follow-up of e16846b ---------------------------------------------------
-
-
 def test_the_rows_read_from_the_workbook_carry_the_cooling_waters_return():
-    """1. The rows that the loop stage gives the export are read from the settings
-    workbook (``utilities_from_workbook``), not made by hand: the cooling-water row
-    carries its return, above its supply, so the condenser's rule tests both ends. Had
-    that read given no return, the rule would test the supply alone without a word. The
-    settings template's own rows and dT_min; no number of a case."""
     rows, dT = drv.utilities_from_workbook(loader.read_workbook(loader.TEMPLATE_PATH))
     cw = rows["Cooling Water"]
     assert cw.supply_C is not None and cw.return_C is not None
@@ -240,11 +206,10 @@ def test_the_rows_read_from_the_workbook_carry_the_cooling_waters_return():
     assert drv.condenser_utility_for(cw.return_C + dT, rows, dT)[0] == "Cooling Water"
 
 
-COND = "COLUMN/cond"  # the small plant's column condenser key (a_s2_helpers)
+COND = "COLUMN/cond"
 
 
 def _same(cls, item, **changes):
-    """``item`` as an instance of ``cls``, a plan class of the same fields."""
     names = [f.name for f in dataclasses.fields(cls)]
     return cls(**{**{n: getattr(item, n) for n in names}, **changes})
 
@@ -258,13 +223,6 @@ def test_a_column_condenser_on_the_refrigeration_row_is_sized_and_priced(
     frozen,  # noqa: F811 - the engine tests' fixture
     engine_module,
 ):
-    """2. The screening path of a column's condenser on the refrigeration row (until
-    now only a cooler took it): the small plant of the engine's tests
-    (``test_screening_engine``) with the column's condenser key on the refrigeration row
-    and its top product at 45 C. The condenser is sized against that row, isothermal;
-    the CapEx, the condenser's OpEx and the CO2e are numbers; the key carries the flag
-    ``utility_fallback``. ``cost_engine`` builds the search's engine
-    (``run_search._default_engine``); ``metrics_engine`` is its twin of the same rules."""
     base = small_plan()
     streams = tuple(
         _same(
@@ -283,7 +241,7 @@ def test_a_column_condenser_on_the_refrigeration_row_is_sized_and_priced(
         costing_scope="screening",
     )
     raw = small_raw(engine)
-    top = "Light"  # the small plant column's top product (a_s2_helpers)
+    top = "Light"
     for group in ("stream_T_C", "costing_stream_T_C"):
         if top in raw.get(group, {}):
             raw[group][top] = 45.0

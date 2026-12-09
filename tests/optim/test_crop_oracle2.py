@@ -109,8 +109,8 @@ def test_wrong_source_hash_is_refused_and_writes_nothing(crop, tmp_path):
 @pytest.mark.parametrize(
     ("box", "rects"),
     [
-        ((5, 4, 41, 26), ()),  # box wider than the image
-        ((10, 4, 10, 26), ()),  # empty box
+        ((5, 4, 41, 26), ()),
+        ((10, 4, 10, 26), ()),
         (BOX, ({"box": (2, 5, 10, 9), "covers": "outside the box"},)),
         (BOX, ({"box": (6, 5, 10, 31), "covers": "outside the image"},)),
     ],

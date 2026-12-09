@@ -14,7 +14,6 @@ from . import standin_run as s
 
 @pytest.fixture
 def four_runs(tmp_path):
-    """Two engine seeds (agents on) and two random seeds, one frame file for all."""
     runs = tmp_path / "runs"
     runs.mkdir()
     folders = [
@@ -42,10 +41,9 @@ def test_every_figure_and_its_data_is_written(four_runs, tmp_path, capsys):
         "front_cs_engine_2.png", "agent_calls.csv", "agent_calls.md", "figures_manifest.json",
     ):
         assert (out / name).is_file(), name
-    # the CapEx bars: A3's choice on the run with the agents, the recommended id on the other
     bars = sorted(p.name for p in out.glob("capex_by_unit_*.svg"))
     assert len(bars) == 2 and all("cs_engine" in b for b in bars)
-    assert "no delivered epsilon-front and no --point" in printed  # the random runs (amendment 162, 162.3, item 5)
+    assert "no delivered epsilon-front and no --point" in printed
     manifest = json.loads((out / "figures_manifest.json").read_text(encoding="utf-8"))
     assert len(manifest["inputs"]) == 4 and manifest["frame_sha256"]
     assert manifest["outputs"]["hv_curves.png"]
@@ -85,8 +83,6 @@ def test_capital_cost_is_labelled_as_a_study_estimate(four_runs, tmp_path):
 
 
 def test_the_front_is_named_an_epsilon_front(four_runs, tmp_path):
-    """Amendment 157, 157.4, item 5 (``STRUCTURE.md``, 4.10): the delivered set is an
-    epsilon-front, and the front's title and legend say so."""
     runs, folders = four_runs
     out = tmp_path / "figures"
     assert fg.main([str(folders[0]), "--out", str(out), "--formats", "svg"]) == 0
@@ -104,10 +100,9 @@ def test_the_capex_bars_add_up_to_the_points_capex_and_mark_flagged_units(four_r
     assert fg.main([str(folders[0]), "--out", str(out), "--formats", "png"]) == 0
     bars = _rows(out / f"capex_by_unit_cs_engine_1_{point['eval_id']}.csv")
     assert sum(float(b["capex_MUSD"]) for b in bars) == pytest.approx(point["capex_MUSD"])
-    assert {b["source_row"] for b in bars} == {str(point["verify_eval_id"])}  # F1's linked row
+    assert {b["source_row"] for b in bars} == {str(point["verify_eval_id"])}
     flagged = {b["unit"] for b in bars if b["edge_items"] or b["parallel_items"]}
     assert flagged == {"PU-A", "CO-A"}
-    # a chosen point by --point RUN:EVAL_ID, here the base row
     out2 = tmp_path / "figures2"
     assert fg.main([str(folders[0]), "--out", str(out2), "--point", "cs_engine_1:1", "--formats", "png"]) == 0
     bars = _rows(out2 / "capex_by_unit_cs_engine_1_1.csv")
@@ -123,7 +118,6 @@ def test_the_agent_table_counts_calls_tries_and_fallbacks(four_runs, tmp_path):
     assert rows["A4"]["fallbacks"] == "1" and rows["A4"]["calls"] == "2"
     assert rows["A1"]["acted_from_model"] == "model"
     md = (out / "agent_calls.md").read_text(encoding="utf-8")
-    # amendment 155, 155.3, item 4: A4's ends not from the model at other crashes in a column of their own
     assert "| run | A4 at the crash trigger | A4 not from the model at other crashes | A4 fallbacks at other kinds of " in md
     assert "| cs_engine_1 | model at the crash | 0 | 1 | 0 | 0 |" in md
 
@@ -143,7 +137,6 @@ def test_runs_in_different_frames_are_refused(tmp_path, capsys):
     (search_b / "paper_summary.json").write_text(json.dumps(summary), encoding="utf-8")
     assert fg.main([str(a), str(b), "--out", str(tmp_path / "f")]) == 2
     assert "different frames" in capsys.readouterr().err
-    # one --frame for both: refused too, because run b was drawn in another frame
     assert fg.main([str(a), str(b), "--out", str(tmp_path / "f"), "--frame", str(a / "hv_frame.json")]) == 2
 
 
@@ -156,9 +149,6 @@ def test_an_output_folder_inside_a_run_folder_is_refused(tmp_path):
 def test_the_median_keeps_a_shorter_curves_last_value():
     assert fg.median_curve([[0.0, 1.0, 2.0], [0.0, 3.0]]) == [0.0, 2.0, 2.5]
     assert fg.median_curve([]) == []
-
-
-# -- the review's findings (2 Dec) ----------------------------------------------------------------
 
 
 def test_a3s_choice_is_the_point_ringed_and_the_default_capex_point(tmp_path):
@@ -179,9 +169,7 @@ def test_a_recorded_frame_whose_file_is_lost_is_still_checked_against_frame(tmp_
     a = s.write_run(runs, "cs_engine_1", frame="outside", frame_named="nowhere/hv_frame.json")
     assert fg.main([str(a), "--out", str(tmp_path / "f1")]) == 2
     assert "give it with --frame" in capsys.readouterr().err
-    # the right frame by hand: accepted, and the run's own curve is compared
     assert fg.main([str(a), "--out", str(tmp_path / "f2"), "--frame", str(runs / "inputs" / "hv_frame.json")]) == 0
-    # another frame by hand: refused, although the run's own file is not found
     other = tmp_path / "other_frame.json"
     s.write_frame(other, {"capex_MUSD": 9.0, "opex_MUSD_y": 9.0, "co2e_kg_t": 9.0})
     assert fg.main([str(a), "--out", str(tmp_path / "f3"), "--frame", str(other)]) == 2
@@ -189,8 +177,6 @@ def test_a_recorded_frame_whose_file_is_lost_is_still_checked_against_frame(tmp_
 
 
 def test_a_front_file_that_the_run_does_not_vouch_for_draws_no_front(tmp_path, capsys):
-    """Amendment 165, 165.6, item 2: no front figure from a ``pareto_front.json`` that the
-    summary does not vouch for; one line says that it stands in the folder and why."""
     folder = s.without_delivery(s.write_run(tmp_path, "cs_engine_9"))
     out = tmp_path / "figures"
     assert fg.main([str(folder), "--out", str(out)]) == 0

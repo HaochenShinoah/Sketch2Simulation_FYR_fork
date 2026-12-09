@@ -32,7 +32,6 @@ def test_burner_feed_displacement_and_position_refusal(tmp_path):
     assert result.returncode == 2, result.stdout + result.stderr
     assert "S1 -> H-1" in result.stdout and "displaced" in result.stdout
     assert "T-1.TopLiquidFeed <- S5" in result.stdout
-    # a refused position never falls through to a tray feed
     result = _run_script(script, tmp_path, reject=["TopLiquidFeed"])
     assert "AddFeedStream" not in result.stdout
     assert "S5 -> T-1" in result.stdout and "TopLiquidFeed" in result.stdout
@@ -58,9 +57,7 @@ def test_stream_exported_by_one_column_is_not_exported_again(tmp_path):
     )
     result = _run_script(_script_with_steps_4_to_6(tmp_path, steps), tmp_path)
     out = result.stdout
-    # draw first, feed second: the feed becomes a top feed, nothing is exported twice
     assert "T-A.AddDrawStream" in out and "T-B.TopLiquidFeed <- S1" in out
-    # feed first, draw second: the draw is refused with an explicit reason
     assert "already exported by column T-A" in out
     assert result.returncode == 2
 

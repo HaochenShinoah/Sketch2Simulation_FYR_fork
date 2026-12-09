@@ -20,11 +20,9 @@ ORACLE_RECORD = (
 )
 PID = 5151
 STARTED = 134_389_377_204_924_183
-CASE_PATH = "d0/standin/completed.hsc"  # never read by HYSYS
+CASE_PATH = "d0/standin/completed.hsc"
 SENTINEL = -32767.0
 STANDIN_Z = 1.0065
-"""The compressibility the stand-in's molar densities carry (a test value, near probe
-14's Zbar of 1.00654)."""
 
 E_FAIL = -2147467259
 DISP_E_EXCEPTION = -2147352567
@@ -39,11 +37,8 @@ GUARDED = (
 )
 
 
-# -- the guard ------------------------------------------------------------------------
-
-
 class RealHysysRefused(RuntimeError):
-    """A test reached for the real HYSYS or the real Windows process table."""
+    pass
 
 
 def refuse_real_hysys(*args: Any, **kwargs: Any) -> Any:
@@ -64,9 +59,6 @@ def guard_real_hysys() -> Iterator[None]:
 
 
 no_real_hysys = pytest.fixture(autouse=True, name="no_real_hysys")(guard_real_hysys)
-
-
-# -- the process table, the timers and the clock --------------------------------------
 
 
 class StandinTable:
@@ -105,8 +97,6 @@ class _Timer:
 
 
 class ManualTimers:
-    """``threading.Timer``'s place: a timer fires only when a test (or a stall) fires it."""
-
     def __init__(self) -> None:
         self.made: list[_Timer] = []
 
@@ -141,25 +131,14 @@ class FakeClock:
         self.now += seconds
 
 
-# -- errors ---------------------------------------------------------------------------
-
-
 class StandinComError(Exception):
-    """What a COM call that HYSYS refuses raises in the stand-in: it carries an integer
-    ``hresult`` and the exception information, as pywin32's ``com_error`` does."""
-
     def __init__(self, text: str, hresult: int = DISP_E_EXCEPTION, scode: int = E_FAIL):
         super().__init__(text)
         self.hresult = hresult
         self.excepinfo = (0, "stand-in", text, None, 0, scode)
 
 
-# -- the values of the solved state ---------------------------------------------------
-
-
 def oracle_values() -> dict[str, Any]:
-    """Probe 11's oracle record as the stand-in's solved state: every stream's T, P and
-    component flows, every duty (kW)."""
     snapshot = json.loads(ORACLE_RECORD.read_text(encoding="utf-8"))["snapshot"]
     streams = {
         name: {
@@ -179,10 +158,6 @@ def two_bed_values(
     *,
     z: float = STANDIN_Z,
 ) -> None:
-    """Fill the two beds' streams by the reactor module from the solved Heated Feed and
-    Quench Gas, with ``law`` (a ``specification.HysysLaw``) and the beds' plans, so that
-    D1's reactor check of the stand-in's reads passes by construction (on the
-    concentration basis with A x z^-n). Reactor Effluent takes bed 2's outlet."""
     streams = values["streams"]
     stoichiometry = dict(zip(law.reactants, law.stoichiometry, strict=True))
     orders = {n: o for n, o in zip(law.reactants, law.forward_orders, strict=True) if o}
@@ -217,13 +192,7 @@ def _state(stream: reactor.Stream) -> dict[str, Any]:
     return {"T_C": stream.T - 273.15, "P_kPa": stream.P, "flows": dict(stream.flows)}
 
 
-# -- the COM object model -------------------------------------------------------------
-
-
 class _Strict:
-    """A stand-in COM object: a member it does not have raises AttributeError, and so
-    does a put on a member that is not in ``_writable``."""
-
     _writable: frozenset[str] = frozenset()
 
     def __setattr__(self, name: str, value: Any) -> None:
@@ -239,9 +208,6 @@ class _Strict:
 
 
 class _Var(_Strict):
-    """A RealVariable of ``owner``: its reads and writes go through ``read`` and
-    ``write`` (``write`` None: read-only)."""
-
     def __init__(
         self,
         world: CompletedCase,
@@ -290,7 +256,6 @@ class _Names(_Strict):
 
 
 def _unit(unit: str | None, wanted: str) -> None:
-    """A value is read in one unit only; None (an ``IsKnown`` read) names none."""
     if unit is not None and unit != wanted:
         raise StandinComError(
             f"the stand-in reads this value in {wanted!r}, not {unit!r}"
@@ -298,8 +263,6 @@ def _unit(unit: str | None, wanted: str) -> None:
 
 
 class _Stream(_Strict):
-    """A material stream: its specified values (written) and its solved ones."""
-
     def __init__(self, world: CompletedCase, name: str) -> None:
         self._world, self._name = world, name
 
@@ -380,7 +343,7 @@ class _Stream(_Strict):
         flows = self._world.flows(self._name)
         if flows is None:
             return tuple(SENTINEL for _ in self._world.components)
-        return tuple(f / 3600.0 for f in flows)  # kgmole/s (registry)
+        return tuple(f / 3600.0 for f in flows)
 
 
 class _Fractions(_Strict):
@@ -429,8 +392,6 @@ class _EnergyStream(_Strict):
 
 
 class _ReactionSetRef(_Strict):
-    """What a PFR's ``ReactionSet`` returns: the set, read by its ``name``."""
-
     def __init__(self, world: CompletedCase, name: str) -> None:
         self._world, self._set_name = world, name
 
@@ -441,8 +402,6 @@ class _ReactionSetRef(_Strict):
 
 
 class _Operation(_Strict):
-    """An operation of the main flowsheet, its members by its TypeName."""
-
     _MEMBERS = {
         "heaterop": {"PressureDrop", "DutyValue"},
         "coolerop": {"PressureDrop"},
@@ -723,9 +682,6 @@ _GOAL_FACTORS = {"": 1.0, "C": 1.0, "kgmole/h": 1.0 / 3600.0}
 
 
 class _Spec(_Strict):
-    """A column specification. ``GoalValue`` reads raise while the column has not run
-    (registry ``column_specification.GoalValue.get.2``)."""
-
     _writable = frozenset({"IsActive", "GoalValue", "SpecifiedStage"})
 
     def __init__(self, world: CompletedCase, column: str, name: str) -> None:
@@ -974,8 +930,6 @@ class _Reactants(_Strict):
 
 
 class _ActiveReactions(_Strict):
-    """A set's active reactions: ``Add`` and ``Names``."""
-
     def __init__(
         self, world: CompletedCase, set_name: str, add: Callable[[str], Any]
     ) -> None:
@@ -992,18 +946,15 @@ class _ActiveReactions(_Strict):
 
 
 class _SetHandle(_ReactionSetRef):
-    """A reaction set, as ``ReactionSets.Add`` and ``ReactionSets.Item`` return it."""
-
     @property
     def ActiveReactions(self) -> _ActiveReactions:
         def add(name: str) -> None:
             if name not in self._world.reactions:
                 raise StandinComError(f"no reaction {name!r}")
             self._world.reaction_sets[self._set_name].append(name)
-            # probe 10: the activation sets Basis 3 and ReactionPhase 1 (liquid)
             reaction = self._world.reactions[name]
             reaction.update(Basis=3, ReactionPhase=1)
-            if self._world.activation_resets_orders:  # what probe 14's re-read guards
+            if self._world.activation_resets_orders:
                 reaction["ComponentForwardOrderValue"] = [
                     1.0 for _ in reaction["reactants"]
                 ]
@@ -1073,7 +1024,6 @@ class _Reactions(_Strict):
             raise StandinComError(f"{use}: outside a basis change")
         if kind != "kineticrxn" or name in self._world.reactions:
             raise StandinComError(f"{use}: the stand-in adds only a new kineticrxn")
-        # A finite synthetic heat independent of planned kinetics.
         self._world.reactions[name] = {"reactants": [], "HeatOfReactionValue": -41000.0}
         return _KineticReaction(self._world, name)
 
@@ -1213,7 +1163,7 @@ class _Case(_Strict):
         self._world.used("simulation_case.SaveAs.call")
         self._world.saves.append((path, self._world.held))
         if self._world.held or not self._world.save_writes:
-            return  # registry simulation_case.SaveAs.call.4: held after structural changes, no file
+            return
         Path(path).write_bytes(b"stand-in base case\n")
 
     def Close(self, save: bool) -> None:
@@ -1249,17 +1199,11 @@ class _App(_Strict):
         self._world.table.threads.pop(PID, None)
 
 
-# -- the stand-in's state -------------------------------------------------------------
-
-
 def load_inventory() -> dict[str, Any]:
     return json.loads(CASE_FILE.read_text(encoding="utf-8"))
 
 
 class CompletedCase:
-    """The stand-in's state: the inventory, the process table, the timers, the clock,
-    the solve model and the log of every member used (``accesses``)."""
-
     def __init__(
         self,
         inventory: dict[str, Any] | None = None,
@@ -1284,22 +1228,6 @@ class CompletedCase:
         activation_resets_orders: bool = False,
         after_end_sets: str = "kept",
     ) -> None:
-        """``column_converges`` None follows the active specifications, a bool fixes the
-        column's result, a list gives one result per solve (its last one kept);
-        ``empty_names_none`` makes an empty collection's ``Names`` return None (the
-        registry's "a Names that returned nothing"); ``column_solving_reads`` the number
-        of reads of ``SolvingStatus`` that read True; ``products_known`` False keeps the
-        column's products unknown whatever ``CfsConverged`` reads (two facts, registry
-        ``column_flowsheet.CfsConverged.get.2``); ``after_end_law`` ``"p18"`` reads the
-        law after ``EndBasisChange`` and a bed's ``ReactionSet`` as run 1c did.
-        ``"p16"`` simulates the held law failures before the first release and
-        readable solved values after it. All stand-in reads are synthetic;
-        ``bed_physics`` solves each bed from what was written to it (its tube length,
-        count and diameter, its pressure drop and segments, the law of its set);
-        ``after_solve`` runs after each solve; ``activation_resets_orders`` makes
-        ``ActiveReactions.Add`` set every forward order to 1; ``after_end_sets``
-        ``"package_lost"`` or ``"case_lost"`` drops the set from the package's or the
-        case's sets at ``EndBasisChange``."""
         data = copy.deepcopy(inventory if inventory is not None else load_inventory())
         self.package = data["package"]["name"]
         self.components = list(data["package"]["components"])
@@ -1327,7 +1255,6 @@ class CompletedCase:
             elif op["type"] == "recycle":
                 self.state[name] = dict(data["recycle_defaults"])
             elif op["type"] == "teeop":
-                # the fork's build splits a tee evenly until D1 writes it (test data)
                 share = 1.0 / len(op["products"])
                 self.state[name] = {"SplitsValue": tuple(share for _ in op["products"])}
             else:
@@ -1370,15 +1297,11 @@ class CompletedCase:
         self.timers = ManualTimers()
         self.clock = FakeClock()
 
-    # -- the process
     def dispatch(self, prog_id: str) -> _App:
         self.table.threads[PID] = 1
         return _App(self)
 
-    # -- the log and the failures
     def used(self, use: str) -> None:
-        """Log a use. A use named in ``fail_at`` raises at its chosen use (1 by default):
-        ``"raise"``, ``"access_denied"`` or ``"stall"``."""
         if PID not in self.table.threads:
             raise StandinComError(
                 f"{use}: the server is gone", RPC_S_CALL_FAILED, RPC_S_CALL_FAILED
@@ -1409,7 +1332,6 @@ class CompletedCase:
         names = tuple(items)
         return None if not names and self.empty_names_none else names
 
-    # -- the solve model (the beds by the reactor module, no other physics)
     def _column_ok(self) -> bool:
         if isinstance(self.column_converges, list):
             if len(self.column_converges) > 1:
@@ -1439,8 +1361,6 @@ class CompletedCase:
             self.after_solve(self)
 
     def _written_law(self, beds: list[str]) -> Any:
-        """The law of the one set every bed holds, as written; None when it is not
-        complete or not one the stand-in models (a reverse term, a liquid phase)."""
         sets = {self.state[b].get("ReactionSet") for b in beds}
         if len(sets) != 1 or None in sets:
             return None
@@ -1468,8 +1388,6 @@ class CompletedCase:
             return None
 
     def _solve_beds(self) -> None:
-        """Each bed's outlet by the reactor module from what was written to the bed and
-        its set; a bed that cannot be solved leaves its outlet unknown."""
         beds = [n for n, op in self.operations.items() if op["type"] == "pfreactorop"]
         if not beds:
             return
@@ -1566,8 +1484,6 @@ UTILITIES = {
     "Electricity": {"hysys_utility_tag": "Power", "needs_tag": False},
     "Fired Heat": {"hysys_utility_tag": "Fired Heat (1000)", "needs_tag": True},
 }
-"""The utilities table as the caller hands it: the template workbook's
-``hysys_utility_tag`` column and the settings catalogue's ``needs_tag``."""
 
 
 def load_json(path: Path) -> Any:
@@ -1575,9 +1491,6 @@ def load_json(path: Path) -> Any:
 
 
 def d0_record(case_file: Path | None = None) -> dict[str, Any]:
-    """B2's tracked sample, the record a completed ``run_d0`` writes on its stand-in (its
-    stage-2b keys included, ``b2_stage2b_handback.md`` section 3); ``completed_case``
-    names ``case_file``'s size and sha256 when one is given."""
     import hashlib
 
     data = load_json(SAMPLE_FILE)
@@ -1592,23 +1505,18 @@ def d0_record(case_file: Path | None = None) -> dict[str, Any]:
 
 
 def filled_rest(**changes: Any) -> dict[str, Any]:
-    """The cs4 file as tracked, nothing of it waiting: its bed volumes are the oracle's
-    (probe 16's record), its utilities Turton's Figure 1.5 (confirmed by Haochen on
-    2026-11-28); ``changes`` replace top-level keys."""
     rest = load_json(SPEC_FILE)
     rest.update(changes)
     return rest
 
 
 def whole(rest: Mapping[str, Any]) -> dict[str, Any]:
-    """The whole manifest: ``rest`` with session B's tracked block (read as plain JSON)."""
     from sketch2sim.optim import spec_manifest
 
     return spec_manifest.assemble(rest, load_json(BLOCK_FILE))
 
 
 def write_case(folder: Path) -> Path:
-    """A file that stands for the completed case (its bytes are hashed, never read)."""
     path = Path(folder) / "completed.hsc"
     path.write_bytes(b"stand-in of D0's completed cs4 case\n")
     return path
@@ -1617,8 +1525,6 @@ def write_case(folder: Path) -> Path:
 def standin_session(
     world: CompletedCase | None = None, **options: Any
 ) -> tuple[HysysSession, CompletedCase]:
-    """A started ``HysysSession`` on the stand-in, with the completed case open (as run 3's
-    caller hands it to D1 after its reopen). The log starts empty."""
     world = world if world is not None else CompletedCase(**options)
     session = HysysSession(
         world.table,

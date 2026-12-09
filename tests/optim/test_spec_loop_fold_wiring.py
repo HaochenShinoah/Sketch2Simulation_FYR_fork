@@ -34,7 +34,6 @@ from .test_spec_loop_reflux_fold import (
 
 RUN_ID = "20261202T220000Z-f01d00"
 CASE = "Case.hsc"
-# the names that 20.2.2, point 6, gives: fork/outputs/fold_<run id>/ and fold_record.json
 FOLD_PREFIX = "fold_"
 FOLD_RECORD = "fold_record.json"
 FOLD_DIR = f"{FOLD_PREFIX}{RUN_ID}"
@@ -44,13 +43,7 @@ def sha(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-# -- the stand-in case and session ------------------------------------------------------------
-
-
 class _Solver:
-    """``Solver``: ``IsSolving`` reads each value of ``solving`` in turn, then False; each
-    read is told to ``on_read`` (the session's record of it)."""
-
     def __init__(self, solving, on_read=None):
         self.solving, self.looks, self.CanSolve = list(solving), 0, True
         self.on_read = on_read
@@ -64,9 +57,6 @@ class _Solver:
 
 
 class _ColumnFeeds:
-    """The column flowsheet's ``FeedStreams``: ``Item`` as the structure step calls it and
-    ``Names`` as the read-back after the release reads it."""
-
     def __init__(self, case):
         self._case = case
 
@@ -82,9 +72,6 @@ class _ColumnFeeds:
 
 
 class FoldCase(StandinCase):
-    """``StandinCase`` (the column U1 with the feeds N1 and N4, the tee U2 with the outlets
-    N4 and N5) with a solver and the column flowsheet's feed names."""
-
     def __init__(self, mode: str = "both", solving=(), on_read=None):
         super().__init__(mode)
         self.Solver = _Solver(solving, on_read)
@@ -94,13 +81,6 @@ class FoldCase(StandinCase):
 
 
 class FoldSession:
-    """The session's members that stage d0's fold uses. ``open`` opens a new ``FoldCase``;
-    ``save_as`` refuses while the solver is held, as the real session does, and writes the
-    file when ``save`` is "file"; ``after_release`` changes the case after the release.
-    Each call is recorded in ``events``, each deadline's seconds in ``deadlines``; each
-    read of ``Solver.IsSolving`` is the event "is_solving", and in ``reads`` whether the
-    solver was free then and the seconds of the deadline open around it (None: none)."""
-
     def __init__(self, mode="both", *, solving=(), save="file", after_release=None):
         self.mode, self.solving, self.save = mode, solving, save
         self.after_release = after_release
@@ -170,8 +150,6 @@ class FoldSession:
 
 
 class Clock:
-    """A clock that moves only when the code sleeps."""
-
     def __init__(self):
         self.now, self.pauses = 0.0, []
 
@@ -183,12 +161,7 @@ class Clock:
         self.now += seconds
 
 
-# -- the run folder ---------------------------------------------------------------------------
-
-
 def fork_run(tmp_path: Path, lines: tuple[str, ...] = (), **options):
-    """A run folder whose ``fork/`` holds the fork's build of a stand-in shape, its step 7
-    and step 9, and a built case (a placeholder: the stand-in session never reads it)."""
     folder = command.RunFolder(tmp_path / "runs", "r1")
     folder.fork_output_dir.mkdir(parents=True)
     folder.fork_log_dir.mkdir(parents=True)
@@ -202,7 +175,6 @@ def fork_run(tmp_path: Path, lines: tuple[str, ...] = (), **options):
 
 
 def copy_record(tmp_path: Path, name: str):
-    """A run folder whose ``fork/`` holds a gate's fork record, as it is, and a built case."""
     folder = command.RunFolder(tmp_path / "runs", "r1")
     folder.fork_output_dir.mkdir(parents=True)
     folder.fork_log_dir.mkdir(parents=True)
@@ -215,7 +187,6 @@ def copy_record(tmp_path: Path, name: str):
 
 
 def fork_files(folder) -> dict[str, str]:
-    """Every file under ``fork/`` with its SHA-256, the fold folders left out."""
     root = Path(folder.path)
     return {
         p.relative_to(root).as_posix(): sha(p)
@@ -233,8 +204,6 @@ def fold_folders(folder) -> list[str]:
 
 
 def run_stage_d0(folder, monkeypatch, session, *, sheet=None, basis=None):
-    """``stage_d0`` with D0 replaced by a recorder and the basis block given; returns the
-    exit code and D0's calls."""
     log = command.Log(Path(folder.path) / "spec_loop_log.jsonl")
     root = Path(folder.path).parent
     gate = command.Gate(root / "HYSYS_IN_USE_T.md", root, {}, log, "")
@@ -291,13 +260,10 @@ def driver_record(folder) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-# -- d0_arguments: the fold first ------------------------------------------------------------
-
-
 def test_d0_arguments_reads_the_record_through_the_fold_given_the_ir(tmp_path):
     spec, build, view, topology = record(tmp_path)
     sheet, basis = sheet_of(), basis_of([])
-    with pytest.raises(drv.DrawnRefluxReturn):  # without the IR: nothing is folded
+    with pytest.raises(drv.DrawnRefluxReturn):
         drv.d0_arguments(build, sheet, basis=basis, utilities={}, dT_min=10.0)
     arguments = drv.d0_arguments(
         build,
@@ -309,7 +275,6 @@ def test_d0_arguments_reads_the_record_through_the_fold_given_the_ir(tmp_path):
     )
     (fold,) = arguments.fold.folds
     assert (fold.column, fold.returned, fold.tee) == ("Q1", spec["returned"], "Q2")
-    # every check ran on the folded build, as on that build given directly
     direct = drv.d0_arguments(
         arguments.fold.build, sheet, basis=basis, utilities={}, dT_min=10.0
     )
@@ -346,16 +311,12 @@ def test_fork_fold_is_the_fold_function_with_its_named_stop(tmp_path):
     assert stop.value.questions[0]["reason"] == "unit_on_the_way"
 
 
-# -- stage d0: a named stop writes no fold folder and starts no HYSYS ------------------------
-
 NAMED_STOPS = [
-    # the fold's own stop, with its reason (point 3: a heater on the way)
     pytest.param(
         {"way": ("heaterop",)},
         ("drawn_reflux_return", "unit_on_the_way"),
         id="a_return_the_fold_does_not_take",
     ),
-    # a check of d0_arguments on the folded record (20.10, point 11)
     pytest.param(
         {"lines": ("add_unit('Q9', 'U9', TYPES['distillation'])",)},
         ("too_many_columns", None),
@@ -370,7 +331,7 @@ def test_a_named_stop_writes_no_fold_folder_and_starts_no_hysys(
 ):
     code, reason = stop
     folder, spec, build = fork_run(tmp_path, **options)
-    if "lines" in options:  # the fold does fold this record: the stop comes after it
+    if "lines" in options:
         view, topology = (
             json.loads((folder.fork_log_dir / n).read_text(encoding="utf-8"))
             for n in IR_FILES
@@ -390,9 +351,6 @@ def test_a_named_stop_writes_no_fold_folder_and_starts_no_hysys(
     assert [e["event"] for e in events(folder)] == ["named_stop"]
 
 
-# -- stage d0: the fold on HYSYS --------------------------------------------------------------
-
-
 def test_stage_d0_folds_on_hysys_and_gives_d0_the_folded_copy(tmp_path, monkeypatch):
     folder, spec, build = fork_run(tmp_path)
     before = fork_files(folder)
@@ -409,14 +367,10 @@ def test_stage_d0_folds_on_hysys_and_gives_d0_the_folded_copy(tmp_path, monkeypa
     )
     exit_code, calls = run_stage_d0(folder, monkeypatch, session)
     assert exit_code == command.EXIT["ok"]
-    # before HYSYS started: the folder with the folded step 7 and step 9 and the fold
-    # record, the same block as the driver record's, with no structure and no case
     ((listing, fold_at_start, block),) = at_start
     assert listing == sorted([FOLD_RECORD, *IR_FILES])
     assert fold_at_start == block
     assert block["structure"] is None and block["hashes"]["folded"]["case"] is None
-    # the structure step: the fork's case opened, held, folded, released, the solver
-    # read idle, the copy saved
     assert session.events == [
         "start",
         "open",
@@ -428,20 +382,17 @@ def test_stage_d0_folds_on_hysys_and_gives_d0_the_folded_copy(tmp_path, monkeypa
         "quit",
     ]
     assert session.opened == [fork_case] and session.saved == [out / CASE]
-    # the fold folder, under the fork case's own name; the fork's files as they were
     assert sorted(p.name for p in out.iterdir()) == sorted(
         [CASE, FOLD_RECORD, *IR_FILES]
     )
     assert fork_files(folder) == before
     assert command.find_build_case(folder) == fork_case
-    # D0 gets the folded copy and the folded files with their hashes
     (call,) = calls
     assert call["case_path"] == out / CASE
     assert dict(call["ir"].files) == {n: sha(out / n) for n in IR_FILES}
     assert call["ir"].unit_view == json.loads((out / IR_FILES[0]).read_text("utf-8"))
     assert spec["returned"] not in json.dumps(call["ir"].unit_view)
     assert call["arguments"].fold.folds[0].returned == spec["returned"]
-    # the fold record: fold_record.json and the driver record's block are one
     fold = json.loads((out / FOLD_RECORD).read_text(encoding="utf-8"))
     assert driver_record(folder)["fold"] == fold
     assert fold["rule"] == rf.RULE and fold["folder"] == f"fork/outputs/{FOLD_DIR}"
@@ -460,7 +411,6 @@ def test_stage_d0_folds_on_hysys_and_gives_d0_the_folded_copy(tmp_path, monkeypa
     for key in ("opened", "held", "released", "saved", "closed"):
         assert structure[key] is True, key
     assert structure["settle"]["idle"] is True
-    # probe 33's form: the tray section's DeleteFeedStream takes the stream too
     assert [(x["made"], x["ok"]) for x in structure["lines"]] == [
         (True, True),
         (False, True),
@@ -484,7 +434,7 @@ def test_a_structure_step_that_reads_back_wrong_is_the_error_exit(
     folder, spec, build = fork_run(tmp_path)
     before = fork_files(folder)
     out = folder.fork_output_dir / FOLD_DIR
-    session = FoldSession("keeps")  # DeleteFeedStream returns and changes nothing
+    session = FoldSession("keeps")
     exit_code, calls = run_stage_d0(folder, monkeypatch, session)
     assert exit_code == command.EXIT["error"] and calls == []
     assert session.events == ["start", "open", "hold", "close", "quit"]
@@ -504,7 +454,7 @@ def test_a_structure_step_that_reads_back_wrong_is_the_error_exit(
 def test_a_deadline_in_the_structure_step_is_the_session_exit(tmp_path, monkeypatch):
     folder, spec, build = fork_run(tmp_path)
     out = folder.fork_output_dir / FOLD_DIR
-    session = FoldSession("deadline")  # DeleteFeedStream raises SessionTimeout
+    session = FoldSession("deadline")
     exit_code, calls = run_stage_d0(folder, monkeypatch, session)
     assert exit_code == command.EXIT["session"] and calls == []
     assert session.events == ["start", "open", "hold", "quit"]
@@ -520,9 +470,6 @@ def test_a_deadline_in_the_structure_step_is_the_session_exit(tmp_path, monkeypa
 
 
 def test_a_refused_start_leaves_the_fold_folder_with_its_record(tmp_path, monkeypatch):
-    """A start that fails after the fold folder is written (another HYSYS runs): the
-    folder holds its fold record, with no structure, the driver record's block; no case
-    is made and D0 does not run."""
     folder, spec, build = fork_run(tmp_path)
     before = fork_files(folder)
     out = folder.fork_output_dir / FOLD_DIR
@@ -571,9 +518,6 @@ def test_a_fold_folder_is_written_once(tmp_path):
     assert list((folder.fork_output_dir / FOLD_DIR).iterdir()) == []
 
 
-# -- make_fold, part by part ------------------------------------------------------------------
-
-
 def _plan(tmp_path):
     folder, spec, build = fork_run(tmp_path)
     ir = load_ir(folder)
@@ -612,8 +556,6 @@ def test_each_part_of_the_structure_step_has_its_deadline(tmp_path):
         timeouts.save_s,
         timeouts.close_s,
     ]
-    # the wait reads the solver free, under the release's own deadline (D0's
-    # release_structure)
     assert session.reads == [(True, timeouts.structure_release_s)]
     assert session.events.index("release") < session.events.index("is_solving")
     assert logged == [
@@ -632,7 +574,6 @@ def test_the_step_waits_for_the_solver_after_the_release(tmp_path):
     assert structure["ok"] is True
     assert structure["settle"] == {"idle": True, "looks": 3, "seconds": 0.5}
     assert clock.pauses == [drv.FOLD_POLL_S, drv.FOLD_POLL_S]
-    # every read after the release and under its deadline; the save after the last
     assert session.reads == [(True, _timeouts().structure_release_s)] * 3
     assert session.events == [
         "open",
@@ -681,7 +622,7 @@ def test_a_failed_read_after_the_release_is_recorded_and_fails_its_check(tmp_pat
     plan = _plan(tmp_path)
 
     def lose_outlets(case):
-        case.outlets = None  # AttachedProducts.Names raises
+        case.outlets = None
 
     session = FoldSession(after_release=lose_outlets)
     structure, logged = _make(session, plan)
@@ -709,8 +650,8 @@ def test_a_save_that_writes_no_file_ends_the_step(tmp_path):
 @pytest.mark.parametrize(
     ("member", "use"),
     [
-        ("IsSolving", "solver.IsSolving (get)"),  # a read of the wait
-        ("DeleteFeedStream", "tray_section.DeleteFeedStream (call)"),  # a call
+        ("IsSolving", "solver.IsSolving (get)"),
+        ("DeleteFeedStream", "tray_section.DeleteFeedStream (call)"),
     ],
 )
 def test_an_unverified_member_refuses_the_step_before_any_call(tmp_path, member, use):
@@ -724,9 +665,6 @@ def test_an_unverified_member_refuses_the_step_before_any_call(tmp_path, member,
     assert structure["error"] == f"refused before any call: {use} is not verified"
     assert session.events == [] and structure["opened"] is False
     assert logged == ["fold_failed"]
-
-
-# -- stage loop: the fork's record read through the same fold --------------------------------
 
 
 def _d0_record(case_path: str, hashes=None) -> dict:
@@ -822,9 +760,6 @@ def test_stage_loop_stops_on_a_return_the_fold_does_not_take(tmp_path):
         stage.fork_record(folder, _no_fold_in_d0(folder), sheet_of())
 
 
-# -- the values agent: a tee left with one outlet gets no split ------------------------------
-
-
 def test_a_tee_with_one_outlet_gets_no_split_slot():
     def slots(products):
         unit = UnitObjects("U2", "teeop", "Q2", feeds=("N2",), products=products)
@@ -835,13 +770,7 @@ def test_a_tee_with_one_outlet_gets_no_split_slot():
     assert slots(("N4", "N5")) == ["splits"]
 
 
-# -- the guard (20.10, point 12 (a)): the gates' fork records --------------------------------
-
-
 def _guarded(monkeypatch):
-    """d0_arguments in its stand-in form: the fold of the record as the real function
-    reads it, no other check (the gates' records are not this file's neutral shapes)."""
-
     def arguments(build, sheet, *, ir=None, **_):
         fold = drv.fork_fold(build, sheet, ir.unit_view, ir.topology)
         return drv.D0Arguments({}, [], "", {}, {}, fold=fold)
@@ -850,8 +779,6 @@ def _guarded(monkeypatch):
 
 
 def test_the_guards_stand_in_folds_the_plain_shape(tmp_path, monkeypatch):
-    """The control of the guard below: the same stand-in folds a record with a return, so
-    a stage d0 that never folds fails the guard too."""
     _guarded(monkeypatch)
     folder, spec, build = fork_run(tmp_path)
     exit_code, calls = run_stage_d0(folder, monkeypatch, FoldSession())
@@ -869,14 +796,11 @@ def test_the_guard_the_gates_records_go_to_d0_as_they_are(tmp_path, monkeypatch,
     session = FoldSession()
     exit_code, calls = run_stage_d0(folder, monkeypatch, session)
     assert exit_code == command.EXIT["ok"]
-    # no return, no fold folder, no structure step; the fork's files as they were
     assert fold_folders(folder) == []
     assert sorted(p.name for p in folder.fork_output_dir.iterdir()) == listing
     assert fork_files(folder) == before
     assert session.events == ["start", "quit"]
     assert "fold" not in driver_record(folder)
-    # D0 gets the fork's own case and the fork's own files, by their hashes; the fold
-    # leaves the build, step 7 and step 9 as they are
     (call,) = calls
     assert call["case_path"] == folder.fork_output_dir / CASE
     assert dict(call["ir"].files) == {f: source["files"][f]["sha256"] for f in IR_FILES}
@@ -886,15 +810,12 @@ def test_the_guard_the_gates_records_go_to_d0_as_they_are(tmp_path, monkeypatch,
     assert dataclasses.asdict(fold.build) == dataclasses.asdict(build)
     assert rf.dump_json(fold.unit_view) == rf.dump_json(ir.unit_view)
     assert rf.dump_json(fold.topology) == rf.dump_json(ir.topology)
-    # stage loop reads the same record as it is
     got_build, got_view = stage.fork_record(folder, _no_fold_in_d0(folder), sheet_of())
     assert dataclasses.asdict(got_build) == dataclasses.asdict(build)
     assert got_view == json.loads(
         (folder.fork_log_dir / IR_FILES[0]).read_text("utf-8")
     )
 
-
-# -- the floor that stage d0 logs (amendment 24, 24.8, item 2) --------------------------------
 
 FOLD_ENTRIES = (
     "open_s",
@@ -916,18 +837,17 @@ def test_the_folds_deadlines_are_seven_entries_of_d0s_table():
 def test_stage_d0_logs_its_floor_with_the_folds_deadlines(tmp_path, monkeypatch):
     folder, spec, build = fork_run(tmp_path)
     exit_code, calls = run_stage_d0(folder, monkeypatch, FoldSession("both"))
-    assert exit_code == command.EXIT["ok"] and len(calls) == 1  # nothing is refused
+    assert exit_code == command.EXIT["ok"] and len(calls) == 1
     logged = events(folder)
     names = [e["event"] for e in logged]
     floor = next(e for e in logged if e["event"] == "d0_floor")
-    timeouts = D0Timeouts(**{k: 60.0 for k in command.D0_TIMEOUTS})  # the stand-in's
+    timeouts = D0Timeouts(**{k: 60.0 for k in command.D0_TIMEOUTS})
     assert floor["fold_s"] == 7 * 60.0
     assert floor["d0_steps_s"] == timeouts.total()
     assert floor["session_s"] == command.SESSION_START_AND_END_S
     assert floor["floor_s"] == (
         timeouts.total() + command.SESSION_START_AND_END_S + 7 * 60.0
     )
-    # above the stand-in's wall of 600 s: the line says so, and refuses nothing
     assert floor["wall_left_s"] <= 600.0
     assert "not a forecast" in floor["above_wall"]
     assert names.index("d0_arguments") < names.index("d0_floor")

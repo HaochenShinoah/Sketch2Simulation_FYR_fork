@@ -35,7 +35,6 @@ class TestKernels:
     def test_nearly_equal_terminal_differences_give_a_symmetric_mean(self, hi):
         lo = 40.0
         mean = sizing.lmtd(lo, hi)
-        # Here the exact log mean differs from the midpoint by less than one ulp.
         midpoint = lo + (hi - lo) / 2
         assert lo < mean < hi
         assert mean == pytest.approx(midpoint, rel=0, abs=math.ulp(midpoint))
@@ -47,7 +46,7 @@ class TestKernels:
     def test_lmtd_is_the_log_mean(self):
         assert sizing.lmtd(20.0, 10.0) == pytest.approx(
             10.0 / math.log(2.0), rel=1e-12
-        )  # identity
+        )
 
     @pytest.mark.parametrize("dt", [0.0, -1.0, float("nan")])
     def test_lmtd_refuses_a_difference_at_or_below_zero(self, dt):
@@ -55,14 +54,12 @@ class TestKernels:
             sizing.lmtd(dt, 10.0)
 
     def test_terminal_differences_of_a_condensing_heater(self):
-        # steam at 254 C with no return: both ends against the supply temperature
         assert sizing.terminal_differences(48.0, 225.0, 254.0, None, heating=True) == (
             29.0,
             206.0,
         )
 
     def test_terminal_differences_of_a_cooler(self):
-        # counter-current: process in against the water's return, out against its supply
         assert sizing.terminal_differences(
             653.9, 38.0, 30.0, 40.0, heating=False
         ) == pytest.approx((613.9, 8.0))
@@ -70,7 +67,7 @@ class TestKernels:
     def test_the_area_is_q_over_u_f_dtlm(self):
         assert sizing.exchanger_area_m2(1000.0, 250.0, 1.0, 40.0) == pytest.approx(
             100.0
-        )  # identity
+        )
 
     def test_a_cylinder_holds_its_volume(self):
         d, length = sizing.cylinder_from_volume(62.58, 3.0)
@@ -184,7 +181,7 @@ class TestSizes:
             assert sizes[unit]["volume_m3"] is None
             assert sizing.FLAG_VESSEL_WAITS in flags[unit]
         assert sizing.FLAG_DIAMETER_NOT_PINNED in flags["T-101"]
-        assert "size_below_s_min" in flags["C-101A/B"]  # 37.6 kW against 450 kW
+        assert "size_below_s_min" in flags["C-101A/B"]
         assert sizing.FLAG_COMPRESSOR_EFFICIENCY in flags["C-101A/B"]
         assert len(items) == sum(
             len(v) for v in sizing.CS4_COST_TABLE.values() if not isinstance(v, str)
@@ -225,25 +222,21 @@ class TestSizes:
         streams = oracle["streams"]
         temperatures = {name: s["T_C"] for name, s in streams.items()}
         _, sizes, flags = _size(cs4, oracle, stream_T_C=temperatures)
-        # E-102: Reactor Effluent -> Cooled Reactor Effluent against water 30 -> 40 C,
-        # U 250 (gas-cooling water), F = 1; an identity of the formula.
         t_in = streams["Reactor Effluent"]["T_C"]
         t_out = streams["Cooled Reactor Effluent"]["T_C"]
         dtlm = sizing.lmtd(t_in - 40.0, t_out - 30.0)
         area = oracle["duties_kW"]["Q-E-102"] * 1000 / (250.0 * 1.0 * dtlm)
         assert sizes["E-102"]["area_m2"] == pytest.approx(area, rel=1e-12)
         assert any(sizing.FLAG_F_ASSUMED in t for t in flags["E-102"])
-        # E-103 and E-105: no shipped service fits (H5)
         assert sizes["E-103"]["area_m2"] is None and sizes["E-105"]["area_m2"] is None
-        # the reboiler: Column Bottoms isothermal against condensing MP steam
         bottoms = streams["Column Bottoms"]["T_C"]
         reb = oracle["duties_kW"]["Q-Reboiler"] * 1000 / (1000.0 * (184.0 - bottoms))
         assert sizes["T-101"]["reb_area_m2"] == pytest.approx(reb, rel=1e-12)
-        assert sizes["T-101"]["cond_area_m2"] is None  # no reachable read of its inlet
+        assert sizes["T-101"]["cond_area_m2"] is None
 
     def test_a_temperature_cross_gives_no_area(self, cs4, oracle):
         streams = {name: s["T_C"] for name, s in oracle["streams"].items()}
-        streams["Preheated Feed"] = 260.0  # above the HP steam's 254 C
+        streams["Preheated Feed"] = 260.0
         _, sizes, flags = _size(cs4, oracle, stream_T_C=streams)
         assert sizes["E-101"]["area_m2"] is None
         assert any("at or below 0" in t for t in flags["E-101"])
@@ -284,8 +277,6 @@ class TestCapex:
         assert any("B1, B2, F_M (H4)" in m for m in missing)
 
     def test_capex_is_the_total_module_cost_grouped_by_unit(self, cs4_workbook):
-        # Session G's Table A.4 test values for a floating-head exchanger (B1 1.63,
-        # B2 1.66, F_M 1); two items of one unit are summed into its entry.
         with WorkbookEditor(cs4_workbook) as wb:
             for column, value in (("B1", 1.63), ("B2", 1.66), ("F_M", 1.0)):
                 wb.set_wide(
@@ -315,12 +306,11 @@ class TestCapex:
         ).cp0_USD
         assert capex == pytest.approx(
             1.18 * (a + b) * (1.63 + 1.66) / 1e6, rel=1e-12
-        )  # identity
+        )
         assert set(by_unit) == {"X-1"}
         assert by_unit["X-1"]["bare_module"] == pytest.approx(
             (a + b) * 3.29 / 1e6, rel=1e-12
         )
-        # the grouped breakdown passes the ledger's sum check (G's R1)
         frozen = {**data, "sha256": "0" * 64}
         block = metrics.ledger_derived(
             frozen,
@@ -333,7 +323,6 @@ class TestCapex:
 
     def test_costing_flags_retain_the_item_key_inside_a_group(self, cs4):
         equipment = "Pressure vessels: Vertical"
-        # Synthetic Eq. A.4 factors exercise the reporting path on this test's copy.
         row = metrics.correlation_row(cs4, equipment)
         row.update(B1=1.0, B2=2.0, F_M=1.0)
         vessel = sizing.CostSpec("R-101/shell", equipment, "bed_volume", "test")

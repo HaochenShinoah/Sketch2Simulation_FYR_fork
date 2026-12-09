@@ -23,8 +23,6 @@ ORACLE2 = ROOT / "docs" / "optimization" / "sprint" / "oracle2"
 
 
 def _harness_importable() -> bool:
-    """Whether B-S2's harness is on this tree (it is on an integrated tree, not on
-    B-S1's own branch): the command's ``agent_seam`` imports it the same way."""
     try:
         importlib.import_module("sketch2sim.optim.agents._harness")
     except ImportError:
@@ -102,7 +100,6 @@ def test_stage_d0_runs_end_to_end_on_the_stand_in(setup):
     assert (
         arguments["package"] == "SRK" and arguments["columns"]["T-101"]["stages"] == 25
     )
-    # P3's pass rule: D0 executed the basis block's own block (R-S1's request 13 (b))
     basis = next((folder / "basis").glob("*/basis_block.json"))
     block = json.loads(basis.read_text(encoding="utf-8"))["block"]
     assert record["inputs"]["hashes"]["completion_block"] == read_block(block).sha256
@@ -118,8 +115,6 @@ def test_a_fake_run_writes_only_into_its_folder_and_the_marker_is_removed(setup)
     tmp_path, hooks, world, folder, marker, argv = setup
     before = _files(tmp_path)
     code = command.main([*argv, "--stage", "all"], hooks=hooks)
-    # fork and d0 done; the loop stops by name without its stand-in dependencies
-    # (case_basis before merge 1, the property read before probe 20)
     assert code == command.EXIT["named_stop"]
     stop = json.loads((folder / "questions.json").read_text(encoding="utf-8"))
     assert stop["stage"] == "loop"
@@ -196,12 +191,7 @@ def test_the_fork_stage_writes_once(setup):
     )
 
 
-# -- review 2 of the command (2 December): the wall deadline, the census, the error exits ----
-
-
 class _Session:
-    """A session for the command's error paths: its own process in the stand-in's table."""
-
     def __init__(self, table, *, start=None, quit_error=None):
         self.processes = table
         self.own_pid = self.own_started = None
@@ -253,7 +243,7 @@ def test_a_hysys_left_by_the_fork_is_recorded_and_keeps_the_marker(setup):
 
     def build(f, image, log):
         helpers.write_crop_build(f, image, log)
-        world.table.threads[777] = 3  # the pipeline's HYSYS, not ended
+        world.table.threads[777] = 3
 
     hooks.fork_build = build
     code = command.main([*argv, "--stage", "fork"], hooks=hooks)
@@ -345,13 +335,13 @@ def test_a_failed_quit_outranks_the_stage_and_keeps_the_marker(setup, monkeypatc
     assert marker.exists()
     events = [e["event"] for e in _log(folder)]
     assert "marker_kept" in events
-    assert events.count("marker_removed") == 1  # the fork stage's, before
+    assert events.count("marker_removed") == 1
 
 
 def test_the_watchdog_ends_nothing_while_a_start_is_pending(setup):
     tmp_path, hooks, world, folder, marker, argv = _built(setup)
     hooks.timer = timers = ManualTimers()
-    world.table.threads[999] = 4  # a HYSYS that may be the pending start's: never ended
+    world.table.threads[999] = 4
     hooks.session_factory = lambda log: _Session(
         world.table, start=lambda s: timers.fire_running()
     )
@@ -372,7 +362,7 @@ def test_the_watchdog_kills_only_the_own_process_and_removes_the_marker(
 ):
     tmp_path, hooks, world, folder, marker, argv = _built(setup)
     hooks.timer = timers = ManualTimers()
-    world.table.threads[555] = 4  # another HYSYS, not the session's
+    world.table.threads[555] = 4
     hooks.session_factory = lambda log: _Session(world.table)
     monkeypatch.setattr(
         command.d0_driver, "run", lambda session, **kwargs: timers.fire_running()
@@ -392,10 +382,6 @@ def test_the_watchdog_kills_only_the_own_process_and_removes_the_marker(
 def test_a_refused_kill_is_logged_and_the_watchdog_still_looks(
     setup, monkeypatch, ends_by_itself
 ):
-    """The P4 re-run's review, should-fix 3: the table's kill never raises; it returns
-    False when it refuses (the identity cannot be checked) or fails. That result is
-    logged, so a HYSYS that ends by itself does not read as killed, and one that stays
-    keeps the marker with ``hysys_left.json``."""
     tmp_path, hooks, world, folder, marker, argv = _built(setup)
     hooks.timer = timers = ManualTimers()
     hooks.session_factory = lambda log: _Session(world.table)
@@ -406,7 +392,7 @@ def test_a_refused_kill_is_logged_and_the_watchdog_still_looks(
     def refused(pid, started):
         table.kills.append((pid, started))
         if ends_by_itself:
-            table.threads.pop(pid, None)  # it ends on its own, not by the kill
+            table.threads.pop(pid, None)
         return False
 
     monkeypatch.setattr(table, "kill", refused)
@@ -471,8 +457,6 @@ def test_the_pipeline_runs_with_its_environment_pinned_and_ends_its_tree_on_time
     env = calls["kwargs"]["env"]
     assert env["S2S_HYSYS_KEEP_OPEN"] == "0" and env["S2S_STRICT_CONNECTIONS"] == "1"
     assert env["S2S_HSC_DIR"] == str(folder.fork_output_dir.resolve())
-    # the fork runs from the root given (task 6: the main checkout, where its own
-    # config.py finds the key file): its working folder and its PYTHONPATH
     assert calls["kwargs"]["cwd"] == str(tmp_path) and env["PYTHONPATH"] == str(
         tmp_path
     )
@@ -508,9 +492,6 @@ def test_a_run_folder_holds_one_case_and_one_drawing(setup):
     assert "image_sha256" in entry["refused"]
 
 
-# -- review 3, blocker 3: the seams of a real run ------------------------------------------
-
-
 def test_agents_on_takes_b_s2s_harness_with_a_context_in_the_run_folder(
     tmp_path, monkeypatch
 ):
@@ -526,7 +507,7 @@ def test_agents_on_takes_b_s2s_harness_with_a_context_in_the_run_folder(
     def run_agent(**kwargs):
         return None
 
-    def pin_entry_for(agent):  # made up: the pin's deadline for any agent (R39)
+    def pin_entry_for(agent):
         return types.SimpleNamespace(deadline_s=77.0)
 
     package = types.ModuleType("sketch2sim.optim.agents")
@@ -546,8 +527,6 @@ def test_agents_on_takes_b_s2s_harness_with_a_context_in_the_run_folder(
 def test_agents_on_with_a_harness_without_its_pin_read_is_refused(
     tmp_path, monkeypatch
 ):
-    """R39: a harness that cannot give the builder's try length (no ``pin_entry_for``)
-    is refused at the seam, as a missing harness is, before any stage."""
     import sys
     import types
 
@@ -607,7 +586,6 @@ def test_reactions_are_hashed_and_a_missing_file_is_refused(setup):
 
 
 def test_the_fork_stage_writes_fork_input(setup):
-    """Task 5 (d): fork/fork_input.json, STRUCTURE.md 4.2."""
     tmp_path, hooks, world, folder, marker, argv = setup
     assert command.main([*argv, "--stage", "fork"], hooks=hooks) == command.EXIT["ok"]
     record = json.loads(
@@ -637,7 +615,6 @@ def test_a_pipeline_that_fails_still_leaves_its_fork_input(setup):
 
 
 def test_the_fork_root_flag_reaches_the_stage(setup, monkeypatch):
-    """``--fork-root`` names the checkout the fork's pipeline runs from (task 6)."""
     tmp_path, hooks, world, folder, marker, argv = setup
     seen = {}
     real = command.stage_fork
@@ -654,7 +631,6 @@ def test_the_fork_root_flag_reaches_the_stage(setup, monkeypatch):
 
 
 def test_the_account_stands_in_the_marker_and_the_code_path_in_the_record(setup):
-    """Task 6's review (RULES.md sections 5 and 6)."""
     tmp_path, hooks, world, folder, marker, argv = setup
     code = command.main(
         [*argv, "--stage", "fork", "--account", "machine-A-first-account"], hooks=hooks
@@ -670,8 +646,6 @@ def test_the_account_stands_in_the_marker_and_the_code_path_in_the_record(setup)
 
 
 def test_after_its_kill_the_watchdog_waits_for_its_own_hysys_to_end(setup, monkeypatch):
-    """Task 6 on HYSYS: one look 1.5 s after the kill still saw the process, which ended
-    a few seconds later. The watchdog now looks until it has ended (or its wait ends)."""
     tmp_path, hooks, world, folder, marker, argv = _built(setup)
     hooks.timer = timers = ManualTimers()
     hooks.session_factory = lambda log: _Session(world.table)
@@ -681,11 +655,11 @@ def test_after_its_kill_the_watchdog_waits_for_its_own_hysys_to_end(setup, monke
 
     def slow_kill(pid, started):
         table.kills.append((pid, started))
-        return True  # the kill was made, and the process is still listed after it ...
+        return True
 
     def entries(pids):
         looks.append(1)
-        if len(looks) == 3:  # ... and has ended at the third look
+        if len(looks) == 3:
             table.threads.pop(4242, None)
         return real_entries(pids)
 
@@ -703,9 +677,6 @@ def test_after_its_kill_the_watchdog_waits_for_its_own_hysys_to_end(setup, monke
     )
     assert events["wall_kill"]["killed"] is True and "wall_kill_failed" not in events
     assert not (folder / "hysys_left.json").exists() and not marker.exists()
-
-
-# -- R-S1's request 13 (c), 2 December: the marker's stream; the marker made exclusively ----
 
 
 def test_the_marker_names_the_stream_of_its_file_name(setup):
@@ -729,8 +700,6 @@ def test_the_marker_names_the_stream_of_its_file_name(setup):
 
 
 def test_a_marker_standing_after_this_one_is_made_refuses_and_withdraws_it(tmp_path):
-    """The marker is created exclusively and only then is its folder searched: of two
-    commands that start together, at least one sees the other's marker and refuses."""
     notes = tmp_path / "logs" / "notes_B"
 
     class Racing(command.Gate):
@@ -764,12 +733,9 @@ def test_a_marker_of_the_same_name_is_never_overwritten(tmp_path):
 
 
 def test_a_marker_that_cannot_be_written_or_logged_is_removed(tmp_path):
-    """The review of request 13, item 6: a marker made but not written (a full disk,
-    a dropped share) stayed empty and refused every later run; so did one whose
-    ``marker_written`` line could not be logged."""
     own = tmp_path / "notes" / "HYSYS_IN_USE_B-S1.md"
     gate = command.Gate(own, tmp_path, {}, lambda event, record: None, None)
-    with pytest.raises(TypeError):  # write(None): the write fails after the create
+    with pytest.raises(TypeError):
         gate.__enter__()
     assert not own.exists() and not gate.written
 

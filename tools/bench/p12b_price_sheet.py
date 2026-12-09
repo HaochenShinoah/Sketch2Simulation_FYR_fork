@@ -17,14 +17,8 @@ if str(REPO) not in sys.path:
 from sketch2sim.optim.settings.catalogue import TABLES  # noqa: E402
 
 TEXT_COLUMNS = ("source", "note", "base_source")
-"""Columns that cite or explain a value: their text may differ between the two
-workbooks (the general template words its texts without the case). Every other column
-holds a value that a reader of the workbook takes (``basis`` among them: NCV or HHV,
-the price basis, a sizing basis), so it may not differ."""
 LONG_VALUE_COLUMNS = ("value", "unit", "min", "max")
-"""The columns of a long row that make it the case's own row when they differ."""
 LONG_CATALOGUE_COLUMNS = ("category", "required")
-"""The columns of a long row that the catalogue fixes: a difference is refused."""
 LONG_COPIED_COLUMNS = (*LONG_VALUE_COLUMNS, "source", "source_year", "note")
 SCOPED = ("tbl_capex_items", "tbl_capex_sizing")
 RULED_DIFFERENCES = {
@@ -33,10 +27,6 @@ RULED_DIFFERENCES = {
         "3 Dec 2026, about 00:01 (point 9); the case keeps its own"
     ),
 }
-"""A value of a shared wide row that a ruling changed in the general template while the
-bench workbook keeps its own: when a shared row differs only in such values, the case's
-row is copied whole over the general row, and the log names the ruling. Any other
-difference of a shared wide row is still refused."""
 
 
 class Refused(Exception):
@@ -67,7 +57,6 @@ def _rows(wb, spec):
 
 
 def _append(wb, spec, values):
-    """Write a row into the Table's first blank row, else directly below it (the Table grows)."""
     ws, table, (c0, r0, c1, r1), headers = _frame(wb, spec.name)
     target = None
     for r in range(r0 + 1, r1 + 1):

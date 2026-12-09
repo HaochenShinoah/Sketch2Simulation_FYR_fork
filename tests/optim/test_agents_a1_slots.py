@@ -84,7 +84,7 @@ def test_the_slot_rules_follow_the_templates_and_list_what_gets_no_slot(tmp_path
     reasons = " | ".join(no_slot)
     for name in ("MIX-1", "FL-1", "VLV-1"):
         assert f"{name}: no slot rule for the TypeName" in reasons
-    assert not any("Comp_Fraction" in s.id for s in slots)  # the purity spec is pinned: no slot
+    assert not any("Comp_Fraction" in s.id for s in slots)
 
 
 def test_a_slot_without_a_base_value_is_listed_not_offered(tmp_path):
@@ -96,8 +96,6 @@ def test_a_slot_without_a_base_value_is_listed_not_offered(tmp_path):
 
 
 def test_the_manifest_is_not_read(tmp_path):
-    # STRUCTURE.md 4.8: A1 reads the D0 record, not the spec manifest; on a bench base the
-    # column's specs are the D0 record's handle table's
     manifest = {"units": {"COL-1": {"specs": [
         {"name": "Recovery", "type": "clmcomprecoveryspec", "active": True, "role": "tunable"}]}}}
     reads = {**SLOT_READS, "column_spec|COL-1/Recovery|GoalValue|-": 0.95}

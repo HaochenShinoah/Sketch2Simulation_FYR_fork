@@ -67,8 +67,6 @@ def no_native(monkeypatch, tmp_path):
 
 
 class Example:
-    """One artificial closed producer, its original fork files, and one consuming study."""
-
     def __init__(self, temp, monkeypatch):
         self.runs = temp / "runs"
         self.study = self.runs / "same-study"
@@ -579,8 +577,6 @@ def test_existing_store_hard_link_refused(case, monkeypatch):
     try:
         os.link(leaf, case.study / "elsewhere")
     except PermissionError as exc:
-        # An AppContainer may forbid creating even this test-only NTFS hard link.
-        # Exercise the same mandatory production check with its observed stat field.
         assert getattr(exc, "winerror", None) == 5
 
         original = Path.lstat
@@ -894,7 +890,6 @@ def test_all_stored_bytes_stay_held_through_the_c0_commit(case, monkeypatch):
 def test_consuming_manifest_is_write_once_at_every_store_entry_point(case, change):
     path = case.study / "spec_manifest.json"
     first = path.stat()
-    # Give the first generation a distinct timestamp, without a wall-clock sleep.
     os.utime(path, ns=(first.st_atime_ns, first.st_mtime_ns - 2_000_000_000))
     stored = case.publish()
     folder = case.invocation()

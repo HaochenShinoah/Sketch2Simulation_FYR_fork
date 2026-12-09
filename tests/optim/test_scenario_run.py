@@ -63,11 +63,7 @@ def matrix_variant(result, packet):
 
 
 def tray_case(tmp_path, frozen, monkeypatch, count=1):
-    # The synthetic purchased-equipment scope contains an ordinary pump. The
-    # installed tower is excluded solely in this test, which allows F1 to have
-    # three finite nominal objectives without inventing an actual column diameter.
     monkeypatch.setitem(sizing.CS4_COST_TABLE, "T-101", "existing fixture equipment")
-    # Identity cost factors and drive efficiency are arithmetic stand-ins only.
     pump = next(
         r
         for r in frozen["correlations"]
@@ -576,7 +572,6 @@ def changed_weight_front(case):
 
 def test_matching_numerics_cannot_admit_a_substituted_first_economic_plan(tray):
     case, req = tray
-    # The molecular weight has zero numerical effect with no feed or credit rows.
     for wrong, reason in (
         (
             replace(
@@ -647,7 +642,6 @@ def test_unproved_historical_register_keeps_a_missing_source_record(tray):
     from sketch2sim.optim.nominal_report import ReportSourcesUnavailable
 
     case, req = tray
-    # A no-work matrix records what it displayed; it did not authenticate a W9 packet.
     workflow.run_scenarios(case.folder, case.delivery)
     updated = changed_weight_front(case)
     with pytest.raises(ReportSourcesUnavailable, match="modelling_register"):
@@ -937,7 +931,6 @@ def guarded_native_source(tmp_path, monkeypatch):
 def test_real_observer_through_phase_one_f1_native_inventory_w9_and_f2(
     tmp_path, monkeypatch, cs4_workbook, guarded_native_source
 ):
-    """Both observations originate in real E1/D1 on the inert, guarded CS4 state."""
     from sketch2sim.optim import nominal_report, pareto_verification
     from sketch2sim.optim.engine.config import optimizer_settings
 
@@ -952,11 +945,9 @@ def test_real_observer_through_phase_one_f1_native_inventory_w9_and_f2(
             "solve_budget": 56,
             "morris_r": 2,
             "sobol_factor": 4,
-            "backbone_evals_per_run": 5,  # The workbook's supported minimum.
+            "backbone_evals_per_run": 5,
         }.items():
             book.set("optimizer", key, value)
-    # Give this inert plant a genuinely feasible temperature and molar-flow
-    # reading. Its ordinary fixture misses both physical constraints.
     real_session = source.disk_session
 
     def feasible_fixture(*args, **kwargs):
@@ -1121,8 +1112,6 @@ def test_real_observer_through_phase_one_f1_native_inventory_w9_and_f2(
         ]
         > 0
     )
-    # A future independently released attempt really reaches the paid E1 port;
-    # interrupt its cold verify at the same bounded call used by the production observer.
     execute = w.e1.Evaluator.evaluate
 
     def interrupted(self, request):
@@ -1137,8 +1126,6 @@ def test_real_observer_through_phase_one_f1_native_inventory_w9_and_f2(
     assert (
         stopped["procedural_stop"]["disposition"] == "failed" and "row" not in stopped
     )
-    # An interrupted publication leaves the independently inventoried work.
-    # Recovery supplies the original completed files without repeating a native call.
     terminal = failed["root"] / "w9_terminal.json"
     terminal_bytes = terminal.read_bytes()
     terminal.unlink()
@@ -1188,9 +1175,6 @@ def test_dispatcher_reconstructs_full_study_binding_from_signed_tray_control(
     from . import test_scenario_observation as plant
     from .test_capex_gap_reporting import freeze_original_register
 
-    # The dispatcher needs a published F1 cohort. This synthetic economic scope
-    # prices only the eligible reactor and supplies the two motor efficiencies.
-    # The complete cs4 plant remains unpriced in the ordinary full-study test.
     for unit in sizing.CS4_COST_TABLE:
         if unit != "R-101":
             monkeypatch.setitem(

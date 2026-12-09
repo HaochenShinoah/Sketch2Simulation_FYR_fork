@@ -19,15 +19,11 @@ from . import standin_completed_case as st
 from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
 
 
-# == the D1 exporter (step 2) ================================================================
-
 REGISTRY_FILE = Path(pb.__file__).parent / "hysys" / "hysys_com_facts.json"
 FEEDS = {"S1": "toluene", "S3": "hydrogen"}
 
 
 def made_up_writes(sensitivity=2.0, iterations=50.0):
-    """SYNTHETIC recycle writes (made-up values), in the D1 record's form."""
-
     def write(member, value):
         return {"member": member, "value": value, "read_back": value, "ok": True}
 
@@ -44,8 +40,6 @@ def one_write(member, value):
 
 
 def d1_folder(tmp_path, *, voids=None, gate_recycles=("RCY-1", "RCY-2")):
-    """A SYNTHETIC D1-shaped folder pair over the test suite's stand-in D0 record and
-    manifest (tests/optim/standin_completed_case.py), with made-up writes."""
     d0 = tmp_path / "d0"
     d0.mkdir()
     case = st.write_case(d0)
@@ -108,7 +102,6 @@ def export(tmp_path, d1, d0, image, dest="exported", **changes):
 
 
 def expected_inputs(d1, d0):
-    """The plan-free GateInputs of the same stand-in records (what D1's plan uses)."""
     spec = spec_manifest.parse_manifest(h.read(d1, "spec_manifest.json"))
     d0_record = specification.read_d0_record(h.read(d0, "d0_record.json"))
     return specification.gate_inputs(spec, d0_record, product=("S15", "Benzene"))
@@ -131,7 +124,7 @@ class TestExportFromD1:
         d1, d0, image = d1_folder(tmp_path)
         before = hashes(d1), hashes(d0)
         base = pb.check_folder(export(tmp_path, d1, d0, image))
-        assert (hashes(d1), hashes(d0)) == before  # the D1 folder is only read
+        assert (hashes(d1), hashes(d0)) == before
         assert base.gate_inputs == expected_inputs(d1, d0)
         assert (
             '"plan_source": "plan_d1" (run3_acceptance, partial_held_stoichiometry, '
@@ -144,7 +137,7 @@ class TestExportFromD1:
             "stream": base.gate_inputs.product.stream,
             "component": "Benzene",
         }
-        for name in ("spec_manifest.json", "gate_record.json"):  # byte for byte
+        for name in ("spec_manifest.json", "gate_record.json"):
             assert (base.folder / name).read_bytes() == (d1 / name).read_bytes()
         assert (base.folder / "d0_record.json").read_bytes() == (
             d0 / "d0_record.json"
@@ -225,11 +218,9 @@ class TestExportFromD1:
         assert bench.main(argv) == 0
         line = json.loads(capsys.readouterr().out)
         assert line["plain_base_sha256"] == pb.check_folder(tmp_path / "cli").index_sha256
-        assert bench.main(argv) == 7  # the folder exists: never rewritten
+        assert bench.main(argv) == 7
         assert "never rewritten" in capsys.readouterr().err
 
-
-# == the base reads of a bench base (brief A-S1, intake, task 3a; B-S2's request) ==============
 
 MADE_UP_D0 = {
     "structure_operations": {
@@ -296,13 +287,12 @@ def made_up_d1(**changes):
 
 class TestBaseReads:
     def test_the_keys_follow_b_s2s_rules(self):
-        # one product each; a tee of two; not a Recycle's stream; specs by "recovery" or "reflux"
         assert sorted(bench.base_read_keys(MADE_UP_D0)) == sorted(MADE_UP_KEYS)
 
     def test_each_value_is_d1s_last_read_back_in_the_keys_unit(self):
         values, volumes, sources, missing = bench.base_reads_from_d1(MADE_UP_KEYS, made_up_d1(), ["BED-1"])
         assert missing == []
-        assert values["stream|hot|Temperature|C"] == 95.0  # the last write
+        assert values["stream|hot|Temperature|C"] == 95.0
         assert values["operation|TEE-1|SplitsValue[0]|-"] == 0.25
         assert values["tray_section|COL-1/Section|TopStagePressure|kPa"] == 140.0
         assert values["column_spec|COL-1/Top Recovery|GoalValue|-"] == 0.9
@@ -324,7 +314,6 @@ class TestBaseReads:
         assert lost in missing
 
     def _with_reads(self, d1):
-        """The synthetic D1 record with a read-back for every key of the stand-in's D0 record."""
         record = json.loads((d1 / "d1_record.json").read_text(encoding="utf-8"))
         add = {
             "C-101A/B outlet to tee": [read_back("Pressure", 1000.0, "kPa")],
@@ -357,7 +346,7 @@ class TestBaseReads:
         assert any(n.startswith("base_reads.json: 11 keys") for n in base.notes)
 
     def test_the_export_refuses_a_key_without_a_read_back(self, tmp_path):
-        d1, d0, image = d1_folder(tmp_path)  # its Heated Feed write has no unit
+        d1, d0, image = d1_folder(tmp_path)
         with pytest.raises(pb.PlainBaseError) as caught:
             export(tmp_path, d1, d0, image, with_base_reads=True)
         text = "; ".join(caught.value.problems)

@@ -11,7 +11,7 @@ from .fake_hysys import no_real_hysys  # noqa: F401 - the autouse native guard
 
 
 class StandinSourceHashes(dict):
-    """Tag just the source identities of the in-memory test release."""
+    pass
 
 
 def loaded_d1_source_hashes():
@@ -25,7 +25,6 @@ def loaded_d1_source_hashes():
 
 @contextmanager
 def guarded_m2_imports():
-    """Refuse real COM/process access and opening either oracle or its records."""
     import builtins
     import io
     import os
@@ -82,8 +81,6 @@ def guarded_m2_imports():
             from sketch2sim.optim import m2_driver, m2_run3_evidence
             from sketch2sim.optim.hysys.com_facts import REGISTRY_PATH
 
-            # Capture release expectations once, independently of fixture emission.
-            # Native validation always retains the original producer and its globals.
             native = m2_run3_evidence.producer
             release = SimpleNamespace(**vars(native))
             release.D1_SOURCE_PINS = loaded_d1_source_hashes()
@@ -107,8 +104,6 @@ def guarded_m2_imports():
                 )
 
             def with_release(function):
-                # The current pure verifier runs with its own dependency dictionary.
-                # Concurrent callers of the native verifier keep its signed producer.
                 return FunctionType(
                     function.__code__, {**function.__globals__, "producer": release}
                 )
@@ -148,7 +143,6 @@ def save(path, data):
 
 
 def standin_producer_measurements(plan, world):
-    """Sample the fake process's initial solution independently of the M2 consumer."""
     from tests.optim import fake_hysys as fake
     from tests.optim.test_specification_exec import _record_from
 
@@ -169,7 +163,6 @@ def standin_producer_measurements(plan, world):
     from sketch2sim.optim import specification as sp
 
     for bed in plan.beds:
-        # The D1 comparison uses the inlet/outlet, reactor band and the module prediction.
         inlet, outlet = streams[bed.inlet], streams[bed.outlet]
         if inlet["flows_kgmole_h"][plan.law.base_component] == 0:
             inlet["flows_kgmole_h"][plan.law.base_component] = 1.0
@@ -218,7 +211,6 @@ def standin_producer_measurements(plan, world):
     oracle_doc = _record_from(snapshot, plan.law, tolerance=1.0e-6)
     tight = oracle_doc["acceptance_tolerance"]["per_reading"]["tightened"]
     assert len(tight) == 208, (len(tight), sorted(energy), len(streams))
-    # This generated band belongs only to the synthetic case, whose fake recycle has a seeded spread.
     for r in tight.values():
         r["max_abs_from_oracle"] = 0.01 * max(1.0, abs(r["oracle"]))
     fixed = [
@@ -243,13 +235,12 @@ def standin_producer_measurements(plan, world):
 
 
 def synthetic_run3(tmp_path):
-    """A synthetic post-run custody snapshot independent of subsequent candidate edits."""
     from sketch2sim.optim import m2_driver as m
     from sketch2sim.optim import specification as sp
     from sketch2sim.optim.hysys.com_facts import REGISTRY_PATH
     from tests.optim import standin_completed_case as st
     from tests.optim.a_s2_helpers import (
-        BENCH_WORKBOOK as TEMPLATE_PATH,  # P12b: bench input
+        BENCH_WORKBOOK as TEMPLATE_PATH,
     )
     from tests.optim.test_specification import BASIS, PRODUCT, REGISTRY
 
@@ -805,8 +796,6 @@ def test_synthetic_release_cannot_authorize_a_native_receipt(tmp_path):
     with pytest.raises(m.MissingSource, match="Run 3's reviewed inputs"):
         m._admit(m1, host, post, "HYSYS")
 
-    # A future legitimate checkout could equal the original D1 files. The
-    # native-profile rejection here specifically tests a different checkout.
     if dict(post.profile.d1_sources) != producer.D1_SOURCE_PINS:
         native_manifest = producer.ROOT / producer.FILES["manifest"]
         with pytest.raises(m.MissingSource, match="unreviewed D1 source profile"):
@@ -833,7 +822,7 @@ def test_reconstruct_plan_through_original_inputs_without_oracle(tmp_path):
     from sketch2sim.optim.hysys.com_facts import REGISTRY_PATH
     from tests.optim import standin_completed_case as st
     from tests.optim.a_s2_helpers import (
-        BENCH_WORKBOOK as TEMPLATE_PATH,  # P12b: bench input
+        BENCH_WORKBOOK as TEMPLATE_PATH,
     )
 
     m1, host, receipt, original = synthetic_run3(tmp_path)
@@ -860,7 +849,6 @@ def test_source_change_after_admission_and_alias_refused(tmp_path, monkeypatch):
 
     m1, host, post, _ = synthetic_run3(tmp_path)
     base = m._admit(m1, host, post, "stand-in")
-    # The Windows command sandbox denies creating hard links. Inject the exact stat observation.
     real_lstat = Path.lstat
 
     def observed(path):
@@ -1077,8 +1065,6 @@ def test_pinned_source_inputs_reassemble_the_emitted_manifest(tmp_path, role):
     else:
         value["source"] = "a different producer completion"
     save(path, value)
-    # Move the independent source digest along with the source, leaving a complete
-    # self-consistent, independently pinned but incompatible output package.
     key = "manifest" if role == "source_manifest" else "completion"
     pins = dict(post.profile.inputs, **{key: sha(path)})
     summary_path = host / post.registration / "protocol/summary.json"
@@ -1097,7 +1083,6 @@ def test_pinned_source_inputs_reassemble_the_emitted_manifest(tmp_path, role):
 def test_actual_reviewed_run3_material_and_pure_bound_check():
     from sketch2sim.optim.m2_run3_evidence import producer
 
-    # Frozen Run 3 materials, independently recorded in M1_RUN_PLAN §4.1.
     assert sha(Path(producer.__file__)) == (
         "67625107e4bbc066722e597495bcab525e2d237330828edff7e490c026ba669f"
     )
@@ -1136,8 +1121,6 @@ def test_standin_registry_binding_uses_the_published_file(
     accepted = m._admit(m1, host, post, "stand-in")
     assert accepted.profile.registration_uuid == post.profile.registration_uuid
 
-    # A different serialization has the same chemistry and canonical digest. Even
-    # matching forged raw hashes in both receipts cannot change the release.
     other = tmp_path / "other" / "hysys_com_facts.json"
     other.parent.mkdir()
     other.write_bytes(post.profile.d1_files["registry"].read_bytes() + b"\n")
@@ -1179,8 +1162,6 @@ def test_retired_disabled_source_is_refused_even_if_both_hash_claims_match(
     old = "e249de39c52f4b17dced8d2baed20061794df26026f0193bb1c112c79a6c7927"
     profile = replace(post.profile, producer_sha256=old)
     if same_as_claim:
-        # Simulate actually finding the disabled file. The independent reviewed
-        # pin must still reject it even though the supplied and observed hashes agree.
         monkeypatch.setattr(evidence, "signature", lambda stream: (old, 1))
     with pytest.raises(m.MissingSource, match="gate's reviewed source"):
         evidence.verify_sources(profile)

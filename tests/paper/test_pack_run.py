@@ -22,7 +22,7 @@ def make_run(root: Path, name: str = "cs_made_up_1") -> Path:
     (run / "run_case_command.json").write_text('{"argv": ["--kind", "development"]}\n', encoding="utf-8")
     (run / "loop" / "r1" / "write_log.jsonl").write_text('{"seq": 1}\n{"seq": 2}\n', encoding="utf-8")
     (run / "loop" / "r1" / "built.hsc").write_bytes(bytes(range(256)) * 64)
-    (run / "agents" / "llm_calls.jsonl").write_text("", encoding="utf-8")  # an empty file is listed too
+    (run / "agents" / "llm_calls.jsonl").write_text("", encoding="utf-8")
     return run
 
 
@@ -35,7 +35,7 @@ def test_a_folder_is_listed_and_packed_and_the_archive_checks_equal(tmp_path, ca
     before = _snapshot(run)
     listing = tmp_path / "notes" / "X_cs_made_up_1_sha256.json"
     assert pr.main([str(run), "--list", str(listing), "--archive-dir", str(tmp_path / "store")]) == pr.EXIT_DONE
-    assert _snapshot(run) == before  # the run folder is read, never written
+    assert _snapshot(run) == before
     record = json.loads(listing.read_text(encoding="utf-8"))
     assert record["format"] == "s2s-run-folder-sha256-1" and record["hsc"] == "whole" and record["left_out"] == []
     assert record["files"] == before and set(record["bytes"]) == set(before)
@@ -54,7 +54,6 @@ def test_a_folder_is_listed_and_packed_and_the_archive_checks_equal(tmp_path, ca
     assert pr.main(["--check", str(listing), "--archive", str(archive)]) == pr.EXIT_DONE
     assert "EQUAL: 4 file(s) in the list, 0 difference(s)" in capsys.readouterr().out
     assert pr.main(["--check", str(listing), "--run-folder", str(run)]) == pr.EXIT_DONE
-    # the same folder gives the same archive bytes
     assert pr.main([str(run), "--list", str(tmp_path / "second.json"), "--archive-dir", str(tmp_path / "store2")]) == pr.EXIT_DONE
     second = json.loads((tmp_path / "second.json").read_text(encoding="utf-8"))
     assert second["archive"]["sha256"] == record["archive"]["sha256"]
@@ -81,7 +80,6 @@ def test_check_finds_every_kind_of_difference(tmp_path, capsys):
     listing = tmp_path / "list.json"
     pr.main([str(run), "--list", str(listing), "--archive-dir", str(tmp_path / "store")])
     archive = tmp_path / "store" / "cs_made_up_1.zip"
-    # an archive with one member changed and one added, and one missing
     forged = tmp_path / "forged.zip"
     with zipfile.ZipFile(archive) as book, zipfile.ZipFile(forged, "w") as out:
         for name in book.namelist():
@@ -97,7 +95,6 @@ def test_check_finds_every_kind_of_difference(tmp_path, capsys):
     assert "loop/r1/write_log.jsonl: SHA-256" in text
     assert "extra.txt: in the archive, not in the list" in text
     assert "agents/llm_calls.jsonl: in the list, not in the archive" in text
-    # the folder changed after it was listed
     (run / "loop" / "r1" / "write_log.jsonl").write_text('{"seq": 1}\n', encoding="utf-8")
     (run / "late.json").write_text("{}", encoding="utf-8")
     assert pr.main(["--check", str(listing), "--run-folder", str(run)]) == pr.EXIT_DIFFERENT
@@ -147,9 +144,9 @@ def test_places_that_are_refused_and_nothing_overwritten(tmp_path, capsys):
     assert pr.main([str(run), "--list", str(run / "list.json")]) == pr.EXIT_REFUSED
     assert not listing.exists() and not (run / "list.json").exists()
     assert pr.main([str(run), "--list", str(listing), "--archive-dir", str(tmp_path / "store")]) == pr.EXIT_DONE
-    assert pr.main([str(run), "--list", str(listing)]) == pr.EXIT_REFUSED  # the list exists
+    assert pr.main([str(run), "--list", str(listing)]) == pr.EXIT_REFUSED
     assert pr.main([str(run), "--list", str(tmp_path / "other.json"), "--archive-dir", str(tmp_path / "store")]) == pr.EXIT_REFUSED
-    assert pr.main(["--check", str(listing)]) == pr.EXIT_REFUSED  # neither --archive nor --run-folder
+    assert pr.main(["--check", str(listing)]) == pr.EXIT_REFUSED
     assert pr.main([str(tmp_path / "absent"), "--list", str(tmp_path / "x.json")]) == pr.EXIT_REFUSED
     err = capsys.readouterr().err
     assert "inside the repository" in err and "inside the run folder" in err and "exists already" in err
@@ -177,9 +174,6 @@ def test_the_script_runs_by_its_path(tmp_path):
     assert "listed 4 file(s)" in done.stdout and "archive cs_made_up_1.zip: 4 member(s)" in done.stdout
 
 
-# -- review 4 (2 Dec, about 22:30): the fixes, each with the input that failed -------------------
-
-
 def test_a_forbidden_folder_at_any_depth_is_refused(tmp_path, capsys):
     for i, depth_name in enumerate(("new_test_9_a1", "C_TEST3", "Test Sets", ".env", ".env.local")):
         parent = make_run(tmp_path / f"case{i}", "parent")
@@ -202,7 +196,6 @@ def test_the_list_and_the_archive_folder_never_go_to_a_forbidden_place(tmp_path,
         assert not listing.exists() and not listing.parent.exists()
     store = tmp_path / "test sets" / "out"
     assert pr.main([str(run), "--list", str(tmp_path / "l.json"), "--archive-dir", str(store)]) == pr.EXIT_REFUSED
-    # any git repository, not only the one that holds this tool (a worktree's main checkout)
     other_repo = tmp_path / "some_checkout"
     (other_repo / ".git").mkdir(parents=True)
     assert pr.main([str(run), "--list", str(tmp_path / "l.json"), "--archive-dir", str(other_repo / "packs")]) == pr.EXIT_REFUSED
@@ -225,14 +218,14 @@ def test_check_mode_refuses_a_test_folder_and_extra_options(tmp_path, capsys):
 def test_a_repeated_or_broken_member_is_a_difference(tmp_path, capsys):
     run = make_run(tmp_path)
     listing = tmp_path / "list.json"
-    assert pr.main([str(run), "--list", str(listing)]) == pr.EXIT_DONE  # the list alone: no archive hash to compare
+    assert pr.main([str(run), "--list", str(listing)]) == pr.EXIT_DONE
     files = sorted(json.loads(listing.read_text(encoding="utf-8"))["files"])
     twice = tmp_path / "twice.zip"
     with zipfile.ZipFile(twice, "w") as out:
         for name in files:
             data = (run / name).read_bytes()
             if name == "run_case_command.json":
-                out.writestr(name, b"forged")  # a bad copy first, the good one last
+                out.writestr(name, b"forged")
             out.writestr(name, data)
     capsys.readouterr()
     assert pr.main(["--check", str(listing), "--archive", str(twice)]) == pr.EXIT_DIFFERENT
@@ -243,7 +236,7 @@ def test_a_repeated_or_broken_member_is_a_difference(tmp_path, capsys):
             out.writestr(name, (run / name).read_bytes())
     data = bytearray(broken.read_bytes())
     at = bytes(data).index(b'{"seq": 2}')
-    data[at + 2] ^= 0xFF  # one stored byte changed: the CRC no longer holds
+    data[at + 2] ^= 0xFF
     broken.write_bytes(bytes(data))
     assert pr.main(["--check", str(listing), "--archive", str(broken)]) == pr.EXIT_DIFFERENT
     assert "loop/r1/write_log.jsonl: cannot be read from the archive (BadZipFile)" in capsys.readouterr().out
@@ -261,7 +254,7 @@ def test_a_file_that_changes_while_packed_refuses_and_leaves_nothing(tmp_path, c
     store = tmp_path / "store"
     assert pr.main([str(run), "--list", str(tmp_path / "l.json"), "--archive-dir", str(store)]) == pr.EXIT_REFUSED
     assert "changed while it was packed" in capsys.readouterr().err
-    assert not store.exists() and not (tmp_path / "l.json").exists()  # no archive, no temporary file, no list
+    assert not store.exists() and not (tmp_path / "l.json").exists()
     store.mkdir()
     (store / "cs_made_up_1.zip.tmp").write_bytes(b"left by a stopped run")
     monkeypatch.setattr(pr, "_write_archive", real)

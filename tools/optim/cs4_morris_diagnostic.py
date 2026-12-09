@@ -55,7 +55,7 @@ from sketch2sim.optim.variables import load_variables
 
 
 class EvidenceError(ValueError):
-    """The archive cannot support this comparison."""
+    pass
 
 
 def require(condition, reason):
@@ -79,12 +79,10 @@ def file_digest(path):
 def morris_comparison(
     spec, settings, rows, *, phase_complete=False, validate_prefix=None
 ):
-    """Recreate the original ordered design once, including repeated E1 returns."""
     linear = Space(spec)
     design = morris_trajectories(
         len(spec.searched), settings.morris_r, stream_seed(settings.seed, "morris")
     )
-    # E1 serves the earliest search-family match and preserves its original origin.
     lookup = {}
     for row in rows:
         lookup.setdefault(tuple(sorted(row["x"].items())), row)
@@ -141,7 +139,6 @@ def morris_comparison(
 
 
 def historical_generation(record, paid, identity, base, stop, settings, expected):
-    """Verify an earlier seal across the mutable E3 replay fields and stage boundaries."""
     limits = optimizer_settings(settings).stop_limits()
     state = {k: record.data[k] for k in _TERMINAL_FIELDS if k in record.data}
     state.update(stop_rule=stop, stop_limits=limits)
@@ -150,7 +147,6 @@ def historical_generation(record, paid, identity, base, stop, settings, expected
         ordinary_path(record.folder / SCREENING_JSON, allow_missing=True)
     )
     if config is not None:
-        # E3._check_replay fixes all other archived configuration fields.
         config = {
             **config,
             "settings_sha256": settings["sha256"],
@@ -162,8 +158,6 @@ def historical_generation(record, paid, identity, base, stop, settings, expected
         "base_case_id": base,
         "paid_row_sha256": [sha256_bytes(canonical_json(row)) for row in paid],
     }
-    # E3 can close before E4, after E4, or after freezing the phase-1 boundary.
-    # Only equality to the original C0 digest establishes a historical snapshot.
     pre_boundary = {
         k: v for k, v in state.items() if k not in ("frame", "reference_point")
     }
@@ -193,7 +187,6 @@ def historical_generation(record, paid, identity, base, stop, settings, expected
 def check_protected_history(
     run, record, entries, identity, base, current, closers, generation
 ):
-    """Authenticate each protected paid prefix and any intervening E1 or M2 re-entry."""
     owners = [row["run_id"] for row in current]
     by_id = {e["run_id"]: e for e in entries}
     accounts = {
@@ -212,7 +205,6 @@ def check_protected_history(
             )[k]
         return states[k]
 
-    # A verified reader of a legacy producer can be its only surviving generation digest.
     protected = {}
     observed = {}
     checked_pending = set()
@@ -248,8 +240,6 @@ def check_protected_history(
                 and receipt.get("disposition") == "measuring"
                 and receipt.get("entered") is True
             ):
-                # M2 persists the checked digest under the lease before publishing its final
-                # disposition. Validate the other closure fields and retain its partial status.
                 checked_receipt = {**receipt, "disposition": "complete"}
                 checked_pending.add(source)
             require(
@@ -274,7 +264,6 @@ def check_protected_history(
                 generation = terminal_generation_sha256(run, identity, base, current)
             if generation == digest:
                 continue
-        # The paid ledger dates a new producer. C0 registration order does not.
         early = historical_generation(
             record, current[:size], identity, base, stop, state(source), digest
         )
@@ -294,8 +283,6 @@ def check_protected_history(
             end = next(
                 (i for i in range(size + 1, len(owners)) if owners[i] != k), len(owners)
             )
-            # Before publication a measuring C0 receipt can still hold its zero-payment
-            # entry snapshot. A finished account must agree with the actual ordered charge.
             opening_snapshot = account.get("disposition") == "measuring" and (
                 account.get("paid_after", size) == size
                 and account.get("paid_this_invocation", 0) == 0
@@ -334,16 +321,12 @@ def check_protected_history(
             if "predecessor_terminal" in account:
                 prior = _predecessors(run, by_id, [k], identity, base, owners, {})
                 immediate = account["predecessor_terminal"]["source_run_ids"]
-                # M2 only emits a configured predecessor when the limits change.
                 if source not in prior or any(
                     optimizer_settings(state(i)).stop_limits() == limits
                     for i in immediate
                 ):
                     continue
             else:
-                # Older closers had no own digest for M2's predecessor link. A returned
-                # entry plus a configuration written under distinct new funding can
-                # still date the advance when an independent reader protects the old data.
                 old_evidence = accounts[source]
                 cfg = (
                     read_json(
@@ -393,7 +376,6 @@ def check_protected_history(
 
 
 def terminal_basis(run, record, entries, identity, base, current):
-    """Separate the original protected generation from a structurally readable history."""
     stop = record.get("stop_rule")
     owners = [r["run_id"] for r in current]
     closers = {}
@@ -404,8 +386,6 @@ def terminal_basis(run, record, entries, identity, base, current):
     generation = (
         terminal_generation_sha256(run, identity, base, current) if closers else None
     )
-    # A new terminal authenticates its own publication. Every prior protected generation
-    # still has to match the earlier funding, immutable paid prefix and original digest.
     history = check_protected_history(
         run, record, entries, identity, base, current, closers, generation
     )
@@ -426,7 +406,6 @@ def terminal_basis(run, record, entries, identity, base, current):
         ),
         "the C0 closing source disagrees with E3's terminal seed or limits",
     )
-    # The native terminal reader identifies the current producers and observers.
     by_id = {e["run_id"]: e for e in entries}
     signed = [
         k
@@ -476,7 +455,6 @@ def terminal_basis(run, record, entries, identity, base, current):
 
 
 def check_row_prefix(rows, stop, spec, identity, dropped):
-    """Use E1/F1’s physical domain and paid/check lookup rules up to this observation."""
     prefix = rows[:stop]
     _checked_links(prefix, spec, identity)
     for row in prefix:
@@ -489,7 +467,6 @@ def check_row_prefix(rows, stop, spec, identity, dropped):
 
 
 def checkpoint(run_id, index, receipt, current, phase1_ids, settings):
-    """Prove the original fit population and the archive that froze the phase-3 frame."""
     require(index >= 0, "proposal index must be nonnegative")
     require(
         receipt.get("entered") is True and receipt.get("purpose") == "search",
@@ -545,8 +522,6 @@ def checkpoint(run_id, index, receipt, current, phase1_ids, settings):
         == sum(r["origin"] == "backbone" for r in owned[:first]),
         "five backbone reports do not account for the original post-backbone archive",
     )
-    # These are the complete dispositions of BackboneRun.completed. An unknown
-    # native exit cannot establish entry to the observed phase-3 comparison.
     complete = {
         "call_limit",
         "allowance_spent",
@@ -803,7 +778,6 @@ def refit(
 
 
 def diagnose(search_folder, run_id, proposal_index=0):
-    """Read existing C0/E3 files, reconstruct screening and compare one observed fit."""
     folder = ordinary_path(Path(search_folder), directory=True)
     require(
         folder.parent.name.casefold() == "search",

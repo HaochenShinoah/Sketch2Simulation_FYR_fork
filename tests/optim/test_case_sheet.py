@@ -39,7 +39,6 @@ def _book(tmp_path: Path, capsys: pytest.CaptureFixture[str], answers: Any, reac
 
 
 def _clear(book: Path, column: str) -> None:
-    """Empty every cell of a column, by its header, on every sheet that has it."""
     wb = openpyxl.load_workbook(book)
     for ws in wb.worksheets:
         for cell in ws[1]:
@@ -47,9 +46,6 @@ def _clear(book: Path, column: str) -> None:
                 for row in range(2, ws.max_row + 1):
                     ws.cell(row, cell.column).value = None
     wb.save(book)
-
-
-# -- the empty workbook (A.8) ------------------------------------------------------------
 
 
 def test_new_writes_the_catalogue_with_headers_dropdowns_and_text_columns(tmp_path, capsys):
@@ -80,9 +76,6 @@ def test_new_never_writes_over_a_file(tmp_path, capsys):
     dest.write_bytes(b"")
     assert _run(capsys, "new", str(dest)) == (3, [{"code": "exists", "where": "dest"}])
     assert dest.read_bytes() == b""
-
-
-# -- from-json, to-json, roundtrip and compare (A.1 item 5, A.4, A.9) --------------------
 
 
 @pytest.mark.parametrize("full", [False, True], ids=["page_example", "every_key"])
@@ -168,9 +161,6 @@ def test_compare_names_a_changed_value_by_its_place(tmp_path, capsys):
         4, [{"code": "differs", "file": "answers", "where": "values[0].value"}])
 
 
-# -- check: the strict reader and the cell rules (A.7, A.9, A.12) ------------------------
-
-
 def test_check_names_the_cell_and_never_the_content(tmp_path, capsys):
     book = _book(tmp_path, capsys, examples.answers_full(), examples.reactions_full())
     wb = openpyxl.load_workbook(book)
@@ -231,9 +221,6 @@ def test_check_names_a_reference_that_names_no_row(tmp_path, capsys):
     assert {"code": "reference", "sheet": "constants", "cell": "B2"} in lines
 
 
-# -- to-json: the real loaders run on what it wrote (section 2, item 2) ------------------
-
-
 def test_to_json_stops_when_a_loader_refuses_and_leaves_no_file(tmp_path, capsys):
     book = _book(tmp_path, capsys, examples.answers_example())
     wb = openpyxl.load_workbook(book)
@@ -268,9 +255,6 @@ def test_to_json_never_writes_over_a_file(tmp_path, capsys):
     assert _run(capsys, "to-json", str(book), "--out", str(out)) == (
         3, [{"code": "exists", "where": "answers.json"}])
     assert (out / "answers.json").read_bytes() == b"{}"
-
-
-# -- the source-line cell (A.10) ---------------------------------------------------------
 
 
 def _source(tmp_path: Path, extra_line: dict[str, Any] | None = None) -> tuple[Path, dict[str, Any]]:
@@ -332,9 +316,6 @@ def test_to_json_stops_on_a_source_sheet_of_another_hash(tmp_path, capsys):
         3, [{"code": "source_sheet", "sheet": "case", "cell": "E2"}])
 
 
-# -- the closed lists of the limits, pinned against the reader (A.7) ---------------------
-
-
 @pytest.mark.parametrize("quantity", cat.LIMIT_QUANTITIES)
 @pytest.mark.parametrize("bound", cat.LIMIT_BOUNDS)
 def test_the_reader_takes_each_limit_word_of_the_catalogue(tmp_path, quantity, bound):
@@ -351,9 +332,6 @@ def test_the_reader_refuses_a_limit_word_outside_the_catalogue(tmp_path, key, wo
     data["limits"][0][key] = word
     with pytest.raises(reaction_step.ReactionStepError):
         reaction_step.read_reactions(_write(tmp_path / "reactions.json", data))
-
-
-# -- the command line (A.12) -------------------------------------------------------------
 
 
 def test_a_usage_error_echoes_nothing_typed(capsys):

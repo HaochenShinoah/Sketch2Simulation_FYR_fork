@@ -23,8 +23,6 @@ MW = {
     "Methane": 12.011 + 4 * 1.008,
     "Benzene": 6 * 12.011 + 6 * 1.008,
 }
-# The development-shaped stand-in's made-up unit ids, renamed to the fixture
-# manifest's unit ids so that plan_from_manifest and the strict table apply.
 RENAME = {
     "DRUM": "V-101", "PUMP": "P-101A/B", "MIX": "MIXER_TO_E-101", "PREHEAT": "E-101",
     "FURNACE": "H-101", "REACTOR": "R-101", "COMP": "C-101A/B",
@@ -39,9 +37,6 @@ def frozen(tmp_path_factory) -> dict:
     data = h.loaded_template(tmp_path_factory.mktemp("a_s2_engine"))
     data["sha256"] = settings_sha256(data)
     return data
-
-
-# -- the small plant -------------------------------------------------------------------
 
 
 def small_plan() -> EnginePlan:
@@ -74,7 +69,6 @@ def small_engine(frozen, plan=None):
 
 
 def raw_for(engine, *, temperatures, pressures, flows, duties, powers, product, beds=None):
-    """A raw row with every read of the engine's plan, from the given values."""
     raw = {
         "duties_kW": dict(duties),
         "power_kW": dict(powers),
@@ -87,7 +81,7 @@ def raw_for(engine, *, temperatures, pressures, flows, duties, powers, product, 
     for entry in engine.read_plan():
         group, key, name = entry["group"], entry["key"], entry["name"]
         if group in ("stream_T_C", "costing_stream_T_C"):
-            raw.setdefault(group, {})[key] = temperatures.get(name, 25.0)  # stand-in
+            raw.setdefault(group, {})[key] = temperatures.get(name, 25.0)
         elif group == "costing_stream_P_kPa":
             raw[group][key] = pressures(name)
         elif group == "component_flows_kgmole_h":
@@ -129,7 +123,6 @@ def test_the_screening_engine_prices_a_small_plant_of_another_shape(frozen):
     assert "COMP" in breakdown["capex_screening_edge_items"]
     assert ss.CAPEX_LABEL in out["flags"]["capex_MUSD"]
     assert any(ss.FLAG_EDGE_BELOW in f for f in out["flags"]["COMP"])
-    # E1's derived block accepts the screening breakdown (CapEx = 1.18 x its sum).
     metrics._breakdown(frozen, capex, breakdown["capex_by_unit_MUSD"])
     json.dumps(out, allow_nan=False)
 
@@ -141,7 +134,7 @@ def test_the_screening_read_plan_carries_temperatures_pressures_and_flows(frozen
         groups.setdefault(entry["group"], set()).add(entry["key"])
     assert {"Feed P", "Feed hot", "Gas out", "Gas product", "Flash gas", "Light",
             "Heavy"} <= groups["costing_stream_T_C"]  # fmt: skip
-    assert "stream_T_C" not in groups  # read after stage 1, never in the gate
+    assert "stream_T_C" not in groups
     assert "Heavy" in groups["costing_stream_P_kPa"]
     assert "screening:Flash liq/Light" in groups["component_flows_kgmole_h"]
     assert "FEED/Light" in groups["component_flows_kgmole_h"]
@@ -159,7 +152,6 @@ def test_a_missing_read_gives_a_null_capex_with_reasons_not_an_error(frozen):
     out = engine(results=raw, utilities=None, settings=frozen)
     assert out["metrics"]["capex_MUSD"] is None
     assert any("Flash gas" in f for f in out["flags"]["capex_MUSD"])
-    # An unread pressure takes F_P = 1 and says so; CapEx still computes.
     raw = small_raw(engine)
     raw["costing_stream_P_kPa"]["Feed P"] = None
     out = engine(results=raw, utilities=None, settings=frozen)
@@ -193,8 +185,6 @@ def test_an_item_whose_utility_contradicts_its_class_is_refused(frozen):
     )  # fmt: skip
     with pytest.raises(metrics.MetricsError, match="give build_cost_table"):
         small_engine(frozen, fired)
-    # A record without tags takes the units' utilities: the heater is then a
-    # fired heater; a given utility that contradicts a tag is refused.
     record = h.small_plant_record()
     with pytest.raises(ss.ScreeningInputError, match="HEATER"):
         ss.build_cost_table(ss.units_from_d0(record), utilities={"HEATER": "Fired Heat"})
@@ -228,11 +218,7 @@ def test_the_configuration_hash_names_the_scope_and_the_defaults(frozen, monkeyp
     assert small_engine(frozen).configuration_sha256 != first
 
 
-# -- the development-shaped plant, with the strict class path beside it --------------
-
-
 def development_table():
-    """The development-shaped plant's screening table, under the fixture's unit ids."""
     record = h.development_shaped_record()
     units = record["handle_table"]["units"]
     record["handle_table"]["units"] = {RENAME[k]: v for k, v in units.items()}
@@ -241,8 +227,6 @@ def development_table():
 
 
 def development_engine(frozen, module=metrics_engine):
-    """The development-shaped plant on the bench engine (``metrics_engine``, the
-    default) or on the chain's engine (``cost_engine``)."""
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     plan = module.plan_from_manifest(
         manifest, product="Benzene", components=COMPONENTS, molecular_weights=MW,
@@ -309,11 +293,9 @@ def test_a_development_shaped_plant_gets_a_screening_capex_and_the_strict_column
         "T-101/reb", "E-105"}  # fmt: skip
     assert items["R-101"]["size"] == pytest.approx(30.0)
     assert any(ss.FLAG_CATALYST in f for f in out["flags"]["R-101"])
-    # The high-pressure drum's pressure factor comes from Eq. A.2 at 2500 kPa.
     assert items["V-102"]["pressure_rule"] == "equation_a2"
     assert items["V-102"]["governing_pressure_barg"] == pytest.approx((2500 - 101.325) / 100)
     assert items["V-102"]["F_P"] > 1
-    # The strict class path runs beside it: null, with its static reasons.
     assert breakdown["capex_strict_MUSD"] is None
     assert breakdown["capex_strict_missing"]
     assert any("correlations." in m for m in breakdown["capex_strict_missing"])
@@ -322,12 +304,6 @@ def test_a_development_shaped_plant_gets_a_screening_capex_and_the_strict_column
     assert 0 < breakdown["capex_screening_edge_share"] < 1
 
 
-# -- the strict path is unchanged ------------------------------------------------------
-
-# The digest of the strict engine (scope None, the default class table) on the
-# fixture manifest and two invented raw rows: version, configuration hash, read
-# plan, gaps and both outputs. Computed with metrics_engine.py of commit 075121c
-# (sprint/dec7, before A-S2) by the one-off check recorded in progress/A-S2.md.
 STRICT_GOLDEN = "d5ef93ecdba91aa3d2a6c8e2e4b536f2c71748e472acbfd53957d5089297ff72"
 
 
@@ -371,9 +347,6 @@ def test_the_strict_path_gives_the_same_outputs_as_before_the_screening_scope(fr
     assert strict_digest(frozen) == STRICT_GOLDEN
 
 
-# -- E1 on the fake backend: admission of the port reads and one evaluation -----------
-
-
 def test_e1_evaluates_a_point_with_the_screening_engine_on_the_stand_in(tmp_path, frozen):
     from . import test_capex_evaluator_integration as integ
     from . import test_evaluator as plant
@@ -410,7 +383,6 @@ def test_e1_evaluates_a_point_with_the_screening_engine_on_the_stand_in(tmp_path
     assert breakdown["capex_basis"] == "screening_estimate"
     assert row["raw"]["costing_stream_P_kPa"]["Liquid Feed"] == 250.0
     assert any(k.startswith("screening:") for k in row["raw"]["component_flows_kgmole_h"])
-    # The stand-in's drum outlets carry no flow: zero sizes priced at the edge.
     assert row["metrics"]["capex_MUSD"] is not None, row["e2_flags"].get("capex_MUSD")
     assert row["derived"] is not None or row["metrics"]["opex_MUSD_y"] is None
     assert "V-102" in breakdown["capex_screening_edge_items"]
@@ -418,7 +390,6 @@ def test_e1_evaluates_a_point_with_the_screening_engine_on_the_stand_in(tmp_path
 
 
 def test_a_point_the_estimate_cannot_price_is_a_failed_evaluation(tmp_path, frozen, monkeypatch):
-    """Haochen's rule 4 (1 Dec 2026): failure class sizing_failed, reasons and reads kept."""
     from sketch2sim.optim.engine.rows import converged
 
     from . import test_capex_evaluator_integration as integ
@@ -460,24 +431,19 @@ def test_a_point_the_estimate_cannot_price_is_a_failed_evaluation(tmp_path, froz
     assert row["metrics"]["capex_MUSD"] is None and not converged(row)
 
 
-# -- rule 1 (Haochen, 1 Dec 2026): one material class per unit for the whole run ------
-
-
 def test_the_material_class_is_decided_once_at_the_first_point_and_kept(frozen):
     engine = development_engine(frozen)
     assert engine.material_classes is None
     first = engine(results=development_raw(engine), utilities=None, settings=frozen)
     classes = first["e2_breakdown"]["screening_material_classes"]
     assert first["e2_breakdown"]["screening_material_basis"] == "decided at this point"
-    # The cooler and the reactor see the 587 C stand-in effluent: stainless steel.
     assert classes["E-102"] == classes["R-101"] == ss.STAINLESS_STEEL
     assert classes["E-105"] == classes["V-103"] == ss.CARBON_STEEL
     items = first["e2_breakdown"]["capex_screening_items"]
     assert items["E-102"]["material"] == ss.STAINLESS_STEEL and items["E-102"]["F_M"] == 2.70
     assert items["R-101"]["F_M"] == 3.10 and items["E-105"]["F_M"] == 1.0
-    # A later point keeps the run's classes, whatever its temperatures.
     raw = development_raw(engine)
-    assert raw["costing_stream_T_C"]  # the reads the classes are decided from
+    assert raw["costing_stream_T_C"]
     raw["costing_stream_T_C"] = {k: 30.0 for k in raw["costing_stream_T_C"]}
     second = engine(results=raw, utilities=None, settings=frozen)
     assert second["e2_breakdown"]["screening_material_classes"] == classes
@@ -504,7 +470,7 @@ def test_given_material_classes_are_used_and_written_once(frozen, tmp_path):
     assert stored["material_classes"] == given and len(digest) == 64
     import hashlib
 
-    assert hashlib.sha256(path.read_bytes()).hexdigest() == digest  # delta review, item 2
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
     assert b"\r\n" not in path.read_bytes()
     with pytest.raises(FileExistsError):
         ss.write_screening_basis(path, engine)
@@ -516,18 +482,10 @@ def test_given_material_classes_are_used_and_written_once(frozen, tmp_path):
                                      material_classes=given)
 
 
-
-# -- amendment 3 (Haochen, 1 Dec 2026) ------------------------------------------------
-
-# The development-shaped screening outputs at commit 8d1be05 (before amendment 3),
-# on the invented reads of development_raw: version, hash, read plan, gaps, two rows;
-# re-pinned for R55 on new invented readings (the digest run on an extract of 8d1be05).
 DEVELOPMENT_GOLDEN = "00a0795ecea4ec3641fd5f84f1eb01e579ed0f3b9a4355817f77d4ccd18348c0"
 
 
 def development_digest(settings) -> str:
-    """The SHA-256 of the development-shaped plant's screening outputs at two points, with
-    the engine's version, configuration hash, read plan and gaps."""
     import hashlib
 
     engine = development_engine(settings)
@@ -550,7 +508,7 @@ def test_the_development_case_outputs_do_not_change_with_amendment_3(frozen):
 
 
 def test_a_feed_without_a_price_row_is_left_out_of_opex_and_flagged(frozen):
-    engine = small_engine(frozen)  # its feed material "made_up_feed" has no price row
+    engine = small_engine(frozen)
     assert not any("made_up_feed" in gap for gap in engine.missing_by_objective.get(
         "opex_MUSD_y", ()))  # fmt: skip
     out = engine(results=small_raw(engine), utilities=None, settings=frozen)
@@ -562,9 +520,6 @@ def test_a_feed_without_a_price_row_is_left_out_of_opex_and_flagged(frozen):
 def test_a_temperature_cross_at_a_converged_point_is_a_sizing_gap(frozen):
     engine = small_engine(frozen)
     raw = small_raw(engine)
-    # The heater on LP steam (160 C) asked to reach 170 C: a terminal difference
-    # below 0. The point gives a null CapEx with the reason; E1 then records the
-    # row as a sizing failure (rule 4).
     raw["costing_stream_T_C"]["Feed hot"] = 170.0
     out = engine(results=raw, utilities=None, settings=frozen)
     assert out["metrics"]["capex_MUSD"] is None
@@ -592,8 +547,6 @@ def refrigerated_small_engine(frozen):
 
 
 def test_two_coolers_either_side_of_the_cooling_water_limit(frozen):
-    """Amendment 3 (b): the first cooler takes cooling water, the second the
-    refrigeration row (flagged in the engine's row, as the test above shows)."""
     assert ss.utility_for_duty(frozen, 150.0, 60.0, heating=False) == "Cooling Water"
     assert ss.utility_for_duty(frozen, 60.0, 35.0, heating=False) == "Refrigeration"
 
@@ -608,26 +561,24 @@ def test_a_refrigeration_point_is_failed_while_its_co2e_rule_is_switched_off(fro
     assert out["e2_breakdown"]["screening_failed"]
     assert any(f.startswith("utility_fallback: COOLER") for f in out["flags"]["COOLER"])
     assert out["e2_breakdown"]["utility_cost_by_unit_MUSD_y"]["COOLER"] > 0
-    # The strict scope still refuses a refrigeration load at build.
     with pytest.raises(metrics.MetricsError, match="Refrigeration"):
         metrics_engine.MetricsEngine(settings=frozen, plan=cold)
 
 
 def test_with_the_approved_rule_every_objective_is_a_number(frozen):
-    assert metrics_engine.REFRIGERATION_CO2E_APPROVED  # Haochen, 1 Dec 2026, about 22:45
+    assert metrics_engine.REFRIGERATION_CO2E_APPROVED
     _, engine, raw = refrigerated_small_engine(frozen)
     out = engine(results=raw, utilities=None, settings=frozen)
     values = out["metrics"]
     assert all(values[k] is not None for k in ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t"))
     assert "screening_failed" not in out["e2_breakdown"]
-    # COP = 0.6 x 253.15 / (323.15 - 253.15) with the template's rows.
     assert any("COP 2.17" in f for f in out["flags"]["COOLER"])
     assert any(f.startswith("utility_fallback: COOLER") for f in out["flags"]["COOLER"])
 
 
 def test_the_switch_is_in_the_configuration_hash_only_with_a_refrigeration_load(
     frozen, monkeypatch
-):  # delta review, item 3
+):
     _, on, _ = refrigerated_small_engine(frozen)
     plain_on = small_engine(frozen).configuration_sha256
     monkeypatch.setattr(metrics_engine, "REFRIGERATION_CO2E_APPROVED", False)
@@ -637,7 +588,7 @@ def test_the_switch_is_in_the_configuration_hash_only_with_a_refrigeration_load(
 
 
 def test_the_cop_inputs_are_checked_at_build_and_a_missing_lift_never_divides(frozen):
-    import copy  # delta review, item 4
+    import copy
 
     settings = copy.deepcopy(frozen)
     del settings["sizing"]["refrigeration_cop_fraction"]
@@ -645,16 +596,16 @@ def test_the_cop_inputs_are_checked_at_build_and_a_missing_lift_never_divides(fr
     gaps = engine.missing_by_objective["co2e_kg_t"]
     assert any(g.startswith("sizing.refrigeration_cop_fraction") for g in gaps)
     settings = copy.deepcopy(frozen)
-    settings["utilities"]["Refrigeration"]["supply_T_C"] = 60.0  # above the water return
+    settings["utilities"]["Refrigeration"]["supply_T_C"] = 60.0
     cold, engine, raw = refrigerated_small_engine(settings)
     assert any("no temperature lift" in g for g in engine.missing_by_objective["co2e_kg_t"])
-    out = engine(results=raw, utilities=None, settings=settings)  # no ZeroDivisionError
+    out = engine(results=raw, utilities=None, settings=settings)
     assert out["metrics"]["co2e_kg_t"] is None
     assert any("no temperature lift" in f for f in out["flags"]["COOLER"])
 
 
-def test_given_material_classes_must_fit_the_table(frozen):  # delta review, item 5
-    table = small_engine(frozen)._cost_table  # the small plant's table, as built
+def test_given_material_classes_must_fit_the_table(frozen):
+    table = small_engine(frozen)._cost_table
     first = small_engine(frozen)
     first(results=small_raw(first), utilities=None, settings=frozen)
     classes = dict(first.material_classes)
@@ -674,8 +625,6 @@ def test_given_material_classes_must_fit_the_table(frozen):  # delta review, ite
 
 
 def two_feed_case(frozen, *, product_price=False):
-    """The small plant with a second, priced feed (a made-up material priced like the
-    template's first raw-material row), optionally a price row under the product's name."""
     import copy
 
     from sketch2sim.optim.settings import settings_sha256
@@ -709,10 +658,8 @@ def test_two_feeds_one_without_a_price_row(frozen):
         assert set(out["e2_breakdown"]["raw_material_cost_MUSD_y"]) == {"FEED2"}
         assert any(f.startswith("feed_cost_excluded_no_price: FEED ")
                    for f in out["flags"]["opex_MUSD_y"])  # fmt: skip
-    # The priced feed's cost scales with its flow; the unpriced one never enters.
     first, second = (o["e2_breakdown"]["raw_material_cost_MUSD_y"]["FEED2"] for o in outs)
     assert second == pytest.approx(1.4 * first)
-    # A price row under the product's name changes nothing.
     data_p, engine_p = two_feed_case(frozen, product_price=True)
     raw = small_raw(engine_p)
     raw["component_flows_kgmole_h"].update({"FEED2/Light": 10.0, "FEED2/Heavy": 5.0})
@@ -721,14 +668,11 @@ def test_two_feeds_one_without_a_price_row(frozen):
 
 
 def test_the_product_name_join_on_another_shape(frozen):
-    """E1 writes raw.product as <component.lower()>_mass_flow_kg_h and x_<component.lower()>
-    (evaluator.Evaluator._raw); the engine reads them with the plan's product. The small
-    plant has other names, one column, no reactor and no recycle."""
     plan = EnginePlan(**{**small_plan().__dict__, "product": "Heavy"})
     table = ss.build_cost_table(ss.units_from_d0(h.small_plant_record()))
     engine = metrics_engine.MetricsEngine(settings=frozen, plan=plan, cost_table=table,
                                           costing_scope="screening")  # fmt: skip
-    component = "Heavy"  # the component the base folder names for the product
+    component = "Heavy"
     raw = small_raw(engine)
     raw["product"] = {f"{component.lower()}_mass_flow_kg_h": 3000.0,
                       f"x_{component.lower()}": 0.97}  # fmt: skip
@@ -741,7 +685,6 @@ def test_the_product_name_join_on_another_shape(frozen):
 
 
 def test_e1_turns_a_point_the_engine_marks_into_a_sizing_failure():
-    """Rule 4 for the pending refrigeration CO2e rule: CapEx priced, the point failed."""
     from types import SimpleNamespace
 
     from sketch2sim.optim import evaluator as e1
@@ -764,20 +707,7 @@ def test_e1_turns_a_point_the_engine_marks_into_a_sizing_failure():
     assert unmarked.record["status"] == "ok"
 
 
-# -- a plug-flow bed with no bed variable (brief A-S2, cost general, tasks 1 and 2) ----
-
-# Before task 2, E1 put a bed volume into the row only from a variable of kind
-# bed_length (evaluator.Evaluator._raw), so a bed that no variable moves had no size:
-# "the bed volume of ... is not in the row", and E1 marked the point sizing_failed (the
-# two tests below were committed as expected failures for that reason). Task 2: every
-# point takes the base folder's volume_m3 (STRUCTURE.md, 4.6 and 4.8, change 4) times
-# the point's scale factor, flagged; a bed variable's point value replaces it.
-
-
 def chain_engine(settings, plan, d0_record, physical):
-    """The launcher's screening factory (``run_search._default_engine``) over a base
-    folder, with the one keyword of A-S2's request to A-S1: the D0 record's cost table,
-    the screening scope and the base folder's bed volumes (``physical.json``)."""
     table = ss.build_cost_table(ss.units_from_d0(d0_record))
     return metrics_engine.MetricsEngine(
         settings=settings, plan=plan, cost_table=table, costing_scope="screening",
@@ -802,8 +732,6 @@ def reactor_plan() -> EnginePlan:
 
 
 def reactor_raw(engine):
-    """A point of the reactor plant: every read of the engine's plan, and no
-    ``bed_volumes_m3`` group (no variable of kind bed_length)."""
     return raw_for(
         engine,
         temperatures=h.REACTOR_T,
@@ -825,15 +753,12 @@ def test_a_bed_no_variable_moves_is_priced_from_the_base_folder_volume(frozen):
     engine = chain_engine(frozen, reactor_plan(), h.small_reactor_record(), REACTOR_PHYSICAL)
     raw = reactor_raw(engine)
     assert "bed_volumes_m3" not in raw
-    # E1 passes the point's scale factor to the screening engine (task 2).
     out = engine(results=raw, utilities=None, settings=frozen, scale_factor=1.25)
     capex = out["metrics"]["capex_MUSD"]
     assert capex is not None and capex > 0, out["flags"].get("capex_MUSD")
     item = out["e2_breakdown"]["capex_screening_items"]["CONVERTER"]
     assert item["size"] == pytest.approx(h.REACTOR_BED_VOLUME_M3 * 1.25)
     assert any("held at the base folder's value" in f for f in out["flags"]["CONVERTER"])
-    # R-S1's request 5: the price reads the bed's volume only; the vessel's diameter
-    # for Eq. A.2 comes from that volume at the workbook's L/D, never from the bed.
     assert any("from the bed volume at L/D" in f for f in out["flags"]["CONVERTER"])
 
 
@@ -922,7 +847,6 @@ def test_the_base_bed_volumes_are_checked_and_hashed_at_build(frozen):
     table = ss.build_cost_table(ss.units_from_d0(h.small_reactor_record()))
     none = metrics_engine.MetricsEngine(settings=frozen, plan=reactor_plan(), cost_table=table,
                                         costing_scope="screening")  # fmt: skip
-    # A base without bed volumes keeps its configuration hash; held volumes enter it.
     assert plain.configuration_sha256 == none.configuration_sha256
     assert held.configuration_sha256 != none.configuration_sha256
     assert held.base_bed_volumes_m3 == {h.REACTOR_BED: h.REACTOR_BED_VOLUME_M3}
@@ -939,13 +863,10 @@ def test_the_base_bed_volumes_are_checked_and_hashed_at_build(frozen):
                                      base_bed_volumes_m3={h.REACTOR_BED: 1.0})  # fmt: skip
 
 
-# -- the workbook split (brief A-S2, cost general, tasks 3 and 4; part P12b) ------------
-
 BUILDER = ROOT / "tools" / "optim" / "build_settings_template.py"
 
 
 def build_template(target: Path, **kw) -> Path:
-    """A fresh build of the template builder: the general template, or a bench build."""
     import runpy
     import sys
 
@@ -969,9 +890,6 @@ def test_the_bench_build_reproduces_the_bench_workbook(tmp_path):
 
 
 def test_the_general_template_holds_no_row_written_for_cs4(general_template, tmp_path):
-    """No scoped purchase or sizing input of a study, no price or heating value of the
-    case's species, and no cell that names the case, one of its unit tags or one of its
-    species, the readme included (its last such text went with decision D5 of task 6)."""
     import re
 
     import openpyxl
@@ -1006,9 +924,6 @@ def test_the_general_template_holds_no_row_written_for_cs4(general_template, tmp
 def test_the_development_outputs_are_the_same_with_the_general_template_and_the_case_rows(
     frozen, general_template, tmp_path
 ):
-    """Task 4, point 5: the general template plus the case's rows (made by the bench tool
-    of point 3 from the bench workbook) gives the development-shaped plant the screening
-    outputs of the old workbook, digest for digest, without one scoped CapEx row."""
     from sketch2sim.optim.settings import load_settings
     from tools.bench import p12b_price_sheet as sheet
 
@@ -1020,8 +935,6 @@ def test_the_development_outputs_are_the_same_with_the_general_template_and_the_
     out = tmp_path / "general_plus_case.xlsx"
     log = sheet.make(general_template, case, out)
     assert sum(line.startswith("left out tbl_capex_items") for line in log) == 16
-    # The one ruled difference (Haochen, 3 Dec, about 00:01, point 9): the case keeps
-    # its HP steam latent heat, and the log names the ruling.
     (steam,) = [line for line in log if line.startswith("copied tbl_utilities ('HP Steam',)")]
     assert "over the general row" in steam and "point 9" in steam
     data = load_settings(out, now=FIXED_NOW).data
@@ -1031,11 +944,6 @@ def test_the_development_outputs_are_the_same_with_the_general_template_and_the_
 
 
 def test_the_sources_test_skips_only_a_row_whose_every_cell_is_blank(tmp_path):
-    """Haochen's word of 2 Dec 2026 (relayed by the advising session): the frozen test
-    test_settings_template.py::test_every_default_carries_a_source_and_a_year skips a row
-    whose every cell is blank (the one blank row that an empty Table keeps in the general
-    template, which C0 skips too), and only that: a row with one filled cell and no source
-    still fails it."""
     import shutil
 
     import openpyxl
@@ -1054,7 +962,7 @@ def test_the_sources_test_skips_only_a_row_whose_every_cell_is_blank(tmp_path):
 
     general = tmp_path / "general.xlsx"
     shutil.copyfile(TEMPLATE_PATH, general)
-    run(general)  # the shipped template passes it with its blank rows
+    run(general)
     for table, cell in (
         ("tbl_heating_values", {"component": "Made-up gas"}),
         ("tbl_capex_items", {"scope": "made_up_study"}),
@@ -1067,11 +975,7 @@ def test_the_sources_test_skips_only_a_row_whose_every_cell_is_blank(tmp_path):
             run(path)
 
 
-# -- the review before task 5 (one agent, 1a8380c..b94b87c, 2 Dec 2026) -------------
-
-
 def _case_copy(tmp_path, edit):
-    """A case workbook: the bench workbook, with one edit."""
     from contextlib import closing
 
     import openpyxl
@@ -1085,7 +989,6 @@ def _case_copy(tmp_path, edit):
 
 
 def _first_row(book, table, sheet, where=lambda values: True):
-    """The sheet, row number, header columns and values of a Table's first matching row."""
     from sketch2sim.optim.settings.catalogue import TABLES
 
     spec = next(t for t in TABLES if t.name == table)
@@ -1097,8 +1000,6 @@ def _first_row(book, table, sheet, where=lambda values: True):
 
 
 def test_the_price_sheet_refuses_a_shared_row_whose_basis_differs(general_template, tmp_path):
-    """Review finding 1: ``basis`` holds a value (NCV or HHV, the price basis, a sizing
-    basis), so a shared wide row whose basis differs is refused, not taken as a text."""
     from tools.bench import p12b_price_sheet as sheet
 
     def other_basis(book):
@@ -1112,9 +1013,6 @@ def test_the_price_sheet_refuses_a_shared_row_whose_basis_differs(general_templa
 
 
 def test_the_price_sheet_compares_a_long_row_on_its_unit_and_bounds(general_template, tmp_path):
-    """Review finding 1 (its lesser point): a long row is the case's own when its value,
-    unit, min or max differs, and is then copied with all of them; a source text alone
-    is not a difference; a catalogue column that differs is refused."""
     from tools.bench import p12b_price_sheet as sheet
 
     def has_unit(values):
@@ -1163,8 +1061,6 @@ def closing_book(path):
 
 
 def test_readme_only_refuses_the_bench_workbook(capsys):
-    """Review nit: ``--readme-only`` would write the general readme into the bench
-    workbook; a bench build rewrites that workbook whole, so the command refuses it."""
     import runpy
     import sys
 
@@ -1180,8 +1076,6 @@ def test_readme_only_refuses_the_bench_workbook(capsys):
 
 
 def test_the_shipped_template_names_no_part_of_the_project():
-    """Review nit: no cell of the shipped template names a part, a stream or a session of
-    the sprint (a source says where a value comes from, not who proposed what)."""
     import re
 
     from sketch2sim.optim.settings import TEMPLATE_PATH
@@ -1201,9 +1095,6 @@ def test_the_shipped_template_names_no_part_of_the_project():
 def test_the_readme_words_the_scope_without_the_case_and_the_bench_keeps_its_text(
     general_template,
 ):
-    """Amendment 19, 19.3, D5: the catalogue's text of ``tbl_capex_items.scope`` names no
-    case, and ``readme_rows`` takes ``full_study=``; the two bench builds keep the
-    original text, so the bench workbook stays the template's own bytes."""
     from sketch2sim.optim.settings.catalogue import readme_rows
     from tools.bench import cs4_settings_rows as bench
 
@@ -1225,15 +1116,10 @@ def test_the_readme_words_the_scope_without_the_case_and_the_bench_keeps_its_tex
     assert meaning(h.BENCH_WORKBOOK) == bench.README_MEANINGS[key] != scope.meaning
 
 
-# -- the first point's interface (the advising session's ruling of 2 Dec 2026) --------
-
 ABSENT = object()
 
 
 def stand_in_point(**members):
-    """A made-up first point with every member of E1's ``FirstPoint`` interface; a
-    member given as ``ABSENT`` is left out, any other given member replaces the
-    default."""
     from types import SimpleNamespace
 
     complete = {
@@ -1252,8 +1138,6 @@ def stand_in_point(**members):
 
 
 def construct_with_point(tmp_path, point):
-    """Make E1 on the stand-in plant with a first point: the error that E1 raised (None
-    when it was made), and the backend's calls after the session had started."""
     from sketch2sim.optim import evaluator as ev
     from sketch2sim.optim.variables import parse_variables
 
@@ -1285,7 +1169,6 @@ def construct_with_point(tmp_path, point):
 
 
 def test_a_fresh_interpreter_that_imports_evaluator_loads_no_m2_module():
-    """Amendment 12, 12.3, point 3 (cc26aed): E1 imports no ``m2_*`` module."""
     import os
     import subprocess
     import sys
@@ -1310,9 +1193,6 @@ def test_a_fresh_interpreter_that_imports_evaluator_loads_no_m2_module():
 def test_a_first_point_that_lacks_a_member_is_refused_before_any_backend_call(
     tmp_path, member
 ):
-    """The ruling's condition (a): the three members that E1 reads at solve belong to
-    the interface, so an object without one of them, or without any other member, is
-    refused when E1 is made, before E1 makes any call of the backend."""
     from sketch2sim.optim import evaluator as ev
 
     error, calls = construct_with_point(tmp_path, stand_in_point(**{member: ABSENT}))
@@ -1336,9 +1216,6 @@ def test_a_first_point_whose_solve_member_has_another_type_is_refused(tmp_path, 
 
 
 def test_a_type_error_inside_a_points_check_passes_through(tmp_path):
-    """The ruling's condition (b), third test: only a refusal (a ValueError) of a
-    point's own check becomes an EvaluatorError; a TypeError there is a fault and
-    passes."""
     from sketch2sim.optim import evaluator as ev
 
     def broken(*args):
@@ -1354,12 +1231,6 @@ def test_a_type_error_inside_a_points_check_passes_through(tmp_path):
     error, _ = construct_with_point(tmp_path, stand_in_point(check_catalogue=refusing))
     assert isinstance(error, ev.EvaluatorError) and "made-up refusal" in str(error)
 
-
-# -- K7: a base row that fails on balance alone is costed by a second read --------------
-# Amendment 18, K7, and the advising session's ruling of 2 Dec 2026, way (a): the gate
-# measures no stage 2 after a failed stage 1, so E1 reads the solved case once more for
-# the base row of a search whose gate fails on the label balance alone, and costs it; the
-# gate's record stays as the gate wrote it.
 
 BALANCE_ALONE_RECORDS = [
     ({"status": "ok", "failure_label": None, "hidden": {}}, False),
@@ -1416,14 +1287,12 @@ BALANCE_ALONE_RECORDS = [
 
 @pytest.mark.parametrize(("record", "expected"), BALANCE_ALONE_RECORDS)
 def test_e1s_rule_of_a_gate_that_fails_on_balance_alone(record, expected):
-    """The ruling's condition 1: A-S1's four conditions (`plain_base.balance_only`)."""
     from sketch2sim.optim import evaluator as ev
 
     assert ev._fails_on_balance_alone(record) is expected
 
 
 def test_e1s_rule_is_plain_bases_rule_where_the_tree_holds_both():
-    """The ruling's condition 1: the same answer as A-S1's rule, in a tree that holds it."""
     from sketch2sim.optim import evaluator as ev
 
     plain_base = pytest.importorskip("sketch2sim.optim.plain_base")
@@ -1435,8 +1304,6 @@ def test_e1s_rule_is_plain_bases_rule_where_the_tree_holds_both():
 
 
 def three_objective_engine():
-    """The stand-in cost engine of `test_evaluator`, with the third objective of the
-    fixed frame added (made-up numbers)."""
     from . import test_evaluator as plant
 
     class Engine(plant.StubEngine):
@@ -1449,9 +1316,6 @@ def three_objective_engine():
 
 
 def evaluate_on_the_plant(folder, kind, *, request=None, before=None, engine=True):
-    """One row of E1 on the stand-in plant, in the fake's region ``kind`` (None: no
-    region): the base request unless ``request(backend, e)`` names another;
-    ``before(backend, e)`` runs after E1 is made and before the evaluation."""
     from . import test_evaluator as plant
 
     regions = () if kind is None else (plant.region(kind),)
@@ -1469,8 +1333,6 @@ def evaluate_on_the_plant(folder, kind, *, request=None, before=None, engine=Tru
 def test_a_base_row_that_fails_on_balance_alone_is_costed_by_a_second_read(
     tmp_path, monkeypatch
 ):
-    """The ruling's conditions 2 and 4: the row is costed, its record says so, and the
-    gate's record is exactly the one the gate wrote; the launcher's frame takes it."""
     from sketch2sim.optim import evaluator as ev
     from sketch2sim.optim import hv_frame
 
@@ -1481,9 +1343,8 @@ def test_a_base_row_that_fails_on_balance_alone_is_costed_by_a_second_read(
     assert row["balance_alone_second_read"] is True
     assert row["scale_factor"] > 0 and isinstance(row["raw"], dict)
     assert row["metrics"]["co2e_kg_t"] == 409.0
-    hv_frame.fixed_frame(row["metrics"])  # the launcher's frame: no FrameError
+    hv_frame.fixed_frame(row["metrics"])
     assert not ev.is_feasible(row) and not ev.converged(row)
-    # the same row with the second read left out: the same gate record, and no costs
     monkeypatch.setattr(ev, "_fails_on_balance_alone", lambda record: False)
     plain = evaluate_on_the_plant(tmp_path / "plain", "balance_off")
     assert plain["gate"] == row["gate"]
@@ -1507,7 +1368,6 @@ def test_a_base_row_that_fails_on_another_label_stays_uncosted(tmp_path, kind, l
 
 
 def test_a_search_row_that_fails_on_balance_alone_stays_uncosted(tmp_path):
-    """The ruling's condition 3, first choice: only the base row of a search."""
     from . import test_evaluator as plant
 
     def healthy_base(backend, e):
@@ -1526,7 +1386,6 @@ def test_a_search_row_that_fails_on_balance_alone_stays_uncosted(tmp_path):
 
 
 def test_a_base_row_without_a_cost_engine_gets_no_second_read(tmp_path):
-    """With no cost engine there is nothing to cost, so E1 reads nothing more."""
     row = evaluate_on_the_plant(tmp_path, "balance_off", engine=False)
     assert row["gate"]["failure_label"] == "balance"
     assert row["scale_factor"] is None and row["raw"] is None
@@ -1536,10 +1395,6 @@ def test_a_base_row_without_a_cost_engine_gets_no_second_read(tmp_path):
 def test_a_com_error_of_the_second_read_gives_the_row_of_a_first_read_error(
     tmp_path, monkeypatch
 ):
-    """The ruling's condition 5: the second read's COM error is the row's error, as the
-    same error of the gate's own read is. A read is told by its caller: the gate's own
-    read is made by ``run_gate``, the second by E1's ``_read_for_balance_alone`` (the
-    solve's quiescence check reads snapshots too, and is left alone)."""
     import sys
 
     from sketch2sim.optim import gate
@@ -1574,13 +1429,7 @@ def test_a_com_error_of_the_second_read_gives_the_row_of_a_first_read_error(
         assert row["metrics"] is None and "balance_alone_second_read" not in row
 
 
-# -- the chain's cost engine (amendment 19, 19.3, D1 and D6) ----------------------------
-
-
 def without_bench_paths(out):
-    """An engine output without the two entries that only the bench engine computes: the
-    combustion potential of a purge (D6) and the strict class path beside the screening
-    value."""
     out = json.loads(json.dumps(out))
     breakdown = out["e2_breakdown"]
     breakdown["co2e_kg_h"].pop("purge_combustion")
@@ -1594,7 +1443,7 @@ def assert_the_chain_engine_equals_the_bench_engine(chain, bench, b_out, c_out):
     from sketch2sim.optim import cost_engine
 
     assert without_bench_paths(c_out) == without_bench_paths(b_out)
-    assert b_out["metrics"]["capex_MUSD"] is not None  # the comparison is not vacuous
+    assert b_out["metrics"]["capex_MUSD"] is not None
     for key in ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t"):
         if b_out["metrics"][key] is None:
             assert c_out["metrics"][key] is None
@@ -1618,9 +1467,6 @@ def assert_the_chain_engine_equals_the_bench_engine(chain, bench, b_out, c_out):
 
 
 def test_the_chain_engine_equals_the_bench_engine_on_the_development_plant(frozen):
-    """D1: the chain's engine gives the development-shaped plant the bench engine's read
-    plan, gaps and outputs at two points, but for the purge potential (D6: null and
-    flagged) and the strict class path beside (a bench path)."""
     from sketch2sim.optim import cost_engine
 
     bench = development_engine(frozen)
@@ -1632,12 +1478,10 @@ def test_the_chain_engine_equals_the_bench_engine_on_the_development_plant(froze
         b_out = bench(results=raw, utilities=None, settings=frozen)
         c_out = chain(results=raw, utilities=None, settings=frozen)
         assert_the_chain_engine_equals_the_bench_engine(chain, bench, b_out, c_out)
-    # The plan holds no binding or purge stream: the hash is not the bench engine's.
     assert chain.configuration_sha256 != bench.configuration_sha256
 
 
 BENCH_RUNS = Path(os.environ.get("S2S_BENCH_RUNS", ROOT / "runs"))
-"""The bench run folders (git-ignored; on machine A in the fork's ``runs``)."""
 
 
 @pytest.mark.skipif(
@@ -1645,9 +1489,6 @@ BENCH_RUNS = Path(os.environ.get("S2S_BENCH_RUNS", ROOT / "runs"))
     reason="the stored bench point (row S1 and run 6's base folder) is not on this machine",
 )
 def test_the_chain_engine_equals_the_bench_engine_on_the_stored_bench_point():
-    """D1: row S1's base row (``runs/cs4_s1_e1``, its frozen settings and run 6's base
-    folder, read only) gives the bench engine its stored numbers again, and the chain's
-    engine the same outputs but for D6 and the strict path beside."""
     import glob
 
     from sketch2sim.optim import cost_engine
@@ -1695,13 +1536,7 @@ def test_the_chain_engine_equals_the_bench_engine_on_the_stored_bench_point():
     assert_the_chain_engine_equals_the_bench_engine(chain, bench, b_out, c_out)
 
 
-# -- the registry of a costing from outside the chain (amendment 19, 19.3, D2, way (a)) --
-
-
 def test_the_registry_ships_empty_and_the_chain_engine_loads_no_bench_engine():
-    """The advising session's ruling of 2 Dec 2026, 18:45, condition 1: in a fresh
-    interpreter, importing ``metrics`` and the chain's ``cost_engine`` loads no
-    ``metrics_engine``, and the registry is empty."""
     import os
     import subprocess
     import sys
@@ -1720,9 +1555,6 @@ def test_the_registry_ships_empty_and_the_chain_engine_loads_no_bench_engine():
 
 
 def test_the_bench_engine_registers_its_labels_and_its_classes_at_import():
-    """The ruling of 18:45: ``metrics_engine`` registers, at import, its search labels (the
-    labels that E1 gives its workbooks today), its rule that selects a study's workbook,
-    its engine class and its cost point."""
     from sketch2sim.optim import capex_costing
 
     registered = metrics.registered_costing()
@@ -1744,17 +1576,10 @@ def test_the_bench_engine_registers_its_labels_and_its_classes_at_import():
         metrics.register_costing("not a mapping")
 
 
-# -- D2: E1 reads the registry and names no bench module (amendment 19, 19.3, step (3)) --
-
 STUDY_WORKBOOK = {"run": {"run_name": {"value": "cs4_full_study"}}}
-"""The run name by which the bench engine's rule selects the study's workbook."""
 
 
 def test_a_fresh_interpreter_with_evaluator_and_cost_engine_labels_as_the_chain():
-    """The ruling of 18:45, condition 3, first test: importing ``evaluator`` and
-    ``cost_engine`` loads no ``metrics_engine`` (nor the strict kernels), the registry is
-    empty, and E1's label of a workbook is the chain's, its own ``EVALUATION_CODE_VERSION``,
-    also for a workbook with ``capex_inputs`` and for the study's workbook."""
     import os
     import subprocess
     import sys
@@ -1780,8 +1605,6 @@ def test_a_fresh_interpreter_with_evaluator_and_cost_engine_labels_as_the_chain(
 
 
 def test_with_the_bench_engine_loaded_e1s_labels_are_the_present_ones():
-    """The ruling of 18:45, condition 3, second test: with ``metrics_engine`` loaded, E1
-    labels a workbook as it did before D2 (the frozen tests that pin the label hold)."""
     from sketch2sim.optim import evaluator as ev
 
     assert ev._evaluation_code_version({"capex_inputs": {}}) == metrics_engine.SCOPED_VERSION
@@ -1790,9 +1613,6 @@ def test_with_the_bench_engine_loaded_e1s_labels_are_the_present_ones():
 
 
 def test_e1_admits_a_screening_engine_by_its_declared_scope_and_version(tmp_path, frozen):
-    """D2: E1 admits a screening engine by its declared scope and version, not by its
-    class; here an engine that is no instance of the bench engine's class (a stand-in that
-    forwards to one) is admitted, and its row is costed as the bench engine's."""
     from . import test_capex_evaluator_integration as integ
     from . import test_evaluator as plant
     from .test_specification import make_plan
@@ -1806,8 +1626,6 @@ def test_e1_admits_a_screening_engine_by_its_declared_scope_and_version(tmp_path
     )
 
     class Declared:
-        """Not a ``metrics_engine.MetricsEngine``: it declares the scope and version."""
-
         def __getattr__(self, name):
             return getattr(inner, name)
 
@@ -1835,9 +1653,6 @@ def test_e1_admits_a_screening_engine_by_its_declared_scope_and_version(tmp_path
     assert row["metrics"]["capex_MUSD"] is not None
 
 
-# -- D2, way 1 (the advising session's ruling of 2 Dec 2026, after 21:41): E1 knows the read
-# groups of the chain's engine and those of a registered costing ------------------------
-
 MADE_UP_READ = {
     "group": "made_up_liquid_volume_m3_h",
     "key": "made-up outlet",
@@ -1848,13 +1663,9 @@ MADE_UP_READ = {
     "components": None,
     "class": "extensive",
 }
-"""A read of a group that no engine knows (made-up names)."""
 
 
 def test_a_chain_process_refuses_a_read_group_the_chain_engine_does_not_know():
-    """The ruling's condition 2, first test: in a fresh interpreter that has loaded
-    ``evaluator`` and ``cost_engine`` and no strict module, a read group that the chain's
-    engine does not know is refused, as before D2."""
     import os
     import subprocess
     import sys
@@ -1879,9 +1690,6 @@ def test_a_chain_process_refuses_a_read_group_the_chain_engine_does_not_know():
 
 
 def test_a_bench_process_accepts_the_read_groups_its_engine_registers(monkeypatch):
-    """The ruling's condition 2, second test: with the bench engine loaded, a group of its
-    registered read members is accepted (here a made-up phase read added to its table, as
-    the frozen study test adds one); without that group the same read is refused."""
     from sketch2sim.optim import evaluator as ev
 
     with pytest.raises(ev.EvaluatorError, match="unknown metrics read group"):
@@ -1901,15 +1709,7 @@ def test_a_bench_process_accepts_the_read_groups_its_engine_registers(monkeypatc
     assert MADE_UP_READ["group"] not in cost_engine.costing_read_members()
 
 
-# -- D4 (amendment 19, 19.3; 19A, C2; the advising session's ruling (a) of 2 Dec, about
-# 21:53): the approvals of the cs4 study moved from the loader's C0 to the bench check
-# tools/bench/cs4_settings_rows.py::check_cs4_purchases, which every bench build runs on the
-# workbook it wrote; no chain module calls it.
-
-
 def test_the_bench_workbooks_keep_every_approval_of_the_cs4_study(tmp_path):
-    """The bench workbook, loaded through C0 and read as a file, and a fresh full-study
-    build break no approval; every scoped purchase of the bench has an approved class."""
     from tools.bench import cs4_settings_rows as bench
 
     assert bench.cs4_purchase_problems(h.loaded_template(tmp_path)) == []
@@ -1924,17 +1724,12 @@ def test_the_bench_workbooks_keep_every_approval_of_the_cs4_study(tmp_path):
 
 
 def test_c0_accepts_a_broken_cs4_approval_that_the_bench_check_refuses(tmp_path):
-    """The stated limit of the bench path (ruling (a)): C0 no longer refuses a hand-edited
-    cs4 row for an approval. The bench check refuses it, in the loaded data and in the
-    file, with the texts that C0 gave before D4 and a header of its own."""
     from sketch2sim.optim import settings
     from tools.bench import cs4_settings_rows as bench
 
     from .test_capex_settings import TIME, cell, fill
 
     def edit(book):
-        # V-101 bought as a vertical vessel (the same form and pressure profile, so every
-        # general check holds) and a worked fill of V-103 (an approved assumption).
         cell(book, "tbl_capex_items", {"item": "V-101"}, "equipment_class").value = (
             "Pressure vessels: Vertical"
         )
@@ -1961,10 +1756,6 @@ def test_c0_accepts_a_broken_cs4_approval_that_the_bench_check_refuses(tmp_path)
 def test_the_bench_build_refuses_a_broken_cs4_row_and_keeps_the_last_good_workbook(
     tmp_path,
 ):
-    """The bench build checks the workbook it wrote before it moves it into place: with
-    the bench rows as they are it writes the workbook; with two purchases whose classes
-    are swapped (the set of classes stays the checked one) it raises the bench check's
-    error, and the last good workbook stays as it was, with no file left beside it."""
     import runpy
     import sys
 
@@ -1999,9 +1790,6 @@ def test_the_bench_build_refuses_a_broken_cs4_row_and_keeps_the_last_good_workbo
 
 
 def test_the_bench_check_reads_a_file_as_c0_reads_it(tmp_path):
-    """Review finding 1: the bench check reads a workbook file through C0's own reader,
-    so a spelling that C0 accepts (a basis in capitals) reads in its canonical form, and
-    the file and the loaded data give the same verdict."""
     from sketch2sim.optim import settings
     from tools.bench import cs4_settings_rows as bench
 
@@ -2027,10 +1815,6 @@ def test_the_bench_check_reads_a_file_as_c0_reads_it(tmp_path):
 
 
 def test_no_chain_module_names_or_loads_the_bench_check():
-    """Ruling (a): the bench check is called by the bench build, A-S2's bench tools and
-    the bench tests, never by a chain module. No module of the package names the bench
-    module or its check, and a fresh interpreter that loads the settings loader (C0), E1
-    and the chain's cost engine loads no bench module; C0's module keeps no cs4 name."""
     import subprocess
     import sys
 
@@ -2056,14 +1840,6 @@ def test_no_chain_module_names_or_loads_the_bench_check():
 
 
 def test_the_rows_put_to_a_ruling_carry_their_mark_in_the_shipped_template():
-    """Review R48 (REVIEW_C at 182f17f) and the advising session's word of 2 Dec, about
-    23:58, item 1 (a): the source cells of the two drive efficiencies (``sizing!H17`` and
-    ``H18``) carry the mark for a ruling that c652aa7 had deleted (without the names of the
-    sprint's parts, which ``test_the_shipped_template_names_no_part_of_the_project`` keeps
-    out), and their values stay as shipped (ruled, item 1 (b)). The HP steam latent heat
-    (the HP Steam row of ``tbl_utilities``) is ruled by Haochen's word of 3 Dec, about
-    00:01 (point 9): the value of the steam table that its source cell cites, with no
-    mark left; the bench workbook keeps its own value."""
     from sketch2sim.optim.settings import TEMPLATE_PATH
 
     from .test_capex_settings import cell
@@ -2092,9 +1868,6 @@ def test_the_rows_put_to_a_ruling_carry_their_mark_in_the_shipped_template():
 
 
 def test_the_general_scope_is_the_loaders_constant_and_the_templates_value():
-    """Review R50 (A-S1's request of 3 Dec, about 00:17): the settings loader names the
-    general scope in one constant, ``capex_inputs.GENERIC_SCOPE``, its general sizing
-    basis uses it, and the shipped template's general rows carry it."""
     from sketch2sim.optim.settings import TEMPLATE_PATH, capex_inputs
 
     from .test_capex_settings import table, values
@@ -2106,11 +1879,6 @@ def test_the_general_scope_is_the_loaders_constant_and_the_templates_value():
         rows = values(sheet, region.ref)
     assert {row["scope"] for row in rows} == {capex_inputs.GENERIC_SCOPE}
 
-
-# -- review R54 and R55 (amendment 23, 23.4 items 21 and 22, and 23.8, A-S2 items 3 and
-# 4; the advising session's ruling of 3 Dec 2026, about 02:35): E1 on an empty registry
-# with the chain's engine, and the two engines compared off cs4's shape, tags and bench
-# workbook ------------------------------------------------------------------------------
 
 R54_CHILD = r'''
 import json
@@ -2271,26 +2039,10 @@ finally:
 
 
 def test_e1_in_a_chain_process_takes_the_chain_engine_and_no_study(tmp_path):
-    """Review R54. In a fresh interpreter that never loads the bench engine, so that no
-    costing is registered (how the chain runs once the bench engine leaves the search),
-    E1 takes the chain's own engine, ``cost_engine.MetricsEngine``, costs the base row
-    with the screening estimate, and takes a workbook named as the study for no study:
-    the search keeps E1's own label. The child asserts this itself. An E1 whose screening
-    admission required a registered costing refuses that engine here, so this test fails
-    on it.
-
-    A part test on bench input (the ruling of 3 Dec, about 02:35, point 2): E1 runs on
-    the one E1 stand-in world, ``test_evaluator``'s cs4-shaped fake HYSYS plant (cs4's
-    unit and component names; ``build`` reads the fixture
-    ``tests/optim/fixtures/cs4_inputs/variables.json``; the D0 record is the tracked cs4
-    sample). The small plant of ``a_s2_helpers.py`` has no E1 world. The full-study run
-    name is the bench engine's rule, which the test shows to be without effect in a chain
-    process."""
     import subprocess
     import sys
 
     study_name = STUDY_WORKBOOK["run"]["run_name"]["value"]
-    # In a bench process this workbook is the study's, by the bench engine's rule.
     assert metrics_engine.full_study_selected(STUDY_WORKBOOK)
     done = subprocess.run(
         [sys.executable, "-c", R54_CHILD, str(tmp_path), study_name],
@@ -2319,25 +2071,17 @@ REACTOR_ENERGY = (
     ("CHILLER", "CHILLER", "Q-PC", "Cooling Water", "duties_kW"),
 )
 MADE_UP_HEATING_VALUES = (("Light", 800.0), ("Heavy", 1500.0))
-"""Made-up molar heating values (kJ/mol, on HHV, the basis of the template's fuel price) of
-the small plants' two made-up components; the general template holds no heating value."""
 R55_RUN = {
     "run_name": "small_plants",
     "production_target": 20_000,
     "product_name": "Light",
     "purity_min": 0.93,
 }
-"""R55's made-up run inputs (all four, so that none of conftest's is left)."""
 R55_STAND_IN_T_C = 27.0
 R55_STAND_IN_FLOW_KMOL_H = 0.13
-"""R55's own stand-ins for a stream that its readings do not name, in place of the
-defaults of ``raw_for``."""
 
 
 def general_settings(folder):
-    """The shipped general template, passed to ``loaded_template`` explicitly (its default
-    is the cs4 bench workbook), with R55's made-up run inputs and heating values in the
-    temporary copy only, loaded through C0: the engines' frozen settings."""
     from sketch2sim.optim.settings import TEMPLATE_PATH
 
     rows = [
@@ -2381,8 +2125,6 @@ def reactor_plan_of(module):
 
 
 def r55_point(engine, *, temperatures, pressures, default_kPa, flows, duties, powers, product):
-    """A point of R55: every read of the engine's plan from R55's own readings, and R55's
-    stand-ins where they name no stream (no default reading of ``raw_for`` is used)."""
     reads = list(engine.read_plan())
     stand_in_t = {
         e["name"]: R55_STAND_IN_T_C
@@ -2403,8 +2145,6 @@ def r55_point(engine, *, temperatures, pressures, default_kPa, flows, duties, po
 
 
 def small_point(engine):
-    """The small plant's readings (``a_s2_helpers``' SMALL_* constants), with R55's own
-    made-up values where the match check of the ruling's point 12 named a constant."""
     return r55_point(
         engine,
         temperatures={**h.SMALL_T, "Gas out": 151.0, "Gas product": 49.0},
@@ -2418,8 +2158,6 @@ def small_point(engine):
 
 
 def reactor_point(engine):
-    """The small reactor plant's readings (REACTOR_* constants), with R55's own made-up
-    values where the match check named a constant."""
     return r55_point(
         engine,
         temperatures={**h.REACTOR_T, "Converted": 153.0},
@@ -2432,15 +2170,6 @@ def reactor_point(engine):
 
 
 def test_the_chain_engine_equals_the_bench_engine_off_cs4s_shape_and_workbook(tmp_path):
-    """Review R55: D1's one comparison also off cs4's shape, tags and bench workbook, on
-    the two invented plants (the small plant has no bed, and a held bed needs one). On the
-    shipped general template (with made-up run inputs and heating values), the chain's
-    engine gives the bench engine's outputs, but for the purge potential (D6) and the
-    strict path beside: on the small plant with the utilities given, a credited stream and
-    given material classes, and on the small reactor plant with a bed held at the base
-    folder's volume and a scale factor, at two points each. The credit is taken off the
-    small plant's OpEx. The comparison fails when the copied branch of ``cost_engine.py``
-    for any of these four inputs is changed."""
     from sketch2sim.optim import cost_engine
 
     settings = general_settings(tmp_path)
@@ -2477,7 +2206,7 @@ def test_the_chain_engine_equals_the_bench_engine_off_cs4s_shape_and_workbook(tm
                 for engine in (bench, chain)
             )  # fmt: skip
             assert_the_chain_engine_equals_the_bench_engine(chain, bench, b_out, c_out)
-            assert "plan" not in c_out["flags"]  # the utilities were given
+            assert "plan" not in c_out["flags"]
             if plan_of is small_plan_of:
                 assert c_out["e2_breakdown"]["screening_material_basis"] == "given"
                 assert c_out["metrics"]["opex_MUSD_y"] is not None, c_out["flags"]
@@ -2486,8 +2215,6 @@ def test_the_chain_engine_equals_the_bench_engine_off_cs4s_shape_and_workbook(tm
             else:
                 item = c_out["e2_breakdown"]["capex_screening_items"]["CONVERTER"]
                 assert item["size"] == pytest.approx(h.REACTOR_BED_VOLUME_M3 * scale)
-    # The credited stream's heating value at the fuel price is taken off the small plant's
-    # OpEx: the same point without the credited stream costs that credit more.
     credit = first_small["e2_breakdown"]["credit_MUSD_y"]
     assert set(credit) == {"GAS"} and credit["GAS"] > 0, credit
     plain = cost_engine.MetricsEngine(
@@ -2502,14 +2229,7 @@ def test_the_chain_engine_equals_the_bench_engine_off_cs4s_shape_and_workbook(tm
     )
 
 
-# -- E1's plausibility bound, K = 100 (amendment 47; Haochen's word of 3 Dec 2026) ------
-#
-# On the fake plant of `test_evaluator` with its stub cost engine, whose energy per tonne
-# is set before each evaluation. Every number is made up.
-
-
 def energy_engine():
-    """The stub cost engine of `test_evaluator`, its ``energy_GJ_t`` set by the test."""
     from . import test_evaluator as plant
 
     class Engine(plant.StubEngine):
@@ -2525,8 +2245,6 @@ def energy_engine():
 
 
 def bound_plant(tmp_path, *, base_energy=2.0, **kw):
-    """E1 on the fake plant with the energy stand-in, and its base row evaluated with
-    ``base_energy`` (None: the engine gives no energy for it)."""
     from . import test_evaluator as plant
 
     engine = energy_engine()
@@ -2537,7 +2255,6 @@ def bound_plant(tmp_path, *, base_energy=2.0, **kw):
 
 
 def at(e, engine, energy, *, origin="screening", **x):
-    """One row at a moved x (H101_Tout 630 when no variable is named) with ``energy``."""
     from . import test_evaluator as plant
 
     engine.energy = energy
@@ -2545,7 +2262,6 @@ def at(e, engine, energy, *, origin="screening", **x):
 
 
 def check(e, engine, energy, origin, verifies):
-    """One check row of ``verifies`` with ``energy``."""
     engine.energy = energy
     return e.evaluate(e.check_request(origin, verifies)).row
 
@@ -2577,9 +2293,7 @@ def test_the_bound_keeps_k_times_the_base_and_fails_a_point_above_it(tmp_path):
         "ratio": above / 2.0,
     }
     assert gate["energy_bound"]["ratio"] > 100.0
-    # the rest of the gate record stays as the gate wrote it
     assert isinstance(gate["slacks"], dict) and isinstance(gate["hidden"], dict)
-    # no objective value; the reads, the scale factor and E2's breakdown kept as evidence
     assert failed["metrics"] is None and failed["derived"] is None
     assert isinstance(failed["raw"], dict) and failed["raw"]["duties_kW"]
     assert failed["scale_factor"] > 0 and failed["e2_breakdown"] is not None
@@ -2588,7 +2302,6 @@ def test_the_bound_keeps_k_times_the_base_and_fails_a_point_above_it(tmp_path):
 def test_the_base_row_is_exempt_and_a_check_of_it_is_compared(tmp_path, monkeypatch):
     from sketch2sim.optim import evaluator as ev
 
-    # A stored base value far below the base row's own: only the origin exempts it.
     real = ev._energy_bound_base
     monkeypatch.setattr(ev, "_energy_bound_base", lambda rows, case: ({"eval_id": 0}, 1e-9))
     _, e, engine, base = bound_plant(tmp_path, base_energy=1e6)
@@ -2670,9 +2383,6 @@ def test_the_one_in_ten_stop_does_not_count_the_label(tmp_path):
 
 
 def test_the_bounds_label_replaces_sizing_failed_and_leaves_other_failures():
-    """A point the estimate could not price and whose energy is above K takes the bound's
-    label (so the one-in-ten stop does not count it), with its sizing reasons kept; a row
-    that failed stage 1 is left as it is."""
     from types import SimpleNamespace
 
     from sketch2sim.optim import evaluator as ev
@@ -2771,7 +2481,7 @@ def test_a_resumed_e1_and_its_checks_take_the_base_value_from_the_stored_base_ro
     _, e, engine, base = bound_plant(tmp_path, base_energy=2.0, folder=folder)
     with e:
         kept = at(e, engine, 150.0, H101_Tout=630.0)
-    engine = energy_engine()  # a new E1 on the same search folder: the resume
+    engine = energy_engine()
     _, again = plant.build(tmp_path, metrics_engine=engine, folder=folder)
     with again:
         engine.energy = 7.0
@@ -2788,11 +2498,6 @@ def test_a_resumed_e1_and_its_checks_take_the_base_value_from_the_stored_base_ro
 
 
 def test_the_bound_raises_e1s_own_version_so_a_chain_search_gets_a_new_id(monkeypatch):
-    """47.2, item 7, with Haochen's word on the pins (3 Dec 2026, about 18:29): the bound
-    can change a row, so E1's own ``EVALUATION_CODE_VERSION`` rises from "3" to "4". A
-    workbook that no registered costing labels, as a chain search's, takes it, and its
-    search id moves: a search begun on a build without the bound is not resumed on a build
-    with it."""
     from sketch2sim.optim import evaluator as ev
 
     from . import test_evaluator as plant
@@ -2808,21 +2513,7 @@ def test_the_bound_raises_e1s_own_version_so_a_chain_search_gets_a_new_id(monkey
     assert before.search_id != now.search_id
 
 
-# -- E1's planned restart of HYSYS before a reopen (amendment 59, 59.4, items 3 and 4) ---------
-# On the fake plant of `test_evaluator`. The session's part is built in `hysys/session.py`
-# by another stream; the stand-in session here has only the two names agreed for it, with
-# the agreed answers. Every number is made up.
-
-
 def recycling_session():
-    """A stand-in session class with the two names agreed for the session's part.
-    ``opens_since_start``: the cases opened since the last start. ``recycle()``: True when
-    the own process was ended and a new one started; False, with nothing done, when the own
-    process is not found running; otherwise what ``restart()`` raises. An error set in
-    ``stand_in_fail`` makes the next recycle end the own process and raise it in place of
-    the start; ``stand_in_recycled`` keeps the count at each recycle that went ahead. The
-    count is the stand-in's own, also in a build whose session keeps one (that session's
-    writes to it are ignored), so the tests read the same in every build."""
     from sketch2sim.optim.hysys import HysysSession
 
     class RecyclingSession(HysysSession):
@@ -2838,7 +2529,7 @@ def recycling_session():
 
         @opens_since_start.setter
         def opens_since_start(self, value):
-            pass  # a build's own session keeps a count too: the stand-in's governs
+            pass
 
         def start(self):
             super().start()
@@ -2864,10 +2555,6 @@ def recycling_session():
 
 
 def recycle_plant(tmp_path, monkeypatch, k=None, **kw):
-    """E1 on the fake plant, made by `test_evaluator`'s ``build``. ``k`` None: the session
-    of today, without the two names. ``k`` "built": the stand-in session, with E1's
-    ``RECYCLE_AFTER_OPENS`` as built. A number: the stand-in session, with E1's constant set
-    to it for the test. Returns the backend, E1 and the session."""
     from sketch2sim.optim import evaluator as ev
 
     from . import fake_hysys as fake
@@ -2894,8 +2581,6 @@ def recycle_plant(tmp_path, monkeypatch, k=None, **kw):
 
 
 def metric_engine():
-    """The stub cost engine of `test_evaluator`, with one more metric ``m`` that the test
-    sets before each row (the drift check compares it)."""
     from . import test_evaluator as plant
 
     class Engine(plant.StubEngine):
@@ -2911,7 +2596,6 @@ def metric_engine():
 
 
 TIME_FIELDS = ("solve_s",)
-"""A row's fields that hold times: the only fields a planned restart may change."""
 
 
 def without_times(row):
@@ -2919,7 +2603,6 @@ def without_times(row):
 
 
 def saved_cases(backend):
-    """The cases the fake holds in the search folder's verified folder, by file name."""
     from sketch2sim.optim import evaluator as ev
 
     return {
@@ -2930,10 +2613,6 @@ def saved_cases(backend):
 
 
 def recycle_sequence(tmp_path, monkeypatch, k):
-    """One request sequence on the fake plant: warm rows, a failed row, check rows, a drift
-    check that turns E1 cold, cold rows, and verify rows with their saved cases. Returns
-    the backend, E1, the session, the rows, the backend's calls in each `_prepare`, and
-    the search id."""
     from . import test_evaluator as plant
 
     engine = metric_engine()
@@ -2953,32 +2632,26 @@ def recycle_sequence(tmp_path, monkeypatch, k):
 
     monkeypatch.setattr(e, "_prepare", watched)
     with e:
-        run(1.0, e.base_request())  # 1: the first open of the process
-        run(2.0, plant.moved(e, origin="init", H101_Tout=630.0))  # 2: warm
-        run(2.0, plant.moved(e, origin="init", H101_Tout=631.0))  # 3: warm
+        run(1.0, e.base_request())
+        run(2.0, plant.moved(e, origin="init", H101_Tout=630.0))
+        run(2.0, plant.moved(e, origin="init", H101_Tout=631.0))
         backend.regions = (plant.region("column_cap"),)
-        run(2.0, plant.moved(e, origin="init", H101_Tout=632.0))  # 4: fails
+        run(2.0, plant.moved(e, origin="init", H101_Tout=632.0))
         backend.regions = ()
-        run(2.0, plant.moved(e, origin="init", H101_Tout=633.0))  # 5: reopens after 4
-        run(2.0, e.check_request("verify", 2))  # 6: a check, its case saved
-        run(2.0, e.check_request("eps_pair", 3))  # 7: a check
-        run(100.0, plant.moved(e, origin="densify", H101_Tout=634.0))  # 8: warm
-        run(1.5, e.check_request("drift_check", 1))  # 9: drifts, E1 turns cold
-        run(100.0, plant.moved(e, origin="densify", H101_Tout=635.0))  # 10: cold
-        run(100.0, plant.moved(e, origin="densify", H101_Tout=636.0))  # 11: cold
-        run(100.0, e.check_request("verify", 10))  # 12: a check, its case saved
+        run(2.0, plant.moved(e, origin="init", H101_Tout=633.0))
+        run(2.0, e.check_request("verify", 2))
+        run(2.0, e.check_request("eps_pair", 3))
+        run(100.0, plant.moved(e, origin="densify", H101_Tout=634.0))
+        run(1.5, e.check_request("drift_check", 1))
+        run(100.0, plant.moved(e, origin="densify", H101_Tout=635.0))
+        run(100.0, plant.moved(e, origin="densify", H101_Tout=636.0))
+        run(100.0, e.check_request("verify", 10))
         search_id = e.search_identity.search_id
     return backend, e, session, rows, prepares, search_id
 
 
 @pytest.mark.parametrize("k", [1, 3])
 def test_planned_restarts_change_no_row_and_no_saved_case(tmp_path, monkeypatch, k):
-    """A-S2's proof (b) 1 for amendment 59, 59.4: one request sequence with a planned
-    restart before every reopen that comes anyway (k = 1, the strongest case) or before
-    some (k = 3), against the session of today. The rows are equal field by field but the
-    times, so are the saved cases and the number of opens. Every planned restart quits the
-    old process and is followed by the open of ``base.hsc`` in the same `_prepare`; none
-    comes before a warm row; none writes a G1 event; the search id stays."""
     from sketch2sim.optim import evaluator as ev
 
     from . import fake_hysys as fake
@@ -2988,16 +2661,12 @@ def test_planned_restarts_change_no_row_and_no_saved_case(tmp_path, monkeypatch,
     backend, e, session, rows, prepares, search_id = recycle_sequence(
         tmp_path / "planned", monkeypatch, k
     )
-    # the sequence holds what it is meant to hold
     assert [row["gate"]["status"] for row in rows].count("failed") == 1
     assert rows[3]["gate"]["status"] == "failed" and rows[8]["warm_start_noise"] is True
     assert e.cold and sorted(saved_cases(backend)) == ["10.hsc", "2.hsc"]
-    # planned restarts ran, each after k opens at least
     opens = plant.opens(backend)
     assert session.stand_in_recycled and min(session.stand_in_recycled) >= k
     assert len(session.stand_in_recycled) == (opens - 1 if k == 1 else 2)
-    # each in a `_prepare` that quits the old process and then opens base.hsc, and solves
-    # nothing; a `_prepare` that opens nothing starts and quits nothing
     base, with_start = fake._key(plant.BASE), 0
     for calls in prepares:
         kinds = [call.kind for call in calls]
@@ -3010,7 +2679,6 @@ def test_planned_restarts_change_no_row_and_no_saved_case(tmp_path, monkeypatch,
             assert "quit" in kinds[:at] and "solve" not in kinds
             assert [call.value for call in calls[at:] if call.kind == "open"] == [base]
     assert with_start == len(session.stand_in_recycled)
-    # nothing else changes
     assert [without_times(row) for row in rows] == [without_times(row) for row in rows_old]
     assert saved_cases(backend) == saved_cases(old)
     assert opens == plant.opens(old)
@@ -3021,9 +2689,6 @@ def test_planned_restarts_change_no_row_and_no_saved_case(tmp_path, monkeypatch,
 def test_the_built_planned_restart_comes_before_the_reopen_after_25_opens(
     tmp_path, monkeypatch
 ):
-    """K is one named constant, 25, not a key of the workbook: with E1 cold, every row
-    reopens, and the session started once has its first planned restart before the
-    twenty-sixth open, and no other."""
     from sketch2sim.optim import evaluator as ev
 
     from . import test_evaluator as plant
@@ -3045,10 +2710,6 @@ def test_the_built_planned_restart_comes_before_the_reopen_after_25_opens(
 def test_a_planned_restart_whose_start_fails_hands_over_to_g1s_restart(
     tmp_path, monkeypatch, error
 ):
-    """A planned restart whose start is refused or times out leaves no application, and
-    `_prepare`'s branch for a dead session runs G1's restart in the same `_prepare`, with
-    its event and its count; the row is solved on the new process at its first attempt
-    (a timeout's one retry, B7, is not spent on it)."""
     from sketch2sim.optim import hysys
 
     from . import test_evaluator as plant
@@ -3071,7 +2732,7 @@ def test_a_planned_restart_whose_start_fails_hands_over_to_g1s_restart(
         monkeypatch.setattr(e, "_prepare", watched)
         row = e.evaluate(e.check_request("verify", 2)).row
     assert session.stand_in_recycled == [1] and row["gate"]["status"] == "ok"
-    assert prepares == [["quit", "start", "setting", "open"]]  # G1's start and reopen
+    assert prepares == [["quit", "start", "setting", "open"]]
     (event,) = row["g1_events"]
     assert (event["event"], event["trigger"], event["outcome"]) == (
         "restart", "session_unavailable", "reopened",
@@ -3083,8 +2744,6 @@ def test_a_planned_restart_whose_start_fails_hands_over_to_g1s_restart(
 def test_a_planned_restart_that_cannot_end_the_old_process_is_the_error_exit(
     tmp_path, monkeypatch
 ):
-    """A SessionError that says the own process could not be ended is not caught: the run
-    ends in the error exit (A9b), with no row and no G1 restart."""
     from sketch2sim.optim.hysys import SessionError
 
     from . import test_evaluator as plant
@@ -3101,9 +2760,6 @@ def test_a_planned_restart_that_cannot_end_the_old_process_is_the_error_exit(
 
 
 def test_a_process_gone_before_a_planned_restart_is_the_crash_of_today(tmp_path, monkeypatch):
-    """The own process dies between rows, and the next row reopens with a planned restart
-    due: the session finds no process of its own and does nothing (False), and the reopen
-    meets the crash as today, with the same row and the same G1 events."""
     from . import test_evaluator as plant
 
     rows, recycled = {}, None
@@ -3125,8 +2781,6 @@ def test_a_process_gone_before_a_planned_restart_is_the_crash_of_today(tmp_path,
 
 
 def test_the_ladders_reopen_never_has_a_planned_restart(tmp_path, monkeypatch):
-    """G2's ladder reopens through `_open`, not through `_prepare`: no planned restart in a
-    ladder, even with one due before every reopen."""
     from . import test_evaluator as plant
 
     seen = {}
@@ -3147,9 +2801,6 @@ def test_the_ladders_reopen_never_has_a_planned_restart(tmp_path, monkeypatch):
 
 
 def test_no_planned_restart_without_its_conditions(tmp_path, monkeypatch):
-    """A planned restart is due only before a reopen that comes anyway, on a session whose
-    application is there and that offers an int count of at least K and a callable
-    ``recycle``, each read once, and never before M2's first E1 point is admitted."""
     from types import SimpleNamespace
 
     from sketch2sim.optim import evaluator as ev
@@ -3157,30 +2808,30 @@ def test_no_planned_restart_without_its_conditions(tmp_path, monkeypatch):
     from . import test_evaluator as plant
 
     backend, e, session = recycle_plant(tmp_path, monkeypatch, 1)
-    stand_in = type(session)  # its count is a property of the class
+    stand_in = type(session)
     with e:
         e.evaluate(e.base_request())
         e.evaluate(plant.moved(e, origin="init", H101_Tout=630.0))
         assert e._state == "warm" and session.opens_since_start == 1
-        assert e._planned_restart(False) is None  # a warm row: no reopen comes
-        assert e._planned_restart(True) == session.recycle  # a check row: one is due
+        assert e._planned_restart(False) is None
+        assert e._planned_restart(True) == session.recycle
         for target, name, value in (
-            (ev, "RECYCLE_AFTER_OPENS", 2),  # the count below K
-            (stand_in, "opens_since_start", True),  # a bool is no count
+            (ev, "RECYCLE_AFTER_OPENS", 2),
+            (stand_in, "opens_since_start", True),
             (stand_in, "opens_since_start", 1.0),
             (stand_in, "opens_since_start", None),
-            (session, "recycle", None),  # no method
+            (session, "recycle", None),
             (session, "recycle", 1),
-            (session, "app", None),  # no application: G1's branch, not a planned restart
-            (e, "_first_e1_point", object()),  # M2's first E1 point not admitted
-            (e, "session", SimpleNamespace(  # a session with neither name
+            (session, "app", None),
+            (e, "_first_e1_point", object()),
+            (e, "session", SimpleNamespace(
                 app=session.app, case=session.case, case_path=session.case_path)),
         ):  # fmt: skip
             with monkeypatch.context() as patch:
                 patch.setattr(target, name, value)
                 assert e._planned_restart(True) is None, (name, value)
         with monkeypatch.context() as patch:
-            patch.delattr(stand_in, "opens_since_start")  # a session without the count
+            patch.delattr(stand_in, "opens_since_start")
             assert e._planned_restart(True) is None
         assert e._planned_restart(True) == session.recycle
         assert session.stand_in_recycled == []

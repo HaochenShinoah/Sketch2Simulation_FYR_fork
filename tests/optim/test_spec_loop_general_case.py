@@ -27,15 +27,13 @@ from .standin_fork_build import (
 
 CASE = "neutral"
 TWO = ("Alpha", "Beta")
-THREE = ("Alpha", "Gamma", "Beta")  # Gamma listed before Beta on purpose
+THREE = ("Alpha", "Gamma", "Beta")
 Z_TWO = {"Alpha": 0.38, "Beta": 0.62}
 Z_THREE = {"Alpha": 0.38, "Gamma": 0.20, "Beta": 0.42}
-BOILING_C = {"Alpha": 20.0, "Beta": 70.0, "Gamma": 120.0}  # made up
-WEIGHTS = {"Alpha": 50.0, "Beta": 60.0, "Gamma": 70.0}  # made up, kg/kgmole
-CONDENSER_GOAL_C = 40.0  # made up: the goal the stand-in's HYSYS holds by itself
+BOILING_C = {"Alpha": 20.0, "Beta": 70.0, "Gamma": 120.0}
+WEIGHTS = {"Alpha": 50.0, "Beta": 60.0, "Gamma": 70.0}
+CONDENSER_GOAL_C = 40.0
 BASIS_RUN_ID = "20261202T000000Z-neutral0"
-
-# -- the fork's build, in the template's form (read by d0_driver.read_fork_build) --------
 
 SCRIPT_HEAD = '''"""The neutral stand-in of the fork's generated script (helpers left out)."""
 TYPES = {
@@ -81,8 +79,6 @@ def neutral_script() -> str:
 
 
 def neutral_ir() -> tuple[dict, dict]:
-    """The fork's ``step7_unit_view.json`` and ``step9_topology.json`` of the build (no
-    unit folded into the column)."""
     ends: dict[str, dict[str, Any]] = {
         k: {"from": None, "to": None} for k, _ in STREAMS
     }
@@ -140,7 +136,6 @@ def neutral_ir() -> tuple[dict, dict]:
 
 
 def neutral_inventory(components: tuple[str, ...]) -> dict:
-    """The build as ``StandinHysys`` holds it (D0's stand-in HYSYS)."""
     operations = []
     for key, name, kind in UNITS:
         if kind == "column_distillation":
@@ -182,7 +177,6 @@ def neutral_inventory(components: tuple[str, ...]) -> dict:
 
 
 def neutral_columns() -> dict:
-    """``StandinHysys``'s column: the fork built 8 trays fed on tray 4 (made up)."""
     return {
         "N-Q1": {
             "tray_section": "Main Tower",
@@ -196,8 +190,6 @@ def neutral_columns() -> dict:
 
 
 def neutral_basis(components: tuple[str, ...]) -> dict:
-    """The basis block (``STRUCTURE.md`` 4.3), in place of stage basis: the package SRK,
-    the heater's energy stream, 12 stages fed on stage 6 (made up)."""
     return {
         "format": "s2s-basis-block-1",
         "package": "SRK",
@@ -232,10 +224,6 @@ def neutral_sheet(
     product: str = "Alpha",
     heater_outlet_C: float | None = 85.0,
 ) -> dict:
-    """The answer sheet (``s2s-answers-1``). The feed W1: 30 C, 300 kPa absolute,
-    100 kmol/h, the mole fractions ``z``; the heater's outlet 85 C; the overhead vapour
-    W4 at 250 kPa absolute; the column's pressure drop 15 kPa; the product ``product`` in
-    W3 at 0.95 (mole). All made up."""
     z = dict(Z_TWO if z is None else z)
     here = {"kind": "case", "label": CASE}
     feed = {"kind": "stream", "label": "W1", "role": "feed"}
@@ -314,13 +302,7 @@ def neutral_sheet(
     return sheet
 
 
-# -- the stand-ins of the command ------------------------------------------------------------
-
-
 def fork_build(components: tuple[str, ...]):
-    """The fork stage of the stand-in: the generated script, the built case, the IR and,
-    in place of stage basis, the basis block."""
-
     def build(folder, image, log) -> None:
         folder.fork_output_dir.mkdir(parents=True, exist_ok=True)
         folder.fork_log_dir.mkdir(parents=True, exist_ok=True)
@@ -344,7 +326,6 @@ def fork_build(components: tuple[str, ...]):
 
 
 def d0_world(components: tuple[str, ...]):
-    """D0's stand-in HYSYS holding the neutral build, and a session factory on it."""
     world = StandinHysys(neutral_inventory(components), columns=neutral_columns())
 
     def factory(log):
@@ -369,10 +350,6 @@ class Reflux:
 
 
 class CaseBasisStandIn:
-    """Stands in for ``case_basis`` with the signatures the stage calls and made-up
-    arithmetic: alpha = 1 + (Tb_heavy - Tb_light) / 50 K; r_min = 1 / (alpha - 1); the
-    reflux ratio 1.5 r_min. It records each call."""
-
     def __init__(self) -> None:
         self.calls: list[tuple] = []
 
@@ -387,8 +364,6 @@ class CaseBasisStandIn:
 
 
 def seed_from(record: dict[str, Any]):
-    """Build D0's operations in the loop's stand-in (the column is the stand-in's own)."""
-
     def seed(fake: FakeSpecFlowsheet) -> None:
         for name, op in record["structure_operations"].items():
             for streams in op["ports"].values():
@@ -412,10 +387,6 @@ def seed_from(record: dict[str, Any]):
 
 
 def loop_specs(record: dict[str, Any], condenser_goal_C: float | None) -> tuple:
-    """The column's specifications in the loop's stand-in (name, type, goal, active,
-    unit): the template's start-up set on, with its overhead vapour rate (the template of
-    a partial condenser), D0's two specifications off, by the names D0's record gives,
-    and the condenser temperature off, holding ``condenser_goal_C`` as its own goal."""
     d0_specs = record["columns"]["Q1"]["specs"]
     return (
         ("Reflux Ratio", "clmrefluxspec", None, True, ""),
@@ -436,7 +407,6 @@ def neutral_chain(
     product: str = "Alpha",
     condenser_goal_C: float | None = CONDENSER_GOAL_C,
 ) -> SimpleNamespace:
-    """Stages ``fork`` and ``d0`` run on the neutral case; the loop's stand-ins ready."""
     protected_dir = tmp_path / "protected"
     protected_dir.mkdir()
     protected = {}
@@ -476,9 +446,6 @@ def neutral_chain(
         "--marker",
         str(marker),
         "--deadline-min",
-        # round 0 holds five writes under the release deadline of 240 s (the row
-        # RELEASE-S: amendment 127, 127.3, item 5 (b)), 1620 s with its save: more
-        # than the 1500 s that 40 minutes leave after the end reserve
         "60",
         "--fake",
     ]
@@ -498,7 +465,6 @@ def neutral_chain(
     )
     basis = CaseBasisStandIn()
     hooks.loop = {
-        # no run_agent: the agents are off, and the fill is the fallback's
         "session_factory": lambda log: fake.session(log=log),
         "case_basis": basis,
         "properties": lambda session, names: {
@@ -544,19 +510,11 @@ def chain(tmp_path):
     return neutral_chain(tmp_path)
 
 
-# -- the tests ----------------------------------------------------------------------------
-
-
 def test_the_stage_builds_the_neutral_case_to_built_hsc_and_the_export(chain):
-    """Rule: the short order of ``STRUCTURE.md`` 6.1 without a reaction part (``round0``,
-    ``column``, ``open_loop``, ``done``; ``stage.stop_on_other_order``), each passed
-    part saving its checkpoint, the build ending at ``built.hsc``, ``export/`` and
-    ``loop_result.json`` (4.6), here on a case of one heater and one column."""
     code, out = _run_loop(chain)
     assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
     result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
     assert result["solved"] and result["active_pair"] == ["purity", "reflux_ratio"]
-    # the agents off: no call, and the fixed menu (STRUCTURE.md 6.5, case (a))
     assert result["free_rounds"] == "off" and result["calls_used"] == 0
     assert result["rounds"] == 0
     rounds = _jsonl(out / "rounds.jsonl")
@@ -581,7 +539,6 @@ def test_the_stage_builds_the_neutral_case_to_built_hsc_and_the_export(chain):
         "base_reads.json",
     }
     gate_inputs = json.loads((out / "export" / "gate_inputs.json").read_text("utf-8"))
-    # the product as the sheet gives it: W3 (N3), Alpha at 0.95
     assert gate_inputs["product"]["stream"] == "N3"
     assert gate_inputs["pin"]["value"] == pytest.approx(0.95)
     assert gate_inputs["recycles"] == []
@@ -589,20 +546,11 @@ def test_the_stage_builds_the_neutral_case_to_built_hsc_and_the_export(chain):
 
 
 def test_round_0_fills_the_slots_from_the_sheet_and_defaults_csv(chain):
-    """Rule: the fill without the agents (``values_agent.fallback_fill``): each slot
-    takes its answer (``case.answers_by_slot``), else its DEFAULT row of
-    ``defaults.csv``; one slot of each group; a slot left with neither is a question.
-    Round 0 writes every filled value but the column's specifications
-    (``STRUCTURE.md`` 6.1), after the column's preparation: its start cap, and every
-    specification off, so that the column runs none during the pre-round. Round 0's
-    action writes the preparation under part ``column``, round 0, by rule, as on
-    Wednesday's run (B-S1's request 4, option (a))."""
     code, out = _run_loop(chain)
     assert code == command.EXIT["ok"]
     proposals = _jsonl(out / "proposals.jsonl")
     round0 = [w for w in proposals if w["part"] == "round0"]
     assert round0 and all(w["source"] != "repair" for w in round0)
-    # the preparation comes before round 0's values; the column step's own comes after
     first_value = min(w["written_seq"] for w in round0)
     prepared = [
         w
@@ -614,7 +562,6 @@ def test_round_0_fills_the_slots_from_the_sheet_and_defaults_csv(chain):
     assert {(w["round"], w["by"], w["call_id"]) for w in prepared} == {
         (0, "rule", None)
     }
-    # the cap: the row COLUMN-CAP-START, 1000 iterations
     (cap,) = [w for w in prepared if w["slot"] == "cap"]
     assert (cap["object_name"], cap["member"], cap["value"]) == (
         "N-Q1",
@@ -622,8 +569,6 @@ def test_round_0_fills_the_slots_from_the_sheet_and_defaults_csv(chain):
         1000,
     )
     assert cap["ref"] == "COLUMN-CAP-START"
-    # every specification off: the template's five, D0's two and the condenser
-    # temperature, 5 + 2 + 1 = 8
     switched = {w["object_name"]: w["value"] for w in prepared if w["slot"] == "switch"}
     assert switched == {
         f"N-Q1/{name}": False
@@ -642,57 +587,37 @@ def test_round_0_fills_the_slots_from_the_sheet_and_defaults_csv(chain):
     written = [w for w in round0 if w["source"] != "repair"]
     got = {w["slot"]: (w["value"], w["source"], w["ref"]) for w in written}
     assert got == {
-        # the feed W1, each from its answer
         "W1:temperature": (30.0, "answer", "a11"),
         "W1:pressure": (300.0, "answer", "a12"),
         "W1:molar_flow": (100.0, "answer", "a13"),
-        # in the order of D0's components, Alpha then Beta
         "W1:composition": ([0.38, 0.62], "answer", "a14"),
-        # the heater: its pressure drop not answered, so the row HX-DP (41 kPa); its
-        # outlet temperature answered, so the duty of its group is left
         "Q2:pressure_drop": (41.0, "DEFAULT", "HX-DP"),
         "Q2:outlet_temperature": (85.0, "answer", "a17"),
-        # the column: the top from the overhead vapour's pressure; the bottom derived,
-        # top + the column's drop = 250 + 15 = 265 kPa; the condenser's and the
-        # reboiler's drops from their rows (0 kPa each)
         "Q1:top_pressure": (250.0, "answer", "a15"),
         "Q1:bottom_pressure": (265.0, "answer", "a15+a16"),
         "Q1:condenser_pressure_drop": (0.0, "DEFAULT", "CONDENSER-DP"),
         "Q1:reboiler_pressure_drop": (0.0, "DEFAULT", "REBOILER-DP"),
     }
     assert all(w["problems"] == [] for w in written)
-    # each under the fill's caller: without the agents the fallback, under no call
     assert {(w["by"], w["call_id"]) for w in written} == {("fallback", None)}
-    # the partial condenser's temperature has no answer (no reflux drum was folded into
-    # the column) and no row: the one question of the fill
     (fill,) = _events(chain, "fill")
     assert fill["agents"] == "off"
     assert [q["slot"] for q in fill["questions"]] == ["Q1:condenser_temperature"]
 
 
 def test_the_start_pair_is_d_equal_f_z_over_x_d_and_the_reflux_of_the_two_keys(chain):
-    """Rule: the column part's start (``stage`` column action, ``templates.start_pair``):
-    the column feed's flow F and the light key's fraction z read after round 0; the
-    light key is the product's component and the heavy key the component that boils next
-    above it (``stage.keys_of``); alpha from ``case_basis.alpha_from_boiling_points``
-    on the two keys' boiling points at the top pressure; D = F z / x_D; the reflux ratio
-    from ``case_basis.default_reflux(alpha, z, x_D)``."""
     code, out = _run_loop(chain)
     assert code == command.EXIT["ok"]
     start = json.loads((out / "start_pair.json").read_text(encoding="utf-8"))
-    # F: the heater passes W1's 100 kgmole/h to N2; z: Alpha's 0.38; x_D: the purity 0.95
     assert start["feed"] == "N2"
     assert start["flow_kgmole_h"] == pytest.approx(100.0)
     assert start["z_light"] == pytest.approx(0.38)
     assert start["x_distillate"] == pytest.approx(0.95)
-    # Alpha boils at 20 C and Beta, the only other, at 70 C: Beta is the heavy key
     assert start["keys"] == ["Alpha", "Beta"]
     assert start["boiling_points_C"] == {"Alpha": 20.0, "Beta": 70.0}
     assert start["top_kPa"] == pytest.approx(250.0)
-    # the stand-in: alpha = 1 + (70 - 20) / 50 = 2; r_min = 1 / (2 - 1) = 1; R = 1.5
     assert start["alpha"] == pytest.approx(2.0)
     assert start["reflux_ratio"] == pytest.approx(1.5)
-    # D = F z / x_D = 100 * 0.38 / 0.95 = 38 / 0.95 = 40 kgmole/h
     assert start["distillate_kgmole_h"] == pytest.approx(40.0)
     assert start["rules"] == {
         "distillate_rate": "D = F z / x_D",
@@ -704,7 +629,6 @@ def test_the_start_pair_is_d_equal_f_z_over_x_d_and_the_reflux_of_the_two_keys(c
     assert reflux and all(c[1:] == pytest.approx((2.0, 0.38, 0.95)) for c in reflux), (
         reflux
     )
-    # the two start goals go through the door with the rule as their origin
     goals = {
         w["slot"]: (w["value"], w["source"], w["ref"])
         for w in _jsonl(out / "proposals.jsonl")
@@ -716,22 +640,16 @@ def test_the_start_pair_is_d_equal_f_z_over_x_d_and_the_reflux_of_the_two_keys(c
 
 
 def test_a_partial_condenser_without_an_answer_keeps_hysys_own_temperature(chain):
-    """Rule: ``keep_hysys_default`` (``STRUCTURE.md`` section 8; ``column_step``): a
-    partial condenser whose temperature is neither answered nor derived keeps the goal
-    HYSYS holds; the step reads it, logs it and writes no goal. The condenser
-    temperature is on with each pair: a partial condenser takes three specifications
-    (the stand-in's ``COLUMN_DOF``)."""
     code, out = _run_loop(chain)
     assert code == command.EXIT["ok"]
     (kept,) = _events(chain, "keep_hysys_default")
     assert kept == {
         **kept,
         "spec": "Condenser Temperature",
-        "goal_C": CONDENSER_GOAL_C,  # the stand-in's own 40 C
+        "goal_C": CONDENSER_GOAL_C,
     }
     written = _jsonl(out / "proposals.jsonl")
     condenser = [w for w in written if w["object_name"] == "N-Q1/Condenser Temperature"]
-    # only switched (off for the pre-round, on with each pair), never given a goal
     assert condenser and {w["member"] for w in condenser} == {"IsActive"}
     on = {
         pair: sorted(
@@ -742,13 +660,11 @@ def test_a_partial_condenser_without_an_answer_keeps_hysys_own_temperature(chain
         for pair in ("pair:reflux_ratio+distillate_rate", "pair:purity+reflux_ratio")
     }
     assert on == {
-        # the start pair and the condenser temperature: 2 + 1 = 3
         "pair:reflux_ratio+distillate_rate": [
             "Condenser Temperature",
             "Distillate Rate",
             "Reflux Ratio",
         ],
-        # the final pair (purity with the reflux ratio) and the condenser temperature
         "pair:purity+reflux_ratio": [
             "Alpha Purity",
             "Condenser Temperature",
@@ -760,10 +676,6 @@ def test_a_partial_condenser_without_an_answer_keeps_hysys_own_temperature(chain
 
 
 def test_a_condenser_goal_hysys_does_not_know_ends_the_build_unsolved(tmp_path):
-    """Rule: under ``keep_hysys_default`` a goal that HYSYS does not know is the step's
-    stop ``condenser_temperature_unknown``; the column part fails, and with the agents
-    off the fixed menu runs (``STRUCTURE.md`` 6.5: reset and run, raise the cap once,
-    stop): the build ends unsolved, with no ``built.hsc``."""
     chain = neutral_chain(tmp_path, condenser_goal_C=None)
     code, out = _run_loop(chain)
     assert code == command.EXIT["unsolved"]
@@ -788,11 +700,6 @@ def test_a_condenser_goal_hysys_does_not_know_ends_the_build_unsolved(tmp_path):
 
 
 def test_a_product_with_nothing_boiling_above_it_is_the_stop_no_heavy_key(tmp_path):
-    """Rule: ``stage.keys_of``: the heavy key is the component that boils next above the
-    product's; when none boils above it, the start pair has no heavy key and the column
-    part fails with a step record named ``no_heavy_key`` (amendment 76, 76.4, item
-    2 (a); the stage once stopped by name). Here the product of W3 is Beta, the heavier
-    of the two (70 C against Alpha's 20 C)."""
     chain = neutral_chain(tmp_path, product="Beta")
     code, out = _run_loop(chain)
     assert code == command.EXIT["unsolved"]
@@ -802,7 +709,6 @@ def test_a_product_with_nothing_boiling_above_it_is_the_stop_no_heavy_key(tmp_pa
     ]
     column = [s for s in steps if s["step"] == "column"]
     assert column and {s["error"]["code"] for s in column} == {"no_heavy_key"}
-    # the stop comes in the column part, after round 0 and before the start pair
     assert not (out / "start_pair.json").exists()
     assert chain.basis.calls == []
     assert not (out / "built.hsc").exists()
@@ -811,27 +717,17 @@ def test_a_product_with_nothing_boiling_above_it_is_the_stop_no_heavy_key(tmp_pa
 def test_with_two_components_heavier_than_the_light_key_the_next_one_is_the_heavy_key(
     tmp_path,
 ):
-    """Rule: ``stage.keys_of`` takes as the heavy key the component that boils NEXT above
-    the light key, by boiling point, not by the components' order nor the heaviest. Of
-    the three, Alpha (20 C) is the product; Beta (70 C) and Gamma (120 C) both boil above
-    it, and Gamma comes first in the sheet's list. The rest of the start is as with two
-    components (``templates.start_pair``)."""
     chain = neutral_chain(tmp_path, THREE, Z_THREE)
     code, out = _run_loop(chain)
     assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
     start = json.loads((out / "start_pair.json").read_text(encoding="utf-8"))
     assert start["keys"] == ["Alpha", "Beta"]
     assert start["boiling_points_C"] == {"Alpha": 20.0, "Beta": 70.0}
-    # alpha = 1 + (70 - 20) / 50 = 2, so R = 1.5 / (2 - 1) = 1.5; with Gamma taken
-    # instead it would be 1 + (120 - 20) / 50 = 3, and R = 1.5 / 2 = 0.75
     assert start["alpha"] == pytest.approx(2.0)
     assert start["reflux_ratio"] == pytest.approx(1.5)
-    # z is Alpha's fraction of the whole feed, 0.38 (not of the two keys alone, which
-    # would be 0.38 / 0.80 = 0.475): D = 100 * 0.38 / 0.95 = 40 kgmole/h
     assert start["z_light"] == pytest.approx(0.38)
     assert start["distillate_kgmole_h"] == pytest.approx(40.0)
     assert ("alpha_from_boiling_points", 20.0, 70.0, 250.0) in chain.basis.calls
-    # the composition written in round 0 follows D0's component order
     order = chain.record["component_order"]
     assert sorted(order) == ["Alpha", "Beta", "Gamma"]
     (comp,) = [
@@ -843,12 +739,6 @@ def test_with_two_components_heavier_than_the_light_key_the_next_one_is_the_heav
 
 
 def test_d0_arguments_on_the_neutral_sheet_and_basis_block(chain):
-    """Rule: ``d0_driver.d0_arguments`` (``STRUCTURE.md`` 4.3), as stage d0 records it in
-    ``d0_driver_<run_id>.json``: the package, the components and the column's stages
-    come from the basis block, never from the sheet; the column's two specifications
-    name the product's component and are drawn on the column product it leaves by; the
-    heater's energy stream takes its utility by ``utility_by_temperature`` from the
-    answered outlet."""
     run_id = chain.record_path.parent.name
     record = json.loads(
         (chain.folder / f"d0_driver_{run_id}.json").read_text(encoding="utf-8")
@@ -872,13 +762,10 @@ def test_d0_arguments_on_the_neutral_sheet_and_basis_block(chain):
                     "draw": "N3",
                 },
             ],
-            # the basis block's 12 stages fed on stage 6, not the fork's 8 and 4
             "stages": 12,
             "feed_stage": 6,
         }
     }
-    # the outlet 85 C + dT_min 10 K = 95 C; the lowest steam of the settings template
-    # with its supply at or above 95 C is LP Steam (160 C)
     assert record["energy_streams"] == {
         "Q2": {
             "utility": "LP Steam",
@@ -901,25 +788,15 @@ def test_d0_arguments_on_the_neutral_sheet_and_basis_block(chain):
 @pytest.mark.parametrize(
     ("outlet_C", "utility", "rule"),
     [
-        # 85 + 10 = 95 <= 160, LP Steam's supply: the lowest steam that reaches it
         (85.0, "LP Steam", "utility_by_temperature"),
-        # 180 + 10 = 190: above LP's 160 and MP's 184, at or below HP's 254
         (180.0, "HP Steam", "utility_by_temperature"),
-        # 250 + 10 = 260: above every steam (HP's 254), so Fired Heat
         (250.0, "Fired Heat", "utility_by_temperature"),
-        # no outlet answered: the heating utility that serves any outlet, Fired Heat,
-        # provisional (utility_without_outlet)
         (None, "Fired Heat", "utility_without_outlet"),
     ],
 )
 def test_d0_arguments_choose_the_heaters_utility_by_its_outlet(
     tmp_path, outlet_C, utility, rule
 ):
-    """Rule: ``d0_driver.utility_for`` (``utility_by_temperature``): a heater takes the
-    steam of the lowest supply temperature at least dT_min above its outlet, else Fired
-    Heat; a heater with no outlet answered takes ``utility_without_outlet``,
-    provisional. The steam rows and dT_min (10 K) are the settings template's; the
-    outlets are made up. Called directly on the neutral build, sheet and basis block."""
     script = tmp_path / d0_driver.SCRIPT_NAME
     script.write_text(neutral_script(), encoding="utf-8")
     build = d0_driver.read_fork_build(script)
@@ -947,7 +824,6 @@ def test_d0_arguments_choose_the_heaters_utility_by_its_outlet(
         utility,
     )
     assert default.get("provisional", False) is (outlet_C is None)
-    # the specifications and stages do not depend on the outlet
     column = arguments.columns["Q1"]
     assert [s["name"] for s in column["specs"]] == ["Alpha Purity", "Alpha Recovery"]
     assert (column["stages"], column["feed_stage"]) == (12, 6)
@@ -956,10 +832,6 @@ def test_d0_arguments_choose_the_heaters_utility_by_its_outlet(
 def test_a_build_whose_status_does_not_read_solved_at_the_end_is_not_saved(
     chain, monkeypatch
 ):
-    """Rule (amendment 74, 74.6, item 1): every part passed, but the case's own status,
-    read just before the save, does not read solved: the build ends unsolved, with the
-    stop ``not_solved_at_save`` and what the status read, and no ``built.hsc``; the
-    event ``loop_end`` logs that end (amendment 82, 82.4, item 8)."""
     seen = []
 
     def not_solved(lookup, plan):
@@ -981,8 +853,6 @@ def test_a_build_whose_status_does_not_read_solved_at_the_end_is_not_saved(
 
 
 def test_the_status_at_the_save_is_none_when_solved_else_what_it_read(monkeypatch):
-    """``stage.unsolved_at_save``: None on a status that reads solved; else the status's
-    record; a read that raises gives its error."""
     solved = UnsolvedReport(
         streams={"S1": {"temperature": True}},
         columns={"C-1": {"converged": True, "degrees_of_freedom": 0}},
@@ -1007,10 +877,6 @@ def test_the_status_at_the_save_is_none_when_solved_else_what_it_read(monkeypatc
 
 
 def test_a_column_feed_not_known_fails_the_column_part_by_its_name(chain, monkeypatch):
-    """Rule (amendment 74, 74.6, item 1): a column feed that is not known as the column
-    part starts no longer ends the stage with a named stop; the part fails with a step
-    record named ``column_feed_unknown``, which says what the status read, and the fixed
-    menu (the agents off) takes the part: the build ends unsolved."""
     monkeypatch.setattr(
         loop_stage, "read_feed", lambda *args, **kwargs: (None, None, {})
     )
@@ -1037,8 +903,6 @@ def test_a_column_feed_not_known_fails_the_column_part_by_its_name(chain, monkey
     ]
     result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
     assert not result["solved"] and not (out / "built.hsc").exists()
-    # the start rule's named stop is the column step's first in the part where the run
-    # ended (82.4, item 8; the review of (p4) to (p7), should-fix 4)
     stop = result["unsolved"]["first_column_stop"]
     assert (stop["code"], stop["part"]) == (loop_stage.COLUMN_FEED_UNKNOWN, "column")
 
@@ -1050,10 +914,7 @@ def _raises(error: Exception):
     return call
 
 
-# each stop of the column's start rule, made by one stand-in: (its code, the name stood
-# in, the stand-in, the id of the question its step record keeps, or None)
 RULE_STOPS = {
-    # the feed holds the product's component alone: no component boils above it
     "no_heavy_key": (
         "read_feed",
         lambda *args, **kwargs: (100.0, 1.0, {"Alpha": 1.0, "Beta": 0.0}),
@@ -1065,7 +926,6 @@ RULE_STOPS = {
         _raises(ValueError("a stand-in's error of the start pair")),
         "q_start_pair",
     ),
-    # a stop of the rule for a product at the bottom, raised where the keys are taken
     "pure_distillate": (
         "keys_of",
         _raises(start_rule.StartRuleError("pure_distillate", "a stand-in's stop")),
@@ -1078,13 +938,6 @@ RULE_STOPS = {
 def test_a_stop_of_the_column_start_rule_fails_the_column_part_by_its_name(
     chain, monkeypatch, code
 ):
-    """Rule (amendment 76, 76.4, item 2 (a)): a stop of the column's start rule (no heavy
-    key in the feed, no filled top pressure, a start pair that cannot be computed, a stop
-    of the rule for a product at the bottom) no longer ends the stage: the part fails with
-    a step record named by the stop's code, which says what the status read and keeps
-    the stop's question, and the fixed menu (the agents off) takes the part; the build
-    ends unsolved. The builder's own call of the step needs no rule (its flat form gives
-    the start pair and its goals)."""
     name, stand_in, question = RULE_STOPS[code]
     monkeypatch.setattr(loop_stage, name, stand_in)
     out_code, out = _run_loop(chain)

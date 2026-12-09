@@ -23,8 +23,6 @@ from sketch2sim.optim.settings import (
 
 from .conftest import FIXED_NOW, WorkbookEditor
 
-# MANIFEST_SCHEMAS.md section 12 (A11b), copied literally: the keys the search
-# identity leaves out, then the four keys the settings hash already leaves out.
 SECTION_12_LEFT_OUT = (
     "run.run_name",
     "run.notes",
@@ -46,7 +44,6 @@ HASH_LEFT_OUT = {"workbook", "workbook_sha256", "read_at", "sha256"}
 FILLED = "blank_rows_filled_by_C11"
 IMPELLER = {"equipment_class": "Agitators, blenders, & mixers: Impeller mixer"}
 
-# Two prices dated outside the cost year 2024: two entries in basis_flags.
 DATED_PRICES = (
     {
         "material": "toluene",
@@ -106,13 +103,7 @@ PURITY_FILL = Fill(
 )
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-
 def leaves(obj, prefix: str = "") -> dict:
-    """Every leaf by path; list items tagged by their key column or their text."""
     out: dict = {}
     if isinstance(obj, dict):
         for key, value in obj.items():
@@ -145,7 +136,6 @@ def last_invocation(runs_root: Path) -> dict:
 
 
 def load_with_fills(path: Path, fills: tuple[Fill, ...]):
-    """Blank each fill's row, load the workbook and apply C1.1's fills."""
     with WorkbookEditor(path) as wb:
         for fill in fills:
             wb.set(*fill.target.split(".", 1), None)
@@ -153,7 +143,6 @@ def load_with_fills(path: Path, fills: tuple[Fill, ...]):
 
 
 def data_rows(path: Path, table_name: str) -> list[tuple]:
-    """The values of a Table's data rows, top to bottom (the file is not saved)."""
     wb = openpyxl.load_workbook(path)
     try:
         ws = next(ws for ws in wb.worksheets if table_name in ws.tables)
@@ -167,7 +156,6 @@ def data_rows(path: Path, table_name: str) -> list[tuple]:
 
 
 def reverse_rows(path: Path, table_name: str) -> None:
-    """Rewrite a Table's data rows bottom to top, formats included (Excel's sort)."""
     with WorkbookEditor(path) as wb:
         ws, table = wb.table(table_name)
         min_col, min_row, max_col, max_row = range_boundaries(table.ref)
@@ -198,7 +186,6 @@ def price_fill(row: dict) -> Fill:
 
 @pytest.fixture
 def dated_workbook(cs4_workbook: Path) -> Path:
-    """cs4 with two price rows dated outside the cost year."""
     with WorkbookEditor(cs4_workbook) as wb:
         for row in DATED_PRICES:
             for column, value in row.items():
@@ -206,15 +193,10 @@ def dated_workbook(cs4_workbook: Path) -> Path:
     return cs4_workbook
 
 
-# ---------------------------------------------------------------------------
-# The search identity and the settings hash
-# ---------------------------------------------------------------------------
-
-
 def test_the_search_identity_leaves_out_exactly_the_keys_of_section_12(cs4_workbook):
     assert sorted(SEARCH_IDENTITY_EXCLUDED) == sorted(SECTION_12_LEFT_OUT)
     paths = set(leaves(load_settings(cs4_workbook, now=FIXED_NOW).data))
-    for key in SECTION_12_LEFT_OUT:  # every listed key has leaves to classify
+    for key in SECTION_12_LEFT_OUT:
         assert any(under(p, key) for p in paths), key
     left_out = {p for p in paths if any(under(p, k) for k in SECTION_12_LEFT_OUT)}
     assert {p for p in paths if in_search_identity(p) is False} == left_out
@@ -260,19 +242,14 @@ def test_the_settings_hash_leaves_out_exactly_four_keys(cs4_workbook):
 
 def test_a_resave_that_changes_the_bytes_keeps_the_settings_hash(cs4_workbook):
     first = load_settings(cs4_workbook, now=FIXED_NOW)
-    with WorkbookEditor(cs4_workbook) as editor:  # layout and properties only
+    with WorkbookEditor(cs4_workbook) as editor:
         column = editor.wb["readme"].column_dimensions["A"]
         column.width = (column.width or 10) + 7
         editor.wb.properties.title = "cs4 settings, re-saved"
     again = load_settings(cs4_workbook, now=FIXED_NOW)
-    assert again.workbook_sha256 != first.workbook_sha256  # the bytes did change
+    assert again.workbook_sha256 != first.workbook_sha256
     assert settings_sha256(again.data) == settings_sha256(first.data)
     assert settings_identity_sha256(again.data) == settings_identity_sha256(first.data)
-
-
-# ---------------------------------------------------------------------------
-# Canonical order
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("table", SORTABLE_TABLES)
@@ -341,11 +318,6 @@ def test_a_correlation_constant_changes_the_hash_and_the_identity(cs4_workbook):
     assert (change.old, change.new, change.in_search_identity) == (3.8511, 3.9, True)
 
 
-# ---------------------------------------------------------------------------
-# The change report through run_c0
-# ---------------------------------------------------------------------------
-
-
 def test_the_change_report_follows_each_rerun(cs4_workbook, image, runs_root):
     first = c0(image, cs4_workbook, runs_root, "r1")
     assert first.report.first and first.report.new_search is None
@@ -388,7 +360,6 @@ def test_the_change_report_follows_each_rerun(cs4_workbook, image, runs_root):
     with WorkbookEditor(cs4_workbook) as wb:
         wb.set("optimizer", "eval_timeout_s", 60)
     back = c0(image, cs4_workbook, runs_root, "r5")
-    # back to the state r3 froze: the latest earlier state with this identity part
     assert back.sha256 == kept.sha256
     assert back.report.returns_to == (kept.sha256, "r3")
     assert back.report.new_search is False
@@ -461,7 +432,6 @@ def test_a_history_state_that_does_not_match_its_name_is_not_the_baseline(
     state = json.loads(history.read_text(encoding="utf-8"))
     state["optimizer"]["seed"]["value"] = 5
     history.write_text(json.dumps(state), encoding="utf-8")
-    # The workbook now matches the edited state: trusting it would hide the change.
     with WorkbookEditor(cs4_workbook) as wb:
         wb.set("optimizer", "seed", 5)
     again = c0(image, cs4_workbook, runs_root, "r2")
@@ -485,7 +455,7 @@ def test_an_excluded_row_typed_after_its_c11_fill_keeps_the_search(
     filled = c0(image, cs4_workbook, runs_root, "r1", fills=(fill,))
     assert filled.data[FILLED] == [fill.target]
 
-    with WorkbookEditor(cs4_workbook) as wb:  # the user types the value C1.1 gave
+    with WorkbookEditor(cs4_workbook) as wb:
         wb.set(sheet, key, fill.value)
     typed = c0(image, cs4_workbook, runs_root, "r2")
     entry = f"{FILLED}[{fill.target}]"

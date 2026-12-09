@@ -25,12 +25,9 @@ REPO = Path(__file__).resolve().parents[2]
 NOTES = "docs/optimization/sprint/progress"
 REHEARSALS = "docs/optimization/sprint/REHEARSALS.md"
 STREAM = re.compile(r"\b([A-Z]-(?:S\d|R|CB))\b")
-"""A stream's name: A-S1, B-S2, C-R, C-CB, P-S1, R-S1 and the like."""
 ADDRESSEE = re.compile(r"\b([A-Z]-(?:S\d|R|CB)|[Cc]ustodian)\b")
-"""The addressee of a request: a stream's name, or the custodian."""
 REQUEST_SECTIONS = ("requests to other streams", "requests")
 WIDTH = 200
-"""Characters of a request or a next step on the screen (the note holds the whole line)."""
 EXIT_OK, EXIT_GIT = 0, 2
 
 
@@ -59,7 +56,6 @@ class Branch:
 
 
 def sections(text: str) -> dict[str, list[str]]:
-    """The lines of each ``## `` section of a note, by its lowered title."""
     found: dict[str, list[str]] = {}
     current = None
     for line in text.splitlines():
@@ -79,8 +75,6 @@ def next_step(text: str) -> str:
 
 
 def requests(text: str, sender: str) -> list[tuple[str, str]]:
-    """``(addressee, line)`` for each line of a requests section that names a stream
-    other than the sender, or the custodian (the first one named)."""
     found = []
     for title, lines in sections(text).items():
         if title not in REQUEST_SECTIONS:
@@ -128,9 +122,6 @@ def _has_path(repo: Path, branch: str, path: str) -> bool:
 
 
 def owner(stream: str, candidates: list[Branch], holds: dict[str, set[str]] | None = None) -> Branch | None:
-    """The newest branch whose name holds the stream's name (``C-R`` in
-    ``sprint/c-r-rehearsal``) and that holds the stream's note (``holds``: the streams
-    whose note each branch holds)."""
     key = stream.lower()
     mine = [
         b
@@ -178,7 +169,6 @@ def render(repo: Path, remote: str, fetched: bool) -> list[str]:
 
 
 def _json_lines(path: Path) -> list[dict]:
-    """The JSON objects of a JSON-lines file, in order; other lines and a missing file give none."""
     if not path.is_file():
         return []
     items = []
@@ -193,14 +183,6 @@ def _json_lines(path: Path) -> list[dict]:
 
 
 def attempt_line(folder: Path) -> str:
-    """Whether a run folder is an attempt (amendment 96, 96.6, item 1): when the last start
-    line of its run_case_log.jsonl has no end line after it, the command still runs (its
-    verdict comes with its end line) or it ended without its records (an exit 1, or a process
-    ended from outside), which counts as an attempt, or, for a --search-only line, the folder
-    counts as one attempt (a search command adds none: 111.5, item 1; worded so by 117.6,
-    item 3); else the key "attempt" of that end line, which run_case.py made from the final
-    state, else the key "attempt" of its level.json (an end line written before the key
-    existed). The exceptions of PLAN.md rule 10 stay Haochen's."""
     folder = Path(folder)
     lines = _json_lines(folder / "run_case_log.jsonl")
     starts = [index for index, item in enumerate(lines) if item.get("event") == "start"]
@@ -235,12 +217,6 @@ def attempt_line(folder: Path) -> str:
 
 
 def commands_line(folder: Path) -> str | None:
-    """A flag when the run folder's run_case_log.jsonl holds more than one start line and a
-    later one is not a --search-only line (its key search_only is not true): two commands
-    wrote into one folder, which run_case.py refuses (one command per folder: amendment 117,
-    117.6, item 2 (d)); a folder of a build before that rule may show it. None otherwise:
-    the later lines of a base-case attempt's folder are its --search-only command and its
-    retries."""
     starts = [item for item in _json_lines(Path(folder) / "run_case_log.jsonl") if item.get("event") == "start"]
     others = [
         f"start line {number}, process id {item.get('pid')}"
@@ -257,12 +233,6 @@ def commands_line(folder: Path) -> str | None:
 
 
 def stop_line(folder: Path) -> str:
-    """The stop record's stage and class, read from stop_record_public.json alone, which the
-    chain writes first; or that none stands (amendment 94, 94.3, item 3: a line that one
-    Ctrl+C met may say exit 0, and only the stop record says that it stopped).
-    stop_record.json is only named, never read: until Haochen has classified a test's stop,
-    its watcher reads only status.jsonl, level.json and stop_record_public.json
-    (START_PROMPTS.md)."""
     folder = Path(folder)
     public = folder / "stop_record_public.json"
     try:
@@ -293,7 +263,7 @@ def run_lines(folder: Path) -> list[str]:
             )
             + ("  REVIEWER INTERRUPTED (Ctrl+C)" if item.get("reviewer_interrupted") else "")
         )
-    flag = commands_line(folder)  # 117.6, item 2 (d)
+    flag = commands_line(folder)
     return [f"run folder {folder}:", *rows, f"  {stop_line(folder)}", f"  {attempt_line(folder)}", *([f"  {flag}"] if flag else [])]
 
 

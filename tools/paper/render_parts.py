@@ -20,7 +20,7 @@ _DIGIT_ID = re.compile(r"(?:\bat|\bcommit)\s+`?([0-9]{7,12})(?![0-9A-Za-z])")
 
 
 class Refused(Exception):
-    """PARTS.md or the repository cannot be read (exit 2)."""
+    pass
 
 
 @dataclass
@@ -53,7 +53,6 @@ def _cells(line: str) -> list[str]:
 
 
 def parse_tables(text: str) -> list[Table]:
-    """Every Markdown table of the text, with the heading it stands under."""
     tables: list[Table] = []
     heading = ""
     lines = text.replace("\r\n", "\n").split("\n")
@@ -120,7 +119,6 @@ class Repo:
 
 
 def check_entry(entry: str, repo: Repo) -> tuple[list[str], bool]:
-    """``(findings, every commit and repository path found)`` for one evidence entry."""
     findings: list[str] = []
     ok = True
     for span in _TICKS.findall(entry):
@@ -141,7 +139,7 @@ def check_entry(entry: str, repo: Repo) -> tuple[list[str], bool]:
             findings.append(f"`{path}`: {'branch found' if found else 'branch not found'}")
     outside_ticks = _TICKS.sub(" ", entry)
     candidates = _HEX.findall(outside_ticks) + [s.strip() for s in _TICKS.findall(entry) if _HEX.fullmatch(s.strip())]
-    digits_only = set(_DIGIT_ID.findall(entry))  # "at 6823309": an id of digits only
+    digits_only = set(_DIGIT_ID.findall(entry))
     for sha in dict.fromkeys(candidates):
         if not (re.search(r"[0-9]", sha) and (re.search(r"[a-f]", sha) or sha in digits_only)):
             continue
@@ -190,8 +188,6 @@ def _toplevel(start: Path) -> Path | None:
 
 
 def _main_checkout(root: Path) -> Path:
-    """The main checkout's folder (where the git-ignored run folders live), also from a
-    worktree."""
     try:
         done = subprocess.run(
             ["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"],
@@ -247,9 +243,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 split_cells = _cells
-"""One table line's cells (an escaped pipe kept); public for the paper tables."""
 main_checkout = _main_checkout
-"""The main checkout of a worktree; public for the paper tables."""
 
 
 if __name__ == "__main__":

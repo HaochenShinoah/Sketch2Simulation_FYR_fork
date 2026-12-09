@@ -19,12 +19,11 @@ from sketch2sim.optim.engine.feasibility import (
 )
 from sketch2sim.optim.variables import outlet_id
 
-OUTLET = outlet_id("V-101", "vapour")  # a completion outlet's entry: not a GP output
-TAU = 1.44e-4  # the outlet's tolerance and its scale, kgmole/h (outlet brief, point 2)
+OUTLET = outlet_id("V-101", "vapour")
+TAU = 1.44e-4
 
 
 def _row(slacks, scaled, status="ok", label=None):
-    """A ledger row in E1's shape, its gate record as gate.gate_record writes it."""
     return {
         "eval_id": 7,
         "base_case_id": "bc-1",
@@ -41,8 +40,6 @@ def _row(slacks, scaled, status="ok", label=None):
 
 
 def _e1_row(entries):
-    """A converged row as E1's stage 2 writes it (gate.measure): entry id -> (signed
-    slack, slack_scale.value > 0); a slack that was not computed is None in both maps."""
     return _row(
         {k: s for k, (s, _) in entries.items()},
         {k: None if s is None else s / scale for k, (s, scale) in entries.items()},
@@ -57,9 +54,6 @@ def _without(row, key):
     out = copy.deepcopy(row)
     del out["gate"][key]
     return out
-
-
-# -- feasible: E1's one definition ---------------------------------------------------------
 
 
 def test_is_feasible_is_e1s_very_function() -> None:
@@ -98,9 +92,6 @@ def test_feasible_is_stage_1_ok_and_every_slack_at_or_above_zero(row, expected) 
     assert is_feasible(row) is expected
 
 
-# -- the one null test -------------------------------------------------------------------
-
-
 NULLS = [None, True, False, np.bool_(True), np.bool_(False), "", "0.5", "nan", b"0"]
 NULLS += [math.nan, math.inf, -math.inf, np.float64("nan"), np.float32("inf")]
 NULLS += [-np.float64("inf"), 1 + 0j, [0.5], {"value": 0.5}]
@@ -127,9 +118,6 @@ def test_the_one_null_test_serves_both_maps_and_scaled_slack(monkeypatch) -> Non
     assert total_violation(_row({"a": 1.0}, {"a": 0.5})) == 0.0
 
 
-# -- total violation -----------------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     "row",
     [
@@ -146,7 +134,7 @@ def test_the_one_null_test_serves_both_maps_and_scaled_slack(monkeypatch) -> Non
     ],
 )
 def test_a_row_that_did_not_converge_has_no_violation(row) -> None:
-    assert total_violation(row) is None  # not 0, not +inf: it is never a centre
+    assert total_violation(row) is None
     assert scaled_slack(row, "a") is None
     assert not is_feasible(row)
 
@@ -169,7 +157,6 @@ def test_the_sum_of_the_violated_scaled_slacks_outlets_included() -> None:
         {"purity_min": -0.0025, "T_max": 5.0, OUTLET: -TAU, "dT_cond": -2.0},
         {"purity_min": -0.5, "T_max": 0.2, OUTLET: -1.0, "dT_cond": -0.125},
     )
-    # 0.5 + 1.0 + 0.125; the met entry (+0.2) offsets nothing
     assert total_violation(row) == 1.625
 
 
@@ -279,16 +266,13 @@ def test_a_null_slack_is_never_the_least_violating_row() -> None:
     assert first is small and second is huge and last is unknown
 
 
-# -- one scaled slack ----------------------------------------------------------------------
-
-
 def test_scaled_slack_of_present_entries() -> None:
     row = _row(
         {"dT_cond": -100.0, "zero": 0.0, "n": 2, "f32": -1.0, OUTLET: TAU},
         {"dT_cond": -0.5, "zero": 0.0, "n": 2, "f32": np.float32(-0.25), OUTLET: 1.0},
     )
-    assert scaled_slack(row, "dT_cond") == -0.5  # the scaled slack, not the raw -100
-    assert scaled_slack(row, "zero") == 0.0  # zero is a value, not a null
+    assert scaled_slack(row, "dT_cond") == -0.5
+    assert scaled_slack(row, "zero") == 0.0
     assert scaled_slack(row, OUTLET) == 1.0
     for entry_id, expected in (("n", 2.0), ("f32", -0.25)):
         value = scaled_slack(row, entry_id)
@@ -307,9 +291,9 @@ def test_scaled_slack_of_a_null_entry_is_none(value) -> None:
 def test_scaled_slack_of_an_absent_entry_or_a_missing_map_is_none() -> None:
     row = _row({"a": 1.0}, {"a": 0.5})
     assert scaled_slack(row, "b") is None
-    assert scaled_slack(row, "A") is None  # ids match exactly
-    assert scaled_slack(_row({"b": 1.0}, {"a": 0.5}), "b") is None  # raw: not read
-    assert scaled_slack(_row(None, None), "a") is None  # stage 2 did not run
+    assert scaled_slack(row, "A") is None
+    assert scaled_slack(_row({"b": 1.0}, {"a": 0.5}), "b") is None
+    assert scaled_slack(_row(None, None), "a") is None
     assert scaled_slack(_without(row, "scaled_slacks"), "a") is None
     assert scaled_slack(_row({"a": 1.0}, [0.5]), "a") is None
 
@@ -329,21 +313,17 @@ def test_nothing_changes_a_row() -> None:
     assert rows == before
 
 
-# -- edge cases the tests found, fixed in feasibility.py ------------------------------------------------------------------------
-
-
 def test_is_null_answers_for_an_int_beyond_the_float_range() -> None:
-    # json.loads reads such an int from a ledger line; E1's is_feasible takes it as >= 0
     assert isinstance(is_null(10**400), bool)
 
 
 def test_violations_summing_past_the_float_range_give_inf() -> None:
-    row = _e1_row({"a": (-1.0, 1e-308), "b": (-1.0, 1e-308)})  # scaled -1e308 each
+    row = _e1_row({"a": (-1.0, 1e-308), "b": (-1.0, 1e-308)})
     assert total_violation(row) == math.inf
 
 
 def test_a_slack_without_its_scaled_entry_is_not_a_zero_violation() -> None:
     row = _row({"purity_min": -0.001, "dT_cond": 4.0}, {"dT_cond": 0.4})
     assert not is_feasible(row)
-    assert scaled_slack(row, "purity_min") is None  # absent reads as null here
+    assert scaled_slack(row, "purity_min") is None
     assert total_violation(row) == math.inf

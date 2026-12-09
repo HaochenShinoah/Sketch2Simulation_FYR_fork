@@ -59,7 +59,6 @@ def refused(data: Any) -> tuple[str, ...]:
 
 
 def one_entry(**fields: Any) -> dict[str, Any]:
-    """A register of one entry: the cs4 entry of the given id, with fields set."""
     entry_id = fields.pop("base", KINETICS_ID)
     entry = copy.deepcopy(entry_of(cs4(), entry_id))
     for key, value in fields.items():
@@ -87,9 +86,6 @@ def accept(**fields: Any) -> dict[str, Any]:
     return decision
 
 
-# -- the cs4 file ----------------------------------------------------------------------
-
-
 def test_the_cs4_register_holds_the_entries_of_the_example():
     register = load_register(CS4)
     assert tuple(e.id for e in register.entries) == CS4_IDS
@@ -112,7 +108,6 @@ def test_no_other_cs4_entry_holds_a_decision():
 
 
 def test_the_tracked_cs4_register_holds_no_check():
-    # C3.1 writes checks only into its report at M1 (point 7).
     assert all("check" not in e for e in cs4()["entries"])
     assert all(e.check is None for e in load_register(CS4).entries)
 
@@ -144,7 +139,6 @@ def test_the_cs4_representations_point_to_d0_s_terms():
 
 
 def test_entries_that_wait_for_the_oracle_leave_their_gap_out():
-    # Point 3: left out, not written with nulls; the statement says what waits.
     register = load_register(CS4)
     for entry_id in (
         "design_alternative:R-101:bed_volumes",
@@ -166,9 +160,6 @@ def test_the_cs4_alternatives_name_what_they_need():
     assert needs["uncertain_physics:T-101:tray_efficiency"] == ["E2"]
     assert needs["uncertain_physics:Basis-1:property_package"] == ["HYSYS"]
     assert needs["design_alternative:T-101:T101_N"] == ["HYSYS", "HYSYS"]
-
-
-# -- names and constants -----------------------------------------------------------------
 
 
 def test_the_closed_lists():
@@ -197,9 +188,6 @@ def test_the_register_looks_entries_up_by_id():
     assert register.get("representation:R-101:quench_at_inlet") is None
     with pytest.raises(KeyError):
         register.entry("representation:R-101:quench_at_inlet")
-
-
-# -- acceptance matching (point 1) ---------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -312,9 +300,6 @@ def test_an_invariant_is_accepted_only_on_a_representation_entry():
     parse_register(on_outlet)
 
 
-# -- ids, classes and invariants ---------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("entry_id", "problem"),
     [
@@ -392,9 +377,6 @@ def test_a_representation_holds_its_invariant_and_only_a_representation_does():
 def test_an_invariant_is_a_pointer_to_d0_s_terms_or_prose(invariant, problem):
     data = one_entry(base="representation:R-101:two_beds", invariant=invariant)
     assert refused(data) == (problem,)
-
-
-# -- alternatives, reference gaps and checks ------------------------------------------------
 
 
 def test_an_alternative_needs_hysys_or_e2():
@@ -509,9 +491,6 @@ def test_a_bad_check_item_is_refused(item, problem):
     assert refused(one_entry(check=[item])) == (problem,)
 
 
-# -- the file ----------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("data", "problem"),
     [
@@ -556,8 +535,6 @@ def test_an_acceptance_names_each_field_once():
     )
     assert problems == ("entries.0.decision.fields: names fitted_range more than once",)
 
-
-# -- the review of 2026-11-28 (session E, of session C's round-2 fixes) -------------------
 
 _ACCEPTED = {"trigger": "basis_unknown", "status": "accepted", "found": "f"}
 _UNKNOWN = {"trigger": "basis_unknown", "status": "unknown", "found": "g"}

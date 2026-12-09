@@ -36,15 +36,12 @@ FULL_SEQUENCE_HOLDS: tuple[str, ...] = ()
 
 
 def scalar_allowance(level: str, dim: int) -> int:
-    """Return the decided native-call allowance for one standalone subproblem."""
     if level not in SCALAR_LEVELS or type(dim) is not int or dim < 1:
         raise ValueError("use 2d+1, 5d or 10d and a positive integer dimension")
     return {"2d+1": 2 * dim + 1, "5d": 5 * dim, "10d": 10 * dim}[level]
 
 
 class _StandaloneEvaluator(StandInEvaluator):
-    """There is no design phase or prepaid base row in a standalone subproblem."""
-
     def _check(self, request: Request) -> None:
         if request.is_check:
             return super()._check(request)
@@ -57,8 +54,6 @@ class _StandaloneEvaluator(StandInEvaluator):
 
 @dataclass(frozen=True)
 class _ScalarObjective:
-    """The raw scalar and its measured constraints for X10's native solver binding."""
-
     objective: str
     required: tuple[str, ...]
     caps: ClassVar[tuple] = ()
@@ -97,7 +92,6 @@ class _ScalarObjective:
 
 
 def _run_diagnostics(native: backbone.BackboneRun, index: int) -> dict:
-    """Use the M2 event and retain the harness's existing analytical output keys."""
     event = native.report(index)
     unobserved = native.objective_calls - native.new_rows - native.served_calls
     return {
@@ -122,7 +116,6 @@ def _run_diagnostics(native: backbone.BackboneRun, index: int) -> dict:
 
 
 def _trajectory_sha256(rows: list[dict], requests: list[dict]) -> str:
-    # Compare paid observations in proposal order, independent of run IDs and timings.
     by_id = {row["eval_id"]: row for row in rows}
     points = []
     for request in requests:
@@ -141,7 +134,6 @@ def _trajectory_sha256(rows: list[dict], requests: list[dict]) -> str:
 
 
 def distinct_scalar_trajectories(results: list[tuple]) -> int:
-    """Count measured paths across authenticated runs at one matched experiment level."""
     from sketch2sim.optim.engine.harness.provenance import validate_provenance
 
     prior = None
@@ -172,7 +164,6 @@ def distinct_scalar_trajectories(results: list[tuple]) -> int:
 def run_scalar_cobyqa(
     problem_name: str, *, seed: int, level: str, out: str | Path | None = None
 ) -> tuple:
-    """Run or replay one registered scalar problem at a native COBYQA allowance."""
     from sketch2sim.optim.engine.harness.provenance import begin_harness_run
 
     if type(seed) is not int or seed < 0:
@@ -246,7 +237,6 @@ def run_scalar_cobyqa(
             allowance,
             radii,
             tuple(min(0.5, r) for r in radii),
-            # This declared scalar start has no prepaid ledger row.
             selected_start={"x": spec.held, "eval_id": None},
         )
         scalar = _ScalarObjective(obj.id, spec.gp_slacks)
@@ -306,8 +296,6 @@ def run_scalar_cobyqa(
 
 @dataclass(frozen=True)
 class VehicleSafetyRoles:
-    """An ordinal view of the registered failure-masked VehicleSafety problem only."""
-
     problem: Any = VEHICLE_SAFETY
 
     def __post_init__(self) -> None:
@@ -351,7 +339,6 @@ class VehicleSafetyRoles:
         return {**row, "metrics": values}
 
     def native_values(self, values: Mapping[str, float]) -> dict[str, float]:
-        """Translate a complete metric vector or a partial set of native-run caps."""
         aliases = dict(zip(_PROCESS_OBJECTIVES, NATIVE_AXES, strict=True))
         return {aliases[key]: value for key, value in values.items()}
 
@@ -392,7 +379,6 @@ class VehicleSafetyRoles:
 def run_vehicle_backbone(
     *, seed: int, calls_per_subproblem: int, out: str | Path | None = None
 ) -> tuple:
-    """Measure the registered analytical base, designs and five native subproblems only."""
     from sketch2sim.optim.engine.harness.provenance import begin_harness_run
 
     if type(seed) is not int or seed < 0:

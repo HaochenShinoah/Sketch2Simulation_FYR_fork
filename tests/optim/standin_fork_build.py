@@ -14,9 +14,8 @@ from sketch2sim.optim.run_folder import FORK_OUTPUT_DIR
 FIXTURES = Path(__file__).parent / "fixtures" / "cs4"
 CASE_FILE = FIXTURES / "standin_fork_case.json"
 PID = 4242
-STARTED = 134_389_377_204_924_182  # a start time as a Windows FILETIME (any value)
-CASE_PATH = f"{FORK_OUTPUT_DIR}/Toluene Hydrodealkylation.hsc"  # never read by HYSYS
-"""The run folder's copy of the build (``run_folder.FORK_OUTPUT_DIR``)."""
+STARTED = 134_389_377_204_924_182
+CASE_PATH = f"{FORK_OUTPUT_DIR}/Toluene Hydrodealkylation.hsc"
 
 GUARDED = (
     ("sketch2sim.optim.hysys.session", "_dispatch_ex"),
@@ -24,14 +23,10 @@ GUARDED = (
     ("sketch2sim.optim.hysys.processes", "WindowsProcessTable"),
     ("sketch2sim.optim.hysys", "WindowsProcessTable"),
 )
-"""The names the guard replaces: the real ``DispatchEx`` and the real process table."""
-
-
-# -- the guard ------------------------------------------------------------------------
 
 
 class RealHysysRefused(RuntimeError):
-    """A test reached for the real HYSYS or the real Windows process table."""
+    pass
 
 
 def refuse_real_hysys(*args: Any, **kwargs: Any) -> Any:
@@ -42,8 +37,6 @@ def refuse_real_hysys(*args: Any, **kwargs: Any) -> Any:
 
 
 def guard_real_hysys() -> Iterator[None]:
-    """The guard's body: patch, yield, put the real names back. It is a generator, so
-    that a test can drive it as pytest drives the fixture."""
     patch = pytest.MonkeyPatch()
     try:
         for module, name in GUARDED:
@@ -54,16 +47,9 @@ def guard_real_hysys() -> Iterator[None]:
 
 
 no_real_hysys = pytest.fixture(autouse=True, name="no_real_hysys")(guard_real_hysys)
-"""The guard as an autouse fixture: import it by name into a test module."""
-
-
-# -- the process table, the timers and the clock --------------------------------------
 
 
 class StandinTable:
-    """The process table as the session sees it: the stand-in's one AspenHysys.exe
-    runs from the dispatch until ``Quit`` or a kill."""
-
     def __init__(self) -> None:
         self.threads: dict[int, int] = {}
         self.kills: list[tuple[int, int]] = []
@@ -99,8 +85,6 @@ class _Timer:
 
 
 class ManualTimers:
-    """``threading.Timer``'s place: a timer fires only when a test fires it."""
-
     def __init__(self) -> None:
         self.made: list[_Timer] = []
 
@@ -110,7 +94,6 @@ class ManualTimers:
         return timer
 
     def fire_running(self) -> _Timer:
-        """Fire the newest timer that runs (started, not cancelled, not fired)."""
         for timer in reversed(self.made):
             if timer.started and not timer.cancelled and not timer.fired:
                 timer.fire()
@@ -129,17 +112,11 @@ class FakeClock:
         self.now += seconds
 
 
-# -- the COM object model -------------------------------------------------------------
-
-
 class StandinComError(Exception):
-    """What a COM call that HYSYS refuses raises in the stand-in."""
+    pass
 
 
 class _Strict:
-    """A stand-in COM object. A member it does not have raises AttributeError, and so
-    does a put on any member but those in ``_writable``."""
-
     _writable: frozenset[str] = frozenset()
 
     def __setattr__(self, name: str, value: Any) -> None:
@@ -157,8 +134,6 @@ class _Strict:
 
 
 class _Names(_Strict):
-    """A collection that offers only ``Names``."""
-
     def __init__(self, world: StandinHysys, member: str, names: Iterable[str]) -> None:
         self._world, self._member, self._names = world, member, tuple(names)
 
@@ -169,8 +144,6 @@ class _Names(_Strict):
 
 
 class _Stream(_Strict):
-    """A material stream of the main flowsheet."""
-
     def __init__(self, world: StandinHysys, name: str) -> None:
         self._world, self._name = world, name
 
@@ -181,8 +154,6 @@ class _Stream(_Strict):
 
 
 class _EnergyStream(_Strict):
-    """An energy stream of the main flowsheet, with its utility tag."""
-
     def __init__(self, world: StandinHysys, name: str) -> None:
         self._world, self._name = world, name
 
@@ -220,7 +191,6 @@ PORT_OBJECT = {
     "pfreactorop": "pfr",
     "mixerop": "mixer",
 }
-"""The registry's object for a TypeName's port members."""
 
 PORT_GETS = {
     "tankop": ("VapourProduct", "LiquidProduct"),
@@ -233,11 +203,8 @@ PORT_GETS = {
         "BtmLiquidProduct",
     ),
 }
-"""The port gets the stand-in offers: the single ports of the sides that have more than
-one port, on cs4's types (point 3 of stage 1's brief)."""
 
 NAMED_PORTS = {"dynamicfiredheaterop": ("RadInlet", "RadOutlet")}
-"""The collections read through ``Names`` (fork facts section 4)."""
 
 PUTS = {
     **dict.fromkeys(
@@ -250,23 +217,17 @@ PUTS = {
     "tankop": {"VapourProduct": "out", "LiquidProduct": "out"},
     "flashtank": {"VapourProduct": "out", "LiquidProduct": "out"},
 }
-"""The single ports a put writes, by TypeName, with their side."""
 
 FEEDS = frozenset({"pfreactorop", "mixerop", "tankop", "flashtank"})
-"""The types whose ``Feeds`` collection takes ``Add`` and ``Remove``."""
 
 ENERGY_TYPES = frozenset({"heaterop", "coolerop", "pumpop", "compressor"})
-"""The types whose ``EnergyStream`` takes a put (registry ``unit_operation.EnergyStream.put``,
-probe 11)."""
 
 ADDABLE = frozenset({"heaterop", "pfreactorop", "mixerop", "recycle"})
-"""The types ``Operations.Add`` serves: those D0 creates."""
 
 PUT_CONDITIONS = {
     ("heater", "ProductStream"): (".put.2", ".put.3"),
     ("recycle", "ProductStream"): (".put.2", ".put"),
 }
-"""The registry's entries told apart by the solver's state: (held, free)."""
 
 TEMPLATE_SPECS = {
     "Reflux Ratio": "clmrefluxspec",
@@ -275,8 +236,6 @@ TEMPLATE_SPECS = {
     "Btms Prod Rate": "clmdrawspec",
     "Reflux Rate": "clmliquidflowspec",
 }
-"""The distillation template's specifications (registry
-``column_flowsheet.Specifications.get``)."""
 
 COLUMNS = {
     "T-101 Benzene Column": {
@@ -293,20 +252,11 @@ COLUMNS = {
         "pressures_kPa": [None, None],
     }
 }
-"""T-101's column flowsheet on the fork's build: 10 trays with the feed on 5__Main Tower
-(probe 11, record A.column); the column-internal copies of its feed and products; the
-template's specifications. The stage pressures the fork wrote are not recorded: by
-default they read the unknown sentinel."""
 
 SENTINEL = -32767.0
 SPEC_ADD_TYPES = ("clmcompfracspec", "clmcomprecoveryspec")
-"""The type strings the stand-in's ``Specifications.Add`` takes: D0's two (the brief's
-Appendix A, the stand-in item (4)); class-style names raise, as registry
-``column_flowsheet.Specifications.Add.call.2`` records, and so does D1's
-``clmtempspec``."""
 
 REPOSITORY = Path(__file__).resolve().parents[2]
-"""The fork's working tree: a save into it is refused (rule 4)."""
 
 
 def _held_list(value: Any) -> list[str]:
@@ -316,8 +266,6 @@ def _held_list(value: Any) -> list[str]:
 
 
 class _Feeds(_Strict):
-    """An operation's ``Feeds`` collection: ``Add`` and ``Remove`` of stream objects."""
-
     def __init__(self, op: _Operation) -> None:
         self._op = op
 
@@ -361,7 +309,6 @@ class _Operation(_Strict):
                 " closed)"
             )
 
-    # -- reads ---------------------------------------------------------------
     @property
     def name(self) -> str:
         self._world.used("unit_operation.name.get")
@@ -421,7 +368,6 @@ class _Operation(_Strict):
             f"the stand-in's {type_} {record['name']!r} has no member {member!r}"
         )
 
-    # -- writes --------------------------------------------------------------
     def __setattr__(self, name: str, value: Any) -> None:
         if name.startswith("_"):
             object.__setattr__(self, name, value)
@@ -481,7 +427,7 @@ class _Operation(_Strict):
     def _detach(self, stream: str) -> None:
         record = self._record
         held = [p for p, v in record["ports"].items() if stream in _held_list(v)]
-        if held:  # still on another port of this operation
+        if held:
             return
         for key in ("attached_feeds", "attached_products"):
             if stream in record[key]:
@@ -614,12 +560,7 @@ class _Flowsheet(_Strict):
         return _EnergyStreams(self._world)
 
 
-# -- the column flowsheet -------------------------------------------------------------
-
-
 class _InternalStream(_Strict):
-    """A stream of a column's flowsheet (the column-internal copy of a product)."""
-
     def __init__(self, world: StandinHysys, column: str, name: str) -> None:
         self._world, self._column, self._name = world, column, name
 
@@ -630,8 +571,7 @@ class _InternalStream(_Strict):
 
 
 class _FeedStream(_InternalStream):
-    """A column's feed as ``cf.FeedStreams.Item`` returns it: the argument
-    ``DeleteFeedStream`` takes (registry ``tray_section.DeleteFeedStream.call``)."""
+    pass
 
 
 class _RealVariable(_Strict):
@@ -663,7 +603,7 @@ class _TraySection(_Strict):
         held = not world.can_solve
         world.used("tray_section.NumberOfTrays" + (".put.4" if held else ".put.2"))
         world.calls.append(("NumberOfTrays", value, "held" if held else "free"))
-        if held:  # the held write returns and is dropped (registry .put.4)
+        if held:
             return
         old, new = column["trays"], int(value)
         stage = column["feed_stage"]
@@ -674,7 +614,7 @@ class _TraySection(_Strict):
             and column["feed"] == "Column Feed"
             and world.package == "SRK"
         ):
-            column["feed_stage"] = 12  # R2, d0.column, before DeleteFeedStream
+            column["feed_stage"] = 12
         elif stage is not None:
             column["feed_stage"] = max(1, int(stage * new / old + 0.5))
         column["trays"] = new
@@ -698,7 +638,6 @@ class _TraySection(_Strict):
                 "DeleteFeedStream takes the column's feed as cf.FeedStreams.Item gives it"
             )
         world.calls.append(("DeleteFeedStream", feed._name))
-        # the feed and its exported main-flowsheet stream go (registry, P8, P11, P13)
         exported = column.get("exported") or feed._name
         world.drop_stream(exported, energy=False)
         if feed._name in column["internal_streams"]:
@@ -713,8 +652,6 @@ class _TraySection(_Strict):
             raise StandinComError("the stand-in's column takes one feed")
         if not 1 <= stage <= column["trays"]:
             raise StandinComError(f"no stage {stage} on {column['trays']} trays")
-        # a main-flowsheet stream of that name already there: HYSYS exports name_2
-        # (docs/HYSYS_COM_FACTS.md section 3.3, "Name collision")
         taken = {n.casefold() for n in world.case_data["material_streams"]}
         exported = f"{name}_2" if name.casefold() in taken else name
         world.require_free_name(exported)
@@ -803,7 +740,6 @@ class _Spec(_Strict):
                 " internal stream raises)"
             )
         vapour = record["ports"].get("TopVapourProduct")
-        # the registry keeps the vapour draw (Drum Gas, P9) as .put, a product as .put.2
         world.used(
             "column_specification.SpecifiedDraw"
             + (".put" if value._name == vapour else ".put.2")
@@ -893,8 +829,6 @@ class _ColumnFlowsheet(_Strict):
 
     @property
     def ActiveSpecifications(self) -> _Names:
-        """The active specifications' names (registry
-        ``column_flowsheet.ActiveSpecifications.Names.get``, P2)."""
         active = [n for n, s in self._column["specs"].items() if s["active"]]
         member = "column_flowsheet.ActiveSpecifications"
         return _Names(self._world, member, active)
@@ -910,9 +844,6 @@ class _ColumnFlowsheet(_Strict):
     @property
     def Operations(self) -> _ColumnOperations:
         return _ColumnOperations(self._world, self._column)
-
-
-# -- the basis -------------------------------------------------------------------------
 
 
 class _Components(_Strict):
@@ -976,10 +907,6 @@ class _FluidPackage(_Strict):
 
 
 class _ReactionPackage(_Strict):
-    """``pkg.ReactionPackage``, offering only ``ReactionSets``. Without a set, as on the
-    fork's cs4 build, the collection is empty: what HYSYS returns there is a first
-    execution for run 2 (orch_decisions_a_p16.md, point 6)."""
-
     def __init__(self, world: StandinHysys) -> None:
         self._world = world
 
@@ -1026,9 +953,6 @@ class _BasisManager(_Strict):
         if not world.in_basis_change:
             raise StandinComError("no basis change is open")
         world.in_basis_change = False
-
-
-# -- the case and the application ------------------------------------------------------
 
 
 class _Solver(_Strict):
@@ -1100,8 +1024,6 @@ class _Case(_Strict):
             c[0] not in ("CanSolve", "SaveAs", "Close")
             for c in world.calls[world.calls_at_open :]
         )
-        # .call.4: a held save after structural changes wrote no file; .call.3: a held
-        # save of the unmodified case wrote it; .call.2: a save with the solver free
         access = ".call.4" if held and changed else ".call.3" if held else ".call.2"
         world.used("simulation_case.SaveAs" + access)
         world.calls.append(("SaveAs", path))
@@ -1131,7 +1053,6 @@ class _Cases(_Strict):
         world = self._world
         world.used("application.SimulationCases.Open.call")
         world.opened.append(path)
-        # what was saved at that path, or the inventory the stand-in was built with
         world.restore(world.saved.get(str(Path(path).resolve()), world.initial))
         return _Case(world)
 
@@ -1154,18 +1075,11 @@ class _App(_Strict):
         self._world.table.threads.pop(PID, None)
 
 
-# -- the stand-in's state and the session ----------------------------------------------
-
-
 def load_inventory() -> dict[str, Any]:
-    """A fresh copy of the unsolved build's inventory, for a test to read or edit."""
     return json.loads(CASE_FILE.read_text(encoding="utf-8"))
 
 
 def check_inventory(data: dict[str, Any]) -> None:
-    """Refuse an inventory that HYSYS could not show. This catches the slips of a test
-    that edits one. Names must be unique, an attached name must be a stream of the
-    flowsheet, and a port may hold only streams attached to its operation."""
     material, energy = data["material_streams"], data["energy_streams"]
     for what, names in (("material", material), ("energy", energy)):
         if len(set(names)) != len(names):
@@ -1196,35 +1110,6 @@ def check_inventory(data: dict[str, Any]) -> None:
 
 
 class StandinHysys:
-    """The stand-in's state: the inventory, the process table, the timers, the clock,
-    and the log of the members used (``accesses``) and of the writes (``calls``).
-
-    Options:
-
-    - ``empty_port``: ``"none"`` or ``"raise"``.
-    - ``raise_on``: the (operation, port) gets that raise.
-    - ``stored_names``: the stored name of a component added (probe 10:
-      ``Biphenyl`` is stored as ``BiPhenyl``).
-    - ``unaddable`` and ``unremovable``: species whose Add or Remove raises.
-    - ``package_read_back``: the name ``PropertyPackageName`` reads back after a
-      write (by default "SRK" reads back "SRK", probe 14).
-    - ``on_release``: a callable run when the solver is released.
-    - ``reaction_sets``: the names of the reaction sets attached to the package
-      (none by default); ``reaction_sets_raise``: their read raises.
-    - ``on_package_write``: a callable run when the package name is written (run
-      1a: that write waited on a message box).
-    - ``columns``: the column flowsheets, by the column's name (:data:`COLUMNS`).
-    - ``solving_reads``: how many reads of ``IsSolving`` return True before False.
-    - ``unknown_utilities``: tags ``SetUtilityTagName`` refuses;
-      ``utility_read_back``: the tag ``GetUtilityTagName`` reads back after a write.
-    - ``save_writes``: False makes a save that returns but writes no file.
-    - ``fail_at``: a member id (as logged) mapped to ``"raise"`` or ``"stall"``, or to
-      ``(kind, n)`` for its n-th use (1 by default); see :meth:`used`.
-    - ``dead_after_kill``: True makes every use after the session's kill raise, as on a
-      server that is gone (review of task 2, F8).
-    - ``check``: False skips :func:`check_inventory`, for an inconsistent case.
-    """
-
     def __init__(
         self,
         case_data: dict[str, Any] | None = None,
@@ -1320,7 +1205,6 @@ class StandinHysys:
         self.initial = self.state()
 
     def state(self) -> dict[str, Any]:
-        """A deep copy of what a case holds: what a save keeps and an open restores."""
         return copy.deepcopy(
             {
                 "case_data": self.case_data,
@@ -1332,8 +1216,6 @@ class StandinHysys:
         )
 
     def restore(self, state: Mapping[str, Any]) -> None:
-        """Open a case: its state restored, every earlier handle gone, the solver
-        free."""
         state = copy.deepcopy(dict(state))
         self.case_data = state["case_data"]
         self.components = state["components"]
@@ -1348,10 +1230,6 @@ class StandinHysys:
         self.calls_at_open = len(self.calls)
 
     def used(self, member: str) -> None:
-        """Log a member's use. A member named in ``fail_at`` raises
-        :class:`StandinComError` at its chosen use: ``"raise"`` at once, ``"stall"``
-        after firing the running deadline's timer, as a call does that HYSYS answers
-        only when the session kills it (run 1a)."""
         self.accesses.append(member)
         if self.dead_after_kill and self.table.kills and PID not in self.table.threads:
             raise StandinComError(
@@ -1381,9 +1259,6 @@ class StandinHysys:
             raise StandinComError(f"no {kind} stream {name!r}")
 
     def require_unattached(self, stream: str, side: str, record: dict) -> None:
-        """Refuse a second attachment: a material stream joins at most one inlet and
-        one outlet, never both sides of one operation nor two of its ports; an energy
-        stream (``side`` "energy") joins one unit."""
         for op in self.operations.values():
             other = op._record
             if side == "energy":
@@ -1412,7 +1287,6 @@ class StandinHysys:
             raise StandinComError(f"the stream name {name!r} is taken")
 
     def stream_of(self, value: Any) -> str:
-        """The name of a main-flowsheet material stream object; anything else raises."""
         if not isinstance(value, _Stream) or value._world is not self:
             raise StandinComError(
                 f"a port takes a stream object of this case, not {value!r}"
@@ -1421,8 +1295,6 @@ class StandinHysys:
         return value._name
 
     def drop_stream(self, name: str, *, energy: bool) -> None:
-        """Remove a stream and detach it from every operation, as HYSYS does; a removed
-        energy stream loses its tag, and a column's exported feed its feed."""
         key = "energy_streams" if energy else "material_streams"
         self.case_data[key].remove(name)
         self.utility_tags.pop(name, None)
@@ -1443,7 +1315,6 @@ class StandinHysys:
             op._detach(name)
 
     def snapshot(self) -> str:
-        """The bytes a save writes: the inventory, the package and the columns."""
         state = {
             "case": self.case_data,
             "components": self.components,
@@ -1463,9 +1334,6 @@ class StandinHysys:
 def standin_session(
     case_data: dict[str, Any] | None = None, *, opened: bool = True, **options: Any
 ) -> tuple[HysysSession, StandinHysys]:
-    """A started ``HysysSession`` on the stand-in: with the copy of the build open, as
-    stage 1's tests take it, or (``opened=False``) with no case open, as run 2's driver
-    hands it to D0's entry point. The log starts empty."""
     world = StandinHysys(case_data, **options)
     session = HysysSession(
         world.table,

@@ -20,9 +20,6 @@ RUN_CASE = ROOT / "tools" / "sprint" / "run_case.py"
 RUN_ID = re.compile(r"\d{8}T\d{6}")
 
 
-# --------------------------------------------------------------------------- the child
-
-
 def _sha(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -49,7 +46,6 @@ def _flag(argv: list[str], flag: str) -> str | None:
 
 
 def newest_complete(root: Path, name: str, test=lambda data: True) -> tuple[str, Path] | None:
-    """The newest run-id folder under ``root`` whose file ``name`` exists and passes ``test``."""
     if not root.is_dir():
         return None
     for run in sorted((p for p in root.iterdir() if p.is_dir() and RUN_ID.match(p.name)), key=lambda p: p.name, reverse=True):
@@ -69,9 +65,6 @@ def _input(found: tuple[str, Path] | None) -> dict[str, Any] | None:
 
 
 def harness_record(agent: str, call_id: str, user_prompt: str, answer_text: str, **extra: Any) -> dict[str, Any]:
-    """A made-up harness record of one call, in the form of ``agents/<agent>_<call_id>.json``:
-    the transcript holds the system prompt and each try's prompt and answer; the other keys
-    hold hashes and numbers."""
     return {
         "agent": agent,
         "call_id": call_id,
@@ -85,7 +78,6 @@ def harness_record(agent: str, call_id: str, user_prompt: str, answer_text: str,
 
 
 def standard(child: str, folder: Path, argv: list[str], plan: dict[str, Any]) -> None:
-    """The hand-over files of a stage, made up, in the forms of STRUCTURE.md section 4."""
     case = plan.get("case_label", "madeup")
     basis = plan.get("basis", {"package": "Package-Q", "required": ["Comp-Q", "Comp-R"]})
     if child == "fork":
@@ -122,7 +114,6 @@ def standard(child: str, folder: Path, argv: list[str], plan: dict[str, Any]) ->
                 "inputs": {"answers": _sha(Path(_flag(argv, "--answers"))), "fork_input": _sha(fork_input) if fork_input.is_file() else None},
             },
         )
-        # the harness record of the call, in its form (agents/<agent>_<call_id>.json)
         _dump(folder / "agents" / "basis_c1.json", harness_record("basis", "c1", "made-up basis prompt", "{}"))
     elif child == "d0":
         block = newest_complete(folder / "basis", "basis_block.json")
@@ -195,9 +186,6 @@ LOADER_USAGE = (
     "positional arguments:\n"
     "  PATH        the answer sheet, a JSON file\n"
 )
-"""What B-S1's command (eb83f5d) prints to ``check --help``: argparse's usage of the
-command ``check``. The stand-in of the chain's ask (amendment 31, 31.3, item 3) prints it
-unless the plan gives the child its own ``stdout`` (an empty one prints nothing)."""
 
 
 def child(name: str, plan_path: Path, argv: list[str]) -> int:
@@ -217,7 +205,6 @@ def child(name: str, plan_path: Path, argv: list[str]) -> int:
     if name == "dry_run" and "exit" not in step:
         code = 0 if (folder / "base" / "plain_base.json").is_file() else 7
     if step.get("spawn_s"):
-        # a grandchild that outlives its parent unless the chain ends the tree
         grandchild = subprocess.Popen([sys.executable, "-c", f"import time; time.sleep({float(step['spawn_s'])})"])
         _text(folder / f"grandchild_{name}.pid", str(grandchild.pid))
     if step.get("sleep_s"):
@@ -236,9 +223,6 @@ def child(name: str, plan_path: Path, argv: list[str]) -> int:
     return code
 
 
-# --------------------------------------------------------------------------- helpers
-
-
 def load_run_case():
     spec = importlib.util.spec_from_file_location("c_r_run_case", RUN_CASE)
     module = importlib.util.module_from_spec(spec)
@@ -248,9 +232,6 @@ def load_run_case():
 
 
 def make_case(folder: Path, *, package: str | dict | None = None, reactions: bool = False) -> dict[str, Path]:
-    """A made-up development case: a drawing, a source sheet, an answer sheet, a drawing
-    record, a workbook file and, with ``reactions``, a reactions file. Labels and numbers
-    are invented here."""
     folder.mkdir(parents=True, exist_ok=True)
     image = folder / "made_up_clean.png"
     image.write_bytes(b"\x89PNG made-up bytes for the chain's tests")
@@ -325,7 +306,6 @@ def make_case(folder: Path, *, package: str | dict | None = None, reactions: boo
 
 
 def write_fork_folder(folder: Path, image: Path) -> Path:
-    """A made-up fork folder of an earlier run, with its fork_input.json."""
     standard("fork", folder.parent / "_fork_source_run", ["--image", str(image)], {})
     source = folder.parent / "_fork_source_run" / "fork"
     source.rename(folder)
@@ -333,8 +313,6 @@ def write_fork_folder(folder: Path, image: Path) -> Path:
 
 
 def write_freeze_md(path: Path, sections: dict[str, list[str]]) -> Path:
-    """A stand-in freeze page: a "## " section per heading, each with its made-up hashes,
-    above its table "Development cases"."""
     parts = ["# Made-up freeze page", ""]
     for heading, hashes in sections.items():
         rows = "\n".join(f"| made-up file {i} | {digest} |" for i, digest in enumerate(hashes))
@@ -344,8 +322,6 @@ def write_freeze_md(path: Path, sections: dict[str, list[str]]) -> Path:
 
 
 def freeze_sections_of(case: dict[str, Path], label: str = "madeup") -> dict[str, list[str]]:
-    """The sections of a stand-in freeze page for a made-up case: its drawing and workbook
-    in the section of the case, its sheet files in a section of their own."""
     return {
         f"Test case {label}": [_sha(case["image"]), _sha(case["workbook"])],
         "Answer and source sheets": [_sha(p) for key, p in case.items() if key not in ("image", "workbook")],
@@ -353,8 +329,6 @@ def freeze_sections_of(case: dict[str, Path], label: str = "madeup") -> dict[str
 
 
 def reseal(case: dict[str, Path]) -> None:
-    """After a change of the made-up source sheet: its new SHA-256 into the answer sheet and
-    into drawing.json."""
     digest = _sha(case["source"])
     answers = json.loads(case["answers"].read_text(encoding="utf-8"))
     answers["source_sheet_sha256"] = digest
@@ -366,7 +340,6 @@ def reseal(case: dict[str, Path]) -> None:
 
 
 def write_structure_md(path: Path, bench: list[str]) -> Path:
-    """A stand-in page with a bench list: section 10, first table, paths in back quotes."""
     rows = "\n".join(f"| `{item}` | made up |" for item in bench)
     return _text(path, f"# Made-up page\n\n## 10 The bench list\n\n| Bench files and folders | What |\n|---|---|\n{rows}\n\n| Modules | Why |\n|---|---|\n| `made_up.py` | no |\n")
 
@@ -417,44 +390,26 @@ How the no-cs4 audit proves it (new: `tools/paper/audit_no_cs4.py`, P-S1). The s
 4. Two listed classes (decided by Haochen on 2 December, about 14:25; `briefs/AMENDMENTS.md`, amendment 13). They are counted and printed; they are not hits. (a) `registry_mentions`: the mentions in the evidence fields `condition` and `result` of `hysys/hysys_com_facts.json`. Code reads the registry's kind, member, access and status; no agent reads the file. (b) `fork_text_mentions`: the mentions in the fork's own instruction and recipe files (`sketch2sim/instructions/`, which holds `hysys_template_base.py`, and `sketch2sim/RAG/`), which `RULES.md` rule 10 freezes. `KNOWLEDGE_FLOW.md`, section 5, states both numbers.
 
 """
-"""STRUCTURE.md, section 10 ("The bench list"), copied whole from origin/sprint/dec7 at
-ad08096 on 3 December 2026, about 01:45 UTC; the page last changed at 5a671df (amendment 23:
-row 3 names each oracle path in full, and three new rows name `tools/bench/`,
-`sketch2sim/optim/plain_base_bench.py` and `tests/optim/fixtures/fork_records/`, the outside
-reviewer's R37). The first copy, of cbbfdaa, was R19's (amendment 21A, 21A.6). The chain reads
-the live page; this copy tests its reading of the forms that the page uses: several paths in
-one cell, a bare file name beside a path, names inside a folder after "with" or in parentheses,
-an extension alone, a branch name."""
 
 
 def write_structure_md_at_head(path: Path, section: str = SECTION_10_AT_HEAD) -> Path:
-    """A page with section 10 as it stands at the head of sprint/dec7 (or ``section``),
-    followed by a section 11."""
     return _text(path, f"# STRUCTURE.md, a copy of section 10\n\n{section}## 11 Stated limits\n\nmade up\n")
 
 
 STOP_MESSAGE = "made up: 12.5 kmol/h of stream 7 is not drawn"
-"""The message of a stand-in named stop: it holds numbers, which the public record never
-carries (RULES.md rule 17)."""
 
 
 def named_stop_line(questions: Path, code: Any) -> str:
-    """One ``named_stop`` line of spec_loop_log.jsonl as B-S1's ``Log`` writes it: the stop's
-    code, its message and the path of the questions file that it wrote."""
     line = {"t": 1.5, "utc": "2026-12-02T20:00:00Z", "event": "named_stop", "stop": code, "message": STOP_MESSAGE, "questions": str(questions)}
     return json.dumps(line, ensure_ascii=False) + "\n"
 
 
 def b_s1_questions(stage: str, code: Any) -> str:
-    """A questions file of a named stop as B-S1's ``d0_driver.write_questions`` writes it
-    (format b-s1-questions-1; made-up content)."""
     record = {"format": "b-s1-questions-1", "run_id": "20261202T200000", "stage": stage, "stop": code, "message": STOP_MESSAGE, "questions": ["made up: which stream is drawn?"]}
     return json.dumps(record, indent=2) + "\n"
 
 
 def b_s2_basis_questions(code: Any) -> str:
-    """basis/<run_id>/questions.json of a named stop as B-S2's ``basis_agent`` writes it
-    (format b-s2-basis-questions-1; made-up content)."""
     record = {
         "format": "b-s2-basis-questions-1", "run_id": "20261202T200000", "stage": "basis", "stop": code,
         "fallback_reason": None, "call_id": None, "message": STOP_MESSAGE, "problems": ["made up"],
@@ -464,13 +419,10 @@ def b_s2_basis_questions(code: Any) -> str:
 
 
 PLANT_NUMBER = 73.25
-"""The planted number of the plant (made up; brief task 5, point 2)."""
 PLANT_URL = "https://made-up.example/handbook/table"
 
 
 class PlantWeb:
-    """A stand-in web with one page that holds the planted number; no network."""
-
     def __init__(self) -> None:
         self.requests: list[str] = []
 
@@ -485,16 +437,6 @@ class PlantWeb:
 
 
 def make_plant(folder: Path, run: str) -> dict[str, Any]:
-    """One of the two stand-in open-book run folders of the plant (brief task 5, point 2).
-
-    Both hold the page with the planted number, fetched and saved by ``web_wrapper.py``
-    from :class:`PlantWeb`, and one line of ``loop/<run_id>/write_log.jsonl`` that writes
-    that number. Run ``"a"``: origin ``web``, ``ref`` the page's SHA-256 (the audit must
-    trace it to the page). Run ``"b"``: origin ``llm``, ``ref`` a call id (the audit must
-    flag it: a number of a saved page written as the agent's own estimate). The wrapper's
-    block list is made up, in its two parts (amendment 22, 22.6), beside the folder in
-    ``<folder name>_block_list/``; their paths are returned (``block_general``,
-    ``block_case``) for the open-book audit's ``--block-list``."""
     if run not in ("a", "b"):
         raise ValueError("run is 'a' or 'b'")
     from sketch2sim.optim import web_wrapper as ww
@@ -539,19 +481,14 @@ def make_plant(folder: Path, run: str) -> dict[str, Any]:
             "source": line["source"], "block_general": general, "block_case": case}
 
 
-# made-up deadlines per try for the stand-in pin (the chain must pass on whatever the pin says)
-STAND_IN_PIN = {"basis": 600.0, "reviewer": 300.0, "*": 600.0}  # "*": the longest of the whole pin
+STAND_IN_PIN = {"basis": 600.0, "reviewer": 300.0, "*": 600.0}
 
 
 def stand_in_pin(agents, timeout_s: float) -> dict[str, float]:
-    """The harness's pin as the chain reads it (``Hooks.pin_reader``), without the harness."""
     return {agent: STAND_IN_PIN[agent] for agent in agents}
 
 
 def hooks_for(run_case, plan_path: Path, table, **kwargs):
-    """The chain's hooks: every child becomes this file run as a stand-in child, and the
-    harness's pin is :func:`stand_in_pin` unless the test hands its own ``pin_reader``."""
-
     def child_command(name: str, argv: list[str]) -> list[str]:
         return [sys.executable, str(HERE), "child", name, str(plan_path), "--", *argv]
 
@@ -564,13 +501,9 @@ def write_plan(path: Path, run_folder: Path, stages: dict[str, dict[str, Any]], 
 
 
 def make_table():
-    """A ``FakeProcessTable`` with its two dead entries, and the starts it can make."""
     from tests.optim.fake_hysys import FakeProcessTable, VirtualClock
 
     class StartingTable(FakeProcessTable):
-        """Starts an AspenHysys.exe on request: a running entry with a start time. With
-        ``listing_fails`` its listing fails; with ``kill_fails`` its kill answers False."""
-
         listing_fails = False
         kill_fails = False
 
@@ -592,19 +525,11 @@ def make_table():
     return StartingTable(VirtualClock())
 
 
-# --------------------------------------------------------------------------- the real children's parsers
-
 NO_VALUE_ACTIONS = ("store_true", "store_false", "store_const", "append_const", "count", "help", "version")
 KEPT_EACH_TIME = ("append", "extend", "count", "append_const")
 
 
 def read_parser(source: str) -> dict[str, dict[str, dict[str, Any]]]:
-    """The options of the argparse parser in a module's text, read with ``ast``; nothing of
-    the module runs. ``{scope: {name: spec}}``: the scope is a subcommand's name (a variable
-    bound to ``<...>.add_parser("<name>", ...)``, or such a call itself) or ``"main"``; the spec
-    holds ``required``, ``choices`` (a literal or a module-level constant, else None),
-    ``action`` (None when it is not a literal), ``nargs`` and ``positional``. Names added in a
-    ``for`` loop over a literal tuple are read too; what cannot be read is left out."""
     tree = ast.parse(source)
     constants: dict[str, ast.expr] = {}
     for node in tree.body:
@@ -674,11 +599,6 @@ def read_parser(source: str) -> dict[str, dict[str, dict[str, Any]]]:
 
 
 def command_problems(parser: dict[str, dict[str, dict[str, Any]]], command: list[str], leanest: list[str]) -> list[str]:
-    """What the parser of :func:`read_parser` would refuse of ``command`` (a child's command line
-    as the chain builds it: ``python -m <module> ...`` or ``python <script> ...``): a subcommand
-    it does not have, a flag it does not take, a value outside its choices, a flag given twice
-    that it keeps once, too few or too many positional arguments; and each option it requires
-    that ``leanest`` (the chain's leanest command line of the same child) leaves out."""
     rest = command[3:] if command[1] == "-m" else command[2:]
     subcommands = {scope for scope in parser if scope != "main"}
     sub = None
@@ -735,8 +655,6 @@ if __name__ == "__main__":
             rest = rest[1:]
         raise SystemExit(child(sys.argv[2], Path(sys.argv[3]), rest))
     if len(sys.argv) == 3 and sys.argv[1] == "plant":
-        # python tests/optim/c_r_helpers.py plant <folder>: the two plant folders,
-        # <folder>/plant_a (origin web) and <folder>/plant_b (origin llm)
         if str(ROOT) not in sys.path:
             sys.path.insert(0, str(ROOT))
         for name in ("a", "b"):

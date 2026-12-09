@@ -110,8 +110,6 @@ def _equal(a: float | None, b: float | None) -> bool:
 def rule_save_reopen(
     session: Any, streams: Sequence[str], path: Path, *, deadline_s: float = 120.0
 ) -> Verdict:
-    """Save with the solver free, close, reopen, read again (``session.save_as`` refuses
-    a held solver)."""
     before = read_streams(make_lookup(session), streams)
     with session.deadline(deadline_s):
         session.save_as(path)
@@ -159,7 +157,6 @@ def accept(
     run_gate: Callable[..., dict] | None = None,
     read_s: float = 60.0,
 ) -> AcceptResult:
-    """The four rules, in order; the save is made only when rules 1 and 2 hold."""
     if run_gate is None:
         from ..gate import run_gate
     out_dir = Path(out_dir)
@@ -201,20 +198,11 @@ def accept(
     return AcceptResult(verdicts, record, accepted_case)
 
 
-# -- the export ---------------------------------------------------------------------------------
-
-
 def manifest_for(
     *,
     units: Mapping[str, Mapping[str, Any]],
     streams: Mapping[str, Mapping[str, Any]],
 ) -> dict[str, Any]:
-    """``spec_manifest.json`` with the keys ``metrics_engine.plan_from_manifest`` reads:
-    per unit id its ``type``, ``energy_stream`` {hysys_name, utility} or, for a column,
-    ``energy_streams`` {condenser, reboiler} and ``stages`` {value}, a compressor's
-    ``specs.efficiency`` {value, unit: "%"}; per stream id its ``hysys_name``, and for a
-    feed only its ``molar_flow`` and ``composition``. ``manifest_sha256`` is filled by
-    ``write_plain_base`` (the canonical rule of BASE_FOLDER.md)."""
     return {
         "format": "b-s1-spec-manifest-1",
         "units": {k: dict(v) for k, v in units.items()},
@@ -250,9 +238,6 @@ def physical_for(
     caps: tuple[int, int],
     sources: Mapping[str, str],
 ) -> dict[str, Any]:
-    """``physical.json``: the column cap while searching and while reporting (the same
-    member in both sets), no bed, no reference flow, a material id per feed, no credited
-    stream (amendment 4, item 6), and the sources (``DEFAULT:`` for handbook values)."""
     search, report = caps
     return {
         "search_settings": [
@@ -272,9 +257,6 @@ def physical_for(
 
 
 def base_reads_key(obj: str, name: str, member: str, unit: str) -> str:
-    """B-S2's key (its note at its head): ``<object>|<name>|<member>|<unit>``; a column
-    specification's goal is ``column_spec|<column>/<spec>|GoalValue|-`` and a tee's split
-    ``operation|<tee>|SplitsValue[<index>]|-``."""
     return f"{obj}|{name}|{member}|{unit}"
 
 
@@ -298,8 +280,6 @@ def export_base(
     base_reads: Mapping[str, Any] | None = None,
     fork_root: Path | None = None,
 ) -> Path:
-    """``plain_base.write_plain_base(out_dir / "base", ...)``: nothing else goes into
-    ``base\\`` (B-S1's own records stay in ``loop\\``)."""
     if producer.get("stage") != "spec_loop":
         raise ValueError("a spec-loop base names the producer stage spec_loop")
     return plain_base.write_plain_base(
@@ -323,8 +303,7 @@ def export_base(
 
 
 class MissingMolecularWeight(ValueError):
-    """A component has neither a probe-verified HYSYS read nor a row of the one published
-    table (amendment 4, item 2): a named stop."""
+    pass
 
 
 def molecular_weights_for(
@@ -335,9 +314,6 @@ def molecular_weights_for(
     table: Mapping[str, float] | None = None,
     table_source: str = "",
 ) -> tuple[dict[str, float], dict[str, str]]:
-    """Each component's molecular weight with its source: the HYSYS read when a probe has
-    verified it (``read_source`` names the probe), else the one whole published table of
-    ``case_basis`` (``table_source`` names it, DEFAULT), else :class:`MissingMolecularWeight`."""
     weights: dict[str, float] = {}
     sources: dict[str, str] = {}
     missing = []

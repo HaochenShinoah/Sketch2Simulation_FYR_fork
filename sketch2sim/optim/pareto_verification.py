@@ -67,22 +67,12 @@ PRESENTATION_METRICS = (*PROCESS_OBJECTIVES, "energy_GJ_t", "purity")
 
 
 class VerificationError(ValueError):
-    """The observed ledger or its provenance does not support F1 verification."""
+    pass
 
 
 def _stopped_at_restart_limit(
     error: RestartLimit, subject: int, rows: Sequence[Row]
 ) -> VerificationError:
-    """F1's own stop when HYSYS refuses a restart during a verify (the advising session's
-    order of 5 Dec, about 17:45 UTC). On machine C's search of 5 Dec cold verifies ran into
-    the solve limit, each point tried twice, and at the seventh such point in a row the
-    session refused the restart for its second try (``RestartLimit``); the error left F1 as
-    a HYSYS error, so the run ended by its error exit, which no later invocation can turn
-    into a run of record, though every verify row and saved case stood. Raised in its place,
-    this error ends the run as F1's failure (the launcher's exit 9, a stop): the verify rows
-    written so far stay, and the same command on the same build continues F1 with a new
-    HYSYS session, verifying only the subjects still pending. Every other HYSYS error leaves
-    F1 as before."""
     checks = [row for row in rows if row.get("origin") == "verify"]
     solved = sum(1 for row in checks if converged(row))
     return VerificationError(
@@ -95,8 +85,6 @@ def _stopped_at_restart_limit(
 
 
 class CheckEvaluator(Protocol):
-    """The only E1 operations F1 uses. F1 never opens a simulator or saves a case."""
-
     base_case_id: str
     run_id: str
     settings_sha256: str
@@ -110,8 +98,6 @@ class CheckEvaluator(Protocol):
 
 @dataclass(frozen=True)
 class VerifiedPoint:
-    """The search row, the linked reporting-tolerance row, and its near-limit outcomes."""
-
     subject: Row
     verify: Row
     at_limit: tuple[str, ...]
@@ -119,8 +105,6 @@ class VerifiedPoint:
 
 @dataclass(frozen=True)
 class VerificationGeneration:
-    """Observation-time content pins, including every successful E1 verification case."""
-
     files: tuple[tuple[str, str | None], ...]
     cases: tuple[tuple[int, str], ...]
     invocations: tuple[tuple[str, str], ...]
@@ -129,8 +113,6 @@ class VerificationGeneration:
 
 @dataclass(frozen=True)
 class VerificationResult:
-    """F1's detached evidence for point delivery and reporting, indexed by search subject."""
-
     search_id: str
     base_case_id: str
     phase1_complete: bool
@@ -154,7 +136,6 @@ class VerificationResult:
 def _checked_links(
     rows: Sequence[Row], spec: SearchSpec, identity: SearchIdentity
 ) -> dict:
-    """Check E1's exact decision vectors and check subjects before using any stored result."""
     observed: dict[int, Row] = {}
     paid_coordinates = set()
     checks: dict[tuple[str, int], Row] = {}
@@ -300,7 +281,6 @@ def _check_port(
 
 
 def _invalid_purity(row, name, constraint):
-    """Recognize the specific unpinned E1 catalogue error from this product's observed raw value."""
     if not isinstance(constraint, PurityMinConstraint):
         return False
     gate = row["gate"]
@@ -334,7 +314,6 @@ def _invalid_purity(row, name, constraint):
     measured = product.get(f"x_{component.lower()}")
     if is_null(measured) or measured == SENTINEL or 0 <= measured <= 1:
         return False
-    # Reproduce the source's stream, member, component, raw value and error message.
     try:
         constraint.signed_slack(lambda read: {component: measured})
     except ConstraintError as error:
@@ -367,7 +346,6 @@ def _status(
                 return "invalid_purity"
             unknown = True
             continue
-        # A negative raw slack may underflow to signed zero after division.
         if _below_tolerance(row, name, width):
             return "slack_below_tolerance"
     if unknown:
@@ -380,7 +358,6 @@ def _status(
 def _candidate_ids(
     pool: Mapping[int, Row], epsilon: Mapping[str, float]
 ) -> tuple[int, ...]:
-    """A competitor must improve every objective by strictly more than its own epsilon."""
     vectors = {
         idx: [row["metrics"][name] for name in PROCESS_OBJECTIVES]
         for idx, row in pool.items()
@@ -400,29 +377,12 @@ def _candidate_ids(
 
 
 UNCLAIMED_DIR = "verified_unclaimed"
-"""Where a case file that no ledger row claims is moved before its point is solved again (the
-advising session's order of 4 Dec, 98.3, item 2): ``<eval_id>.<n>.hsc``, n the first number not
-yet taken, in the search folder beside ``verified``."""
 UNCLAIMED_RECORD = "verified_unclaimed.jsonl"
-"""The record of such moves in the search folder: one line before each move, and one more if
-the move fails."""
 UNSAVED_RECORD = "verified_unsaved.jsonl"
-"""The record of the verify solves whose case was not written (B-S1's request (10): a save that
-returned without an error and wrote no file stopped F1 after 45 good saves): one line, written
-and synced in the search folder when a converged verify row of this verification finds nothing
-under its case's name, or an empty file, before its subject is set aside as not verified
-(:data:`UNSAVED`) in place of a stop. A later verification accepts a converged verify row
-without its case only where a line names that row, by its subject and its eval id; any other
-missing case stops the verification as before."""
 UNSAVED = "verify_unsaved"
-"""The disposition of a subject whose converged verify row lacks its saved case: not verified,
-so neither on the front nor a competitor there, as after a failed verify."""
 
 
 def _append_record_line(record_file: Path, line: Mapping[str, Any]) -> None:
-    """Append one JSON line to :data:`UNCLAIMED_RECORD`, flushed and synced to the disk. A last
-    line torn by a stop is closed first, so it stays one unreadable line of its own and never
-    joins the new one."""
     data = (json.dumps(line, sort_keys=True) + "\n").encode("utf-8")
     with record_file.open("a+b") as stream:
         if stream.seek(0, os.SEEK_END) > 0:
@@ -437,20 +397,6 @@ def _append_record_line(record_file: Path, line: Mapping[str, Any]) -> None:
 def _set_aside_unclaimed(
     folder: Path, case: Path, index: int, rows: Sequence[Row], run_id: Any
 ) -> dict[str, Any]:
-    """Move aside a case that no ledger row claims (98.3, item 2), with its line in the record.
-
-    A verify solve saves ``verified/<eval_id>.hsc`` before E1 appends its ledger row, so a stop
-    between the two, a save that failed after writing part of the file, or a failed append
-    leaves a case that no row claims; every later verification refused it, and the run could
-    not be resumed without a hand edit. Called just before the point's verify solve: the line
-    of :data:`UNCLAIMED_RECORD` (the case's size and SHA-256 and its new name) is written and
-    synced first, then the file is moved, unchanged, into :data:`UNCLAIMED_DIR`, so no move
-    goes unrecorded. A stop between the line and the move leaves the case in place, and the
-    next verification writes a second line for the same move and makes it. A move that fails
-    adds a line that says so and stops the verification. A case that a ledger row claims, and
-    one that is not one ordinary file, are refused as before, with nothing written. Each line
-    names the invocation that verifies and sets the case aside (``verifying_run_id``); the one
-    that saved the case is not known, since no row names it (113.3, point (c))."""
     if any(r.get("origin") == "verify" and r.get("verifies") == index for r in rows):
         raise VerificationError(
             f"refusing to set aside the case of subject {index}: a ledger row claims it"
@@ -459,7 +405,7 @@ def _set_aside_unclaimed(
         raise VerificationError(
             f"refusing an aliased verify destination for subject {index}"
         )
-    ordinary_path(case)  # also a redirect that is not a symbolic link
+    ordinary_path(case)
     aside = ordinary_path(folder / UNCLAIMED_DIR, directory=True, allow_missing=True)
     if aside.resolve() != folder.resolve() / UNCLAIMED_DIR or (
         aside.exists() and not aside.is_dir()
@@ -470,7 +416,7 @@ def _set_aside_unclaimed(
     record_file = ordinary_path(folder / UNCLAIMED_RECORD, allow_missing=True)
     try:
         data = case.read_bytes()
-    except OSError as error:  # e.g. a case that another process holds open
+    except OSError as error:
         raise VerificationError(
             f"the unclaimed case of subject {index} could not be read: {error}"
         ) from error
@@ -496,7 +442,7 @@ def _set_aside_unclaimed(
     _append_record_line(record_file, line)
     try:
         case.rename(target)
-    except OSError as error:  # e.g. a case that another process still holds open
+    except OSError as error:
         _append_record_line(
             record_file,
             {
@@ -526,9 +472,6 @@ def _verified_case_exists(folder: Path, subject_id: int) -> bool:
 
 
 def _case_unwritten(folder: Path, subject_id: int) -> bool:
-    """True when nothing stands under the subject's case name, or one ordinary empty file: what
-    a save leaves that returned without writing its file. A link, a folder or a second name for
-    the file is no such save, and its verification stops as before."""
     case = folder / "verified" / f"{subject_id}.hsc"
     if case.is_symlink():
         return False
@@ -543,9 +486,6 @@ def _case_unwritten(folder: Path, subject_id: int) -> bool:
 
 
 def _unsaved_rows(folder: Path) -> frozenset[tuple[int, int]]:
-    """The (subject, verify eval id) pairs that :data:`UNSAVED_RECORD` names. A line that cannot
-    be read (a stop in the middle of a line) names nothing, so its row's missing case still
-    stops the verification."""
     record_file = ordinary_path(folder / UNSAVED_RECORD, allow_missing=True)
     if not record_file.exists():
         return frozenset()
@@ -566,7 +506,6 @@ def _unsaved_rows(folder: Path) -> frozenset[tuple[int, int]]:
 
 
 def _unsaved_subjects(folder: Path, rows: Sequence[Row]) -> set[int]:
-    """The subjects whose converged verify row a line of :data:`UNSAVED_RECORD` names."""
     pairs = _unsaved_rows(folder)
     return {
         row["verifies"]
@@ -578,8 +517,6 @@ def _unsaved_subjects(folder: Path, rows: Sequence[Row]) -> set[int]:
 
 
 def _record_unsaved(folder: Path, check: Row, run_id: Any) -> None:
-    """The line of :data:`UNSAVED_RECORD` for a converged verify row whose case was not
-    written, flushed and synced before its subject is set aside."""
     _append_record_line(
         ordinary_path(folder / UNSAVED_RECORD, allow_missing=True),
         {
@@ -607,10 +544,6 @@ def _read_new_verify(
     invocation: tuple[str, str],
     unsaved: set[int] | None = None,
 ) -> Row:
-    """Ask E1 once and prove that the returned row is the actual new ledger tail. Where
-    ``unsaved`` is given, a converged row whose case was not written (:func:`_case_unwritten`)
-    is recorded in :data:`UNSAVED_RECORD` and its subject added to ``unsaved``, in place of a
-    stop (B-S1's request (10))."""
     assert record.folder is not None
     _check_port(port, record.folder, identity, base, rows)
     index = subject["eval_id"]
@@ -637,13 +570,11 @@ def _read_new_verify(
         raise VerificationError(
             "the bound C0 invocation changed before the verify solve"
         )
-    # an unclaimed case: recorded and moved aside after every check of this side, just
-    # before its point is solved again (98.3, item 2)
     if case.exists():
         _set_aside_unclaimed(record.folder, case, index, rows, port.run_id)
     try:
         result = port.evaluate(request)
-    except RestartLimit as error:  # F1's own stop, not the run's error exit
+    except RestartLimit as error:
         raise _stopped_at_restart_limit(error, index, rows) from error
     fresh = record.producing_rows(base, spec.held)
     if (
@@ -910,7 +841,6 @@ def verification_source_lock(
     *,
     allow_evaluate: bool = False,
 ):
-    """Protect one authentic nominal folder, reusing the genuine E1 writer when supplied."""
     folder = ordinary_path(folder, directory=True)
     if folder.parent.name.casefold() != "search":
         raise VerificationError(
@@ -939,7 +869,6 @@ def verification_source_lock(
             raise VerificationError(
                 "the supplied E1 must own this search folder and hold its writer lock"
             )
-        # The already-open E1 owns the OS lock. Only one F1/F2 caller may borrow it.
         with _source_owners_guard:
             if evaluator in _source_owners:
                 raise VerificationError(
@@ -961,7 +890,6 @@ def verification_source_lock(
             with _source_owners_guard:
                 _source_owners.remove(evaluator)
     else:
-        # Offline reads and atomic epsilon publication share the existing writer lock.
         lock = _Lock(folder / LOCK_NAME)
         try:
             yield
@@ -1015,13 +943,6 @@ def verify_front(
     evaluator: CheckEvaluator | None = None,
     expected_stop_limits: Mapping[str, int | float] | None = None,
 ) -> VerificationResult:
-    """Recompute nominal F1 against authenticated files. Omit E1 for a zero-solve read.
-
-    A missing reporting-tolerance receipt may be obtained only through the supplied E1.
-    Unfinished searches, insufficient evidence, and estimator-sensitive fronts have distinct
-    statuses. Their records can still supply a diagnostic. A selected-stop-limits precondition
-    compares the caller’s frozen limits under the same source lease as any cold check.
-    """
     if (
         record.folder is None
         or not isinstance(base_case_id, str)
@@ -1120,9 +1041,6 @@ def _stable_front(
     case_pins,
     unsaved,
 ):
-    """Cold-verify the union required for the official front and its linear comparison.
-    ``unsaved`` holds the subjects set aside because their case was not written; a fresh
-    verify adds to it (:func:`_read_new_verify`)."""
     invocation = (
         (evaluator.run_id, evaluator.settings_sha256) if evaluator is not None else None
     )
@@ -1172,7 +1090,6 @@ def _stable_front(
 def _estimator_disclosure(
     variables, subjects, verifies, comparison, widths, slack_widths, evidence, status
 ):
-    """Describe the paired thresholds and every change on the same cold observations."""
     official, alternative = "nearest_rank", "linear"
     constraints = variables.outcome_constraints()
     objective_units = {o.id: o.unit for o in variables.objectives or ()}
@@ -1265,8 +1182,6 @@ def _estimator_disclosure(
                 (alternative, official) if a["on_front"] else (official, alternative)
             )
             if states[absent]["disposition"] == "dominated":
-                # Name the width changes on actual dominating pairs, including a
-                # competitor admitted only under one of the two slack tolerances.
                 for peer, verdict in classes[absent]["dispositions"].items():
                     if verdict not in {"dominated", "verified_front"} or peer == idx:
                         continue
@@ -1348,15 +1263,13 @@ def _verify_current(record, variables, identity, base, evaluator, settings):
     unsaved = _unsaved_subjects(record.folder, rows)
     for idx, check in verifies.items():
         if idx in unsaved:
-            # the record names its row: its case must still be an unwritten one (amendment
-            # 180, 180.5, item 1 (a)); a case there now and the record disagree
             if not _case_unwritten(record.folder, idx):
                 raise VerificationError(
                     f"{UNSAVED_RECORD} names the verify row {check['eval_id']} of subject "
                     f"{idx} as unsaved, but verified/{idx}.hsc is not an unwritten case "
                     "(nothing, or one ordinary empty file)"
                 )
-            continue  # its case was not written, and the record names its row
+            continue
         if converged(check) and not _verified_case_exists(record.folder, idx):
             raise VerificationError(f"successful verify {idx} lacks its saved case")
 
@@ -1394,7 +1307,6 @@ def _verify_current(record, variables, identity, base, evaluator, settings):
     elif not ready:
         status = "insufficient_calibration"
     else:
-        # The complete authenticated calibration survives an interrupted verify batch.
         if not previously_measured:
             record.update(fields)
         front, status, comparison = _stable_front(
@@ -1506,8 +1418,6 @@ def _producing_settings(run, rows, identity, base, record, config):
             if data["sha256"] == config["settings_sha256"]
         )
     )
-    # An archived configuration identifies settings contents, not every C0 invocation
-    # that froze those identical bytes. Publish proven row and terminal producers only.
     sources = {r["run_id"]: authenticated[r["run_id"]] for r in rows}
     if record.get("stop_rule") is None:
         return sources, configured or next(iter(sources.values())), None
@@ -1522,8 +1432,6 @@ def _producing_settings(run, rows, identity, base, record, config):
         raise VerificationError(
             "the historical E3 stop limits disagree with its recorded four-phase configuration"
         )
-    # A reporting/verify invocation can share the search, economics and even the
-    # full budget. Only paid search rows and a recorded optimizer stop corroborate it.
     funding = tuple(r["run_id"] for r in rows if r["origin"] in SEARCH_ORIGINS)
     closing = dict(
         terminal_invocation_settings(
@@ -1535,8 +1443,6 @@ def _producing_settings(run, rows, identity, base, record, config):
             "no producing C0 invocation corroborates the historical E3 stop limits"
         )
     sources.update(closing)
-    # Several agreeing zero-row closes prove the stop jointly, without identifying
-    # which finished last. Bind their whole set and keep the single-closer proof.
     ids = tuple(sorted(closing))
     terminal = (ids[0] if len(ids) == 1 else ids, len(funding))
     return sources, configured or next(iter(closing.values())), terminal
@@ -1560,7 +1466,7 @@ def _observed_cases(folder, rows):
         if row["origin"] == "verify" and converged(row):
             idx = row["verifies"]
             if (idx, row["eval_id"]) in unsaved:
-                continue  # set aside: its case was not written (UNSAVED_RECORD)
+                continue
             path = ordinary_path(folder / "verified" / f"{idx}.hsc")
             if path.stat().st_size == 0:
                 raise VerificationError(
@@ -1597,11 +1503,6 @@ def _generation_digest(result, files, cases, invocations, terminal):
 def assert_verification_current(
     search_folder: Path, result: VerificationResult
 ) -> None:
-    """Recheck observed source bytes and F1's returned evidence without a solve or write.
-
-    The calling publisher holds the nominal source lock. Old E1 rows have no save-time
-    hash; this guards the bytes F1 could observe and cannot authenticate an earlier file.
-    """
     folder = ordinary_path(search_folder, directory=True)
     prior = result.generation
     if (

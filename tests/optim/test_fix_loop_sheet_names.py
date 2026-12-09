@@ -20,14 +20,9 @@ FIXTURES = ROOT / "tests" / "optim" / "fixtures"
 DEV_CASES = ROOT / "docs" / "optimization" / "sprint" / "dev_cases"
 
 COLUMN = rows.COLUMN
-"""The sheet's label of its column, as Oracle 3's drawing prints it."""
 FEED = "1"
-"""The sheet's label of its feed, as Oracle 3's drawing prints it."""
 UNLABELLED = "Distillation column"
-"""The column's key and name in this file's build, as the fork names a column that the
-drawing does not label: neither meets the sheet's label."""
 COLUMN_VALUES = {"a14", "a15", "a16"}
-"""Oracle 3's values at its column (the top, the bottom, the condenser)."""
 
 
 def stand_in(
@@ -35,9 +30,6 @@ def stand_in(
     column: tuple[str, str] = (COLUMN, COLUMN),
     feed: tuple[str, str] = (f"S{FEED}", FEED),
 ) -> tuple[drv.ForkBuild, cs.CaseObjects]:
-    """The stand-in of Oracle 3's train (``test_fix_loop_default_rows.stand_in``) with
-    the column's build key and HYSYS name ``column`` and the feed stream's build key and
-    name ``feed``; the defaults are those that the sheet's labels meet."""
     column_key, column_name = column
     feed_key, feed_name = feed
     units = []
@@ -76,8 +68,6 @@ def stand_in(
 
 
 def mapped(sheet: Any, build: drv.ForkBuild, case: cs.CaseObjects) -> cs.SlotAnswers:
-    """``answers_by_slot`` as the stage calls it (``test_fix_loop_default_rows.mapped``),
-    on ``build`` and ``case``."""
     defaults = rows.load_defaults()
     return cs.answers_by_slot(
         case,
@@ -94,14 +84,11 @@ def mapped(sheet: Any, build: drv.ForkBuild, case: cs.CaseObjects) -> cs.SlotAns
 
 
 def with_values(sheet: fmt.AnswerSheet, *added: dict[str, Any]) -> fmt.AnswerSheet:
-    """The sheet with answers of this file's own added: answers at places the source sheet
-    does not hold, so they are kept out of its checks (the stand-in's own answers)."""
     data = {**sheet.data, "values": [*sheet.data["values"], *added]}
     return fmt.AnswerSheet(path=sheet.path, sha256=sheet.sha256, data=data)
 
 
 def moved(sheet: fmt.AnswerSheet, ident: str, new: str, **location: str) -> dict[str, Any]:
-    """The sheet's answer ``ident`` under the id ``new`` at ``location``."""
     entry = next(e for _, e in sheet.entries() if e.get("id") == ident)
     return {**entry, "id": new, "location": location}
 
@@ -111,7 +98,7 @@ def test_the_one_column_takes_its_pressures_named_by_a_label_the_fork_does_not_g
 ):
     sheet = rows.load(tmp_path, lambda d: None)
     build, case = stand_in(column=(UNLABELLED, UNLABELLED))
-    assert drv.match_unit(build, COLUMN) is None  # neither the key nor the name meets it
+    assert drv.match_unit(build, COLUMN) is None
     out = mapped(sheet, build, case)
     assert out.by_slot[f"{UNLABELLED}:top_pressure"]["id"] == "a14"
     assert out.by_slot[f"{UNLABELLED}:bottom_pressure"]["id"] == "a15"
@@ -120,9 +107,6 @@ def test_the_one_column_takes_its_pressures_named_by_a_label_the_fork_does_not_g
 
 
 def test_the_one_column_takes_the_drops_at_its_parts_named_by_such_a_label(tmp_path):
-    """The drops answered at the column's condenser and reboiler fill the column's slots;
-    with no top answered (a14 out), the top is the condenser's pressure plus the answered
-    drop, as for a column whose label meets the build."""
     sheet = rows.load(tmp_path, lambda d: rows._drop(d["values"], "a14"))
     sheet = with_values(
         sheet,
@@ -138,20 +122,13 @@ def test_the_one_column_takes_the_drops_at_its_parts_named_by_such_a_label(tmp_p
     assert {"x01", "x02", "a15", "a16"}.isdisjoint(rows._listed(out))
 
 
-# -- the guards: the fall-back acts only where today's code lists the value (each passes at
-# -- 9a0297f too) ----------------------------------------------------------------------------
-
-
 def _column_values_listed(out: cs.SlotAnswers, column: str) -> None:
-    """The values at the column fill none of its slots and are listed, as before."""
     assert COLUMN_VALUES <= rows._listed(out)
     slots = ("top_pressure", "bottom_pressure", "condenser_pressure_drop")
     assert not {f"{column}:{s}" for s in slots} & set(out.by_slot)
 
 
 def test_oracle3_whose_label_meets_the_build_maps_as_before(tmp_path):
-    """Oracle 3's own label meets its column: the same slots as at the ruled commit
-    (``test_fix_loop_default_rows``, the guard there)."""
     out = mapped(rows.load(tmp_path, lambda d: None), *stand_in())
     assert out.record()["by_slot"] == {
         **rows.AS_GIVEN,
@@ -205,9 +182,6 @@ CS4 = {
     "converted": [],
     "unmapped": ["a06", "a07", "a08", "a09", "a10", "a11", "a12", "a13"],
 }
-"""cs4's own sheet on the fork's builds of cs4 that the repository keeps
-(``tests/optim/fixtures/fork_records``) with D0's tracked record of cs4
-(``tests/optim/fixtures/cs4/d0_record_sample.json``), as at 9a0297f."""
 SECTION = {
     "oracle2": {
         "by_slot": {
@@ -250,8 +224,6 @@ SECTION = {
         "unmapped": [],
     },
 }
-"""The sheets of cs4's separation section (the Oracle 2 crop's, and the section's own) on
-the crop's fork and D0 (``test_spec_loop_case``, its fixture), as at 9a0297f."""
 
 
 @pytest.mark.parametrize("fork", ["cs4_f62", "cs4_p1"])

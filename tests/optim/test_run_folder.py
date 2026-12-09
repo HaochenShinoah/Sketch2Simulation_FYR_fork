@@ -32,11 +32,6 @@ FIXED_NOW_TEXT = "2026-11-12T12:00:00Z"
 DESCRIPTION = "Toluene and hydrogen are fed to a fired heater, then to a reactor."
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-
 def c0(image, workbook, runs_root, **kwargs):
     kwargs.setdefault("now", FIXED_NOW)
     kwargs.setdefault("echo", None)
@@ -48,7 +43,6 @@ def run_args(image, workbook, runs_root) -> list[str]:
 
 
 def snapshot(root: Path) -> dict[str, bytes | None]:
-    """Every entry under ``root``: a file's bytes, or None for a directory."""
     return {
         p.relative_to(root).as_posix(): p.read_bytes() if p.is_file() else None
         for p in sorted(root.rglob("*"))
@@ -70,7 +64,6 @@ def sha256_of(data: bytes) -> str:
 
 
 def descriptor_path(runs_root: Path) -> Path:
-    """Where the fork, run with --log-dir fork/logs, writes the Descriptor text."""
     return runs_root / RUN / "fork" / "logs" / "step1_descriptor_result.txt"
 
 
@@ -122,11 +115,6 @@ REFUSED_WORKBOOKS = [
         with_a_run_name_leaving_runs, "cannot name a folder", id="run_name leaving runs"
     ),
 ]
-
-
-# ---------------------------------------------------------------------------
-# A refusal writes nothing
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(("edit", "message"), REFUSED_WORKBOOKS)
@@ -191,11 +179,6 @@ def test_the_run_command_exits_4_on_a_changed_image_and_changes_no_file(
     assert snapshot(runs_root) == before
 
 
-# ---------------------------------------------------------------------------
-# The decided layout
-# ---------------------------------------------------------------------------
-
-
 def test_the_fork_build_lives_under_fork_logs_and_fork_outputs(tmp_path):
     folder = RunFolder(tmp_path, "cs4_v12")
     root = tmp_path / "cs4_v12"
@@ -215,11 +198,6 @@ def test_the_folder_keeps_its_records_under_their_decided_names(tmp_path):
     assert folder.workbook_copy == root / "optim_settings.xlsx"
     assert folder.settings_path == root / "settings_resolved.json"
     assert folder.state_path(digest) == root / "settings" / f"{digest}.json"
-
-
-# ---------------------------------------------------------------------------
-# The Descriptor text (A11d)
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("lost", ["the text", "the whole fork folder"])
@@ -309,11 +287,6 @@ def test_record_input_refuses_a_missing_file_before_creating_the_run_folder(
     assert not runs_root.exists()
 
 
-# ---------------------------------------------------------------------------
-# Write-once settings history
-# ---------------------------------------------------------------------------
-
-
 def test_a_rerun_on_a_later_day_never_rewrites_a_frozen_state(
     cs4_workbook, image, runs_root
 ):
@@ -357,18 +330,13 @@ def test_an_unchanged_rerun_over_a_damaged_frozen_state_reports_no_change_and_re
 ):
     first = c0(image, cs4_workbook, runs_root)
     state = runs_root / RUN / "settings" / f"{first.sha256}.json"
-    state.write_bytes(state.read_bytes()[:100])  # damaged after it was frozen
+    state.write_bytes(state.read_bytes()[:100])
     again = c0(image, cs4_workbook, runs_root, now=FIXED_NOW + dt.timedelta(days=1))
     assert again.sha256 == first.sha256
     assert again.report.changes == () and again.report.new_search is False
     assert "No settings key changed" in again.report.text()
     repaired = json.loads(state.read_text(encoding="utf-8"))
     assert repaired["sha256"] == first.sha256 and repaired["run"] == first.data["run"]
-
-
-# ---------------------------------------------------------------------------
-# What each invocation records in run_manifest.json
-# ---------------------------------------------------------------------------
 
 
 def test_the_first_invocation_records_its_hashes_and_no_comparison(
@@ -492,11 +460,6 @@ def test_settings_are_frozen_only_inside_an_invocation(cs4_workbook, runs_root):
     assert not runs_root.exists()
 
 
-# ---------------------------------------------------------------------------
-# The manifest guards the folder
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("manifest", "found"),
     [
@@ -588,11 +551,6 @@ def test_a_folder_holding_only_a_hand_copied_fork_build_is_accepted(
     assert snapshot(runs_root / RUN / "fork") == build
 
 
-# ---------------------------------------------------------------------------
-# The workbook is read once
-# ---------------------------------------------------------------------------
-
-
 def test_the_workbook_copy_has_exactly_the_bytes_whose_sha256_is_recorded(
     cs4_workbook, image, runs_root
 ):
@@ -617,7 +575,7 @@ def test_a_save_while_c0_reads_cannot_split_the_copy_from_the_settings(
 
     def parse_then_save(path, *args, **kwargs):
         content = parse(path, *args, **kwargs)
-        shutil.copyfile(saved_later, path)  # Ctrl+S in Excel while C0 reads
+        shutil.copyfile(saved_later, path)
         return content
 
     monkeypatch.setattr(loader, "read_workbook", parse_then_save)
@@ -629,11 +587,6 @@ def test_a_save_while_c0_reads_cannot_split_the_copy_from_the_settings(
         as_read
     )
     assert frozen.data["optimizer"]["eval_timeout_s"]["value"] == 60
-
-
-# ---------------------------------------------------------------------------
-# The command line and its console
-# ---------------------------------------------------------------------------
 
 
 def test_the_run_command_survives_text_its_console_cannot_encode(

@@ -30,7 +30,6 @@ WITHOUT_COLUMN = {k: v for k, v in GOOD.items() if k != "column"}
 
 
 def feed(stage, reason="near the top"):
-    """The agent's answer for the column when the sheet gives its stage count: the feed stage."""
     return with_(GOOD, column={"unit_id": "CO1", "feed_stage": stage, "reason": reason})
 
 
@@ -40,9 +39,6 @@ def count_entry(id_, quantity, value, stage_basis=None):
 
 
 def column_sheet(stages="not given", feed_stage="not given", *, stage_basis=None, added=None, added_basis=None):
-    """A sheet whose column gives ``stages`` and ``feed_stage`` (or "not given"), each on
-    ``stage_basis`` when given, with the user's answer ``added`` to the question of the
-    column's stage count (on ``added_basis``), or none."""
     column = {
         "label": "Still",
         "stages": stages if stages == "not given" else count_entry("a31", "stage_count", stages, stage_basis),
@@ -66,7 +62,6 @@ def choices_of(block):
 
 
 def stop_of(tmp_path, sheet, seam=None):
-    """The stage on ``sheet`` with no scripted answer: it must stop before any call."""
     folder = make_folder(tmp_path)
     a, r = write_sheet(tmp_path, sheet)
     fake = ScriptedModel()
@@ -82,10 +77,7 @@ def stop_of(tmp_path, sheet, seam=None):
     return record
 
 
-# -- a count that the user gives outside the range is copied as given -------------------------
-
-
-OUTSIDE = [  # (count, the entry's stage_basis, the tray section by the stand-in conversion)
+OUTSIDE = [
     pytest.param(75, None, "trays", 75, id="above, trays (no stage_basis)"),
     pytest.param(75, "theoretical", "theoretical", 73, id="above, theoretical"),
     pytest.param(3, None, "trays", 3, id="below, trays (no stage_basis)"),
@@ -104,7 +96,7 @@ def test_a_sheet_count_outside_the_range_is_copied_as_given(tmp_path, count, sta
     assert choice["reason"] == "given by the sheet (answers.json, entry a31)"
     prompt = fake.calls[0]["user_prompt"]
     assert f"The sheet gives stages = {count} ({COUNTED[basis]})" in prompt
-    assert "from 5 to 60" not in prompt  # 199.4 (e): no range that the copied count breaks
+    assert "from 5 to 60" not in prompt
     assert f"Number of stages of a column: not asked; the sheet gives {count} ({COUNTED[basis]}), taken as given." in prompt
 
 
@@ -137,10 +129,7 @@ def test_a_sheet_count_outside_the_range_that_the_rule_takes_wins_over_an_added_
     assert choices_of(block)["column.CO1.stages"]["source"] == "answer"
 
 
-# -- the edge of the rule: the least count that is taken, and the one below it -----------------
-
-
-EDGE = [  # (stage_basis, partial condenser, the least count whose tray section holds 2 trays)
+EDGE = [
     pytest.param("trays", False, 2, id="trays, total"),
     pytest.param("trays", True, 2, id="trays, partial"),
     pytest.param("theoretical", False, 4, id="theoretical, total"),
@@ -186,9 +175,6 @@ def test_an_added_answer_below_the_edge_is_the_named_stop_too(tmp_path):
     assert "the added answer's 1 stages" in record["message"]
 
 
-# -- a count outside the range with its feed stage given, or left to the agent ----------------
-
-
 @pytest.mark.parametrize("count, feed_stage", [(75, 40), (3, 2)], ids=["above", "below"])
 def test_a_count_outside_the_range_with_its_feed_stage_given(tmp_path, count, feed_stage):
     folder, fake, result = run(tmp_path, WITHOUT_COLUMN, sheet=column_sheet(count, feed_stage))
@@ -222,16 +208,10 @@ def test_a_feed_stage_above_a_count_outside_the_range_stays_a_refused_input(tmp_
     assert fake.calls == []
 
 
-# -- the agent's own count keeps the range ----------------------------------------------------
-
-
 @pytest.mark.parametrize("stages, feed_stage", [(61, 30), (4, 2)], ids=["above", "below"])
 def test_the_agents_own_count_outside_the_range_is_still_a_refused_try(tmp_path, stages, feed_stage):
     bad = with_(GOOD, column={**GOOD["column"], "stages": stages, "feed_stage": feed_stage})
     refused_then_accepted(tmp_path, bad, f"{stages} stages lie outside the range 5 to 60")
-
-
-# -- a count inside the range gives the record of the tag -------------------------------------
 
 
 INSIDE = [

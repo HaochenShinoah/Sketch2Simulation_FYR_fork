@@ -24,12 +24,10 @@ class Outcome:
 
 
 class FakeHarness:
-    """``run_agent`` of the stand-in: scripted answers per agent, the caller's check."""
-
     def __init__(self, scripted, open_book=False):
         self.scripted = {k: list(v) for k, v in scripted.items()}
         self.calls = []
-        self.open_book = open_book  # rule 23: the builder may get the drawing
+        self.open_book = open_book
 
     def __call__(
         self,
@@ -223,8 +221,6 @@ def _good_answer():
 
 
 class Sheet:
-    """The two members of ``AnswerSheet`` that ``fill`` uses."""
-
     def entries(self):
         return [(k, v) for k, v in ANSWERS.items()]
 
@@ -325,7 +321,7 @@ def test_a_good_answer_is_accepted(tmp_path, registry, defaults):
 
 def test_a_bad_answer_is_fed_back_and_corrected_on_try_2(tmp_path, registry, defaults):
     bad = _good_answer()
-    bad["proposals"][1]["value"] = 5.0  # bar left unconverted: not the answer in kPa
+    bad["proposals"][1]["value"] = 5.0
     harness = FakeHarness({"builder": [bad, _good_answer()]})
     result = _fill(tmp_path, harness, registry, defaults, image=None)
     assert result.source == "llm"
@@ -352,7 +348,7 @@ def test_three_bad_answers_give_the_fallback_with_open_questions(
         and slots["H-1:pressure_drop"].ref == "HX-DP"
     )
     assert slots["F-1:composition"].value == [0.25, 0.75]
-    assert "K-1:efficiency" not in slots  # HYSYS keeps its own efficiency
+    assert "K-1:efficiency" not in slots
     assert result.questions == []
 
 
@@ -399,7 +395,7 @@ def test_the_filler_prompt_holds_only_numbers_of_its_inputs(
     fork_record = {
         "duty_kW": 1234.567,
         "reflux_kmol_h": 89.0123,
-    }  # a fake fork record: never an input
+    }
     harness = FakeHarness({"reader": [READER_OUTPUT], "builder": [_good_answer()]})
     _fill(tmp_path, harness, registry, defaults)
     prompt = harness.calls[-1]["user"]
@@ -419,8 +415,6 @@ def test_the_filler_prompt_holds_only_numbers_of_its_inputs(
 
 
 def test_no_citation_of_the_sheet_enters_the_filler_prompt(defaults):
-    """Amendment 14, 14.3: an agent gets a value with its name and its unit, never the
-    workbook's ``source`` cell (the page or table of the published text it was found in)."""
     cited = {
         **ANSWERS["a1"],
         "source": "Invented Book, Table Q.7, page 999",
@@ -483,11 +477,10 @@ def test_the_crop_sheets_pressures_convert_by_arithmetic_only():
     gauge = dict(entry, pressure_basis="gauge")
     assert (
         va.to_slot_unit(gauge, slot) is None
-    )  # a gauge reading needs case_basis.to_kpa_abs
+    )
 
 
 def test_a_mass_basis_composition_is_never_written_as_mole_fractions():
-    """Review 3, should-fix 9: the stage converts it once the weights are read."""
     slot = tpl.slot("feed", "composition")
     entry = {
         "id": "c1",
@@ -501,7 +494,6 @@ def test_a_mass_basis_composition_is_never_written_as_mole_fractions():
 
 
 def test_an_answer_the_slot_cannot_take_is_asked_about_not_replaced(defaults):
-    """Review 3, should-fix 9: never a DEFAULT row in place of the user's own value."""
     inst = next(
         i
         for i in _instances()
@@ -521,12 +513,7 @@ def test_an_answer_the_slot_cannot_take_is_asked_about_not_replaced(defaults):
     assert "'psi'" in result.questions[0]["why"]
 
 
-# -- review T9-r, finding 3: a cited value equals its line, in round 0 and in free rounds --
-
-
 def test_round_0_has_no_web_value_and_no_added_answer_to_cite(registry, defaults):
-    """No web path and no answer added after a failure: a value of either origin cites
-    nothing and is refused; a kept drawing value cited by its id must equal it."""
     for source in ("web", "user_added"):
         answer = _good_answer()
         answer["proposals"][0].update(source=source, ref="a page or an added answer")
@@ -577,7 +564,7 @@ def test_a_citation_equals_its_line():
         "web": {"page-1": {"value": 500.0}},
         "user_added": {"u1": ANSWERS["a2"]},
     }
-    assert cite("answer", "a2", 500.0) == []  # 5 bar in kPa, by arithmetic
+    assert cite("answer", "a2", 500.0) == []
     assert cite("answer", "a2", 5.0) == [
         "F-1:pressure: the value does not equal answer 'a2' in 'kPa'"
     ]
@@ -595,9 +582,6 @@ def test_a_citation_equals_its_line():
 def test_an_open_book_fill_gives_the_values_call_the_drawing(
     tmp_path, registry, defaults
 ):
-    """Review T9-r, finding 4 (``STRUCTURE.md`` section 9: in an open-book run the
-    builder's calls carry the drawing; the values call is a builder call). A closed-book
-    fill sends it to the reader alone (the test above)."""
     harness = FakeHarness(
         {"reader": [READER_OUTPUT], "builder": [_good_answer()]}, open_book=True
     )
@@ -624,12 +608,8 @@ def test_an_open_book_fill_gives_the_values_call_the_drawing(
 def test_a26_an_llm_values_ref_is_set_by_the_code_to_the_call_id(
     tmp_path, registry, defaults, label
 ):
-    """Amendment 26, 26.5, item 6 (a) (part P5's finding: the ref of its llm values was
-    the model's own label). The ref of a value of source ``llm`` is the harness's call
-    id, set by the code: whatever ref the model gives (a label of its own, or none), the
-    fill's value names the call id of the call that gave it."""
     answer = _good_answer()
-    estimate = answer["proposals"][5]  # H-1's outlet temperature
+    estimate = answer["proposals"][5]
     estimate.update(source="llm", ref=label, reason="an engineering choice")
     harness = FakeHarness({"builder": [answer]})
     result = _fill(tmp_path, harness, registry, defaults, image=None)
@@ -662,11 +642,6 @@ def _composition(source, ref, values):
 
 
 def test_a_composition_slot_names_the_order_of_its_values(tmp_path, registry, defaults):
-    """The first try of the whole case (3 Dec): a composition's values carry no names,
-    and the prompt named the case's component order nowhere, so the model wrote two
-    feeds' fractions in the answers' own order. Each composition slot now names that
-    order (``components``); no other slot does, and no order is named when none is
-    given."""
     harness = FakeHarness({"builder": [_good_answer()]})
     _fill(tmp_path, harness, registry, defaults, image=None)
     slots = json.loads(harness.calls[-1]["user"])["slots"]
@@ -678,12 +653,6 @@ def test_a_composition_slot_names_the_order_of_its_values(tmp_path, registry, de
 
 
 def test_a_tees_splits_slot_names_the_tees_products_in_their_order(defaults):
-    """The second try of the whole case (4 Dec): a tee's split values carry no names, and
-    the prompt named the tee's products nowhere, so the model wrote a tee's split in the
-    order it assumed, and the tee's first product was the other one. A tee's splits slot
-    now names the tee's products in their order (``products``), the order in which
-    ``SplitsValue`` takes the fractions; no other slot does. The made-up products are
-    out of sorted order, so a sort on the way would fail it."""
     tee = va.UnitObjects(
         "TEE-QZ1", "teeop", "TEE-QZ1", ("Mid QZ",), ("Fwd QZ", "Back QZ")
     )
@@ -701,9 +670,6 @@ def test_a_tees_splits_slot_names_the_tees_products_in_their_order(defaults):
 
 
 def test_a_refused_composition_names_the_order_of_its_values():
-    """A composition that does not equal the answer it cites is refused with the order
-    that its values follow; the refusal of any other slot is as before (the test above,
-    ``test_a_citation_equals_its_line``)."""
     cited = {"answer": ANSWERS}
     inst, good = _composition("answer", "a4", [0.25, 0.75])
     assert (
@@ -721,11 +687,6 @@ def test_a_refused_composition_names_the_order_of_its_values():
 def test_a_composition_of_its_own_for_an_answered_slot_equals_the_answer(
     registry, defaults
 ):
-    """The first try of the whole case: refused when it cited the answers, the model gave
-    the same vectors as its own (source ``llm``), which nothing compared with the
-    answers, and a pure feed was written as another component. A composition of the
-    model's own (``llm`` or ``repair``) for a slot that an answer fills now equals that
-    answer in the case's order; a slot that no answer fills takes the model's own."""
     answer = _good_answer()
     answer["proposals"][3].update(
         source="llm", ref="", values=[0.75, 0.25], reason="the sheet's feed"
@@ -751,17 +712,13 @@ def test_a_composition_of_its_own_for_an_answered_slot_equals_the_answer(
     answer["proposals"][3]["values"] = [0.25, 0.75]
     assert problems(BY_SLOT) == []
     inst, mass = _composition("llm", "c-1", [0.75, 0.25])
-    on_mass = {**ANSWERS["a4"], "basis": "mass"}  # the stage converts it first
+    on_mass = {**ANSWERS["a4"], "basis": "mass"}
     assert va.answer_conflict(mass, inst.slot, on_mass, composition_order=ORDER) == []
 
 
 def test_the_fill_takes_the_try_that_gives_the_answer_in_the_case_order(
     tmp_path, registry, defaults
 ):
-    """The try's two refused answers, then a right one: the answer cited with its
-    fractions out of the case's order, the same fractions as the model's own, and at
-    last the answer in the case's order. The fill takes the third, whose value cites
-    the answer."""
     cited_swapped, own_swapped = _good_answer(), _good_answer()
     cited_swapped["proposals"][3]["values"] = [0.75, 0.25]
     own_swapped["proposals"][3].update(
@@ -784,12 +741,6 @@ CONFLICT = (
 def test_a_composition_from_any_source_for_an_answered_slot_equals_the_answer(
     registry, defaults
 ):
-    """Review of 7a63185, should-fix 1: source ``rule`` (and ``drawing``, ``DEFAULT``,
-    ``web``) got past both checks, so a vector out of the case's order, given with any
-    reference, was taken. Every source is compared now, and a citation of another
-    feed's answer too (nit 6). Not here: a citation of the slot's own answer and an added
-    answer, which ``citation_problems`` compares."""
-
     def conflict(source, ref, values):
         inst, proposal = _composition(source, ref, values)
         return va.answer_conflict(
@@ -804,7 +755,7 @@ def test_a_composition_from_any_source_for_an_answered_slot_equals_the_answer(
         assert conflict(source, "x", [0.75, 0.25]) == [CONFLICT], source
         assert conflict(source, "x", [0.25, 0.75]) == [], source
     assert conflict("answer", "a9", [0.75, 0.25]) == [CONFLICT]
-    assert conflict("answer", "a4", [0.75, 0.25]) == []  # citation_problems refuses it
+    assert conflict("answer", "a4", [0.75, 0.25]) == []
     assert conflict("user_added", "u1", [0.75, 0.25]) == []
     answer = _good_answer()
     answer["proposals"][3].update(source="rule", ref="x", values=[0.75, 0.25])
@@ -822,9 +773,6 @@ def test_a_composition_from_any_source_for_an_answered_slot_equals_the_answer(
 
 
 def test_a_composition_equals_its_answer_within_the_fraction_tolerance():
-    """Review of 7a63185, nit 3: the fractions are compared within the tolerance of a
-    composition's sum (1e-6 each), so the model's rounding of an answer is no conflict;
-    a difference above it is."""
     inst, near = _composition("llm", "c-1", [0.2500004, 0.7499996])
     assert (
         va.answer_conflict(near, inst.slot, ANSWERS["a4"], composition_order=ORDER)
@@ -837,13 +785,6 @@ def test_a_composition_equals_its_answer_within_the_fraction_tolerance():
 
 
 def test_an_answer_names_its_components_as_hysys_reads_them_back(defaults):
-    """Review of 7a63185, should-fix 2: the case's order holds the names that HYSYS reads
-    back (``Biphenyl`` as ``BiPhenyl``), and a name looked up exactly gave a vector that
-    did not sum to 1, so a slot could not be filled at all. A name now meets its component
-    by ``component_key``: the citation, the fallback and the conflict take the same
-    vector. An answer whose names meet no component of the case gives no vector: its
-    citation is refused, the fallback asks about it, and a composition of the model's
-    own is not held against it."""
     order = ("Comp-A", "BiPhenyl")
     read_back = {**ANSWERS["a4"], "value": {"Comp-A": 0.1, "Biphenyl": 0.9}}
     assert va.composition_vector(read_back["value"], order) == [0.1, 0.9]
@@ -882,8 +823,6 @@ def test_an_answer_names_its_components_as_hysys_reads_them_back(defaults):
     )
     assert va.answer_conflict(own, inst.slot, unmet, composition_order=order) == []
 
-    # a name at zero that meets no component is left out; two names that meet one
-    # component, a fraction that is no number and an empty order give no vector
     assert va.composition_vector({"Comp-A": 1.0, "Comp-C": 0.0}, order) == [1.0, 0.0]
     assert va.composition_vector({"Biphenyl": 0.5, "BiPhenyl": 0.5}, order) is None
     assert va.composition_vector({"Comp-A": "1", "BiPhenyl": 0}, order) is None
@@ -892,9 +831,6 @@ def test_an_answer_names_its_components_as_hysys_reads_them_back(defaults):
 
 
 def test_a_composition_gives_its_reason_when_it_gives_no_vector(defaults):
-    """Review of daf0f909, nits 3 and 5: the fallback's question names the cause of no
-    vector, not always a name; a name at zero is left out before two names can meet one
-    component, and so is a trace within the tolerance that meets no component."""
     order = ("Comp-A", "BiPhenyl")
     names = va.composition_names
     assert names({"Comp-A": 1.0}, ()) == (None, "the case has no component order")
@@ -927,11 +863,6 @@ def test_a_composition_gives_its_reason_when_it_gives_no_vector(defaults):
 
 
 def test_a_cited_composition_equals_its_answer_within_the_fraction_tolerance():
-    """Review of daf0f909, should-fix 1: a cited composition was compared to 1e-9 and
-    one of the model's own to 1e-6 each, so a six-place copy of an answer was refused
-    when cited, with a refusal that named the order, and taken as the model's own. Both
-    compare each fraction within the tolerance now, a converted entry's long fractions
-    among them; a permutation is refused either way."""
     cited = {"answer": ANSWERS}
     inst, near = _composition("answer", "a4", [0.2500004, 0.7499996])
     assert va.citation_problems(near, inst.slot, cited, composition_order=ORDER) == []
@@ -939,7 +870,6 @@ def test_a_cited_composition_equals_its_answer_within_the_fraction_tolerance():
     assert va.citation_problems(
         off, inst.slot, cited, composition_order=ORDER, label=inst.id
     ) == ["F-1:composition: the value does not equal answer 'a4' in ''" + ORDER_NOTE]
-    # a converted entry: the slot's answer and the cited line share its id
     converted = {
         **ANSWERS["a4"],
         "value": {"Comp-A": 1 / 3, "Comp-B": 2 / 3},
@@ -962,9 +892,6 @@ def test_a_cited_composition_equals_its_answer_within_the_fraction_tolerance():
 
 
 def test_no_order_and_no_other_slot_is_held_against_an_answer():
-    """Review of 7a63185, nit 5: with no component order a composition cannot be
-    compared, so none is refused for it; a slot other than a composition is never
-    compared, and its refusals name no order."""
     inst, own = _composition("llm", "c-1", [0.75, 0.25])
     assert va.answer_conflict(own, inst.slot, ANSWERS["a4"]) == []
     from sketch2sim.optim.spec_loop.proposals import Proposal

@@ -15,7 +15,6 @@ OBJECTIVES = ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t")
 RULE = "z = (f - f_base) / |f_base|; reference z = +margin"
 MARGIN = 0.5
 FACTOR = 1.25
-"""A made-up total-module factor of the stand-in (CapEx = FACTOR x the bare-module sum)."""
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 CASE = "standin"
 BASE_CASE_ID = f"{CASE}-0123456789abcdef"
@@ -26,7 +25,6 @@ CLASSES = {
     "VS-A": ("VS-A", "Pressure vessels: Vertical"),
     "CO-A/reb": ("CO-A", "Heat exchangers: Kettle reboiler"),
 }
-"""Invented items: (unit, equipment class)."""
 EDGE_ITEM = "PU-A"
 PARALLEL_ITEM = "CO-A/reb"
 
@@ -123,9 +121,6 @@ def _front_ids(lines: list[dict[str, Any]]) -> list[int]:
 
 
 def without_delivery(folder: Path) -> Path:
-    """The run's summary as F1 leaves it when it delivered nothing in its last invocation
-    (``front.counts`` null, ``STRUCTURE.md`` 4.10); the folder's ``pareto_front.json`` stays,
-    as an earlier invocation may have left it (amendment 165, 165.6, item 2)."""
     search = next(p for p in (folder / "search").iterdir() if p.is_dir())
     path = search / "paper_summary.json"
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -156,27 +151,11 @@ def write_run(
     frame_named: str | None = None,
     front_counts: str | None = None,
 ) -> Path:
-    """Write one stand-in run folder ``root/name`` and return it.
-
-    ``frame``: ``run`` (``hv_frame.json`` in the run folder), ``outside`` (a frame file
-    beside the run folders, named in the summary, as ``--hv-frame`` gives it) or
-    ``none``; ``frame_named`` replaces the path the summary records (a relative path
-    as typed on a command line). With ``agents`` the agents' folder, A3's record and
-    A4's events are written; ``a1``/``a2``/``a3`` are ``llm`` or ``fallback``;
-    ``a4_crash`` is ``llm``, ``fallback`` or None (the crash trigger not asked);
-    ``live`` False writes the tries of a fake caller (``live`` false);
-    ``natural_crash`` adds a crash trigger before the drill's (a crash that HYSYS
-    suffered by itself), decided with that source (``llm`` or ``fallback``) or ended by
-    an ``a4_error`` or a ``not_asked`` (amendment 155, 155.3, item 4). ``front_counts``
-    ``summary`` writes ``front.counts`` into the summary (the counts that the stand-in's
-    front holds by construction), ``error`` a count that failed; by default the summary
-    has no ``counts``, as before the build of amendment 157, 157.3. The summary's
-    ``front_size`` differs from the number of delivered points (157.1, item 5)."""
     folder = root / name
     search_id = hashlib.sha256(f"{name}|{arm}|{seed}".encode()).hexdigest()[:16]
     search = folder / "search" / search_id
     search.mkdir(parents=True)
-    rng = np.random.default_rng([seed, 0 if arm == "engine" else 1])  # each arm its own points
+    rng = np.random.default_rng([seed, 0 if arm == "engine" else 1])
     origins = ["base"]
     if arm == "engine":
         plan = [("screening", 6), ("init", 4), ("backbone", 6), ("densify", 6)]
@@ -214,16 +193,16 @@ def write_run(
             part["bare_module"] += item["bare_module_MUSD"]
             part["base_bare_module"] += item["bare_module_MUSD"]
         flags = {"capex_MUSD": ["study estimate (screening, by equipment class)"]}
-        if i == 4:  # a point HYSYS did not converge, with one restart
+        if i == 4:
             status, label, feasible = "failed", "com_error", False
             metrics = {k: None for k in metrics}
             breakdown = None
             events = [{"event": "crash"}, {"event": "restart", "outcome": "reopened"}]
-        elif i == 6:  # a point the estimate could not size (amendment 1, rule 4)
+        elif i == 6:
             status, label, feasible = "failed", "sizing_failed", False
             reasons = ["missing: HX-A: area: a MADE-UP sizing gap"]
             metrics = {**metrics, "capex_MUSD": None}
-        elif i == 8:  # converged, not feasible
+        elif i == 8:
             feasible = False
         if i == 3:
             flags["Q-HX-A"] = ["utility_fallback: Q-HX-A on refrigeration (cooling water cannot serve this duty; amendment 3)"]
@@ -275,7 +254,6 @@ def write_run(
             }
         )
     front_ids = _front_ids(lines) if arm == "engine" else []
-    # F1's verification rows (check rows): the same point, OpEx a little off
     for subject in front_ids:
         row = next(r for r in rows if r["eval_id"] == subject)
         check = json.loads(json.dumps(row))
@@ -297,7 +275,6 @@ def write_run(
     _jsonl(search / "paper_ledger.jsonl", lines)
     _json(search / "launcher_search.json", {"arm": arm, "seed": seed, "base_sha256": "4" * 64, "plain_base_sha256": "5" * 64, "lhs_budget": None})
 
-    # the frame and the curve
     base = rows[0]["metrics"]
     frame_path = None
     digest = None
@@ -333,13 +310,8 @@ def write_run(
             encoding="ascii",
         )
 
-    # F1's front and F2's tables
     known_counts = None
     if front_ids:
-        # amendment 157 (157.4): each point's within_epsilon and search.json's epsilon. By construction the
-        # point of the largest OpEx lies outside epsilon in an objective (its second OpEx is 1.001 times the
-        # first, and epsilon lies between that difference and the next), and the point of the smallest OpEx is
-        # marked outside in purity only (made up); the summary's counts, when asked, say the same
         opex = {s: next(r for r in rows if r["eval_id"] == s)["metrics"]["opex_MUSD_y"] for s in front_ids}
         ranked = sorted(front_ids, key=lambda s: opex[s])
         two = len(ranked) > 1
@@ -411,7 +383,6 @@ def write_run(
             (search / "report.md").write_text("# report (stand-in)\n", encoding="utf-8")
             (search / "hv_history.csv").write_text("eval_index,hv\n", encoding="utf-8")
 
-    # the agents (B-S2's harness, A3, A4)
     if agents:
         _write_agents(
             folder,
@@ -442,8 +413,6 @@ def write_run(
         "sizing_failed": 1,
         "sizing_failed_share": 1 / len(origins),
         "final_hv": curve[-1][1] if curve else None,
-        # the plain front of the search rows on their search values, another count than the delivered points
-        # (amendment 157, 157.1, item 5); made up here so that the two differ
         "front_size": len(front_ids) + 2 if front_ids else 0,
         "front": {
             "verification": "verified",
@@ -510,12 +479,9 @@ def write_run(
 
 
 PINNED = "pinned-model"
-"""A made-up model name for the stand-in's pin and tries."""
 
 
 class _Calls:
-    """The harness's files of the stand-in: tries, records, pin, summary."""
-
     def __init__(self, agents: Path, commit: str, live: bool) -> None:
         self.agents, self.commit, self.live = agents, commit, live
         self.tries: list[dict[str, Any]] = []
@@ -575,8 +541,6 @@ class _Calls:
 
 
 def write_early_stop(root: Path, name: str, *, commit: str = COMMIT) -> Path:
-    """A try of record that A1's fallback ended before the search (the launcher's exit
-    11): only the agents' folder and A1's variables file, no manifest, no search."""
     folder = root / name
     calls = _Calls(folder / "agents", commit, True)
     calls.call("A1", 1, "fallback")
@@ -605,11 +569,11 @@ def _write_agents(
     calls.call("A2", 2, a2, retry=True)
     a3_call = calls.call("A3", 3, a3)
     events: list[dict[str, Any]] = []
-    if natural_crash is not None:  # a crash that happened by itself, before the drill
+    if natural_crash is not None:
         events.append({"event": "trigger", "kind": "crash", "trigger_id": "t0", "eval_ids": [9], "at_eval_id": 9})
-        if natural_crash == "not_asked":  # A4 not asked under its caps
+        if natural_crash == "not_asked":
             events.append({"event": "not_asked", "kind": "crash", "trigger_id": "t0", "reason": "call cap"})
-        elif natural_crash == "a4_error":  # A4 failed with an error
+        elif natural_crash == "a4_error":
             events.append({"event": "a4_error", "kind": "crash", "trigger_id": "t0", "error_class": "MadeUpError"})
         else:
             natural_call = calls.call("A4", 6, natural_crash)
@@ -657,7 +621,7 @@ def _write_agents(
     _jsonl(search / "a4_events.jsonl", events)
     _json(search / "a4_summary.json", {"triggers": {"crash": 1, "cluster": 1}})
     recommended = front_ids[-1] if front_ids else None
-    _json(  # B-S2's write_tradeoff: the choice sits in the answer
+    _json(
         search / "a3_tradeoff.json",
         {
             "format": "b-s2-a3-1",

@@ -98,7 +98,7 @@ def test_accepted_on_try_1_writes_one_line_a_record_and_the_pin(log_dir):
     assert set(h.TRY_FIELDS) == set(line)
     assert line["outcome"] == "accepted" and line["try"] == 1 and line["live"] is False
     assert line["call_id"] == out.call_id and line["agent"] == "A2"
-    assert line["reasoning_effort"] == "medium" and line["deadline_s"] == 300.0  # A2's pin entry
+    assert line["reasoning_effort"] == "medium" and line["deadline_s"] == 300.0
     assert line["usage"]["input_tokens"] == 100
     rec = record(log_dir, out)
     assert rec["format"] == h.RECORD_FORMAT and rec["source"] == "llm" and rec["accepted_try"] == 1
@@ -109,7 +109,6 @@ def test_accepted_on_try_1_writes_one_line_a_record_and_the_pin(log_dir):
     assert entry["effort"] == "medium" and entry["max_output_tokens"] == 32000
     assert entry["harness_version"] == h.HARNESS_VERSION and entry["live"] is False
     assert entry["first_call_id"] == out.call_id
-    # the call itself carried the pin and the strict schema
     (sent,) = fake.calls
     assert sent["json_schema"] == SCHEMA and sent["schema_name"] == "pick"
     assert sent["reasoning_effort"] == "medium" and sent["max_output_tokens"] == 32000
@@ -126,12 +125,11 @@ def test_invalid_json_then_valid_is_accepted_on_try_2_with_the_errors_fed_back(l
     prompt_2 = fake.calls[1]["user_prompt"]
     assert prompt_2.startswith("Pick a side and a size between 0 and 10.")
     assert "try 1 of 3" in prompt_2 and "not valid JSON" in prompt_2
-    assert "this is not json {" in prompt_2  # the rejected answer is quoted back
+    assert "this is not json {" in prompt_2
     assert first["user_prompt_sha256"] != second["user_prompt_sha256"]
 
 
 def _rejected_answer(chars: int) -> str:
-    """A rejected answer (its size is above 10) whose JSON text is exactly ``chars`` long."""
     shell = json.dumps({"choice": "left", "size": 50.0, "note": ""})
     text = json.dumps({"choice": "left", "size": 50.0, "note": "x" * (chars - len(shell))})
     assert len(text) == chars
@@ -139,7 +137,6 @@ def _rejected_answer(chars: int) -> str:
 
 
 def test_a_rejected_answer_of_up_to_20000_characters_is_quoted_back_whole(log_dir):
-    # amendment 22, 22.4, item 15: A1's answers reached 6107 characters, and 6000 cut them
     rejected = _rejected_answer(15000)
     fake = ScriptedModel(rejected, GOOD)
     out = call(AgentContext(log_dir=log_dir, call=fake))
@@ -170,7 +167,7 @@ def test_errors_of_try_n_appear_in_the_prompt_of_try_n_plus_1(log_dir):
     assert out.errors == (("size must be positive",), ("size must be at most 10",), ())
     assert "size must be positive" in fake.calls[1]["user_prompt"]
     assert "size must be at most 10" in fake.calls[2]["user_prompt"]
-    assert "size must be positive" not in fake.calls[2]["user_prompt"]  # only the last try's
+    assert "size must be positive" not in fake.calls[2]["user_prompt"]
 
 
 def test_schema_valid_but_code_invalid_three_times_gives_the_fallback_rejected_3(log_dir):
@@ -217,7 +214,6 @@ def test_llm_error_on_every_try_gives_the_fallback_llm_error(log_dir):
 
 
 def test_every_exception_of_a_call_is_a_failed_try(log_dir):
-    """Amendment 6, B-S2 item 3 (a): a missing key raises OSError in llm.py."""
     fake = ScriptedModel(OSError("OPENAI_API_KEY is not set"), RuntimeError("client"), GOOD)
     out = call(AgentContext(log_dir=log_dir, call=fake))
     assert out.source == "llm" and out.tries == 3
@@ -226,9 +222,6 @@ def test_every_exception_of_a_call_is_a_failed_try(log_dir):
 
 @pytest.mark.parametrize("returned", [42, ["x"], SimpleNamespace(text="{}")], ids=["int", "list", "object"])
 def test_a_value_that_is_not_an_llmresult_is_a_failed_try(log_dir, returned):
-    """A value from the model layer that is neither an ``LLMResult`` nor None ends its try as
-    ``llm_error``, as a returned None does, with the value's class as ``error_class`` and no new field
-    (the advising session's message after Haochen's approval of about 02:07 UTC, item 4)."""
     fake = ScriptedModel(lambda _fake: returned, GOOD)
     out = call(AgentContext(log_dir=log_dir, call=fake))
     assert (out.source, out.tries) == ("llm", 2)
@@ -278,7 +271,6 @@ def test_a_late_answer_of_a_timed_out_try_is_not_used(log_dir):
 
 
 def test_a_try_with_stripped_params_is_pin_not_kept(log_dir):
-    """Amendment 6, B-S2 item 3 (d): a lowered effort or a downgraded schema."""
     downgraded = result(GOOD, stripped=["text:json_schema->json_object"])
     lowered = result(GOOD, stripped=["reasoning:high->medium"])
     fake = ScriptedModel(downgraded, lowered, downgraded)
@@ -314,7 +306,6 @@ def test_the_pin_refuses_another_model_effort_or_cap_in_the_same_folder(log_dir)
         call(AgentContext(log_dir=log_dir, call=ScriptedModel(GOOD), model="model-a", effort="high"))
     with pytest.raises(PinMismatch, match="max_output_tokens"):
         call(AgentContext(log_dir=log_dir, call=ScriptedModel(GOOD), model="model-a", max_output_tokens=10))
-    # the same settings again are kept; another agent adds its own entry
     call(AgentContext(log_dir=log_dir, call=ScriptedModel(GOOD), model="model-a"))
     call(AgentContext(log_dir=log_dir, call=ScriptedModel(GOOD), model="model-a"), agent="A3")
     pin = h.read_pin(log_dir)
@@ -338,7 +329,7 @@ def test_a_refused_pin_makes_no_try(log_dir):
 
 
 def test_each_agent_has_its_own_pin_entry():
-    assert h.pin_entry_for("A4").deadline_s == 120.0  # decision 9
+    assert h.pin_entry_for("A4").deadline_s == 120.0
     assert h.pin_entry_for("A2").deadline_s < h.pin_entry_for("A1").deadline_s
     other = h.pin_entry_for("reader")
     assert (other.effort, other.max_output_tokens, other.deadline_s) == (
@@ -354,10 +345,10 @@ def test_under_pytest_a_call_without_a_fake_is_refused_before_any_network_use(lo
 
 
 def test_without_the_live_switches_the_fallback_is_llm_disabled(log_dir, monkeypatch):
-    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)  # as outside pytest
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
     out = call(AgentContext(log_dir=log_dir, live=False))
     assert out.source == "fallback" and out.fallback_reason == "llm_disabled" and out.tries == 0
-    out = call(AgentContext(log_dir=log_dir, live=True))  # the flag is not set
+    out = call(AgentContext(log_dir=log_dir, live=True))
     assert out.fallback_reason == "llm_disabled"
     assert not (log_dir / h.LOG_FILE).exists() and not (log_dir / h.PIN_FILE).exists()
     rec = record(log_dir, out)
@@ -365,8 +356,6 @@ def test_without_the_live_switches_the_fallback_is_llm_disabled(log_dir, monkeyp
 
 
 def test_with_both_live_switches_the_call_goes_to_llm_complete(log_dir, monkeypatch):
-    """Outside pytest, live and the flag: llm.complete is called (here the guard's
-    refusal, which the harness logs as a failed try)."""
     monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
     monkeypatch.setenv(h.LIVE_ENV, "1")
     for name in ("DESCRIPTOR_MODEL", "DESCRIPTION_VALIDATOR_MODEL", "EXTRACTOR_MODEL", "BASIS_MODEL",
@@ -412,7 +401,6 @@ def test_only_the_reader_call_may_send_an_image(log_dir):
 
 
 def test_the_builder_sends_an_image_only_in_an_open_book_run(log_dir):
-    """STRUCTURE.md section 9, switch 1; RULES.md rule 23."""
     fake = ScriptedModel(GOOD)
     out = call(AgentContext(log_dir=log_dir, call=fake, book="open"), agent="builder", images_b64=("aGVsbG8=",))
     assert out.source == "llm" and fake.calls[0]["images_b64"] == ("aGVsbG8=",)
@@ -423,7 +411,7 @@ def test_the_builder_sends_an_image_only_in_an_open_book_run(log_dir):
         with pytest.raises(HarnessError, match="rule 23"):
             call(AgentContext(log_dir=log_dir, call=ScriptedModel(GOOD), book=book), agent="builder",
                  images_b64=("aGVsbG8=",))
-    for agent in ("basis", "reviewer", "A1", "A2", "A3", "A4"):  # open book opens nothing else
+    for agent in ("basis", "reviewer", "A1", "A2", "A3", "A4"):
         with pytest.raises(HarnessError, match="rule 16"):
             call(AgentContext(log_dir=log_dir, call=ScriptedModel(GOOD), book="open"), agent=agent,
                  images_b64=("aGVsbG8=",))
@@ -497,7 +485,6 @@ def test_summarize_counts_calls_tries_fallbacks_tokens_and_latency(log_dir, monk
     assert a["A3"]["accepted_on_try"]["3"] == 1 and a["A3"]["source_llm"] == 1
     assert a["A3"]["outcomes"]["llm_error"] == 1
     assert a["A4"]["calls"] == 0 and a["A4"]["records"] == 1 and a["A4"]["fallbacks"]["llm_disabled"] == 1
-    # tokens: 100 in, 20 out, 8 reasoning, 120 total per answered try; the LLMError try has none
     assert a["A1"]["tokens"] == {"input": 100, "output": 20, "reasoning": 8, "total": 120}
     assert a["A3"]["tokens"]["total"] == 5 * 120
     assert a["A1"]["latency_s"]["median"] is not None and a["A1"]["latency_s"]["max"] >= a["A1"]["latency_s"]["median"]
@@ -517,12 +504,7 @@ def test_a_bad_agent_name_is_refused(log_dir):
         call(AgentContext(log_dir=log_dir, call=ScriptedModel(GOOD)), agent="../A1")
 
 
-# -- a call's wall budget (the review of 2 Dec, finding 2) ----------------------------------
-
-
 class StepClock:
-    """A fake clock for the budget: each reading is ``step`` seconds after the last."""
-
     def __init__(self, step):
         self.now, self.step = 0.0, step
 
@@ -535,14 +517,14 @@ BAD = {"choice": "left", "size": -1.0, "note": None}
 
 
 def test_a_try_that_cannot_end_inside_the_budget_is_not_started(log_dir, monkeypatch):
-    monkeypatch.setattr(h, "_clock", StepClock(100.0))  # 100 s pass before try 2 is weighed
+    monkeypatch.setattr(h, "_clock", StepClock(100.0))
     ctx = AgentContext(log_dir=log_dir, call=ScriptedModel(BAD, GOOD), deadline_s=60.0)
     out = call(ctx, budget_s=120.0)
     assert (out.source, out.fallback_reason, out.tries) == ("fallback", "deadline", 1)
     assert out.value == ("fallback", "deadline")
     rec = record(log_dir, out)
     assert rec["budget"] == {"budget_s": 120.0, "stopped": True} and rec["tries"] == 1
-    assert len(lines(log_dir)) == 1  # the one try is logged; the call record is written
+    assert len(lines(log_dir)) == 1
 
 
 def test_a_budget_that_fits_changes_nothing(log_dir, monkeypatch):
@@ -578,9 +560,7 @@ def test_the_guard_blocks_the_model_layer():
         llm.get_client()
 
 
-# -- the answered model and the response id: agents/llm_answers.jsonl (amendment 57, 57.5) ------
-
-REAL_COMPLETE = llm.complete  # the fork's own, taken at import (the guard replaces it in each test)
+REAL_COMPLETE = llm.complete
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LAYER = ("_invoke_with_param_fallback", "_wait_for_background_response")
 CONFIGURED = ("DESCRIPTOR_MODEL", "DESCRIPTION_VALIDATOR_MODEL", "EXTRACTOR_MODEL", "BASIS_MODEL",
@@ -591,14 +571,11 @@ TOO_BIG = {"choice": "left", "size": 20.0, "note": None}
 
 @pytest.fixture(autouse=True)
 def _layer_left_as_found(monkeypatch):
-    """Each test of this file leaves the two functions of the model layer that the answers'
-    wrappers wrap as it found them: monkeypatch puts back what it found."""
     for name in LAYER:
         monkeypatch.setattr(llm, name, getattr(llm, name))
 
 
 def as_live(monkeypatch, complete=None):
-    """Both live switches, as outside pytest; ``complete`` stands in for ``llm.complete``."""
     monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
     monkeypatch.setenv(h.LIVE_ENV, "1")
     for name in CONFIGURED:
@@ -608,10 +585,6 @@ def as_live(monkeypatch, complete=None):
 
 
 def layer_stand_ins(monkeypatch):
-    """Stand-ins for the layer's two functions that see the response object, so that no test
-    wraps the fork's own: the first returns what its ``call`` returns; the second returns its
-    ``client`` argument, where the stand-in of ``complete`` passes the final response."""
-
     def invoke(call, kwargs, model):
         return call(**kwargs), []
 
@@ -624,15 +597,10 @@ def layer_stand_ins(monkeypatch):
 
 
 def step(create=None, final=None, answer=GOOD, error=None, before=None):
-    """One try of ``through_layer``: ``create`` is the response of the create call (None: the
-    try never reaches the layer), ``final`` the polled final response (background mode),
-    ``error`` an exception raised after the layer, ``before`` a callable run first."""
     return SimpleNamespace(create=create, final=final, answer=answer, error=error, before=before)
 
 
 def through_layer(*steps):
-    """A stand-in for ``llm.complete``: each try passes its response objects through the
-    layer's two functions in the order of ``complete``, then answers or raises."""
     queue, lock = list(steps), threading.Lock()
 
     def complete(model, system_prompt, user_prompt, **kwargs):
@@ -663,8 +631,6 @@ def answer_line(out, attempt, model, response_id):
 
 
 class Watched:
-    """A response object that records each attribute read of ``model`` and ``id``."""
-
     def __init__(self, **values):
         self.values, self.read = values, []
 
@@ -676,8 +642,6 @@ class Watched:
 
 
 class Unreadable:
-    """A response object whose model cannot be read."""
-
     id = "resp_u"
 
     @property
@@ -687,10 +651,10 @@ class Unreadable:
 
 def test_the_answers_file_its_fields_and_the_two_functions_of_the_layer():
     assert h.ANSWERS_FILE == "llm_answers.jsonl" and h.ANSWERS_FILE != h.LOG_FILE
-    assert not fnmatch.fnmatch(h.ANSWERS_FILE, "*.json")  # the prompt audit reads llm_calls.jsonl and agents/*.json
+    assert not fnmatch.fnmatch(h.ANSWERS_FILE, "*.json")
     assert h.ANSWER_FIELDS == ("call_id", "try", "answered_model", "response_id")
     assert not {"answered_model", "response_id"} & set(h.TRY_FIELDS)
-    assert (h.HARNESS_VERSION, h.RECORD_FORMAT) == ("b-s2-1", "b-s2-agent-record-1")  # pins kept (57.5, item 7)
+    assert (h.HARNESS_VERSION, h.RECORD_FORMAT) == ("b-s2-1", "b-s2-agent-record-1")
     assert h.ANSWER_WRAPPED == LAYER
     assert list(inspect.signature(llm._invoke_with_param_fallback).parameters) == ["call", "kwargs", "model"]
     assert list(inspect.signature(llm._wait_for_background_response).parameters) == [
@@ -698,8 +662,6 @@ def test_the_answers_file_its_fields_and_the_two_functions_of_the_layer():
 
 
 def test_the_wrappers_are_not_put_in_place_at_import():
-    """A fresh process that imports every module of the agents' package finds the layer's two
-    functions as the fork has them."""
     code = (
         "import importlib, pkgutil\n"
         "import sketch2sim.optim.agents as package\n"
@@ -722,7 +684,7 @@ def test_the_wrappers_go_in_place_at_the_first_live_try_and_not_by_a_fake_call(t
     fake_dir = tmp_path / "fake" / "agents"
     call(AgentContext(log_dir=fake_dir, call=ScriptedModel(GOOD)))
     assert not h.answer_wrappers_in_place()
-    assert not (fake_dir / "llm_answers.jsonl").exists()  # a fake call writes no line
+    assert not (fake_dir / "llm_answers.jsonl").exists()
     as_live(monkeypatch, through_layer(step(RESPONSE)))
     live_dir = tmp_path / "live" / "agents"
     out = call(AgentContext(log_dir=live_dir, live=True))
@@ -736,7 +698,7 @@ def test_the_harness_puts_its_wrappers_back_at_each_live_try(log_dir, monkeypatc
     layer_stand_ins(monkeypatch)
     as_live(monkeypatch, through_layer(step(RESPONSE), step(SimpleNamespace(model="model-y", id="resp_2"))))
     first = call(AgentContext(log_dir=log_dir, live=True))
-    layer_stand_ins(monkeypatch)  # the layer's functions are put back, as AnsweredModel's exit does
+    layer_stand_ins(monkeypatch)
     assert not h.answer_wrappers_in_place()
     second = call(AgentContext(log_dir=log_dir, live=True))
     assert h.answer_wrappers_in_place()
@@ -761,7 +723,7 @@ def test_a_wrapper_returns_and_raises_what_the_wrapped_function_does(monkeypatch
 
     monkeypatch.setattr(llm, "_invoke_with_param_fallback", invoke)
     monkeypatch.setattr(llm, "_wait_for_background_response", wait)
-    h._ensure_answer_wrappers()  # as at a live try
+    h._ensure_answer_wrappers()
     assert h.answer_wrappers_in_place()
     a_call, a_kwargs = object(), {"k": 1}
     assert llm._invoke_with_param_fallback(a_call, a_kwargs, "m") is pair
@@ -783,7 +745,7 @@ def test_a_thread_with_no_open_slot_is_left_alone(log_dir, monkeypatch):
     response = Watched(model="model-w", id="resp_w")
     assert llm._invoke_with_param_fallback(lambda **_: response, {}, "m")[0] is response
     assert llm._wait_for_background_response(response, response, "m", None, 0.0) is response
-    assert response.read == []  # no try runs in this thread: the response is not read
+    assert response.read == []
     watched = Watched(model="model-w", id="resp_w")
     as_live(monkeypatch, through_layer(step(watched)))
     out = call(AgentContext(log_dir=log_dir, live=True))
@@ -815,7 +777,7 @@ def test_a_capture_that_raises_leaves_the_call_as_it_was(tmp_path, monkeypatch):
         (line,) = lines(folder)
         assert set(line) == set(h.TRY_FIELDS) and line["outcome"] == "accepted" and line["validation_errors"] == []
         assert record(folder, out)["source"] == "llm"
-    assert answers(first_dir) == [answer_line(first, 1, None, "resp_u")]  # the field that can be read is kept
+    assert answers(first_dir) == [answer_line(first, 1, None, "resp_u")]
     assert answers(second_dir) == [answer_line(second, 1, None, None)]
 
 
@@ -861,8 +823,8 @@ def test_the_answered_model_and_the_response_id_reach_their_own_file(log_dir, mo
     assert line == answer_line(out, 1, "model-z-2026-01-01", "resp_1")
     assert list(line) == list(h.ANSWER_FIELDS)
     (calls_line,) = lines(log_dir)
-    assert set(calls_line) == set(h.TRY_FIELDS)  # the lines of llm_calls.jsonl keep their keys
-    for path in [log_dir / h.LOG_FILE, *log_dir.glob("*.json")]:  # what the prompt audit reads
+    assert set(calls_line) == set(h.TRY_FIELDS)
+    for path in [log_dir / h.LOG_FILE, *log_dir.glob("*.json")]:
         text = path.read_text(encoding="utf-8")
         assert "resp_1" not in text and "model-z-2026-01-01" not in text, path.name
 
@@ -870,16 +832,13 @@ def test_the_answered_model_and_the_response_id_reach_their_own_file(log_dir, mo
 def test_in_background_mode_the_id_of_the_create_call_and_the_model_of_the_final_response(log_dir, monkeypatch):
     layer_stand_ins(monkeypatch)
     create = SimpleNamespace(model="model-z", id="resp_bg", status="queued")
-    final = SimpleNamespace(model="model-z-2026-01-01", status="completed")  # no id here
+    final = SimpleNamespace(model="model-z-2026-01-01", status="completed")
     as_live(monkeypatch, through_layer(step(create, final)))
     out = call(AgentContext(log_dir=log_dir, live=True))
     assert answers(log_dir) == [answer_line(out, 1, "model-z-2026-01-01", "resp_bg")]
 
 
 def test_without_a_response_object_both_fields_are_null(log_dir, monkeypatch):
-    """An error before the layer, a deadline and a try that never reaches the layer: each try
-    gets its line, with both fields null. The late response of the timed-out try goes into
-    that try's own slot and into no line."""
     layer_stand_ins(monkeypatch)
     release, late = threading.Event(), Watched(model="model-late", id="resp_late")
     as_live(monkeypatch, through_layer(
@@ -895,7 +854,7 @@ def test_without_a_response_object_both_fields_are_null(log_dir, monkeypatch):
     deadline = time.monotonic() + 10
     while late.read != ["model", "id"] and time.monotonic() < deadline:
         time.sleep(0.01)
-    assert late.read == ["model", "id"]  # the late response was read, into the timed-out try's slot
+    assert late.read == ["model", "id"]
     assert answers(log_dir) == [answer_line(out, n, None, None) for n in (1, 2, 3)]
 
 
@@ -920,7 +879,7 @@ def test_two_calls_in_two_threads_keep_their_own_values(tmp_path, monkeypatch):
     def complete(model, system_prompt, user_prompt, **kwargs):
         create, final = responses[user_prompt]
         raw, _ = llm._invoke_with_param_fallback(lambda **_: create, {}, model)
-        both_created.wait()  # each thread has noted its create call before either polls
+        both_created.wait()
         llm._wait_for_background_response(final, raw, model, None, 0.0)
         return result(GOOD, model=model)
 
@@ -945,9 +904,6 @@ def test_two_calls_in_two_threads_keep_their_own_values(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("earlier_call", [False, True])
 def test_a_call_while_answered_model_is_in_place_and_a_later_call_after_its_block(log_dir, monkeypatch, earlier_call):
-    """L0's AnsweredModel wraps the same two functions for one block and puts back what it
-    found. The harness's wrappers work inside the block and again after it, whether or not
-    they were in place when the block began."""
     layer_stand_ins(monkeypatch)
     steps = [step(SimpleNamespace(model="model-0", id="resp_0"))] if earlier_call else []
     steps += [step(SimpleNamespace(model="model-1", id="resp_1"), SimpleNamespace(model="model-1-final")),
@@ -965,7 +921,6 @@ def test_a_call_while_answered_model_is_in_place_and_a_later_call_after_its_bloc
 
 
 def fake_response(**values):
-    """A response object of the Responses API as the fork's ``complete`` reads it."""
     base = {"output_text": json.dumps(GOOD), "status": "completed", "incomplete_details": None,
             "output": [], "usage": None, "error": None}
     return SimpleNamespace(**{**base, **values})
@@ -973,9 +928,6 @@ def fake_response(**values):
 
 @pytest.mark.parametrize("api, background", [("responses", False), ("responses", True), ("chat", False)])
 def test_through_the_forks_own_complete_with_a_stand_in_client(log_dir, monkeypatch, api, background):
-    """The fork's own ``llm.complete`` passes its response objects through the two wrapped
-    functions, on both APIs and in background mode (a stand-in client: nothing leaves the
-    process)."""
     deleted = []
     final = fake_response(id="resp_real", model="model-z-2026-01-01")
     create = fake_response(id="resp_real", model="model-z", status="queued", output_text="") if background else final

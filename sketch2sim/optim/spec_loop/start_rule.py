@@ -25,20 +25,14 @@ CODES = (
     "pure_distillate",
     "light_fraction_out_of_range",
 )
-"""The codes of :class:`StartRuleError`, in the order in which the rule checks them."""
 
 RULES = {
     "distillate_rate": "D = F - B, B = F z / x_B",
     "x_distillate_light": "x_D = 1 - F z_lighter / D",
 }
-"""The texts of the rule's own steps; ``bottom_start`` adds the reflux ratio's rule, as
-``case_basis.default_reflux`` names it."""
 
 
 class StartRuleError(ValueError):
-    """A named stop of the bottom rule. ``code`` (one of :data:`CODES`) names it, and the
-    text says why."""
-
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
         self.code = code
@@ -58,8 +52,6 @@ def _number(value: Any, what: str) -> float:
 def _feed(
     z: Mapping[str, float], boiling_C: Mapping[str, float]
 ) -> tuple[dict[str, float], dict[str, float]]:
-    """The fractions of the components present in the feed (above 0) and their normal
-    boiling points, each checked. A component with a fraction of 0 needs no boiling point."""
     present: dict[str, float] = {}
     for name, value in z.items():
         x = _number(value, f"the feed's fraction of {name}")
@@ -91,17 +83,6 @@ def _ties(names: list[str], key: str, which: str) -> str:
 def bottom_keys(
     product: str, z: Mapping[str, float], boiling_C: Mapping[str, float]
 ) -> tuple[str, str]:
-    """(light key, heavy key) for a product drawn at the bottom.
-
-    ``z`` holds the mole fractions of the column's feed by component, and ``boiling_C`` the
-    normal boiling points in degrees C. The product is the heavy key. The light key is the
-    component present in the feed (``z[c] > 0``) with the next lower normal boiling point.
-    Stops, in this order: ``bad_inputs`` (a fraction that is not a number in 0 to 1, or a
-    present component without a finite boiling point); ``product_not_in_feed`` (``z`` gives
-    the product no fraction above 0); ``heavy_key_tie`` (another present component boils at
-    the product's own point); ``no_light_key`` (no present component boils below the
-    product); ``light_key_tie`` (two present components share the next lower boiling
-    point)."""
     present, tb = _feed(z, boiling_C)
     if product not in present:
         raise StartRuleError(
@@ -133,14 +114,6 @@ def bottom_keys(
 def bottom_sides(
     z: Mapping[str, float], boiling_C: Mapping[str, float], light: str, heavy: str
 ) -> tuple[float, float]:
-    """(z_lighter, z_heavier): the sums of the feed's fractions of the present components
-    that boil below the light key and above the heavy key, summed from the fractions as
-    given (``math.fsum``, so the order of ``z`` does not matter). The keys are in neither.
-
-    The keys must fit the feed as :func:`bottom_keys` gives them. Each must be present, the
-    light key must boil below the heavy key, and no present component may boil between them
-    (``bad_inputs``). A present component at a key's own boiling point is ``light_key_tie``
-    or ``heavy_key_tie``."""
     present, tb = _feed(z, boiling_C)
     for key in (light, heavy):
         if key not in present:
@@ -180,33 +153,6 @@ def bottom_start(
     alpha: float,
     case_basis: Any,
 ) -> dict[str, Any]:
-    """The start of a column whose product, the heavy key, leaves at the bottom.
-
-    ``feed_kgmole_h`` is the column feed's molar flow. ``z_light`` and ``z_heavy`` are the
-    keys' mole fractions in it. ``x_bottoms`` is the sheet's purity of the product in the
-    bottoms. ``z_lighter`` and ``z_heavier`` come from :func:`bottom_sides`. ``alpha`` is
-    the light key's volatility over the heavy key's. ``case_basis`` is C-CB's module, as it
-    is.
-
-    It returns ``bottoms_kgmole_h`` (B = F z_H / x_B), ``distillate_kgmole_h``
-    (D = F - B), ``x_distillate_light`` (x_D = 1 - F z_lighter / D), ``reflux_ratio``
-    (``case_basis.default_reflux(alpha, z_light, x_D)``) and ``rules`` (the text of each,
-    keyed as ``templates.start_pair`` keys them).
-
-    Stops, in this order (:data:`CODES`):
-
-    - ``bad_inputs``: a feed not above 0; a key's fraction not strictly inside 0 to 1; a
-      purity not in (0, 1]; a side's fraction not in [0, 1); anything not a finite number.
-    - ``no_distillate``: D not above 0 (the heavy key's fraction is not below the purity).
-    - ``bottoms_purity_out_of_reach``: x_B above z_H / (z_H + z_heavier).
-    - ``pure_distillate``: ``z_lighter == 0``. The distillate is the light key alone,
-      x_D = 1, which ``default_reflux`` refuses. Nothing is called.
-    - ``light_fraction_out_of_range``: x_D not strictly inside 0 to 1. That happens when
-      the lighter components alone fill the distillate, or when they are so few that x_D
-      rounds to 1.
-
-    ``default_reflux`` is called only after every check has passed. Its own errors pass
-    through unchanged."""
     feed = _number(feed_kgmole_h, "the feed's molar flow")
     z_l = _number(z_light, "the light key's fraction in the feed")
     z_h = _number(z_heavy, "the heavy key's fraction in the feed")

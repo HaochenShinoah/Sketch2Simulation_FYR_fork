@@ -47,23 +47,16 @@ __all__ = [
 ]
 
 ARM = "nsga2"
-"""The arm's name in ``benchmarks/m2/<problem>/<arm>/seed_<k>/`` (point 2)."""
 
 ORIGIN = "nsga2"
-"""The origin of this arm's rows: a harness-only label, none of E1's seven origins."""
 
 POP_SIZE = 50
-"""The population (plan 7.1: "population 40–60"; the middle of the range)."""
 
 MIN_POP_SIZE = 2
-"""The smallest population: pymoo's binary tournament draws two parents."""
 
 FAILED_VIOLATION = 1.0e6
-"""Every G of a crashed point, and the cap of a converged point's G."""
 
 FAILED_OBJECTIVE = 1.0e6
-"""Every objective of a crashed point in pymoo (never in a row): the survival reads only
-the CV of an infeasible point, so the value only has to be finite."""
 
 SBX_ETA = 15.0
 SBX_PROB = 0.9
@@ -72,29 +65,21 @@ PM_ETA = 20.0
 (``pymoo/algorithms/moo/nsga2.py``), passed by name so that ``run.json`` states them."""
 
 BASE_FIRST = True
-"""The base point is the first member of the initial population."""
 
 RUN_ID = "harness"
 BASE_CASE_ID = "harness"
-"""The stand-in's ``run_id`` and ``base_case_id`` (``standin.py``)."""
 
 N_SOLVES = 1
-"""An analytic problem solves once per evaluation."""
 
 STOP_BUDGET = "n_evals"
 STOP_NO_OFFSPRING = "no_new_offspring"
-"""The stop of a run: ``n_evals`` evaluations, or a mating with no new offspring."""
 
 PUBLISHED_REFERENCE_ATTRIBUTE = "literature_ref_point"
 PUBLISHED_MAX_HV_ATTRIBUTE = "literature_max_hv"
-"""A problem's published reference point and maximum hypervolume, under the names of
-``multiobjective.py`` (BoTorch's ``_ref_point`` and ``_max_hv``)."""
 
 PACKAGES = ("numpy", "scipy", "pymoo", "moocore")
-"""The packages whose versions ``run.json`` records."""
 
 _EVAL_ID = "eval_id"
-"""The key that carries a row's ``eval_id`` onto pymoo's individuals."""
 
 _CURVES = (
     "hv_published",
@@ -105,19 +90,13 @@ _CURVES = (
     "front_eval_ids",
     "final_front_eval_ids",
 )
-"""The summary's lists, left out of the command line's printout."""
 
 
 @dataclass(frozen=True)
 class Nsga2Run:
-    """One run: its rows, ``summary.json`` and ``run.json``."""
-
     rows: list[dict[str, Any]]
     summary: dict[str, Any]
     run: dict[str, Any]
-
-
-# -- one outcome --------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -144,7 +123,6 @@ def _check_spec(spec: SearchSpec) -> None:
 
 
 def _values(outcome: Any, spec: SearchSpec) -> _Values:
-    """The checked values of one outcome (the rules of a converged outcome)."""
     if outcome.crashed:
         return _Values(True)
     slacks, scaled = outcome.slack_maps()
@@ -181,15 +159,11 @@ def _pymoo_values(values: _Values, spec: SearchSpec) -> tuple[np.ndarray, np.nda
 def objectives_and_constraints(
     outcome: Any, spec: SearchSpec
 ) -> tuple[np.ndarray, np.ndarray]:
-    """pymoo's F and G of one outcome: the objectives in the spec's order, then G of each
-    slack in ``gp_slacks`` order and the crash column last (the rules above)."""
     _check_spec(spec)
     return _pymoo_values(_values(outcome, spec), spec)
 
 
 def _row(eval_id: int, x: dict[str, float], values: _Values) -> dict[str, Any]:
-    """One row in E1's shape as the stand-in writes it; ``acq_s`` comes after the
-    generation."""
     ok = not values.crashed
     return {
         "eval_id": eval_id,
@@ -211,8 +185,6 @@ def _row(eval_id: int, x: dict[str, float], values: _Values) -> dict[str, Any]:
 
 
 class _Evaluations:
-    """The rows of one run and the map from a unit point to its row."""
-
     def __init__(
         self, problem: Any, spec: SearchSpec, provenance, *, base_first: bool
     ) -> None:
@@ -230,8 +202,6 @@ class _Evaluations:
         )
 
     def __call__(self, u: np.ndarray) -> tuple[np.ndarray, np.ndarray, int]:
-        # The native unit point sent by our base-first sampler identifies the exact
-        # declared physical initial, even when converting back would round by one ulp.
         base = self.base_first and not self.rows and np.array_equal(u, self.base_unit())
         if self.base_first and not self.rows and not base:
             raise ValueError("native NSGA-II did not return the declared first base")
@@ -251,11 +221,7 @@ class _Evaluations:
         return f, g, eval_id
 
 
-# -- pymoo ----------------------------------------------------------------------------------
-
-
 def _pymoo_problem(evaluations: _Evaluations) -> Any:
-    """The pymoo problem on the unit cube that evaluates through ``evaluations``."""
     from pymoo.core.problem import Problem
 
     spec = evaluations.spec
@@ -280,7 +246,6 @@ def _pymoo_problem(evaluations: _Evaluations) -> Any:
 
 
 def _sampling(base_unit: np.ndarray | None) -> Any:
-    """pymoo's ``FloatRandomSampling``, its first member the base point when given."""
     from pymoo.operators.sampling.rnd import FloatRandomSampling
 
     if base_unit is None:
@@ -312,7 +277,6 @@ def _algorithm(pop_size: int, seed: int, base_unit: np.ndarray | None) -> Any:
 
 
 def _front_ids(population: Any) -> list[int]:
-    """The ``eval_id`` of the feasible members of rank 0 of a pymoo population."""
     if population is None or len(population) == 0:
         return []
     ids = []
@@ -320,9 +284,6 @@ def _front_ids(population: Any) -> list[int]:
         if bool(np.all(member.FEAS)) and member.get("rank") == 0:
             ids.append(int(member.get(_EVAL_ID)))
     return sorted(ids)
-
-
-# -- the summary ----------------------------------------------------------------------------
 
 
 def _reference(value: Any, n_obj: int, what: str) -> list[float] | None:
@@ -339,8 +300,6 @@ def _reference(value: Any, n_obj: int, what: str) -> list[float] | None:
 
 
 def _published_reference(problem: Any, n_obj: int) -> list[float] | None:
-    """The problem's published reference point; None when it has none (absent, None or
-    empty)."""
     value = getattr(problem, PUBLISHED_REFERENCE_ATTRIBUTE, None)
     if value is not None and hasattr(value, "tolist"):
         value = value.tolist()
@@ -350,7 +309,6 @@ def _published_reference(problem: Any, n_obj: int) -> list[float] | None:
 
 
 def _finite_or_none(value: Any) -> float | None:
-    """A finite number as a float; None for None, nan or anything else."""
     if value is None or isinstance(value, bool) or not isinstance(value, numbers.Real):
         return None
     number = float(value)
@@ -360,8 +318,6 @@ def _finite_or_none(value: Any) -> float | None:
 def _feasible_points(
     rows: Sequence[dict[str, Any]], objective_ids: Sequence[str]
 ) -> list[np.ndarray | None]:
-    """Each row's objective vector when the row is feasible and has every objective,
-    else None (the rule of ``results.hypervolume_curve``)."""
     points: list[np.ndarray | None] = []
     for row in rows:
         values = [objective_value(row, i) for i in objective_ids]
@@ -375,10 +331,6 @@ def _feasible_points(
 def _fronts(
     points: list[np.ndarray | None],
 ) -> tuple[list[np.ndarray | None], list[int]]:
-    """For each evaluation, the non-dominated set of the feasible points so far when it
-    changed at that evaluation (None when it did not), and the indices of the final set.
-    A point weakly dominated by the set changes nothing; the first of equal points
-    stays."""
     front = np.empty((0, 0))
     members: list[int] = []
     changes: list[np.ndarray | None] = []
@@ -401,7 +353,6 @@ def _fronts(
 def _curve(
     changes: list[np.ndarray | None], reference: list[float] | None
 ) -> list[float] | None:
-    """The hypervolume after each evaluation against ``reference`` (None without one)."""
     if reference is None:
         return None
     value, curve = 0.0, []
@@ -417,10 +368,6 @@ def hypervolume_after_each(
     objective_ids: Sequence[str],
     reference: Sequence[float],
 ) -> list[float]:
-    """The hypervolume of this arm's feasible rows so far, after each row, against
-    ``reference``: the summary's curves, recomputed from stored rows (``load_rows``)
-    with any reference, such as point 13's pooled point found after the runs. Only rows
-    of origin :data:`ORIGIN` are taken."""
     others = sorted({str(r.get("origin")) for r in rows if r.get("origin") != ORIGIN})
     if others:
         raise ValueError(f"only {ORIGIN!r} rows are taken, not {others}")
@@ -479,9 +426,6 @@ def _summary(
     }
 
 
-# -- one run --------------------------------------------------------------------------------
-
-
 def _count(value: Any, what: str, least: int) -> int:
     if isinstance(value, bool) or not isinstance(value, numbers.Integral):
         raise ValueError(f"{what} must be an integer, not {value!r}")
@@ -500,9 +444,6 @@ def run_nsga2(
     reference: Sequence[float] | None = None,
     base_first: bool = BASE_FIRST,
 ) -> Nsga2Run:
-    """One NSGA-II run of exactly ``n_evals`` evaluations on ``problem``, seeded by
-    ``seed``; ``reference`` is the reference point passed in (point 13's pooled point);
-    writes ``rows.jsonl``, ``summary.json`` and ``run.json`` into ``out`` when given."""
     seed = _count(seed, "the seed", 0)
     n_evals = _count(n_evals, "n_evals", 1)
     pop_size = _count(pop_size, "pop_size", MIN_POP_SIZE)
@@ -598,14 +539,7 @@ def run_nsga2(
         return Nsga2Run(*provenance.finish(rows, summary, details))
 
 
-# -- the command line -----------------------------------------------------------------------
-
-
 def main(argv: list[str] | None = None) -> int:
-    """``python -m sketch2sim.optim.engine.harness.nsga2 <problem> --seed K --n-evals N
-    [--pop-size P] [--reference R1 R2 ...] [--out DIR]``: one NSGA-II run, written to
-    ``benchmarks/m2/<problem>/nsga2/seed_<K>/`` under the current folder without
-    ``--out``. No harness run is a test."""
     from sketch2sim.optim.engine.harness.problems import all_problems
 
     problems = all_problems()

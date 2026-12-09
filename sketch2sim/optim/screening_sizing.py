@@ -74,10 +74,8 @@ __all__ = [
 ]
 
 CAPEX_BASIS = "screening_estimate"
-"""``e2_breakdown.capex_basis`` of every row the screening scope prices."""
 
 CAPEX_LABEL = "study estimate (screening, by equipment class)"
-"""The flag on ``capex_MUSD`` (Turton's Table 7.1 class; brief A-S2 step 6)."""
 
 DEFAULT = "DEFAULT"
 FLAG_EDGE_BELOW = "priced_at_curve_edge_below"
@@ -86,34 +84,25 @@ FLAG_CATALYST = "catalyst not costed (first charge and replacement)"
 FLAG_ISOTHERMAL = "process side taken as isothermal at the product temperature"
 FLAG_NO_PRESSURE = "no port pressure read: F_P = 1 (ambient) taken"
 FLAG_BED_HELD = "bed volume held at the base folder's value"
-"""The flag of a bed that no search variable moves: its size is the base folder's
-volume times the point's scale factor (brief A-S2, cost general, task 2)."""
 
 BED_VOLUME_FIELD = "volume_m3"
-"""The field of each entry of ``beds`` in a base folder's ``physical.json`` that holds
-the bed volume in m3, as the reaction step wrote and read it back (STRUCTURE.md, 4.6
-and 4.8, change 4). :func:`base_bed_volumes` is its one reader."""
 
 
 class ScreeningError(MetricsError):
-    """A screening input the code cannot price: refused by name, never a silent zero."""
+    pass
 
 
 class ScreeningTypeError(ScreeningError):
-    """A HYSYS operation type with no screening rule."""
+    pass
 
 
 class ScreeningInputError(ScreeningError):
-    """A D0 record or a table that does not have the shape the screening reads."""
+    pass
 
 
 class RefrigerationRefused(ScreeningError):
-    """A duty no workbook utility above ambient can serve (refrigeration is not priced)."""
+    pass
 
-
-# ---------------------------------------------------------------------------
-# The constants: one table, each entry (value, unit, "DEFAULT", source)
-# ---------------------------------------------------------------------------
 
 _T4 = "Turton et al. (2012), Analysis, Synthesis, and Design of Chemical Processes, 4th ed."
 _TS = "Towler and Sinnott (2008), Chemical Engineering Design"
@@ -131,9 +120,6 @@ HORIZONTAL_VESSEL = "Pressure vessels: Horizontal"
 TOWER = "Towers: Tray and packed"
 SIEVE_TRAYS = "Trays: Sieve"
 
-# Eq. A.3 (Table A.2, PDF p. 1007): the workbook already holds these branches
-# (capex_inputs.pressure_branches); a class names its profile and sides and the
-# pricing reads them from the frozen settings (a3_branches below).
 _A3_SHELL_AND_TUBE = ("floating_head", ("both_or_tubes", "shell_and_tubes"))
 _A3_PUMP = ("centrifugal_pump", ("governing",))
 _A3_FIRED = ("fired_heater", ("process_tubes",))
@@ -324,10 +310,6 @@ SCREENING_DEFAULTS: dict[str, tuple[Any, str, str, str]] = {
         "scoped reference); Table A.2 (PDF p. 1007)",
     ),
 }
-"""Every constant the screening uses that the workbook does not hold (brief A-S2
-step 2). ``class:<equipment class>`` entries hold the class's bare-module form
-and factors and its pressure rule; the purchased curve itself (Table A.1) is the
-workbook's ``correlations`` row of the same class."""
 
 CARBON_STEEL = "carbon_steel"
 STAINLESS_STEEL = "stainless_steel"
@@ -414,7 +396,6 @@ CLASS_ROWS_SS: dict[str, Mapping[str, Any]] = {
     for name, entry in SCREENING_DEFAULTS.items()
     if name.startswith("class_ss:")
 }
-"""Stainless-steel rows; a class without one (the electric drive) keeps its row."""
 
 SETTINGS_READ: tuple[str, ...] = (
     "correlations.<class> (Table A.1: K1-K3, s_min, s_max, size_unit, cepci)",
@@ -431,14 +412,12 @@ SETTINGS_READ: tuple[str, ...] = (
     "sizing.tray_efficiency_distillation, tray_efficiency_absorption",
     "utilities.<row>.supply_T_C, return_T_C",
 )
-"""The workbook values the screening reads instead of repeating them."""
 
 SERVICE_CONDENSER = "condensing organic-cooling water"
 SERVICE_REBOILER = "steam-light organics"
 
 
 def default(name: str) -> Any:
-    """The value of one :data:`SCREENING_DEFAULTS` entry."""
     return SCREENING_DEFAULTS[name][0]
 
 
@@ -451,7 +430,6 @@ def _plain(value: Any) -> Any:
 
 
 def screening_defaults_sha256() -> str:
-    """SHA-256 of the canonical JSON of :data:`SCREENING_DEFAULTS`."""
     text = json.dumps(
         _plain(SCREENING_DEFAULTS),
         sort_keys=True,
@@ -461,10 +439,6 @@ def screening_defaults_sha256() -> str:
     )
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
-
-# ---------------------------------------------------------------------------
-# Units from D0's record, and the cost table by class
-# ---------------------------------------------------------------------------
 
 TYPE_KIND: dict[str, str] = {
     "heaterop": "heater",
@@ -491,9 +465,7 @@ TYPE_KIND: dict[str, str] = {
     "setop": "logical",
     "spreadsheetop": "logical",
 }
-"""Each HYSYS TypeName the screening prices (or names as no cost item)."""
 
-# A column type's condenser and reboiler (the fork's column types).
 _COLUMN_DUTIES = {
     "distillation": (True, True),
     "refluxedabsorber": (True, False),
@@ -508,8 +480,6 @@ _VALVE = f"{NO_COST_ITEM}: a valve (a study estimate prices the major equipment)
 
 @dataclass(frozen=True)
 class ScreenOperation:
-    """One HYSYS operation: its name, TypeName, ports (port -> streams) and energy."""
-
     name: str
     type_name: str
     ports: tuple[tuple[str, tuple[str, ...]], ...]
@@ -518,8 +488,6 @@ class ScreenOperation:
 
 @dataclass(frozen=True)
 class ScreenUnit:
-    """One unit of the flowsheet (a D0 handle-table unit) and its operations."""
-
     unit: str
     operations: tuple[ScreenOperation, ...]
     substituted_by: str | None = None
@@ -528,8 +496,6 @@ class ScreenUnit:
 
 @dataclass(frozen=True)
 class ScreeningSpec(CostSpec):
-    """A cost item of the screening table, with the unit's type and ports."""
-
     kind: str = ""
     role: str = "main"
     unit_type: str = ""
@@ -537,7 +503,6 @@ class ScreeningSpec(CostSpec):
     ports: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
     def streams(self, *port_names: str) -> tuple[str, ...]:
-        """The streams on the named ports (all ports when none is named), in order."""
         found: list[str] = []
         for port, streams in self.ports:
             if port_names and port not in port_names:
@@ -560,14 +525,6 @@ def _ports(raw: Any, where: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
 
 
 def units_from_d0(d0_record: Mapping[str, Any]) -> dict[str, ScreenUnit]:
-    """Every unit of D0's handle table, with its operations' types and ports.
-
-    Reads ``handle_table.units`` (unit id -> its HYSYS operation, or the
-    objects of a substituted unit), ``structure_operations`` (each operation's
-    ``type``, ``ports`` and ``energy``) and, when present, ``tags`` (each
-    unit's utility). An operation missing from ``structure_operations`` or of
-    another type is refused by name.
-    """
     if not isinstance(d0_record, Mapping):
         raise ScreeningInputError("the D0 record must be a mapping")
     table = d0_record.get("handle_table")
@@ -624,7 +581,6 @@ def units_from_d0(d0_record: Mapping[str, Any]) -> dict[str, ScreenUnit]:
 
 
 def unit_kind(unit: ScreenUnit) -> str:
-    """The screening kind of a unit; a type with no rule raises ScreeningTypeError."""
     types = [op.type_name for op in unit.operations]
     unknown = sorted({t for t in types if t not in TYPE_KIND})
     if unknown:
@@ -676,31 +632,12 @@ def _spec(unit, key, cls, size, kind, role, reason, ops, flags=()):
 
 
 class ScreeningCostTable(dict):
-    """The screening cost table (unit id -> items or a no-cost reason).
-
-    It carries its sizing and pricing rule as ``pricing`` (this module), which
-    the engine's screening scope calls, so ``metrics_engine`` imports nothing
-    beyond K's modules, metrics and economics.
-    """
-
     pricing: Any = None
 
 
 def utilities_from_manifest(
     manifest: Mapping[str, Any],
 ) -> tuple[dict[str, str], dict[str, str]]:
-    """Each energy unit's utility as the export chose it, and D0's provisional tags.
-
-    Reads ``spec_manifest.json`` as plain JSON. ``utilities`` maps a unit id to
-    ``units[id].energy_stream.utility``, the utility that the OpEx reads too
-    (``plan_from_manifest``). ``provisional`` maps a unit id to
-    ``energy_stream.d0_tag.utility`` where the export marks D0's tag provisional
-    (``d0_tag.provisional`` true): the tag that D0 wrote before the outlet was
-    solved, which :func:`build_cost_table` lets the manifest's utility replace.
-    A column's ``energy_streams`` (its condenser and reboiler) carry no tag of the
-    unit and are not read here. A unit, an ``energy_stream`` or a ``d0_tag`` of
-    another shape is refused by name.
-    """
     units = manifest.get("units") if isinstance(manifest, Mapping) else None
     if not isinstance(units, Mapping):
         raise ScreeningInputError("the manifest must hold a units mapping")
@@ -742,17 +679,6 @@ def build_cost_table(
     utilities: Mapping[str, str] | None = None,
     provisional: Mapping[str, str] | None = None,
 ) -> ScreeningCostTable:
-    """The screening cost table: unit id -> its cost items, or no cost item and why.
-
-    ``utilities`` (unit id -> workbook utility row, as the manifest writes it)
-    gives each named unit its utility, and so its class: it fills a unit whose
-    D0 record has no tag. ``provisional`` (unit id -> the D0 tag that the
-    manifest marks provisional; both from :func:`utilities_from_manifest`) names
-    the D0 tags that yield: a D0 tag that differs from the given utility is
-    taken over only when ``provisional`` names that very tag for the unit, and
-    every other difference is refused. A provisional tag that is not D0's tag,
-    or that has no given utility to yield to, is refused by name.
-    """
     table: dict[str, tuple[ScreeningSpec, ...] | str] = {}
     for uid, unit in sorted(units.items()):
         if not isinstance(unit, ScreenUnit):
@@ -848,19 +774,12 @@ def build_cost_table(
                       "a reactor vessel by volume (no volume read is qualified)",
                       ops, (FLAG_CATALYST,)),
             )
-        else:  # a TYPE_KIND value without a pricing rule
+        else:
             raise ScreeningTypeError(f"{uid}: kind {kind!r} has no pricing rule")
     return ScreeningCostTable(table)
 
 
 def base_bed_volumes(physical: Mapping[str, Any]) -> dict[str, float]:
-    """The base folder's bed volumes in m3, by bed (its HYSYS operation name), from the
-    folder's ``physical.json``: the one reader of :data:`BED_VOLUME_FIELD`.
-
-    A bed without the field is left out (its volume comes from a search variable, or
-    the estimate names it as not sized). A bed without a name, a bed named twice, or a
-    volume that is not a finite number above 0 is refused.
-    """
     if not isinstance(physical, Mapping):
         raise ScreeningInputError("physical.json must be a mapping")
     beds = physical.get("beds")
@@ -895,11 +814,6 @@ def base_bed_volumes(physical: Mapping[str, Any]) -> dict[str, float]:
     return volumes
 
 
-# ---------------------------------------------------------------------------
-# Kernels over plain floats
-# ---------------------------------------------------------------------------
-
-
 def exchanger_area(
     duty_kW: float,
     u_W_m2K: float,
@@ -911,8 +825,6 @@ def exchanger_area(
     heating: bool,
     dt_min_K: float | None = None,
 ) -> tuple[float | None, list[str]]:
-    """Area (m2) from |Q|, U, F = 1 and the counter-current LMTD; None and a flag
-    when a terminal difference is at or below 0."""
     dt1, dt2 = cost_engine.terminal_differences(
         process_in_C, process_out_C, supply_C, return_C, heating=heating
     )
@@ -956,20 +868,11 @@ def drum_size(
     velocity_fraction: float,
     vapour_area_fraction: float,
 ) -> tuple[dict[str, float] | None, list[str]]:
-    """A drum from its liquid hold-up and a gas-velocity check (Turton Table 11.6).
-
-    Liquid volume = (liquid mass rate / rho_L) x hold-up / fill; a cylinder of
-    L/D. Gas: u = fraction x k sqrt(rho_L / rho_V - 1), and the vapour flow
-    through ``vapour_area_fraction`` of the cross-section sets a minimum
-    diameter; the larger diameter is kept at the same L/D.
-    """
     liquid = metrics.finite("liquid mass rate (kg/h)", liquid_kg_h)
     vapour = metrics.finite("vapour mass rate (kg/h)", vapour_kg_h)
     if liquid < 0 or vapour < 0:
         return None, ["volume: a negative phase flow"]
     if liquid == 0 and vapour == 0:
-        # A drum with no flow at this point keeps a zero size, priced at the
-        # curve's smallest size like any other zero size (flagged there).
         return {
             "volume_m3": 0.0,
             "diameter_m": 0.0,
@@ -1017,7 +920,6 @@ def column_vapour_rate_kmol_h(
     top_T_C: float,
     vapour_distillate_kmol_h: float = 0.0,
 ) -> float:
-    """Top vapour V = |Q_cond| / L_v + vapour distillate, L_v by Trouton at T_top."""
     distillate = metrics.finite("vapour distillate (kmol/h)", vapour_distillate_kmol_h)
     if condenser_kW is None:
         return distillate
@@ -1035,8 +937,6 @@ def column_diameter(
     k1: float,
     flooding_fraction: float,
 ) -> float:
-    """D from Fair's flooding velocity u_f = K1 sqrt((rho_L - rho_V)/rho_V) at a
-    fraction of flooding; the net area is taken as the column area."""
     rho_v = metrics.positive("vapour density", rho_V)
     rho_l = metrics.positive("liquid density", rho_L)
     if rho_v >= rho_l:
@@ -1056,7 +956,6 @@ def column_diameter(
 def governing_pressure_barg(
     pressures_kPa_abs: Mapping[str, float | None], streams: Sequence[str]
 ) -> tuple[float | None, str | None]:
-    """The highest port pressure of the unit, kPa absolute to barg, and its stream."""
     best = None
     for stream in streams:
         value = pressures_kPa_abs.get(stream)
@@ -1073,9 +972,6 @@ def governing_pressure_barg(
 def a3_branches(
     settings: Mapping[str, Any], profile: str, sides: Sequence[str]
 ) -> tuple[tuple[float | None, float, tuple[float, float, float]], ...]:
-    """The class's Eq. A.3 branches from ``capex_inputs.pressure_branches`` of the
-    frozen settings (Turton Table A.2 as the workbook holds it): (lower barg,
-    upper barg, (C1, C2, C3)), the unity branch first."""
     rows = cost_engine._rows(settings, "pressure_branches")
     chosen = [
         row
@@ -1101,12 +997,6 @@ def a3_branches(
 def fp_equation_a3(
     p_barg: float, branches: Sequence[tuple[float | None, float, tuple[float, float, float]]]
 ) -> tuple[float, list[str]]:
-    """F_P by Turton's Eq. A.3 on the class's Table A.2 branches (P in barg).
-
-    Below the first fitted branch F_P = 1; above the last, that branch is
-    extrapolated and flagged; a fit below 1 is taken as 1 (Turton: pressure
-    factors are always greater than unity) and flagged.
-    """
     p = metrics.finite("pressure (barg)", p_barg)
     fitted = [b for b in branches if b[0] is not None]
     if not fitted or p <= fitted[0][0]:
@@ -1127,7 +1017,6 @@ def fp_equation_a3(
 
 
 def fp_equation_a2(p_barg: float, diameter_m: float) -> tuple[float, list[str]]:
-    """F_P of a process vessel by Turton's Eq. A.2 (P in barg, D in m)."""
     p = metrics.finite("pressure (barg)", p_barg)
     d = metrics.positive("diameter (m)", diameter_m)
     if p < -0.5:
@@ -1151,15 +1040,6 @@ def utility_for_duty(
     *,
     heating: bool,
 ) -> str:
-    """The cheapest workbook utility row whose supply clears the process end.
-
-    Heating: the steam row of the lowest supply temperature at or above the
-    process outlet + ``sizing.dT_min_C``, else the fired-heat row. Cooling: the
-    cooling-water row when both ends clear its supply and return by the
-    minimum approach; otherwise the workbook's refrigeration row, a fallback
-    the caller flags (amendment 3 (b), Haochen 1 Dec 2026). A workbook without
-    a refrigeration row still refuses by name.
-    """
     t_in = metrics.finite("process inlet (C)", process_in_C)
     t_out = metrics.finite("process outlet (C)", process_out_C)
     approach = metrics.setting_number(settings, "sizing", "dT_min_C")
@@ -1204,15 +1084,8 @@ def utility_for_duty(
     )
 
 
-# ---------------------------------------------------------------------------
-# Sizing from one point's reads
-# ---------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class ScreenItem:
-    """A screening cost item with its true size (None where it waits) and pricing inputs."""
-
     unit: str
     spec: ScreeningSpec
     size: float | None
@@ -1232,9 +1105,6 @@ _TOP_PORTS = ("TopLiquidProduct", "TopVapourProduct")
 def read_requests(
     table: Mapping[str, tuple[CostSpec, ...] | str],
 ) -> dict[str, tuple[str, ...]]:
-    """The stream reads the screening sizing uses, by kind: ``temperature``,
-    ``pressure`` and ``flows`` (component molar flows), each a sorted tuple of
-    HYSYS stream names."""
     temperature: set[str] = set()
     pressure: set[str] = set()
     flows: set[str] = set()
@@ -1245,7 +1115,7 @@ def read_requests(
             if not isinstance(spec, ScreeningSpec):
                 raise ScreeningInputError(f"{spec.key}: not a screening item")
             pressure.update(spec.streams())
-            temperature.update(spec.streams())  # rule 1: the hottest port, at the base
+            temperature.update(spec.streams())
             if spec.kind in ("heater", "cooler"):
                 temperature.update(spec.streams("FeedStream", "ProductStream"))
             elif spec.kind in ("flash_drum", "liquid_drum", "three_phase_separator"):
@@ -1268,10 +1138,6 @@ def material_classes(
     table: Mapping[str, tuple[CostSpec, ...] | str],
     stream_T_C: Mapping[str, float | None] | None,
 ) -> dict[str, dict[str, Any]]:
-    """Rule 1 (Haochen, 1 Dec 2026): each costed unit's material class from the
-    hottest temperature read at its ports, decided once per run at the base point:
-    above ``material_threshold_C`` stainless steel, otherwise carbon steel. A unit
-    with no port temperature read is carbon steel, and says so (``hottest_C`` None)."""
     threshold = default("material_threshold_C")
     temperatures = stream_T_C or {}
     out: dict[str, dict[str, Any]] = {}
@@ -1296,7 +1162,6 @@ def material_classes(
 
 
 def screening_basis(engine: Any) -> dict[str, Any]:
-    """The run's fixed sizing basis, for ``screening_basis.json`` in the run folder."""
     return {
         "format": "s2s-screening-basis-1",
         "engine_version": engine.version,
@@ -1316,7 +1181,6 @@ def screening_basis(engine: Any) -> dict[str, Any]:
 
 
 def write_screening_basis(path: Any, engine: Any) -> str:
-    """Write ``screening_basis.json`` once (never overwritten); return its SHA-256."""
     from pathlib import Path
 
     basis = screening_basis(engine)
@@ -1324,7 +1188,7 @@ def write_screening_basis(path: Any, engine: Any) -> str:
         raise ScreeningError("the material classes are not decided yet (no priced point)")
     data = (json.dumps(_plain(basis), sort_keys=True, indent=2, ensure_ascii=False) + "\n")
     payload = data.encode("utf-8")
-    with Path(path).open("xb") as handle:  # LF on every system: the digest is the file's
+    with Path(path).open("xb") as handle:
         handle.write(payload)
     return hashlib.sha256(payload).hexdigest()
 
@@ -1334,7 +1198,6 @@ def _mass_and_moles(
     streams: Sequence[str],
     weights: Mapping[str, float],
 ) -> tuple[float | None, float | None, list[str]]:
-    """Mass (kg/h) and moles (kmol/h) summed over streams from component flows."""
     if flows is None:
         return None, None, ["component flows not read"]
     mass = moles = 0.0
@@ -1378,7 +1241,6 @@ def _service_u(settings, kind, role, utility):
     if family == "cooling_water":
         return default("u_liquid_cooling_water"), "liquid-cooling water", None
     if family == "refrigeration":
-        # Amendment 3 (b), no new constant: the cooling-water service's U, flagged.
         return (
             default("u_liquid_cooling_water"),
             "liquid-cooling water (taken for a refrigerant cooler; amendment 3 (b))",
@@ -1388,7 +1250,6 @@ def _service_u(settings, kind, role, utility):
 
 
 def _exchanger(settings, spec, duty, utility, stream_T_C, dt_min):
-    """Area of a heater, cooler, condenser or reboiler, with its flags or a gap."""
     if duty is None:
         return None, {}, [], ["the duty read is missing"]
     u, service, gap = _service_u(settings, spec.kind, spec.role, utility)
@@ -1453,18 +1314,6 @@ def size_screening(
     base_bed_volumes_m3: Mapping[str, float] | None = None,
     scale_factor: float | None = None,
 ) -> tuple[list[ScreenItem], dict[str, dict[str, Any]], dict[str, list[str]]]:
-    """Every screening item sized from one point's scaled reads.
-
-    ``duties_kW`` and ``utilities`` are keyed by energy key (the unit id, or
-    ``<unit>/cond`` and ``<unit>/reb``), ``powers_kW`` by unit id, the stream
-    groups by HYSYS stream name. Returns the items, the sizes by unit and the
-    flags by unit; a size that cannot be made is None with its reasons.
-
-    A bed's volume is the point's own value in ``bed_volumes_m3`` (a search variable
-    moves it; already scaled), else its base folder's volume in
-    ``base_bed_volumes_m3`` (:func:`base_bed_volumes`) times the point's
-    ``scale_factor``, flagged :data:`FLAG_BED_HELD`.
-    """
     pressures = stream_P_kPa or {}
     dt_min = metrics.setting_number(settings, "sizing", "dT_min_C")
     rho_l = default("liquid_density")
@@ -1552,13 +1401,13 @@ def size_screening(
                     found.append(value)
                 unsized = [n for n, v in zip(spec.operations, found) if v is None]
                 if not spec.operations or unsized:
-                    if not any(n in held for n in spec.operations):  # as before task 2
+                    if not any(n in held for n in spec.operations):
                         missing.append(
                             f"the bed volume of {', '.join(spec.operations)} is not in "
                             "the row"
                         )
-                    else:  # name each unsized bed by why it is unsized
-                        waiting = [n for n in unsized if n in held]  # no scale factor
+                    else:
+                        waiting = [n for n in unsized if n in held]
                         absent = [n for n in unsized if n not in held]
                         if waiting:
                             names = ", ".join(waiting)
@@ -1672,7 +1521,6 @@ def _drum(settings, spec, stream_T_C, pressures, flows, weights, rho_l):
 
 
 def _column(settings, unit, spec, duties, stream_T_C, pressures, flows, weights, columns, rho_l):
-    """The column's diameter, height, trays, volume and tray area, or the gaps."""
     if unit not in columns:
         return None, [], [f"the stage count of {unit} is not in the plan"]
     n_stages, has_duties = columns[unit]
@@ -1736,15 +1584,8 @@ def _column(settings, unit, spec, duties, stream_T_C, pressures, flows, weights,
     )
 
 
-# ---------------------------------------------------------------------------
-# Pricing
-# ---------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class ScreeningCapex:
-    """The screening total module cost, its breakdown by unit and by item, and why."""
-
     capex_MUSD: float | None
     by_unit_MUSD: dict[str, dict[str, float]] | None
     items: dict[str, dict[str, Any]]
@@ -1803,9 +1644,6 @@ def price_screening(
     *,
     materials: Mapping[str, str] | None = None,
 ) -> ScreeningCapex:
-    """Price every item: Cp0 by Turton's Eq. A.1 at the size (or the curve's edge),
-    the bare-module factor by the class's form through ``cost_engine.module_factors``,
-    and the total module cost; None with reasons when any item has no size."""
     missing: list[str] = []
     details: dict[str, dict[str, Any]] = {}
     flags_by_unit: dict[str, list[str]] = {}
@@ -1856,7 +1694,6 @@ def price_screening(
                 f"{s_min:g} (curve {s_min:g}-{s_max:g})"
             )
         elif size > s_max:
-            # Haochen, 1 Dec 2026: several equal units, each inside the curve.
             n_units = math.ceil(size / s_max)
             priced = size / n_units
             notes.append(
@@ -1865,7 +1702,6 @@ def price_screening(
             )
         purchased = metrics.purchased_cost(settings, cls, priced, item.size_unit)
         if n_units > 1 and item.diameter_m is not None:
-            # Each of the equal vessels takes its own diameter from its volume.
             item = replace(item, diameter_m=None)
         pressure, more = _pressure_factor(
             item, row, priced=priced, l_over_d=l_over_d, settings=settings
@@ -1964,6 +1800,4 @@ def price_screening(
     )
 
 
-# The table's pricing rule is this module (a class attribute, so a copy of a
-# table never copies the module).
 ScreeningCostTable.pricing = sys.modules[__name__]

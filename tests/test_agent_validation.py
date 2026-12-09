@@ -48,7 +48,7 @@ def test_instantiation_validation():
         ia._validate_block(
             good + 'add_unit("P-9", "Ghost", TYPES["pump"])\n', STRUCTURE
         )
-    ia._validate_block(good, "not json")  # unparsable structure: validation is skipped
+    ia._validate_block(good, "not json")
 
 
 def test_configuration_validation():
@@ -110,25 +110,21 @@ def test_fixed_script_validation():
         step6='connect("P-1", "S1", "single_in")\nconnect("P-1", "S2", "single_out")\n'
     )
     assert validate_fixed_script(good, _COLUMN_STRUCTURE, UNIT_VIEW) == []
-    # skip() on a column is refused
     bad = _SCRIPT.format(
         step6='connect("P-1", "S1", "single_in")\nskip("T-1", "S2", "no free vessel port")\n'
     )
     problems = validate_fixed_script(bad, _COLUMN_STRUCTURE, UNIT_VIEW)
     assert any("skip() is not allowed on column 'T-1'" in p for p in problems)
-    # helpers or raw COM calls in Steps 4-6 are refused
     bad = _SCRIPT.format(
         step6='def connect(*a):\n    pass\nconnect("P-1", "S1", "single_in")\n'
         'connect("P-1", "S2", "single_out")\n'
     )
     problems = validate_fixed_script(bad, _COLUMN_STRUCTURE, UNIT_VIEW)
     assert any("may only call the helpers" in p for p in problems)
-    # a missing template marker is refused before anything else
     problems = validate_fixed_script(
         good.replace("# === Step 7:", "# Step 7"), None, None
     )
     assert problems and "exactly once" in problems[0]
-    # a stream that is never connected is refused
     bad = _SCRIPT.format(step6='connect("P-1", "S1", "single_in")\n')
     problems = validate_fixed_script(bad, _COLUMN_STRUCTURE, UNIT_VIEW)
     assert any("never connected" in p for p in problems)
@@ -147,5 +143,5 @@ def test_dotenv_parsing(tmp_path, monkeypatch):
     loaded = config.load_dotenv(env_file)
     assert loaded["S2S_TEST_A"] == "plain"
     assert loaded["S2S_TEST_B"] == "quoted # not a comment"
-    assert "S2S_TEST_C" not in loaded  # existing variables win
+    assert "S2S_TEST_C" not in loaded
     assert loaded["S2S_TEST_D"] == ""

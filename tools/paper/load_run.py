@@ -33,8 +33,6 @@ __all__ = [
     "write_tables",
 ]
 
-# -- the names the other streams write ---------------------------------------------------------
-
 RUN_MANIFEST = "run_manifest.json"
 SEARCH_DIR = "search"
 E1_LEDGER = "evaluations.jsonl"
@@ -54,13 +52,11 @@ AGENT_SUMMARY = "summary.json"
 MODEL_PIN = "model_pin.json"
 RECORD_CHECK = "record_check.json"
 F2_FILES: tuple[str, ...] = ("report.md", "hv_history.csv")
-"""F2's tables, which A3 cites (``nominal_report.py``; ``a3_tradeoff.py``)."""
 
 RECORD_FORMAT = "b-s2-agent-record-1"
 SUMMARY_FORMAT = "b-s2-summary-1"
 FRAME_FORMAT = "s2s-hv-frame-1"
 FRAME_RULE = "z = (f - f_base) / |f_base|; reference z = +margin"
-"""A-S2's frame rule (``hv_frame.RULE``); a frame file with another rule is refused."""
 
 OBJECTIVES: tuple[str, ...] = ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t")
 REPORTED: tuple[str, ...] = ("energy_GJ_t", "purity", "recovery", "co2e_annual_t_y")
@@ -70,7 +66,6 @@ OBJECTIVE_LABELS: dict[str, str] = {
     "opex_MUSD_y": "OpEx (MUSD/y)",
     "co2e_kg_t": "CO2e (kg/t)",
 }
-"""Every label that shows capital cost says "CapEx, study estimate" (amendment 1)."""
 
 SEARCH_ORIGINS: tuple[str, ...] = ("base", "screening", "init", "backbone", "densify")
 CHECK_ORIGINS: tuple[str, ...] = ("verify", "eps_pair", "drift_check")
@@ -81,8 +76,6 @@ ENGINE_PHASES: dict[str, str] = {
     "backbone": "COBYQA backbone",
     "densify": "trust-region BO",
 }
-"""The four optimizer phases by E1 origin (``evaluator.py``: REFERENCE_ORIGINS and
-OPTIMIZATION_ORIGINS). A baseline arm stores its points as ``init`` rows."""
 PHASE_ORDER: tuple[str, ...] = ("base", "Morris", "Sobol", "COBYQA backbone", "trust-region BO")
 
 AGENTS: tuple[str, ...] = ("A1", "A2", "A3", "A4")
@@ -146,11 +139,7 @@ FRONT_COUNT_FIELDS: tuple[str, ...] = (
     "resolved_not_delivered",
     "not_delivered_by_disposition",
 )
-"""The eight fields of ``front.counts`` in ``paper_summary.json``, in order (``STRUCTURE.md``,
-4.10; amendment 157)."""
 DESIGN_DIGITS = 12
-"""Two points are one design when their ``x`` values agree at this many significant digits
-(``STRUCTURE.md``, 4.10)."""
 FLAG_COLUMNS: tuple[str, ...] = ("eval_id", "origin", "flag", "subject", "detail")
 ITEM_COLUMNS: tuple[str, ...] = (
     "eval_id",
@@ -215,7 +204,7 @@ A4_COLUMNS: tuple[str, ...] = (
 
 
 class LoadError(ValueError):
-    """A run folder that cannot be read as the launcher writes it."""
+    pass
 
 
 @dataclass
@@ -231,18 +220,13 @@ class RunTables:
     agent_records: list[dict[str, Any]] = field(default_factory=list)
     a4_events: list[dict[str, Any]] = field(default_factory=list)
     rows: dict[int, dict[str, Any]] = field(default_factory=dict, repr=False)
-    """E1's rows by eval_id, as stored (the scripts that reprice read them)."""
     frame: dict[str, Any] | None = None
     frame_sha256: str | None = None
     frame_path: Path | None = None
     notes: list[str] = field(default_factory=list)
 
     def search_evaluations(self) -> list[dict[str, Any]]:
-        """The search rows (the budget's rows) in E1 order."""
         return [e for e in self.evaluations if e["search_row"]]
-
-
-# -- small readers -------------------------------------------------------------------------------
 
 
 def sha256_file(path: Path) -> str | None:
@@ -261,8 +245,6 @@ def _optional_json(path: Path) -> Any | None:
 
 
 def _read_jsonl(path: Path, notes: list[str]) -> list[dict[str, Any]]:
-    """One object per complete line; a torn last line (a stop during a write) is left
-    out with a note; any other bad line is refused by its number."""
     if not path.is_file():
         return []
     data = path.read_bytes()
@@ -295,8 +277,6 @@ def _mapping(value: Any) -> Mapping[str, Any]:
 
 
 def phase_of(origin: str | None, arm: str | None) -> str:
-    """The phase of an E1 origin: the four optimizer phases on the engine arm, the
-    baseline's design on a random or LHS arm, ``check`` for a check row."""
     if origin in CHECK_ORIGINS:
         return f"check ({origin})"
     if origin == "base":
@@ -307,8 +287,6 @@ def phase_of(origin: str | None, arm: str | None) -> str:
 
 
 def read_frame(path: Path) -> tuple[dict[str, Any], str]:
-    """A-S2's ``hv_frame.json``: the frame and its SHA-256 (canonical JSON, sorted keys,
-    no spaces), refused when the format, the hash or the rule differ."""
     data = _read_json(path)
     if not isinstance(data, Mapping) or data.get("format") != FRAME_FORMAT:
         raise LoadError(f"{path} is not a {FRAME_FORMAT} file")
@@ -331,8 +309,6 @@ def read_frame(path: Path) -> tuple[dict[str, Any], str]:
 
 
 def non_dominated(points: Sequence[Sequence[float]]) -> list[bool]:
-    """For each point (all objectives minimized): no other point is at least as good in
-    every objective and better in one."""
     flags = []
     for i, p in enumerate(points):
         dominated = False
@@ -346,11 +322,7 @@ def non_dominated(points: Sequence[Sequence[float]]) -> list[bool]:
     return flags
 
 
-# -- the folders ------------------------------------------------------------------------------------
-
-
 def _folders(path: Path, search_id: str | None, notes: list[str]) -> tuple[Path, Path | None]:
-    """``(run folder, search folder)``; a search folder given directly is accepted too."""
     if not path.is_dir():
         raise LoadError(f"{path} is not a folder")
     if (path / E1_LEDGER).is_file() and path.parent.name == SEARCH_DIR:
@@ -375,9 +347,6 @@ def _folders(path: Path, search_id: str | None, notes: list[str]) -> tuple[Path,
                 notes.append(f"{len(found)} search folders; the last invocation's is read")
                 return path, folder
     raise LoadError(f"{path} holds {len(found)} search folders: give --search-id")
-
-
-# -- the evaluations, the flags and the items --------------------------------------------------------
 
 
 def _items_of(row: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
@@ -412,7 +381,6 @@ def _flags_of(row: Mapping[str, Any]) -> list[dict[str, Any]]:
                     if isinstance(text, str):
                         texts.append((str(subject), text))
     for subject, text in texts:
-        # "<flag>: ..." under its subject, or "<item>: <flag>: ..." under the item's unit
         match = _FLAG_TEXT.search(text)
         if match is None:
             continue
@@ -429,8 +397,6 @@ def _flags_of(row: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 
 def item_lines(row: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """One line per screening item of a stored row (``ITEM_COLUMNS``); the total-module
-    factor is the row's own CapEx over its bare-module sum."""
     items = _items_of(row)
     bare = {k: _number(v.get("bare_module_MUSD")) for k, v in items.items()}
     priced = {k: b for k, b in bare.items() if b is not None}
@@ -525,14 +491,9 @@ def _evaluation(
     }
 
 
-# -- the front -------------------------------------------------------------------------------------------
-
-
 def _verify_row(
     point: Mapping[str, Any], rows: Mapping[int, Mapping[str, Any]]
 ) -> Mapping[str, Any] | None:
-    """The check row whose metrics are the point's verified metrics (F1's linked row);
-    else the last verify row of the subject."""
     subject = point.get("eval_id")
     verified = _mapping(point.get("metrics_verified"))
     candidates = [
@@ -592,11 +553,6 @@ def _front(
 
 
 def _design(x: Any) -> tuple[tuple[str, Any], ...]:
-    """A design's key (``STRUCTURE.md``, 4.10, as amendment 162, 162.4 words it): the pairs
-    of each variable name in ``x`` with its value, where a finite number that is no bool
-    becomes ``float(format(v, ".12g"))`` and is compared as a number (so ``-0.0`` and
-    ``0.0`` are one value, and so are ``1`` and ``1.0``), and any other value becomes its
-    JSON text (so ``true`` is not ``1``)."""
     return tuple(
         sorted(
             (
@@ -616,24 +572,6 @@ def front_counts(
     rows: Mapping[int, Mapping[str, Any]] | Iterable[Mapping[str, Any]] | None = None,
     base_case_id: Any = None,
 ) -> dict[str, Any]:
-    """The counts of the delivered front by the rows of ``STRUCTURE.md``, 4.10, as amendment
-    162, 162.4 words them, keyed and ordered as ``FRONT_COUNT_FIELDS``, from the entries of
-    the table ``front`` (one per point of ``pareto_front.json``), the ``epsilon`` of
-    ``search.json`` and the ledger's rows (a list, or a mapping by ``eval_id``): the same
-    numbers as A-S1's ``paper_log.front_counts`` on every input (162.3, item 3).
-
-    A point is outside epsilon when its ``within_epsilon`` is false, and unknown when it is
-    null or missing (any other value is neither). It is outside in an objective when, for at
-    least one of the three objectives, its verified value, its search value and that
-    objective's ``epsilon`` are finite numbers and the two values differ by more than the
-    ``epsilon``; an objective without them does not count. A point is on the strict front
-    when its three verified objectives are finite numbers and no other such point is at
-    least as good in all three and better in one (two equal points both count). Two points
-    are one design when their keys (``_design``) are equal. The subjects solved again are
-    the different whole numbers (an ``int``, no bool) in ``verifies`` of the rows of origin
-    ``verify`` whose ``base_case_id`` equals ``base_case_id``; both counts of them are null
-    without the ledger (``rows`` None). ``not_delivered_by_disposition`` is null, as F1's
-    dispositions are in no file."""
     eps = {k: _number(_mapping(epsilon).get(k)) for k in OBJECTIVES}
 
     def off(point: Mapping[str, Any], key: str) -> bool:
@@ -667,18 +605,12 @@ def front_counts(
 
 
 NO_DELIVERY = "F1 wrote no delivery in the last invocation"
-"""The start of the reason when the summary shows no delivery (amendment 162, 162.3, item 2)."""
 
 
 UNKNOWN_FORM = "the summary is in no known form"
-"""The start of the reason when the summary neither gives counts nor shows a delivery or none."""
 
 
 def _no_delivery(summary_file: Any, block: Any) -> tuple[bool, str]:
-    """``(shown, what)``: whether the summary shows that F1 delivered nothing in its last
-    invocation (``front`` null, ``front.counts`` null, ``front.verification`` null, or the
-    status ``search_incomplete``; amendment 162, 162.3, item 2, and ``STRUCTURE.md`` 4.10),
-    and what in it shows that, or else why its form is not known."""
     if not isinstance(summary_file, Mapping):
         return False, f"{PAPER_SUMMARY} is not an object"
     if "front" not in summary_file:
@@ -704,23 +636,7 @@ def _no_delivery(summary_file: Any, block: Any) -> tuple[bool, str]:
 def _source_of(
     summary_file: Any, has_summary: bool, delivered: bool, search: Path | None
 ) -> tuple[str, dict[str, Any] | None, str | None, str | None]:
-    """``(source, counts, why, note)`` of the front's counts by amendment 162, 162.3, item 2
-    (157.4, item 3 changed), decided from the summary and from whether ``pareto_front.json``
-    exists, before that file is parsed (amendment 169, 169.3, item 2 (a)). ``summary``: the
-    ``front.counts`` of ``paper_summary.json`` is an object without ``error`` (``counts`` is
-    that object). ``computed``: ``pareto_front.json`` exists and there is no summary, or
-    ``front.counts`` holds ``error``, or ``front`` holds a status other than
-    ``search_incomplete`` in ``verification`` and no key ``counts`` (a run from a build before
-    157.3). ``none`` in every other case: the summary says that F1 wrote no delivery in the
-    last invocation (``front`` null, ``front.counts`` null, ``front.verification`` null, or
-    the status ``search_incomplete``), and a ``pareto_front.json`` in the folder may be
-    older; or the summary is in no known form (``_no_delivery``); or there is no file to
-    count. ``load_run`` never reads a ``pareto_front.json`` of the source ``none``: it shows
-    no point of it, and one line says that it stands in the folder and why (amendment 165,
-    165.6, item 2). ``note`` is the note of a failed count of the summary, or None.
-    ``summary_file`` is the parsed ``paper_summary.json`` (None when there is none, as
-    ``has_summary`` says)."""
-    if search is None:  # _folders finds a search folder by its ledger
+    if search is None:
         return "none", None, "no search folder with an E1 ledger", None
     summary = summary_file if isinstance(summary_file, Mapping) else {}
     block = summary.get("front")
@@ -740,7 +656,7 @@ def _source_of(
         and block.get("verification") not in ("", "search_incomplete")
     ):
         why = f"the summary has no front.counts (a build before amendment 157, 157.3; status {block['verification']})"
-    else:  # the caller reads no such file and says why in one line (amendment 165, 165.6; 169.3, item 2)
+    else:
         shown, what = _no_delivery(summary_file, block)
         return "none", None, f"{NO_DELIVERY if shown else UNKNOWN_FORM}: {what}", None
     if not delivered:
@@ -757,11 +673,6 @@ def _count(
     base_case_id: Any,
     notes: list[str],
 ) -> tuple[dict[str, Any] | None, str, str | None]:
-    """``(front_counts, its source, why)`` from what ``_source_of`` decided: the summary's
-    counts, or (the source ``computed``) the counts of ``front_counts`` over the entries of
-    the table ``front`` with the ``epsilon`` of ``search.json`` and the ledger's rows (None
-    when the ledger file is absent), a note naming an objective without a finite
-    ``epsilon``; or none."""
     source, given, why, note = decided
     if note:
         notes.append(note)
@@ -778,13 +689,9 @@ def _count(
     return front_counts(front, epsilon, rows, base_case_id), "computed", why
 
 
-# -- the agents --------------------------------------------------------------------------------------------
-
-
 def _agent_rows(
     folder: Path, notes: list[str]
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
-    """``(agents, records, tries)`` from the harness's files (or nothing)."""
     agents_dir = folder / AGENTS_DIR
     if not agents_dir.is_dir():
         return [], [], []
@@ -848,14 +755,9 @@ def _agent_rows(
 
 
 CHAIN_AGENTS = ("basis", "reader", "builder", "reviewer")
-"""The chain's agents (STRUCTURE.md section 5); A1 to A4 are the search's."""
 
 
 def chain_and_search_agents(folder: str | Path) -> list[dict[str, Any]]:
-    """The agent table of a chain run folder beside its search (task 6): the rows of the chain
-    folder's own ``agents/`` with ``side`` "chain", then those of each search run folder under
-    ``search/<run_id>/`` (or of ``folder`` itself when it is a search run folder) with ``side``
-    "search" and its ``search_run``. A folder with neither gives no row."""
     root = Path(folder)
     notes: list[str] = []
 
@@ -867,7 +769,7 @@ def chain_and_search_agents(folder: str | Path) -> list[dict[str, Any]]:
             out.append({"side": side, "search_run": search_run, **row, "note": note})
         return out
 
-    if (root / RUN_MANIFEST).is_file():  # a launcher's run folder: its agents are the search's
+    if (root / RUN_MANIFEST).is_file():
         return tagged("search", root.name, _agent_rows(root, notes)[0])
     rows = tagged("chain", None, _agent_rows(root, notes)[0])
     holder = root / SEARCH_DIR
@@ -888,7 +790,6 @@ def _usage_total(usage: Any) -> int:
 def _count_agents(
     tries: Sequence[Mapping[str, Any]], records: Sequence[Mapping[str, Any]]
 ) -> dict[str, Any]:
-    """The harness summary's counts, made here when ``summary.json`` is absent."""
     names = sorted({str(t.get("agent")) for t in tries} | {str(r.get("agent")) for r in records})
     out: dict[str, Any] = {}
     for agent in names:
@@ -926,9 +827,6 @@ def live_linked(
     tries: Sequence[Mapping[str, Any]],
     pin: Mapping[str, Any] | None,
 ) -> bool:
-    """Amendment 6, line 2: a record of source ``llm`` counts only when its call id has
-    an accepted live try with the agent's pinned model in ``llm_calls.jsonl`` (as A-S1's
-    check command links them)."""
     entries = _mapping(_mapping(pin).get("agents"))
     pinned = _mapping(entries.get(agent)).get("model")
     if pinned is None or not isinstance(call_id, str):
@@ -944,12 +842,6 @@ def live_linked(
 
 
 def crash_trigger(events: Sequence[Mapping[str, Any]]) -> tuple[str | None, str]:
-    """The trigger id of the drill's crash: the trigger of kind ``crash`` whose
-    ``at_eval_id`` is the ``crash_drill`` line's ``before_eval_id``, as A-S3's ``check_a4``
-    takes it and A-S1's ``crash_decision`` is to take it (amendment 147, 147.3, item 2: the
-    window of a later crash's trigger can hold the drill's row too, so no trigger is taken by
-    its window). One trigger id at that row; else None and why: no drill, no row in its line
-    (a bool would match eval id 1), no trigger or several at the row."""
     drills = [e for e in events if e.get("event") == "crash_drill"]
     if not drills:
         return None, "no crash drill"
@@ -978,14 +870,6 @@ def _acted_from_model(
     tries: Sequence[Mapping[str, Any]],
     pin: Mapping[str, Any] | None,
 ) -> tuple[dict[str, str], dict[str, int]]:
-    """Per agent: ``model``, ``fallback (<reason>)``, ``llm record, no live try``, ``not
-    called`` or ``off`` (A4: at the drill's crash trigger); and A4's counts at the other
-    triggers (amendment 6, lines 2 to 6): at every crash trigger other than the drill's,
-    its ends that did not come from the model (a decision of another source than ``llm``,
-    an ``a4_error``, a ``not_asked``) in ``a4_not_from_model_other_crashes`` (amendment
-    155, 155.3, item 4: such a crash fails no run); at the triggers of the other kinds,
-    its fallbacks, errors and triggers not asked. A trigger's kind is the ``kind`` that
-    each of its events carries, as A-S3's ``event_counts`` counts them by kind."""
     acted: dict[str, str] = {}
     for agent in ("A1", "A2", "A3"):
         mine = [r for r in records if r.get("agent") == agent]
@@ -1045,11 +929,7 @@ def _acted_from_model(
     return acted, counts
 
 
-# -- the whole folder --------------------------------------------------------------------------------------
-
-
 def _case_of(base_case_id: Any) -> str | None:
-    """The case name of a ``<case_name>-<16 hex>`` base case id."""
     if not isinstance(base_case_id, str):
         return None
     match = re.fullmatch(r"(.+)-[0-9a-f]{16}", base_case_id)
@@ -1059,12 +939,6 @@ def _case_of(base_case_id: Any) -> str | None:
 def _frame_of(
     folder: Path, summary: Mapping[str, Any], notes: list[str]
 ) -> tuple[dict[str, Any] | None, str | None, Path | None]:
-    """The run's fixed frame and its SHA-256: ``hv_frame.json`` of the run folder (its
-    hash must be the summary's), else the file the summary names. The launcher records
-    ``--hv-frame`` as it was typed, so a relative path is tried from the working folder
-    and from each folder above the run folder, and only a file whose frame hash is the
-    summary's is taken. When none is found, the summary's hash is still returned, so
-    that a frame given by hand can be checked against it."""
     expected = summary.get("hv_frame_sha256")
     own = folder / FRAME_FILE
     if own.is_file():
@@ -1096,7 +970,6 @@ def _frame_of(
 
 
 def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
-    """Every table of one run folder (or of one search folder given directly)."""
     notes: list[str] = []
     folder, search = _folders(Path(path), search_id, notes)
     tables = RunTables(folder=folder, search_folder=search, notes=notes)
@@ -1143,10 +1016,8 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
     a3 = _optional_json(search / A3_FILE) if search else None
     a3 = a3 if isinstance(a3, Mapping) else None
     a3_choice = None
-    if a3 is not None:  # B-S2's write_tradeoff: the answer holds the choice
+    if a3 is not None:
         a3_choice = _mapping(a3.get("answer")).get("recommended_eval_id")
-    # amendment 169, 169.3, item 2 (a): the source of the counts is decided before pareto_front.json is parsed,
-    # and a file that will be hidden (the source "none") is never parsed
     front_path = search / FRONT_FILE if search else None
     delivered = front_path is not None and front_path.is_file()
     decided = _source_of(summary_file, search is not None and (search / PAPER_SUMMARY).is_file(), delivered, search)
@@ -1176,7 +1047,7 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
     commit = summary.get("code_commit") or launcher.get("code_commit")
     if commit is None and paper:
         commit = paper[0].get("code_commit")
-    if commit is None:  # a try that stopped before the search (A1's fallback): the agents' commit
+    if commit is None:
         commit = next((r.get("code_commit") for r in records if r.get("code_commit")), None) or next(
             (t.get("code_commit") for t in tries if t.get("code_commit")), None
         )
@@ -1201,26 +1072,18 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
     )
     told = _mapping(summary.get("front")).get("verified_points")
     if front_data is not None and isinstance(told, int) and not isinstance(told, bool) and told != len(tables.front):
-        # amendment 162, 162.3, item 4 (c): only where the file is read (the sources summary and computed), so
-        # never where it is hidden (169.3, item 2 (a) and (b))
         notes.append(
             f"{PAPER_SUMMARY}: front.verified_points is {told}, while {FRONT_FILE} holds {len(tables.front)} "
             f"point(s) (the summary may be older than the file; amendment 162, 162.3, item 4)"
         )
     front_not_shown = None
     if hidden:
-        # amendment 165, 165.6, item 2: no point of a pareto_front.json that the run does not vouch for; its points
-        # are shown only where the counts come from the summary or may be computed from that file; the file is not
-        # read (169.3, item 2 (a)), so no note of its points names it (item 2 (b))
         older = "; the file may be older than that invocation" if str(counts_reason).startswith(NO_DELIVERY) else ""
         front_not_shown = (
             f"{FRONT_FILE} stands in the folder and is not read, shown or counted: {counts_reason}{older} "
             "(amendment 165, 165.6; 169.3)"
         )
         notes.append(front_not_shown)
-    # amendment 169, 169.3, item 2 (d), RULED: an invocation that writes no new summary leaves the older one. The
-    # summary's run_id is compared with the last invocation that has a launcher record on the search folder read
-    # (its search_id; 172.4, item 6 (a)), and the note quotes how that invocation ended (its "ended"; item 6 (b))
     own = [e for e in launched if search is not None and e.get("search_id") == search.name]
     said = summary.get("run_id")
     own_id = own[-1].get("run_id") if own else None
@@ -1284,7 +1147,7 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
         "acted_from_model": acted,
         **a4_counts,
         "a3_source": None if a3 is None else a3.get("source"),
-        "a3_recommended_eval_id": "-" if hidden else a3_choice,  # amendment 169, 169.3, item 2 (e)
+        "a3_recommended_eval_id": "-" if hidden else a3_choice,
         "a4_summary": _optional_json(search / A4_SUMMARY) if search else None,
         "model_pin": model_pin,
         "llm_calls_sha256": sha256_file(llm_calls),
@@ -1293,9 +1156,6 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
         "record_check": _optional_json(record_check),
     }
     return tables
-
-
-# -- writing the tables ----------------------------------------------------------------------------------------
 
 
 def _cell(value: Any) -> Any:
@@ -1316,7 +1176,6 @@ def write_csv(path: Path, rows: Iterable[Mapping[str, Any]], columns: Sequence[s
 
 
 def check_out_folder(out: Path, inputs: Iterable[Path]) -> None:
-    """Refuse an output folder inside a run folder (run folders are read-only)."""
     target = out.resolve()
     for folder in inputs:
         source = Path(folder).resolve()

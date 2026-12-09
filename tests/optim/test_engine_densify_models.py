@@ -16,7 +16,6 @@ from .fake_hysys import no_real_hysys  # noqa: F401  (autouse native-dispatch gu
 
 @pytest.fixture(scope="module")
 def backend(tmp_path_factory):
-    """The optional BoTorch extension uses only this test's temporary build cache."""
     cache = tmp_path_factory.mktemp("densify_torch_extensions")
     with pytest.MonkeyPatch.context() as env:
         env.setenv("TORCH_EXTENSIONS_DIR", str(cache))

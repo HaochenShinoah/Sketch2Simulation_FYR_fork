@@ -32,9 +32,6 @@ FIRST = "first converged row"
 
 
 def _row(eval_id, origin="init", opex=None, yld=None, *, slack=1.0, **extra):
-    """A row in E1's shape: converged when ``status`` is ok (the default), feasible when
-    its one slack is also at or above 0 (``None``: a null slack); a value of None is left
-    out of ``metrics``."""
     status, base = extra.pop("status", "ok"), extra.pop("base", "bc-1")
     ok = status == "ok"
     metrics = {k: v for k, v in ((OP, opex), (YI, yld)) if v is not None}
@@ -65,7 +62,6 @@ def _frame(ideal, nadir, rule, n_rows, flat=()):
     return Frame({OP: ideal}, {OP: nadir}, rule, n_rows, flat)
 
 
-# OpEx: best 10 (row 1), worst 30 (row 3); yield (max): best 90 (row 2), worst 50 (row 1)
 THREE = [
     _row(1, "base", 10.0, 50.0),
     _row(2, "screening", 20.0, 90.0),
@@ -118,11 +114,10 @@ def test_minimized_negates_a_max_objective_only() -> None:
     assert minimized(3.0, YIELD) == -3.0
     assert minimized(-2.0, YIELD) == 2.0
     assert minimized(minimized(0.75, YIELD), YIELD) == 0.75
-    assert minimized(5.0, ObjectiveSpec("f")) == 5.0  # "min" is the default
+    assert minimized(5.0, ObjectiveSpec("f")) == 5.0
 
 
 def test_the_point_is_the_worst_value_plus_a_tenth_of_the_range() -> None:
-    # OpEx: 30 + 0.1 x 20; yield: 50 - 0.1 x 40, back in the objective's own unit
     point = reference_from_rows(THREE, BOTH, "converged")
     assert point == ReferencePoint({OP: 32.0, YI: 46.0}, "converged", 3)
     assert reference_from_rows(THREE, [YIELD], "feasible").values == {YI: 46.0}
@@ -134,7 +129,6 @@ def test_the_margin_is_additive_for_negative_values() -> None:
         _row(2, opex=-10.0, yld=-40.0),
         _row(3, opex=-20.0, yld=-30.0),
     ]
-    # OpEx -10 + 2 = -8 lies beyond the worst value, where 1.1 x (-10) would not
     assert reference_from_rows(rows, BOTH, "r").values == {OP: -8.0, YI: -42.0}
 
 
@@ -164,7 +158,7 @@ def test_rows_without_a_finite_value_are_skipped() -> None:
     [
         [],
         [_row(1), _row(2, status="failed")],
-        [_row(1, opex=5.0), _row(2, opex=6.0)],  # no yield on any row
+        [_row(1, opex=5.0), _row(2, opex=6.0)],
     ],
     ids=["no rows", "no metrics", "one objective missing"],
 )
@@ -182,7 +176,6 @@ def test_normalize_is_0_at_the_ideal_and_1_at_the_nadir_in_both_directions() -> 
     frame = frame_from_rows(THREE, BOTH, "r")
     got = [frame.normalize(v, OPEX) for v in (10.0, 30.0, 20.0, 0.0, 50.0)]
     assert got == [0.0, 1.0, 0.5, -0.5, 2.0]
-    # max: lower is better too, so a higher yield gives a lower number
     got = [frame.normalize(v, YIELD) for v in (90.0, 50.0, 80.0, 100.0, 30.0)]
     assert got == [0.0, 1.0, 0.25, -0.25, 1.5]
 
@@ -194,7 +187,6 @@ def test_a_flat_objective_is_named_and_shifted_only() -> None:
     assert frame.flat == (OP, YI)
     assert [frame.normalize(v, OPEX) for v in (7.0, 9.0, 5.0)] == [0.0, 2.0, -2.0]
     assert [frame.normalize(v, YIELD) for v in (80.0, 85.0, 70.0)] == [0.0, -5.0, 10.0]
-    # divisor 1 also for a frame built with a zero span, or with a range it names flat
     assert Frame({OP: 2.0}, {OP: 2.0}, "r", 1).normalize(5.0, OPEX) == 3.0
     assert Frame({OP: 0.0}, {OP: 4.0}, "r", 2, (OP,)).normalize(2.0, OPEX) == 2.0
 
@@ -226,27 +218,26 @@ def test_as_json_and_frozen() -> None:
 
 
 def _feasible_twelve():
-    """The base row and 11 rows of phases 0 and 1, all feasible: OpEx 20 to 120."""
     values = [50.0, 20.0, 120.0, 30.0, 40.0, 60.0, 70.0, 80.0, 90.0, 100.0, 110.0, 50.0]
     origins = ["base"] + ["screening"] * 8 + ["init"] * 3
     return [_row(k, o, v) for k, (o, v) in enumerate(zip(origins, values), 1)]
 
 
 NOISE = [
-    _row(13, "init", 1000.0, slack=-1.0),  # converged, infeasible
-    _row(14, "screening", 500.0, slack=None),  # converged, a null slack
+    _row(13, "init", 1000.0, slack=-1.0),
+    _row(14, "screening", 500.0, slack=None),
     _row(15, "screening", -777.0, status="failed"),
     _row(16, "eps_pair", -1000.0, verifies=1),
     _row(17, "init", -9999.0, base="bc-2"),
     _row(18, "backbone", -500.0),
-    _row(19, "init", 2000.0),  # after the first backbone row
+    _row(19, "init", 2000.0),
     _row(20, "drift_check", -500.0, verifies=18),
 ]
 
 
 def test_ten_or_more_feasible_rows_set_the_point_and_the_frame() -> None:
     point, frame = search_reference(_feasible_twelve() + NOISE, "bc-1", [OPEX])
-    assert point == _point(130.0, "feasible", 12)  # 120 + 0.1 x 100
+    assert point == _point(130.0, "feasible", 12)
     assert frame == _frame(20.0, 120.0, "feasible", 12)
 
 
@@ -263,9 +254,7 @@ def test_below_ten_feasible_rows_the_converged_rows_set_the_point() -> None:
         _row(9, "init", -2000.0),
     ]
     point, frame = search_reference(rows, "bc-1", [OPEX])
-    # the converged rows 1, 2, 3, 4 and 6: 100 + 0.1 x 100
     assert point == _point(110.0, "converged", 5)
-    # three of them (1, 2 and 6) are feasible: the frame is theirs
     assert frame == _frame(30.0, 60.0, "feasible", 3)
 
 
@@ -274,15 +263,14 @@ def test_below_ten_feasible_rows_the_converged_rows_set_the_point() -> None:
     [
         (10, True, _point(110.0, "feasible", 10), _frame(0.0, 100.0, "feasible", 10)),
         (9, True, _point(1100.0, "converged", 10), _frame(0.0, 100.0, "feasible", 9)),
-        # nine rows, every one feasible: still fewer than ten, so the converged rule
         (9, False, _point(110.0, "converged", 9), _frame(0.0, 100.0, "feasible", 9)),
     ],
 )
 def test_the_point_rule_turns_at_ten_feasible_rows(n, extra, point, frame) -> None:
-    values = [0.0, 100.0] + [50.0] * (n - 2)  # n feasible rows
+    values = [0.0, 100.0] + [50.0] * (n - 2)
     rows = [_row(1, "base", values[0])]
     rows += [_row(k, "screening", v) for k, v in enumerate(values[1:], 2)]
-    if extra:  # one more converged row, infeasible
+    if extra:
         rows.append(_row(n + 1, "init", 1000.0, slack=-1.0))
     assert search_reference(rows, "bc-1", [OPEX]) == (point, frame)
 
@@ -290,10 +278,10 @@ def test_the_point_rule_turns_at_ten_feasible_rows(n, extra, point, frame) -> No
 @pytest.mark.parametrize(
     ("slacks", "frame"),
     [
-        ((1.0, 0.0, -1.0), _frame(10.0, 30.0, "feasible", 2)),  # a slack of 0 is met
+        ((1.0, 0.0, -1.0), _frame(10.0, 30.0, "feasible", 2)),
         ((1.0, -1.0, -1.0), _frame(10.0, 110.0, "converged", 3)),
         ((-1.0, -1.0, -1.0), _frame(10.0, 110.0, "converged", 3)),
-        ((1.0, None, -1.0), _frame(10.0, 110.0, "converged", 3)),  # null: not feasible
+        ((1.0, None, -1.0), _frame(10.0, 110.0, "converged", 3)),
     ],
 )
 def test_the_frame_takes_the_converged_rows_below_two_feasible(slacks, frame) -> None:
@@ -336,13 +324,12 @@ def test_rows_outside_the_row_set_are_left_out(extra) -> None:
 
 
 def test_the_row_set_of_another_base_case() -> None:
-    # bc-2's rows are bc-1's with OpEx negated; bc-1's rows are left out
     rows = [
         _row(k, r["origin"], -r["metrics"][OP], base="bc-2")
         for k, r in enumerate(THREE, 4)
     ]
     point, frame = search_reference(THREE + rows, "bc-2", [OPEX])
-    assert point == _point(-8.0, "converged", 3)  # -10 + 0.1 x 20
+    assert point == _point(-8.0, "converged", 3)
     assert frame == _frame(-30.0, -10.0, "feasible", 3)
 
 
@@ -350,7 +337,6 @@ def test_search_reference_is_component_wise_in_both_directions() -> None:
     point, frame = search_reference(THREE, "bc-1", BOTH)
     assert point == ReferencePoint({OP: 32.0, YI: 46.0}, "converged", 3)
     assert frame == Frame({OP: 10.0, YI: 90.0}, {OP: 30.0, YI: 50.0}, "feasible", 3)
-    # an objective that no row carries: neither
     missing = [OPEX, ObjectiveSpec("co2e_kg_t")]
     assert search_reference(THREE, "bc-1", missing) == (None, None)
 
@@ -366,7 +352,7 @@ def test_search_reference_is_component_wise_in_both_directions() -> None:
             _row(4, "init", 40.0, base="bc-2"),
         ],
         [_row(1, "base", 10.0, base="bc-2"), _row(2, "init", 20.0, base="bc-2")],
-        [_row(1, "base"), _row(2, "init")],  # converged, but no row carries OpEx
+        [_row(1, "base"), _row(2, "init")],
     ],
     ids=["empty", "none converged", "another base case", "no value"],
 )
@@ -444,7 +430,6 @@ def test_explicit_empty_canonical_gate_accepts_measured_no_outlet_and_whole_vect
 
 
 def test_from_rows_sets_both_from_one_row() -> None:
-    # converged but infeasible: the rule is the first converged row, not the first feasible
     point, frame = from_rows(_row(30, "densify", 12.0, 80.0, slack=-2.0), BOTH)
     values = {OP: 12.0, YI: 80.0}
     assert point == ReferencePoint(values, FIRST, 1)
@@ -452,7 +437,6 @@ def test_from_rows_sets_both_from_one_row() -> None:
     assert frame.normalize(12.0, OPEX) == 0.0
     assert frame.normalize(15.0, OPEX) == 3.0
     assert frame.normalize(90.0, YIELD) == -10.0
-    # a range of 0: no margin, also on a negative OpEx
     point, frame = from_rows(_row(31, "densify", -4.5), [OPEX])
     assert point == _point(-4.5, FIRST, 1)
     assert frame == _frame(-4.5, -4.5, FIRST, 1, (OP,))

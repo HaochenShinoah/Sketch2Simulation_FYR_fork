@@ -12,7 +12,6 @@ from sketch2sim.optim.variables import VariablesError, parse_variables
 OUTLET_T_KINDS = ("heater", "cooler")
 OUTLET_P_KINDS = ("pump", "compressor")
 SPEC_WORDS = ("recovery", "reflux")
-"""Spec types or names that make a slot; a component-fraction (purity) spec does not."""
 
 NOTE_MEMBERS: Mapping[str, tuple[str, str]] = {
     "outlet_temperature": ("material_stream", "Temperature.SetValue"),
@@ -23,9 +22,6 @@ NOTE_MEMBERS: Mapping[str, tuple[str, str]] = {
     "spec_active": ("column_specification", "IsActive"),
     "bed_length": ("pfr", "TubeLengthValue"),
 }
-"""The (object kind, member) under which the builder's door logs the write of each slot
-(the registry's names, as ``spec_loop``'s templates give them; a tray section is named
-``<column>/<section>``, a specification ``<column>/<spec name>``)."""
 
 NOTE_UNITS = {
     "outlet_temperature": ("C",),
@@ -35,20 +31,17 @@ NOTE_UNITS = {
     "spec_goal": ("", "-"),
     "bed_length": ("m", ""),
 }
-"""The units a note's value may carry for each slot (the slot's own unit)."""
 
 BED_WRITTEN_AS = (
     "the bed volume in m3 divided by the bed's flow area (area_m2 of physical.json)"
     " gives TubeLengthValue in m"
 )
 TRAY_SECTION_DEFAULT = "Main Tower"
-"""The tray section's name on a bench base whose D0 record names none."""
 
 _ID_CHARS = re.compile(r"[^A-Za-z0-9_-]+")
 
 
 def slot_id(*parts: str) -> str:
-    """A variable id from HYSYS names: letters, digits, ``_`` and ``-`` only."""
     return "_".join(_ID_CHARS.sub("_", p).strip("_") for p in parts if p)
 
 
@@ -61,9 +54,6 @@ def _variable(entry: Mapping[str, Any]):
 
 
 def recycle_streams(inputs: a1.A1Inputs) -> dict[str, str]:
-    """Each stream that is a Recycle's tear (its feed) or estimate (its product), with
-    the Recycle's name: the Recycles of ``lookup.json`` and every operation of type
-    ``recycle``."""
     out: dict[str, str] = {}
     for name, op in inputs.operations.items():
         if name in inputs.recycles or a1._kind(op.type) == "recycle":
@@ -73,9 +63,6 @@ def recycle_streams(inputs: a1.A1Inputs) -> dict[str, str]:
 
 
 def _note_specs(note: a1.HandOverNote, column: str) -> tuple[list[tuple[str, str]], list[str]]:
-    """The (spec name, type word) of the column's specifications whose goal the note
-    holds, of recovery or reflux type, and not switched off (a spec whose last
-    ``IsActive`` write is false); and the reasons of those switched off."""
     kind, member = NOTE_MEMBERS["spec_goal"]
     active_kind, active_member = NOTE_MEMBERS["spec_active"]
     out, off = [], []
@@ -94,8 +81,6 @@ def _note_specs(note: a1.HandOverNote, column: str) -> tuple[list[tuple[str, str
 
 
 def _bench_specs(column_id: str, handle_table: Mapping[str, Any]) -> list[tuple[str, str]]:
-    """The (name, type) of a bench base's column specs of recovery or reflux type, from
-    the D0 record's handle table."""
     table = ((handle_table.get("units") or {}).get(column_id)) or {}
     specs = [
         (str(s.get("name")), str(s.get("type", "")))
@@ -116,7 +101,6 @@ def _number(value: Any, pick: int | None) -> float | None:
 def slots_for(
     inputs: a1.A1Inputs, reader: Callable[[Any], Any] | None, registry: Registry
 ) -> tuple[list[a1.Slot], tuple[str, ...]]:
-    """The slots of a base folder and the operations or slots that got none, with why."""
     note = inputs.handover
     beds = {bed.hysys_name: bed for bed in inputs.beds}
     excluded = recycle_streams(inputs)
@@ -140,7 +124,6 @@ def slots_for(
         spec: str | None = None,
         index: int | None = None,
     ) -> tuple[float | None, str, str | None]:
-        """(value, source or why not, the note's origin) of a slot's base value."""
         entry = None
         if note is not None:
             if rule is None:
@@ -165,7 +148,7 @@ def slots_for(
 
             try:
                 raw = reader(Read(object=obj, name=name, member=member, unit=unit))
-            except Exception:  # a reader that cannot serve this handle: no base value
+            except Exception:
                 raw = None
             if a1._finite(raw) and raw != -32767:
                 return float(raw), "reader", None
@@ -311,11 +294,6 @@ def slots_for(
 def _bed_base(
     name: str, bed: a1.Bed, note: a1.HandOverNote | None, base_reads: Mapping[str, float]
 ) -> tuple[float | None, str, str | None]:
-    """A bed's base volume in m3. The base specifies it when ``physical.json`` holds its
-    ``volume_m3`` (the volume that the reaction step wrote and read back, ``STRUCTURE.md``
-    4.6) or, with the note, when the note holds the bed's tube length (in m). The value:
-    ``volume_m3``, then ``base_reads.json``'s volume key, then the note's length times the
-    flow area."""
     key = f"operation|{name}|TubeLengthValue|m3"
     origin = None
     length = None
@@ -339,15 +317,11 @@ def _bed_base(
 
 
 class _Handle:
-    """The fields of a handle that ``a1_variables.base_read_keys`` reads."""
-
     def __init__(self, obj: str, name: str, member: str, spec: str | None, index: int | None):
         self.object, self.name, self.member, self.spec, self.index = obj, name, member, spec, index
 
 
 def _column_slots(name, note, by_hysys, inputs, base_of, add, no_slot) -> None:
-    """The column's slots: its top-stage pressure, its active specs of recovery or reflux
-    type, and its stage count (structural)."""
     if note is not None:
         kind, member = NOTE_MEMBERS["top_pressure"]
         sections = sorted(
@@ -360,7 +334,7 @@ def _column_slots(name, note, by_hysys, inputs, base_of, add, no_slot) -> None:
             section = sections[0]
         specs, off = _note_specs(note, name)
         no_slot.extend(off)
-        trays = (by_hysys.get(name, (None, {}))[1] or {}).get("trays")  # D0's count
+        trays = (by_hysys.get(name, (None, {}))[1] or {}).get("trays")
     else:
         column_id, column = by_hysys.get(name, (None, None))
         if column is None:
@@ -401,9 +375,9 @@ def _column_slots(name, note, by_hysys, inputs, base_of, add, no_slot) -> None:
     if section is None:
         return
     key = f"tray_section|{section}|NumberOfTrays|stages"
-    if key in inputs.base_reads:  # read from the gated base
+    if key in inputs.base_reads:
         found = (inputs.base_reads[key], "base_reads.json", None)
-    elif a1._finite(trays):  # the stage count is D0's, never a write of the door
+    elif a1._finite(trays):
         found = (float(trays), "d0_record.json columns", None)
     else:
         found = (None, "no stage count in base_reads.json or the D0 record's columns", None)

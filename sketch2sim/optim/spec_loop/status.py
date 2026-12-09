@@ -18,10 +18,6 @@ def make_lookup(
     column_energy_streams: Mapping[str, str] | None = None,
     allowed: Mapping[str, Collection[str]] | None = None,
 ) -> Lookup:
-    """The lookup over the session's open case. ``column_energy_streams`` maps an energy
-    stream that lives in a column's flowsheet (``Q-Condenser``) to its column;
-    ``allowed``, when given, limits the names served per word (anything else raises
-    ``LookupError``, as the gate's lookup does)."""
     inner_energy = dict(column_energy_streams or {})
 
     def lookup(word: str, name: str) -> Any:
@@ -45,7 +41,7 @@ def make_lookup(
             return fs.Operations.Item(name)
         if word == "column_flowsheet":
             return fs.Operations.Item(name).ColumnFlowsheet
-        column, sep, part = name.rpartition("/")  # a column's name may hold "/"
+        column, sep, part = name.rpartition("/")
         if not sep or not part:
             raise LookupError(f"a {word} is named <column>/<part>, not {name!r}")
         cf = fs.Operations.Item(column).ColumnFlowsheet
@@ -67,8 +63,6 @@ class UnitPlan:
 
 @dataclass(frozen=True)
 class CasePlan:
-    """The case's units by HYSYS name, its feeds and its products (from D0's record)."""
-
     units: tuple[UnitPlan, ...]
     feeds: tuple[str, ...] = ()
     products: tuple[str, ...] = ()
@@ -139,7 +133,6 @@ def _read(report: UnsolvedReport, what: str, fn: Callable[[], Any]) -> Any:
 
 
 def read_status(lookup: Lookup, plan: CasePlan) -> UnsolvedReport:
-    """What is known and what is not, unit by unit and column by column."""
     report = UnsolvedReport()
     for unit in plan.units:
         report.units[unit.name] = list(unit.products)
@@ -204,7 +197,6 @@ def plan_from_units(
     feeds: Sequence[str] = (),
     products: Sequence[str] = (),
 ) -> CasePlan:
-    """A plan from plain records ``{name, type, feeds, products, energy}``."""
     return CasePlan(
         tuple(
             UnitPlan(

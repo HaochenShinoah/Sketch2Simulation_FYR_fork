@@ -59,7 +59,7 @@ UNITS: Mapping[str, tuple[str, ...]] = {
 }
 BASES = ("mole", "mass")
 PRESSURE_BASES = ("absolute", "gauge")
-STAGE_BASES = ("trays", "theoretical")  # amendment 23, point 10; none: trays
+STAGE_BASES = ("trays", "theoretical")
 STAGE_QUANTITIES = ("stage_count", "feed_stage")
 SOURCES = ("drawing", "answer", "DEFAULT")
 PLACE_KINDS = ("stream", "unit", "column", "case")
@@ -101,8 +101,6 @@ _COMPOSITION_TOLERANCE = 1e-6
 
 
 class AnswerFormatError(ValueError):
-    """An answer sheet or source sheet that breaks ANSWERS_FORMAT.md."""
-
     code = "format"
 
     def __init__(self, problems: list[tuple[str, str]] | str):
@@ -156,11 +154,6 @@ ERRORS: Mapping[str, type[AnswerFormatError]] = {
 
 
 def carries_value(entry: Any) -> bool:
-    """Whether an answer entry carries a value. A DEFAULT row carries none (``value``
-    null, or no key ``value``): the user gives no value and the rule the row names
-    applies (the answer entry above; ``USER_SHEET.md``, section 4, point 7). Every
-    reader of an entry's value reads such a row as no value (amendment 205, 205.3,
-    item 2)."""
     return isinstance(entry, Mapping) and entry.get("value") is not None
 
 
@@ -177,7 +170,6 @@ def _is_count(value: Any) -> bool:
 
 
 def check_place(place: Any, what: str) -> list[tuple[str, str]]:
-    """Problems of a ``place`` (source sheet) or ``location`` (answer sheet)."""
     if not isinstance(place, Mapping):
         return [("location", f"{what}: the place is not an object")]
     problems = []
@@ -252,7 +244,6 @@ def _check_value(
 
 
 def check_entry(entry: Any, what: str) -> list[tuple[str, str]]:
-    """Problems of one answer entry (format checks; no source sheet needed)."""
     if not isinstance(entry, Mapping):
         return [("format", f"{what}: the entry is not an object")]
     problems: list[tuple[str, str]] = []
@@ -311,7 +302,6 @@ def check_entry(entry: Any, what: str) -> list[tuple[str, str]]:
             )
     elif "pressure_basis" in entry:
         problems.append(("basis", f"{what}: pressure_basis is only for a pressure"))
-    # amendment 23, point 10: the basis of a given count (none: trays, as before)
     if quantity in STAGE_QUANTITIES:
         if "stage_basis" in entry and entry["stage_basis"] not in STAGE_BASES:
             problems.append(
@@ -354,7 +344,6 @@ def check_entry(entry: Any, what: str) -> list[tuple[str, str]]:
 
 
 def iter_entries(sheet: Mapping[str, Any]) -> Iterator[tuple[str, Any]]:
-    """Every answer entry of a sheet with a short description of where it is."""
     if isinstance(sheet.get("property_package"), Mapping):
         yield "property_package", sheet["property_package"]
     for i, entry in enumerate(sheet.get("components") or ()):
@@ -377,10 +366,6 @@ def iter_entries(sheet: Mapping[str, Any]) -> Iterator[tuple[str, Any]]:
 def check_answers(
     sheet: Any, *, known_rules: Collection[str] | None = None
 ) -> list[tuple[str, str]]:
-    """Problems of an answer sheet against the format; empty when it passes.
-
-    ``known_rules``: when given, every DEFAULT row's rule must be one of them.
-    """
     if not isinstance(sheet, Mapping):
         return [("format", "the answer sheet is not a JSON object")]
     problems: list[tuple[str, str]] = []
@@ -501,7 +486,6 @@ def check_answers(
 
 
 def check_source(source: Any) -> list[tuple[str, str]]:
-    """Problems of a machine-readable source sheet against the format."""
     if not isinstance(source, Mapping):
         return [("format", "the source sheet is not a JSON object")]
     problems: list[tuple[str, str]] = []
@@ -575,7 +559,6 @@ _COMPARED = ("quantity", "value", "unit", "basis", "pressure_basis")
 def check_against_source(
     sheet: Mapping[str, Any], source: Mapping[str, Any], source_sha256: str
 ) -> list[str]:
-    """Checks 1 to 6 of ANSWERS_FORMAT.md; empty when the sheet passes them."""
     problems = [f"[{code}] {text}" for code, text in check_answers(sheet)]
     problems += [
         f"[source sheet: {code}] {text}" for code, text in check_source(source)
@@ -631,8 +614,6 @@ def sha256_file(path: Path) -> str:
 
 @dataclass(frozen=True)
 class AnswerSheet:
-    """A loaded answer sheet that passed the format check."""
-
     path: Path
     sha256: str
     data: Mapping[str, Any]
@@ -643,16 +624,11 @@ class AnswerSheet:
 
     @property
     def package(self) -> str | None:
-        """The package entry's value; None when the sheet says "not given" or the entry
-        is a DEFAULT row, which carries no value (the basis agent chooses it:
-        USER_SHEET.md, section 3, F1)."""
         entry = self.data["property_package"]
         return entry["value"] if carries_value(entry) else None
 
     @property
     def components(self) -> tuple[str, ...]:
-        """The components the sheet names; a DEFAULT row names none (it carries no
-        value) and is left out."""
         return tuple(
             entry["value"] for entry in self.data["components"] if carries_value(entry)
         )
@@ -672,7 +648,6 @@ class AnswerSheet:
 
 
 def raise_problems(problems: list[tuple[str, str]]) -> None:
-    """Raise the named error of the first problem, carrying all of them."""
     if problems:
         raise ERRORS.get(problems[0][0], AnswerFormatError)(problems)
 
@@ -680,7 +655,6 @@ def raise_problems(problems: list[tuple[str, str]]) -> None:
 def load_answers(
     path: Path, *, known_rules: Collection[str] | None = None
 ) -> AnswerSheet:
-    """Read an answer sheet; a sheet that breaks the format raises a named error."""
     path = Path(path)
     raw = path.read_bytes()
     try:
@@ -692,7 +666,6 @@ def load_answers(
 
 
 def load_source(path: Path) -> tuple[Mapping[str, Any], str]:
-    """Read a machine-readable source sheet; return it with its SHA-256."""
     path = Path(path)
     raw = path.read_bytes()
     try:
@@ -704,10 +677,6 @@ def load_source(path: Path) -> tuple[Mapping[str, Any], str]:
 
 
 CHECK_REFUSED = 3
-"""The exit code of the command ``check`` when the sheet does not load or its package
-does not resolve (the module's docstring). It is neither 1, an uncaught error of
-Python, nor 2, argparse's usage error.
-"""
 
 _WHERE = re.compile(
     r"(?:product\.(?:purity|stream|component)"
@@ -722,13 +691,6 @@ _WHERE_OF_TEXT = {"a component is named twice": "components"}
 
 
 def problem_where(text: str) -> str:
-    """The place of a problem of :func:`check_answers`, read from the head of its text.
-
-    It is one of the loader's own names of a place: a top-level key, a key of
-    ``product``, or a list's name with an index, as :func:`iter_entries` gives them;
-    ``sheet`` when the head names none. A value of the sheet, an entry's id or a key
-    that the sheet names is never part of it.
-    """
     if text in _WHERE_OF_TEXT:
         return _WHERE_OF_TEXT[text]
     found = _WHERE.match(text)
@@ -736,10 +698,6 @@ def problem_where(text: str) -> str:
 
 
 def package_resolves(name: str) -> bool:
-    """Whether :func:`.d0_driver.resolve_package`, by which stage basis and D0 read the
-    sheet's package, gives the package ``name`` a name that D0 writes (amendment 70, 70.7,
-    item 1 (a); ``briefs/FIRST_ATTEMPT_RISKS.md``, F3-1)."""
-    # imported here: d0_driver imports this module
     from .d0_driver import UnknownPackage, resolve_package  # noqa: PLC0415
 
     try:
@@ -750,9 +708,6 @@ def package_resolves(name: str) -> bool:
 
 
 def _given_package(sheet: Any) -> Any:
-    """The package that the command ``check`` holds: the package entry's value; None
-    when the sheet gives none ("not given", or a DEFAULT row, which carries no value
-    and whose rule stage checks reads apart)."""
     if not isinstance(sheet, AnswerSheet):
         return None
     entry = sheet.data.get("property_package")
@@ -760,12 +715,6 @@ def _given_package(sheet: Any) -> Any:
 
 
 def check_lines(path: str | Path) -> list[dict[str, str]]:
-    """The lines of the command ``check`` for the sheet at ``path``; none if it loads and
-    its package, when it gives one, resolves (:func:`package_resolves`).
-
-    Each line is ``{"code": ..., "where": ...}`` as the module's docstring states. It
-    raises nothing and prints nothing.
-    """
     try:
         package = _given_package(load_answers(Path(path)))
         if package is not None and not package_resolves(package):
@@ -786,7 +735,6 @@ def check_lines(path: str | Path) -> list[dict[str, str]]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """``python -m sketch2sim.optim.spec_loop.answers check PATH`` (module docstring)."""
     parser = argparse.ArgumentParser(
         prog="python -m sketch2sim.optim.spec_loop.answers",
         description="Load an answer sheet; print each problem's code and place only.",

@@ -6,10 +6,10 @@ from sketch2sim import config
 def test_load_dotenv_accepts_bom_utf16_quotes_and_comments(tmp_path, monkeypatch):
     cases = {
         "ascii.env": b"OPENAI_API_KEY=sk-ascii\n",
-        "bom.env": "OPENAI_API_KEY=sk-bom\n".encode("utf-8-sig"),  # Notepad
+        "bom.env": "OPENAI_API_KEY=sk-bom\n".encode("utf-8-sig"),
         "utf16.env": "OPENAI_API_KEY=sk-utf16\n".encode(
             "utf-16"
-        ),  # PowerShell 5.1 echo
+        ),
         "quoted.env": b'export OPENAI_API_KEY="sk-quoted"  # trailing comment\n',
         "comment.env": b"# only a comment\nOPENAI_API_KEY=sk-inline # note\n",
     }
@@ -26,14 +26,12 @@ def test_load_dotenv_accepts_bom_utf16_quotes_and_comments(tmp_path, monkeypatch
         monkeypatch.delenv("OPENAI_API_KEY", raising=False)
         loaded = config.load_dotenv(path)
         assert loaded == {"OPENAI_API_KEY": expected[name]}, name
-    # an existing variable is never overridden
     monkeypatch.setenv("OPENAI_API_KEY", "sk-env")
     assert config.load_dotenv(tmp_path / "ascii.env") == {}
     assert config.load_dotenv(tmp_path / "missing.env") == {}
 
 
 def test_default_models_and_effort():
-    """Every agent defaults to GPT-6.2 Astra; the embedding model is separate."""
     import re
     from pathlib import Path
 
@@ -47,8 +45,6 @@ def test_default_models_and_effort():
 
 
 def test_default_caps_and_timeout_fit_reasoning_effort_max():
-    """At effort "max" the reasoning tokens count against the per-agent caps,
-    so every cap leaves room for a long think, and a call may run long."""
     caps = {
         "descriptor": config.DESCRIPTOR_MAX_OUTPUT_TOKENS,
         "description_validator": config.DESCRIPTION_VALIDATOR_MAX_OUTPUT_TOKENS,
@@ -59,8 +55,7 @@ def test_default_caps_and_timeout_fit_reasoning_effort_max():
         "fixer": config.FIXER_MAX_OUTPUT_TOKENS,
     }
     assert all(cap >= 32000 for cap in caps.values()), caps
-    # the cs7 descriptor used 27 325 output tokens (25 863 of them reasoning)
     assert caps["descriptor"] >= 2 * 27325
-    assert caps["fixer"] == max(caps.values())  # it echoes the whole script
+    assert caps["fixer"] == max(caps.values())
     assert config.LLM_TIMEOUT >= 3600
     assert config.LLM_MAX_RETRIES >= 3

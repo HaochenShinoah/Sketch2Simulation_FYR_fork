@@ -62,8 +62,6 @@ def test_template_markers_and_helpers():
         "def _shutdown(",
     ]:
         assert helper in TEMPLATE
-    # helpers are defined before Step 4; the summary runs before SaveAs, which is
-    # followed by the exit code
     assert TEMPLATE.index("def add_unit(") < TEMPLATE.index("# === Step 4:")
     step7 = TEMPLATE[TEMPLATE.index("# === Step 7:") :]
     assert step7.index("finish_connections(") < step7.index("save_case(")
@@ -90,7 +88,6 @@ def test_template_types_and_ports_are_single_verified_members():
         if key.startswith("column_"):
             assert value[0] in templates, key
     assert "column_shortcut" not in types
-    # the configuration agent validates roles against the same lists
     from sketch2sim.agents.configuration_agent import (
         COLUMN_PRODUCT_ROLES,
         CONNECT_ROLES,
@@ -111,15 +108,12 @@ def test_instantiation_instructions_match_template_types():
     assert not unknown, (
         f"instruction file uses TYPES keys missing in template: {unknown}"
     )
-    # the self-check list enumerates every template key
     checklist = INST[INST.index("every TYPES") :]
     missing = {t for t in types_in_template if t not in checklist}
     assert not missing, missing
-    # verified spellings are documented, wrong ones are called out
     for spelling in ("sep3op", "kineticreactorop", "pfreactorop", "LoadColumnTemplate"):
         assert spelling in INST, spelling
     assert "CreateColumnTemplate() must never be called" in INST
-    # the file echoes the contract of the agent's system prompt
     assert "# === Step 4: Add Unit Operations (Agent 2) ===" in INST
     assert "# === Step 5: Add Material Streams (Agent 2) ===" in INST
     assert "# === Step 6: Connect Streams (Agent 3) ===" in INST
@@ -138,7 +132,6 @@ def test_configuration_instructions_match_template_ports():
     )
     for role in ("overhead_vapour", "distillate", "water_draw", "bottoms", "side_draw"):
         assert role in CONF and f'"{role}"' in TEMPLATE
-    # the three skip reasons are quoted verbatim in the instruction file
     for reason in _tuple(TEMPLATE, "SKIP_REASONS"):
         assert f'"{reason}"' in CONF, reason
     assert "skip() is never used on a column" in CONF
@@ -157,8 +150,6 @@ def test_worked_examples_are_valid_python():
     ]
     conf_example = conf_example[: conf_example.index("\n7. ")]
     ast.parse(conf_example)
-    # every "# --- unit ---" example group of the column section is valid Python and
-    # passes the configuration validator's role check
     from sketch2sim.agents.configuration_agent import _ROLE_RE, CONNECT_ROLES
 
     section = CONF[CONF.index("7. COLUMN EXAMPLES") : CONF.index("\n8. ")]

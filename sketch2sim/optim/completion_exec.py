@@ -24,19 +24,13 @@ from .completion import (
     resolve_name,
 )
 
-if TYPE_CHECKING:  # the type only; the session comes from the caller
+if TYPE_CHECKING:
     from .hysys import HysysSession
 
 Log = Callable[[str, dict], None]
-"""A run's log, ``log(event, record)``, as ``HysysSession`` takes one. Run 2's driver
-hands D0 its own (``orch_decisions_b_stage2.md``, point 17)."""
 
 
 def note_taker(log: Log | None, event: str) -> Callable[..., None]:
-    """A note-taker that sends ``log(event, record)`` at once, or nothing without a
-    log: each call's result is logged as soon as it returns (the answers' general
-    rule, after run 1a: a deadline that ends a later call must lose none)."""
-
     def note(**record: Any) -> None:
         if log is not None:
             log(event, record)
@@ -55,23 +49,13 @@ COLLECTION_PORTS = frozenset(
         "OverheadOutlets",
     }
 )
-"""The port members that hold a collection of streams. Every other port member
-holds one stream. Source: ``docs/HYSYS_COM_FACTS.md``, sections 2.2 (mixer, tee),
-2.4 and 2.5 (vessels, reactors), 2.6 (component splitter), 3.3 to 3.5 (column
-feeds, products, side draws) and 4 (fired heater)."""
 
 NAMED_PORTS = frozenset({"RadInlet", "RadOutlet"})
-"""Collections read through their ``Names`` (fork facts section 4). Where one lies
-on a side, the side's other port holds what is left."""
 
 OPERATION_RULES = ("exact", "code_page")
-"""The rules by which an operation's expected name is found among those read back,
-as in :func:`~sketch2sim.optim.completion.handle_table`."""
 
 
 def _names(collection: Any) -> list[str]:
-    """``collection.Names`` as strings. What HYSYS returns for an empty collection is
-    not measured: None counts as empty, as in the helpers of probes 13 and 14."""
     raw = collection.Names
     return [] if raw is None else [str(name) for name in raw]
 
@@ -84,29 +68,8 @@ def _unique(names: Sequence[str], what: str) -> None:
         seen.add(name)
 
 
-# -- reading the case -----------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class OperationReading:
-    """One operation as read back.
-
-    ``feeds`` and ``products`` are ``AttachedFeeds.Names`` and
-    ``AttachedProducts.Names`` without the energy streams, and ``energy`` the
-    energy streams on either side, each once. ``ports`` holds the material streams
-    on each port member of :data:`~sketch2sim.optim.completion.PORTS` (an empty
-    tuple for a free port). ``placed_by`` says how each port's streams were found:
-
-    - ``side``: the side's one port;
-    - ``names``: the collection's ``Names``;
-    - ``get``: the port's get;
-    - ``rest``: the side's collection port, which takes what is left;
-    - ``elimination``: what was left, on a port whose get gave no stream.
-
-    ``gets`` keeps the raw result of each port get, for run 2's row: ``stream
-    <name>``, ``None``, or ``raised <error>``.
-    """
-
     name: str
     type: str
     feeds: tuple[str, ...]
@@ -130,10 +93,6 @@ class OperationReading:
 
 @dataclass(frozen=True)
 class CaseReading:
-    """The case as read back: its operations, keyed by HYSYS name, in the order
-    ``Operations.Names`` lists them, the names of its streams, its components and
-    its property package."""
-
     operations: Mapping[str, OperationReading]
     material_streams: tuple[str, ...]
     energy_streams: tuple[str, ...]
@@ -141,8 +100,6 @@ class CaseReading:
     property_package: str
 
     def data(self) -> dict[str, Any]:
-        """The reading as plain data. ``operations`` is the input of the
-        ``structure`` terms (``b_invariant_term_form.md``, section 4)."""
         return {
             "operations": {n: op.data() for n, op in self.operations.items()},
             "material_streams": list(self.material_streams),
@@ -155,24 +112,6 @@ class CaseReading:
 def _place_side(
     op: Any, name: str, type_: str, side: str, ports: Sequence[str], streams: list[str]
 ) -> tuple[dict[str, list[str]], dict[str, str], dict[str, str]]:
-    """Put the material streams of one side on that side's ports.
-
-    This is the rule of point 3 of the brief. A side with one port takes the
-    side's streams, and a side with a named collection reads its ``Names``, its
-    other port taking the rest. On any other side each single port is read by its
-    get:
-
-    - a stream named on that side places it;
-    - ``None`` means the port is empty;
-    - a get that raises leaves its port unread.
-
-    What is left goes to the side's collection port, or to the one unread port
-    when exactly one is unread. An unread port with nothing left is empty.
-    Anything else raises :class:`CompletionError`, D0's error exit. That includes
-    a leftover on a side that has both a collection port and an unread port,
-    since either could hold it (the safer reading of the approved rule, review of
-    stage 1, N3).
-    """
     placed: dict[str, list[str]] = {}
     how: dict[str, str] = {}
     gets: dict[str, str] = {}
@@ -254,11 +193,6 @@ def _place_side(
 
 
 def read_operation(op: Any, material: set[str], energy: set[str]) -> OperationReading:
-    """Read one operation: its name, TypeName and attachments, and the stream on
-    each port (:func:`_place_side`). ``material`` and ``energy`` are the case's
-    stream names. An attached name that is neither raises
-    :class:`CompletionError`, as does a TypeName for which
-    :data:`~sketch2sim.optim.completion.PORTS` lists no ports."""
     name, type_ = str(op.name), str(op.TypeName)
     table = PORTS.get(type_)
     if table is None:
@@ -308,16 +242,6 @@ def _open_case(session: HysysSession) -> Any:
 
 
 def read_case(session: HysysSession, *, log: Log | None = None) -> CaseReading:
-    """Read the open case through ``session.case``. It writes nothing and does not
-    need the solver: on the fork's unsolved build every read is a name.
-
-    The fluid package is ``BasisManager.FluidPackages.Item(0)``, as probes 11, 12
-    and 14 reached it; the fork's build makes one.
-
-    ``log`` (stage 2, the answers' general rule) receives each read as it returns, one
-    record per collection and per operation (event ``d0.read``), so a deadline that ends
-    a later read loses none of the earlier ones; a read that raises is logged before it
-    propagates. The caller runs the read under its deadline."""
     case = _open_case(session)
     call, read = _logged("d0.read", log)
     flowsheet = call("Flowsheet", lambda: case.Flowsheet)
@@ -357,19 +281,9 @@ def read_case(session: HysysSession, *, log: Log | None = None) -> CaseReading:
     )
 
 
-# -- the live name resolution, the built case and the handle table's inputs ----------
-
-
 def operation_matches(
     reading: CaseReading, unit_names: Mapping[str, str]
 ) -> dict[str, NameMatch]:
-    """Find each IR unit's operation among those read back.
-
-    ``unit_names`` maps an IR id to the name the fork's build read back for it
-    (``NameMap.units``, from step 9). Names are matched by the rules of
-    :data:`OPERATION_RULES`. Three cases raise :class:`NameResolutionError`: a name
-    that is not found, a name that matches two operations, and two IR units on one
-    operation."""
     pool = list(reading.operations)
     matches: dict[str, NameMatch] = {}
     owners: dict[str, str] = {}
@@ -391,14 +305,6 @@ def operation_matches(
 
 
 def structure_operations(reading: CaseReading) -> dict[str, dict[str, Any]]:
-    """The input of the invariants' ``structure`` terms (``b_invariant_term_form.md``,
-    section 4). Each operation read back is keyed by its HYSYS name, with
-    ``type``, ``feeds``, ``products``, ``energy`` (a list) and ``ports`` (each port
-    to a list).
-
-    This is not :func:`built_case_data`. That one is the planning core's shape:
-    keyed by IR id, with one energy name per unit (session C's hand-back,
-    "B's reading shape")."""
     return {
         name: {
             "type": op.type,
@@ -414,14 +320,6 @@ def structure_operations(reading: CaseReading) -> dict[str, dict[str, Any]]:
 def built_case_data(
     reading: CaseReading, unit_names: Mapping[str, str]
 ) -> dict[str, Any]:
-    """The reading in the shape that
-    :func:`~sketch2sim.optim.completion.built_case` takes, keyed by IR id. It is
-    the planning core's input, with one energy name per unit; the ``structure``
-    terms take :func:`structure_operations` instead.
-
-    Two cases raise :class:`CompletionError`: an operation that no IR unit names
-    (D0 could not account for its streams), and an operation with two energy
-    streams."""
     matches = operation_matches(reading, unit_names)
     claimed = {m.hysys_name for m in matches.values()}
     extra = [n for n in reading.operations if n not in claimed]
@@ -456,16 +354,6 @@ def handle_table_inputs(
     energy_units: Sequence[str],
     plan: CompletionPlan | None = None,
 ) -> dict[str, Any]:
-    """The keyword arguments of :func:`~sketch2sim.optim.completion.handle_table`
-    from a reading.
-
-    These are ``Operations.Names``, ``MaterialStreams.Names`` and
-    ``EnergyStreams.Names`` read back, and the TypeName of each operation, which
-    gives the type re-check. ``energy_units`` are the IR ids of the
-    ``energy_streams`` step: each unit's operation must hold exactly one energy
-    stream, which becomes ``created_energy``. A unit that ``plan`` replaces by one
-    object is found by that object's name (H-101's heater may be renamed). On the
-    unsolved build, before stage 2 creates them, ``energy_units`` is empty."""
     pool = list(reading.operations)
     renamed = {
         p.unit_id: p.objects[0].hysys_name
@@ -501,55 +389,24 @@ def handle_table_inputs(
     }
 
 
-# -- stage 2: what the write side creates, planned before any write -------------------
-#
-# The names and the defaults below were decided by the orchestrator in auto mode
-# (orch_decisions_b_stage2.md, 2026-11-28), for Haochen's confirmation. Each stands in
-# one named place, so that overruling it is one change.
-
 ENERGY_PREFIX = "Q-"
-"""Point 5: an energy stream the manifest does not name is ``Q-`` plus the first
-space-separated word of its unit's HYSYS name as read back (for H-101 the new heater's
-name). Probe 11's names: ``hysys_cs4_oracle.py`` line 533."""
 
 ESTIMATE_SUFFIX = " RCY"
-"""Point 5: a tear's estimate stream is ``<the tear's HYSYS name> RCY`` (probe 11,
-``hysys_cs4_oracle.py`` lines 539 and 545)."""
 
 NAME_FROM_MANIFEST, NAME_RENDERED = "manifest", "rendered"
-"""Point 5: where an energy stream's name came from, kept in the handle table as the
-entry's ``name_source``: the manifest's ``units.<id>.energy_stream.hysys_name``, or the
-rendering of :data:`ENERGY_PREFIX`."""
 
 TRAY_SECTION = "Main Tower"
-"""The tray section of the fork's column templates, through which a column's stage count
-and feed are written (probe 11, ``hysys_cs4_oracle.py`` line 555; probe 13). The fork's
-facts give "Main Tower" on five templates and "Three Phase Column" on the 3-phase one
-(``docs/HYSYS_COM_FACTS.md`` section 3): :data:`TRAY_SECTIONS`."""
 
 TRAY_SECTIONS = {"threephase": "Three Phase Column"}
-"""The tray section of a column type whose template does not use :data:`TRAY_SECTION`."""
 
 SPEC_TYPES = ("clmcompfracspec", "clmcomprecoveryspec")
-"""The two specification types D0 creates and binds without a goal (plan section 8, the
-M1 cell: "bind the purity and recovery specs"; point 13, item 3): one of each per
-column. D1 writes their goals and the condenser-temperature specification."""
 
 ENERGY_PORT_TYPES = frozenset({"pumpop", "compressor", "heaterop", "coolerop"})
-"""The types on which ``unit_operation.EnergyStream.put`` is verified: the seven units of
-the cs4 build that probe 11 gave an energy stream (registry, P11). An energy stream for a
-unit of another type is refused before anything is written."""
 
 FEED_COLLECTION_TYPES = frozenset({"tankop", "flashtank", "mixerop"})
-"""The types whose ``Feeds`` take a tear's estimate by ``Feeds.Remove`` then
-``Feeds.Add`` (point 1): those on which both calls are verified (registry
-``vessel.Feeds.Remove.call``, P8 and P11; ``mixer.Feeds.Remove.call``, P7). A tear on
-another collection port is refused before anything is written."""
 
 
 def render_name(base: str, taken: Iterable[str]) -> str:
-    """``base``, or ``base`` with `` 2``, `` 3``... added when it is taken (compared
-    without case), as :func:`~sketch2sim.optim.completion.outlet_name` does."""
     used = {t.casefold() for t in taken}
     name, n = base, 1
     while name.casefold() in used:
@@ -559,7 +416,6 @@ def render_name(base: str, taken: Iterable[str]) -> str:
 
 
 def energy_stream_name(operation: str) -> str:
-    """The rendering of point 5 for the unit whose HYSYS name is ``operation``."""
     words = operation.split()
     if not words:
         raise CompletionError(f"no energy stream name renders from {operation!r}")
@@ -568,11 +424,6 @@ def energy_stream_name(operation: str) -> str:
 
 @dataclass(frozen=True)
 class PlannedEnergy:
-    """An energy stream the structural block creates and attaches (points 3 and 5).
-    ``tag`` is the HYSYS utility tag the tag block writes (the workbook's
-    ``hysys_utility_tag``), None when ``needs_tag`` is False: that unit is skipped
-    (decided in auto mode on 2026-11-28, for Haochen's confirmation)."""
-
     unit_id: str
     operation: str
     hysys_name: str
@@ -584,10 +435,6 @@ class PlannedEnergy:
 
 @dataclass(frozen=True)
 class PlannedRecycle:
-    """A Recycle at a tear (point 1). ``port`` is the member of ``destination`` that
-    holds the tear; a collection port takes ``Feeds.Remove`` then ``Feeds.Add``, a single
-    port a put."""
-
     recycle_unit: str
     stream_id: str
     tear: str
@@ -599,8 +446,6 @@ class PlannedRecycle:
 
 @dataclass(frozen=True)
 class PlannedSpec:
-    """A specification D0 creates and binds, with no goal (point 13, item 3)."""
-
     name: str
     type: str
     component: str
@@ -609,14 +454,6 @@ class PlannedSpec:
 
 @dataclass(frozen=True)
 class PlannedColumn:
-    """A column's resize, feed re-creation and specifications (points 2 and 4).
-    ``feed`` is its one feed stream and ``feeder`` the operation whose product it is,
-    through ``feeder_port``; both are None for a feed of the flowsheet, which no unit
-    produces (a column fed from the border of the drawing): D0 re-creates it and it
-    stays a feed of the flowsheet (FIX-D0E, 6 December 2026; probe 8,
-    ``feed_stage.move``). ``tray_section`` is the column operation that holds its
-    stages."""
-
     unit_id: str
     hysys_name: str
     tray_section: str
@@ -630,10 +467,6 @@ class PlannedColumn:
 
 @dataclass(frozen=True)
 class CompletionBuild:
-    """What the write side creates beyond the substitutions and the outlets of the
-    :class:`~sketch2sim.optim.completion.CompletionPlan`, with every name fixed before
-    anything is written."""
-
     energy: tuple[PlannedEnergy, ...]
     recycles: tuple[PlannedRecycle, ...]
     columns: tuple[PlannedColumn, ...]
@@ -655,35 +488,6 @@ def plan_build(
     columns: Mapping[str, Mapping[str, Any]],
     column_specs: Mapping[str, Sequence[str]],
 ) -> CompletionBuild:
-    """Plan the energy streams, the Recycles and the columns' work, before any write.
-
-    ``energy_units`` are the block's ``energy_streams`` units, ``tears`` its (stream id,
-    ``recycle_unit``) pairs, in the block's order; ``energy_streams`` and ``columns`` are
-    point 13's arguments (items 4, 3 and 6), as session F's ``d0_arguments`` hands them;
-    ``column_specs`` the names of each column's specifications as read back before any
-    write (:func:`read_spec_names`), by the column's IR id. Every entry that does not
-    fit the case raises :class:`CompletionError`, D0's error exit before anything is
-    written. Names (point 5):
-
-    - an energy stream takes the name the manifest gives, and a given name that is
-      taken, or given twice, is refused; the given names are reserved first, and every
-      other energy stream then takes the rendering of :func:`energy_stream_name`, with
-      `` 2``, `` 3``... when taken;
-    - an estimate stream is the tear's HYSYS name plus :data:`ESTIMATE_SUFFIX`, with
-      `` 2``, `` 3``... when taken;
-    - a Recycle takes the block's ``recycle_unit``, and a taken name is refused;
-    - a specification takes the name the arguments give, and a name its column holds
-      already is refused; its draw must be one of the column's products.
-
-    Names are compared without case against every name the case reads back (removed
-    ones included, as for an added outlet) and every name planned before.
-
-    A column's one feed is the product of a unit that stays, on a single port, or a
-    feed of the flowsheet that no unit produces (the border of the drawing): D0
-    re-creates it and puts it back on its source's port, or leaves it a feed of the
-    flowsheet. A tear, a feed of a unit that D0 removes and a feed on a collection
-    port (a tee's ``Products``) are refused.
-    """
     removed = {u for p in plan.substitutions for u in p.remove_units}
     replaced = {p.unit_id: p for p in plan.substitutions}
     streams_taken = [
@@ -729,7 +533,7 @@ def plan_build(
         for u in operations
         if energy_streams[u].get("hysys_name") is not None
     }
-    for unit_id, wanted in given.items():  # the manifest's names first (point 5)
+    for unit_id, wanted in given.items():
         if wanted.casefold() in {t.casefold() for t in streams_taken}:
             problems.append(
                 f"the energy stream name {wanted!r} given for {unit_id!r} is taken"
@@ -814,7 +618,7 @@ def plan_build(
             )
             continue
         (feed,) = feeds
-        feeder = built.source_of(feed)  # None: a feed of the flowsheet
+        feeder = built.source_of(feed)
         feeder_port = (
             None if feeder is None else _holding_port(built.units[feeder], feed)
         )
@@ -868,10 +672,6 @@ def plan_build(
 def read_spec_names(
     session: HysysSession, columns: Mapping[str, str], *, log: Log | None = None
 ) -> dict[str, list[str]]:
-    """The names of each column's specifications, read before any write so that
-    :func:`plan_build` can refuse a taken name (``Specifications.Names``, verified, P7).
-    ``columns`` maps a column's IR id to its HYSYS name; ``log`` receives each column's
-    names as they are read (event ``d0.read``, as :func:`read_case`)."""
     case = _open_case(session)
     call, read = _logged("d0.read", log)
     flowsheet = call("Flowsheet", lambda: case.Flowsheet)
@@ -883,9 +683,6 @@ def read_spec_names(
         )
         for unit_id, name in columns.items()
     }
-
-
-# -- stage 2: the handle table of the completed case ---------------------------------
 
 
 def _live(wanted: str, pool: Sequence[str], what: str) -> NameMatch:
@@ -906,25 +703,6 @@ def completed_handle_table(
     *,
     specs: Mapping[str, Sequence[Mapping[str, str]]],
 ) -> dict[str, Any]:
-    """The handle table of the completed case (point 11).
-
-    It is :func:`~sketch2sim.optim.completion.handle_table` on ``reading`` (with the
-    TypeName re-check), plus:
-
-    - each energy stream D0 created, with ``name_source`` (point 5); its name must be
-      the planned one;
-    - each Recycle under ``units.<recycle_unit>`` (the manifest's address):
-      ``{hysys_name, type: "recycle", rule, tear_stream, inlet, estimate: {hysys_name,
-      rule}}``, its inlet read from ``AttachedFeeds`` and its estimate from
-      ``AttachedProducts``. The inlet must be the tear stream's handle and the
-      estimate the planned stream;
-    - each column's specifications D0 created, under ``units.<column>.specs`` as
-      ``{name, type, rule}``, as the specification block read them back (``specs``,
-      keyed by the column's IR id, a key for every planned column and no other). Their
-      names and types must be the planned ones, in the planned order.
-
-    A name that is not found or does not match raises :class:`NameResolutionError`,
-    D0's error exit."""
     inputs = handle_table_inputs(
         reading, names, energy_units=[e.unit_id for e in build.energy], plan=plan
     )
@@ -994,12 +772,6 @@ def recheck_handle_table(
     *,
     specs: Mapping[str, Mapping[str, str]] | None = None,
 ) -> list[str]:
-    """Check a stored handle table against a fresh :func:`read_case`, for run 3's
-    caller after it reopens the completed case (point 11): every name must be read back
-    exactly, and every operation's TypeName must equal its ``type``. ``specs`` maps a
-    column's IR id to its specifications as :func:`read_column_specs` reads them (name
-    to TypeName); without it the columns' ``specs`` are not checked. Returns the
-    problems found; an empty list means the table holds."""
     problems: list[str] = []
     ops = reading.operations
     materials, energies = set(reading.material_streams), set(reading.energy_streams)
@@ -1027,7 +799,7 @@ def recheck_handle_table(
         operation(where, entry["hysys_name"], entry["type"])
         for outlet in entry.get("added_outlets", ()):
             material(where, outlet["hysys_name"])
-        if "tear_stream" in entry:  # a Recycle D0 inserted (an IR unit holds none)
+        if "tear_stream" in entry:
             material(where, entry["inlet"])
             material(where, entry["estimate"]["hysys_name"])
         if specs is not None and "specs" in entry:
@@ -1050,17 +822,9 @@ def recheck_handle_table(
 
 
 def read_column_specs(session: HysysSession, column: str) -> dict[str, str]:
-    """A column's specifications as read back, name to TypeName, for
-    :func:`recheck_handle_table` after a reopen: ``Specifications.Item(name).TypeName``,
-    recorded for five P2 specifications (journal line 11) and all seven T-101
-    specifications at R4 reopening (journal line 40). R4 lines 394-406 show
-    the later held named lookups and IsActive writes."""
     case = _open_case(session)
     collection = case.Flowsheet.Operations.Item(column).ColumnFlowsheet.Specifications
     return {name: str(collection.Item(name).TypeName) for name in _names(collection)}
-
-
-# -- the basis change -----------------------------------------------------------------
 
 
 def _attempt(call: Callable[[], Any]) -> str:
@@ -1074,15 +838,6 @@ def _attempt(call: Callable[[], Any]) -> str:
 def _package_write_outcome(
     before: str, package: str, write: str | None, after: str
 ) -> str | None:
-    """The package write in plain words, for the record beside its raw result
-    ``writes["package"]`` when that result is an error text (the advising session's
-    ruling of 3 Dec 2026, 09:25 UTC); None when the write returned ``ok`` or none is
-    recorded, so such a record stays as it was.
-
-    On machine A, HYSYS refuses a write of the name the package already holds
-    (``com_error`` -2147352567 with the inner code -2147024809, E_INVALIDARG), so a
-    passed record held an error text there. The read-back decides, not the write.
-    The words are read from the record's own values only."""
     if write is None or write == "ok":
         return None
     if after != package:
@@ -1105,16 +860,6 @@ def _package_write_outcome(
 
 @dataclass(frozen=True)
 class BasisChange:
-    """What the one basis change wrote and what it read back.
-
-    ``reaction_sets`` holds the sets read before the switch (empty, or D0 would have
-    stopped). ``writes`` maps ``add:<species>``, ``remove:<species>`` and
-    ``package`` to ``ok`` or the error the call raised. When ``writes["package"]``
-    is an error text, the record adds ``package_write_outcome`` beside ``writes``:
-    the package write in plain words (:func:`_package_write_outcome`); ``writes``
-    keeps the raw result, and a record whose package write returned ``ok`` is
-    unchanged."""
-
     names_before: tuple[str, ...]
     package_before: str
     reaction_sets: tuple[str, ...]
@@ -1137,7 +882,7 @@ class BasisChange:
             self.writes.get("package"),
             self.package_after,
         )
-        if outcome is not None:  # beside the error text it explains
+        if outcome is not None:
             record["package_write_outcome"] = outcome
         record["components_after"] = list(self.names_after)
         record["package_after"] = self.package_after
@@ -1146,12 +891,6 @@ class BasisChange:
 
 @dataclass(frozen=True)
 class BasisResult:
-    """The basis change and P3 on its read-back.
-
-    ``added`` maps each species added to its stored name. ``component_order`` is
-    the package's order of the required species; it is None when P3 failed, which
-    is stop (b)."""
-
     change: BasisChange
     sets: ComponentSets
     species: Check
@@ -1166,8 +905,6 @@ def _positive_seconds(name: str, value: Any) -> None:
 
 
 def _reaction_sets(fluid: Any) -> tuple[str, ...]:
-    """``pkg.ReactionPackage.ReactionSets.Names``. A read that raises is the error
-    exit, with the error as its record (orch_decisions_a_p16.md, point 6)."""
     try:
         return tuple(_names(fluid.ReactionPackage.ReactionSets))
     except Exception as error:  # noqa: BLE001 - the record of the error exit
@@ -1186,51 +923,6 @@ def change_basis(
     release_timeout_s: float,
     log: Log | None = None,
 ) -> BasisResult:
-    """Point 4 of the brief, with the orchestrator's point 6 of 2026-11-28
-    (``orch_decisions_a_p16.md``, decided in auto mode, for Haochen's
-    confirmation).
-
-    1. Check both timeouts. A bad timeout is refused before anything is read or
-       written.
-    2. Under ``session.deadline(change_timeout_s)``, the whole basis change. Run 1a
-       found that the write of the package name, not only the release, can wait
-       on HYSYS (a message box on an invisible HYSYS: facts file section 19). It
-       runs in this order:
-       - read the package's components, its property package and its reaction
-         sets (``ReactionPackage.ReactionSets.Names``). A set attached, or a read
-         that raises, is the error exit before anything is written (B1 of the
-         stage-1 review; D0 detaches nothing, point 6 (4)). So is a bad list of
-         species;
-       - hold the solver, then ``StartBasisChange``;
-       - add the species ``required`` lacks, then remove the ones it does not name
-         (W16.3, :func:`~sketch2sim.optim.completion.component_sets`; probe 11's
-         order);
-       - write ``PropertyPackageName = package`` every time (decision 15 (5));
-       - ``EndBasisChange``, in a ``finally``;
-       - read the components and the property package back.
-    3. Release the solver under ``session.deadline(release_timeout_s)``.
-
-    ``required`` and ``package`` are plain values from the design basis. Both
-    timeouts come from the run plan and have no default.
-
-    An Add, a Remove or the package write that raises is recorded, not raised;
-    the read-back decides. After the release:
-
-    - a package that reads back other than ``package``, or a species still in it
-      that should have been removed, raises :class:`CompletionError` (the error
-      exit);
-    - a species that was not added fails P3 (stop (b));
-    - otherwise ``component_order`` follows the read-back.
-
-    A deadline that expires ends the session's HYSYS (``SessionTimeout``). Any
-    other error propagates with the solver still held; the error exit ends HYSYS.
-    Each write is verified on its own. Together, on the unsolved build, they are a
-    first execution, and so is the read of the reaction sets on a package with
-    none.
-
-    ``log`` (stage 2, the general rule of ``orch_decisions_b_stage2.md``) receives
-    each read and each write's result as soon as it returns, so a deadline that
-    ends a later call loses none of them."""
     _positive_seconds("change_timeout_s", change_timeout_s)
     _positive_seconds("release_timeout_s", release_timeout_s)
     case = _open_case(session)
@@ -1248,7 +940,7 @@ def change_basis(
         note(read="components_before", components=list(before))
         package_before = str(fluid.PropertyPackageName)
         note(read="package_before", package=package_before)
-        sets = component_sets(required, before)  # refuses before anything is written
+        sets = component_sets(required, before)
         attached = _reaction_sets(fluid)
         note(read="reaction_sets", sets=list(attached))
         if attached:
@@ -1296,75 +988,27 @@ def change_basis(
     return BasisResult(change, sets, species, added, order)
 
 
-# -- stage 2: the boundaries between D0 and D1 ------------------------------------------
-#
-# Three choices sit where the approved texts disagree (orch_decisions_b_stage2.md, points
-# 1 to 3, decided in auto mode). The orchestrator put them to Haochen, who answered "Yes
-# happy with the 1 and 2" (2026-11-28) without reading the 17 answers one by one: they
-# stay for his confirmation. Each is one named function, so that the split is read in one
-# place (moving the tear estimates' writes takes more: see d0_estimate_writes).
-
-
 def d0_estimate_writes(planned: PlannedRecycle) -> tuple[tuple[str, float, str], ...]:
-    """Point 1: the values D0 writes on a tear's estimate stream, as ``(member, value,
-    unit)`` for ``member.SetValue(value, unit)``: none. D1 writes the estimate's
-    temperature, pressure, flow and composition (plan section 5, row D1: "tear estimates
-    written on the Recycle product streams"; MANIFEST_SCHEMAS.md section 2), taking the
-    values from ``d0_record.json`` ``completion.tears`` and the stream's name from the
-    handle table (``units.<recycle_unit>.estimate.hysys_name``). D0 leaves both estimate
-    streams empty, with ``IsIgnored`` True on both Recycles, and writes no cap and no
-    sensitivity. Moving these writes to D0 would take more than this function: the
-    composition is written by ``ComponentMolarFraction.SetValues`` in the package's
-    order, which this form cannot express, and :class:`PlannedRecycle` holds no estimate
-    values."""
     return ()
 
 
 def d0_tags(build: CompletionBuild) -> tuple[PlannedEnergy, ...]:
-    """Point 3: the energy streams D0 tags: the ones it creates (plan section 5, row D0:
-    "creates and attaches energy streams ... and tags their utility"). D1 tags the
-    column's Q-Condenser and Q-Reboiler, which come with the column template
-    (MANIFEST_SCHEMAS.md section 2: D1 "writes unit specs and utility tags"). Of these,
-    :func:`tag_energy_streams` skips a unit whose utility needs no tag."""
     return build.energy
 
 
 def d0_resized_columns(build: CompletionBuild) -> tuple[PlannedColumn, ...]:
-    """Point 2: the columns whose stage count D0 writes and whose feed D0 re-creates
-    (:func:`resize_column`): every column of the build (plan section 8, the M1 cell:
-    "feed re-creation"). D1 writes the beds' segment count and the columns' stage
-    pressures, with the goals; D1 or G3 can call :func:`resize_column` later for a stage
-    count of their own (M1_RUN_PLAN.md section 4)."""
     return build.columns
 
 
-# -- stage 2: the write side ------------------------------------------------------------
-#
-# Every block runs under its own deadline of HysysSession, whose timeout is a required
-# argument with no default, and logs each call's result as soon as it returns. A call
-# that raises is the error exit at once (point 16): it is logged after every earlier
-# result, and its error propagates with the solver as it was (held, in the structural
-# block): no release, no Close, no save. The driver ends the session's HYSYS.
-
 IDLE_POLL_S = 0.25
-"""How often the release's wait reads ``Solver.IsSolving`` (point 6, step 5). The wait is
-bounded by the release's deadline and, should the deadline's kill fail, by its own clock
-over the same seconds (:data:`_clock`)."""
 
 UNKNOWN = -32767.0
-"""HYSYS's value of an unknown real variable (AGENTS.md section 5): a stage pressure that
-reads it is recorded as null."""
 
 TAG_WRITTEN, TAG_SKIPPED = "written", "skipped"
-"""The outcome of each unit in ``d0_record.json`` ``tags``: its tag written and read back,
-or skipped because its utility needs no tag (``needs_tag`` False: Electricity), as the
-orchestrator decided in auto mode on 2026-11-28, for Haochen's confirmation."""
 
 _sleep = time.sleep
-"""The release's pause between two reads of ``IsSolving``; a test replaces it."""
 
 _clock = time.monotonic
-"""The release's own clock for its wait (review of task 2, F4); a test replaces it."""
 
 
 def _plain(value: Any) -> Any:
@@ -1380,10 +1024,6 @@ def _plain(value: Any) -> Any:
 
 
 def _logged(event: str, log: Log | None) -> tuple[Callable, Callable]:
-    """``call(label, fn)`` and ``read(label, fn)``: run one COM call or read, log its
-    result as soon as it returns (``{call, result}`` or ``{read, value}``, as
-    :func:`change_basis` logs), and let an error propagate once it is logged (point
-    16)."""
     note = note_taker(log, event)
 
     def run(key: str, label: str, fn: Callable[[], Any]) -> Any:
@@ -1428,28 +1068,6 @@ def build_structure(
     timeout_s: float,
     log: Log | None,
 ) -> None:
-    """Point 6, step 4: the one structural hold, under one deadline, with
-    ``session.hold()`` (never ``session.holding()``, which releases on a raise).
-
-    In probe 11's order (``hysys_cs4_oracle.py`` lines 516 to 550, phase A):
-
-    1. the removals of every substitution: their operations, then their material
-       streams, then their energy streams (probe 11's ``A.removed``);
-    2. each substitution's internal streams, then its objects, each added and attached
-       port by port (H-101's heater; R-101's bed 1, quench mixer and bed 2, as probe 14's
-       part 5 without its reaction set and geometry);
-    3. the energy streams, each created and attached to its unit;
-    4. the added outlets (V-101 Vent), each stream created and put on its port;
-    5. the Recycles in the block's order (point 1): the estimate stream takes the tear's
-       place on its destination's port, by a put on a single port or by ``Feeds.Remove``
-       then ``Feeds.Add`` on a collection, and stays empty (:func:`d0_estimate_writes`);
-    6. ``IsIgnored = True`` on each Recycle, read back; any other read is the error
-       exit.
-
-    No tag and no specification. The solver is still held when the block returns:
-    :func:`release_structure` releases it. Every object's ports, and the number of
-    streams on each single port, are checked before the hold, so an object D0 cannot
-    attach is refused before any write."""
     _positive_seconds("timeout_s", timeout_s)
     case = _open_case(session)
     ports: dict[tuple[str, str], tuple[str, str]] = {}
@@ -1478,7 +1096,7 @@ def build_structure(
                 for item in held:
                     call(f"{label}.{port}.Add", lambda s=item: getattr(op, port).Add(s))
                 return
-            (single,) = held  # one stream: checked before the hold
+            (single,) = held
             call(f"{label}.{port}", lambda: setattr(op, port, single))
 
         for sub in plan.substitutions:
@@ -1550,7 +1168,7 @@ def build_structure(
                 f"MaterialStreams.Add({planned.estimate!r})",
                 lambda p=planned: streams.Add(p.estimate),
             )
-            for member, value, unit in d0_estimate_writes(planned):  # none (point 1)
+            for member, value, unit in d0_estimate_writes(planned):
                 call(
                     f"{planned.estimate}.{member}.SetValue({value!r}, {unit!r})",
                     lambda m=member, v=value, u=unit: getattr(estimate, m).SetValue(
@@ -1601,15 +1219,6 @@ def release_structure(
     timeout_s: float,
     log: Log | None,
 ) -> dict[str, Any]:
-    """Point 6, step 5: release the solver under its own deadline, wait until
-    ``Solver.IsSolving`` reads False, then read each Recycle's ``RecycleConvergence`` and
-    ``IsIgnored`` (2, Ignored, with ``IsIgnored`` True: verified, P11). Returns
-    ``d0_record.json``'s ``recycles``. A Recycle that no longer reads ``IsIgnored`` True
-    is the error exit: D0 leaves both ignored (point 1); its ``RecycleConvergence`` is
-    recorded as read. The release of the completed, unspecified case on SRK is a first
-    execution. The wait ends at the deadline; should the deadline's kill fail, its own
-    clock ends it after the same seconds with :class:`CompletionError`, so the block
-    always ends (the session then reports the process it could not end)."""
     _positive_seconds("timeout_s", timeout_s)
     case = _open_case(session)
     call, read = _logged("d0.release", log)
@@ -1649,7 +1258,7 @@ def release_structure(
             f"after the release the Recycles {sorted(wrong)} read IsIgnored {wrong}: D0"
             " leaves both ignored (point 1)"
         )
-    for record in recycles.values():  # a JSON true, as session F2's reader takes it
+    for record in recycles.values():
         record["is_ignored"] = True
     return recycles
 
@@ -1661,15 +1270,6 @@ def tag_energy_streams(
     timeout_s: float,
     log: Log | None,
 ) -> dict[str, Any]:
-    """Point 6, step 6, with the solver free and under its own deadline: each energy
-    stream of :func:`d0_tags` whose utility needs a tag is tagged with
-    ``SetUtilityTagName(<its HYSYS tag>)`` and read back with ``GetUtilityTagName``
-    (verified only with "LP Steam" on a column's internal Q-Reboiler, P2: each cs4 tag on
-    a main-flowsheet stream is a first execution); a tag that reads back otherwise is the
-    error exit. A unit whose utility needs no tag (``needs_tag``
-    False) gets no COM call and is recorded as skipped. Returns ``d0_record.json``'s
-    ``tags``, by IR unit id: ``{hysys_name, utility, hysys_utility_tag, needs_tag,
-    outcome, read_back}``, ``outcome`` :data:`TAG_WRITTEN` or :data:`TAG_SKIPPED`."""
     _positive_seconds("timeout_s", timeout_s)
     case = _open_case(session)
     call, read = _logged("d0.tags", log)
@@ -1732,26 +1332,6 @@ def resize_column(
     timeout_s: float,
     log: Log | None,
 ) -> dict[str, Any]:
-    """Point 2, as one named function D1 or G3 can call later: with the solver free and
-    under its own deadline, write a column's stage count, delete its feed and add it
-    again at ``feed_stage``, put the feed back on its source's port, and read back the
-    stage count, the feed stages, the column's feeds and both stage pressures. Probe 11's
-    phase-A order (``hysys_cs4_oracle.py`` lines 553 to 567), without its held write;
-    no stage pressure and no iteration cap is written. A stage count, feed stages or
-    feeds that read back otherwise are the error exit; the stage count is checked right
-    after its write, before the feed is deleted. Returns ``d0_record.json``'s ``columns``
-    entry; a stage pressure that reads unknown (or not a finite number) is null.
-
-    A feed of the flowsheet, which no unit produces, has ``feeder`` and
-    ``feeder_port`` None: nothing is put back, and the stream that ``AddFeedStream``
-    makes under the same name stays a feed of the flowsheet (probe 8,
-    ``feed_stage.move``: the delete removed the feed's main-flowsheet stream and the
-    add made it again under its name, with no suffix). A source given without its port,
-    or a port without its source, is refused before any write.
-
-    For a later caller (D1 or G3): it neither holds the solver nor waits for quiescence
-    after the stage count's write (plan section 7.1 re-creates the feed under the hold,
-    which this function refuses); a caller that needs either adds it around the call."""
     _positive_seconds("timeout_s", timeout_s)
     if (feeder is None) != (feeder_port is None):
         raise CompletionError(
@@ -1786,7 +1366,7 @@ def resize_column(
         record["trays_after_resize"] = read(
             "NumberOfTrays", lambda: int(tray.NumberOfTrays)
         )
-        if record["trays_after_resize"] != stages:  # before the feed is deleted
+        if record["trays_after_resize"] != stages:
             raise CompletionError(
                 f"{column!r} reads back {record['trays_after_resize']} trays after"
                 f" {stages} were written (point 2; under the hold the write is dropped,"
@@ -1804,7 +1384,7 @@ def resize_column(
             f"AddFeedStream({feed!r}, {feed_stage}, False)",
             lambda: tray.AddFeedStream(feed, feed_stage, False),
         )
-        if feeder is not None:  # a feed of the flowsheet stays one: nothing put back
+        if feeder is not None:
             source = call(f"Operations.Item({feeder!r})", lambda: ops.Item(feeder))
             new = call(f"MaterialStreams.Item({feed!r})", lambda: streams.Item(feed))
             call(f"{feeder}.{feeder_port}", lambda: setattr(source, feeder_port, new))
@@ -1843,18 +1423,6 @@ def create_column_specs(
     timeout_s: float,
     log: Log | None,
 ) -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
-    """Point 6, step 8, with the solver free and under its own deadline: each of a
-    column's specifications of point 13 created (``Specifications.Add``), given its
-    component as the package stores it (``IncludedComponents.Add``, the name from
-    ``component_order``), bound to its draw through the column-internal copy
-    (``cf.MaterialStreams.Item``, then ``SpecifiedDraw``), then made inactive
-    (``IsActive = False``), each read back: the name among ``Specifications.Names``, its
-    ``TypeName`` (R2), ``IncludedComponents.Names`` (P8, R2), ``SpecifiedDraw.name``,
-    and its absence from ``ActiveSpecifications.Names`` (verified, P2; the registry's
-    ``IsActive.get`` is type library only). No goal is written: D1 writes the goals and
-    activates the specifications (point 4). A name the column holds already, or a
-    read-back that differs, is the error exit. Returns the handles (``{name, type,
-    rule}``, for ``units.<column>.specs``) and ``d0_record.json``'s read-backs."""
     _positive_seconds("timeout_s", timeout_s)
     case = _open_case(session)
     if session.held:
@@ -1949,9 +1517,6 @@ def create_column_specs(
     return handles, records
 
 
-# -- stage 2: the completed inventory against the plan (point 6, step 9) ---------------
-
-
 def _inventory_operations(reading: CaseReading) -> dict[str, dict[str, Any]]:
     return {
         name: {
@@ -1973,14 +1538,6 @@ def planned_inventory(
     package: str,
     components: Sequence[str],
 ) -> dict[str, Any]:
-    """The completed case as the plan says it reads (point 6, step 9): ``reading``, the
-    build as read before any write, with the plan and the build applied. Every operation
-    in :func:`structure_operations`' shape with each list sorted (the order in which
-    HYSYS lists names is not recorded); the material and energy streams sorted;
-    ``package``, the one D0 wrote; ``components``, the package's components as the basis
-    change read them back. A column's feed keeps its name: D0 deletes it and adds it
-    again under that name, and puts it back on its source's port; a feed of the
-    flowsheet stays one."""
     operations = _inventory_operations(reading)
     for sub in plan.substitutions:
         for name in sub.remove_operations:
@@ -2045,11 +1602,6 @@ def planned_inventory(
 
 
 def inventory_diff(planned: Mapping[str, Any], reading: CaseReading) -> list[str]:
-    """Every difference between the planned completed inventory
-    (:func:`planned_inventory`) and the case as read back (point 6, step 9): an
-    operation missing or not planned; for each operation its TypeName, feeds, products,
-    energy streams and the streams on each port; the material and energy streams; the
-    package; the components. An empty list means the case is the planned one."""
     have = _inventory_operations(reading)
     want = planned["operations"]
     problems = [
@@ -2077,18 +1629,11 @@ def inventory_diff(planned: Mapping[str, Any], reading: CaseReading) -> list[str
     return problems
 
 
-# -- the member list ------------------------------------------------------------------
-
 VERIFIED, RECORDED, FIRST_EXECUTION = "verified", "recorded", "first_execution"
 
 
 @dataclass(frozen=True)
 class ComMember:
-    """A COM member stage 1 uses: its id in the registry's form
-    (``object.member.access``) and its status. A verified member's id is its
-    registry entry. A recorded or first-execution member cites where it was seen,
-    or why it has not been seen."""
-
     id: str
     status: str
     source: str
@@ -2133,10 +1678,6 @@ MEMBERS: tuple[ComMember, ...] = tuple(
     ComMember(*(part.strip() for part in line.split(" | ")))
     for line in _MEMBER_TABLE.strip().splitlines()
 )
-"""Every COM member stage 1 uses on cs4's types, grouped by object. On other types
-the read side would also get a sep3op's HeavyLiquidProduct, a heat exchanger's four
-ports or a component splitter's BottomOutlets: first executions (review of stage 1,
-S1)."""
 
 _STAGE_2_TABLE = """
 application.SimulationCases.Open.call | verified | registry
@@ -2200,13 +1741,6 @@ STAGE_2_MEMBERS: tuple[ComMember, ...] = tuple(
     ComMember(*(part.strip() for part in line.split(" | ")))
     for line in _STAGE_2_TABLE.strip().splitlines()
 )
-"""The COM members a full run of stage 2 adds (``orch_decisions_b_stage2.md``), each with
-its status, in the order of first use: the open, the read of the columns' specification
-names, the structural block, its release, the tags, the column block, the specifications
-block, the save and the Close. A full run on the stand-in uses exactly :data:`MEMBERS`
-and these. A member verified in the registry is listed as verified; where its use on the
-cs4 build goes beyond what the registry records, the source says so. The first-execution notes describe run 2 as planned. Facts section
-23 records the structural calls it completed on SRK."""
 
 _RECHECK_TABLE = """
 column_flowsheet.Specifications.Item.get | verified | registry (P2; P11; R4)
@@ -2216,5 +1750,3 @@ RECHECK_MEMBERS: tuple[ComMember, ...] = tuple(
     ComMember(*(part.strip() for part in line.split(" | ")))
     for line in _RECHECK_TABLE.strip().splitlines()
 )
-"""The COM member only run 3's recheck uses (:func:`read_column_specs`), beside members of
-:data:`MEMBERS` and :data:`STAGE_2_MEMBERS`; a run of D0 does not use it."""

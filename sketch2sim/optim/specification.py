@@ -119,9 +119,6 @@ __all__ = [
 
 
 class SpecificationError(ValueError):
-    """D1 refuses an input, or a read-back or a start state differs (D1's error exit);
-    ``problems`` lists each problem. A single string is one problem."""
-
     def __init__(self, problems: str | Sequence[str]) -> None:
         if isinstance(problems, str):
             problems = (problems,)
@@ -132,35 +129,22 @@ class SpecificationError(ValueError):
         return (type(self), (self.problems,))
 
 
-# -- the defaults decided in auto mode, each in one named place ----------------------------
-
 D1_VERSION = "m1-d1-2"
-"""The version constant of D1's code, bumped by hand when a code change can change a
-base case (schemas section 12, "a version constant of the build code"). Recorded among
-the base key's inputs (point 9)."""
 
 RUN3_D1_VERSION = "m1-d1-2-run3"
-"""The explicit cs4 acceptance protocol creates and attaches a different simulator reaction."""
 
 CS4_PARTIAL_STOICH_VERSION = "m1-d1-2-cs4-partial-held-stoich"
-"""The cs4 profile permitting partial held stoichiometry, approved after Run 3."""
 
 CS4_CONDITIONED_VERSION = "m1-d1-3-cs4-conditioned-reopen"
-"""Run 6 alone closes both recycles, conditions the case and checks its saved bytes."""
 
 
 D1_DIR = "d1"
-"""D1's outputs lie in ``d1/<run_id>/`` below the run folder (point 9: an interim,
-parked for Haochen; schemas section 12 places them under ``base/<base key>/``). The
-folder is refused if it exists, and nothing is deleted (:func:`d1_out_dir`)."""
 
 BASE_CASE_FILE = "base.hsc"
 GATE_RECORD_FILE = "gate_record.json"
 MATCH_REPORT_FILE = "match_report.json"
 D1_RECORD_FILE = "d1_record.json"
 GATED_MANIFEST_FILE = "spec_manifest.json"
-"""The files of ``d1/<run_id>/`` (point 9). The manifest D1 built from is copied there as
-M1's gated manifest, beside ``base.hsc``, when stage 1 passes (no D1.2 at M1)."""
 
 HYSYS_RATE_BASIS: str | None = "concentration"
 """The basis on which D1 writes the kinetic law: ``"concentration"`` (HYSYS's ``Basis``
@@ -175,8 +159,6 @@ RATE_BASES: tuple[str, ...] = ("concentration", "partial_pressure")
 BASIS_CODES: Mapping[str, int] = MappingProxyType(
     {"concentration": 3, "partial_pressure": 2}
 )
-"""HYSYS's ``Basis`` per rate basis: 3 is ``rbMolarConcBasis``, 2 ``rbPartialPressBasis``
-(facts file sections 12 and 18)."""
 
 HYSYS_BASIS_UNITS: Mapping[str, tuple[str, str]] = MappingProxyType(
     {
@@ -184,35 +166,19 @@ HYSYS_BASIS_UNITS: Mapping[str, tuple[str, str]] = MappingProxyType(
         "partial_pressure": ("kPa", "kgmole/m3-s"),
     }
 )
-"""What ``BasisUnits`` and ``RateUnits`` must read once ``Basis`` is written (probes 10
-and 14). Any other reading is the error exit: no table of units is needed at M1."""
 
 K0_NAME, E_OVER_R_NAME = "k0", "E_over_R"
-"""The constants of a parameter set that D1 converts: the frequency factor and the
-activation temperature (the cs4 record, Turton's Problem 13.11)."""
 
 K0_UNITS: Mapping[float, str] = MappingProxyType({1.5: "m^1.5 kmol^-0.5 s^-1"})
-"""The unit the record must give k0 in, by the sum of the law's orders: on the
-concentration basis, (kmol/m3)^(1 - n) / s. Only n = 1.5 (cs4) is accepted at M1."""
 
 E_OVER_R_UNIT = "K"
 VAPOUR_PHASE = 0
-"""``ReactionPhase`` 0 is ``ptVapourPhase``, written last (probe 10)."""
 
 COLUMN_RETRIES = 0
-"""How many times a column that still fails on its final specifications is run again
-from its start-up specifications (point 1): 0 at M1, since row D1 names no retry (an
-interim against the oracle's sequence, probe 14's part 2 and probe 18, which make one;
-for Haochen's ruling). The column tests read it. The one ``cf.Run()`` that plan section
-7.1 makes after a release is not a retry."""
 
 READ_BACK_REL_TOL = 1e-9
-"""A value read back agrees with the one written within this relative difference
-(|a - b| <= tol * max(1, |b|)); so does the law read back with the law written."""
 
 BASE_CASE_SENSITIVITY = 1.0
-"""The recycles' six sensitivities at the base case (probe 11, ``hysys_cs4_oracle.py``
-lines 91, 92 and 729); the manifest's ``sensitivities`` is prose."""
 
 SENSITIVITY_MEMBERS: tuple[str, ...] = (
     "FlowSensitivityValue",
@@ -225,25 +191,17 @@ SENSITIVITY_MEMBERS: tuple[str, ...] = (
 
 
 class Band(NamedTuple):
-    """The reactor check's band: kelvin on the exit temperature, and the conversion."""
-
     kelvin: float
     conversion: float
 
 
 REACTOR_CHECK_BAND = Band(1.0, 0.005)
-"""The band of the reactor module's check (point 6): probe 14's part 0, run plan
-section 2 ("within 1 K and 0.5 points") and section 2.1, item 1."""
 
 ESTIMATE_FLOW_UNIT = "kgmole/h"
-"""The unit of a tear estimate's ``molar_flow``, which the block gives without one
-(point 4): schemas section 2's example and probe 11's write of 801.4 kgmole/h. D1 writes
-each estimate's flow in this unit."""
 
 ATOMIC_WEIGHTS: Mapping[str, float] = MappingProxyType(
     {"H": 1.008, "C": 12.011, "N": 14.007, "O": 15.999}
 )
-"""IUPAC's abridged standard atomic weights, as ``tests/optim/test_gate.py`` uses them."""
 
 FORMULAS: Mapping[str, tuple[tuple[str, int], ...]] = MappingProxyType(
     {
@@ -253,36 +211,22 @@ FORMULAS: Mapping[str, tuple[tuple[str, int], ...]] = MappingProxyType(
         "Benzene": (("C", 6), ("H", 6)),
     }
 )
-"""The closed table of formulas by HYSYS component name (point 5). A component outside
-it is refused before the case opens."""
 
 SOLVE_ORDER_WORDS: tuple[str, str, str] = (
     "D0 completion",
     "feeds",
     "tears as fixed feeds",
 )
-"""The closed parse of ``solve_order`` (point 1): an item is one of these three words, a
-key of ``units`` or ``close:<id>``; the text from " (" on is ignored. The first word is
-D0's and skipped, the second writes the feeds, the third the tear estimates; any other
-item is refused before the case opens."""
 
 CLOSE_PREFIX = "close:"
 TRAY_SECTION = "Main Tower"
-"""The tray section of a column flowsheet, as the fork's template names it (probes 11
-and 13; ``completion_exec.TRAY_SECTION``)."""
 CONDENSER = "Condenser"
 
 D0_STAGE2B_KEYS: tuple[str, ...] = ("completed_case", "recycles", "columns", "tags")
-"""The keys of ``d0_record.json`` that D0's stage 2b adds (point 4); the reader requires
-them. B2's tracked sample holds them (``b2_stage2b_handback.md`` section 3), and the
-pinning test reads the sample alone."""
 
 GOAL_INTERNAL_FACTORS: Mapping[str | None, float] = MappingProxyType(
     {None: 1.0, "C": 1.0, "kgmole/h": 1.0 / 3600.0}
 )
-"""``GoalValue`` reads a goal in HYSYS's internal units (probe 11's log: 105.6 kgmole/h
-reads 0.029333, 80 C reads 80.0): the factor from a goal's unit to that reading. A goal
-in another unit is refused before the case opens."""
 
 KIND_OF_TYPE: Mapping[str, str] = MappingProxyType(
     {
@@ -299,19 +243,12 @@ KIND_OF_TYPE: Mapping[str, str] = MappingProxyType(
         "recycle": "recycle",
     }
 )
-"""The registry's object kind of each TypeName D1 meets on cs4; another is refused."""
 
 WRITE_UNITS: Mapping[str, str] = MappingProxyType(
     {"temperature": "C", "pressure": "kPa", "molar_flow": "kgmole/h"}
 )
-"""The one unit D1 writes each kind of stream value in (the units of probe 11's writes);
-a manifest value in another unit is refused."""
 
 MATCH_READINGS: tuple[str, ...] = ("conversion", "bed_exit_T_C", "stream", "duty_kW")
-"""The readings run plan section 4 names for the match (point 7), as rules that
-:func:`listed_readings` expands, in this order, over D1's snapshot and the oracle's
-readings: the conversion; each bed's exit temperature; every stream's T, P, flow and
-component flows; every duty."""
 
 MATCH_TOLERANCE_STATISTIC = "largest_distance_at_sensitivity_1"
 """The statistic of part 8's record taken as each reading's tolerance (point 7): the
@@ -337,12 +274,6 @@ REACTION_SET_CALLS: tuple[str, ...] = (
     "EndBasisChange",
     "after EndBasisChange: the package's and the case's sets, the law read again",
 )
-"""The calls of ``specification_exec.build_reaction_set``, in order: probe 10's order
-(facts file section 12), each write read back, the orders read again after the
-activation and written again when it changed them (probe 14's ``add_kinetic``); after
-``EndBasisChange``, with the solver still held, the association and the law read again,
-through the handle ``Reactions.Add`` returned and through a fresh ``Reactions.Item``
-(run 1c read the law otherwise there: :data:`RUN_1C_OUTCOMES`)."""
 
 RUN_1C_OUTCOMES: Mapping[str, str] = MappingProxyType(
     {
@@ -368,40 +299,18 @@ RUN_1C_OUTCOMES: Mapping[str, str] = MappingProxyType(
         "waits with P16 for Haochen's ruling",
     }
 )
-"""What each outcome of run 1c (run plan 2.4, "What each outcome would decide") changes
-in D1 (point 1), and the outcome that occurred."""
 
 IS_IGNORED_KINDS: tuple[str, ...] = ("recycle",)
-"""The interim reading of row D1's "units activated one at a time (`IsIgnored`)"
-(decision 1): only units of these kinds are ignored and activated one at a time. At M1
-the recycles alone: probe 11 set ``IsIgnored`` only on them, the registry verifies it
-only there, and schemas section 2 and run plan section 4 name no other. For Haochen's
-ruling; a ``close:<id>`` of another kind is refused before the case opens."""
 
 REACTION_SET_FIRST = True
-"""The interim reading of the reaction set's place (decision 1): True builds it first
-under the hold, as row D1 orders ("solver held; basis and reaction sets; feeds"); False
-takes schemas section 2's order ("writes streams in `solve_order`, writes unit specs and
-utility tags ..., builds the reaction set ..., writes the tear estimates, releases"): the
-writes of ``solve_order`` but the beds' sets and the tear estimates, then the reaction
-set, the beds' sets and the tear estimates. For Haochen's ruling."""
 
 BED_SET_HANDLES: tuple[str, ...] = ("item_after_end", "add_handle")
 BED_SET_HANDLE = "item_after_end"
-"""How a bed's ``ReactionSet`` is written, with the solver held: ``"item_after_end"``
-through a handle taken with ``ReactionSets.Item`` after ``EndBasisChange``, as probe 11
-wrote R-101's (the approved note's step 5); ``"add_handle"`` through the handle
-``ReactionSets.Add`` returned, as probe 14's part 0 attached its new set on SRK (its
-record ``0.flowsheet`` read the set back). Run 1c (probe 18, stamp ``20261128_090546``)
-wrote R-101's set on SRK through a fresh handle, and its read-back raised E_FAIL: which
-way works waits for Haochen (:data:`RUN_1C_OUTCOMES`)."""
 
 FORK_ROOT = Path(__file__).resolve().parents[2]
 
 
 def d1_out_dir(run_folder: str | Path, run_id: str) -> Path:
-    """D1's folder for one invocation, ``<run folder>/d1/<run_id>/`` (:data:`D1_DIR`,
-    point 9); ``run_id`` must be one plain path part."""
     if (
         not isinstance(run_id, str)
         or not run_id.strip()
@@ -414,14 +323,7 @@ def d1_out_dir(run_folder: str | Path, run_id: str) -> Path:
     return Path(run_folder) / D1_DIR / run_id
 
 
-# -- the COM members D1 uses (point 2) -------------------------------------------------------
-
-
 class MemberRow(NamedTuple):
-    """One use of a COM member: the use as D1's code (or the gate) makes it, the registry
-    entry that verifies it (exact id, suffix included) or the use's own id, its status,
-    the condition (a verified row copies its entry's), and its source."""
-
     use: str
     id: str
     status: str
@@ -441,8 +343,6 @@ def _v(
 
 
 def _g(use: str, method: str, variable: str) -> MemberRow:
-    """A RealVariable's method among the reads D1.1 shares, verified through the general
-    entry ``real_variable.<method>`` as ``d_gate_handback.md`` section 8 maps them."""
     entry = f"real_variable.{method}"
     return MemberRow(
         use,
@@ -481,7 +381,6 @@ LAW_MEMBERS: tuple[str, ...] = (
     "ReverseTemperatureExponent",
     "ReactionPhase",
 )
-"""The members of a kinetic law that D1 writes and reads again after EndBasisChange."""
 _RUN3_REACTION = ("Toluene Hydrodealkylation", "HDA Catalytic Set", "HDA")
 _RUN3_BEDS = ("R-101 Bed 1", "R-101 Bed 2")
 _FIRST_RELEASE = "through a fresh handle after the first open-loop release and quiescence on D1's completed case"
@@ -494,7 +393,6 @@ _P18 = (
 )
 
 MEMBERS: tuple[MemberRow, ...] = (
-    # -- the session, the solver and the case
     _v("simulation_case.Solver.get"),
     _v("solver.CanSolve.put"),
     _v("solver.IsSolving.get"),
@@ -503,7 +401,6 @@ MEMBERS: tuple[MemberRow, ...] = (
         "with the solver free",
         "simulation_case.SaveAs.call.2",
     ),
-    # -- getting to the objects
     _r(
         "simulation_case.Flowsheet.get",
         "every probe script, e.g. probe 11 line 344 (completion_exec.MEMBERS)",
@@ -556,7 +453,6 @@ MEMBERS: tuple[MemberRow, ...] = (
         "unit_operation.AttachedProducts.Names.get",
         "probe 11 line 595 (completion_exec.MEMBERS)",
     ),
-    # -- step 1, the start reads
     _v("fluid_package.PropertyPackageName.get"),
     _v("fluid_package.Components.Names.get"),
     _f(
@@ -597,7 +493,6 @@ MEMBERS: tuple[MemberRow, ...] = (
         "tray_section.BottomStagePressure.get",
         "registry tray_section.BottomStagePressure.get: read back the value written through SetValue (probe 2)",
     ),
-    # -- step 2, the tags
     _f(
         "energy_stream.SetUtilityTagName.call@column",
         "verified only with 'LP Steam' on the column's own Q-Reboiler (probe 2, hysys_column_rxn_probe.py lines 580 to 584, as b2_stage2b_handback.md section 7 notes); another tag, and the Q-Condenser, a first execution",
@@ -608,7 +503,6 @@ MEMBERS: tuple[MemberRow, ...] = (
         "verified after SetUtilityTagName('LP Steam') on the column's own Q-Reboiler (probe 2, lines 580 to 584); after another tag, and on the Q-Condenser, a first execution",
         "after SetUtilityTagName, on a column's internal energy stream",
     ),
-    # -- step 3, the segment count, and the quiescence wait
     _f(
         "pfr.NumberOfSegments.put@never_solved",
         "probe 13 wrote it with the solver running on solved oracle copies (facts file section 16); on D0's never-solved case a first execution (orch_decisions_f2_d1.md, point 2)",
@@ -616,7 +510,6 @@ MEMBERS: tuple[MemberRow, ...] = (
     ),
     _v("column_flowsheet.SolvingStatus.get"),
     _v("column_flowsheet.CfsConverged.get"),
-    # -- step 4, the reaction set
     _v("basis_manager.StartBasisChange.call"),
     _f(
         "reaction_package_manager.ReactionSets.Add.call@completed_srk",
@@ -671,7 +564,6 @@ MEMBERS: tuple[MemberRow, ...] = (
         "on the live SRK package of D0's completed case",
     ),
     _v("basis_manager.EndBasisChange.call"),
-    # -- step 4, after EndBasisChange with the solver held
     _v("fluid_package.ReactionPackage.ReactionSets.Names.get"),
     _v("reaction_package_manager.ReactionSets.Names.get", "outside a basis change"),
     _v("reaction_package_manager.Reactions.Item.get", "outside a basis change"),
@@ -714,7 +606,6 @@ MEMBERS: tuple[MemberRow, ...] = (
         )
         for member in ("reaction_set.ActiveReactions.Names.get", "pfr.ReactionSet.get")
     ),
-    # -- step 5, the writes under the hold (Appendix A of F2's brief)
     _v(
         "material_stream.Temperature.SetValue.call",
         "on a heater or cooler product stream",
@@ -807,7 +698,6 @@ MEMBERS: tuple[MemberRow, ...] = (
         "verified with specifications active (probe 2); with none active never read (probe 11 read it only after re-activating)",
         "with no specification active",
     ),
-    # -- steps 6 to 9
     _v("column_flowsheet.Run.call"),
     _v("column_flowsheet.Specifications.Add.call"),
     _v("condenser.SeparationStage.get"),
@@ -830,7 +720,6 @@ MEMBERS: tuple[MemberRow, ...] = (
     _v("recycle.MaximumIterationsValue.get"),
     _v("recycle.IsIgnored.put"),
     _v("recycle.IterationNumberValue.get"),
-    # -- the gate's reads (d_gate_handback.md, section 8) and the snapshot
     _v("column_flowsheet.DegreesOfFreedom.get"),
     _v("material_stream.ComponentMolarFlowValue.get"),
     _v("energy_stream.HeatFlow.GetValue.call"),
@@ -855,19 +744,13 @@ MEMBERS: tuple[MemberRow, ...] = (
         "on a solved vapour stream, SRK package",
     ),
 )
-"""The table of every COM member D1 uses on cs4, the gate's reads included (point 2):
-B2's form, ``use | id | status | source``, with the condition (see the module
-docstring for the rule). ``check_members`` checks it against the registry."""
 
 FIRST_EXECUTIONS_RUN3: tuple[str, ...] = tuple(
     row.use for row in MEMBERS if row.status != VERIFIED
 )
-"""Every ``recorded`` or ``first_execution`` use of :data:`MEMBERS` (point 2 (b)), in the
-table's order, for run 3's entry (session A2)."""
 
 
 def use_parts(use: str) -> tuple[str, str, str]:
-    """The (object kind, member, access) of a use, its ``@`` qualifier dropped."""
     base = use.split("@")[0]
     parts = base.split(".")
     if len(parts) < 3:
@@ -877,9 +760,6 @@ def use_parts(use: str) -> tuple[str, str, str]:
 
 @dataclass(frozen=True)
 class MemberCheck:
-    """What :func:`check_members` found: the problems that refuse the plan, and the
-    unverified uses that the registry has since verified (reported, not refused)."""
-
     problems: tuple[str, ...]
     since_verified: tuple[str, ...]
 
@@ -889,11 +769,6 @@ def check_members(
     uses: Iterable[str] = (),
     table: Sequence[MemberRow] | None = None,
 ) -> MemberCheck:
-    """Check the table against the registry (point 2 (a) to (c)): each ``verified`` row's
-    entry must exist, be verified and hold the condition the row copied; each use in
-    ``uses`` must be a row of the table. A ``recorded`` or ``first_execution`` row whose
-    use, without a qualifier, the registry now verifies is reported in
-    ``since_verified``. ``table`` defaults to :data:`MEMBERS` as it is at the call."""
     table = MEMBERS if table is None else table
     by_id = {m.id: m for m in registry.members}
     problems: list[str] = []
@@ -942,8 +817,6 @@ def _row(use: str) -> MemberRow:
 
 
 def _registry_sha256(registry: Registry) -> str:
-    """The sha256 of the registry's content as D1 checked it: its HYSYS version and each
-    entry's fields, in canonical JSON."""
     payload = {
         "hysys": registry.hysys,
         "members": [dataclasses.asdict(m) for m in registry.members],
@@ -951,16 +824,8 @@ def _registry_sha256(registry: Registry) -> str:
     return hashlib.sha256(spec_manifest.canonical_json(payload)).hexdigest()
 
 
-# -- the kinetics record as HYSYS's values (point 3) -----------------------------------------
-
-
 @dataclass(frozen=True)
 class HysysLaw:
-    """A kinetic law as HYSYS takes it: the reactants (the base component first), their
-    stoichiometry and orders in that order, the basis and its units, and the six
-    Arrhenius parameters (A, E in kJ/kgmole, beta; the reverse terms A' = 0, E' = E,
-    beta' = 0: probe 10), the vapour phase written last."""
-
     reaction: str
     base_component: str
     reactants: tuple[str, ...]
@@ -981,7 +846,6 @@ class HysysLaw:
     phase: int
 
     def arrhenius(self) -> tuple[tuple[str, float], ...]:
-        """The six parameters in probe 10's order."""
         return (
             ("ForwardFrequencyFactor", self.A),
             ("ForwardActivationEnergy", self.E),
@@ -992,8 +856,6 @@ class HysysLaw:
         )
 
     def written(self) -> tuple[tuple[str, Any], ...]:
-        """Every member of :data:`LAW_MEMBERS` with the value D1 writes, in that order:
-        the law as it must read again after ``EndBasisChange``."""
         values = {
             "ReactantStoichCoefValue": self.stoichiometry,
             "ComponentForwardOrderValue": self.forward_orders,
@@ -1012,12 +874,6 @@ class HysysLaw:
 
 
 def hysys_law(reaction: BasisReaction, basis: str) -> HysysLaw:
-    """Convert a kinetic reaction of the design basis into HYSYS's values (point 3).
-
-    The nominal set's ``k0`` (in :data:`K0_UNITS` for the order sum n) and ``E_over_R``
-    (in K) give E = E_over_R x R (R = ``reactor.R_GAS``, kJ/(kgmole K)); on the
-    concentration basis A = k0 and beta = 0; on the partial-pressure basis, where c = p /
-    (R T), A = k0 / R^n and beta = -n. Raises :class:`SpecificationError`."""
     problems: list[str] = []
     if basis not in RATE_BASES:
         raise SpecificationError(
@@ -1083,11 +939,7 @@ def hysys_law(reaction: BasisReaction, basis: str) -> HysysLaw:
     )
 
 
-# -- the reader of d0_record.json (point 4) ----------------------------------------------
-
-
 def _freeze(value: Any) -> Any:
-    """A read-only copy of plain JSON: mappings as ``MappingProxyType``, lists as tuples."""
     if isinstance(value, Mapping):
         return MappingProxyType({str(k): _freeze(v) for k, v in value.items()})
     if isinstance(value, list | tuple):
@@ -1096,7 +948,6 @@ def _freeze(value: Any) -> Any:
 
 
 def _thaw(value: Any) -> Any:
-    """Plain JSON from a frozen copy."""
     if isinstance(value, Mapping):
         return {k: _thaw(v) for k, v in value.items()}
     if isinstance(value, tuple | list):
@@ -1139,8 +990,6 @@ class Operation:
 
 @dataclass(frozen=True)
 class ColumnReadBack:
-    """D0's read-backs of a column after its resize (stage 2b's ``columns``)."""
-
     trays: int
     feed_stages: tuple[str, ...]
     top_kPa: float | None
@@ -1149,8 +998,6 @@ class ColumnReadBack:
 
 @dataclass(frozen=True)
 class D0Record:
-    """What D1 reads from ``d0_record.json``, as frozen plain values (point 4)."""
-
     run_name: str
     run_id: str
     component_order: tuple[str, ...]
@@ -1175,8 +1022,6 @@ class D0Record:
     record: Mapping[str, Any]
 
     def operation_of(self, unit_id: str) -> tuple[str, str]:
-        """The HYSYS name and TypeName of an IR unit's one operation: a plain unit's, or
-        the one object of a unit D0 replaced by one object (cs4's H-101)."""
         if unit_id in self.units:
             handle = self.units[unit_id]
             return handle.hysys_name, handle.type
@@ -1189,8 +1034,6 @@ class D0Record:
         )
 
     def material_streams(self) -> frozenset[str]:
-        """Every material stream that some operation of the completed case takes or
-        gives (``structure_operations``)."""
         return frozenset(
             name
             for op in self.operations.values()
@@ -1199,8 +1042,6 @@ class D0Record:
 
 
 class _Problems:
-    """Collects the reader's problems, each with its place."""
-
     def __init__(self) -> None:
         self.items: list[str] = []
 
@@ -1248,11 +1089,6 @@ def _pressure_read(value: Any, where: str, found: _Problems) -> float | None:
 
 
 def read_d0_record(record: Mapping[str, Any]) -> D0Record:
-    """The one reader of ``d0_record.json`` (point 4): every path D1 needs, read as the
-    tracked sample ``tests/optim/fixtures/cs4/d0_record_sample.json`` holds them, and the
-    keys of :data:`D0_STAGE2B_KEYS`. A unit with ``substituted_by`` is read through its
-    ``objects`` and ``internal_streams``. Raises :class:`SpecificationError` listing
-    every problem with its place."""
     found = _Problems()
     data = found.mapping(record, "d0_record")
     for key in D0_STAGE2B_KEYS:
@@ -1494,12 +1330,7 @@ def read_d0_record(record: Mapping[str, Any]) -> D0Record:
     )
 
 
-# -- what D1.1 takes at the base-case build (point 5) --------------------------------------
-
-
 def molecular_weights(component_order: Sequence[str]) -> dict[str, float]:
-    """kg/kgmole for exactly the components of the order, from :data:`FORMULAS` and
-    :data:`ATOMIC_WEIGHTS`; a component without a formula is refused."""
     missing = [c for c in component_order if c not in FORMULAS]
     if missing:
         raise SpecificationError(
@@ -1516,9 +1347,6 @@ _READ_KEYS = ("object", "name", "member", "unit", "components")
 
 
 def invariant_reads(d0: D0Record) -> tuple[dict[str, Any], ...]:
-    """Every ``read``, ``total``, ``parts`` item and relative ``tolerance.of`` of the
-    record's invariant terms, each once, in the record's order: the gate's
-    ``extra_reads`` at the base-case build (``d_gate_handback.md`` section 11, item 1)."""
     reads: list[dict[str, Any]] = []
     seen: set[tuple[Any, ...]] = set()
 
@@ -1552,10 +1380,6 @@ def _columns(spec: SpecManifest) -> dict[str, Column]:
 def gate_inputs(
     spec: SpecManifest, d0: D0Record, *, product: tuple[str, str]
 ) -> gate.GateInputs:
-    """cs4's ``GateInputs`` from the manifest and the d0 record (point 5). ``product`` is
-    (stream id, component), a plain argument (cs4: ("S15", "Benzene"), schemas section
-    3). The flowsheet's feeds and products are the boundary streams of
-    ``structure_operations``; the feeds must be the manifest's feed streams."""
     problems: list[str] = []
     columns = []
     column_energy: list[str] = []
@@ -1633,9 +1457,6 @@ def gate_inputs(
         raise SpecificationError(f"the gate's inputs: {error}") from error
 
 
-# -- the plan's data -----------------------------------------------------------------------
-
-
 TARGET_KINDS: tuple[str, ...] = (
     "stream",
     "energy_stream",
@@ -1652,9 +1473,6 @@ TARGET_KINDS: tuple[str, ...] = (
 
 @dataclass(frozen=True)
 class Target:
-    """Where a COM object is, as the COM module reaches it: its kind, the HYSYS name, and
-    for a column's sub-object its own name (a specification, an energy stream)."""
-
     kind: str
     name: str
     item: str | None = None
@@ -1662,12 +1480,6 @@ class Target:
 
 @dataclass(frozen=True)
 class Check:
-    """A value read and compared with the plan's (step 1). ``how``: ``get`` (a plain
-    member), ``get_value`` (a RealVariable in ``unit``; -32767 reads as None) or
-    ``names`` (a collection's ``Names``, a Names that returns nothing read as empty;
-    it must include every name of ``expect`` when ``contains``, none of them when
-    ``lacks``, else equal it). ``record_only`` records the read without a comparison."""
-
     target: Target
     member: str
     how: str
@@ -1682,11 +1494,6 @@ class Check:
 
 @dataclass(frozen=True)
 class Write:
-    """A value written and read back: ``set_value`` (a RealVariable's SetValue in
-    ``unit``, read back with GetValue), ``put`` (a plain member) or ``set_values`` (a
-    composition's SetValues, read back from ``ComponentMolarFractionValue``). ``tear``
-    marks a tear estimate's write."""
-
     target: Target
     member: str
     how: str
@@ -1700,9 +1507,6 @@ class Write:
 
 @dataclass(frozen=True)
 class Tag:
-    """A column's energy stream tagged with its utility's HYSYS tag and read back; a
-    utility that needs no tag is skipped and recorded as skipped."""
-
     target: Target
     utility: str
     tag: str | None
@@ -1712,9 +1516,6 @@ class Tag:
 
 @dataclass(frozen=True)
 class Segments:
-    """A bed's segment count: written (solver running, then the quiescence wait, then
-    read back) only where step 1's read differs from the manifest's."""
-
     bed: str
     value: int
     step = "write"
@@ -1727,8 +1528,6 @@ class Hold:
 
 @dataclass(frozen=True)
 class Release:
-    """The release and the quiescence wait (``wait_quiescent``)."""
-
     label: str
     observe_law: bool = False
     step = "solve"
@@ -1736,8 +1535,6 @@ class Release:
 
 @dataclass(frozen=True)
 class BuildReactionSet:
-    """The reaction set's block, one basis change (``build_reaction_set``)."""
-
     set_name: str
     law: HysysLaw
     run3_acceptance: bool = False
@@ -1751,9 +1548,6 @@ class BuildReactionSet:
 
 @dataclass(frozen=True)
 class BedGeometry:
-    """A bed's volume through its tube length at its fixed diameter: the tube count is
-    read, the length written as V / (pi / 4 D^2 N) and read back (probe 10)."""
-
     bed: str
     volume: float
     diameter: float
@@ -1762,10 +1556,6 @@ class BedGeometry:
 
 @dataclass(frozen=True)
 class BedSet:
-    """A bed's ``ReactionSet``, written with the solver held after ``EndBasisChange``
-    through the handle that ``handle`` names (:data:`BED_SET_HANDLE`), and read back by
-    its name."""
-
     bed: str
     set_name: str
     handle: str
@@ -1774,8 +1564,6 @@ class BedSet:
 
 @dataclass(frozen=True)
 class TeeSplits:
-    """A tee's splits, written in the order ``AttachedProducts`` lists its products."""
-
     tee: str
     splits: Mapping[str, float]
     step = "write"
@@ -1783,10 +1571,6 @@ class TeeSplits:
 
 @dataclass(frozen=True)
 class Activate:
-    """A column's active specifications: each one listed by the column made active when
-    it is in ``active``, inactive otherwise; read back through
-    ``ActiveSpecifications.Names``."""
-
     column: str
     active: tuple[str, ...]
     step = "write"
@@ -1794,9 +1578,6 @@ class Activate:
 
 @dataclass(frozen=True)
 class Goal:
-    """A column specification's goal: ``GoalValue`` (no unit) or ``Goal.SetValue``; its
-    read-back waits for :class:`ReadGoals`."""
-
     column: str
     spec: str
     value: float
@@ -1806,9 +1587,6 @@ class Goal:
 
 @dataclass(frozen=True)
 class AddTemperatureSpec:
-    """The condenser-temperature specification, created with the solver free (probe
-    11's phase C): ``Specifications.Add``, bound to the condenser's stage, its goal."""
-
     column: str
     name: str
     stage: str
@@ -1819,9 +1597,6 @@ class AddTemperatureSpec:
 
 @dataclass(frozen=True)
 class ReadGoals:
-    """Every goal read back through ``GoalValue``, in HYSYS's internal units, once the
-    column has run."""
-
     column: str
     goals: tuple[tuple[str, float], ...]
     step = "read"
@@ -1829,14 +1604,6 @@ class ReadGoals:
 
 @dataclass(frozen=True)
 class ColumnTest:
-    """The column test of plan section 7.1: ``CfsConverged`` and every product known;
-    when it fails, one ``cf.Run()`` and the wait, then the test again. ``run_first``
-    runs the column before the first test (after an activation). A column that still
-    fails on its final specifications ``final`` is run again from its start-up
-    specifications ``startup`` (activate them, run, wait, activate ``final``, run, wait,
-    test) up to ``retries`` times (:data:`COLUMN_RETRIES`); one that still fails stops
-    the protocol."""
-
     column: str
     products: tuple[str, ...]
     run_first: bool = False
@@ -1848,8 +1615,6 @@ class ColumnTest:
 
 @dataclass(frozen=True)
 class RecycleTest:
-    """A recycle must read ``RecycleConvergence`` 1 (Converged) after its closure."""
-
     recycle: str
     step = "read"
 
@@ -1876,9 +1641,6 @@ Step = (
 
 @dataclass(frozen=True)
 class Block:
-    """One block of the protocol: run under one deadline, the :class:`D1Timeouts` field
-    ``timeout``."""
-
     name: str
     timeout: str
     steps: tuple[Step, ...]
@@ -1886,8 +1648,6 @@ class Block:
 
 @dataclass(frozen=True)
 class BedPlan:
-    """A bed as the reactor check and the snapshot read it."""
-
     hysys_name: str
     inlet: str
     outlet: str
@@ -1899,13 +1659,6 @@ class BedPlan:
 
 @dataclass(frozen=True)
 class D1Timeouts:
-    """Every deadline of D1, in seconds, each a required positive field with no default
-    (point 10). Run 3's row sets each, and its watchdog above :meth:`total`.
-    ``release_s`` bounds each release and its quiescence wait; ``column_s`` each column
-    test with its one ``cf.Run()`` (and its retries); ``gate_s`` the gate's reads, the
-    solver's among them; ``save_wait_s`` the wait for the saved file, a file check, not
-    a COM call."""
-
     read_s: float
     tags_s: float
     segments_s: float
@@ -1926,7 +1679,7 @@ class D1Timeouts:
             number = isinstance(value, int | float) and not isinstance(value, bool)
             try:
                 finite = number and math.isfinite(value)
-            except OverflowError:  # an int too large for a float
+            except OverflowError:
                 finite = False
             if not finite or value <= 0:
                 raise ValueError(
@@ -1934,9 +1687,6 @@ class D1Timeouts:
                 )
 
     def total(self, *, recycles: int) -> float:
-        """The longest D1 can take by its deadlines: each field once, the gate's
-        deadline included, and one release and one column test more per recycle
-        closed."""
         if isinstance(recycles, bool) or not isinstance(recycles, int) or recycles < 0:
             raise ValueError(f"recycles must be a whole number >= 0, not {recycles!r}")
         return sum(asdict(self).values()) + recycles * (self.release_s + self.column_s)
@@ -1947,8 +1697,6 @@ class D1Timeouts:
 
 @dataclass(frozen=True)
 class D1Plan:
-    """The protocol for one case, as data, and what the COM module needs beside it."""
-
     manifest: Mapping[str, Any]
     manifest_sha256: str
     spec: SpecManifest
@@ -1971,9 +1719,6 @@ class D1Plan:
     reactor_outlets: tuple[str, ...]
 
     def uses(self) -> tuple[str, ...]:
-        """Every use the plan's own steps name (``Check``, ``Write``), sorted. The other
-        steps' uses are named by the COM module; ``test_specification_exec`` checks
-        every access of a run against :data:`MEMBERS`."""
         return tuple(
             sorted(
                 {
@@ -1990,14 +1735,10 @@ class D1Plan:
         )
 
     def deadline_total(self, timeouts: D1Timeouts) -> float:
-        """Sum of core D1 deadlines. The Run 6 science hook has separate caller bounds."""
         total = timeouts.total(recycles=len(self.closure_order))
         if self.inputs["base_key_inputs"]["d1_version"] == CS4_CONDITIONED_VERSION:
-            total += timeouts.read_s  # verify the actual solver after the excursion
+            total += timeouts.read_s
         return total
-
-
-# -- the planner (points 1, 4, 5 and 12) ------------------------------------------------------
 
 
 def _sha256_file(path: str | Path) -> str:
@@ -2009,9 +1750,6 @@ def _sha256_file(path: str | Path) -> str:
 
 
 def same_value(read: Any, wanted: Any, tol: float = READ_BACK_REL_TOL) -> bool:
-    """Whether a value read agrees with the value wanted: finite numbers within ``tol``
-    relative (|a - b| <= tol * max(1, |b|)), sequences item by item, others exactly. A
-    number that is not finite, on either side, never agrees."""
     if isinstance(wanted, bool) or isinstance(read, bool):
         return read is wanted
     if isinstance(wanted, int | float) and isinstance(read, int | float):
@@ -2036,7 +1774,6 @@ def _is_law_code(value: Any) -> bool:
 
 
 def same_law_value(member: str, read: Any, expected: Any) -> bool:
-    """Compare HYSYS enum codes exactly and continuous kinetic values at the read-back tolerance."""
     if member in ("Basis", "basis_code", "ReactionPhase", "phase"):
         return _is_law_code(read) and _is_law_code(expected) and read == expected
     return same_value(read, expected)
@@ -2045,8 +1782,6 @@ def same_law_value(member: str, read: Any, expected: Any) -> bool:
 def _parse_solve_order(
     spec: SpecManifest, problems: list[str]
 ) -> list[tuple[str, str]]:
-    """The items of ``solve_order`` by :data:`SOLVE_ORDER_WORDS`: (word, unit id), the
-    word ``unit``, ``close`` or one of the last two words."""
     skip, feeds, tears = SOLVE_ORDER_WORDS
     out = []
     for i, item in enumerate(spec.solve_order):
@@ -2072,7 +1807,6 @@ def _parse_solve_order(
 
 
 def _value(value: Any, where: str, kind: str, problems: list[str]) -> float | None:
-    """A manifest value as the number D1 writes, in :data:`WRITE_UNITS` for its kind."""
     if value is None:
         problems.append(f"{where}: is missing (D1 writes it)")
         return None
@@ -2119,7 +1853,6 @@ def _stream_writes(
     flow_unit: str,
     tear: bool = False,
 ) -> list[Write]:
-    """A feed's or a tear estimate's four writes, each read back."""
     target = Target("stream", name)
     writes = []
     if T is not None:
@@ -2185,7 +1918,6 @@ def _unit_writes(
     problems: list[str],
     bed_handle: str,
 ) -> list[Step]:
-    """The writes of one unit's turn in ``solve_order`` (step 5)."""
     steps: list[Step] = []
     if isinstance(unit, Reactor):
         objects = dict(d0.substituted.get(unit_id, ()))
@@ -2378,10 +2110,6 @@ def _goal_step(column: str, spec: Any, where: str, problems: list[str]) -> Goal 
 def _column_writes(
     unit_id: str, column: Column, d0: D0Record, problems: list[str]
 ) -> list[Step]:
-    """T-101's turn: the stage pressures, every specification inactive, the goals of
-    the start-up specifications, of D0's specifications and of every other active one
-    (the condenser-temperature specification is created in step 7), the start-up
-    specifications active."""
     handle = d0.units.get(unit_id)
     if handle is None:
         problems.append(f"units.{unit_id}: not in the handle table")
@@ -2439,8 +2167,6 @@ def _column_writes(
 def _final_spec_steps(
     unit_id: str, column: Column, d0: D0Record, problems: list[str]
 ) -> tuple[list[Step], tuple[str, ...]]:
-    """Step 7: the condenser-temperature specification created; every goal read back;
-    the active set; the column run."""
     name = d0.units[unit_id].hysys_name
     steps: list[Step] = []
     goals = []
@@ -2482,22 +2208,6 @@ def plan_d1(
     partial_held_stoichiometry: bool = False,
     conditioned_cs4: bool = False,
 ) -> D1Plan:
-    """The protocol for the completed case, or a refusal before HYSYS starts (points 1,
-    4, 5 and 12).
-
-    ``manifest`` is the whole manifest that run 3's caller assembled
-    (``spec_manifest.assemble``); ``d0_record`` the record D0 wrote; ``design_basis`` the
-    typed design basis; ``product`` (stream id, component); ``registry`` the registry of
-    COM members; ``utilities`` the workbook's utilities table as a plain mapping
-    (``spec_manifest.utility_tag``); ``case_file`` the completed case, whose sha256 must
-    be the record's. ``run3_acceptance=True`` selects the cs4 two-bed protocol of
-    Haochen's run 3 answers of 30 November. Its original held-read rule is retained.
-    With that protocol, ``partial_held_stoichiometry=True`` selects the separately
-    versioned rule approved after Run 3. With both flags, ``conditioned_cs4=True``
-    requests Run 6’s single excursion after the RCY-1, RCY-2 closures. Its caller
-    must supply the registered science procedure and check the saved case on reopening.
-    Raises :class:`SpecificationError`
-    naming every problem."""
     problems: list[str] = []
     try:
         spec = spec_manifest.parse_manifest(manifest)
@@ -2565,7 +2275,6 @@ def plan_d1(
                 problems.append(
                     f"the reaction's species {missing} are not in the component order"
                 )
-    # the manifest against the handle table
     for stream_id, stream in spec.streams.items():
         held = d0.streams.get(stream_id)
         if held is not None and held != stream.hysys_name:
@@ -2671,7 +2380,6 @@ def plan_d1(
         )
         if conditioned_cs4:
             d1_version = CS4_CONDITIONED_VERSION
-        # cs4 manifest's R-101 note and P16's measured active reaction.
         law = dataclasses.replace(law, reaction="HDA Catalytic")
     bed_handle = "add_handle" if run3_acceptance else BED_SET_HANDLE
     blocks = _blocks(
@@ -2749,9 +2457,6 @@ def plan_d1(
 
 
 def _operation_problems(spec: SpecManifest, d0: D0Record) -> list[str]:
-    """Every operation the handle table names must be read back in
-    ``structure_operations``, with a TypeName D1 knows; each bed takes one feed and gives
-    one product."""
     problems = []
     named = [h.hysys_name for h in d0.units.values()]
     named += [h.hysys_name for objs in d0.substituted.values() for _r, h in objs]
@@ -2780,7 +2485,6 @@ def _operation_problems(spec: SpecManifest, d0: D0Record) -> list[str]:
 
 
 def _writes_something(unit: Any) -> bool:
-    """Whether a unit's turn in ``solve_order`` writes anything (a mixer's does not)."""
     if isinstance(unit, Reactor | Tee | Column):
         return True
     return isinstance(unit, PlainUnit) and bool(unit.specs)
@@ -2789,9 +2493,6 @@ def _writes_something(unit: Any) -> bool:
 def _completeness_problems(
     spec: SpecManifest, d0: D0Record, word_order: Sequence[tuple[str, str]]
 ) -> list[str]:
-    """``solve_order`` must name every unit that has something to write, the feeds when
-    the manifest has any, the tear estimates when D0 inserted any, and close only units
-    of :data:`IS_IGNORED_KINDS`."""
     problems = []
     listed = {u for w, u in word_order if w == "unit"}
     for uid, unit in spec.units.items():
@@ -2844,15 +2545,12 @@ def _bed_plans(spec: SpecManifest, d0: D0Record) -> tuple[BedPlan, ...]:
 def _reactor_boundary(
     spec: SpecManifest, d0: D0Record
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """The streams that enter and leave the objects of the reactors D0 replaced (cs4:
-    Heated Feed and Quench Gas in, Reactor Effluent out): the conversion's terms, as
-    probe 11 counts them (``hysys_cs4_oracle.py``, ``conversion``)."""
     names = [
         h.hysys_name
         for uid, u in spec.units.items()
         if isinstance(u, Reactor)
         for _role, h in d0.substituted.get(uid, ())
-    ]  # the record's order of the objects, so that the order of the result is fixed
+    ]
     fed = [s for n in names for s in d0.operations[n].feeds]
     given = [s for n in names for s in d0.operations[n].products]
     feeds = tuple(dict.fromkeys(s for s in fed if s not in given))
@@ -2867,15 +2565,9 @@ LOOKUP_WORDS: tuple[str, ...] = (
     "recycle",
     "operation",
 )
-"""The object words of the gate's lookup (``d_gate_handback.md`` section 8); the lookup
-refuses any other word."""
 
 
 def _lookup_names(spec: SpecManifest, d0: D0Record) -> Mapping[str, frozenset[str]]:
-    """The names the gate's lookup serves, by object word (point 5): the handle table's,
-    the objects D0 built and their internal streams, the column's energy streams (also
-    kept apart as ``column_energy_stream``: they are reached through the column's
-    flowsheet)."""
     operations = {h.hysys_name for h in d0.units.values()}
     operations |= {h.hysys_name for objs in d0.substituted.values() for _r, h in objs}
     recycles = {r.hysys_name for r in d0.recycles.values()}
@@ -2924,8 +2616,6 @@ def _blocks(
     run3_acceptance: bool,
     bed_handle: str,
 ) -> tuple[Block, ...]:
-    """Steps 1 to 9 of point 1 as blocks; ``package`` is the design basis's property
-    package, which D0 set (the manifest's completion block is never read here)."""
     problems: list[str] = []
     column_name = d0.units[column_id].hysys_name
     order = d0.component_order
@@ -2933,7 +2623,6 @@ def _blocks(
     readback = d0.d0_columns[column_id]
     package_target = Target("fluid_package", "the fluid package")
     case_target = Target("reaction_package_manager", "the reaction package manager")
-    # step 1: the start reads
     checks: list[Step] = [
         Check(
             package_target,
@@ -3062,7 +2751,6 @@ def _blocks(
             )
         )
     blocks = [Block("read_start", "read_s", tuple(checks))]
-    # step 2: the tags of the column's two energy streams
     tags: list[Step] = []
     for which in ("condenser", "reboiler"):
         energy = getattr(column.energy_streams, which)
@@ -3082,7 +2770,6 @@ def _blocks(
             )
         )
     blocks.append(Block("tags", "tags_s", tuple(tags)))
-    # step 3: the segment counts
     segments = [
         Segments(bed.hysys_name, int(bed.specs["segments"].value))
         for unit in spec.units.values()
@@ -3090,7 +2777,6 @@ def _blocks(
         for bed in unit.beds
     ]
     blocks.append(Block("segments", "segments_s", tuple(segments)))
-    # step 5's writes, in solve_order
     _skip, feeds_word, tears_word = SOLVE_ORDER_WORDS
     writes: list[Step] = []
     for word, uid in word_order:
@@ -3146,12 +2832,9 @@ def _blocks(
             )
     build = BuildReactionSet(set_name, law, run3_acceptance)
     if REACTION_SET_FIRST:
-        # step 4, the reaction set under the hold, then step 5 (row D1's order)
         blocks.append(Block("reaction_set", "reaction_set_s", (Hold(), build)))
         blocks.append(Block("writes", "writes_s", tuple(writes)))
     else:
-        # schemas section 2's order: the writes, then the reaction set, the beds' sets
-        # and the tear estimates
         first = [
             s
             for s in writes
@@ -3161,7 +2844,6 @@ def _blocks(
         later += [s for s in writes if getattr(s, "tear", False)]
         blocks.append(Block("writes", "writes_s", (Hold(), *first)))
         blocks.append(Block("reaction_set", "reaction_set_s", (build, *later)))
-    # steps 6 and 7
     blocks.append(
         Block("release", "release_s", (Release("open loop", run3_acceptance),))
     )
@@ -3181,7 +2863,6 @@ def _blocks(
         ColumnTest(column_name, tuple(column_products), run_first=True, **retry)
     )
     blocks.append(Block("final_specs", "final_specs_s", tuple(final_steps)))
-    # step 8: the recycles' settings under the hold, when there is a recycle to close
     settings: list[Step] = [Hold()] if closure else []
     for uid in closure:
         name = d0.recycles[uid].hysys_name
@@ -3210,7 +2891,6 @@ def _blocks(
         )
     if settings:
         blocks.append(Block("recycle_settings", "recycle_settings_s", tuple(settings)))
-    # step 9: each recycle closed in turn
     for i, uid in enumerate(closure):
         name = d0.recycles[uid].hysys_name
         steps: list[Step] = [] if i == 0 else [Hold()]
@@ -3241,9 +2921,6 @@ def _blocks(
     return tuple(blocks)
 
 
-# -- the reactor module's check (point 6) -------------------------------------------------
-
-
 def _finite(value: Any) -> bool:
     return (
         isinstance(value, int | float)
@@ -3255,7 +2932,6 @@ def _finite(value: Any) -> bool:
 def _state(
     reads: Mapping[str, Any], name: str, density: bool
 ) -> Mapping[str, Any] | str:
-    """A stream's read state, or why it cannot be used (a value that was not read)."""
     state = reads.get(name)
     if not isinstance(state, Mapping):
         return f"no read of {name!r}"
@@ -3273,8 +2949,6 @@ def _state(
 
 
 def _z(state: Mapping[str, Any]) -> float:
-    """Z = P / (rho R T) from a stream's pressure (kPa), temperature (C) and molar
-    density (kgmole/m3)."""
     return state["P_kPa"] / (
         state["molar_density"] * reactor.R_GAS * (state["T_C"] + 273.15)
     )
@@ -3287,13 +2961,6 @@ def reactor_check(
     *,
     band: Band = REACTOR_CHECK_BAND,
 ) -> dict[str, Any]:
-    """Each bed's exit against ``reactor.solve_bed`` at the inlet as read (point 6).
-
-    ``reads`` maps a stream's name to ``{T_C, P_kPa, flows}`` (kgmole/h by component)
-    and, on the concentration basis, ``molar_density`` (kgmole/m3): then A is multiplied
-    by Zbar^-n, Zbar the mean Z at the bed's inlet and outlet (probe 14's part 0). The
-    result is recorded and never stops the build; ``passed`` is False on any mismatch
-    outside ``band``, on a read that is missing and on an error of the module."""
     rows = []
     passed = True
     stoichiometry = dict(zip(law.reactants, law.stoichiometry, strict=True))
@@ -3366,11 +3033,7 @@ def reactor_check(
     return {"band": band._asdict(), "basis": law.basis, "beds": rows, "passed": passed}
 
 
-# -- the match report (point 7) ---------------------------------------------------------------
-
-
 def _components(snapshot: Mapping[str, Any]) -> list[str]:
-    """The snapshot's component order, or the components its streams' flows name."""
     order = snapshot.get("components")
     if isinstance(order, list | tuple) and order:
         return [str(c) for c in order]
@@ -3382,8 +3045,6 @@ def _components(snapshot: Mapping[str, Any]) -> list[str]:
 
 
 def _named_in(keys: Iterable[str]) -> dict[str, list[str]]:
-    """The beds, streams and duties that readings keyed as :func:`listed_readings`
-    name."""
     found: dict[str, list[str]] = {"bed_exit_T_C": [], "stream": [], "duty_kW": []}
     for key in keys:
         rule, _sep, rest = str(key).partition(":")
@@ -3403,11 +3064,6 @@ def _named_in(keys: Iterable[str]) -> dict[str, list[str]]:
 def listed_readings(
     snapshot: Mapping[str, Any], oracle_keys: Iterable[str] = ()
 ) -> tuple[str, ...]:
-    """The readings of :data:`MATCH_READINGS`, in its order, expanded over D1's snapshot
-    and the oracle's readings: the conversion, each bed's exit, every stream's T, P, flow
-    and component flows (over the snapshot's components), every duty. A bed, a stream or
-    a duty on one side only is listed too, so that it fails as missing. Each is a path
-    into the flat readings of :func:`snapshot_readings`."""
     extra = _named_in(oracle_keys)
     beds = dict.fromkeys([*(snapshot.get("beds") or {}), *extra["bed_exit_T_C"]])
     streams = dict.fromkeys([*(snapshot.get("streams") or {}), *extra["stream"]])
@@ -3435,7 +3091,6 @@ def listed_readings(
 
 
 def snapshot_readings(snapshot: Mapping[str, Any]) -> dict[str, float | None]:
-    """D1's snapshot as flat readings, keyed as :func:`listed_readings` names them."""
     out: dict[str, float | None] = {"conversion": snapshot.get("conversion")}
     for bed, state in (snapshot.get("beds") or {}).items():
         out[f"bed_exit_T_C:{bed}"] = (state or {}).get("outlet_T_C")
@@ -3464,17 +3119,6 @@ def match_report(
     observed_bed_sets: Mapping[str, str] | None = None,
     expected_bed_sets: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
-    """The match of D1's base case against the oracle, on plain values (point 7).
-
-    ``oracle`` holds the oracle's readings and ``tolerances`` each reading's tolerance,
-    both keyed as :func:`listed_readings` (the adapter to P16's record waits for it).
-    The verdict is ``pass`` only when each listed reading is present on both sides and
-    within its tolerance, the reaction set agrees and the reactor check passed. A listed
-    reading D1 has no value for gives ``failed``, also while the record is absent; one
-    with no tolerance gives ``waits`` while the record is absent and ``failed`` once it
-    exists; one the oracle has no value for gives ``failed``. ``not_compared`` lists the
-    oracle's readings off the list. Run 6 supplies both bed-set mappings and
-    distinguishes a missing comparison from a complete measured mismatch."""
     if (observed_bed_sets is None) != (expected_bed_sets is None):
         raise ValueError("supply both the observed and expected bed sets")
     mine = snapshot_readings(snapshot)
@@ -3563,7 +3207,6 @@ def match_report(
         verdict = "waits"
     else:
         verdict = "pass"
-    # the bench module holds the record's path (it imports this module, so not at the top)
     from .specification_exec import oracle_record_path
 
     return {
@@ -3582,18 +3225,9 @@ def match_report(
     }
 
 
-# -- the adapter to the oracle's record (point 7: "waits for the record") ------------------
-
 ORACLE_TOLERANCE_SET = "tightened"
-"""The set of part 8 of the oracle's record whose statistic is each reading's tolerance:
-``"tightened"``, all six sensitivities of both recycles at 1 (the record's
-``notes.tolerance``), the base case's sensitivity of :data:`MATCH_TOLERANCE_STATISTIC`."""
 
 ORACLE_STATISTIC_FIELD = "max_abs_from_oracle"
-"""The field of a reading in part 8 of the record that :data:`MATCH_TOLERANCE_STATISTIC`
-names: the largest distance from the oracle's own value (the record's
-``acceptance_tolerance.how``). The oracle's value is the reading's ``oracle`` field, the
-reading on reopening, that each distance is measured from."""
 
 ORACLE_LAW_MEMBERS: Mapping[str, str] = MappingProxyType(
     {
@@ -3605,9 +3239,6 @@ ORACLE_LAW_MEMBERS: Mapping[str, str] = MappingProxyType(
         "beta_reverse": "ReverseTemperatureExponent",
     }
 )
-"""The six Arrhenius members of the law as the record read it before the save
-(``basis.R-101.catalytic_reaction_as_read.before_save.reaction``, the set the record
-names for the comparison), by the key of :meth:`HysysLaw.as_json`."""
 
 ORACLE_LAW_VECTORS: Mapping[str, str] = MappingProxyType(
     {
@@ -3616,11 +3247,6 @@ ORACLE_LAW_VECTORS: Mapping[str, str] = MappingProxyType(
         "reverse_orders": "ComponentReverseOrderValue",
     }
 )
-"""The law's vectors in the same read, in the order of the reactants the record wrote
-(``law_written_values.reactants``, the base component first). With them and
-:data:`ORACLE_LAW_MEMBERS`, the reactants, the base component, the basis, its units and
-the phase are compared: run plan section 4's "its reaction, orders, basis and Arrhenius
-parameters"."""
 
 _STREAM_SUFFIXES: tuple[tuple[str, str], ...] = (
     ("/T_C", "T_C"),
@@ -3630,12 +3256,6 @@ _STREAM_SUFFIXES: tuple[tuple[str, str], ...] = (
 
 
 class OracleInputs(NamedTuple):
-    """What the match takes from the oracle's record: the oracle's readings and their
-    tolerances keyed as :func:`listed_readings`, the law on the keys the record holds,
-    the record keys that map to no reading of D1's list (they are not compared), and the
-    readings whose value or tolerance D1 cannot use (each then fails the match as having
-    no tolerance, as point 7 has it)."""
-
     readings: dict[str, float]
     tolerances: dict[str, float]
     law: dict[str, Any]
@@ -3644,8 +3264,6 @@ class OracleInputs(NamedTuple):
 
 
 def _reading_key(key: str, components: Sequence[str]) -> str | None:
-    """D1's key of one flat key of the record (its ``notes.flat_keys``): a stream's name
-    may hold '/', so a key is split by its known prefix and suffix."""
     if key == "conversion":
         return "conversion"
     if key.startswith("duty/") and len(key) > len("duty/"):
@@ -3680,15 +3298,6 @@ def _number_at(value: Any, where: str, problems: list[str]) -> float | None:
 
 
 def oracle_match_inputs(record: Mapping[str, Any]) -> OracleInputs:
-    """The adapter to the oracle's record (point 7): each reading of part 8's
-    :data:`ORACLE_TOLERANCE_SET`, keyed as :func:`listed_readings`, with its ``oracle``
-    value and its :data:`ORACLE_STATISTIC_FIELD` as the tolerance; and the law as the
-    record read it before the save. A reading whose value or tolerance is not a finite
-    number (a negative tolerance too) is listed in ``bad`` and left out, so that it
-    fails the match. Raises :class:`SpecificationError` naming every problem of the
-    record's form: part 8 missing (a record whose part 8 did not complete holds no
-    tolerances: the record's ``notes.tolerance``), the components, a stream reading
-    that maps to no reading of D1's (a component or a suffix D1 does not know), the law."""
     problems: list[str] = []
     if not isinstance(record, Mapping):
         raise SpecificationError("the oracle's record must be a JSON object")
@@ -3755,18 +3364,12 @@ def oracle_match_inputs(record: Mapping[str, Any]) -> OracleInputs:
 
 
 def _whole(value: Any, where: str, problems: list[str]) -> Any:
-    # The archived probe JSON stores enum codes as integers; -32767 is unknown.
     if not isinstance(value, int) or not _is_law_code(value):
         problems.append(f"{where}: is not a known whole number ({value!r})")
     return value
 
 
 def _oracle_law(record: Mapping[str, Any], problems: list[str]) -> dict[str, Any]:
-    """The law as the record read it before the save (``before_save.reaction``, the set
-    it names for run 3's comparison): :data:`ORACLE_LAW_MEMBERS`,
-    :data:`ORACLE_LAW_VECTORS` in the order of ``law_written_values.reactants``, the
-    reactants and the base component (the first), the basis's name, code and units, and
-    the phase."""
     root = "basis.R-101.catalytic_reaction_as_read"
     node: Any = record
     for part in ("basis", "R-101", "catalytic_reaction_as_read"):
@@ -3816,17 +3419,9 @@ def _oracle_law(record: Mapping[str, Any], problems: list[str]) -> dict[str, Any
     return law
 
 
-# -- run 3's caller: the arguments of basis_check.validate (point 8) ---------------------
-
-
 def validator_arguments(
     plan: D1Plan, *, lookup: gate.Lookup, operations: Mapping[str, Any]
 ) -> dict[str, Any]:
-    """The plain keyword arguments of ``basis_check.validate`` (point 8): the beds' void
-    fractions, no range reads (cs4's only set has ``fitted_range`` unknown), the d0
-    record, the case read back after the reopen (``operations``, from run 3's caller) and
-    the live reader of the gate. Run 3's caller adds ``basis``, ``register`` and
-    ``inputs`` and makes the call inside one ``session.deadline``."""
     return {
         "void_fractions": spec_manifest.void_fractions(plan.spec),
         "range_reads": None,

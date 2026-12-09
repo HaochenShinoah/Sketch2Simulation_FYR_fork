@@ -29,18 +29,11 @@ __all__ = [
 
 
 class ProblemError(ValueError):
-    """A point an analytic problem refuses: wrong shape or a value that is not finite."""
+    pass
 
 
 @dataclass(frozen=True)
 class AnalyticProblem:
-    """A published test function on its published box, minimized.
-
-    ``function`` maps an ``(n, d)`` array of points in the problem's own domain to an
-    ``(n,)`` array of values; :meth:`__call__` checks the shape first and also takes one
-    point of shape ``(d,)``, for which it returns a float.
-    """
-
     name: str
     lower: tuple[float, ...]
     upper: tuple[float, ...]
@@ -61,7 +54,6 @@ class AnalyticProblem:
 
     @property
     def dim(self) -> int:
-        """The number of variables."""
         return len(self.lower)
 
     def _points(self, x: object) -> tuple[np.ndarray, bool]:
@@ -79,28 +71,22 @@ class AnalyticProblem:
         return array, single
 
     def __call__(self, x: object) -> np.ndarray | float:
-        """The function's value at one point ``(d,)`` or at ``n`` points ``(n, d)``."""
         array, single = self._points(x)
         values = self.function(array)
         return float(values[0]) if single else values
 
     def from_unit(self, u: object) -> np.ndarray:
-        """Map points of the unit cube ``[0, 1]^d`` onto the problem's box."""
         array, single = self._points(u)
         lower, upper = np.asarray(self.lower), np.asarray(self.upper)
         mapped = lower + array * (upper - lower)
         return mapped[0] if single else mapped
 
     def to_unit(self, x: object) -> np.ndarray:
-        """Map points of the problem's box onto the unit cube (the inverse of
-        :meth:`from_unit`)."""
         array, single = self._points(x)
         lower, upper = np.asarray(self.lower), np.asarray(self.upper)
         mapped = (array - lower) / (upper - lower)
         return mapped[0] if single else mapped
 
-
-# -- Branin ---------------------------------------------------------------------------------
 
 _BRANIN_B = 5.1 / (4.0 * math.pi**2)
 _BRANIN_C = 5.0 / math.pi
@@ -110,8 +96,6 @@ _BRANIN_T = 1.0 / (8.0 * math.pi)
 
 
 def branin(x: np.ndarray) -> np.ndarray:
-    """Branin on ``(n, 2)`` points: ``(x2 - b x1^2 + c x1 - r)^2 + s (1 - t) cos(x1) + s``
-    with ``b = 5.1 / (4 pi^2)``, ``c = 5 / pi``, ``r = 6``, ``s = 10``, ``t = 1 / (8 pi)``."""
     x1, x2 = x[:, 0], x[:, 1]
     term = x2 - _BRANIN_B * x1**2 + _BRANIN_C * x1 - _BRANIN_R
     return term**2 + _BRANIN_S * (1.0 - _BRANIN_T) * np.cos(x1) + _BRANIN_S
@@ -126,10 +110,7 @@ BRANIN = AnalyticProblem(
     source="Surjanovic & Bingham, branin.html; BoTorch 0.18.1 synthetic.Branin",
     function=branin,
 )
-"""Branin on ``[-5, 10] x [0, 15]``: three global minimizers, minimum 0.397887."""
 
-
-# -- Hartmann -------------------------------------------------------------------------------
 
 _HARTMANN_ALPHA = np.array([1.0, 1.2, 3.0, 3.2])
 _HARTMANN_A = {
@@ -168,8 +149,6 @@ _HARTMANN_P = {
 
 
 def hartmann(x: np.ndarray) -> np.ndarray:
-    """Hartmann on ``(n, d)`` points, d = 3 or 6:
-    ``-sum_i alpha_i exp(-sum_j A_ij (x_j - P_ij)^2)``."""
     d = x.shape[1]
     if d not in _HARTMANN_A:
         raise ProblemError(f"hartmann is defined here for d = 3 or 6, not {d}")
@@ -187,7 +166,6 @@ HARTMANN3 = AnalyticProblem(
     source="Surjanovic & Bingham, hart3.html; BoTorch 0.18.1 synthetic.Hartmann(dim=3)",
     function=hartmann,
 )
-"""Hartmann in 3 dimensions on ``[0, 1]^3``: minimum -3.86278."""
 
 HARTMANN6 = AnalyticProblem(
     name="hartmann6",
@@ -198,9 +176,7 @@ HARTMANN6 = AnalyticProblem(
     source="Surjanovic & Bingham, hart6.html; BoTorch 0.18.1 synthetic.Hartmann(dim=6)",
     function=hartmann,
 )
-"""Hartmann in 6 dimensions on ``[0, 1]^6``: minimum -3.32237."""
 
 PROBLEMS: dict[str, AnalyticProblem] = {
     p.name: p for p in (BRANIN, HARTMANN3, HARTMANN6)
 }
-"""The analytic problems by name."""

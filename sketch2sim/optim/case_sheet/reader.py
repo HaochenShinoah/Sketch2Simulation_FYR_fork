@@ -22,14 +22,10 @@ WORKBOOK = "workbook"
 _DATES = (datetime.datetime, datetime.date, datetime.time, datetime.timedelta)
 _FORMAT_NOISE = re.compile(r'"[^"]*"|\\.|_.|\*.|\[[^\]]*\]')
 _FIRST_CUSTOM_FORMAT = 164
-"""The first id of a number format that a workbook defines itself (ECMA-376, 18.8.30)."""
 _LAST_COLUMN = 16384
 
 
 def misleading_format(number_format: str | None) -> bool:
-    """Whether a number format shows a number other than the cell holds it: as a percent,
-    scaled by a thousand, or not at all (an empty section of the format hides its
-    numbers)."""
     if not number_format or number_format == "General":
         return False
     stripped = _FORMAT_NOISE.sub("", number_format)
@@ -44,15 +40,12 @@ def misleading_format(number_format: str | None) -> bool:
                 continue
             before = section[i - 1] if i > 0 else ""
             after = section[i + 1] if i + 1 < len(section) else ""
-            # a comma between two digit places groups thousands; any other scales
             if not (before and before in "0#?" and after and after in "0#?"):
                 return True
     return False
 
 
 def _unknown_builtin(cell: Any) -> bool:
-    # a built-in format id that openpyxl has no code for reads as 'General'; Excel uses
-    # such ids for the date and time formats of East Asian and Thai locales
     style = getattr(cell, "_style", None)
     fmt_id = getattr(style, "numFmtId", 0)
     return fmt_id < _FIRST_CUSTOM_FORMAT and fmt_id not in BUILTIN_FORMATS
@@ -83,9 +76,6 @@ def _hidden_columns(ws: Worksheet) -> set[int]:
 
 
 def _held_cells(ws: Worksheet) -> list[Any]:
-    """The cells that the file holds, by row and then by column. openpyxl keeps them in a
-    mapping by (row, column); walking the used range instead would make a cell object for
-    every empty place of it."""
     held = ws._cells  # noqa: SLF001 - the one way to read only the cells that exist
     return [held[key] for key in sorted(held)]
 
@@ -116,7 +106,6 @@ def _read_sheet(ws: Worksheet, sheet: cat.Sheet) -> tuple[Table, list[Problem]]:
     for column in sheet.columns:
         if column.name not in letters:
             problems.append(Problem("missing_column", sheet=name, where=column.name))
-            # its cells read as empty; the address of its place lies past the table
             letters[column.name] = get_column_letter(min(_LAST_COLUMN, width + 1 + len(letters)))
     for index in sorted(_hidden_columns(ws) & set(header)):
         problems.append(Problem("hidden", sheet=name, cell=f"{get_column_letter(index)}1"))
@@ -144,10 +133,6 @@ def _read_sheet(ws: Worksheet, sheet: cat.Sheet) -> tuple[Table, list[Problem]]:
 
 def read_workbook(source: str | Path | bytes,
                   sheets: tuple[cat.Sheet, ...] = cat.SHEETS) -> tuple[dict[str, Table], list[Problem]]:
-    """The tables of a workbook (a path, or the bytes of an .xlsx file) of the catalogue
-    ``sheets`` (the case workbook's by default) and the problems of its form. A file that
-    cannot be read, or that is not a workbook that openpyxl reads, gives no table and one
-    problem."""
     try:
         data = source if isinstance(source, bytes) else Path(source).read_bytes()
     except OSError:
@@ -155,7 +140,6 @@ def read_workbook(source: str | Path | bytes,
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            # from memory, so that openpyxl does not judge the file by its name
             wb = load_workbook(io.BytesIO(data), data_only=False, keep_links=False, rich_text=False)
     except Exception:  # noqa: BLE001 - every file that openpyxl cannot read is refused alike
         return {}, [Problem("not_xlsx", file=WORKBOOK, where="file")]

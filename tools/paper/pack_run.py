@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-if __package__ in (None, ""):  # run as a file: make ``tools.paper`` importable
+if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.paper import audit_no_cs4  # noqa: E402  (its token list names the protected cases)
@@ -23,20 +23,16 @@ FORMAT = "s2s-run-folder-sha256-1"
 READABLE_FORMATS = (FORMAT, "r-s1-run-folder-sha256-1")
 EXIT_DONE, EXIT_DIFFERENT, EXIT_REFUSED = 0, 1, 2
 TEST_RUN_PATTERNS = ("new_test_*", "c_test*")
-"""The run folders of a test attempt (RULES.md section 4: runs\\new_test_*, runs\\c_test*)."""
 TEST_SETS_FOLDER = "test sets"
-"""A folder of this name holds test inputs (RULES.md rule 15); nothing under it is packed."""
 KEY_PREFIX, KEY_SUFFIX = ".env", ".env"
-"""Key files and folders (``.env``, ``.env.local``, ``.envrc``, ``x.env``) are never packed."""
 CASE_PATTERNS = ("*.hsc", "*.bk[0-9]*")
-"""HYSYS cases and their backups: left out of the archive with ``--hsc hash-only``."""
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
 CHUNK = 1 << 20
 REPO = Path(__file__).resolve().parents[2]
 
 
 class Refused(Exception):
-    """A refusal (exit 2)."""
+    pass
 
 
 def _inside(path: Path, folder: Path) -> bool:
@@ -65,7 +61,6 @@ def _is_link(path: Path) -> bool:
 
 
 def _forbidden_name(name: str) -> str | None:
-    """Why a folder of this name is never packed or written into, or None."""
     low = name.lower()
     if low == TEST_SETS_FOLDER:
         return f"a folder named '{TEST_SETS_FOLDER}' (test inputs)"
@@ -77,7 +72,6 @@ def _forbidden_name(name: str) -> str | None:
 
 
 def check_place(path: Path, what: str) -> None:
-    """Refuse a path that lies in a forbidden place (any part of its absolute path)."""
     for part in path.resolve().parts:
         reason = _forbidden_name(part)
         if reason:
@@ -85,7 +79,6 @@ def check_place(path: Path, what: str) -> None:
 
 
 def _in_git_repository(path: Path) -> Path | None:
-    """The folder at or above ``path`` that holds a ``.git`` entry, or None."""
     for folder in [path.resolve(), *path.resolve().parents]:
         if (folder / ".git").exists():
             return folder
@@ -93,7 +86,6 @@ def _in_git_repository(path: Path) -> Path | None:
 
 
 def check_folder(run: Path) -> None:
-    """Refuse a run folder that must never be read for packing (see the module's docstring)."""
     if not run.is_dir():
         raise Refused(f"the run folder {run} is not a folder")
     if _is_link(run):
@@ -102,8 +94,6 @@ def check_folder(run: Path) -> None:
 
 
 def folder_files(run: Path, protected: set[str]) -> list[str]:
-    """Every file of the run folder, relative, "/" as separator, sorted. Refuses a link, a
-    forbidden folder at any depth, a key file and a copy of a protected case."""
     found: list[str] = []
     for dirpath, dirnames, filenames in os.walk(run, followlinks=False):
         here = Path(dirpath)
@@ -163,8 +153,6 @@ def _member(rel: str) -> zipfile.ZipInfo:
 
 
 def _write_archive(run: Path, members: list[str], hashes: dict[str, str], archive: Path) -> None:
-    """Write the archive through a temporary file; each member is hashed while it is written
-    and must equal the list's hash (a file that changed since it was listed refuses)."""
     temporary = archive.with_name(archive.name + ".tmp")
     if temporary.exists():
         raise Refused(f"the temporary file {temporary} exists already (an earlier run stopped?)")
@@ -185,7 +173,6 @@ def _write_archive(run: Path, members: list[str], hashes: dict[str, str], archiv
 
 
 def pack(run: Path, list_path: Path, archive_dir: Path | None = None, hsc: str = "whole") -> dict[str, Any]:
-    """Write the list (and the archive when ``archive_dir`` is given); return the list."""
     check_folder(run)
     check_place(list_path, "list")
     if _inside(list_path, run):
@@ -256,7 +243,6 @@ def read_list(path: Path) -> dict[str, Any]:
 
 
 def check_archive(record: dict[str, Any], archive: Path) -> list[str]:
-    """The differences between an archive and its list (empty when equal)."""
     problems: list[str] = []
     if not archive.is_file():
         raise Refused(f"the archive {archive} does not exist")
@@ -300,8 +286,6 @@ def check_archive(record: dict[str, Any], archive: Path) -> list[str]:
 
 
 def check_run_folder(record: dict[str, Any], run: Path) -> list[str]:
-    """The differences between a folder on this machine and its list (empty when equal); the
-    folder passes the same refusals as one that is packed."""
     check_folder(run)
     present = set(folder_files(run, _protected_names()))
     expected = record["files"]

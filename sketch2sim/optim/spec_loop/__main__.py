@@ -36,7 +36,6 @@ PROTECTED = {
     "probe11_cs4_oracle.hsc": "e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60",
     "probe16_cs4_oracle.hsc": "9d5ee289261abe28edbc5327f8cddb3e477fe4bc6bd982b27445c8744636d048",
 }
-"""RULES.md section 5: the two protected cases, hashed before and after every HYSYS stage."""
 
 D0_TIMEOUTS = {
     "open_s": 120.0,
@@ -52,22 +51,11 @@ D0_TIMEOUTS = {
     "save_wait_s": 30.0,
     "close_s": 120.0,
 }
-"""D0's step bounds, which D0 has met on HYSYS: operational limits, not handbook
-values."""
 
 SESSION_START_AND_END_S = 300.0 + 10.0 + 210.0
-"""Besides D0's step bounds, the floor of a watchdog over D0: the session's start
-timeout (300 s), its wait for the new PID
-(10 s), and the worse end, a quit (Quit up to 90 s, the wait for the process to leave up
-to 90 s, then a kill and 30 s)."""
 
 
 def d0_floor(timeouts: D0Timeouts, *, fold: bool) -> dict[str, float]:
-    """Stage d0's floor: D0's step bounds (both reads counted, one column), the
-    session's start and end and, on a case with a fold, the fold's deadlines
-    (``d0_driver.fold_floor_s``; amendment 24, 24.8, item 2). It is a sum of the
-    deadlines of single calls, not a forecast: it may stand above the wall, and it
-    refuses nothing."""
     parts = {
         "d0_steps_s": timeouts.total(),
         "session_s": SESSION_START_AND_END_S,
@@ -77,14 +65,8 @@ def d0_floor(timeouts: D0Timeouts, *, fold: bool) -> dict[str, float]:
 
 
 FORK_RESERVE_S = 180.0
-"""Kept from the wall deadline for the fork stage's census after the pipeline and the end
-of its process tree (each process-table command takes up to 60 s)."""
 
 PINNED_ENV = {"S2S_HYSYS_KEEP_OPEN": "0", "S2S_STRICT_CONNECTIONS": "1"}
-"""The pipeline's environment, pinned against the shell's and ``.env``'s
-(``sketch2sim/config.py``: existing variables win over ``.env``): every script quits the
-HYSYS it started, and a connection that could not be made fails the build.
-``S2S_HSC_DIR`` is pinned to the run folder's ``fork/outputs``."""
 
 STAGES = ("fork", "d0", "loop", "all")
 EXIT = {
@@ -108,20 +90,16 @@ MARKER_NAME = re.compile(r"HYSYS_IN_USE_[A-Za-z0-9][A-Za-z0-9_.-]*\.md")
 
 
 class Refused(RuntimeError):
-    """The command refuses before any stage."""
+    pass
 
 
 class WallExit(BaseException):
-    """What a stand-in test's watchdog raises in place of ``os._exit``."""
-
     def __init__(self, code: int):
         super().__init__(code)
         self.code = code
 
 
 class _InertTimer:
-    """A test's timer that never fires by itself."""
-
     def __init__(self, seconds: float, action: Callable[[], Any]):
         self.seconds, self.action = seconds, action
         self.daemon = True
@@ -140,25 +118,17 @@ def _raise_wall_exit(code: int) -> None:
 
 @dataclass
 class Hooks:
-    """What a stand-in test hands the command for ``--fake``. The watchdog's timer never
-    fires by itself and its exit raises :class:`WallExit`, unless the test gives others."""
-
     fork_build: Callable[[RunFolder, Path, Callable[[str, dict], None]], None]
     session_factory: Callable[[Callable[[str, dict], None]], HysysSession]
     process_table: Any
     protected_dir: Path | None
-    """The protected cases' folder; None: the folder that :func:`protected_folder`
-    finds in the main checkout, as without ``--fake``."""
     protected: Mapping[str, str] = field(default_factory=lambda: dict(PROTECTED))
     timeouts: Mapping[str, float] | None = None
     timer: Callable[[float, Callable[[], None]], Any] = _InertTimer
     exit_fn: Callable[[int], Any] = _raise_wall_exit
     kill_tree: Callable[[int], Mapping[str, Any]] | None = None
     loop: Any = None
-    """The loop stage's ``stage.LoopDeps`` fields a test gives (a dict)."""
     web_wrapper: Callable[..., Any] | None = None
-    """A stand-in of C-R's ``WebWrapper`` class for ``--web``, called with the run
-    folder and ``block_case`` (:func:`web_seam`); None: C-R's own."""
 
 
 def sha256_file(path: Path) -> str:
@@ -224,9 +194,6 @@ def main_checkout(root: Path) -> Path:
 
 
 class Log:
-    """``spec_loop_log.jsonl`` of the run folder: one JSON line per event (the watchdog's
-    thread writes too, under the same lock)."""
-
     def __init__(self, path: Path, clock: Callable[[], float] = time.monotonic):
         self.path, self.clock, self.t0 = path, clock, clock()
         self.lock = threading.Lock()
@@ -240,8 +207,6 @@ class Log:
 
 
 def write_hysys_left(folder: RunFolder, record: Mapping[str, Any]) -> Path:
-    """``hysys_left.json`` at the run folder's root: a list of what may be left running,
-    never ended by this command (ask Haochen)."""
     path = folder.path / "hysys_left.json"
     entries: list[Any] = []
     if path.exists():
@@ -263,8 +228,6 @@ def write_hysys_left(folder: RunFolder, record: Mapping[str, Any]) -> Path:
 
 
 def kill_process_tree(pid: int) -> dict[str, Any]:
-    """End the fork pipeline's process tree (``taskkill /T /F``): the pipeline and the
-    generated script it runs. HYSYS, started through COM, is not in this tree."""
     try:
         done = subprocess.run(
             ["taskkill", "/T", "/F", "/PID", str(int(pid))],
@@ -281,16 +244,7 @@ def kill_process_tree(pid: int) -> dict[str, Any]:
         return {"error": f"{type(error).__name__}: {error}"}
 
 
-# -- the light gate -----------------------------------------------------------------------------
-
-
 def protected_folder(checkout: Path, names: Iterable[str]) -> Path:
-    """The protected cases' folder (``RULES.md`` section 5): the one ``results`` folder
-    one level under the checkout's ``tools`` folder that holds each name of ``names``
-    exactly once, as ``run_search``'s light gate finds them (A-S1's
-    ``default_protected``). The command names no bench folder (P-S1's count, amendment
-    28, 28.2). A name found other than once, or names in two folders, is
-    :class:`Refused`: the gate hashes one folder."""
     tools = Path(checkout) / "tools"
     folders: set[Path] = set()
     for name in names:
@@ -318,7 +272,6 @@ def protected_hashes(
 
 
 def marker_stream(marker: Path) -> str:
-    """The stream that a marker ``HYSYS_IN_USE_<stream>.md`` names."""
     return marker.name.removeprefix("HYSYS_IN_USE_").removesuffix(".md")
 
 
@@ -331,8 +284,6 @@ def marker_text(
     deadline_min: Any,
     folder: Path,
 ) -> str:
-    """The marker's text (``RULES.md`` section 5), naming the stream of the marker's own
-    name, whichever stream runs the command (R-S1's request 13 (c))."""
     return "\n".join(
         [
             f"# HYSYS in use: {stream}, the spec loop",
@@ -349,9 +300,6 @@ def marker_text(
 
 
 class Gate:
-    """The marker and the protected hashes around the stages. The marker stays, with a
-    note, while a HYSYS of the run may be left (:meth:`keep_marker`)."""
-
     def __init__(
         self,
         marker: Path,
@@ -374,10 +322,6 @@ class Gate:
         self.watchdog: Watchdog | None = None
 
     def _create_marker(self) -> None:
-        """Create the marker exclusively: a marker of the same name, kept by an earlier
-        run with its note, is never overwritten (R-S1's request 13 (c)). A marker this
-        call made and could not write is removed again: an empty marker would refuse
-        every later run (the review of request 13, item 6)."""
         self.marker.parent.mkdir(parents=True, exist_ok=True)
         try:
             handle = open(self.marker, "x", encoding="utf-8", newline="\n")
@@ -394,8 +338,6 @@ class Gate:
             raise
 
     def __enter__(self) -> Gate:
-        # made first and searched for after: of two commands that start together, at
-        # least one sees the other's marker and refuses (R-S1's request 13 (c))
         self._create_marker()
         try:
             others = sorted(
@@ -432,7 +374,6 @@ class Gate:
         self.keep.append(reason)
 
     def hashes_after(self) -> bool:
-        """The protected hashes after the stages: True when one changed or cannot be read."""
         try:
             after = protected_hashes(self.protected_dir, self.protected)
         except OSError as error:
@@ -462,7 +403,7 @@ class Gate:
 
     def __exit__(self, *exc: object) -> None:
         if self.watchdog is not None and not self.watchdog.finish():
-            self.watchdog.ended.wait(600.0)  # the watchdog fired: it owns the end
+            self.watchdog.ended.wait(600.0)
             return
         try:
             self.changed = self.hashes_after()
@@ -471,15 +412,6 @@ class Gate:
 
 
 class Watchdog:
-    """The command's wall deadline over the stages; armed once the gate is passed and
-    disarmed when the gate closes. When it fires: the fork pipeline's process tree is
-    ended; the session's own HYSYS is killed by its PID and start time, never while its
-    start is pending (a pending activation has no identity); what is or may be left
-    (that start, an own process not seen to end, a HYSYS started during the fork's
-    pipeline) goes to ``hysys_left.json`` and keeps the marker; the protected hashes are
-    checked; the end is logged and printed; then ``exit_fn`` ends the command (exit 11,
-    5 when a protected hash changed), whatever failed on the way."""
-
     def __init__(
         self,
         seconds: float,
@@ -519,7 +451,6 @@ class Watchdog:
         return self.seconds - (self.clock() - self.started)
 
     def finish(self) -> bool:
-        """Disarm; True when the watchdog has not fired (and now will not)."""
         with self.lock:
             if self.fired:
                 return False
@@ -546,19 +477,11 @@ class Watchdog:
             self.exit_fn(code)
 
     KILL_WAIT_S = 30.0
-    """How long the watchdog looks for its own HYSYS to end after its kill: the session's
-    own ``kill_wait_s`` (task 6 on HYSYS: one look 1.5 s after the kill still saw the
-    process, which had ended a few seconds later)."""
     KILL_POLL_S = 2.0
 
     def _own_gone(
         self, session: Any, pid: int, started: int
     ) -> tuple[bool, bool | None]:
-        """Kill the session's own HYSYS (the table checks its identity), then look until it
-        has ended. Returns whether it was seen to end, and the kill's result: True (ended,
-        or already gone), False (refused because its identity could not be checked, or
-        failed; logged as ``wall_kill_failed``, and the looks go on, since the process may
-        still end by itself), or None when the kill raised."""
         try:
             killed = bool(session.processes.kill(pid, started))
         except Exception as error:  # noqa: BLE001 - counted as still running
@@ -585,7 +508,7 @@ class Watchdog:
                 return False, killed
             if now.error is None:
                 if pid in now.started and now.started[pid] != started:
-                    gone = True  # another process has the PID now
+                    gone = True
                 else:
                     gone = pid not in now.running and pid not in now.unreadable
                 if gone:
@@ -685,12 +608,7 @@ class Watchdog:
         return code
 
 
-# -- the stages ---------------------------------------------------------------------------------
-
-
 def find_build_case(folder: RunFolder) -> Path:
-    """The fork's built case in ``fork/outputs``: the one ``.hsc`` that is not an
-    attempt's copy."""
     cases = sorted(
         p for p in folder.fork_output_dir.glob("*.hsc") if "_attempt" not in p.stem
     )
@@ -715,8 +633,6 @@ def write_fork_input(
     exit_code: int | None,
     written_by: str = "stage",
 ) -> Path:
-    """``fork/fork_input.json`` (``STRUCTURE.md`` 4.2): what ran the fork's pipeline on
-    which drawing, from which commit, and how it ended."""
     path = folder.path / "fork" / "fork_input.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     record = {
@@ -744,14 +660,10 @@ def run_pipeline(
     popen: Callable[..., Any] = subprocess.Popen,
     info: dict[str, Any] | None = None,
 ) -> int:
-    """The fork's pipeline in a child process, with its environment pinned; on its
-    deadline its process tree is ended."""
     outputs, logs = folder.fork_output_dir.resolve(), folder.fork_log_dir.resolve()
     env = dict(os.environ)
     env.update(PINNED_ENV)
     env["S2S_HSC_DIR"] = str(outputs)
-    # the fork's code and its key file are those of ``root`` (the fork's config.py loads
-    # .env from its working folder and its own checkout; nothing here reads it)
     env["PYTHONPATH"] = str(root)
     command = [
         sys.executable,
@@ -825,10 +737,6 @@ def stage_fork(
     root: Path,
     fork_root: Path | None = None,
 ) -> int:
-    """The fork's build. ``fork_root`` (``--fork-root``, default ``root``) is the checkout
-    from which the fork's pipeline runs (its working folder and ``PYTHONPATH``): the main
-    checkout, whose fork files are those of every branch and whose key file the fork loads
-    itself. ``fork_input.json`` records that checkout's commit."""
     fork_root = Path(fork_root or root)
     if folder.fork_output_dir.exists() and any(folder.fork_output_dir.iterdir()):
         raise Refused(
@@ -855,7 +763,7 @@ def stage_fork(
     code = EXIT["error"]
     info: dict[str, Any] = {"command": None, "exit_code": None}
     start_utc = utc()
-    code_commit = git_commit(fork_root)  # before the pipeline runs (review of task 6)
+    code_commit = git_commit(fork_root)
     try:
         if hooks is not None:
             hooks.fork_build(folder, image, log)
@@ -919,11 +827,6 @@ def _fold_on_hysys(
     log: Log,
     write_records: Callable[[Mapping[str, Any] | None], None],
 ) -> int:
-    """The fold's structure step on HYSYS (``d0_driver.make_fold``), then its record in
-    ``fold_record.json`` and in the block ``fold`` of ``d0_driver_<run_id>.json``
-    (``write_records``), whatever the outcome (amendment 20, 20.2.2, point 8). ``ok``: D0
-    runs on the folded copy. A step that failed or read back wrong is the error exit; a
-    deadline or another session error is the session exit."""
     structure: Mapping[str, Any] | None = None
     try:
         structure = d0_driver.make_fold(session, plan, timeouts=timeouts, log=log)
@@ -971,8 +874,6 @@ def stage_d0(
             loader.read_workbook(settings)
         )
         basis = d0_driver.load_basis_block(folder.path)
-        # the fold first, then every check on the folded record (amendment 20, 20.10,
-        # point 11): on a named stop no fold folder is written and no HYSYS starts
         arguments = d0_driver.d0_arguments(
             build, sheet, basis=basis, utilities=utilities, dT_min=dT_min, ir=ir
         )
@@ -984,14 +885,11 @@ def stage_d0(
         )
         return EXIT["named_stop"]
     case = find_build_case(folder)
-    # a fold: its folder with the folded step 7 and step 9 and its record now, its case
-    # after the structure step on HYSYS (20.2.2, points 6 to 8); none: nothing is written
     plan = d0_driver.prepare_fold(folder, run_id, arguments.fold, case=case, ir=ir)
     record_path = folder.path / f"d0_driver_{run_id}.json"
     driver_record = {**arguments.record(), "inputs": {"basis": basis.record()}}
 
     def write_records(structure: Mapping[str, Any] | None) -> None:
-        # the driver record and, with a fold, fold_record.json: one block in both
         if plan is not None:
             driver_record["fold"] = d0_driver.write_fold_record(plan, structure)
         record_path.write_text(
@@ -1015,8 +913,6 @@ def stage_d0(
     timeouts = D0Timeouts(
         **(hooks.timeouts if hooks and hooks.timeouts else D0_TIMEOUTS)
     )
-    # the floor with the fold's deadlines, once the fold is known (24.8, item 2):
-    # logged only; the command's line before the stages cannot know the fold
     floor: dict[str, Any] = d0_floor(timeouts, fold=plan is not None)
     left = watchdog.remaining()
     floor["wall_left_s"] = round(left, 1)
@@ -1047,7 +943,6 @@ def stage_d0(
         if code == EXIT["ok"] and plan is not None:
             code = _fold_on_hysys(session, plan, timeouts, log, write_records)
             if code == EXIT["ok"]:
-                # D0 gets the folded copy and the folded files (20.2.2, point 7)
                 try:
                     case, ir = plan.case, d0_driver.folded_ir(plan)
                 except Exception as error:  # noqa: BLE001 - logged; HYSYS still quits
@@ -1066,8 +961,6 @@ def stage_d0(
                     log=log,
                 )
             except CompletionError as error:
-                # the class and the place of the raise beside the whole text, so that the
-                # chain's public stop record names the file and the line (FIX-D0D, task 1)
                 log("d0_error", {**error_record(error), "error": str(error)})
                 code = EXIT["error"]
             except SessionError as error:
@@ -1125,17 +1018,13 @@ def stage_loop(
     from . import stage
 
     fields = dict(hooks.loop or {}) if hooks is not None else {}
-    if web is not None:  # --web: the wrapper that the command built (web_seam)
+    if web is not None:
         fields["web"] = web
     if hooks is None:
-        # a real run: B-S2's harness with --agents on; the component read through the
-        # members probe 20 verified (registry section 31); no gate (the stage no longer
-        # accepts)
         from .components import read_properties
 
         fields["properties"] = read_properties
         fields.update(dict(seam or {}))
-    # the free rounds (--free-rounds) and the book (STRUCTURE.md 6.5 and section 9)
     fields.setdefault("free_rounds", args.free_rounds)
     fields.setdefault("drawing_to_builder", bool(args.drawing_to_builder))
     fields.setdefault("book", book_of(args))
@@ -1162,9 +1051,6 @@ def stage_loop(
     if left:
         return EXIT["hysys_left"]
     return EXIT[outcome]
-
-
-# -- the command --------------------------------------------------------------------------------
 
 
 def parse(argv: Sequence[str] | None) -> argparse.Namespace:
@@ -1261,21 +1147,12 @@ def parse(argv: Sequence[str] | None) -> argparse.Namespace:
 
 
 def book_of(args: argparse.Namespace) -> str:
-    """``"open"`` when either switch of an open-book run is on, else ``"closed"``."""
     return "open" if args.drawing_to_builder or args.web else "closed"
 
 
 def agent_seam(
     folder: RunFolder, *, live: bool, book: str = "closed"
 ) -> dict[str, Any]:
-    """B-S2's harness for the reader, the values call and the builder's free rounds
-    (``--agents on``): its ``run_agent`` and one ``AgentContext`` that logs into
-    ``<run folder>/agents``, with ``book`` ``"open"`` in an open-book run (then, and only
-    then, the harness lets the builder send the drawing). ``--live-llm`` asks for live
-    calls; the harness makes them only when its own environment switch is on as well.
-    ``builder_try_s``: the harness pin's ``deadline_s`` for ``builder``, the free rounds'
-    try length (R39; ``stage.builder_try_s``). Refused when the harness, or its pin read,
-    is not on the branch."""
     try:
         from ..agents import _harness
     except ImportError as error:
@@ -1300,16 +1177,6 @@ def agent_seam(
 
 
 def web_seam(folder: RunFolder, block_case: Path, hooks: Hooks | None = None) -> Any:
-    """The web wrapper of an open-book run (``--web``; amendment 22, 22.6): C-R's
-    ``WebWrapper`` over the run folder with both parts of the web block list, the
-    general part (``web_block_general.txt``, the wrapper's own default) and the case
-    part ``block_case`` (``--web-block-case``); its transport the endpoint's web search
-    (C-R's ``EndpointTransport``, live only with the live switch and never under
-    pytest). The wrapper writes ``web/block_list.json`` when it starts. A part that it
-    refuses (``BlockListRefused``: missing, unreadable or not well formed; its text
-    names the part and the line, never an entry) is :class:`Refused`, as is a tree
-    without the wrapper. A stand-in test gives ``hooks.web_wrapper``, called as the
-    class is, without a transport."""
     if hooks is not None and hooks.web_wrapper is not None:
         make: Callable[..., Any] = hooks.web_wrapper
         extra: dict[str, Any] = {}
@@ -1332,8 +1199,6 @@ def web_seam(folder: RunFolder, block_case: Path, hooks: Hooks | None = None) ->
 
 
 def check_folder_ties(folder: RunFolder, entry: dict[str, Any]) -> None:
-    """A run folder holds one case built from one drawing: the first accepted entry of its
-    ``command.jsonl`` sets them. Another answer sheet is recorded in ``entry``."""
     path = folder.path / "command.jsonl"
     if not path.exists():
         return
@@ -1439,8 +1304,6 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
         "stage": args.stage,
         "fake": bool(args.fake),
         "commit": git_commit(root),
-        # the code that runs (RULES.md section 6: a run whose path is not under its
-        # folder does not count)
         "sketch2sim_file": _sketch2sim_file(),
         "account": args.account,
         "deadline_min": args.deadline_min,
@@ -1479,8 +1342,6 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
             else None
         )
         if args.stage in ("d0", "all"):
-            # before the fork stage no fold is known: stage d0 logs the floor with a
-            # fold's deadlines (its line d0_floor)
             floor = d0_floor(
                 D0Timeouts(
                     **(hooks.timeouts if hooks and hooks.timeouts else D0_TIMEOUTS)
@@ -1492,17 +1353,12 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
                 entry["wall_below_d0_floor"] = (
                     "the wall deadline may end a slow D0 before a step's own deadline does"
                 )
-        # the protected cases' folder, found before the marker: a stand-in's, or the
-        # one that protected_folder finds in the main checkout (the command names no
-        # bench folder: P-S1's count, amendment 28, 28.2)
         protected = hooks.protected if hooks else PROTECTED
         protected_dir = (
             hooks.protected_dir
             if hooks and hooks.protected_dir is not None
             else protected_folder(main_checkout(root), protected)
         )
-        # the web wrapper with both parts of the block list, the last check before the
-        # marker: a part that it refuses refuses the command (amendment 22, 22.6)
         web = web_seam(folder, args.web_block_case, hooks) if args.web else None
     except (Refused, answer_sheet.AnswerFormatError, OSError, ValueError) as error:
         entry["refused"] = f"{type(error).__name__}: {error}"
@@ -1537,8 +1393,6 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
             log("wall_deadline_armed", {"seconds": deadline_s})
 
             def changed_before_next(code: int, stage: str) -> int:
-                # RULES.md section 5: hashed after every HYSYS stage; with --stage all a
-                # change ends the command before the next stage starts (REVIEW_C's R17)
                 if code != EXIT["ok"] or args.stage != "all":
                     return code
                 if not gate.hashes_after():

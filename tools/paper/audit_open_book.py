@@ -20,8 +20,6 @@ from typing import Any
 FORMAT = "s2s-open-book-audit-1"
 EXIT_PASS, EXIT_FAIL, EXIT_REFUSED = 0, 1, 2
 MIN_SIG_OTHER = 2
-"""Check (c) compares a page number and a written number only at 2 significant digits or
-more (a page prints many small numbers)."""
 METHOD = (
     "page text: the saved bytes as UTF-8 (bad bytes replaced), with script and style blocks "
     "and every tag removed and HTML entities undone; a page number is a number in that text "
@@ -62,7 +60,7 @@ _CARRIED_HOST = re.compile(
 
 
 class Refused(Exception):
-    """A run folder that cannot be read (exit 2)."""
+    pass
 
 
 @dataclass
@@ -103,8 +101,6 @@ def _sha256(data: bytes) -> str:
 
 
 def _page_key(page_file: str) -> str:
-    """A logged ``page_file`` as a path under ``web/pages/`` (with or without the prefixes
-    ``web/`` and ``pages/``)."""
     key = page_file.replace("\\", "/").lstrip("/")
     for prefix in ("web/", "pages/"):
         if key.startswith(prefix):
@@ -123,7 +119,6 @@ def page_text(data: bytes) -> str:
 
 
 def page_numbers(text: str) -> list[tuple[Decimal, int]]:
-    """Each number of a page text with its significant digits as printed."""
     out = []
     for match in _PAGE_NUMBER.finditer(text):
         printed = match.group(0).replace(",", "")
@@ -144,14 +139,10 @@ def _round_sig(value: Decimal, digits: int, rounding: str = ROUND_HALF_EVEN) -> 
 
 
 def _equal_at(a: Decimal, b: Decimal, digits: int) -> bool:
-    """Equal when both are rounded to ``digits`` significant digits, half even or half up."""
     return any(_round_sig(a, digits, r) == _round_sig(b, digits, r) for r in (ROUND_HALF_EVEN, ROUND_HALF_UP))
 
 
 def written_digits(value: Decimal) -> int:
-    """The significant digits of a written number in its shortest form: zeros at the end of
-    a fraction do not count, zeros at the end of an integer do (37.0 has 2, 1200 has 4, 0.05
-    has 1)."""
     _, digits, exponent = value.as_tuple()
     kept = list(digits)
     if isinstance(exponent, int):
@@ -164,8 +155,6 @@ def written_digits(value: Decimal) -> int:
 
 
 def _numbers_of(value: Any) -> list[Decimal] | None:
-    """The numbers of a written value (a number, or a list or mapping of numbers); None
-    for a text value (and for a number that is not finite)."""
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
@@ -186,15 +175,11 @@ def _numbers_of(value: Any) -> list[Decimal] | None:
 
 
 def holds(numbers: Sequence[tuple[Decimal, int]], written: Decimal) -> bool:
-    """(b): the page prints a number with at least the written number's significant digits
-    that equals it at the written number's digits."""
     k = written_digits(written)
     return any(d >= k and _equal_at(n, written, k) for n, d in numbers)
 
 
 def equal_at_fewer(numbers: Sequence[tuple[Decimal, int]], written: Decimal, min_digits: int = MIN_SIG_OTHER) -> bool:
-    """(c): a page number equals the written number at the smaller of their two counts of
-    significant digits, which is at least ``min_digits``."""
     w = written_digits(written)
     return any(min(d, w) >= min_digits and _equal_at(n, written, min(d, w)) for n, d in numbers)
 
@@ -214,10 +199,7 @@ class Page:
     text: str
     numbers: list[tuple[Decimal, int]]
     fetched: bool = False
-    """A fetch line (one with ``url``, not ``query``) that reads ``blocked`` false agrees with
-    the page by hash: the only kind of page that a value of origin web may name (check b)."""
     result_list: bool = False
-    """A search line (one with ``query``) names the page: a search's saved result list."""
 
 
 def _is_fetch(line: Mapping[str, Any]) -> bool:
@@ -225,9 +207,6 @@ def _is_fetch(line: Mapping[str, Any]) -> bool:
 
 
 def result_list_text(data: bytes) -> str:
-    """The text that a search's saved result list prints: its hits' titles and snippets. The
-    query is the model's own words and ``via`` the wrapper's record of how it searched; neither
-    is a page of the web. A list that cannot be read as ``{"hits": [...]}`` is read whole."""
     try:
         listing = json.loads(data.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
@@ -242,27 +221,22 @@ def result_list_text(data: bytes) -> str:
     return page_text("\n".join(shown).encode("utf-8"))
 
 
-# -- (f) the web block list (amendment 22, 22.6) ------------------------------------------------
-
-
 @dataclass(frozen=True)
 class BlockEntry:
     line: int
-    kind: str  # host, label, prefix, text or none
-    value: str  # normalized
+    kind: str
+    value: str
 
 
 @dataclass
 class BlockPart:
     name: str
-    kind: str  # general or case
+    kind: str
     sha256: str
     entries: list[BlockEntry]
 
 
 def _unquote(text: str, plus: bool = False) -> str:
-    """Percent-encoding undone until nothing changes (at most five rounds); with ``plus``,
-    "+" reads as a space (a query)."""
     for _ in range(5):
         done = urllib.parse.unquote_plus(text) if plus else urllib.parse.unquote(text)
         if done == text:
@@ -272,14 +246,10 @@ def _unquote(text: str, plus: bool = False) -> str:
 
 
 def _squash(text: str) -> str:
-    """Lower case, every run of white space (a no-break space included) as one space."""
     return " ".join(text.replace("\u00a0", " ").split()).lower()
 
 
 def _clean_host(raw: str) -> str | None:
-    """A host in its ASCII form, lower case, without a final dot or a leading ``www.``; None
-    when it is not a host name or an IP address (an IDN is encoded first, full-width and
-    ideographic dots read as dots)."""
     host = unicodedata.normalize("NFKC", _unquote(raw))
     for dot in ("\u3002", "\uff0e", "\uff61"):
         host = host.replace(dot, ".")
@@ -299,8 +269,6 @@ def _clean_host(raw: str) -> str | None:
 
 
 def _clean_path(path: str) -> str:
-    """A decoded path in lower case with repeated slashes, "." and ".." resolved; "/" at
-    least; a final slash kept."""
     segments: list[str] = []
     for segment in _unquote(path).lower().split("/"):
         if segment in ("", "."):
@@ -315,11 +283,8 @@ def _clean_path(path: str) -> str:
 
 
 def normalize_address(url: str) -> tuple[str, str] | None:
-    """``(host, key)`` of an address, or None when it cannot be checked. The key is the host
-    (with a port other than 80 and 443), the resolved path and the decoded query, in lower
-    case; http and https alike; a fragment is dropped."""
     text = url.strip()
-    if re.match(r"(?i)https?:/(?!/)", text):  # one slash after the scheme, as a merged path gives
+    if re.match(r"(?i)https?:/(?!/)", text):
         text = text.replace(":/", "://", 1)
     try:
         parts = urllib.parse.urlsplit(text)
@@ -337,10 +302,6 @@ def normalize_address(url: str) -> tuple[str, str] | None:
 
 
 def read_block_part(path: Path) -> BlockPart:
-    """One part of the web block list, format ``s2s-web-block-1``; a malformed part is
-    refused, naming only the line number (never an entry). A comment is a whole line whose
-    first character is "#"; a "#" inside an entry belongs to the entry, and an entry
-    followed by a comment is malformed."""
     try:
         data = path.read_bytes()
         text = data.decode("utf-8")
@@ -396,9 +357,6 @@ _FILE_ENDINGS = frozenset("html htm shtml php asp aspx jsp cgi pdf json xml txt 
 
 
 def _carried(url: str) -> list[str]:
-    """Addresses carried in another's path or query: anything in the decoded path and query
-    that reads as a host name (a final label of letters that is not a file ending), with or
-    without a scheme, after a slash, an "=" or a word and a colon (such as "cache:")."""
     try:
         parts = urllib.parse.urlsplit(url.strip())
     except ValueError:
@@ -414,13 +372,10 @@ def _carried(url: str) -> list[str]:
 
 
 def _address_text(url: str) -> str:
-    """The address as text, for ``text:`` entries: decoded ("+" a space), squashed."""
     return _squash(_unquote(url, plus=True))
 
 
 def block_reasons(url: str, parts: Sequence[BlockPart], depth: int = 0) -> list[str]:
-    """Why an address is on the block list (``general:N``, ``case:N`` or ``not_checkable``);
-    empty when it is not."""
     normal = normalize_address(url)
     if normal is None:
         return ["not_checkable"]
@@ -444,22 +399,16 @@ def block_reasons(url: str, parts: Sequence[BlockPart], depth: int = 0) -> list[
 
 
 def text_reasons(text: str, parts: Sequence[BlockPart]) -> list[str]:
-    """The ``text:`` entries that a text holds, white space squashed and case ignored."""
     low = _squash(text)
     return sorted({f"{p.kind}:{e.line}" for p in parts for e in p.entries if e.kind == "text" and e.value in low})
 
 
 def page_text_reasons(data: bytes, parts: Sequence[BlockPart]) -> list[str]:
-    """The ``text:`` entries that a saved page holds: in its text (tags removed) and in its raw
-    text (so an attribute such as a meta tag's content counts too), entities undone."""
     raw = data.decode("utf-8", errors="replace")
     return sorted(set(text_reasons(page_text(data), parts) + text_reasons(html.unescape(raw), parts)))
 
 
 def check_recorded_parts(run: Path, parts: Sequence[BlockPart]) -> None:
-    """Refuse unless the parts given equal, by kind and SHA-256, those that the wrapper
-    recorded in ``web/block_list.json``, and one general and one case part are given. The
-    SHA-256 is that of the part's bytes as they stand in its file."""
     kinds = sorted(p.kind for p in parts)
     if kinds != ["case", "general"]:
         raise Refused(f"(f) needs one general and one case part of the block list; given: {', '.join(kinds) or 'none'}")
@@ -487,9 +436,6 @@ def check_recorded_parts(run: Path, parts: Sequence[BlockPart]) -> None:
 def block_check(
     log: Sequence[Mapping[str, Any]], saved: Mapping[str, bytes], parts: Sequence[BlockPart]
 ) -> tuple[list[str], list[str]]:
-    """The problems of check (f), and the searches whose query holds a ``text:`` entry (listed
-    for a reader; the rule of 22.6 does not block a query). An entry is named by its part and
-    line, never by its text; an address is never printed."""
     problems: list[str] = []
     queries: list[str] = []
     result_lists: set[str] = set()
@@ -506,10 +452,8 @@ def block_check(
             continue
         url, final = line.get("url"), line.get("final_url")
         if line.get("blocked") is True:
-            # a refusal: nothing may be saved; a refusal after a redirect sent its url out
             if line.get("page_file"):
                 problems.append(f"web log seq {seq}: refused (blocked true) and yet a page was saved")
-            # (a test's refused line holds its addresses only as SHA-256: left to its holder)
             names = ["url"] if final and final != url and not _HEX64.fullmatch(str(url)) else []
         else:
             names = ["url", "final_url"]
@@ -549,7 +493,6 @@ def audit(run: Path, block_parts: Sequence[BlockPart] | None = None) -> dict[str
     files = sorted(p for p in pages_dir.rglob("*") if p.is_file()) if pages_dir.is_dir() else []
     checks = {k: Check(k) for k in ("a", "b", "c", "d", "e", "f")}
 
-    # (a) pages and log agree by hash, line by line
     saved: dict[str, bytes] = {path.relative_to(pages_dir).as_posix(): path.read_bytes() for path in files}
     digests = {name: _sha256(data) for name, data in saved.items()}
     lines_of: dict[str, list[Mapping[str, Any]]] = {}
@@ -563,9 +506,7 @@ def audit(run: Path, block_parts: Sequence[BlockPart] | None = None) -> dict[str
             elif line.get("sha256") != digests[key]:
                 checks["a"].problems.append(f"web log seq {seq}: page {key} hashes to {digests[key]}, the line says {line.get('sha256')}")
         elif line.get("url") and line.get("blocked") is False and not line.get("error"):
-            # a fetch that failed (its error: the transport, or the wrapper's cap) saved no page
             checks["a"].problems.append(f"web log seq {seq}: a page fetched (blocked false) with no page_file")
-    # the same bytes may be saved under two names: the lines of either name count for both
     fetched_digests = {
         digests[name]
         for name in saved
@@ -579,21 +520,17 @@ def audit(run: Path, block_parts: Sequence[BlockPart] | None = None) -> dict[str
         agreeing = [line for line in lines_of.get(name, []) if line.get("sha256") == digest]
         if name not in lines_of:
             checks["a"].problems.append(f"page {name}: no line in the web log")
-        # a page is open when a line that agrees with it by hash reads blocked false
         blocked = False if any(line.get("blocked") is False for line in agreeing) else (agreeing[0].get("blocked") if agreeing else None)
         if digest not in pages or blocked is False:
             fetched, result_list = digest in fetched_digests, digest in listed_digests
-            # a search's result list is read by its hits only; any other page whole
             text = result_list_text(data) if result_list and not fetched else page_text(data)
             pages[digest] = Page(name, digest, blocked, text, page_numbers(text), fetched, result_list)
 
-    # the write logs of every build run
     writes: list[tuple[str, Mapping[str, Any]]] = []
     loop = run / "loop"
     for folder in sorted(d for d in loop.iterdir() if d.is_dir()) if loop.is_dir() else []:
         writes += [(folder.name, w) for w in _lines(folder / "write_log.jsonl")]
 
-    # (b) every web value traced to its saved page
     web_writes = [(rid, w) for rid, w in writes if w.get("source") == "web"]
     for rid, w in web_writes:
         where = f"{rid} seq {w.get('seq')} ({w.get('object_kind')} {w.get('object_name')} {w.get('member')})"
@@ -611,7 +548,6 @@ def audit(run: Path, block_parts: Sequence[BlockPart] | None = None) -> dict[str
         elif not page_holds(page.text, page.numbers, w.get("value")):
             checks["b"].problems.append(f"{where}: its page {page.file} does not hold the value")
 
-    # (c) web numbers with another origin, on every saved page (blocked or not)
     others: list[dict[str, Any]] = []
     for rid, w in writes:
         if w.get("source") == "web":
@@ -639,7 +575,6 @@ def audit(run: Path, block_parts: Sequence[BlockPart] | None = None) -> dict[str
         f"{o['run_id']} seq {o['seq']}: {o['source']} value also printed on page {o['page_file']}" for o in others
     ]
 
-    # (d) every call of the web log is a line of the call log
     calls = {str(c.get("call_id")) for c in _lines(run / "agents" / "llm_calls.jsonl") if c.get("call_id") not in (None, "")}
     for line in log:
         call = line.get("call_id")
@@ -648,7 +583,6 @@ def audit(run: Path, block_parts: Sequence[BlockPart] | None = None) -> dict[str
         elif str(call) not in calls:
             checks["d"].problems.append(f"web log seq {line.get('seq')}: call {call} is not in agents/llm_calls.jsonl")
 
-    # (e) book reads open where a value has origin web
     if web_writes:
         sources = [run / "run_case_command.json", run / "base" / "handover.json"]
         sources += sorted({run / "loop" / rid / "loop_result.json" for rid, _ in web_writes})
@@ -663,7 +597,6 @@ def audit(run: Path, block_parts: Sequence[BlockPart] | None = None) -> dict[str
             if book != "open":
                 checks["e"].problems.append(f"{path.relative_to(run).as_posix()}: book is {book!r}, not 'open'")
 
-    # (f) no request that went out is on the web block list (only with --block-list)
     queries: list[str] = []
     if block_parts:
         check_recorded_parts(run, block_parts)

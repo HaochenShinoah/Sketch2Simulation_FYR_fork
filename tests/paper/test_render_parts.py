@@ -58,7 +58,7 @@ def test_every_evidence_entry_is_checked(repo, capsys):
     root, runs, good = repo
     code = rp.main(["--repo", str(root), "--parts", "docs/PARTS.md", "--runs-root", str(runs)])
     out = capsys.readouterr().out
-    assert code == 1  # a missing commit and a missing repository path
+    assert code == 1
     assert f"{good}: commit found" in out
     assert "`docs/made_up/notes.md`: found in the working tree" in out
     assert "`runs/x_here`: run folder found" in out
@@ -72,11 +72,11 @@ def test_every_evidence_entry_is_checked(repo, capsys):
 
 def test_a_ref_is_read_without_a_checkout(repo, capsys):
     root, runs, good = repo
-    (root / "docs" / "PARTS.md").unlink()  # the working tree no longer holds it
+    (root / "docs" / "PARTS.md").unlink()
     code = rp.main(["--repo", str(root), "--parts", "docs/PARTS.md", "--runs-root", str(runs), "--ref", "HEAD"])
     out = capsys.readouterr().out
     assert code == 1 and "`docs/made_up/notes.md`: found at HEAD" in out
-    assert "X2 Another — a dash" in out  # git's output read as UTF-8, whatever the code page
+    assert "X2 Another — a dash" in out
     assert rp.main(["--repo", str(root), "--parts", "docs/PARTS.md", "--runs-root", str(runs)]) == 2
 
 

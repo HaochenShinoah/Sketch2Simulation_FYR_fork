@@ -26,7 +26,6 @@ def _json_between(prompt: str, start_marker: str, end_marker: str) -> dict:
 
 
 def fake_basis_output(user_prompt: str) -> str:
-    """Fill the template the way the Basis Agent is asked to."""
     template = TEMPLATE_PATH.read_text(encoding="utf-8")
     code = template.replace(
         'case_name = "FILL_CASE_NAME"', 'case_name = "Crude_Oil_Desalting"'
@@ -56,8 +55,6 @@ def fake_basis_output(user_prompt: str) -> str:
         "hybasis.EndBasisChange()\n"
         "flowsheet = case.Flowsheet\n\n"
     )
-    # The real model is told to stop right before the "# === Step 3b" marker,
-    # so the fake answers with Steps 1-3 only (no helper block, no Step 4).
     code = code[: code.index("# === Step 3b")]
     code = re.sub(
         r"(?s)# === Step 3: Add Components ===.*\Z", lambda _: step3, code, count=1
@@ -66,7 +63,7 @@ def fake_basis_output(user_prompt: str) -> str:
 
 
 _CATEGORY_BY_TAG = [
-    ("mixer", "mixer"),  # before valve: normaliser ids like MIXER_TO_MIXING_VALVE
+    ("mixer", "mixer"),
     ("tee", "tee"),
     ("pump", "pump"),
     ("compressor", "compressor"),
@@ -87,8 +84,6 @@ def _category(unit: dict, inlets: int = 1, outlets: int = 1) -> str:
     text = " ".join(
         [unit.get("id", ""), unit.get("name", "")] + list(unit.get("tags", []))
     ).lower()
-    # As the instructions say: a unit exchanging two process streams (2 in AND
-    # 2 out) is a heat exchanger; the stream count decides, not the tag.
     if "exchanger" in text and inlets >= 2 and outlets >= 2:
         return "heat_exchanger"
     for key, category in _CATEGORY_BY_TAG:
@@ -129,8 +124,6 @@ _GENERIC_WORDS = {"the", "and", "stream", "outlet", "inlet", "feed", "product"}
 
 
 def _exchanger_pairs(unit: dict) -> list[tuple[dict, dict]]:
-    """(inlet, outlet) pairs of a two-stream exchanger: name overlap first."""
-
     def words(stream: dict) -> set[str]:
         return {
             w
@@ -158,8 +151,6 @@ def _exchanger_pairs(unit: dict) -> list[tuple[dict, dict]]:
 
 def _is_column(unit: dict) -> bool:
     text = " ".join([unit.get("unit_name", "")] + list(unit.get("tags", []))).lower()
-    # "Tower Feed Heater" is a heater: only the word column (or distillation) or
-    # absorbed equipment makes a unit a column here, as TYPES does for the real agent.
     return (
         "hysys_overrides" in unit
         or re.search(r"\bcolumn\b|distillation|absorber", text) is not None
@@ -192,7 +183,7 @@ def fake_configuration_output(user_prompt: str) -> str:
                 gas = any(w in name for w in _GAS_WORDS)
                 if via and via == reboiler_id:
                     role = "bottoms"
-                elif via:  # left the folded condenser / reflux drum / reflux pump
+                elif via:
                     role = (
                         "water_draw"
                         if water
@@ -221,8 +212,6 @@ def fake_configuration_output(user_prompt: str) -> str:
             and len(unit["streams_in"]) >= 2
             and len(unit["streams_out"]) >= 2
         ):
-            # Two-stream exchanger: pair each outlet with the inlet whose name
-            # it continues, the rest by position (as the instructions say).
             for side, (inlet, outlet) in zip(
                 ("tube", "shell"), _exchanger_pairs(unit), strict=False
             ):
@@ -251,7 +240,6 @@ def fake_configuration_output(user_prompt: str) -> str:
             elif tee:
                 role = "tee_in"
             elif fired:
-                # the same classifier as the normaliser (word-bounded)
                 role = "fuel_in" if is_burner_side_stream(stream) else "fired_in"
             else:
                 role = "single_in" if single else "multi_in"
@@ -276,12 +264,6 @@ def fake_configuration_output(user_prompt: str) -> str:
 
 
 class FakeLLM:
-    """Stands in for ``sketch2sim.llm.chat``; records every call.
-
-    ``case`` selects which case-study fixture the descriptor/extractor return
-    (cs1 by default; cs2-cs4 reuse the cs1 description text).
-    """
-
     def __init__(self, case: str = "cs1"):
         self.calls: list[dict] = []
         self.case = case
@@ -325,7 +307,6 @@ class FakeLLM:
 
 
 def fake_embed_texts(texts, model=None):
-    """Deterministic pseudo-embeddings (hash seeded), 32 dimensions."""
     vectors = []
     for text in texts:
         seed = int(hashlib.sha256(text.encode("utf-8")).hexdigest()[:8], 16)
@@ -342,7 +323,6 @@ def fake_llm(monkeypatch, tmp_path):
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test-offline")
     llm.reset_client()
 
-    # Keep the RAG embedding cache out of the repository during tests.
     from sketch2sim.agents import basis_agent
     from sketch2sim.RAG import rag_components
 
@@ -377,7 +357,6 @@ def write_dummy_instruction(path: Path, title: str) -> Path:
 
 @pytest.fixture(autouse=True)
 def _no_real_hysys_processes(monkeypatch):
-    """The executor must never wait for or kill real HYSYS processes during tests."""
     from sketch2sim.agents import executor_agent
 
     monkeypatch.setattr(executor_agent, "hysys_pids", lambda: set())
@@ -385,7 +364,6 @@ def _no_real_hysys_processes(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _pinned_config(monkeypatch):
-    """Tests must not depend on the developer's .env or shell environment."""
     from sketch2sim import config
 
     monkeypatch.setattr(config, "OPENAI_API_MODE", "responses")
@@ -397,6 +375,4 @@ def _pinned_config(monkeypatch):
     monkeypatch.setattr(config, "LLM_REASONING_EFFORT", "medium")
     monkeypatch.setattr(config, "IMAGE_DETAIL", "high")
     monkeypatch.setattr(config, "PYTHON_EXECUTABLE", "")
-    # a development try's pool of model calls (spec_loop.free_rounds.CALL_LIMIT_ENV,
-    # amendment 96, 96.4): never taken from the shell or .env that runs the tests
     monkeypatch.delenv("S2S_LOOP_CALL_LIMIT", raising=False)

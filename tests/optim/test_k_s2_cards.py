@@ -123,17 +123,13 @@ def test_a_field_of_a_card_is_checked(tmp_path, column, value, fragment):
     ],
 )
 def test_a_line_break_of_any_kind_is_refused(tmp_path, column, value, fragment):
-    """Any line break that ``str.splitlines`` knows, as K-S1's loader refuses it (K-S1's note,
-    Requests to K-S2, item 6)."""
     cards = [_with(CARDS[0], column, value), *CARDS[1:]]
     report = _report(tmp_path, cards=cards)
     assert any(fragment in problem for problem in report.problems), report.problems
-    # a field with a line feed spans two lines of the file; the reader names the last
     assert all(problem.startswith(("handbook_cards.csv line 2 ", "handbook_cards.csv line 3 ")) for problem in report.problems), report.problems
 
 
 def test_a_card_with_the_locator_of_a_left_out_part_is_refused(tmp_path):
-    """K-S1's loader drops a card whose source and locator equal a row of rules left out."""
     part = (BOOK, CARDS[1][10], "the printed figure fails a check of its units")
     _one_problem(_report(tmp_path, left_out=[*LEFT_OUT, part]), "the card AA-02 has this source and this locator")
 
@@ -352,7 +348,6 @@ def test_an_entry_stands_once_and_covers_no_other(tmp_path):
 
 
 def test_a_note_may_end_with_one_remark(tmp_path):
-    """Amendment 127: an entry whose count is not yet recounted at the book says so in its note."""
     remark = "not yet carded; the count is to be recounted at the book"
     sources = [*SOURCES[:2], (OTHER, "List of rules", "4", "0", "0", remark)]
     assert _report(tmp_path, sources=sources).problems == []
@@ -362,8 +357,6 @@ def test_a_note_may_end_with_one_remark(tmp_path):
 
 
 def test_one_book_under_two_source_strings_is_one_book(tmp_path):
-    """A book stands plain and with "(adapted from ...)" at the end; an entry or a prefix that
-    covers another is checked across both strings (the advising session's readers, k2_cards-5)."""
     adapted = BOOK + " (adapted from Elder 1990)"
     sources = [*SOURCES, (adapted, "Table 1.11", "2", "0", "0", "not yet carded")]
     _one_problem(_report(tmp_path, sources=sources), "'Table 1.11' of this book stands twice")
@@ -383,7 +376,6 @@ def test_the_command_leaves_sys_path_as_it_was(tmp_path, monkeypatch, capsys):
 
 
 def test_a_card_file_with_no_card_is_refused(tmp_path):
-    """K-S1's loader refuses a card file with a header and no rows as a whole, so the checker does too."""
     sources = [row[:3] + ("0", "0", check.NOTE_NONE) for row in SOURCES]
     _one_problem(_report(tmp_path, cards=[], sources=sources, left_out=[]), "no card in the file")
 
@@ -399,10 +391,6 @@ def test_a_file_with_other_columns_or_none_is_refused(tmp_path):
 
 
 def test_the_command_refuses_without_k_s1s_module(tmp_path, monkeypatch, capsys):
-    # An earlier test of the same run may have imported K-S1's module, which leaves the attribute
-    # ``handbook`` on the package; ``from sketch2sim.optim.agents import handbook`` reads that
-    # attribute before ``sys.modules`` (amendment 126, 126.8, item 3 (a)). monkeypatch puts the
-    # attribute and the entry back after the test.
     import sketch2sim.optim.agents as agents_package
 
     monkeypatch.delattr(agents_package, "handbook", raising=False)
@@ -428,12 +416,10 @@ def test_the_command_takes_k_s1s_lists(tmp_path, capsys):
 
 
 def test_the_trees_card_files_pass(capsys):
-    """The tree's own three files with K-S1's lists (a build that holds both heads)."""
     if not HANDBOOK_PY.exists():
         pytest.skip("K-S1's handbook.py is not in this tree")
-    import sketch2sim.optim.agents.handbook as handbook  # a broken module fails here, not as a skip
+    import sketch2sim.optim.agents.handbook as handbook
 
-    # the lists come from this tree's module, not from another checkout's package (f_lists-4)
     assert Path(handbook.__file__).resolve() == HANDBOOK_PY.resolve()
     code = check.main([])
     out = capsys.readouterr().out

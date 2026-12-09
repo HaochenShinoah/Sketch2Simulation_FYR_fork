@@ -18,13 +18,11 @@ from sketch2sim.optim import settings
 from sketch2sim.optim.settings import TEMPLATE_PATH
 from sketch2sim.optim.settings.__main__ import main as settings_cli
 
-from .a_s2_helpers import BENCH_WORKBOOK  # part P12b: cs4's rows, bench input
+from .a_s2_helpers import BENCH_WORKBOOK
 
 TIME = dt.datetime(2026, 11, 30, 12, 0, tzinfo=dt.timezone.utc)
 GROUP = ("tbl_capex_items", "tbl_capex_pressure", "tbl_capex_sizing")
 
-# Approved cs4 purchase assignments. Each tuple gives purchase IDs, class,
-# construction, form, profile, B1, B2, F_M, installed F_BM and reference F_BM0.
 PURCHASES = (
     (("V-101",), "Pressure vessels: Horizontal", "Carbon steel", "equation_a4", "vessel_a2", 1.49, 1.52, 1, None, None),
     (("V-102", "V-103"), "Pressure vessels: Vertical", "Carbon steel", "equation_a4", "vessel_a2", 2.25, 1.82, 1, None, None),
@@ -41,7 +39,6 @@ PURCHASES = (
     (("T-101 trays",), "Trays: Sieve", "316 stainless steel", "sieve_trays", None, None, None, None, 1.85, 1),
 )  # fmt: skip
 
-# Table A.1 class followed by size basis, size unit, limits and K1 to K3.
 PURCHASE_CURVES = {
     "Boilers, heaters, & furnaces: Nonreactive fired heater": ("duty", "kW", 1000, 100000, 7.3488, -1.1666, 0.2028),
     "Compressors, fans, & blowers: Compressor, centrifugal / axial / reciprocating": ("fluid power", "kW", 450, 3000, 2.2897, 1.3604, -0.1027),
@@ -280,7 +277,6 @@ def test_full_study_build_is_separate_and_reproducible(full_study_book, tmp_path
         module["build"](repeated, cs4_full_study=True)
         package_equal(full_study_book, repeated)
         module["rewrite_readme"](repeated)
-        # The maintenance command preserves both the extended readme and the science.
         assert settings.settings_sha256(
             settings.load_settings(repeated).data
         ) == settings.settings_sha256(settings.load_settings(full_study_book).data)
@@ -337,8 +333,6 @@ def test_full_study_c0_rejects_invalid_sizing(
         cell(book, "tbl_capex_sizing", key, field).value = bad
 
     source = fill(full_study_book, tmp_path / "changed.xlsx", mutate)
-    # Amendment 19, 19.3, D4: these two cases break only an approved sizing basis of the
-    # cs4 study, which the bench check of a bench workbook refuses, not C0.
     approval = (item, quantity, field, bad) in (
         ("V-103", "liquid_holdup_time", "basis", "worked"),
         ("V-103", "liquid_holdup_time", "item_or_service", "V-102"),
@@ -451,15 +445,13 @@ def test_historical_layout_preserves_its_checked_identities(tmp_path, image):
         for name in GROUP:
             sheet, region = table(book, name)
             first_col, first_row, last_col, last_row = range_boundaries(region.ref)
-            sheet.cell(first_row - 1, first_col).value = None  # Table caption
+            sheet.cell(first_row - 1, first_col).value = None
             for row in sheet.iter_rows(
                 min_row=first_row, max_row=last_row, min_col=first_col, max_col=last_col
             ):
                 for entry in row:
                     entry.value = None
             del sheet.tables[name]
-        # Restore the ten sourced curves' original pre-0.3 citation. Their
-        # numerical terms were retained when their fourth-edition basis was confirmed.
         old_source = (
             "Turton et al. 2018, 5th ed., Table A.1, seeded from OpenPyTEA "
             "cost_correlations.csv (MIT, commit f863c50); not yet re-checked against the book"
@@ -473,7 +465,6 @@ def test_historical_layout_preserves_its_checked_identities(tmp_path, image):
     result = settings.run_c0(image, file, tmp_path / "runs", now=TIME, echo=None)
     assert result.data["loader_version"] == "0.2"
     assert "capex_inputs" not in result.data
-    # Both digests were fixed with these run inputs and the original 0.2 reader.
     assert (
         result.sha256
         == "61947b7e76aa486355093a86a75c1888c57b03c234709214138fa51185204bf5"
@@ -641,8 +632,6 @@ def test_normal_resolved_validator_rejects_forged_group(bench_loaded):
 
 
 def test_physical_shape_cannot_remove_heater_pressure(bench_loaded):
-    # Amendment 19, 19.3, D4: the selected cs4 class is an approval of the cs4 study,
-    # which the bench check refuses, not C0.
     from tools.bench.cs4_settings_rows import check_cs4_purchases
 
     data = copy.deepcopy(bench_loaded.data)
@@ -800,7 +789,6 @@ def test_successive_c0_reports_three_compound_tables(tmp_path):
         pressure.report.changes[0].old + 0.02
     )
     columns = settings.catalogue.TABLES_BY_NAME["tbl_capex_sizing"].column_names
-    # The established report sorts raw leaf paths, then displays .value as its row.
     added_paths = [
         sizing_key if field == "value" else f"{sizing_key}.{field}"
         for field in sorted((*columns, "provenance"))
@@ -912,9 +900,6 @@ def test_public_scope_rejects_inapplicable_rows_before_freeze(
     root = tmp_path / "runs"
     workbook = fill(BENCH_WORKBOOK, tmp_path / "changed.xlsx", change)
     with pytest.raises(settings.SettingsError, match=reason):
-        # Amendment 19, 19.3, D4: a case whose reason is the text of an approval of the
-        # cs4 study breaks only that approval, which the bench check of a bench workbook
-        # refuses, not C0.
         if reason in ("selected cs4 purchase", "approved sizing basis"):
             from tools.bench.cs4_settings_rows import check_built_workbook
 

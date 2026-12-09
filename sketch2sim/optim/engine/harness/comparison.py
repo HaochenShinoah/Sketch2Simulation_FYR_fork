@@ -68,7 +68,6 @@ _COMPARATORS = (PLAIN, "nsga2")
 
 
 def _decision11_endpoint(item, record, summaries):
-    """Keep a source's measured coverage distinct from an available scientific HV."""
     verified = item["status"] == "complete"
     paid = len(item["paid_eval_ids"]) if verified else None
     reached = paid == DECISION11_BUDGET
@@ -129,7 +128,6 @@ def _decision11_endpoint(item, record, summaries):
 
 
 def _decision11_contrast(endpoints, comparator, difference_key):
-    """Each of the five registered replicate slots supplies one difference or a gap."""
     differences = []
     both_paid = 0
     for endpoint in endpoints:
@@ -157,14 +155,12 @@ def _decision11_contrast(endpoints, comparator, difference_key):
 
 
 def _decision11_problem(report, records, summaries):
-    """Reduce the two contrasts against the same authenticated physical reference."""
     by_slot = {(item["arm"], item["seed"]): item for item in report["runs"]}
     coverage = {
         arm: {"scheduled": len(DECISION11_SEEDS), "paid_to_budget": 0, "measured_hv": 0}
         for arm in _DECISION11_ARMS
     }
     endpoints = []
-    # The registered BO sequence bypasses the backbone. These are its actual origins.
     design_and_search = {*REFERENCE_ORIGINS, "densify"}
     population_scope = None
     for seed in DECISION11_SEEDS:
@@ -218,7 +214,6 @@ def _decision11_problem(report, records, summaries):
         "arms": coverage,
         "seeds": endpoints,
         "comparisons": {PLAIN: plain, "nsga2": native},
-        # Preserve the plain-BO diagnostics in reports read by existing callers.
         "bo_pairs_paid_to_budget": plain["pairs_paid_to_budget"],
         "bo_pairs_with_endpoint": plain["pairs_with_endpoint"],
         "median_partition_minus_plain_hv": plain["median_difference"],
@@ -237,7 +232,6 @@ def _decision11_outcome(votes):
 
 
 def _native_controls(problem, budget, supplied_reference=None):
-    """The fixed native method. The optional passed point only serves native reporting."""
     if supplied_reference is not None and (
         not isinstance(supplied_reference, list)
         or len(supplied_reference) != len(problem.objective_ids)
@@ -302,13 +296,12 @@ def _registered_settings(evidence, problem):
 
 
 def _design_disposition(run, problem, settings):
-    """Replay design requests against immutable rows. No objective is called here."""
     if not run.prefix_complete:
         return "the source reports an unfinished design"
     if settings is None:
         if not run.rows or run.rows[0].get("design_role") != "base":
             return "the native arm has no observed initial base"
-        return None  # X17 checks base coordinates, role, origin and ledger seal.
+        return None
     record = run.run_record
     design = [row for row in run.rows if row.get("origin") in REFERENCE_ORIGINS]
     observed = {}
@@ -364,15 +357,6 @@ def provisional_decision11(
     expected: Mapping[str, Mapping[tuple[str, int], str]],
     summaries: Mapping[str, Mapping] | None = None,
 ) -> dict:
-    """Score already-recorded evidence under the provisional, 1,000-call win rule.
-
-    Declare all 45 input fingerprints from the roster frozen before measurement.
-    Omit missing executions from `runs`, never from `expected`. The three problems
-    have separate physical references. Each comparator needs five measured pairs to
-    cast one problem vote. Supply original summaries by source_run_id for stop rules
-    recorded only there, including native NSGA-II. Their seals are verified before
-    use. The result reports analytical evidence and never starts or adopts a method.
-    """
     summaries = {} if summaries is None else summaries
     slots = {(arm, seed) for arm in _DECISION11_ARMS for seed in DECISION11_SEEDS}
     if set(expected) != set(PROBLEMS) or any(
@@ -449,8 +433,6 @@ def provisional_decision11(
             if arm in (PLAIN, PARTITION) and report["paired_bo"]["status"] != "matched":
                 continue
             controls = evidence["settings"]
-            # Reference coordinates reported by native NSGA-II belong to its problem.
-            # The fixed operators and budget remain comparable across all three.
             if arm == "nsga2":
                 if controls != known_controls.setdefault((name, arm), controls):
                     raise ValueError("native NSGA-II controls differ between seeds")
@@ -527,7 +509,6 @@ class ComparisonRun:
     run_record: dict
 
     def benchmark_run(self) -> BenchmarkRun:
-        """An observed run for the separate, post-run pooled reference reducer."""
         return BenchmarkRun(
             self.run_record, self.rows, prefix_complete=self.summary["prefix_complete"]
         )
@@ -544,7 +525,6 @@ def _origins(values: Sequence[str]) -> tuple[str, ...]:
 
 
 def _measured_points(rows, objectives, required):
-    """Feasible complete tuples in original units, with all other rows retained as visits."""
     array = np.full((len(rows), len(objectives)), np.nan)
     for index, row in enumerate(rows):
         if not converged(row):
@@ -563,11 +543,10 @@ def _measured_points(rows, objectives, required):
 
 
 class _UncertifiedCandidate(RuntimeError):
-    """A plain proposal could not be mapped to an admissible physical point."""
+    pass
 
 
 def _ordered_float(value: float) -> int:
-    """An integer key in the same order as a finite IEEE-754 double."""
     bits = struct.unpack(">Q", struct.pack(">d", value))[0]
     return bits ^ (0xFFFFFFFFFFFFFFFF if bits >> 63 else 0x8000000000000000)
 
@@ -578,13 +557,6 @@ def _from_ordered(key: int) -> float:
 
 
 def _restore_in_box(space, point, lower, upper):
-    """Restore kept variables and find the nearest attainable value inside each bound.
-
-    The inverse map is monotone, including its constant intervals. When the initially
-    rounded physical value crosses a unit bound, a binary search over the floating-
-    point lattice finds the first representable physical value that crosses back.
-    The caller checks both sides of the box, so an unrepresentable interval is refused.
-    """
     physical = space.x_from_unit(point[space.kept_indices()])
     restored = space.unit_inputs(physical)
     for i in space.kept_indices():
@@ -609,8 +581,6 @@ def _restore_in_box(space, point, lower, upper):
 
 
 class _AnalyticalDesign(Search):
-    """The registered BO design, shared by the search and offline reconstruction."""
-
     @staticmethod
     def _validate_spec(spec):
         names = tuple(o.id for o in spec.objectives)
@@ -633,8 +603,6 @@ class _AnalyticalDesign(Search):
 
 
 class _AnalyticalSearch(_FourPhaseSearch, _AnalyticalDesign):
-    """Run the matched analytical acquisition on its own stand-in observations."""
-
     def __init__(self, problem, store, arm, settings, populations):
         self.backend = StandInEvaluator(
             problem,
@@ -675,7 +643,6 @@ class _AnalyticalSearch(_FourPhaseSearch, _AnalyticalDesign):
         return evaluation
 
     def execute(self):
-        """Use the decided sequence for BO from the initial design alone."""
         try:
             self.build_design()
             self.prefix_end = max(self.prefix)
@@ -848,12 +815,6 @@ def run_bounded_comparison(
     hv_window: int = 30,
     hv_plateau_pct: float = 1.0,
 ) -> ComparisonRun:
-    """Run one declared diagnostic on a registered problem, with no physical evaluator port.
-
-    The two origin populations are experiment inputs. The score, split, native axes and
-    decision-11 design rules are fixed and recorded. A bounded run is not an official
-    five-seed comparison even when the caller requests a budget of 1,000.
-    """
     if problem_name not in PROBLEMS or arm not in (PLAIN, PARTITION):
         raise ValueError("choose a registered decision-11 failure problem and BO arm")
     problem = PROBLEMS[problem_name]

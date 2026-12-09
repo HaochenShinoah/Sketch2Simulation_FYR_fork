@@ -290,9 +290,6 @@ def test_a_count_or_a_condenser_type_given_as_an_entry():
     assert _codes(sheet).count("value") == 2
 
 
-# -- amendment 23, point 10: the basis of a given stage count or feed stage ---------------
-
-
 def _count(id_, quantity, value, **extra):
     entry = {
         "id": id_,
@@ -309,15 +306,11 @@ def _count(id_, quantity, value, **extra):
 
 @pytest.mark.parametrize("basis", ["trays", "theoretical"])
 def test_a_stage_count_or_a_feed_stage_may_carry_its_stage_basis(basis):
-    """Amendment 23, point 10 (``ANSWERS_FORMAT.md``, the answer entry and check 6): an
-    entry of quantity ``stage_count`` or ``feed_stage`` may carry ``stage_basis``,
-    ``"trays"`` or ``"theoretical"``; an entry without the key passes as before (read as
-    trays), wherever the sheet holds it."""
     sheet = _sheet(_source())
     col = sheet["columns"][0]
     col["stages"] = _count("a10", "stage_count", 20)
     col["feed_stage"] = _count("a11", "feed_stage", 10)
-    assert fmt.check_answers(sheet) == []  # control: without the key, as before
+    assert fmt.check_answers(sheet) == []
     col["stages"]["stage_basis"] = basis
     col["feed_stage"]["stage_basis"] = basis
     sheet["values"].append(_count("a12", "stage_count", 20, stage_basis=basis))
@@ -340,10 +333,6 @@ def test_any_other_stage_basis_fails_check_6_with_a_named_error(tmp_path, value)
 
 
 def test_a_stage_basis_on_an_entry_of_another_quantity_is_refused_as_a_basis():
-    """B-S1's reading, as for ``basis`` and ``pressure_basis``: the page's table gives the
-    key to an entry of quantity ``stage_count`` or ``feed_stage`` only, and its checks
-    add none for another quantity (amendment 23, 23.7, item 5), so such an entry is
-    refused as before, now with the basis's named error."""
     sheet = _sheet(_source())
     sheet["values"][0]["stage_basis"] = "trays"
     assert _codes(sheet) == ["basis"]
@@ -361,10 +350,10 @@ def test_repeated_ids_and_unknown_keys_are_refused():
 def test_against_source_names_each_failed_check():
     source = _source()
     sheet = _sheet(source)
-    sheet["values"][0]["value"] = 999  # differs from the printed line
-    sheet["values"][1]["source_ref"] = "p05"  # a comparison-only line
-    sheet["values"][2]["source_ref"] = "p99"  # no such line
-    sheet["components"][0]["source"] = "drawing"  # a user reading is not printed
+    sheet["values"][0]["value"] = 999
+    sheet["values"][1]["source_ref"] = "p05"
+    sheet["values"][2]["source_ref"] = "p99"
+    sheet["components"][0]["source"] = "drawing"
     problems = fmt.check_against_source(sheet, source, "0" * 64)
     text = "\n".join(problems)
     assert "check 1" in text
@@ -378,9 +367,6 @@ def test_the_source_sheet_allows_one_production_target_only():
     source = _source()
     source["values"].append(dict(source["values"][5], id="p11"))
     assert any("production target" in text for _, text in fmt.check_source(source))
-
-
-# --- the committed sheets of Oracle 2 (the cs4 crop) -----------------------------
 
 
 def test_the_crops_sheet_passes_the_format_check():
@@ -430,9 +416,6 @@ def test_a_copy_of_the_crops_sheet_with_a_bad_unit_is_refused(tmp_path):
     path.write_text(json.dumps(bad), encoding="utf-8")
     with pytest.raises(fmt.UnitNotAllowed):
         fmt.load_answers(path)
-
-
-# -- task 5 (f): the package may be "not given" (USER_SHEET.md, section 3, F1) ---------------
 
 
 def test_the_package_may_be_not_given(tmp_path):

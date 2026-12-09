@@ -58,24 +58,17 @@ REACTIONS_NAME = "reactions.json"
 SOURCE_NAME = "source.json"
 DRAWING_NAME = "drawing.json"
 OUT_NAMES = (ANSWERS_NAME, REACTIONS_NAME, RECORD_NAME)
-"""The fixed names of the files that ``to-json`` writes into its folder."""
 CASE_OUT_NAMES = (SOURCE_NAME, ANSWERS_NAME, REACTIONS_NAME, DRAWING_NAME, RECORD_NAME)
-"""The fixed names of the files that ``case-to-json`` writes into its folder (the source
-file and the drawing record where the source comes from a workbook)."""
 PIN = "source_sheet_sha256"
-"""The key of the case sheet that pins the source file by its SHA-256."""
 PIN_CELL = "source_sheet_sha256_cell"
-"""The record's key for the way of the pin's cell: ``typed``, ``filled`` or ``left empty``."""
 RULE_EMPTY_PIN = (
     "with --empty-pin the cell source_sheet_sha256 is empty and the key is not compared: the converter fills it from"
     " the source file"
 )
 SOURCE = "source"
 SOURCE_WORKBOOK = "source_workbook"
-"""The role of the source workbook in ``case-to-json``: each line of its problems names it."""
 IMAGE = "image"
 IMAGE_CELL = "image_sha256_cell"
-"""The record's key for the way of the cell of the image's SHA-256: ``typed`` or ``filled``."""
 RULE_IMAGE = (
     "a typed cell image_sha256 is the SHA-256 of the image of --image, written in lower-case letters; left empty,"
     " the converter fills it"
@@ -86,20 +79,13 @@ RULE_DRAWING_PIN = "the drawing record's source_sheet.sha256 is the SHA-256 of t
 CONVERTER = "sketch2sim.optim.case_sheet"
 OK, REFUSED, DIFFERS, INTERNAL, KEY_ORDER, ABSENT_KEY = 0, 3, 4, 5, 6, 7
 LISTED = ("key_order", "absent_key")
-"""The kinds that a comparison lists apart and counts in its closing line: an object whose
-keys stand in another order, and a reactions file's missing ``limits`` against an empty
-list. A DEFAULT entry without its ``value`` key is no such kind: it is refused, because
-code reads it otherwise than a null value."""
 
 COMPARED = ("quantity", "value", "unit", "basis", "pressure_basis")
-"""The keys that an entry shares with its line of the source sheet (A.10), besides its
-location, which equals the line's place. The self-check pins them to the answer check's."""
 
 Lines = list[dict[str, Any]]
 
 
 def dump(obj: Any) -> bytes:
-    """The bytes of a JSON file: indent 2, ASCII only, one line feed at the end."""
     return (json.dumps(obj, indent=2, ensure_ascii=True) + "\n").encode("ascii")
 
 
@@ -111,12 +97,7 @@ def _lines(problems: list[Problem]) -> Lines:
     return [p.line() for p in problems]
 
 
-# -- reading -------------------------------------------------------------------------------
-
-
 def _read(path: str | Path, file: str) -> tuple[bytes | None, list[Problem]]:
-    """The bytes of an input file, read once; a file that cannot be read (missing, a
-    folder, no permission) is named by its role."""
     try:
         return Path(path).read_bytes(), []
     except OSError:
@@ -153,9 +134,6 @@ def _finite_int(text: str) -> int:
 
 
 def parse_json(data: bytes) -> Any:
-    """The content of a JSON file's bytes, read as strictly as ``design_basis.load_json``
-    reads a file: UTF-8, no NaN or Infinity, no number too large for a float, and no key
-    twice in an object. Raises ``ValueError``."""
     try:
         return json.loads(
             data.decode("utf-8"),
@@ -179,8 +157,6 @@ def _load(path: str | Path, file: str) -> tuple[bytes | None, Any, list[Problem]
 
 
 def _inputs(answers: str | Path, reactions: str | Path | None) -> tuple[list[dict[str, str]], Any, Any, list[Problem]]:
-    """The two input files: their record entries (fixed name and SHA-256), their contents
-    (``ABSENT`` for no reactions file), and the problems of reading them."""
     raw, data_a, problems = _load(answers, ANSWERS)
     inputs = [{"file": ANSWERS_NAME, "sha256": _sha256(raw)}] if raw is not None else []
     data_r: Any = ABSENT
@@ -193,8 +169,6 @@ def _inputs(answers: str | Path, reactions: str | Path | None) -> tuple[list[dic
 
 
 def read_back(source: str | Path | bytes) -> tuple[Built | None, list[Problem]]:
-    """Read a workbook (a path, or the bytes of an .xlsx file) as ``check`` reads it: its
-    form, its cells and its structure; and the two files that it holds."""
     if not isinstance(source, bytes):
         source, problems = _read(source, WORKBOOK)
         if source is None:
@@ -208,16 +182,12 @@ def read_back(source: str | Path | bytes) -> tuple[Built | None, list[Problem]]:
 
 
 def _of(problems: list[Problem], role: str) -> list[Problem]:
-    """The problems of one workbook of two, each naming it by its role."""
     if role == WORKBOOK:
         return problems
     return [dataclasses.replace(p, file=role) if p.file in (None, WORKBOOK) else p for p in problems]
 
 
 def read_source_back(source: str | Path | bytes, role: str = WORKBOOK) -> tuple[SourceBuilt | None, list[Problem]]:
-    """Read a source workbook (a path, or the bytes of an .xlsx file) strictly: its form, its
-    cells by their columns' kinds, and its structure; and the source file and the image's
-    cells that it holds. A problem names the workbook by ``role`` where it names a file."""
     if not isinstance(source, bytes):
         source, problems = _read(source, role)
         if source is None:
@@ -230,16 +200,11 @@ def read_source_back(source: str | Path | bytes, role: str = WORKBOOK) -> tuple[
     return built, _of(problems + built.problems, role)
 
 
-# -- writing -------------------------------------------------------------------------------
-
-
 def _same_file(a: str | Path, b: str | Path) -> bool:
     return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
 
 
 def _create(path: Path, data: bytes, role: str, written: list[Path]) -> Problem | None:
-    """Create a new file that holds ``data``, never over an existing one. The path goes on
-    ``written`` before the first byte, so that a write that fails part way is removed."""
     try:
         handle = open(path, "xb")  # noqa: SIM115 - closed below, after the path is noted
     except FileExistsError:
@@ -259,7 +224,7 @@ def _remove(paths: list[Path]) -> None:
     for path in reversed(paths):
         try:
             if path.is_dir():
-                path.rmdir()  # only a folder that the command made, and only when empty
+                path.rmdir()
             else:
                 path.unlink(missing_ok=True)
         except OSError:
@@ -267,8 +232,6 @@ def _remove(paths: list[Path]) -> None:
 
 
 def _make_folder(folder: Path, made: list[Path]) -> Problem | None:
-    """Make ``folder`` and the folders above it that are missing; each one made goes on
-    ``made``, the highest first."""
     missing = []
     for part in [folder, *folder.parents]:
         if part.exists():
@@ -281,9 +244,6 @@ def _make_folder(folder: Path, made: list[Path]) -> Problem | None:
             return Problem("unwritable", where="out")
         made.append(part)
     return None
-
-
-# -- in memory -----------------------------------------------------------------------------
 
 
 def _differences(answers: Any, reactions: Any, built: Built) -> tuple[list[Problem], list[Problem]]:
@@ -299,9 +259,6 @@ def _differences(answers: Any, reactions: Any, built: Built) -> tuple[list[Probl
 
 
 def _code(out: Lines, kinds: Lines) -> int:
-    """The exit code of a comparison: any difference wins (``DIFFERS``); else the limits
-    absence gives ``ABSENT_KEY``; else a key order alone gives ``KEY_ORDER``; else ``OK``
-    (a number whose type changed is no difference)."""
     if out:
         return DIFFERS
     if any(line["code"] == "absent_key" for line in kinds):
@@ -312,26 +269,19 @@ def _code(out: Lines, kinds: Lines) -> int:
 
 
 def _tally(kinds: Lines) -> dict[str, int]:
-    """The count of each kind in ``LISTED``."""
     return {code: sum(1 for line in kinds if line["code"] == code) for code in LISTED}
 
 
 def _counts(kinds: Lines) -> Lines:
-    """The closing line of the counts of the kinds in ``LISTED``, when one is listed."""
     counts = _tally(kinds)
     return [{"code": "counts", **counts}] if any(counts.values()) else []
 
 
 def _listed(kinds: Lines) -> Lines:
-    """The lines of the kinds in ``LISTED``, then their counts."""
     return [line for line in kinds if line["code"] in LISTED] + _counts(kinds)
 
 
 def hold(answers: Any, reactions: Any) -> tuple[bytes | None, Lines, Lines, int]:
-    """The workbook that holds the two files, made and read back in memory: its bytes, the
-    differences of what it reads back, the places listed apart (``number_type``,
-    ``key_order``, ``absent_key``), and the exit code (``OK``, ``DIFFERS``, ``ABSENT_KEY``,
-    ``KEY_ORDER``, or ``REFUSED`` with the problems as the differences)."""
     tables, problems = to_tables(answers, reactions)
     if problems:
         return None, _lines(problems), [], REFUSED
@@ -345,7 +295,6 @@ def hold(answers: Any, reactions: Any) -> tuple[bytes | None, Lines, Lines, int]
 
 
 def _drawing_shape(drawing: Any) -> list[Problem]:
-    """A drawing record that is no object, or whose ``images`` is no object, is refused."""
     if not isinstance(drawing, Mapping) or not isinstance(drawing.get("images"), Mapping):
         where = "images" if isinstance(drawing, Mapping) else "file"
         return [Problem("shape", file=DRAWING, where=where, rule=source_convert.RULE_FILE_RECORD)]
@@ -354,9 +303,6 @@ def _drawing_shape(drawing: Any) -> list[Problem]:
 
 def _drawing_differences(drawing: Mapping[str, Any], built: SourceBuilt,
                          keys: tuple[str, ...]) -> tuple[list[Problem], list[Problem]]:
-    """The drawing record's case and the image's ``keys`` (``file``, ``sha256``) against the
-    source workbook's cells. The record's ``source_sheet`` has no cell: the converter writes
-    it from the source file that it writes."""
     given: dict[str, Any] = {"case": drawing["case"]} if "case" in drawing else {}
     given["images"] = {key: drawing["images"][key] for key in keys if key in drawing["images"]}
     held: dict[str, Any] = {"case": built.source["case"]} if "case" in built.source else {}
@@ -365,11 +311,6 @@ def _drawing_differences(drawing: Mapping[str, Any], built: SourceBuilt,
 
 
 def source_hold(source: Any, drawing: Any = ABSENT) -> tuple[bytes | None, Lines, Lines, int]:
-    """The source workbook that holds the source file and, unless ``drawing`` is ABSENT, the
-    image's part of the drawing record, made and read back in memory: its bytes, the
-    differences of what it reads back (the image's file name and SHA-256 included), the
-    places listed apart, and the exit code (``OK``, ``DIFFERS``, ``KEY_ORDER``, or
-    ``REFUSED`` with the problems as the differences)."""
     tables, problems = source_convert.to_tables(source, drawing)
     if problems:
         return None, _lines(problems), [], REFUSED
@@ -379,7 +320,6 @@ def source_hold(source: Any, drawing: Any = ABSENT) -> tuple[bytes | None, Lines
         return None, _lines(problems), [], REFUSED
     out, kinds = compare_content(source, built.source, SOURCE, cat.SOURCE_FORMAT_KEYS)
     if drawing is not ABSENT:
-        # the writer has refused a drawing record of another shape
         more_out, more_kinds = _drawing_differences(drawing, built, cat.FILE_KEYS)
         out += more_out
         kinds += more_kinds
@@ -387,12 +327,7 @@ def source_hold(source: Any, drawing: Any = ABSENT) -> tuple[bytes | None, Lines
     return data, out_lines, kind_lines, _code(out_lines, kind_lines)
 
 
-# -- the commands --------------------------------------------------------------------------
-
-
 def run_new(dest: str | Path, sheets: tuple[cat.Sheet, ...] = cat.SHEETS) -> tuple[int, Lines]:
-    """``new DEST``: write the empty case workbook; with the source workbook's catalogue
-    (``source-new DEST``), the empty source workbook."""
     written: list[Path] = []
     try:
         problem = _create(Path(dest), workbook_bytes(build_workbook(sheets=sheets)), "dest", written)
@@ -407,15 +342,6 @@ def run_new(dest: str | Path, sheets: tuple[cat.Sheet, ...] = cat.SHEETS) -> tup
 
 def run_from_json(answers: str | Path, reactions: str | Path | None, dest: str | Path,
                   record: str | Path | None = None, empty_pin: bool = False) -> tuple[int, Lines]:
-    """``from-json``: the workbook that holds the two files. It is made and read back in
-    memory first, and written when it holds both files' content: exactly (exit 0), or with
-    the keys of an object in another order (6) or a reactions file's missing ``limits`` as
-    an empty list (7), each listed with its place and counted. Else nothing is written
-    (exit 3: the line ``not_held``, then the differences). With ``record``, the record
-    ``sheet_conversion.json`` of the conversion is written too, with the counts
-    (``listed``). With ``empty_pin`` (``--empty-pin``) the workbook leaves the cell
-    ``source_sheet_sha256`` empty, for ``to-json --source-sheet`` to fill, and holds the
-    rest of the files' content; the record says so."""
     dest = Path(dest)
     if record is not None and _same_file(record, dest):
         return REFUSED, [Problem("same_path", where="record").line()]
@@ -430,7 +356,6 @@ def run_from_json(answers: str | Path, reactions: str | Path | None, dest: str |
         data_a = without_pin(data_a)
     data, out, kinds, code = hold(data_a, data_r)
     if code == DIFFERS:
-        # a workbook that would not hold the content is never written
         return REFUSED, [Problem("not_held").line(), *out, *_listed(kinds)]
     if code not in (OK, KEY_ORDER, ABSENT_KEY) or data is None:
         return REFUSED, out
@@ -461,12 +386,9 @@ def run_from_json(answers: str | Path, reactions: str | Path | None, dest: str |
 
 
 _IMAGE_FILE = next(c for c in cat.source_sheet("source").columns if c.name == "image_file")
-"""The column of the image's file name in sheet source, whose rule ``--image-file`` meets."""
 
 
 def _with_image_file(drawing: Any, text: str) -> Any:
-    """The drawing record with ``text`` as the image's file name; any other shape as it is,
-    for the writer to refuse."""
     if isinstance(drawing, dict) and isinstance(drawing.get("images"), dict):
         return dict(drawing, images=dict(drawing["images"], file=text))
     return drawing
@@ -474,24 +396,10 @@ def _with_image_file(drawing: Any, text: str) -> Any:
 
 def run_source_from_json(source: str | Path, drawing: str | Path, dest: str | Path,
                          image_file: str | None = None) -> tuple[int, Lines]:
-    """``source-from-json``: the source workbook that holds ``source.json`` and the image's
-    part of ``drawing.json``: the image's file name and SHA-256 come from ``images`` of the
-    record (228.3 item 4), and with ``image_file`` (``--image-file``) the cell image_file
-    holds that text instead; a text that the cell's rule refuses is named as the flag
-    (``where``: ``image_file``, exit 3). The workbook is made and read back in memory
-    first, and written when it holds the content: exactly (exit 0), or with the keys of an
-    object in another order (6), each such object listed with its place and counted. Else
-    nothing is written (exit 3: the line ``not_held``, then the differences). The record's
-    ``source_sheet`` has no cell, since ``case-to-json`` writes it from the source file
-    that it writes; a record whose ``source_sheet.sha256`` is not the SHA-256 of the
-    source file's bytes is refused (the line ``source_sheet``, exit 3), and its file name
-    is not compared, since the chain reads none."""
     dest = Path(dest)
     if dest.exists():
         return REFUSED, [Problem("exists", where="dest").line()]
     if image_file is not None:
-        # the flag's text is held to its cell's rule first, and named as the flag, not as the
-        # record's key, which never held it
         code = cell_problem(cat.TEXT, _IMAGE_FILE, image_file)
         if code:
             return REFUSED, [Problem(code, where="image_file").line()]
@@ -504,11 +412,9 @@ def run_source_from_json(source: str | Path, drawing: str | Path, dest: str | Pa
         data_d = _with_image_file(data_d, image_file)
     data, out, kinds, code = source_hold(data_s, data_d)
     if code == DIFFERS:
-        # a workbook that would not hold the content is never written
         return REFUSED, [Problem("not_held").line(), *out, *_listed(kinds)]
     if code not in (OK, KEY_ORDER) or data is None:
         return REFUSED, out
-    # the writer has refused a record whose source_sheet is no object with its file and sha256
     if data_d["source_sheet"]["sha256"] != _sha256(raw_s):
         pinned = Problem("source_sheet", file=DRAWING, where="source_sheet.sha256", rule=RULE_DRAWING_PIN)
         return REFUSED, [pinned.line()]
@@ -526,12 +432,6 @@ def run_source_from_json(source: str | Path, drawing: str | Path, dest: str | Pa
 
 def run_source_compare(workbook: str | Path, source: str | Path,
                        drawing: str | Path | None = None) -> tuple[int, Lines]:
-    """``source-compare``: the source file that the source workbook gives against
-    ``source.json``; exit 0 only when it is equal by value and in the order of every
-    object's keys; 6 when key order alone differs; 4 when anything else differs. With
-    ``drawing`` (``--drawing``) also the drawing record's case and the image's SHA-256
-    against the workbook's cells; no file name is compared, since the chain reads none
-    (228.3 item 4)."""
     built, problems = read_source_back(workbook)
     if built is None or problems:
         return REFUSED, _lines(problems)
@@ -552,11 +452,6 @@ def run_source_compare(workbook: str | Path, source: str | Path,
 
 
 def run_roundtrip(answers: str | Path, reactions: str | Path | None) -> tuple[int, Lines]:
-    """``roundtrip``: from-json, then to-json, in memory; exit 0 only when the content is
-    equal, the order of every object's keys included; 7 when a reactions file's missing
-    ``limits`` is the only difference besides key order; 6 when key order alone differs; 4
-    when anything else differs. The places whose number changed its type are listed (code
-    number_type) and are no difference."""
     _, data_a, data_r, problems = _inputs(answers, reactions)
     if problems:
         return REFUSED, _lines(problems)
@@ -565,22 +460,12 @@ def run_roundtrip(answers: str | Path, reactions: str | Path | None) -> tuple[in
 
 
 def run_check(workbook: str | Path) -> tuple[int, Lines]:
-    """``check``: read and check the workbook; write nothing."""
     _, problems = read_back(workbook)
     return (REFUSED if problems else OK), _lines(problems)
 
 
 def run_compare(workbook: str | Path, answers: str | Path, reactions: str | Path | None,
                 empty_pin: bool = False) -> tuple[int, Lines]:
-    """``compare``: the content that the workbook holds against the two files; exit 0 only
-    when it is equal by value and in the order of every object's keys; 7 when a reactions
-    file's missing ``limits`` is the only difference besides key order; 6 when key order
-    alone differs; 4 when anything else differs.
-
-    With ``empty_pin`` (``--empty-pin``; amendment 228, 228.3 item 3) the workbook's cell
-    ``source_sheet_sha256`` must be empty: a typed cell is refused at its place (exit 3).
-    The key is left out of the answers file before the comparison, and the first line,
-    ``not_compared``, names it; that line changes no exit code."""
     built, problems = read_back(workbook)
     if built is None or problems:
         return REFUSED, _lines(problems)
@@ -599,12 +484,7 @@ def run_compare(workbook: str | Path, answers: str | Path, reactions: str | Path
     return _code(out_lines, kind_lines), first + kind_lines + out_lines + _counts(kind_lines)
 
 
-# -- to-json -------------------------------------------------------------------------------
-
-
 def _entries(answers: Mapping[str, Any]) -> list[tuple[str, Any, Any]]:
-    """Each answer entry with its place: (place, the object that holds it, its key or
-    index there). The place is also the key of its source_ref cell in ``Built.refs``."""
     found: list[tuple[str, Any, Any]] = []
     if isinstance(answers.get("property_package"), dict):
         found.append(("property_package", answers, "property_package"))
@@ -628,10 +508,6 @@ def _entries(answers: Mapping[str, Any]) -> list[tuple[str, Any, Any]]:
 
 
 def fill_source_refs(built: Built, source: Any) -> tuple[list[str], list[Problem]]:
-    """Fill each empty source_ref of a drawing or answer entry with the id of the one line
-    of the source sheet that has its quantity, value, unit, basis, pressure basis and place
-    (by Python's equality, absent keys included), searching every line of every class.
-    Stop on no line or on more than one, naming the cell; a typed id is never changed."""
     values = source.get("values") if isinstance(source, Mapping) else None
     lines = [line for line in values if isinstance(line, Mapping)] if isinstance(values, list) else []
     filled: list[str] = []
@@ -650,7 +526,6 @@ def fill_source_refs(built: Built, source: Any) -> tuple[list[str], list[Problem
             continue
         line_id = matches[0].get("id")
         if not isinstance(line_id, str) or not line_id.strip():
-            # the one line that fits has no id to name
             problems.append(Problem("no_line_id", sheet=sheet, cell=cell))
             continue
         entry = dict(entry, source_ref=line_id)
@@ -710,15 +585,12 @@ def _unique(problems: list[Problem]) -> list[Problem]:
 
 
 def without_pin(answers: Any) -> Any:
-    """The answers without the key ``source_sheet_sha256`` (a new object); anything else as
-    it is."""
     if isinstance(answers, dict) and PIN in answers:
         return {key: value for key, value in answers.items() if key != PIN}
     return answers
 
 
 def _with_pin(answers: Mapping[str, Any], sha: str) -> dict[str, Any]:
-    """The answers with the pin at its place of the fixed key order of ``answers.json``."""
     out: dict[str, Any] = {}
     for key in cat.ANSWERS_KEYS:
         if key == PIN:
@@ -731,10 +603,6 @@ def _with_pin(answers: Mapping[str, Any], sha: str) -> dict[str, Any]:
 
 
 def apply_pin(built: Built, source_sha: str) -> tuple[str | None, Problem | None]:
-    """The case sheet's pin against the SHA-256 of the source file (226.5 item 5; 227.3
-    item 2): a typed pin is checked (``typed``); an empty one is filled with it in
-    ``built.answers``, at its place after ``status`` (``filled``). A typed pin that differs
-    is the problem ``source_sheet`` at its cell, and nothing changes."""
     if PIN not in built.answers:
         built.answers = _with_pin(built.answers, source_sha)
         return "filled", None
@@ -757,14 +625,9 @@ _SOURCE_TEXT_COLUMNS = (
     ("port ", "port"),
     ("part ", "part"),
 )
-"""The head of a text of ``check_source`` after a line's place, and the column of sheet
-``lines`` that it names. The loader's code ``comparison_only`` names the column class."""
 
 
 def _source_column(source: Any, where: str, code: str, text: str) -> str | None:
-    """The column of sheet lines at fault in a problem of ``check_source`` at a line; None
-    when the text names none, and the line's row is named then. The text is read only after
-    its head, the line's place and id, which is rebuilt from the file as the loader writes it."""
     found = re.fullmatch(r"values\[(\d+)\]", where)
     lines = source.get("values") if isinstance(source, Mapping) else None
     if found is None or not isinstance(lines, list) or int(found.group(1)) >= len(lines):
@@ -780,17 +643,11 @@ def _source_column(source: Any, where: str, code: str, text: str) -> str | None:
         if tail.startswith(start):
             return column
     if tail.startswith("keys "):
-        # the keys of a place that its kind does not take: the first of them in the sheet's order
         return next((key for key in cat.PLACE_KEYS if f"'{key}'" in tail), None)
     return None
 
 
 def _source_problems(source: Any, places: Mapping[str, tuple[str, str]] | None = None) -> list[Problem]:
-    """The source format's check (``check_source`` of the loader) on a source file: one line
-    per problem, named by its place, by the cell of the source workbook that holds that
-    place where ``places`` gives one (at a line, the cell of the column at fault where the
-    loader's text names one, else the line's id cell), and by the loader's code word, never
-    by its text."""
     out = []
     for code, text in _answers.check_source(source):
         where = _answers.problem_where(text) if isinstance(text, str) else "sheet"
@@ -803,41 +660,12 @@ def _source_problems(source: Any, places: Mapping[str, tuple[str, str]] | None =
 
 
 def run_to_json(workbook: str | Path, out: str | Path, source_sheet: str | Path | None = None) -> tuple[int, Lines]:
-    """``to-json``: ``answers.json``, ``reactions.json`` when the workbook holds a reaction,
-    and the record ``sheet_conversion.json``, into the folder ``out``.
-
-    With ``source_sheet``, the case sheet's ``source_sheet_sha256`` is checked against the
-    file's SHA-256 where it is typed and filled with it where it is empty (the record says
-    which), and each empty source_ref cell is filled from the file (A.10). Without it an
-    empty pin is refused by the answers loader. The real loaders run on what was written
-    (``load_answers`` and ``read_reactions``); if one refuses, the files written, and the
-    folders made, are removed and the command stops.
-    """
     return _convert(workbook, out, source_sheet, "to-json", OUT_NAMES)
 
 
 def run_case_to_json(case_workbook: str | Path, out: str | Path, source_sheet: str | Path | None = None,
                      source_workbook: str | Path | None = None, image: str | Path | None = None) -> tuple[int, Lines]:
-    """``case-to-json``: a whole case's JSON files from its workbooks, into the folder
-    ``out``, which it makes where it is missing (227.3 item 3). A file of any of its fixed
-    names in ``out`` is refused, also one that this conversion would not write.
-
-    With ``source_sheet`` (``--source-sheet``: the source stays JSON) it converts the case
-    workbook as ``to-json --source-sheet`` does and writes ``answers.json`` with the pin
-    checked or filled, ``reactions.json`` where the workbook holds a reaction, and the
-    record. With ``source_workbook`` and ``image`` (``--source-workbook``, ``--image``) it
-    reads the source workbook strictly and writes, in this order (226.5 item 5):
-    ``source.json``; ``answers.json`` with the pin checked against, or filled with, the
-    SHA-256 of that file; ``reactions.json`` where given; ``drawing.json`` with the case,
-    ``source.json`` with its SHA-256, and the image's file name from its cell with the
-    image's SHA-256; and the record, which holds the SHA-256 of each workbook and of the
-    image read and of each file written. A typed cell of the image's SHA-256 is checked
-    against the image, an empty one is filled (228.3 item 4); the two workbooks name the
-    same case. The source format's check runs on the source file written, and the real
-    loaders on the others; if one refuses, all that was written is removed.
-    """
     if (source_sheet is None) == (source_workbook is None) or (image is None) != (source_workbook is None):
-        # the command line refuses these as a usage error before the command runs
         raise ValueError("case-to-json takes --source-sheet, or --source-workbook with --image")
     ways = None if source_workbook is None or image is None else (source_workbook, image)
     return _convert(case_workbook, out, source_sheet, "case-to-json", CASE_OUT_NAMES, ways)
@@ -845,10 +673,6 @@ def run_case_to_json(case_workbook: str | Path, out: str | Path, source_sheet: s
 
 @dataclasses.dataclass
 class _SourcePart:
-    """What the second way of ``case-to-json`` writes besides the case workbook's files: the
-    bytes of ``source.json`` and of ``drawing.json``, the cells of the source workbook's
-    places, and the record's keys."""
-
     source: bytes
     drawing: bytes
     places: dict[str, tuple[str, str]]
@@ -857,9 +681,6 @@ class _SourcePart:
 
 def _source_part(built: Built, source_workbook: str | Path,
                  image: str | Path) -> tuple[_SourcePart | None, list[Problem]]:
-    """The source workbook and the image of the second way, read and checked: the image's
-    cells, the case of the two workbooks, the pin and the empty source_ref cells; nothing is
-    written here."""
     raw_s, problems = _read(source_workbook, SOURCE_WORKBOOK)
     raw_i, more = _read(image, IMAGE)
     problems += more
@@ -883,7 +704,6 @@ def _source_part(built: Built, source_workbook: str | Path,
     else:
         return None, at("images.sha256", "image", RULE_IMAGE)
     if "case" in built.answers and sb.source.get("case") != built.answers["case"]:
-        # an empty case cell of the case workbook is the answers loader's refusal
         return None, at("case", "case", RULE_SAME_CASE)
     data = dump(sb.source)
     sha = _sha256(data)
@@ -919,7 +739,6 @@ def _convert(workbook: str | Path, out: str | Path, source_sheet: str | Path | N
     out = Path(out)
     if out.exists() and not out.is_dir():
         return REFUSED, [Problem("not_a_folder", where="out").line()]
-    # every fixed name is refused, also one that this workbook would not write
     problems = [Problem("exists", where=name) for name in names if (out / name).exists()]
     if problems:
         return REFUSED, _lines(problems)
@@ -937,7 +756,6 @@ def _convert(workbook: str | Path, out: str | Path, source_sheet: str | Path | N
         except ValueError:
             return REFUSED, [Problem("json", file=SOURCE, where="file").line()]
         if pin == "filled":
-            # the pin takes the file by its hash alone: the file must be a source sheet
             problems = _source_problems(source)
             if problems:
                 return REFUSED, _lines(problems)
@@ -974,7 +792,6 @@ def _convert(workbook: str | Path, out: str | Path, source_sheet: str | Path | N
         loaders: dict[str, str] = {}
         if problem is None:
             if part is not None:
-                # the pure check of the source format, on the bytes of the file written
                 problems = _source_problems(parse_json(part.source), part.places)
                 loaders["source"] = "check_source: accepted"
             problems += _answers_problems(out / ANSWERS_NAME, built)

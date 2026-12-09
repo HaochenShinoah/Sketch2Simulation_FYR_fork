@@ -23,7 +23,6 @@ REPO = HERE.parents[1]
 
 
 def _load_run_case() -> Any:
-    """tools/sprint/run_case.py beside this file, as a module of its own name."""
     spec = importlib.util.spec_from_file_location("prompt_audit_aid_run_case", HERE / "run_case.py")
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
@@ -34,31 +33,14 @@ def _load_run_case() -> Any:
 run_case = _load_run_case()
 
 FIXED_FOLDER = "sketch2sim/"
-"""The folder of the chain's tree whose files are searched for fixed text (160.3, item 3)."""
 FIXED_SUFFIXES = (".py", ".md", ".txt")
-"""The suffixes of the files searched for fixed text; no other file is searched."""
 FIXED_LEAST = 24
-"""The least length of a text line, without the white space at either end, that can be fixed
-text (160.3, item 3)."""
 READER_ANSWER = (", answer", ", the reader's problems", ", outside the transcript")
-"""The ends of the names of the parts, reported apart, that hold the drawing reader's answer as
-the audit reads it (searched_parts and outside_transcript_parts of run_case.py): the answer of
-its record agents/reader_<call_id>.json, the problems of its tries in a llm_calls.jsonl, and
-its record's strings outside the transcript, where its answer and value stand too. A match
-there is never fixed text (160.3, item 3)."""
 CARD_FILE = "handbook_cards.csv"
-"""The card file under run_case.CARD_FOLDER whose cards render_block writes (160.3, item 4 (c))."""
 WINDOW = 60
-"""The characters of a context on each side of the match."""
 SHEET_INPUTS = (("answers", "answers.json"), ("source sheet", "source.json"), ("reactions", "reactions.json"))
-"""The input files of the record (key inputs) whose texts the audit searches, and their names
-in the audit (as the chain gives them to prompt_audit)."""
 TEST_KIND = "test"
-"""The kind of a test's run in run_case_command.json: its output is counts only, and --full
-is refused in every case (160.3, item 4 (b); 177.1, item 5 (c))."""
 DEVELOPMENT_KIND = "development"
-"""The kind of a development case's run: the only kind whose output is full by default; a
-record with no kind or another is taken as a test's (counts_only_output)."""
 CLASSES = ("an error's cause", "a record that is no prompt", "a card block", "fixed text", "to read")
 PLACES = ("prompt", "card block", "apart", "cause", "vector")
 DIGITS = ("1", "2", "3", "4", "5 or more", "a text")
@@ -69,18 +51,13 @@ PLACE_HEADINGS = {
     "cause": "hits in the errors' causes, which are no prompt, listed apart and not counted",
     "vector": "hits in the vector cache, which is no prompt, listed apart and not counted",
 }
-"""The heading under which the audit (prompt_audit of run_case.py) lists the hit lines of each
-place, as it writes it before ": " and its count."""
 AUDIT_HEADINGS = frozenset({
     "hits",
     *PLACE_HEADINGS.values(),
     f"hits not {run_case.SHEET_MARK}",
     f"hits not {run_case.SHEET_MARK} and not {run_case.PRINTED_MARK}",
 })
-"""The headings of the audit's lines that count, each of which it writes with its count: the
-headings that the counts alone show (known_forms; 169.2, item 2 (a))."""
 AUDIT_MARKS = (run_case.SHEET_MARK, run_case.PRINTED_MARK, run_case.CAUSE_MARK, run_case.VECTOR_MARK)
-"""The marks that the audit's result line "no hit that is not ..." may name, in its order."""
 AUDIT_RESULTS = frozenset({
     "result: HITS, listed above",
     "result: no hit",
@@ -90,18 +67,11 @@ AUDIT_RESULTS = frozenset({
         for marks in itertools.combinations(AUDIT_MARKS, size)
     ),
 })
-"""The audit's three result lines: hits; no hit that is not of the marks that its hits bear
-(of AUDIT_MARKS, in their order); no hit. The result lines that the counts alone show
-(known_forms; 169.2, item 2 (a))."""
 OTHER_FORM = "lines of another form"
-"""The heading of the count of an audit's lines that the counts alone never show (known_forms)."""
 HELD_TITLE = "fixed text by the file of the chain's tree that holds its line (169.2, item 2 (c))"
-"""The title of the counts alone's last list: each file that holds the line of a match of fixed
-text, by its path in the chain's tree, with the count of those matches."""
 LISTED_LABEL = "[a listed text]"
 CARD_LABEL = "[a card]"
 NO_CARD = object()
-"""What Cards.card_id gives for a text line that is no JSON object with a card_id."""
 TITLE = (
     "prompt audit aid (amendment 150, 150.3, items 1 and 2; 150.4, item 1 (c); amendment 151, 151.1; "
     "amendment 160, 160.3, items 3 and 4): tools/sprint/prompt_audit_aid.py; it prints no value"
@@ -124,39 +94,23 @@ _LOADS = itertools.count(1)
 
 
 class Refused(Exception):
-    """The aid writes nothing (exit 2). ``labelled``: its reason with each file named by its label
-    alone (the run folder, its run_case_command.json, an input file by its label of
-    SHEET_INPUTS, the repository), which main prints until the aid knows that its output is full
-    (Output; 169.2, item 2 (b))."""
-
     def __init__(self, reason: str, labelled: str | None = None) -> None:
         super().__init__(reason)
         self.labelled = reason if labelled is None else labelled
 
 
 class Output:
-    """What main knows of the aid's output: ``full``, set once the aid knows that its output is
-    full (counts_only_output). Until then main prints a refusal with each file named by its label
-    alone (Refused.labelled) and an error that the aid does not expect by its class alone, so that
-    no path or value of a test's run leaves by them (169.2, item 2 (b))."""
-
     def __init__(self) -> None:
         self.full = False
 
 
 class RunRecord(NamedTuple):
-    """What the run's run_case_command.json gives the aid: the commit, the kind and the input
-    files of SHEET_INPUTS by their names in the audit."""
-
     commit: str
     kind: str
     files: dict[str, Path]
 
 
 class Row(NamedTuple):
-    """One listed match: its digits, its class, its context and, for fixed text, the path of a
-    file that holds its line."""
-
     match: Any
     digits: str
     klass: str
@@ -169,14 +123,10 @@ def sha256(path: Path) -> str:
 
 
 def significant_digits(form: str) -> str:
-    """The digits of a matched form without its leading and final zeros: "0.0350" gives "35",
-    "1,200" gives "12"."""
     return re.sub(r"\D", "", form).strip("0")
 
 
 def digits_label(match: Any) -> str:
-    """The column "digits" of a match: how many significant digits its form has ("5 or more"
-    from five), or "a text"."""
     if match.kind != "number":
         return "a text"
     count = len(significant_digits(match.form or ""))
@@ -184,17 +134,10 @@ def digits_label(match: Any) -> str:
 
 
 def searched_for_fixed_text(path: str) -> bool:
-    """Whether a file of the chain's tree is searched for fixed text: under FIXED_FOLDER, with a
-    suffix of FIXED_SUFFIXES (160.3, item 3)."""
     return path.startswith(FIXED_FOLDER) and path.endswith(FIXED_SUFFIXES)
 
 
 class Tree:
-    """The files of the chain's tree at a commit that the aid reads, from git (never from a
-    checkout), each that is UTF-8 text: the files searched for fixed text
-    (searched_for_fixed_text) and the card files (run_case.CARD_FILES under
-    run_case.CARD_FOLDER), for the audit's root."""
-
     def __init__(self, repo: Path, commit: str) -> None:
         self.files = tree_texts(repo, commit)
         self.searched = sorted(path for path in self.files if searched_for_fixed_text(path))
@@ -206,15 +149,11 @@ class Tree:
                     self._fixed.setdefault(line, path)
 
     def holder(self, line: str) -> str | None:
-        """The path of the first file, by path, that holds the text line as fixed text: a whole
-        line of the file, each without the white space at either end, of at least FIXED_LEAST
-        characters; None where no file holds it so."""
         line = line.strip()
         return self._fixed.get(line) if len(line) >= FIXED_LEAST else None
 
 
 def tree_texts(repo: Path, commit: str) -> dict[str, str]:
-    """``{path: text}`` of the files of the tree at ``commit`` that Tree keeps."""
     cards = {(run_case.CARD_FOLDER / name).as_posix() for name in run_case.CARD_FILES}
     listing = _git(repo, "ls-tree", "-r", "-z", commit)
     wanted: list[tuple[str, str]] = []
@@ -234,7 +173,7 @@ def tree_texts(repo: Path, commit: str) -> dict[str, str]:
     for path, _ in wanted:
         end = out.index(b"\n", at)
         header = out[at:end].split()
-        if len(header) != 3:  # "<blob> missing"
+        if len(header) != 3:
             at = end + 1
             continue
         size = int(header[2])
@@ -258,9 +197,6 @@ def _git(repo: Path, *args: str, stdin: bytes | None = None) -> bytes:
 
 
 def run_inputs(folder: Path, given: Mapping[str, Path | None]) -> RunRecord:
-    """The run's commit, its kind and the input files of SHEET_INPUTS, each checked against the
-    SHA-256 of the run's run_case_command.json (a file in ``given`` takes the place of the
-    recorded path)."""
     record_path = folder / "run_case_command.json"
     try:
         record = json.loads(record_path.read_text(encoding="utf-8"))
@@ -312,11 +248,6 @@ def run_inputs(folder: Path, given: Mapping[str, Path | None]) -> RunRecord:
 
 
 def counts_only_output(kind: str, *, counts_only: bool, full: bool) -> bool:
-    """Whether the aid prints counts only (160.3, item 4 (b)): with --counts-only; and for each
-    run whose kind is not DEVELOPMENT_KIND: a test's run (kind TEST_KIND), and a record with no
-    kind or another, which the aid takes as a test's, so that it prints less, never more.
-    --full is refused for such a run in every case, wherever the output file lies (177.1, item
-    5 (c); before, only where it might lie inside a git working tree)."""
     if kind == DEVELOPMENT_KIND or counts_only:
         return counts_only
     if full:
@@ -329,8 +260,6 @@ def counts_only_output(kind: str, *, counts_only: bool, full: bool) -> bool:
 
 
 def write_root(tree: Tree, into: Path) -> Path:
-    """The handbook tool's module and the card files of the chain's tree, written under
-    ``into`` (a folder of the aid's own), for the audit's ``root`` and for card_lines."""
     names = [run_case.HANDBOOK_MODULE, *(run_case.CARD_FOLDER / name for name in run_case.CARD_FILES)]
     for rel in names:
         text = tree.files.get(Path(rel).as_posix())
@@ -342,10 +271,6 @@ def write_root(tree: Tree, into: Path) -> Path:
 
 
 class Cards:
-    """The card lines of the chain's tree (card_lines): ``ids``, the card ids of its card file;
-    ``lines``, the line that render_block writes for each card that load_cards gives, by the
-    card's id; ``note``, what the head says of them."""
-
     def __init__(self, ids: frozenset[str], lines: Mapping[str, str], note: str) -> None:
         self.ids = ids
         self.lines = dict(lines)
@@ -353,8 +278,6 @@ class Cards:
         self._read: dict[str, Any] = {}
 
     def card_id(self, line: str) -> Any:
-        """The value of the key card_id where the text line, without the white space at either
-        end, is a JSON object with that key; NO_CARD for any other line."""
         line = line.strip()
         if not (line.startswith("{") and line.endswith("}")):
             return NO_CARD
@@ -367,22 +290,16 @@ class Cards:
         return self._read[line]
 
     def label(self, card_id: Any) -> str:
-        """The context of a match on a card line: the word card and the card's id, where the card
-        file holds that id (so no value of a prompt is shown as an id)."""
         if isinstance(card_id, str) and card_id in self.ids:
             return f"card {card_id}"
         return "card (no id of the card file)"
 
     def rendered(self, line: str) -> bool:
-        """Whether the text line, without the white space at either end, is the line that
-        render_block writes for the card whose id it names."""
         card_id = self.card_id(line)
         return isinstance(card_id, str) and self.lines.get(card_id) == line.strip()
 
 
 def card_file_ids(path: Path) -> frozenset[str]:
-    """The card ids of the card file (column card_id, each of the shape of an id by which the
-    audit names a row), read with csv; none where it is missing or cannot be read."""
     try:
         with open(path, encoding="utf-8-sig", newline="") as handle:
             rows = list(csv.DictReader(handle))
@@ -393,11 +310,6 @@ def card_file_ids(path: Path) -> frozenset[str]:
 
 
 def card_lines(root: Path) -> Cards:
-    """The card lines of the tree at ``root`` (written by write_root): for each card that the
-    handbook tool's module gives with its load_cards from the card files of that tree, the line
-    that its render_block writes for the card between the block's first and last lines. The
-    module is run here, from that copy, as a module of its own name; where it is missing or
-    gives no card, no card line is known, and no match is a card block."""
     folder = Path(root) / run_case.CARD_FOLDER
     ids = card_file_ids(folder / CARD_FILE)
     path = Path(root) / run_case.HANDBOOK_MODULE
@@ -420,7 +332,7 @@ def card_lines(root: Path) -> Cards:
                 middle = text[len(head):len(text) - len(tail)]
                 if "\n" not in middle:
                     lines[str(card.card_id)] = middle.strip()
-    except (Exception, SystemExit) as error:  # the module of the chain's tree, of any commit
+    except (Exception, SystemExit) as error:
         return Cards(ids, {}, f"none: the handbook tool's module gave no card line ({type(error).__name__})")
     finally:
         sys.modules.pop(name, None)
@@ -429,8 +341,6 @@ def card_lines(root: Path) -> Cards:
 
 
 def text_line(match: Any) -> str:
-    """The text line of the part that holds the match: from the line end before it to the line
-    end after it."""
     body = match.body
     start = body.rfind("\n", 0, match.start) + 1
     end = body.find("\n", match.end)
@@ -438,14 +348,10 @@ def text_line(match: Any) -> str:
 
 
 def in_reader_answer(match: Any) -> bool:
-    """Whether the match stands in the drawing reader's answer, as the audit reads it
-    (READER_ANSWER)."""
     return match.place == "apart" and match.where.endswith(READER_ANSWER)
 
 
 def match_class(match: Any, tree: Tree, cards: Cards) -> tuple[str, str | None]:
-    """The class of a match by code (the module's docstring) and, for fixed text, the path of
-    the file that holds its line."""
     if match.place == "cause":
         return CLASSES[0], None
     if match.place == "vector":
@@ -458,9 +364,6 @@ def match_class(match: Any, tree: Tree, cards: Cards) -> tuple[str, str | None]:
 
 
 def _hidden(body: str, start: int, end: int, listed: Sequence[str], cards: Cards) -> list[tuple[int, int, str]]:
-    """The places of ``body`` in [start, end) that a context never shows, merged: each listed
-    text, and each text line that is a JSON object with a card_id (whose label wins where the
-    two meet)."""
     found: list[tuple[int, int, str]] = []
     window = body[start:end]
     for text in listed:
@@ -486,7 +389,6 @@ def _hidden(body: str, start: int, end: int, listed: Sequence[str], cards: Cards
 
 
 def context(match: Any, listed: Sequence[str], cards: Cards) -> str:
-    """The match's masked context (the module's docstring)."""
     body = match.body
     own = cards.card_id(text_line(match))
     if own is not NO_CARD:
@@ -501,7 +403,7 @@ def context(match: Any, listed: Sequence[str], cards: Cards) -> str:
     ]
     first, last = match.start, match.end
     token = "".join("#" if c.isdigit() else c for c in body[first:last])
-    for a, b, label in hidden:  # a match inside a hidden text shows that text's label
+    for a, b, label in hidden:
         if a < last and b > first:
             first, last, token = min(first, a), max(last, b), label
 
@@ -528,21 +430,12 @@ def context(match: Any, listed: Sequence[str], cards: Cards) -> str:
 
 
 def audit_summary(lines: Iterable[str]) -> list[str]:
-    """The lines of an audit that count, without its hit lines: from the line of all hits
-    ("hits: ") on, each line that is no hit line (the headings, "hits not ..." and the result)."""
     lines = list(lines)
     at = next((k for k, line in enumerate(lines) if line.startswith("hits: ")), len(lines))
     return [line for line in lines[at:] if line and not line.startswith("  ")]
 
 
 def known_forms(lines: Iterable[str]) -> tuple[list[str], int]:
-    """The lines of an audit that count (audit_summary) that the counts alone show, and the number
-    of its other lines (169.2, item 2 (a)). A line is shown where it is a heading of
-    AUDIT_HEADINGS with its count (the digits 0 to 9 alone) and no other of these lines has that
-    heading, or a result line of AUDIT_RESULTS and the one line of them that begins with
-    "result: ". Every other line is of another form, counted and never shown: a line id or a
-    value may stand in it (an id that holds a line separator breaks its hit line in two, and the
-    second piece stands unindented), and so in a heading or a result line that stands twice."""
     summary = audit_summary(lines)
     headings = Counter(line.rpartition(": ")[0] for line in summary)
     results = sum(1 for line in summary if line.startswith("result: "))
@@ -557,9 +450,6 @@ def known_forms(lines: Iterable[str]) -> tuple[list[str], int]:
 
 
 def audit_lines(lines: Iterable[str], counts_only: bool) -> list[str]:
-    """The lines of an audit that count as the head shows them, each indented: all of them in the
-    full output; in the counts alone those of a known form and the number of the others
-    (known_forms; 169.2, item 2 (a))."""
     if not counts_only:
         return [f"  {line}" for line in audit_summary(lines)]
     shown, other = known_forms(lines)
@@ -567,8 +457,6 @@ def audit_lines(lines: Iterable[str], counts_only: bool) -> list[str]:
 
 
 def headings_of(summary: Iterable[str]) -> dict[str, str]:
-    """Lines of an audit that count, by heading: a line "<heading>: <count>" gives its count, the
-    result line its words in quotes, any other line itself and no count."""
     found: dict[str, str] = {}
     for line in summary:
         heading, _, count = line.rpartition(": ")
@@ -582,15 +470,10 @@ def headings_of(summary: Iterable[str]) -> dict[str, str]:
 
 
 def audit_headings(lines: Iterable[str]) -> dict[str, str]:
-    """The lines of an audit that count (audit_summary), by heading (headings_of)."""
     return headings_of(audit_summary(lines))
 
 
 def compare_audits(run_lines: Sequence[str] | None, build_lines: Sequence[str], *, counts_only: bool = False) -> str:
-    """One line that compares the run's own prompt_audit.txt with this build's audit, heading by
-    heading: equal, or not equal with both counts (160.3, item 4 (d)). In the counts alone only
-    the lines of a known form are compared by heading, and then the numbers of the lines of
-    another form, none of which is shown (known_forms; 169.2, item 2 (a))."""
     said = "the run's prompt_audit.txt beside this build's audit, heading by heading: "
     if run_lines is None:
         return said + "the run folder holds no prompt_audit.txt"
@@ -629,8 +512,6 @@ def aid(
     full: bool = False,
     output: Output | None = None,
 ) -> list[str]:
-    """The aid's lines for the run folder ``folder`` (the module's docstring); ``output`` learns
-    when the aid knows that its output is full (Output)."""
     folder = Path(folder).resolve()
     if Path(out).resolve().is_relative_to(folder):
         raise Refused("the output file lies in the run folder, into which the aid writes nothing")
@@ -647,7 +528,7 @@ def aid(
     tree = Tree(repo, record.commit)
     try:
         source = run_case._load_json(record.files["source.json"])
-    except run_case.Refused as error:  # its reason names the file by its path
+    except run_case.Refused as error:
         found = re.search(r" \(\w+\)$", str(error))
         label = {name: label for label, name in SHEET_INPUTS}["source.json"]
         raise Refused(str(error), f"the file '{label}' is not a readable JSON file{found.group(0) if found else ''}") from None
@@ -665,7 +546,6 @@ def aid(
     for match in kept:
         klass, holder = match_class(match, tree, cards)
         rows.append(Row(match, digits_label(match), klass, context(match, listed_texts, cards), holder))
-    # the check: the matches listed, by place, against this build's hit lines of no mark or a record's mark
     by_place = Counter(match.place for match in kept)
     heading_of = {place: f"{heading}: " for place, heading in PLACE_HEADINGS.items()}
     of_lines: Counter[str] = Counter()
@@ -772,8 +652,6 @@ def aid(
 
 
 def _checkout(repo: Path) -> str:
-    """The commit of the checkout that holds this file, and whether its two files are as
-    committed there."""
     try:
         head = _git(REPO, "rev-parse", "HEAD").decode().strip()
         changed = _git(REPO, "status", "--porcelain", "--", "tools/sprint/prompt_audit_aid.py", "tools/sprint/run_case.py").decode().strip()
@@ -819,12 +697,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     except run_case.Refused as error:
         print(f"refused: {error if output.full else 'by run_case.py; its reason is not shown, for it may name a file'}", file=sys.stderr)
         return 2
-    except Exception as error:  # 169.2, item 2 (b): by its class alone until the aid knows that its output is full
+    except Exception as error:
         if output.full:
             raise
         print(f"failed: {type(error).__name__}", file=sys.stderr)
         return 1
-    print(f"written: {args.out_file if output.full else 'OUT_FILE'} ({len(lines)} lines)")  # 172.4, item 2 (a)
+    print(f"written: {args.out_file if output.full else 'OUT_FILE'} ({len(lines)} lines)")
     return 0
 
 

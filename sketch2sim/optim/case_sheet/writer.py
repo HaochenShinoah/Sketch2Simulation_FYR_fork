@@ -17,14 +17,10 @@ __all__ = ["NOTE_HEIGHT", "NOTE_WIDTH", "TEXT_FORMAT", "build_workbook", "note_h
 
 TEXT_FORMAT = "@"
 LAST_ROW = 1048576
-"""The last row of a sheet: the dropdowns of a table reach it."""
 NOTE_AUTHOR = "case_sheet"
 LIST_LIMIT = 255
-"""Excel's limit on the characters of a list typed in a dropdown's rule."""
 NOTE_WIDTH = 320
-"""The width of a note box, in px."""
 NOTE_HEIGHT = 60
-"""The height of a note box, in px; in the source workbook its least height."""
 _NOTE_SHORT = 150
 _NOTE_STEP = 45
 _NOTE_STEP_HEIGHT = 15
@@ -39,7 +35,6 @@ def _is_text(column: cat.Column) -> bool:
 
 
 def dropdown_rule(choices: tuple[str, ...]) -> str:
-    """The rule of a dropdown: the list typed in the rule, in double quotes."""
     rule = '"' + ",".join(choices) + '"'
     if len(rule) - 2 > LIST_LIMIT or any("," in c or '"' in c for c in choices):
         raise ValueError("a closed list does not fit a dropdown's rule")
@@ -47,8 +42,6 @@ def dropdown_rule(choices: tuple[str, ...]) -> str:
 
 
 def note_height(note: str, growing: bool) -> int:
-    """The height of a note's box: 60 px, and where it grows with its note (the source
-    workbook), 15 px more for each 45 characters, or part of 45, over 150."""
     if not growing:
         return NOTE_HEIGHT
     over = max(0, len(note) - _NOTE_SHORT)
@@ -97,16 +90,13 @@ def _sheet(wb: Workbook, sheet: cat.Sheet, table: Table | None) -> None:
             value = row[column.name]
             cell = ws.cell(row=number, column=index, value=value)
             if isinstance(value, str):
-                cell.data_type = "s"  # a text, also one that starts with '='
+                cell.data_type = "s"
                 if _is_text(column):
                     cell.number_format = TEXT_FORMAT
 
 
 def build_workbook(tables: Mapping[str, Table] | None = None,
                    sheets: tuple[cat.Sheet, ...] = cat.SHEETS) -> Workbook:
-    """A workbook of the catalogue ``sheets`` (the case workbook's by default; the source
-    workbook's with :data:`.catalogue.SOURCE_SHEETS`): empty, or holding the rows of
-    ``tables``."""
     wb = Workbook()
     wb.remove(wb.active)
     for sheet in sheets:
@@ -116,7 +106,6 @@ def build_workbook(tables: Mapping[str, Table] | None = None,
 
 
 def workbook_bytes(wb: Workbook) -> bytes:
-    """The workbook as the bytes of an .xlsx file, made in memory."""
     buffer = io.BytesIO()
     wb.save(buffer)
     return buffer.getvalue()

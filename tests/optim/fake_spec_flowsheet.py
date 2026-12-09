@@ -25,8 +25,6 @@ from .fake_hysys import (
 
 COLUMN = "T-101 Benzene Column"
 COMPONENTS = ("Hydrogen", "Methane", "Benzene", "Toluene")
-# Made-up fixtures (no number of a case): molecular weights and boiling points of the
-# stand-in's components, a heat capacity and the column's feed and products.
 MOLECULAR_WEIGHTS = {
     "Hydrogen": 10.0,
     "Methane": 20.0,
@@ -44,7 +42,6 @@ COLUMN_FEED_KGMOLE_H = 100.0
 COLUMN_TOP_KGMOLE_H = 40.0
 COLUMN_REFLUX = 3.0
 SPECS = (
-    # name, type, goal, active, goal unit
     ("Reflux Ratio", "clmrefluxspec", 2.0, False, ""),
     ("Distillate Rate", "clmdrawspec", 50.0, False, "kgmole/h"),
     ("Comp Fraction", "clmcompfracspec", 0.99, True, ""),
@@ -52,15 +49,11 @@ SPECS = (
     ("Condenser Temperature", "clmtempspec", 80.0, True, "C"),
 )
 COLUMN_DOF = 3
-"""The stand-in column has a partial condenser: three specifications fix it (run 6's T-101
-runs on purity, recovery and the condenser temperature: probe 20's review)."""
 TIMES = {"start": 5.0, "open": 2.0, "solve": 0.05, "iteration": 4e-3}
 CONVERGED_ITERATIONS = 5
 
 
 class SpecVariable(RealVariable):
-    """``RealVariable`` with the two members the spec loop adds: ``Erase`` and ``Value``."""
-
     def Erase(self) -> None:  # noqa: N802
         self._enter("Erase")
         self._backend.erase(self)
@@ -132,8 +125,6 @@ class EnergyStream(_Com):
 
 
 class Unit(_Com):
-    """A unit with one feed, one product and maybe an energy stream."""
-
     _kind = "unit_operation"
 
     def _put(self, member: str, value: Any) -> None:
@@ -200,8 +191,6 @@ class Compressor(_Powered):
 
 
 class _Ports(_Com):
-    """A unit's collection port (``Feeds``, ``Products``): ``Add(stream)``."""
-
     _kind = "collection"
 
     def Add(self, stream: Any) -> None:  # noqa: N802
@@ -212,9 +201,6 @@ class _Ports(_Com):
 
 
 class Flash(Unit):
-    """A two-phase flash drum (``flashtank``): ``Feeds.Add``, ``VapourProduct``,
-    ``LiquidProduct`` and its vessel pressure drop (HYSYS's 0 when not written)."""
-
     _kind = "vessel"
 
     @property
@@ -234,10 +220,6 @@ class Flash(Unit):
 
 
 class Tee(Unit):
-    """A tee (``teeop``): ``FeedStream``, ``Products.Add``, ``AttachedProducts.Names``
-    (its products in the order of ``Products.Add``, registry
-    ``unit_operation.AttachedProducts.Names.get``), ``SplitsValue``."""
-
     _kind = "tee"
 
     @property
@@ -270,20 +252,11 @@ class Tee(Unit):
         self._backend._after_write()
 
 
-RECYCLE_ITERATIONS = 3  # a fixture: the iterations a stand-in Recycle needs by default
-RECYCLE_CAP = 10  # a fixture: a stand-in Recycle's cap before any write
+RECYCLE_ITERATIONS = 3
+RECYCLE_CAP = 10
 
 
 class Recycle(Unit):
-    """A Recycle (``recycle``): its inlet (``FeedStream``) and its estimate stream
-    (``ProductStream``). ``IsIgnored`` reads True until a put makes it False (D0 inserts
-    its Recycles ignored). While ignored the estimate stream keeps what was written to
-    it; once active, the solve copies the inlet into it. ``RecycleConvergence`` reads 2
-    (Ignored) while ignored, else 1 (Converged) when the inlet is known and 0
-    (Unconverged) when it is not; ``IterationNumberValue`` reads
-    :data:`RECYCLE_ITERATIONS` once converged, else 0; ``MaximumIterationsValue`` is put
-    and read. Numbers as HYSYS gives them (floats); no physics."""
-
     _kind = "recycle"
 
     def _puts(self) -> dict:
@@ -324,10 +297,6 @@ class Recycle(Unit):
 
 
 class PlugFlow(Unit):
-    """A plug-flow bed (``pfreactorop``) of the stand-in: no kinetics, it passes its
-    known feed to its product unchanged (the reaction step's stand-in reports the
-    bed)."""
-
     _kind = "pfreactor"
 
 
@@ -342,8 +311,8 @@ UNIT_TYPES: dict[str, type[Unit]] = {
     "recycle": Recycle,
     "pfreactorop": PlugFlow,
 }
-FLASH_VAPOUR_SHARE = 0.5  # a fixture: the stand-in's flash sends half the feed overhead
-STANDIN_TRAYS = 23  # a fixture: the stand-in column's tray count
+FLASH_VAPOUR_SHARE = 0.5
+STANDIN_TRAYS = 23
 
 
 class ColumnSpec(_Com):
@@ -372,8 +341,6 @@ class ColumnSpec(_Com):
 
     @property
     def GoalValue(self) -> float:  # noqa: N802
-        """The goal as written (``column_specification.GoalValue.get``); E_FAIL while the
-        specification is empty or the column unsolved (``GoalValue.get.2``)."""
         self._enter("GoalValue")
         goal = self._spec().get("goal")
         if goal is None or not self._backend.column["converged"]:
@@ -382,10 +349,6 @@ class ColumnSpec(_Com):
 
     @property
     def CurrentValue(self) -> float:  # noqa: N802
-        """The specification's value on the solved column
-        (``column_specification.CurrentValue.get``), in HYSYS's internal unit (a draw
-        rate in kgmole/s); E_FAIL while the column is unsolved
-        (``CurrentValue.get.2``)."""
         self._enter("CurrentValue")
         if not self._backend.column["converged"]:
             raise hysys_error(E_FAIL)
@@ -399,8 +362,6 @@ class ColumnSpec(_Com):
 
 
 class Named(_Com):
-    """A collection reached by name: ``Add``, ``Item``, ``Names``."""
-
     _kind = "collection"
 
     def __init__(self, backend, name, *, add=None, item=None, names=None, **kwargs):
@@ -442,12 +403,10 @@ class TraySection(_Com):
         return self._got("NumberOfTrays", STANDIN_TRAYS)
 
 
-STANDIN_VESSEL_DP_KPA = 0.0  # a fixture: a column part's pressure drop before a write
+STANDIN_VESSEL_DP_KPA = 0.0
 
 
 def _vessel_dp(part: _Com, key: str) -> float:
-    """A column part's ``VesselPressureDropValue`` get (verified by probe 32, registry
-    section 33): what its put wrote, else :data:`STANDIN_VESSEL_DP_KPA`."""
     part._enter("VesselPressureDropValue")
     value = part._backend.column.get(key, STANDIN_VESSEL_DP_KPA)
     return part._got("VesselPressureDropValue", value)
@@ -725,8 +684,6 @@ class Application(_Com):
 
 
 class FakeSpecFlowsheet:
-    """The backend: clock, process table, the open case's streams, units and column."""
-
     def __init__(
         self,
         *,
@@ -741,18 +698,8 @@ class FakeSpecFlowsheet:
         seed: Callable[[FakeSpecFlowsheet], None] | None = None,
         out_of_reach: Iterable[tuple[str, str]] = (),
     ) -> None:
-        """``column`` and ``specs`` name the stand-in column and its specifications.
-        ``column_streams`` (keys ``feed``, ``distillate``, ``bottoms``, ``vapour``) wires
-        the column into the flowsheet: once converged it makes its products from its
-        feed, the distillate at the active purity's goal of ``product_component``.
-        ``seed`` builds a case that opens with no saved state (a copy of another
-        stand-in's file). ``out_of_reach`` names pairs of specifications that the column
-        cannot meet together (a purity goal at a held reflux ratio, say): with both active
-        it does not converge."""
         self.out_of_reach = [tuple(pair) for pair in out_of_reach]
         self.recycle_needs: dict[str, int] = {}
-        """Per stand-in Recycle, the made-up iterations it needs to converge (default
-        :data:`RECYCLE_ITERATIONS`): a cap below them reads MaxIterations."""
         self.column_name = column
         self.spec_rows = tuple(specs)
         self.column_streams = dict(column_streams or {})
@@ -762,7 +709,7 @@ class FakeSpecFlowsheet:
         self.clock = VirtualClock()
         self.table = FakeProcessTable(self.clock)
         self.table.on_kill = self._killed
-        if running_hysys:  # another HYSYS runs: the start check of decision 16 refuses
+        if running_hysys:
             self.table.processes[41000] = Entry(30, 1)
         self.components = tuple(components)
         self.stall = stall
@@ -779,7 +726,6 @@ class FakeSpecFlowsheet:
         self.case_open = False
         self._fresh()
 
-    # -- the case ------------------------------------------------------------------------
     def _fresh(self) -> None:
         self.held = False
         self.values: dict[tuple[str, str], float] = {}
@@ -804,7 +750,6 @@ class FakeSpecFlowsheet:
     def record(self, member: str, kind: str, value: Any = None) -> None:
         self.calls.append(Call(self.clock.now, self.pid, "case", member, kind, value))
 
-    # -- the session's side ------------------------------------------------------------
     def dispatch(self, prog_id: str) -> Application:
         self.next_pid += 4
         self.pid, self.alive = self.next_pid, True
@@ -837,9 +782,6 @@ class FakeSpecFlowsheet:
         self.table.gone_at[self.pid] = self.clock.now + TIMES_S["quit_gone"]
 
     def save(self, path: str) -> None:
-        """``SaveAs``: the state is kept under the path and a file written; an open of
-        that path restores it. A save with the solver held writes nothing
-        (``simulation_case.SaveAs.call.4``)."""
         self.record("SaveAs", "save", str(path))
         if self.held:
             return
@@ -875,9 +817,6 @@ class FakeSpecFlowsheet:
         self.case_open = True
         self.opened.append(str(Path(path).resolve()))
         self._fresh()
-        # the file's own token, never the path's last save: a checkpoint copied over the
-        # working case opens as that checkpoint, and a file this stand-in never saved
-        # (D0's case) opens as the seed builds it (review T9-r, finding 7)
         stored = None
         data = Path(path).read_bytes()
         marker = b"saved by FakeSpecFlowsheet "
@@ -919,7 +858,6 @@ class FakeSpecFlowsheet:
         if self.pid is not None and not self.alive:
             raise call_failed()
 
-    # -- collections -----------------------------------------------------------------------
     def add_stream(self, coll: Named, name: str) -> MaterialStream:
         self.streams[name] = {}
         return coll._child(MaterialStream, name)
@@ -957,7 +895,6 @@ class FakeSpecFlowsheet:
             raise hysys_error(E_FAIL)
         return key
 
-    # -- writes ----------------------------------------------------------------------------
     def _check_served(self, kind: str, member: str, name: str) -> None:
         if f"{kind}.{member}" in self.unserved:
             raise property_put_failed(f"{name}.{member}")
@@ -991,7 +928,7 @@ class FakeSpecFlowsheet:
         if key in self.values and key not in self.specified:
             raise hysys_error(
                 E_ACCESSDENIED
-            )  # a calculated value (MolarFlow.SetValue.call)
+            )
         if var._member == "Goal":
             self.spec_put(var._name, "goal", float(value))
             return
@@ -1018,13 +955,10 @@ class FakeSpecFlowsheet:
             for unit in self.units.values():
                 if unit["puts"].get("EnergyStream") == var._name:
                     unit["puts"].pop("DutyValue", None)
-        self._forget()  # an erased specification frees what depended on it at once
+        self._forget()
         self._after_write()
 
     def spec_current(self, name: str) -> float:
-        """A specification's value on the solved column: the reflux ratio and the top
-        draw that the column stands at (a draw in kgmole/s, HYSYS's internal unit), any
-        other specification at its goal."""
         spec = self.specs[name]
         if spec["type"] == "clmrefluxspec":
             return float(self.column["reflux"])
@@ -1047,14 +981,13 @@ class FakeSpecFlowsheet:
         if flag:
             self.stall_point(
                 "solver.release"
-            )  # a release that hangs (stall="solver.release")
+            )
         self.held = not flag
         if flag:
             self.solve()
             if self.column["dirty"]:
                 self.run_column()
 
-    # -- reads -----------------------------------------------------------------------------
     def value(self, var: RealVariable) -> float:
         if var._member == "Goal":
             goal = self.specs[var._name]["goal"]
@@ -1080,10 +1013,6 @@ class FakeSpecFlowsheet:
         return self.values.get((energy, "HeatFlow"), UNKNOWN) if energy else UNKNOWN
 
     def recycle_state(self, name: str) -> int:
-        """``RecycleConvergence`` of a stand-in Recycle (:class:`Recycle`): 2 while
-        ignored; 0 while its inlet is unknown; else 1, or 3 (MaxIterations) when the
-        iterations it needs (``recycle_needs``, default :data:`RECYCLE_ITERATIONS`) are
-        more than its cap."""
         puts = self.units[name]["puts"]
         if puts.get("IsIgnored", True):
             return 2
@@ -1094,8 +1023,6 @@ class FakeSpecFlowsheet:
         return 1 if self.recycle_needs.get(name, RECYCLE_ITERATIONS) <= cap else 3
 
     def recycle_iterations(self, name: str) -> float:
-        """``IterationNumberValue``: the iterations it needed once converged, its cap at
-        MaxIterations, else 0."""
         state = self.recycle_state(name)
         if state == 1:
             return float(self.recycle_needs.get(name, RECYCLE_ITERATIONS))
@@ -1121,7 +1048,6 @@ class FakeSpecFlowsheet:
             return True
         raise KeyError(member)
 
-    # -- the solve ---------------------------------------------------------------------------
     def _known(self, stream: str) -> bool:
         return (
             all(
@@ -1137,7 +1063,6 @@ class FakeSpecFlowsheet:
             self.values[key] = value
 
     def _forget(self) -> None:
-        """Drop every calculated value (the solve computes them again)."""
         for key in [k for k in self.values if k not in self.specified]:
             del self.values[key]
         for stream in [
@@ -1162,8 +1087,6 @@ class FakeSpecFlowsheet:
         return COLUMN_FEED_KGMOLE_H
 
     def _column_products(self) -> None:
-        """A converged, wired column makes its products from its feed (made-up
-        temperatures; the distillate at the purity goal when that is active)."""
         cs = self.column_streams
         if not cs or not self.column["converged"] or not self._known(cs["feed"]):
             return
@@ -1241,12 +1164,12 @@ class FakeSpecFlowsheet:
         if feed is None or out is None or not self._known(feed):
             return
         if unit["type"] == "recycle":
-            if not puts.get("IsIgnored", True):  # active: its inlet into the estimate
+            if not puts.get("IsIgnored", True):
                 for member in ("Temperature", "Pressure", "MolarFlow"):
                     self.values[(out, member)] = self.values[(feed, member)]
                 self.fractions[out] = self.fractions[feed]
             return
-        if unit["type"] == "pfreactorop":  # the stand-in's bed passes its feed on
+        if unit["type"] == "pfreactorop":
             for member in ("Temperature", "Pressure", "MolarFlow"):
                 self._set_calc(out, member, self.values[(feed, member)])
             self.fractions.setdefault(out, self.fractions[feed])
@@ -1263,7 +1186,7 @@ class FakeSpecFlowsheet:
         type_ = unit["type"]
         if type_ == "valveop":
             if out_p_spec + dp_spec != 1:
-                return  # unspecified, or two outlet specifications
+                return
             dp = puts.get("PressureDropValue", self.values.get((name, "PressureDrop")))
             p_out = self.values[(out, "Pressure")] if out_p_spec else p_in - dp
             t_out = t_in - 0.002 * (p_in - p_out)
@@ -1287,7 +1210,7 @@ class FakeSpecFlowsheet:
                         flow * CP_KJ_PER_KGMOLE_K * (t_out - t_in) / 3600.0,
                     )
             self._set_calc(name, "PressureDrop", dp)
-        else:  # pumpop, compressor
+        else:
             ppv = "ProductPressureValue" in puts
             if out_p_spec + ppv != 1:
                 return
@@ -1348,5 +1271,4 @@ class FakeSpecFlowsheet:
 def make_probe_session(
     fake: FakeSpecFlowsheet,
 ) -> Callable[[Callable[[str, dict], None]], HysysSession]:
-    """A ``session_factory`` for probe 20's ``run_probe``: the fake's session with the log."""
     return lambda log: fake.session(log=log)

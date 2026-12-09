@@ -72,7 +72,6 @@ def _sources() -> tuple[dict[str, str], dict[str, str]]:
 
 
 def _constant(value: Any) -> list:
-    """Type-tagged Python constants; reference sharing and interpreter caches have no meaning here."""
     if isinstance(value, CodeType):
         return ["code", _code_digest(value)]
     if isinstance(value, tuple):
@@ -158,7 +157,6 @@ def _class_value(value, name):
 
 
 def _class_calibration(owner, fn, watched):
-    """Read declared class data without invoking a descriptor or walking arbitrary objects."""
     cls = owner if inspect.isclass(owner) else type(owner)
     hierarchy = [base for base in cls.__mro__ if base is not object]
     if any(
@@ -188,7 +186,6 @@ def _class_calibration(owner, fn, watched):
                 found[key] = _parameter(value)
                 names.update(_names_in_code(value.__code__) - visited)
             elif inspect.ismemberdescriptor(value):
-                # Slot storage is an instance input. Read the built-in slot directly.
                 found[key] = _bound_parameter(value.__get__(owner, cls))
             else:
                 captured = _class_value(value, name)
@@ -227,7 +224,6 @@ def _dataclass_state(item, capture):
 
 
 def _bound_parameter(value: Any) -> Any:
-    """Mutable and immutable containers, mapping order and callable bindings can affect a method."""
     if isinstance(value, (np.ndarray, np.generic)):
         if value.dtype.kind not in "biufc":
             raise ValueError("unverifiable non-numeric NumPy calibration")
@@ -413,7 +409,6 @@ def _valid_seconds(value: Any) -> bool:
 
 
 def validate_provenance(record: Mapping, *, rows: Sequence[dict] | None = None) -> dict:
-    """Verify a completed record's seal, input evidence and optional observed rows."""
     try:
         prov = record["provenance"]
         valid = (
@@ -451,8 +446,6 @@ def _write_new(path: Path, data: bytes) -> None:
 
 
 class HarnessRun:
-    """A caller-owned reservation. Finish accepts the observed rows and native terminal summary."""
-
     def __init__(self, problem, arm, seed, settings, folder, extra_files):
         self._problem, self._settings = problem, settings
         self._watched = {}
@@ -475,7 +468,6 @@ class HarnessRun:
 
     @property
     def evidence(self):
-        """The input snapshot, detached so a caller cannot alter the reservation."""
         return json.loads(canonical_json(self._inputs))
 
     def _claim(self):
@@ -536,7 +528,6 @@ class HarnessRun:
         return False
 
     def track(self, rows: list[dict]) -> None:
-        """Bind the evaluator's cumulative row list; each new observation also needs observe()."""
         if (
             self._closed
             or self._tracked_rows is not None
@@ -546,7 +537,6 @@ class HarnessRun:
         self._tracked_rows = rows
 
     def observe(self, row: dict) -> None:
-        """Keep a durable measurement before progressing. A killed process leaves this prefix."""
         if self._closed:
             raise ValueError("harness run already finished")
         number = row.get("eval_id")
@@ -578,7 +568,6 @@ class HarnessRun:
             raise ValueError(reason)
 
     def finalize_nsga_acquisition(self, eval_id: int, seconds: float) -> None:
-        """Attach measured generation cost after pymoo's tell, once per observed NSGA row."""
         if (
             self._closed
             or self._inputs["arm"] != "nsga2"
@@ -677,7 +666,6 @@ class HarnessRun:
         *,
         complete: bool = True,
     ) -> tuple[list[dict], dict, dict]:
-        """Seal actual output. An intentional incomplete result is never served as a replay."""
         if self._closed:
             raise ValueError("harness run already finished")
         try:
@@ -758,12 +746,6 @@ def begin_harness_run(
     out: str | Path | None = None,
     extra_files: Sequence[str] = (),
 ) -> HarnessRun:
-    """Fingerprint analytical inputs, reserve output or return an authenticated completed run.
-
-    Enter as a context manager. Pass any arm-specific settings (including budgets and
-    model conventions) before the first solve. The output folder may also contain
-    explicitly named records the arm writes while running.
-    """
     extra = tuple(extra_files)
     vehicle_journal = "constraint_vectors.jsonl"
     allowed_journal = False

@@ -10,24 +10,18 @@ from pathlib import Path
 from ..hysys.com_facts import Registry, load_registry
 
 COLUMNS = ("object_kind", "member", "access", "status")
-"""The extract's columns: a registry entry's ``object``, ``member``, ``access`` and ``status``."""
 PATH = Path(__file__).with_name("verified_calls.csv")
-"""The shipped extract, beside this module."""
 COMMAND = "python -m sketch2sim.optim.spec_loop.verified_calls"
 
 Row = tuple[str, str, str, str]
 
 
 def rows(registry: Registry | None = None) -> list[Row]:
-    """One row per distinct (object kind, member, access, status) of the registry's
-    entries (the shipped registry when ``None``), sorted; nothing else of an entry."""
     source = load_registry() if registry is None else registry
     return sorted({(m.object, m.member, m.access, m.status) for m in source.members})
 
 
 def render(rows: Iterable[Sequence[str]]) -> str:
-    """The CSV text of the rows: the header :data:`COLUMNS` first, ``\\n`` line ends and
-    the csv module's minimal quoting; it is stored as UTF-8 without a byte order mark."""
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
     writer.writerow(COLUMNS)
@@ -39,8 +33,6 @@ def render(rows: Iterable[Sequence[str]]) -> str:
 
 
 def check(path: str | Path = PATH, registry: Registry | None = None) -> list[str]:
-    """The differences between the file and ``render(rows(registry))``, each one line
-    that names the file; empty when the two are equal (the file read as UTF-8)."""
     path = Path(path)
     expected = render(rows(registry))
     try:

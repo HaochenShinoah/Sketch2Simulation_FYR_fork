@@ -12,13 +12,6 @@ from sketch2sim.optim.engine.hypervolume import exact_hypervolume_contributions
 
 
 def dominance_numbers(points: np.ndarray) -> np.ndarray:
-    """Count observed tuples that Pareto-dominate each row (strict on at least one axis).
-
-    One row is one paid observation. Repeated measurements therefore carry their
-    multiplicity as dominators of other rows. Identical tuples do not dominate one
-    another. The caller selects complete measured outcomes and supplies the objective
-    directions in minimization convention before calling this function.
-    """
     values = np.asarray(points)
     if values.ndim != 2 or values.shape[1] not in (2, 3):
         raise ValueError("dominance numbers need a matrix of two or three objectives")
@@ -33,11 +26,6 @@ def dominance_numbers(points: np.ndarray) -> np.ndarray:
 
 
 def exact_covered_volume(points: np.ndarray, reference: np.ndarray) -> Fraction:
-    """Exact union of boxes in the original binary64 minimization units.
-
-    The reference and each complete point have the same two or three finite axes.
-    A box reaching beyond the reference in any axis has zero volume.
-    """
     points, reference = np.asarray(points), np.asarray(reference)
     if reference.ndim != 1 or len(reference) not in (2, 3):
         raise ValueError("the reference must specify two or three finite objectives")
@@ -61,8 +49,6 @@ def exact_covered_volume(points: np.ndarray, reference: np.ndarray) -> Fraction:
         Fraction(float(hi)) - Fraction(float(lo))
         for lo, hi in zip(lower, reference, strict=True)
     )
-    # The auxiliary box encloses every observed box. Its exclusive part is precisely
-    # the complement of the observed union, including the case of duplicate corners.
     complement = exact_hypervolume_contributions(np.vstack((lower, inside)), reference)[
         0
     ]
@@ -84,7 +70,6 @@ class Leaf:
         return self.reward + Fraction(self.bonus)
 
     def contains(self, points: np.ndarray) -> np.ndarray:
-        """A zero decision belongs to the positive child, for training and spending."""
         accepted = np.ones(len(points), dtype=bool)
         for svm, positive in self.boundaries:
             accepted &= (svm.decision_function(points) >= 0) == positive
@@ -113,11 +98,6 @@ def fit_leaves(
     *,
     kept_count: int,
 ) -> tuple[list[Leaf], list[dict]]:
-    """Fit a decision-11 tree on charged coordinates. All-NaN tuples are ineligible.
-
-    Labels measure strict dominance within a node. The SVM decides actual membership
-    of both its training examples and every observation without a dominance label.
-    """
     from sklearn.svm import SVC
 
     x, y, ref = (np.asarray(a, dtype=float) for a in (inputs, observations, reference))
@@ -195,7 +175,6 @@ def fit_leaves(
 
 
 def _tensor_boundary(svm, positive, *, dtype):
-    """A differentiable sklearn binary RBF decision for BoTorch's x -> g(x) >= 0."""
     import torch
 
     vectors = torch.as_tensor(svm.support_vectors_, dtype=dtype)
@@ -212,8 +191,6 @@ def _tensor_boundary(svm, positive, *, dtype):
 
 
 class NoLeafCandidate(RuntimeError):
-    """No leaf yielded a certified candidate in the current trust box."""
-
     def __init__(self, attempts, reason=None):
         super().__init__(
             reason or "no certified candidate in any ranked leaf of the trust region"
@@ -222,11 +199,6 @@ class NoLeafCandidate(RuntimeError):
 
 
 def constrained_candidate(models, leaves, inputs, lower, upper, fixed, seed, restore):
-    """Optimize the genuine acquisition on a selected leaf and test the physical map.
-
-    Supplied archive points and a seeded Sobol cloud witness valid starts. Failure to
-    find a start is reported as such; it does not establish that a leaf is empty.
-    """
     import torch
     from botorch.exceptions.errors import (
         CandidateGenerationError,

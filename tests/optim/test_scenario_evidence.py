@@ -65,8 +65,6 @@ def nominal_manifest():
 
 
 def synthetic_variables():
-    # The constraint is the project's complete registered 655 C bed-1 reading.
-    # Only the search axes here are test coordinates.
     inputs = json.loads((REG.parent / "variables.json").read_bytes())
     limit = next(c for c in inputs["constraints"] if c["id"] == "reactor_bed1_T_max")
     axis = {
@@ -104,8 +102,6 @@ def nominal_search_id():
 
 
 def calibration_fixture(original, record, *, delta=0.2):
-    # Each observed pair has physical difference delta K, divided by the real 10 K scale.
-    # Use the actual F1 pair writer to create the measured-search fields held by the producer.
     from sketch2sim.optim.pareto_verification import _calibrate
     from sketch2sim.optim.variables import parse_variables
 
@@ -154,7 +150,6 @@ def calibration_fixture(original, record, *, delta=0.2):
 
 
 def nominal_native_read(row):
-    """Add inert physical raw and closed gate data at synthetic nominal E1 creation."""
     if row.get("gate", {}).get("status") == "ok":
         if not row.get("raw"):
             row["raw"] = {"duties_kW": {"inert heater": 100.0}}
@@ -268,8 +263,6 @@ def file_pin(name):
 
 
 def observed_member(name, member, value, use):
-    # Exercise the real read/record method on a plain Python object. No session
-    # object, registry factory, evaluator or COM backend is constructed.
     from sketch2sim.optim.specification import Check, Target
     from sketch2sim.optim.specification_exec import _Run
 
@@ -303,7 +296,6 @@ def observed_member(name, member, value, use):
 
 
 def fixture_ancestry(root, variant, original, pin, ctrl, ob):
-    """Synthetic independent native inventory for the legacy reader's unit fixtures."""
     from uuid import NAMESPACE_URL, uuid5
 
     uid = str(uuid5(NAMESPACE_URL, variant["key"] + pin))
@@ -470,7 +462,6 @@ def fixture_case_bytes(folder, pin, *candidates):
 
 
 def fixture_physical(metadata, original, output, history, local):
-    """Synthetic typed snapshots, distinct from the genuine guarded producer integration."""
     feeds = {
         "feeds": ["Column Feed"],
         "products": ["Distillate", "Bottoms"],
@@ -550,12 +541,10 @@ def fixture_physical(metadata, original, output, history, local):
 
 
 def inventoried_fixture(folder, v, original, pin, kind, ob, metadata, binding):
-    """Emit independent pre-run authority and actual synthetic files for parser unit tests."""
     from . import test_scenario_observation as host
 
     seed = hash_obj([binding, ob, metadata])
     uid = str(uuid5(NAMESPACE_URL, seed))
-    # Stable construction lets simultaneous identical measurements be reused.
     parent = Path(folder) / "unit_inventory"
     root = parent / uid
     with _FIXTURE_LOCK:
@@ -1143,8 +1132,6 @@ def recorded_closures():
 
 
 def registered_bundle(folder, reg, env, variant, *, alteration=None):
-    # Reuse the independently controlled E1 envelope. Generate the additional
-    # physical reads with the relevant real reader and plain Python objects.
     seed = native_bundle(folder, env, native(reg), 1, (2, 4, 6, 8), "feasible")
     ctrl = source_document(seed)
     ob = json.loads((seed["root"] / "w9_observation.json").read_bytes())
@@ -1264,7 +1251,6 @@ def test_registered_native_case_uses_actual_reads_and_subject(
     register, tmp_path, choice
 ):
     env = subjects([(2, 4, 6, 8), (3, 5, 7, 9)])
-    # The structural variable belongs to the base. E1 accepts continuous x only.
     for point in env[0]:
         point["x"].pop("T101_N", None)
     variant = next(v for v in w9.scenario_variants(register) if v["choice"] == choice)
@@ -1423,7 +1409,7 @@ def test_sequential_startup_failure_is_observed_before_any_saved_output(
     result = read(failed, 1)
     assert (
         result["outcome"] == "unassessed"
-    )  # Old claimed failed row and absent reporting save conflict.
+    )
     assert all(x is None for x in result["values"].values())
 
     def substituted(ctrl, ob):
@@ -1649,7 +1635,6 @@ def test_paired_evidence_is_separate_from_nominal_epsilon(register, tmp_path):
 
 
 def original_tray_inputs(folder, settings, plan, variables=None):
-    """Obtain the origin digest from the real E1 constructor with no simulator endpoint."""
     from sketch2sim.optim import evaluator
     from sketch2sim.optim.variables import parse_variables
 
@@ -1748,8 +1733,6 @@ def test_genuine_tray_recost_runs_existing_e2_once_per_basis(
     assert obs["values"]["capex_MUSD"] is None
     assert obs["values"][w9.TAC] is None
     assert obs["verify_row"]["raw"] == raw
-    # A published legacy receipt may reproduce the same numbers while lacking
-    # the constructor proof. Preserve its bytes and report the missing origin.
     legacy = deepcopy(obs)
     legacy["source"].pop("evaluator_inputs")
     old_root = tmp_path / "legacy-only"
@@ -1772,7 +1755,6 @@ def test_genuine_tray_recost_runs_existing_e2_once_per_basis(
     )
     assert settings["sizing"]["tray_efficiency_distillation"]["value"] == 0.6
     assert w9.assess_tray_efficiency(**kw) == output
-    # Independent tray geometry uses the fixture's actual sourced spacing and allowances.
     sizing = settings["sizing"]
     expected = (
         36 * sizing["tray_spacing_m"]["value"]
@@ -1798,7 +1780,6 @@ def test_genuine_tray_recost_runs_existing_e2_once_per_basis(
     )
     correct = json.loads(w9.record_assessment(**imported).read_bytes())["assessment"]
     assert correct["outcome"] == "feasible" and correct["source"]["real_trays"] == 36
-    # B's point/verified case are genuine for B. The actual observation and raw evidence belong to A.
     other = deepcopy(p)
     other["eval_id"] = 2
     other["x"]["feed"] = 2
@@ -1832,7 +1813,6 @@ def test_genuine_tray_recost_runs_existing_e2_once_per_basis(
         ).read_bytes()
     )["assessment"]
     assert early["outcome"] == "unassessed" and "exact saved" in early["reason"]
-    # Changing presentation cells changes custody while preserving the economic calculation basis.
     for index, cosmetic in enumerate((True, False), 10):
         changed_settings = deepcopy(settings)
         if cosmetic:
@@ -1979,7 +1959,7 @@ def test_only_compatible_delivered_bytes_and_complete_inputs_can_be_used(
     v = native(register)
     case = tmp_path / "pareto" / "point_1.hsc"
     case.parent.mkdir()
-    case.write_bytes(b"case 1")  # synthetic bytes only
+    case.write_bytes(b"case 1")
     path = store_native(tmp_path, register, env, v, 1, (1, 2, 3, 4))
     request = args(env, register, tmp_path, nominal_root=tmp_path)
     assert variant_result(w9.scenario_report(**request), v)["coverage"]["feasible"] == 1
@@ -2106,7 +2086,6 @@ def test_effective_segment_setting_and_received_native_values(register, tmp_path
     record = json.loads(actual.read_bytes())["assessment"]
     assert list(record["values"][k] for k in (*OBJ, w9.TAC)) == [2, 4, 6, 8]
     assert record["at_limit"] == [TEMP]
-    # B's independently authorized physical slacks decide feasibility.
     bpackage = native_bundle(tmp_path, env, forty, 2, (1, 2, 3, 4), "infeasible")
     b = store_native(
         tmp_path, register, env, forty, 2, (1, 2, 3, 4), "feasible", handoff=bpackage
@@ -2132,7 +2111,6 @@ def test_effective_segment_setting_and_received_native_values(register, tmp_path
 
 
 def test_distinct_source_and_target_receipt_survives_replacement(register, tmp_path):
-    # The external generated files will be replaced individually inside this temp test.
     src = tmp_path / "original"
     dst = tmp_path / "published"
     src.mkdir()
@@ -2829,7 +2807,6 @@ def test_previous_native_receipt_is_retrievable_without_inheriting_old_acceptanc
     target = tmp_path / "published"
     target.mkdir()
     w9.publish_scenario_report(target, report)
-    # The content-addressed original keeps its original version and original claimed result.
     original = next((target / "w9" / "objects").glob("*.json"))
     assert json.loads(original.read_bytes()) == envelope
 
@@ -3064,7 +3041,6 @@ def test_scoped_tray_receipt_replays_the_verified_e1_configuration(
     paid = []
 
     def record_inputs(**kwargs):
-        # E1 separates the optional costing reads after hashing its complete plan.
         paid.append(deepcopy(kwargs))
         return digest(**kwargs)
 
@@ -3129,8 +3105,6 @@ def test_scoped_tray_receipt_replays_the_verified_e1_configuration(
     assert direct["outcome"] == "feasible", direct["reason"]
     source = direct["source"]
     assert source["pins"]["nominal_e2_configuration"] == configuration
-    # This scoped stand-in has real costing gaps. Read the same frozen cell F2
-    # uses without presenting the incomplete candidate as a Pareto front.
     assert (direct["values"]["capex_MUSD"] is None) == scoped
     assert (direct["values"][w9.TAC] is None) == scoped
 
@@ -3149,8 +3123,6 @@ def test_scoped_tray_receipt_replays_the_verified_e1_configuration(
     assert archived["outcome"] == "feasible", archived["reason"]
     assert archived["values"] == direct["values"]
 
-    # A retained release of the two legacy modules keeps its own source
-    # identity. Simulate that custody with two independent test-only files.
     archive = tmp_path / "prior-source"
     archive.mkdir()
     old_sources = {}
@@ -3236,8 +3208,6 @@ def test_scoped_tray_receipt_replays_the_verified_e1_configuration(
         replace(engine_plan, energy_streams=tuple(energy)),
     )
     for number, malformed in enumerate(bad_plans, 40):
-        # E2 itself projects both malformed representations into the original
-        # configuration. W9 must establish the receipt's typed plan first.
         assert (
             MetricsEngine(
                 settings=subject.settings, plan=malformed
@@ -3301,8 +3271,6 @@ def test_scoped_tray_receipt_replays_the_verified_e1_configuration(
             delivered_cell["outcome"] == "feasible"
             and delivered_cell["values"] == direct["values"]
         )
-        # The old engine discards any D0 costing binding before it computes its
-        # identity, so a caller must not attribute even these fields to the row.
         unverified = CostingBinding(
             d1.manifest_sha256, "0" * 64, {}, (), {}, {}, "Main Tower"
         )
@@ -3324,7 +3292,6 @@ def test_scoped_tray_receipt_replays_the_verified_e1_configuration(
         assert json.loads(bad.read_bytes())["assessment"]["outcome"] == "unassessed"
         changes.append((scope, asdict(unverified)))
 
-        # Earlier writers omitted the optional unbound field from both plan images.
         old = deepcopy(direct)
         previous = old["source"]
         del previous["plan"]["costing_binding"]
@@ -3344,7 +3311,6 @@ def test_scoped_tray_receipt_replays_the_verified_e1_configuration(
             target = target[key]
         target[path[-1]] = replacement
         if path == ("at_limit",):
-            # Changing both copies must still fail against the delivered point.
             altered["point"]["at_limit"] = replacement
             altered["point_content_sha256"] = w9._digest(altered["point"])
         changed = altered["source"]
@@ -3353,7 +3319,6 @@ def test_scoped_tray_receipt_replays_the_verified_e1_configuration(
             "molecular_weights",
             "energy_streams",
         ):
-            # A self-consistent local basis and plan hash cannot bless a false type.
             changed["common_basis"]["common_plan"][path[2]] = deepcopy(
                 changed["plan"][path[2]]
             )
@@ -3385,7 +3350,6 @@ def test_scoped_tray_receipt_replays_the_verified_e1_configuration(
 def test_genuine_lost_cold_save_reports_only_its_ledger_subtotal_through_f2(
     tmp_path, monkeypatch, cs4_workbook, protected_timing_source
 ):
-    """A real E1 solve reaches the inert SaveAs and loses its reply before a row can be appended."""
     from . import test_scenario_observation as producer
     from . import test_scenario_run as published
 
@@ -3435,10 +3399,6 @@ def test_genuine_lost_cold_save_reports_only_its_ledger_subtotal_through_f2(
         produced.append((result["root"], kwargs))
         return result
 
-    # The shared F1 example can select the original base. In that case the
-    # isolated candidate is served from the base row. Give this inert plant a
-    # measured baseline temperature above its existing limit, so the selected
-    # alternative really incurs a second paid row before the cold request.
     original_setup = producer.make_setup
 
     def choose_nonbase(*args, **kwargs):
@@ -3523,7 +3483,6 @@ def test_genuine_lost_cold_save_reports_only_its_ledger_subtotal_through_f2(
 def received_old_timing(
     tmp_path, source, *, producer, claimed=0.4, earlier_stage="e1_candidate"
 ):
-    """Reproduce the immutable, operator-inventoried record format predating the R4 fix."""
     ctrl, ob, proof = w9._package(source, "isolated_native")
     custody = proof["source_text"]
     inv = proof["host_inventory"]
@@ -3673,7 +3632,6 @@ def test_received_legacy_time_binds_original_pre_run_code_and_ledger(
         and len(actual["e1_starts"]) == 3
         and actual["total_e1_rows"] == 2
     )
-    # The original packet and earlier (misreported) assessment remain retrievable.
     assert json.loads(proof["observation_json"])["accounting"]["e1_solve_s"] == 0.4
     old = deepcopy(data)
     old["source"]["accounting"].update(e1_solve_s=0.4)

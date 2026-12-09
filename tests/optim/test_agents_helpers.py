@@ -32,7 +32,7 @@ def test_a1_on_a_skeleton_accepts_the_obedient_answer_on_try_1(tmp_path):
     result = a1.propose(a1.load_base_inputs(base, skeleton), context, reader=None, handbook=t_a1.ROWS)
     assert result.outcome.source == "llm" and result.outcome.tries == 1
     held = [v for v in result.variables_json["variables"] if not v["opposed_by"]]
-    assert {v["id"] for v in held} == {"COL1_P"}  # the skeleton's held variable only
+    assert {v["id"] for v in held} == {"COL1_P"}
 
 
 def test_a1_on_the_slot_path_accepts_the_obedient_answer_on_try_1(tmp_path):

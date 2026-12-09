@@ -57,8 +57,6 @@ def protected(tmp_path, monkeypatch):
         yield
 
 
-# Persist the inert physical state, independently of folder names and the next
-# request. Opening different bytes therefore changes the plant read by D1/E1.
 FIELDS = (
     "package",
     "components",
@@ -138,8 +136,6 @@ def disk_session(tmp_path, monkeypatch, inventory):
     def load(cases, path):
         restored = json.loads(Path(path).read_bytes())
         if "case" in restored:
-            # Interpret the independent D0 stand-in's complete saved file using the
-            # layout understood by the D1/E1 stand-in. Geometry comes from its bytes.
             d0_saved = restored
             restored = json.loads(initial_bytes)
             assert {op["name"] for op in d0_saved["case"]["operations"]} == set(
@@ -180,8 +176,6 @@ def disk_session(tmp_path, monkeypatch, inventory):
     monkeypatch.setattr(st._Cases, "Open", load)
 
     def after(state):
-        # The fixture's two-bed numerical model is a deterministic stand-in.
-        # Its pressure law and objective duty depend on the changed case bytes.
         drop = state.state["V-103 Low-Pressure Phase Separator"].get(
             "VesselPressureDrop", 2110
         )
@@ -217,7 +211,6 @@ def release(tmp_path, intent):
 
 
 def host_inventory(root, authority):
-    """Independently inventory the inert host's release, files and physical save paths."""
     root = Path(root)
     files = {}
     for name in (
@@ -328,7 +321,6 @@ def make_setup(
     native_study_controls=False,
     native_study_top=None,
 ):
-    # Each fixture models a fresh Windows boot despite identical fake PID numbers.
     monkeypatch.setattr(w, "_UNCERTAIN_HOSTS", set())
     inventory = st.load_inventory()
     session, world = disk_session(tmp_path, monkeypatch, inventory)
@@ -353,8 +345,6 @@ def make_setup(
 
         cs4_workbook = tmp_path / "full_study.xlsx"
         build_workbook(cs4_workbook, cs4_full_study=True)
-        # The inert plant holds this product stream fixed. Set its study target
-        # to twice its actual reference production to expose any second scaling.
         product = rest["streams"]["S15"]["hysys_name"]
         flows = world.values["streams"][product]["flows"]
         molecular_weight = d1.molecular_weights(fake.COMPONENTS)["Benzene"]
@@ -370,8 +360,6 @@ def make_setup(
     if scoped_costing:
         from tests.optim import test_completion_run as completion
 
-        # Produce the actual D0 stand-in record and saved bytes for the approved
-        # LP steam service. The historical D0 sample uses a different utility.
         utility = rest["units"]["E-103"]["energy_stream"]["utility"]
         energy = completion.energy(
             **{"E-103": completion.energy_argument(utility, "Q-E-103")}
@@ -533,8 +521,6 @@ def make_setup(
         ("S16", "S17", "S19"),
         ("S15", "Benzene"),
     )
-    # Generate the delivered original through E1's own paid base/candidate and
-    # cold reporting request so each source coordinate and metric is genuine.
     source_dir = tmp_path / "nominal_e1"
     source_dir.mkdir()
     with w._evaluator(
@@ -574,7 +560,7 @@ def make_setup(
             )
             assert (
                 ready == complete_economics
-            )  # Only the labelled synthetic scope supplies CapEx.
+            )
             assert set(widths["nearest_rank"]) == set(
                 w.parse_variables(variables).outcome_constraints()
             )
@@ -583,8 +569,6 @@ def make_setup(
         report = ev.evaluate(ev.check_request("verify", local["eval_id"])).row
         assert w.e1.converged(report)
     session.close()
-    # Bind the actually produced base bytes and original D1 input identity to
-    # the local subject before any independent variant D0 can open a fork.
     from sketch2sim.optim.m2_driver import BaseBinding
 
     d1_source = pin(
@@ -747,7 +731,6 @@ def test_isolated_observation(tmp_path, monkeypatch, cs4_workbook, choice):
     )
     if subject.calibration_rows:
         reviewed = host_inventory(hand["root"], authorized)
-        # E1 reports the real available scores. F1 cannot rank a complete economic result without capital inputs.
         assert ob["row"]["metrics"]["capex_MUSD"] is None
         with pytest.raises(ValueError, match="tolerance differs"):
             evidence._external_native(
@@ -846,7 +829,6 @@ def test_real_protocol_stop_before_local_e1(
         source["binding"] == verified and source["accounting"]["observation_wall_s"] > 0
     )
 
-    # A numerical assertion cannot upgrade or conceal this stop.
     def receipt():
         return evidence.record_assessment(
             evidence_dir=tmp_path,
@@ -871,7 +853,6 @@ def test_real_protocol_stop_before_local_e1(
     )
     if choice == "both together":
         ctrl = json.loads((root / "w9_controls.json").read_bytes())
-        # A grouped trace with a second release cannot report the joint alternative.
         ob["solves"].append(dict(ob["solves"][-1]))
         p = put(root / "w9_observation.json", ob)
         ctrl["observation_sha256"] = p.sha256
@@ -907,7 +888,6 @@ def test_synthetic_economic_scope_generates_complete_nominal_e1(
 def test_tray_copy_recost_uses_the_observed_nominal_file(
     tmp_path, monkeypatch, cs4_workbook
 ):
-    # Keep the operands that E1 actually hashed for this reporting row.
     with patch.object(
         w.e1, "evaluator_inputs_sha256", wraps=w.e1.evaluator_inputs_sha256
     ) as producing_digest:
@@ -1247,8 +1227,6 @@ def test_rejected_scoped_costing_observation_preserves_its_evidence(
 
 
 def test_flash_pressures_keep_the_independent_drop_tolerance():
-    # Both absolute readings lie inside their comparison bands. Their difference
-    # still exceeds the registered drop band.
     pressures = {"inlet": 2390.0000022, "Liquid Feed": 279.9999998}
     assert d1.same_value(pressures["inlet"], 2390)
     assert d1.same_value(pressures["Liquid Feed"], 280)
@@ -1410,7 +1388,6 @@ def test_separate_d0_rejects_a_foreign_nominal_design_basis_before_charge(
     from tests.optim import test_completion_run as completion
 
     subject, build, *_ = make_setup(tmp_path, monkeypatch, cs4_workbook, "42 stages")
-    # The source may spell out optional defaults that D1's parsed model already contains.
     basis = w.parse_design_basis(build.nominal_design_basis).model_dump(mode="json")
     source = w.ForkSource(
         pin(tmp_path / "unsolved_fork_original.hsc"),
@@ -1423,7 +1400,6 @@ def test_separate_d0_rejects_a_foreign_nominal_design_basis_before_charge(
     intent = w.completion_intent(subject, source, limits)
     basis["components"]["required"].append("Nitrogen")
     basis["components"]["feeds"].append("Nitrogen")
-    # Even an authority with matching input bytes cannot make this the subject's design basis.
     intent["basis"] = w._sha(basis)
     authority = release(tmp_path, intent)
     session, world = fork.standin_session(opened=False)
@@ -1473,7 +1449,6 @@ def test_borrowed_host_rejects_an_unknown_process_and_quarantines_failed_activat
         w._IsolatedSession(session, tmp_path, lambda *_: None)
     with pytest.raises(ValueError, match="uncertain host"):
         borrowed.open(source.path)
-    # A different wrapper cannot recover a quarantined PID and birth token.
     replacement = SimpleNamespace(
         app=session.app,
         case=None,
@@ -1967,15 +1942,12 @@ def test_full_study_native_prices_only_the_final_ladder_attempt(
                     s=None,
                 )
             if x == ev._base_x:
-                # A restore has its own scale. It must never reach the observer or the price.
                 attempts.append("restore")
                 return replace(current, s=7, raw={"costing_scale_factor": 7})
             attempts.append("cure")
         return current
 
     monkeypatch.setattr(w._ObservedEvaluator, "_run_point", fail_first_candidate)
-    # Inspect the private costing path against an inert, nine-control stand-in.
-    # The public protocol eligibility check is exercised separately below.
     monkeypatch.setattr(w, "_require_native_recipe", lambda _: None)
     root, authority = attempt_native(tmp_path, setup)
     ob = pin(root / "w9_observation.json").read_json()
@@ -2101,7 +2073,6 @@ def test_w9_observer_and_independent_replay_check_the_specific_moved_or_restored
         native_study_top=top,
     )
     subject = setup[0]
-    # Only the inert plant runs here. W9's public qualification hold is tested separately.
     monkeypatch.setattr(w, "_require_native_recipe", lambda _: None)
     root, _ = attempt_native(tmp_path, setup)
     ob = pin(root / "w9_observation.json").read_json()
@@ -2145,7 +2116,6 @@ def test_w9_observer_and_independent_replay_check_the_specific_moved_or_restored
         checks["nominal"]["drop_kPa"] = 2390 - wrong
     with pytest.raises(ValueError, match="full-study flash"):
         evidence._observe_physics(ctrl, ob, subject.verify_row, rows, subject.variant())
-    # A fresh wrong plant read is rejected in the producing observer as well.
     path = tmp_path / "altered_nominal.hsc"
     source = subject.case.read_json()
     source["state"]["V-103 Low-Pressure Phase Separator"]["VesselPressureDrop"] = (

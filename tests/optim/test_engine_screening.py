@@ -25,7 +25,7 @@ from sketch2sim.optim.engine.space import ObjectiveSpec
 
 CAPEX, OPEX, CO2E, ENERGY = "capex_MUSD", "opex_MUSD_y", "co2e_kg_t", "energy_GJ_t"
 IDS = ("a", "b", "c")
-COEF = {  # per variable a, b, c: the metric's effect on it, in every trajectory
+COEF = {
     CAPEX: (3.0, -2.0, 0.5),
     OPEX: (1.5, 4.0, -1.0),
     CO2E: (0.25, 0.75, -6.0),
@@ -37,8 +37,6 @@ FLAT = "its range over the converged screening rows is 0"
 
 
 def _trajectory(start, moves):
-    """Grid levels 0..3 (u = level / 3); each move (index, +1 or -1) is two levels, so
-    every point lies on {0, 1/3, 2/3, 1} and every step is +-2/3."""
     levels = [list(start)]
     for i, sign in moves:
         levels.append(list(levels[-1]))
@@ -47,7 +45,7 @@ def _trajectory(start, moves):
     return Trajectory(np.array(levels, dtype=float) / 3.0, tuple(i for i, _ in moves))
 
 
-FOUR = (  # each variable is raised in two trajectories and lowered in the other two
+FOUR = (
     _trajectory((0, 1, 2), ((0, 1), (1, 1), (2, -1))),
     _trajectory((3, 3, 0), ((2, 1), (0, -1), (1, -1))),
     _trajectory((1, 0, 1), ((1, 1), (2, 1), (0, 1))),
@@ -60,8 +58,6 @@ def _linear(u):
 
 
 def _row(eval_id, metrics, scaled=None):
-    """A converged screening row in E1's shape; its unscaled slacks are 1000 x the
-    scaled ones, which the screening never reads."""
     slacks = scaled and {k: None if v is None else 1e3 * v for k, v in scaled.items()}
     gate = dict(status="ok", failure_label=None, slacks=slacks, scaled_slacks=scaled)
     row = dict(eval_id=eval_id, base_case_id="bc-1", origin="screening", x={})
@@ -69,12 +65,10 @@ def _row(eval_id, metrics, scaled=None):
 
 
 def _fail(row):
-    """Stage 1 failed; the row keeps its values, to show a failure is never a value."""
     row["gate"].update(status="failed", failure_label="column_unconverged")
 
 
 def _rows(trajectories, metrics_of=_linear, scaled_of=lambda u: None):
-    """The rows of every trajectory's points, numbered 1, 2, ... in order."""
     ids = iter(range(1, 1000))
     return [
         [_row(next(ids), metrics_of(u), scaled_of(u)) for u in t.points.tolist()]
@@ -83,7 +77,6 @@ def _rows(trajectories, metrics_of=_linear, scaled_of=lambda u: None):
 
 
 def _span(trajectories, metric, failed=()):
-    """max - min of a linear metric over the points whose rows converged."""
     values = [
         _linear(p)[metric]
         for j, t in enumerate(trajectories)
@@ -94,7 +87,6 @@ def _span(trajectories, metric, failed=()):
 
 
 def _result(effects):
-    """A result of one variable "v" with the given effects (one per trajectory)."""
     r, e = len(next(iter(effects.values()))), {"v": {}}
     head = dict(r=r, variables=("v",), metrics=(), usable=(), skipped={}, ranges={})
     tail = dict(effects={"v": effects}, survived={"v": r}, mu_star=e, normalized=e)
@@ -103,13 +95,13 @@ def _result(effects):
 
 def test_the_effects_of_a_linear_metric_are_its_coefficients_either_way() -> None:
     assert MORRIS_DELTA == pytest.approx(2 / 3)
-    for k in range(3):  # the premise: each variable is raised and lowered
+    for k in range(3):
         ups = {t.step_is_up(s) for t in FOUR for s, i in enumerate(t.moved) if i == k}
         assert ups == {True, False}
     rows = _rows(FOUR)
     before = copy.deepcopy(rows)
     result = screen(list(FOUR), rows, list(IDS), list(RANKED))
-    assert rows == before  # the screening changes no row
+    assert rows == before
     assert (result.r, result.variables, result.metrics) == (4, IDS, RANKED)
     eval_ids = tuple(tuple(range(k, k + 4)) for k in (1, 5, 9, 13))
     assert result.trajectory_eval_ids == eval_ids
@@ -123,12 +115,11 @@ def test_the_effects_of_a_linear_metric_are_its_coefficients_either_way() -> Non
             assert result.mu_star[v][m] == pytest.approx(abs(coef[i]))
             assert result.normalized[v][m] == pytest.approx(abs(coef[i]) / spans[m])
         best = max(abs(coef[i]) / spans[m] for m, coef in COEF.items())
-        assert result.score[v] == pytest.approx(best)  # the largest normalized mu*
+        assert result.score[v] == pytest.approx(best)
 
 
-# d = 1, r = 3: u is raised from 0 to 2/3, lowered from 1 to 1/3, raised from 1/3 to 1
 ONE = tuple(_trajectory((s,), ((0, d),)) for s, d in ((0, 1), (3, -1), (1, 1)))
-VALUES = (  # (m, n) at the two points of each: effects of m -3, +9, +3 (high - low)
+VALUES = (
     ((4.0, 0.0), (2.0, 0.5)),
     ((7.0, 1.0), (1.0, 0.0)),
     ((0.0, 0.25), (2.0, 0.75)),
@@ -146,24 +137,23 @@ def test_effects_mu_star_and_the_range_over_the_converged_rows() -> None:
     result = screen(ONE, rows, ("v",), MN)
     assert result.effects["v"]["m"] == pytest.approx((-3.0, 9.0, 3.0))
     assert result.effects["v"]["n"] == pytest.approx((0.75, 1.5, 0.75))
-    assert result.mu_star["v"] == pytest.approx({"m": 5.0, "n": 1.0})  # mean |effect|
+    assert result.mu_star["v"] == pytest.approx({"m": 5.0, "n": 1.0})
     assert result.ranges == pytest.approx({"m": 7.0, "n": 1.0})
     assert result.normalized["v"] == pytest.approx({"m": 5.0 / 7.0, "n": 1.0})
     assert result.score["v"] == pytest.approx(1.0)
     rows[2][1]["metrics"] = {"m": 100.0, "n": -100.0}
-    _fail(rows[2][1])  # drops the third effect; its value leaves the range
+    _fail(rows[2][1])
     result = screen(ONE, rows, ("v",), MN)
     assert result.effects["v"]["m"] == pytest.approx((-3.0, 9.0, None))
     assert result.effects["v"]["n"] == pytest.approx((0.75, 1.5, None))
     assert result.survived["v"] == 2 and not result.undersampled("v")
     assert result.mu_star["v"] == pytest.approx({"m": 6.0, "n": 1.125})
-    # the converged row of the dropped effect (m = 0.0) stays in the range
     assert result.ranges == pytest.approx({"m": 7.0, "n": 1.0})
     assert result.normalized["v"] == pytest.approx({"m": 6.0 / 7.0, "n": 1.125})
     assert result.score["v"] == pytest.approx(1.125)
-    _fail(rows[1][0])  # the high point of the lowering step (m 7.0, n 1.0)
+    _fail(rows[1][0])
     result = screen(ONE, rows, ("v",), MN)
-    assert result.survived["v"] == 1 and result.undersampled("v")  # 1 < 3 / 2
+    assert result.survived["v"] == 1 and result.undersampled("v")
     assert result.mu_star["v"] == pytest.approx({"m": 3.0, "n": 0.75})
     assert result.ranges == pytest.approx({"m": 4.0, "n": 0.5})
     assert result.score["v"] == pytest.approx(1.5)
@@ -171,7 +161,7 @@ def test_effects_mu_star_and_the_range_over_the_converged_rows() -> None:
 
 def test_failed_endpoints_drop_the_effects_of_their_steps_only() -> None:
     rows = _rows(FOUR)
-    failed = ((0, 1), (1, 3), (2, 0))  # T0's row 1 ends a's step, starts b's; then b's
+    failed = ((0, 1), (1, 3), (2, 0))
     for j, k in failed:
         rows[j][k]["metrics"] = dict.fromkeys(COEF, 1e9)
         _fail(rows[j][k])
@@ -186,7 +176,7 @@ def test_failed_endpoints_drop_the_effects_of_their_steps_only() -> None:
         assert result.ranges[m] == pytest.approx(_span(FOUR, m, failed))
     for row in (row for these in rows for row in these):
         _fail(row)
-    result = screen(FOUR, rows, IDS, RANKED)  # every row failed
+    result = screen(FOUR, rows, IDS, RANKED)
     assert result.usable == () and result.ranges == {}
     assert result.skipped == dict.fromkeys(COEF, NULL)
     assert result.survived == dict.fromkeys(IDS, 0)
@@ -197,22 +187,22 @@ def test_failed_endpoints_drop_the_effects_of_their_steps_only() -> None:
 
 def test_a_null_metric_at_an_endpoint_gives_no_value_but_the_effect_survives() -> None:
     rows = _rows(FOUR)
-    rows[0][2]["metrics"][CAPEX] = None  # ends T0's step of b, starts c's
-    del rows[3][0]["metrics"][OPEX]  # starts T3's step of a
-    rows[1][1]["metrics"][CO2E] = math.nan  # ends T1's step of c, starts a's
+    rows[0][2]["metrics"][CAPEX] = None
+    del rows[3][0]["metrics"][OPEX]
+    rows[1][1]["metrics"][CO2E] = math.nan
     result = screen(FOUR, rows, IDS, RANKED)
     assert result.survived == {"a": 4, "b": 4, "c": 4}
     assert result.effects["b"][CAPEX] == pytest.approx((None, -2.0, -2.0, -2.0))
     for v, m, j in (("c", CAPEX, 0), ("a", OPEX, 3), ("c", CO2E, 1), ("a", CO2E, 1)):
         assert result.effects[v][m][j] is None
-    assert result.effects["b"][OPEX][0] == pytest.approx(4.0)  # the other metrics stay
-    assert result.mu_star["b"][CAPEX] == pytest.approx(2.0)  # over the three left
+    assert result.effects["b"][OPEX][0] == pytest.approx(4.0)
+    assert result.mu_star["b"][CAPEX] == pytest.approx(2.0)
 
 
 def test_a_metric_null_on_every_converged_row_and_a_flat_one_are_skipped() -> None:
     rows = _rows(FOUR, lambda u: {**_linear(u), PURITY_METRIC: 0.995})
     rows[3][3]["metrics"][ENERGY] = 5.9
-    _fail(rows[3][3])  # a value on a failed row does not make the metric usable
+    _fail(rows[3][3])
     metrics = (Metric(CAPEX), Metric(ENERGY), Metric(PURITY_METRIC), Metric(OPEX))
     result = screen(FOUR, rows, IDS, metrics)
     assert result.usable == (CAPEX, OPEX)
@@ -238,8 +228,8 @@ def test_extras_get_effects_and_mu_star_but_never_rank() -> None:
     assert result.metrics == RANKED[:2] and result.usable == plain.usable
     assert result.skipped == {} and set(result.ranges) == {CAPEX, OPEX}
     assert result.normalized == plain.normalized and result.score == plain.score
-    assert result.mu_star["c"]["recovery"] == pytest.approx(1e3)  # would outrank all
-    assert result.mu_star["a"]["co2e_annual_t_y"] is None  # null on every row
+    assert result.mu_star["c"]["recovery"] == pytest.approx(1e3)
+    assert result.mu_star["a"]["co2e_annual_t_y"] is None
     assert result.effects["c"][CO2E] == pytest.approx((-6.0,) * 4)
     assert result.effects["a"][CAPEX] == plain.effects["a"][CAPEX]
     unranked = screen(FOUR, rows, IDS, (), extras)
@@ -248,24 +238,24 @@ def test_extras_get_effects_and_mu_star_but_never_rank() -> None:
 
 
 def test_the_purity_min_slack_is_screened_from_the_scaled_slacks() -> None:
-    def scaled(u):  # c moves no metric at all
+    def scaled(u):
         return {"pur_min": 0.5 - 0.25 * u[0]}
 
-    def values(u):  # with a flat decoy "pur_min" in metrics
+    def values(u):
         return {CAPEX: 1.0 + u[1], PURITY_METRIC: 0.99 + 0.001 * u[0], "pur_min": -9.0}
 
     slack = Metric("pur_min", slack=True)
     metrics = screening_metrics("pur_min", (CAPEX, PURITY_METRIC))
     assert metrics == (Metric(CAPEX), Metric(PURITY_METRIC), slack)
-    extra = [Metric("pur_min")]  # an extra of a ranked id: the ranked one is screened
+    extra = [Metric("pur_min")]
     result = screen(FOUR, _rows(FOUR, values, scaled), IDS, metrics, extra)
     assert result.usable == (CAPEX, PURITY_METRIC, "pur_min")
     assert result.effects["a"]["pur_min"] == pytest.approx((-0.25,) * 4)
-    assert result.ranges["pur_min"] == pytest.approx(0.25)  # u of a spans [0, 1]
+    assert result.ranges["pur_min"] == pytest.approx(0.25)
     assert result.mu_star["a"][PURITY_METRIC] == pytest.approx(0.001)
     assert result.normalized["a"]["pur_min"] == pytest.approx(1.0)
     assert result.mu_star["c"] == dict.fromkeys(result.usable, 0.0)
-    assert result.score["c"] == 0.0  # a variable without effect scores 0, not None
+    assert result.score["c"] == 0.0
 
 
 def test_the_screening_metrics_leave_out_a_pinned_purity() -> None:
@@ -284,8 +274,8 @@ def test_the_screening_metrics_leave_out_a_pinned_purity() -> None:
     [
         (None, (CAPEX, OPEX, CAPEX)),
         ("s", ("f", "f")),
-        (CAPEX, SCREENING_METRICS),  # the slack's id is a metric's id
-        (PURITY_METRIC, SCREENING_METRICS),  # unpinned: the slack repeats purity
+        (CAPEX, SCREENING_METRICS),
+        (PURITY_METRIC, SCREENING_METRICS),
     ],
 )
 def test_repeated_screening_metrics_are_refused(purity_min, ids) -> None:
@@ -304,8 +294,8 @@ def test_metric_value_of_converged_failed_and_null_rows() -> None:
     value = metric_value(row, Metric(CAPEX))
     assert value == 3.0 and isinstance(value, float)
     for m in (OPEX, CO2E, ENERGY, PURITY_METRIC, "absent", "s"):
-        assert metric_value(row, Metric(m)) is None  # "s" is no key of metrics
-    assert metric_value(row, Metric("s", slack=True)) == -0.25  # scaled, not -250
+        assert metric_value(row, Metric(m)) is None
+    assert metric_value(row, Metric("s", slack=True)) == -0.25
     for s in ("t", "u", "absent", CAPEX):
         assert metric_value(row, Metric(s, slack=True)) is None
     _fail(row)
@@ -314,7 +304,7 @@ def test_metric_value_of_converged_failed_and_null_rows() -> None:
     assert metric_value(_row(2, None), Metric(CAPEX)) is None
     assert metric_value(_row(3, {CAPEX: 1.0}), Metric("s", slack=True)) is None
     rows = _rows(FOUR)
-    del rows[2][1]["gate"]  # a row without a gate record is refused
+    del rows[2][1]["gate"]
     with pytest.raises(RowError):
         metric_value(rows[2][1], Metric(CAPEX))
     with pytest.raises(RowError):
@@ -324,21 +314,21 @@ def test_metric_value_of_converged_failed_and_null_rows() -> None:
 def test_one_signed_through_the_screening() -> None:
     rows = _rows(FOUR)
     result = screen(FOUR, rows, IDS, RANKED)
-    assert one_signed(result, "a", OBJECTIVES) == (True, None)  # 3, 1.5, 0.25
-    assert one_signed(result, "b", OBJECTIVES) == (False, None)  # -2, 4, 0.75
-    assert one_signed(result, "c", OBJECTIVES) == (False, None)  # 0.5, -1, -6
+    assert one_signed(result, "a", OBJECTIVES) == (True, None)
+    assert one_signed(result, "b", OBJECTIVES) == (False, None)
+    assert one_signed(result, "c", OBJECTIVES) == (False, None)
     capex_max = (ObjectiveSpec(CAPEX, "max"), *OBJECTIVES[1:])
-    assert one_signed(result, "b", capex_max) == (True, None)  # minimized: 2, 4, 0.75
+    assert one_signed(result, "b", capex_max) == (True, None)
     assert one_signed(result, "a", capex_max) == (False, None)
-    other = (*OBJECTIVES[:2], ObjectiveSpec("tac_MUSD_y"))  # no effect recorded
+    other = (*OBJECTIVES[:2], ObjectiveSpec("tac_MUSD_y"))
     assert one_signed(result, "a", other) == (None, "not evaluated: tac_MUSD_y missing")
-    rows[1][1]["metrics"][OPEX] = None  # ends T1's step of c, starts a's
-    _fail(rows[3][3])  # ends T3's step of b: no objective has an effect of b there
-    extras = [Metric(m) for m in COEF]  # the objectives, not ranked
+    rows[1][1]["metrics"][OPEX] = None
+    _fail(rows[3][3])
+    extras = [Metric(m) for m in COEF]
     result = screen(FOUR, rows, IDS, (Metric(ENERGY),), extras)
     opex_missing = (None, f"not evaluated: {OPEX} missing")
-    assert one_signed(result, "a", OBJECTIVES) == opex_missing  # else True
-    assert one_signed(result, "c", OBJECTIVES) == opex_missing  # else False
+    assert one_signed(result, "a", OBJECTIVES) == opex_missing
+    assert one_signed(result, "c", OBJECTIVES) == opex_missing
     all_three = f"not evaluated: {CAPEX}, {OPEX}, {CO2E} missing"
     assert one_signed(result, "b", OBJECTIVES) == (None, all_three)
 
@@ -348,12 +338,10 @@ def test_one_signed_through_the_screening() -> None:
     [
         (((1.0, 2.0), (0.5, 3.0), (4.0, 1e-9)), "min min min", True),
         (((-1.0, -2.0), (-0.5, -3.0), (-4.0, -1e-9)), "min min min", True),
-        # a sign that changes between trajectories, objectives that disagree, a 0
         (((1.0, -2.0), (0.5, 3.0), (4.0, 1.0)), "min min min", False),
         (((1.0, 2.0), (-0.5, -3.0), (4.0, 1.0)), "min min min", False),
         (((1.0, 2.0), (0.5, 0.0), (4.0, 1.0)), "min min min", False),
         (((0.0, 0.0), (0.0, 0.0), (0.0, 0.0)), "min min min", False),
-        # a max objective is read in the minimization convention
         (((1.0, 2.0), (0.5, 3.0), (-1.0, -0.25)), "min min max", True),
         (((1.0, 2.0), (0.5, 3.0), (-1.0, -0.25)), "min min min", False),
         (((1.0, 2.0), (0.5, 3.0), (-1.0, -0.25)), "max max max", False),
@@ -370,9 +358,8 @@ def test_one_signed_is_none_with_its_reason_when_not_evaluated() -> None:
     reason = f"not evaluated: {CAPEX}, {CO2E} missing"
     assert one_signed(gaps, "v", OBJECTIVES) == (None, reason)
     mixed = _result({CAPEX: (1.0, 2.0), OPEX: (-2.0, 3.0), CO2E: (4.0, 5.0)})
-    other = (*OBJECTIVES[:2], ObjectiveSpec("tac_MUSD_y"))  # missing comes first
+    other = (*OBJECTIVES[:2], ObjectiveSpec("tac_MUSD_y"))
     assert one_signed(mixed, "v", other) == (None, "not evaluated: tac_MUSD_y missing")
-    # fewer than three objectives: never evaluated, one sign on those present or not
     for objectives in ((OBJECTIVES[0], OBJECTIVES[2]), (OBJECTIVES[0],)):
         value, reason = one_signed(mixed, "v", objectives)
         assert value is None
@@ -380,7 +367,7 @@ def test_one_signed_is_none_with_its_reason_when_not_evaluated() -> None:
     value, reason = one_signed(gaps, "v", OBJECTIVES[:2])
     assert value is None and CAPEX in reason
     value, reason = one_signed(mixed, "v", (*OBJECTIVES, ObjectiveSpec(ENERGY)))
-    assert value is None and reason.startswith("not evaluated: ")  # four objectives
+    assert value is None and reason.startswith("not evaluated: ")
 
 
 @pytest.mark.parametrize(
@@ -421,12 +408,12 @@ def _two(levels, moved):
 @pytest.mark.parametrize(
     ("trajectory", "variables"),
     [
-        (_two([[0, 0], [0, 2], [2, 2]], (0, 1)), ("a", "b")),  # b moves first, not a
-        (_two([[0, 0], [2, 0], [0, 0]], (0, 0)), ("a", "b")),  # a moved twice, b never
-        (_two([[0, 0], [2, 0], [2, 2]], (0,)), ("a", "b")),  # one step named of two
-        (_two([[0, 0], [2, 0], [2, 2]], (0, 1, 0)), ("a", "b")),  # three named of two
-        (_two([[0, 0], [1, 0], [1, 1]], (0, 1)), ("a", "b")),  # steps of 1/3, not 2/3
-        (_two([[0, 0], [2, 0], [2, 2]], (0, 1)), ("a", "a")),  # a variable named twice
+        (_two([[0, 0], [0, 2], [2, 2]], (0, 1)), ("a", "b")),
+        (_two([[0, 0], [2, 0], [0, 0]], (0, 0)), ("a", "b")),
+        (_two([[0, 0], [2, 0], [2, 2]], (0,)), ("a", "b")),
+        (_two([[0, 0], [2, 0], [2, 2]], (0, 1, 0)), ("a", "b")),
+        (_two([[0, 0], [1, 0], [1, 1]], (0, 1)), ("a", "b")),
+        (_two([[0, 0], [2, 0], [2, 2]], (0, 1)), ("a", "a")),
     ],
     ids=["moved wrong", "moved twice", "moved short", "moved long", "step 1/3", "ids"],
 )

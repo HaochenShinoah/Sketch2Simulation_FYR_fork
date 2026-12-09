@@ -42,9 +42,6 @@ TYPES = {
 '''
 
 
-# -- the stand-in build, its step 7 and step 9 -----------------------------------------------
-
-
 def shape(
     way: tuple[str, ...] = (),
     after: tuple[str, ...] = (),
@@ -55,12 +52,6 @@ def shape(
     returns: int = 1,
     tee: bool = True,
 ) -> dict:
-    """A column Q1 with its main feed W1 on stage 5 and its products W2 (of ``role``) and
-    W3. The tee Q2 (none when ``tee`` is False) has the outlets W4, W5, ...: its first
-    ``returns`` go back to Q1 at ``place`` (stage 1 when None), the first of them through
-    units of the types ``after``; its other ``onward`` go on. W2 runs into the tee through
-    units of the types ``way`` (without a tee, the way's last stream feeds Q1). The units
-    of the way and after it are Q3, Q4, ..., their outlets the next free W ids."""
     units = [("Q1", "distillation")] + ([("Q2", "teeop")] if tee else [])
     streams = ["W1", "W2", "W3"]
     connections: list[tuple[str, str, str]] = []
@@ -105,7 +96,6 @@ def shape(
 
 
 def script(spec: dict, lines: tuple[str, ...] = ()) -> str:
-    """The generated script of a shape: unit Qn is named Un, stream Wn is named Nn."""
     out = [HEAD]
     out += [f"add_unit({k!r}, {'U' + k[1:]!r}, TYPES[{t!r}])" for k, t in spec["units"]]
     out += [f"add_stream({s!r}, {'N' + s[1:]!r})" for s in spec["streams"]]
@@ -120,7 +110,6 @@ def script(spec: dict, lines: tuple[str, ...] = ()) -> str:
 
 
 def ir_of(build: drv.ForkBuild) -> tuple[dict, dict]:
-    """``step7_unit_view.json`` and ``step9_topology.json`` of a build, in its order."""
     ends = {s: {"from": None, "to": None} for s in build.streams}
     for unit, stream, role in build.connections:
         ends[stream]["to" if role.endswith("_in") else "from"] = unit
@@ -182,7 +171,6 @@ def ir_of(build: drv.ForkBuild) -> tuple[dict, dict]:
 
 
 def record(tmp_path, lines: tuple[str, ...] = (), **options):
-    """A shape's spec, its read build, step 7 and step 9."""
     spec = shape(**options)
     path = tmp_path / drv.SCRIPT_NAME
     path.write_text(script(spec, lines), encoding="utf-8")
@@ -192,8 +180,6 @@ def record(tmp_path, lines: tuple[str, ...] = (), **options):
 
 
 def sheet_of(product: str = "W5", answers=(), values=()) -> AnswerSheet:
-    """An answer sheet with the product at ``product`` (component Alpha) and the given
-    entries under ``answers_to_questions`` (origin ``user_added``) and ``values``."""
     data = {
         "product": {"stream": product, "component": "Alpha"},
         "columns": [],
@@ -237,8 +223,6 @@ def basis_of(energy: list[str]) -> drv.BasisBlock:
 
 
 def without(view: dict, topology: dict, build: drv.ForkBuild, key: str):
-    """Step 7, step 9 and the build with every trace of the stream ``key`` taken out by
-    hand: what a fold that removes only that stream must give."""
     view, topology, build = (
         copy.deepcopy(view),
         copy.deepcopy(topology),
@@ -265,17 +249,11 @@ def assert_unchanged(result: rf.FoldResult, view, topology, build) -> None:
 
 
 def live(tmp_path: Path) -> None:
-    """The control of a test that expects nothing to change: the same function folds the
-    plain shape (a tee directly after the distillate), so that a function that folds
-    nothing fails the test too."""
     folder = tmp_path / "control"
     folder.mkdir()
     spec, build, view, topology = record(folder)
     (fold,) = rf.fold_returns(view, topology, build).folds
     assert fold.returned == spec["returned"]
-
-
-# -- the folds ------------------------------------------------------------------------------
 
 
 def test_a_tee_directly_after_the_distillate_is_folded(tmp_path):
@@ -299,7 +277,6 @@ def test_a_tee_directly_after_the_distillate_is_folded(tmp_path):
         "returned": "N4",
         "onward": ["N5"],
     }
-    # only the returned stream goes: the tee stays, nothing is re-pointed or renamed
     expected = without(view, topology, build, "W4")
     assert_unchanged(result, *expected)
     assert result.build.units == build.units
@@ -344,8 +321,7 @@ def test_p1_and_the_tear_check_pass_on_the_folded_ir_with_no_tear(tmp_path, way)
     spec, build, view, topology = record(tmp_path, way=way)
     types = {key: unit.type for key, unit in build.units.items()}
     before = ir_graph(view)
-    assert check_tears(before, []).uncut  # the drawn loop has no tear
-    # P1 lets a loop through a valve pass (valveop is not one of its loop types)
+    assert check_tears(before, []).uncut
     assert check_column_units(before, types).passed is (way == ("valveop",))
     result = rf.fold_returns(view, topology, build)
     after = ir_graph(result.unit_view)
@@ -425,8 +401,6 @@ def test_a_sheet_entry_on_the_returned_stream_is_recorded(tmp_path):
     assert all(e["names"] == "W4" and e["became"] for e in result.sheet_entries)
 
 
-# -- the named stops ------------------------------------------------------------------------
-
 STOPS = [
     pytest.param("overhead_vapour", {"role": "overhead_vapour"}, id="overhead_vapour"),
     pytest.param("unit_after_tee", {"after": ("pumpop",)}, id="unit_after_tee"),
@@ -434,7 +408,6 @@ STOPS = [
     pytest.param(
         "unit_on_the_way", {"way": ("pumpop", "heaterop")}, id="unit_on_the_way_2"
     ),
-    # point 3: "a cooler, a heater, a vessel, a compressor, any other"
     pytest.param("unit_on_the_way", {"way": ("heaterop",)}, id="unit_on_the_way_3"),
     pytest.param("unit_on_the_way", {"way": ("tankop",)}, id="unit_on_the_way_4"),
     pytest.param("unit_on_the_way", {"way": ("compressor",)}, id="unit_on_the_way_5"),
@@ -464,7 +437,7 @@ def test_each_named_stop_folds_nothing(tmp_path, reason, options):
         (rf.REFLUX_CODE, reason)
     ] * count
     assert_unchanged(result, view, topology, build)
-    assert result.cycles == {}  # no fold record on a stop (R38)
+    assert result.cycles == {}
     with pytest.raises(drv.DrawnRefluxReturn) as stop:
         result.stop()
     assert stop.value.code == "drawn_reflux_return"
@@ -619,7 +592,7 @@ def test_a_way_that_is_no_return_is_left_to_the_driver(tmp_path, options):
     result = rf.fold_returns(view, topology, build)
     assert result.folds == () and result.not_folded == ()
     assert_unchanged(result, view, topology, build)
-    result.stop()  # nothing to stop: the driver's own checks decide (two_column_feeds)
+    result.stop()
 
 
 ALL_SHAPES = [
@@ -638,7 +611,6 @@ ALL_SHAPES = [
 def test_every_return_that_todays_detection_finds_is_folded_or_stopped(
     tmp_path, options
 ):
-    # on a shape where today's detection finds nothing, the loop below is empty
     live(tmp_path)
     spec, build, view, topology = record(tmp_path, **options)
     result = rf.fold_returns(view, topology, build)
@@ -649,15 +621,7 @@ def test_every_return_that_todays_detection_finds_is_folded_or_stopped(
         assert (found.column, found.returned) in taken
 
 
-# -- amendment 24, 24.2: a mixer with one inlet and one outlet on the way (item 8) ----------
-
-
 def mixer_record(tmp_path, inlets: int = 1):
-    """The pattern of amendment 24, 24.2, fact 1, in neutral ids: the distillate W2 runs
-    through the mixer Q3 (outlet W6) into the tee Q2, whose outlet W4 returns to Q1 on
-    stage 1 while W5 goes on. The mixer is connected by the roles that the fork's template
-    gives a mixer (``multi_in``, ``mixer_out``); with ``inlets`` 2, a feed of the flowsheet,
-    W7, enters it as well."""
     spec = shape(way=("mixerop",))
     roles = {"single_in": "multi_in", "single_out": "mixer_out"}
     spec["connections"] = [
@@ -675,10 +639,6 @@ def mixer_record(tmp_path, inlets: int = 1):
 
 
 def test_a_mixer_with_one_inlet_and_one_outlet_before_the_tee_is_folded(tmp_path):
-    """24.2, items 4 and 8 (i): the distillate, a mixer with one inlet and one outlet, a
-    tee, the return to stage 1 and an onward stream fold as with a pump or a valve. The
-    fold record names the mixer among the units on the way, with its type, under the
-    rule's version 2. Only the returned stream goes: the mixer and the tee stay."""
     spec, build, view, topology = mixer_record(tmp_path)
     assert (build.inlets("Q3"), build.outlets("Q3")) == (["W2"], ["W6"])
     result = rf.fold_returns(view, topology, build)
@@ -702,10 +662,6 @@ def test_a_mixer_with_one_inlet_and_one_outlet_before_the_tee_is_folded(tmp_path
 
 
 def test_p1_the_tear_check_and_d0_pass_once_the_mixers_way_is_folded(tmp_path):
-    """24.2, item 8 (i), on stage d0's path. Before the fold, the drawn loop through the
-    mixer fails P1 (a mixer is one of its loop types), has no tear, and the driver's own
-    check stops it. After the fold, P1 and the tear check pass and D0's arguments are made,
-    with the onward stream as the sheet's product."""
     spec, build, view, topology = mixer_record(tmp_path)
     types = {key: unit.type for key, unit in build.units.items()}
     before = ir_graph(view)
@@ -727,12 +683,6 @@ def test_p1_the_tear_check_and_d0_pass_once_the_mixers_way_is_folded(tmp_path):
 
 
 def test_a_mixer_with_a_second_inlet_on_the_way_is_not_folded(tmp_path):
-    """24.2, items 5 and 8 (ii): something is mixed in, so nothing folds and the case stays
-    a named stop. The fold's trace asks one inlet of every unit of a way (fact 3), so it
-    finds no return through this mixer: the fold changes nothing and gives no stop of its
-    own, and the driver's check of the column's feeds stops with ``two_column_feeds``, as
-    before the fold. Item 8 (ii) names the stop ``unit_on_the_way``; this trace does not
-    give it."""
     live(tmp_path)
     spec, build, view, topology = mixer_record(tmp_path, inlets=2)
     assert (build.inlets("Q3"), build.outlets("Q3")) == (["W2", "W7"], ["W6"])
@@ -740,7 +690,7 @@ def test_a_mixer_with_a_second_inlet_on_the_way_is_not_folded(tmp_path):
     assert result.folds == () and result.not_folded == ()
     assert_unchanged(result, view, topology, build)
     assert drv.reflux_returns(build) == []
-    result.stop()  # the fold gives no stop of its own
+    result.stop()
     with pytest.raises(drv.TwoColumnFeeds) as stop:
         drv.d0_arguments(
             result.build,
@@ -753,8 +703,6 @@ def test_a_mixer_with_a_second_inlet_on_the_way_is_not_folded(tmp_path):
 
 
 def test_the_stop_of_a_unit_on_the_way_reads_as_24_2_item_4_says(tmp_path):
-    """24.2, items 4 and 8: the stop's text names the pump, the valve and the mixer with
-    one inlet and one outlet, and the question asks about the same rule."""
     spec, build, view, topology = record(tmp_path, way=("coolerop",))
     (item,) = rf.fold_returns(view, topology, build).not_folded
     assert item.reason == "unit_on_the_way"
@@ -763,9 +711,6 @@ def test_the_stop_of_a_unit_on_the_way_reads_as_24_2_item_4_says(tmp_path):
         " lies between the column and the tee"
     )
     assert "mixers with one inlet and one outlet" in item.question["asked"]
-
-
-# -- the guard: the gates' fork records -----------------------------------------------------
 
 
 def test_the_gates_have_fork_records(tmp_path):
@@ -789,18 +734,14 @@ def test_the_fork_records_of_the_gates_are_given_back_unchanged(tmp_path, name):
     assert_unchanged(result, view, topology, kept)
     assert result.cycles["before"] == result.cycles["after"]
     assert rf.structure_calls(result) == []
-    # no file is written or changed: the folder holds what its source names, as it was
     assert sorted(p.name for p in folder.iterdir()) == listing
     for file, item in source["files"].items():
         digest = hashlib.sha256((folder / file).read_bytes()).hexdigest()
         assert digest == item["sha256"]
 
 
-# -- the structure step ---------------------------------------------------------------------
-
-
 class ComFailure(Exception):
-    """A stand-in of a COM error."""
+    pass
 
 
 class _Names:
@@ -877,13 +818,6 @@ class _TraySection:
 
 
 class StandinCase:
-    """The members of the structure step on a case with the column U1 (its feeds N1 on
-    stage 5 and N4 on stage 1) and the tee U2 (its outlets N4 and N5). ``mode``: "both"
-    (the tray section's DeleteFeedStream takes the exported main stream too, as the
-    registry says), "feed" (it takes the feed only), "keeps" (it returns and changes
-    nothing), "fails" (it raises a COM error), "deadline" (it raises SessionTimeout). Its
-    solver reads idle (``Solver.IsSolving``: the wait after the release in stage d0)."""
-
     def __init__(self, mode: str = "both"):
         self.mode = mode
         self.Solver = SimpleNamespace(IsSolving=False)
@@ -1042,22 +976,7 @@ def test_a_deadline_is_raised_again_after_its_line(tmp_path):
     assert case.calls == ["FeedStreams.Item(N4)", "DeleteFeedStream(N4)"]
 
 
-# -- point 12's tests of the other pieces (stage basis, record_check) ------------------------
-#
-# Point 12 also names two tests of code that other streams write: "stage basis asks no
-# tear" (B-S2, point 11) and "record_check reproduces the fold and refuses a fold record
-# that removes anything else" (A-S1, point 10). Each test below calls that code through its
-# public functions, on a fork record of this file's neutral shapes. It is marked to fail
-# while the code is not in the checkout, found by a line of its source that its request
-# fixes; the mark is strict, so a pass without that line fails too. Once the code is there
-# the mark falls away and the test must pass. The third piece of point 12's guard, "no fold
-# folder is written", is stage d0's (B-S1's wiring, with its own guard test): the fold
-# function writes no file at all (the guard above).
-
-
 def _source_holds(module: str, text: str) -> bool:
-    """True when ``module`` is in the checkout and its source holds ``text`` (read as
-    text: the module is not imported)."""
     try:
         found = importlib.util.find_spec(module)
     except ImportError:
@@ -1070,16 +989,12 @@ def _source_holds(module: str, text: str) -> bool:
 BASIS = "sketch2sim.optim.agents.basis_agent"
 RECORD_CHECK = "sketch2sim.optim.record_check"
 BASIS_FOLDS = _source_holds(BASIS, '"fold_returns"')
-"""Stage basis reads the fork record through B-S1's one fold function (point 11)."""
 CHECK_FOLDS = _source_holds(RECORD_CHECK, "fold not reproduced")
-"""record_check's link 3 knows the fold (point 10, (iii): the line "fold not reproduced")."""
 
 RUN_ID = "20261202T000000Z-a1b2c3"
 
 
 def fork_run(run: Path, **options):
-    """A run folder's ``fork/`` for a shape, where stage basis and record_check read it:
-    the build script in ``fork/outputs``, step 7 and step 9 in ``fork/logs``."""
     outputs, logs = run / "fork" / "outputs", run / "fork" / "logs"
     outputs.mkdir(parents=True)
     logs.mkdir(parents=True)
@@ -1101,10 +1016,8 @@ def test_stage_basis_asks_no_tear_for_a_folded_return(tmp_path, way):
     spec, build, view, topology = fork_run(run, way=way)
     seam = basis.load_seam()
     copied = basis.Copied(package=None, stages=None, feed_stage=None)
-    # without the fold, the drawn loop is a cycle of the record, and a tear is asked
     unfolded = basis.load_fork_record(run, dataclasses.replace(seam, fold=None))
     assert unfolded.cycles and basis.asks_for(unfolded, copied, "Q1").tears is True
-    # through the fold: the returned stream is gone, no cycle is left, no tear is asked
     folded = basis.load_fork_record(run, seam)
     assert folded.folded == (spec["returned"],) and folded.fold_stops == ()
     assert spec["returned"] not in folded.graph.streams
@@ -1114,7 +1027,6 @@ def test_stage_basis_asks_no_tear_for_a_folded_return(tmp_path, way):
 
 IR_NAMES = ("step7_unit_view.json", "step9_topology.json")
 CASE = "U1.hsc"
-"""The file name of the fork's built case; the folded copy keeps it."""
 
 
 def _sha(path: Path) -> str:
@@ -1122,11 +1034,6 @@ def _sha(path: Path) -> str:
 
 
 class StandinSession:
-    """The session's members that stage d0's structure step (``d0_driver.make_fold``) uses,
-    around a :class:`StandinCase`: ``open`` gives the case, ``save_as`` writes the copy's
-    file (and refuses while the solver is held, as the session does), ``close`` drops the
-    case. Its deadlines time nothing."""
-
     def __init__(self, case: StandinCase):
         self._standin = case
         self.case: StandinCase | None = None
@@ -1164,27 +1071,9 @@ FOLD_TIMEOUTS = SimpleNamespace(
     save_wait_s=1.0,
     close_s=1.0,
 )
-"""D0's deadlines of the kinds the structure step takes; the stand-in session times
-nothing, and the wait for the saved file ends at its first look."""
 
 
 def chain_run(tmp_path: Path, edit=None) -> Path:
-    """A chain run folder after stage d0 folded a tee directly after the distillate, written
-    as stage d0 writes it (B-S1's ``dd9d194``; ``B-S1.md`` section H5, "The wiring"),
-    through its own functions:
-
-    - ``d0_driver.prepare_fold`` writes ``fork/outputs/fold_<run id>/`` with the folded
-      step 7 and step 9;
-    - ``make_fold`` makes the structure step on a :class:`StandinSession` and saves the
-      folded copy under the fork case's own file name;
-    - ``write_fold_record`` writes ``fold_record.json``, whose ``structure`` is the step's
-      mapping. The same block is the block ``fold`` of ``d0_driver_<run id>.json``.
-
-    ``d0/<run id>/d0_record.json`` holds what D0 records of its inputs
-    (``completion_run.input_hashes``): ``case_path``, the folded copy's path relative to
-    the run folder in POSIX form, and the hashes of the copy and of the folded files
-    (``folded_ir``). The fork's own files stay as the fork wrote them. ``edit`` changes the
-    folded step 7 before it is written; every hash follows it."""
     run = tmp_path / "chain"
     spec, build, view, topology = fork_run(run)
     outputs, logs = run / "fork" / "outputs", run / "fork" / "logs"
@@ -1242,13 +1131,9 @@ STRUCTURE_KEYS = {
     "ok",
     "error",
 }
-"""The keys of the fold record's ``structure`` once stage d0 has made the structure step
-(``d0_driver.make_fold``; B-S1's message of 2 Dec, 22:46 UTC). Before HYSYS starts, the
-value is null."""
 
 
 def test_the_chain_folder_is_what_stage_d0_writes(tmp_path):
-    # not marked: the folder that record_check is tested on must match stage d0's records
     run = chain_run(tmp_path)
     outputs = run / "fork" / "outputs"
     folder = outputs / f"fold_{RUN_ID}"
@@ -1265,7 +1150,6 @@ def test_the_chain_folder_is_what_stage_d0_writes(tmp_path):
     lines = structure["lines"]
     assert len(lines) == 2 and all(line["ok"] for line in lines)
     assert structure["checks"] == [dict.fromkeys(drv.FOLD_CHECKS, True)]
-    # D0's case_path: relative to the run folder, POSIX, the fork case's own file name
     d0_record = run / "d0" / RUN_ID / "d0_record.json"
     inputs = json.loads(d0_record.read_text(encoding="utf-8"))["inputs"]
     assert inputs["case_path"] == f"fork/outputs/fold_{RUN_ID}/{CASE}"
@@ -1280,7 +1164,6 @@ def test_the_chain_folder_is_what_stage_d0_writes(tmp_path):
 
 
 def link3(run: Path):
-    """record_check's chain links on the folder (no launcher run, no git), and its link 3."""
     check = importlib.import_module(RECORD_CHECK)
     links = check.chain_links(
         SimpleNamespace(launchers=[]), check.ChainRun(run), lambda args: (1, "")
@@ -1290,7 +1173,6 @@ def link3(run: Path):
 
 
 def _take_the_onward_stream_too(view: dict) -> None:
-    """A folded step 7 that also takes the onward stream W5 out of the tee."""
     for unit in view["units_unit_view"]:
         if unit["unit_id"] == "Q2":
             unit["streams_out"] = [s for s in unit["streams_out"] if s["id"] != "W5"]

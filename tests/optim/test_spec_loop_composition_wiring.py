@@ -27,10 +27,6 @@ def chain(tmp_path):
 def test_round_0_and_the_free_rounds_hold_the_same_answers_and_order(
     chain, tmp_path, monkeypatch
 ):
-    """The fill and the free rounds' slots get the case's order and the answers by slot
-    from the stage, the feed's composition answer among them. The free rounds' check,
-    as the stage wires it, takes the answer in the case's order from any source and
-    refuses the same fractions out of that order, naming the answer."""
     fills: list[dict] = []
     engines: list[dict] = []
     real_fill, real_rounds = stage.fill, stage.FreeRounds
@@ -87,10 +83,6 @@ def test_round_0_and_the_free_rounds_hold_the_same_answers_and_order(
 def test_the_stage_meets_the_names_before_it_converts_a_mass_feed(
     chain, tmp_path, monkeypatch
 ):
-    """Review of daf0f909, should-fix 2: stage ``loop`` meets each composition answer's
-    names to the case's order (``feed_compositions``) before it converts a mass feed
-    (``molar_feeds``), on the same answers by slot; with the case's own names nothing is
-    renamed."""
     calls: list[tuple[str, int, list]] = []
     real_names, real_feeds = stage.feed_compositions, stage.molar_feeds
 

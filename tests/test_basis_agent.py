@@ -11,7 +11,6 @@ STEP4 = "# === Step 4: Add Unit Operations (Agent 2) ==="
 
 
 def _filled_steps_1_to_3() -> str:
-    """What the real model returns: the template up to Step 3, values filled."""
     head = TEMPLATE[: TEMPLATE.index(HELPERS)].rstrip()
     head = head.replace('case_name = "FILL_CASE_NAME"', 'case_name = "Demo"')
     head = head.replace(
@@ -28,9 +27,7 @@ def _assert_well_formed(result: str) -> None:
     assert 'case_name = "Demo"' in result
     assert 'property_package = "PengRob"' in result
     assert "FILL_CASE_NAME" not in result
-    # the template's own helpers and tail survive untouched
     assert "def add_unit(" in result and "finish_connections(" in result
-    # Step 1 is template-owned: the launch/retry logic is present, the name filled
     assert "DispatchEx(" in result and "SimulationCases.Add(case_name)" in result
     assert result.count("flowsheet = case.Flowsheet") == 1
 

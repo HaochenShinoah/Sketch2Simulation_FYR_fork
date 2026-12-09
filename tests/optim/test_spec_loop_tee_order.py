@@ -16,12 +16,10 @@ from sketch2sim.optim.spec_loop.values_agent import UnitObjects
 from .fake_hysys import no_real_hysys  # noqa: F401 - the autouse guard
 
 TEE = "TEE-1"
-FORWARD, BACK = "Fwd QZ", "Back QZ"  # made-up names: no case's streams
+FORWARD, BACK = "Fwd QZ", "Back QZ"
 
 
 class _FreeSession:
-    """A session whose solver is idle: the door writes a split with the solver free."""
-
     def __init__(self):
         self.case = SimpleNamespace(Solver=SimpleNamespace(IsSolving=False))
 
@@ -37,9 +35,6 @@ class _FreeSession:
 
 
 class _Tee:
-    """A tee whose products read back in ``order`` (or whose read raises ``fail``) and
-    that keeps a split as written."""
-
     def __init__(self, order, *, fail=None):
         self.order, self.fail = tuple(order), fail
         self.reads, self.writes, self.split = 0, [], None
@@ -62,8 +57,6 @@ class _Tee:
 
 
 class _Without:
-    """The registry without some facts (``(object, member, access)``), else as it is."""
-
     def __init__(self, registry, *missing):
         self.registry, self.missing = registry, set(missing)
 
@@ -159,9 +152,6 @@ def test_a_session_error_of_the_products_read_is_raised_not_taken_for_a_refusal(
 
 
 def test_a_check_made_inside_an_agents_call_reads_no_products(tmp_path):
-    """The free rounds' check of a write runs inside the agent's harness, which takes
-    any error for a refused try: it leaves the read out (``read_case=False``), and the
-    door's write makes it."""
     tee = _Tee((BACK, FORWARD))
     door = _door(tmp_path, tee, {TEE: (FORWARD, BACK)})
     assert door.problems(_split(), "c3", read_case=False) == [] and tee.reads == 0

@@ -21,7 +21,7 @@ TEMPLATE_PATH = (
     / "hysys_template_base.py"
 )
 CASE_NAME = "s2s_com_discovery"
-ADD_RETRIES = 12  # SimulationCases.Add retries, 5 s apart (HYSYS may still start)
+ADD_RETRIES = 12
 ADD_RETRY_SLEEP_S = 5.0
 QUIT_TIMEOUT_S = 60.0
 
@@ -29,7 +29,6 @@ QUIT_TIMEOUT_S = 60.0
 def load_template_lists(
     path: str | Path = TEMPLATE_PATH,
 ) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
-    """Read the TYPES and PORTS dictionaries from the template without running it."""
     tree = ast.parse(Path(path).read_text(encoding="utf-8"))
     found: dict[str, dict[str, list[str]]] = {}
     for node in tree.body:
@@ -41,11 +40,6 @@ def load_template_lists(
     return found.get("TYPES", {}), found.get("PORTS", {})
 
 
-# Type strings tried in addition to the template's TYPES. The first group holds
-# the V11-verified strings of template categories, so they are still tried when
-# an older template lacks them; the second group holds verified types the agents
-# do not use (reported for completeness). Template candidates always come first
-# and keep their order.
 EXTRA_TYPE_NAMES: dict[str, list[str]] = {
     "separator_3phase": ["sep3op"],
     "reactor_cstr": ["kineticreactorop"],
@@ -62,7 +56,6 @@ EXTRA_TYPE_NAMES: dict[str, list[str]] = {
 def build_candidate_type_names(
     template_types: dict[str, list[str]] | None = None,
 ) -> dict[str, list[str]]:
-    """Template TYPES first (same keys, same order), then the extra spellings."""
     if template_types is None:
         template_types, _ = load_template_lists()
     merged: dict[str, list[str]] = {k: list(v) for k, v in template_types.items()}
@@ -76,8 +69,6 @@ def build_candidate_type_names(
     return merged
 
 
-# Which connection family each category belongs to, and which template PORTS
-# roles (hence which members) are probed for that family.
 FAMILY_BY_CATEGORY: dict[str, str] = {
     "pump": "single_port",
     "compressor": "single_port",
@@ -127,22 +118,19 @@ ROLES_BY_FAMILY: dict[str, list[str]] = {
         "light_liquid_out",
         "heavy_liquid_out",
     ],
-    # The PFR exposes `Product`, not VapourProduct/LiquidProduct (V11 member list).
     "pfr": ["multi_in", "pfr_out"],
     "heat_exchanger": ["tube_in", "tube_out", "shell_in", "shell_out"],
     "splitter": ["splitter_in", "splitter_overhead", "splitter_bottom"],
     "fired_heater": ["fired_in", "fired_out", "flue_gas_out", "fuel_in"],
-    "column": [],  # probed by probe_column after LoadColumnTemplate()
+    "column": [],
     "logical": [],
 }
-# Probes added on top of the template members (energy streams are not in PORTS).
 EXTRA_PROBES: dict[str, list[tuple[str, str]]] = {
     "single_port": [("set_energy", "EnergyStream")],
     "vessel": [("set_energy", "EnergyStream")],
     "pfr": [("set_energy", "EnergyStream")],
 }
 COLUMN_FAMILIES = {"column"}
-# Column members probed on the column object after the template is loaded.
 COLUMN_FEED_MEMBERS = ("TopLiquidFeed", "BtmVapourFeed")
 COLUMN_PRODUCT_MEMBERS = (
     "TopVapourProduct",
@@ -153,21 +141,18 @@ COLUMN_PRODUCT_MEMBERS = (
 
 
 def probe_from_member(member: str) -> tuple[str, str]:
-    """Template PORTS entry -> (kind, member): "Feeds.Add" is an add, bare names are sets."""
     if member.endswith(".Add"):
         return "add", member[:-4]
     return "set", member
 
 
 def role_side(role: str) -> str:
-    """Where a role's attachment is read back: "in" (AttachedFeeds) or "out"."""
     return "in" if role.endswith("_in") else "out"
 
 
 def build_connection_probes(
     template_ports: dict[str, list[str]] | None = None,
 ) -> dict[str, list[tuple[str, str]]]:
-    """Connection members to probe with real streams, per family, from the template PORTS."""
     if template_ports is None:
         _, template_ports = load_template_lists()
     probes: dict[str, list[tuple[str, str]]] = {}
@@ -188,11 +173,6 @@ def build_connection_probes(
 def build_probe_sides(
     template_ports: dict[str, list[str]] | None = None,
 ) -> dict[tuple[str, str], str]:
-    """(kind, member) -> "in" | "out" | "any": the collection the probe is read back from.
-
-    An energy stream is a feed on a heater and a product on a cooler, so the
-    energy probe is looked up in both collections ("any").
-    """
     if template_ports is None:
         _, template_ports = load_template_lists()
     sides: dict[tuple[str, str], str] = {}
@@ -206,7 +186,6 @@ def build_probe_sides(
 
 
 def probe_status(error: str | None, attached: bool | None) -> str:
-    """Classify one probe: HYSYS raised, attached, or accepted without attaching."""
     if error:
         return f"FAILED: {error}"
     if attached is None:
@@ -216,7 +195,6 @@ def probe_status(error: str | None, attached: bool | None) -> str:
     return "accepted but not attached"
 
 
-# Member names worth reporting for every created object.
 PORT_PATTERN = re.compile(
     r"(Feed|Product|Stream|Vapour|Vapor|Liquid|Energy|Attach|Inlet|Outlet|Draw|"
     r"Overhead|Bottom|Distillate|Reflux|Duty|Tube|Shell|Hot|Cold)",
@@ -229,12 +207,10 @@ def _error_text(error: BaseException) -> str:
 
 
 def _names(collection) -> list[str]:
-    """Names of a HYSYS collection (raises when the collection cannot be read)."""
     return [str(name) for name in collection.Names]
 
 
 def is_attached(op, stream_name: str, side: str) -> bool | None:
-    """Read the attachment back; None when AttachedFeeds/AttachedProducts cannot be read."""
     try:
         feeds = _names(op.AttachedFeeds)
         products = _names(op.AttachedProducts)
@@ -248,7 +224,6 @@ def is_attached(op, stream_name: str, side: str) -> bool | None:
 
 
 def member_table(com_obj) -> dict[str, list[str]]:
-    """List members from the object's type info (works without makepy)."""
     kinds = {1: "method", 2: "get", 4: "put", 8: "putref"}
     members: dict[str, set[str]] = {}
     try:
@@ -270,7 +245,6 @@ def member_table(com_obj) -> dict[str, list[str]]:
 
 
 def try_add(flowsheet, name: str, type_name: str):
-    """Operations.Add(name, type), the call shape the template uses."""
     try:
         op = flowsheet.Operations.Add(name, type_name)
     except Exception as error:  # noqa: BLE001
@@ -295,7 +269,6 @@ def probe_connections(
     flowsheet,
     counter: list[int],
 ) -> dict[str, str]:
-    """Apply every probe with a fresh stream and read the attachment back."""
     results: dict[str, str] = {}
     for kind, member in probes:
         key = f"{kind}:{member}"
@@ -322,7 +295,6 @@ def probe_connections(
 
 
 def _tray_section(column_flowsheet):
-    """The tray section of a loaded column template (TypeName contains "tray")."""
     for name in _names(column_flowsheet.Operations):
         sub = column_flowsheet.Operations.Item(name)
         try:
@@ -346,7 +318,6 @@ def _probe_column_member(op, member: str, side: str, flowsheet, counter) -> str:
 
 
 def probe_column(op, flowsheet, counter: list[int]) -> dict:
-    """Load the column template, list the sub-flowsheet and probe feeds, products, draws."""
     report: dict = {}
     try:
         op.LoadColumnTemplate()
@@ -423,7 +394,6 @@ def probe_column(op, flowsheet, counter: list[int]) -> dict:
 
 
 def hysys_pids() -> set[int]:
-    """PIDs of the running AspenHysys.exe processes (empty where tasklist is absent)."""
     try:
         raw = subprocess.run(
             ["tasklist", "/FI", "IMAGENAME eq AspenHysys.exe", "/FO", "CSV"],
@@ -440,7 +410,6 @@ def hysys_pids() -> set[int]:
 
 
 def wait_for_exit(pids: set[int], timeout: float) -> set[int]:
-    """Poll tasklist until none of `pids` is alive; return the PIDs still alive."""
     started = time.time()
     alive = hysys_pids() & pids
     while alive and time.time() - started < timeout:
@@ -450,7 +419,6 @@ def wait_for_exit(pids: set[int], timeout: float) -> set[int]:
 
 
 def shutdown(hysys, created: set[int], report: dict) -> None:
-    """Quit the instance this tool created and wait until its process is gone."""
     started = time.time()
     try:
         hysys.Quit()
@@ -460,7 +428,6 @@ def shutdown(hysys, created: set[int], report: dict) -> None:
     alive = wait_for_exit(created, QUIT_TIMEOUT_S)
     report["quit_wait_s"] = round(time.time() - started, 1)
     if alive:
-        # Only a process this tool started is ever killed.
         for pid in sorted(alive):
             subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True)
         report["killed_pids"] = sorted(alive)
@@ -470,7 +437,6 @@ def shutdown(hysys, created: set[int], report: dict) -> None:
 
 
 def start_hysys(dispatch_ex, progid: str, visible: bool, report: dict):
-    """Start a fresh HYSYS instance and create the scratch case (with retries)."""
     pids_before = hysys_pids()
     hysys = dispatch_ex(progid)
     created = hysys_pids() - pids_before
@@ -491,14 +457,12 @@ def start_hysys(dispatch_ex, progid: str, visible: bool, report: dict):
             report["simulation_cases_add_tries"] = attempt + 1
             break
         except Exception as error:  # noqa: BLE001
-            # HYSYS may still be starting (or another instance still exiting).
             print(f"[hysys] SimulationCases.Add not ready ({str(error)[:80]}); retry")
             time.sleep(ADD_RETRY_SLEEP_S)
     return hysys, created, case
 
 
 def setup_basis(case, report: dict):
-    """Fluid package and a few components, so streams can be created."""
     hybasis = case.BasisManager
     try:
         hybasis.StartBasisChange()
@@ -522,14 +486,13 @@ def setup_basis(case, report: dict):
             report.setdefault("component_errors", {})[comp] = str(error)
     hybasis.EndBasisChange()
     try:
-        case.Solver.CanSolve = False  # build without solving, as the template does
+        case.Solver.CanSolve = False
         report["solver_held"] = True
     except Exception as error:  # noqa: BLE001
         report["solver_held"] = f"could not hold the solver: {_error_text(error)}"
 
 
 def run_probes(case, report: dict) -> dict[str, dict]:
-    """Create one object per category and probe its ports; fill report["units"]."""
     flowsheet = case.Flowsheet
     report["flowsheet_members"] = member_table(flowsheet)
 
@@ -601,7 +564,6 @@ def _split_probe_results(results: dict[str, str]) -> tuple[list, list, list]:
 
 
 def write_reports(report: dict, out_dir: str) -> tuple[str, str]:
-    """Write the JSON and Markdown reports; return their paths."""
     os.makedirs(out_dir, exist_ok=True)
     json_path = os.path.join(out_dir, "hysys_com_discovery.json")
     with open(json_path, "w", encoding="utf-8") as handle:
@@ -718,7 +680,7 @@ def main() -> int:
         traceback.print_exc()
         exit_code = 1
     finally:
-        shutdown(hysys, created, report)  # the scratch case is never saved
+        shutdown(hysys, created, report)
         json_path, md_path = write_reports(report, args.out_dir)
         print(f"\nReport written to {json_path} and {md_path}")
     return exit_code

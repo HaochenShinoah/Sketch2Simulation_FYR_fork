@@ -105,8 +105,6 @@ class _CopySource:
 
 @dataclass(frozen=True)
 class NominalBase:
-    """Original D1 record, closed base bytes and the base store's subject binding."""
-
     record: PinnedFile
     case: PinnedFile
     base_case_id: str
@@ -115,7 +113,6 @@ class NominalBase:
 
     @classmethod
     def from_accepted(cls, accepted, binding, record):
-        """Use the M2 acceptance and base-store identity already authenticated by their owners."""
         require(
             accepted.record == record.read_json()
             and accepted.sha256 == binding.base_sha256
@@ -153,8 +150,6 @@ class NominalBase:
 
 @dataclass(frozen=True)
 class Subject:
-    """Actual delivered point and reporting row, and the scientific inputs it used."""
-
     search_id: str
     point: dict
     verify_row: dict
@@ -241,8 +236,6 @@ class Subject:
 
 @dataclass(frozen=True)
 class PhysicalInputs:
-    """Answered E1 and E2 inputs used by the nominal project, independent of the variant."""
-
     search_settings: Mapping
     reporting_settings: Mapping
     bed_areas_m2: Mapping
@@ -261,8 +254,6 @@ class PhysicalInputs:
 
 @dataclass(frozen=True)
 class PreparedBuild:
-    """Independently inventoried D0 files and the originating nominal D1 input record."""
-
     nominal_record: PinnedFile
     nominal_d1_inputs: dict
     nominal_design_basis: dict
@@ -370,7 +361,6 @@ def _check_timeouts(values):
 
 
 def observation_intent(subject, *, build=None, physical=None, timeouts=None):
-    """Exact pre-run content that an external authority can independently pin."""
     source = {"verified_case": subject.case.sha256}
     modelling_register = subject.register_pin()
     if modelling_register is not None:
@@ -500,8 +490,6 @@ def _borrow_token(session):
 
 
 class _IsolatedSession:
-    """G1 is lent by the host. Only pinned attempt files can be opened; no implicit launch."""
-
     def __init__(self, session, folder, audit):
         token = _borrow_token(session)
         self.host = session
@@ -542,8 +530,6 @@ class _IsolatedSession:
                     "Open did not activate the pinned case",
                 )
             except BaseException:
-                # G1 publishes a handle only after Activate returns. An exception
-                # cannot prove that the host has no open case.
                 _UNCERTAIN_HOSTS.add(self.token)
                 raise
             entry = {"path": path.relative_to(self.folder).as_posix(), "sha256": digest}
@@ -587,7 +573,6 @@ def _write_once(path, data):
 
 
 def repair_publication(root, *, terminal_sha256):
-    """Complete publication only from a separately pinned terminal. Never repeat plant work."""
     folder = safe(Path(root))
     require(
         folder.is_relative_to(_WORKSPACE_ROOT)
@@ -692,7 +677,6 @@ def observe_verified_trays(
     clock=time.monotonic,
     sleep=time.sleep,
 ):
-    """Read the tray count in the delivered case without solving or opening the original."""
     began = clock()
     require(
         isinstance(timeouts, d1.D1Timeouts), "all tray-read block deadlines required"
@@ -803,7 +787,6 @@ def _check_authority(root, authority, attempt_sha256):
 
 
 def inventory_observation(root, *, controls_sha256, checkpoints, inventory):
-    """Authenticate actual attempt bytes against a separately supplied operator inventory."""
     root = safe(Path(root))
     require(
         isinstance(inventory, Mapping)
@@ -944,7 +927,6 @@ def inventory_observation(root, *, controls_sha256, checkpoints, inventory):
 def inspect_incomplete_attempt(
     root, *, authority, attempt_sha256, log_sha256, ledger_sha256
 ):
-    """Read already charged work after a lost terminal. Nothing here can publish results or open a case."""
     root = safe(Path(root))
     attempt = _check_authority(root, authority, attempt_sha256)
     require(
@@ -1023,8 +1005,6 @@ def _build_sources(subject, build, effective, basis, physical, folder):
         and right["design_basis"] == _sha(selected["inputs"]["design_basis"]),
         "D0 did not establish the specified package on a build with no reaction set",
     )
-    # The completed topology, physical connections and component order carry the
-    # subject's source, even where a stage count or the package changes.
     for key in ("handle_table", "structure_operations", "component_order"):
         require(nominal[key] == selected[key], f"isolated D0 changed {key}")
     if build.completion_observation is not None:
@@ -1264,7 +1244,6 @@ def _record_mismatch(
     expected_present=True,
     observed_present=True,
 ):
-    """Keep the quantitative mismatch in both the journal and the stopped report."""
     known = evidence._finite(observed) and not e1.gate.is_sentinel(observed)
     difference = observed - expected if known and evidence._finite(expected) else None
     record = {
@@ -1282,7 +1261,6 @@ def _record_mismatch(
     prior = "unknown" if expected is None else f"{expected} {unit}"
     current = f"{observed} {unit}" if known else "unknown"
     if not known and observed is not None:
-        # Retain the native sentinel or a printable non-finite read in JSON.
         record["observed_raw"] = (
             observed if evidence._finite(observed) else str(observed)
         )
@@ -1334,7 +1312,6 @@ def _check_raw(run, phase, observed, expected, reason):
 
 
 def _check_costing_ports(run, actual, phase, topology, *, study_ports=None):
-    """Compare each purchase's registered material ports with the open case."""
     source = run.plan.d0
     for unit, (kind, ports) in metrics_engine._CS4_POINT_PORTS.items():
         operation, _ = source.operation_of(unit)
@@ -1418,8 +1395,6 @@ def _check_flash_pressures(run, phase, pressures, inlet, outlets, drop):
         or (name in expected and not d1.same_value(value, expected[name]))
     }
     if not mismatches:
-        # Each absolute pressure can pass its own tolerance while the observed
-        # inlet-to-outlet difference still fails the registered drop tolerance.
         mismatches = {
             name: pressures[inlet] - drop
             for name in outlets
@@ -1446,7 +1421,6 @@ def _check_flash_pressures(run, phase, pressures, inlet, outlets, drop):
 def _physical_state(
     run, ev, variables, expected_x, manifest, phase, row=None, *, variant=None
 ):
-    """Observe the actual open case before accepting an E1/D1 scientific claim."""
     ev._check_beds()
     x = {v.id: _read_coordinate(ev, v) for v in variables.variables}
     require(
@@ -1490,9 +1464,6 @@ def _physical_state(
         binding = ev._engine._plan.costing_binding
         study_ports = binding.study_ports if ev._full_study else None
         _check_costing_ports(run, actual, phase, topology, study_ports=study_ports)
-    # D0 places a one-port side by attached names. This W9 use at paid and cold
-    # checkpoints is a first native execution of the upstream product read and
-    # the vessel-drop read with the solver free. No live result is registered.
     column = _column_physics(run, manifest, phase)
     segments = {}
     for bed in units["R-101"]["beds"]:
@@ -1605,7 +1576,6 @@ def _open_state(run):
 
 
 def _reference_reactor(run, nominal_inputs, verified_sha):
-    """Bind the nominal case's actual active name; retain ordinary D1's strict writes."""
     current = run.plan
     rpm = run.rpm()
     rset = run.call(
@@ -1654,7 +1624,6 @@ def _reference_reactor(run, nominal_inputs, verified_sha):
 
 
 def _joint_close(run, trace):
-    """P11 order_test(order=None): from verified open, one hold and one release."""
     names = ("RCY-1", "RCY-2")
     with _block(run, "close:both", run.timeouts.release_s):
         run.hold()
@@ -1762,8 +1731,6 @@ def _closed_reads(run, variant, ob, subject, ctrl):
 
 
 class _ObservedEvaluator(e1.Evaluator):
-    """Observe the paid case immediately before the ordinary E2 calculation."""
-
     before_cost = None
 
     def _run_engine(self, raw, *, scale_factor=None, cost_point=None):
@@ -1845,12 +1812,6 @@ def observe_native(
     clock=time.monotonic,
     sleep=time.sleep,
 ):
-    """Perform the registered recipe from a checked D0 build, then cold-verify the candidate.
-
-    The changed D0 build for a tray/feed or package variant can be prepared by
-    prepare_completion. Remaining variants may use the already authenticated nominal D0
-    output. No existing closed reactor case is used for a package change.
-    """
     began = clock()
     require(isinstance(timeouts, d1.D1Timeouts), "all block deadlines required")
     variant = subject.variant()
@@ -1869,7 +1830,6 @@ def observe_native(
     nominal_plan, plan, copy, lineage = _build_sources(
         subject, build, manifest, basis, physical, folder
     )
-    # Individual COM calls are written immediately. The final packet binds the actual log bytes.
     log_path = folder / "observation.jsonl"
     with log_path.open("xb") as stream:
 
@@ -1909,8 +1869,6 @@ def observe_native(
                         == subject.verify_row["evaluator_inputs_sha256"],
                         "nominal E1 physical inputs differ from the actual producing row",
                     )
-                    # D1 can call the reaction by its logical name. Adapt to the
-                    # single active reaction proven by the actual verified case.
                     run.plan = plan
                     adapted, reference_law = _reference_reactor(
                         run, build.nominal_d1_inputs, reference.sha256
@@ -2139,8 +2097,6 @@ def _account_native(folder, ctrl, ob, run, wall):
         else None
     )
     work["d1_blocks"] = len(run.blocks)
-    # Persisted row times bound the elapsed wall even if another started solve
-    # did not reach its row. In that case the total E1 solve time is unknown.
     work["observation_wall_s"] = _wall_read(wall, [work["d1_seconds"], _spent_e1(rows)])
     work["clock_observation_s"] = wall if evidence._finite(wall) else None
     ob["accounting"].update(work)
@@ -2229,8 +2185,6 @@ def _observe_on_open(
     search.mkdir()
     prep = run.out / "coordinate_check"
     prep.mkdir()
-    # E1's actual physically typed writes include its length, ratio and tee
-    # conversions. This temporary E1 only binds handles. It never evaluates a row.
     base = run.out / "scenario_base.hsc"
     with _evaluator(
         run.session,
@@ -2322,8 +2276,6 @@ def _observe_on_open(
             variant["entry_id"] != evidence._CLOSURE
             or run.blocks[-1]["outcome"] == "ok"
         ):
-            # A W9 plateau read can fail after D1's own block completed. Record
-            # that measured procedure stop without attributing it to D1's block.
             raise
     controls = _native_controls(
         subject, build, variables, manifest, basis, variant, uid
@@ -2441,8 +2393,6 @@ def _observe_on_open(
                     f"{stage} solved E2 operands differ before pricing",
                 )
                 if ev._full_study:
-                    # Attach attribution after the independent gate, native ports and
-                    # scaled reads have matched the actual successful attempt.
                     live["costing_point"] = asdict(cost_point)
                     live["raw"]["costing_point"] = asdict(cost_point)
                 lineage["physical_checks"]["cost_" + stage] = live
@@ -2599,8 +2549,6 @@ def _observe_on_open(
 
 @dataclass(frozen=True)
 class ForkSource:
-    """Original unsolved, pre-D0 build and both IR files, independently pinned."""
-
     case: PinnedFile
     unit_view: PinnedFile
     topology: PinnedFile
@@ -2632,7 +2580,6 @@ class ForkSource:
 
 
 def completion_intent(subject, source, timeouts):
-    """Pre-run authority for the separate D0 build. It cannot authorize D1 or E1."""
     source.matching_inputs(subject)
     _check_timeouts(timeouts.record().values())
     require(
@@ -2666,7 +2613,6 @@ def completion_intent(subject, source, timeouts):
 def prepare_completion(
     *, subject, source, session, authority, workspace, timeouts, clock=time.monotonic
 ):
-    """Run D0 only on the same unsolved pre-completion fork and authoritative IR."""
     started = clock()
     _require_native_recipe(subject)
     intent = completion_intent(subject, source, timeouts)
@@ -2746,8 +2692,6 @@ def _complete_candidate(
 ):
     run_name = "build"
     if "capex_inputs" in subject.settings:
-        # D0 records its study from this folder name. Keep the authenticated
-        # study inside the new, independently registered attempt directory.
         run_name = source.nominal_d0.read_json().get("run_name")
         require(run_name == "m1_cs4", "scoped W9 costing requires the original cs4 D0")
     run_folder = RunFolder(folder, run_name)

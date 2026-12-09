@@ -25,8 +25,6 @@ def run(capsys, argv, call=None):
 
 
 def stable_text(report):
-    """The report without its time stamps and paths (the call id holds the clock time, the
-    folders a temporary path), so that a search for a made-up value finds only a leak."""
     kept = {k: v for k, v in report.items() if k not in ("call_id", "run_folder", "variables_json", "log_dir")}
     kept["tries"] = [{k: v for k, v in t.items() if k != "duration_s"} for t in report.get("tries", [])]
     return json.dumps(kept)
@@ -103,8 +101,6 @@ def test_a_second_live_smoke_in_the_same_folder_needs_again(tmp_path, capsys, mo
     assert code == 0
 
 
-# -- the agents' checks (a1, a2, a3) on made-up stored folders --------------------------------
-
 from tests.optim import test_agents_a1 as t_a1  # noqa: E402
 from tests.optim import test_agents_a3 as t_a3  # noqa: E402
 
@@ -157,7 +153,7 @@ def test_live_check_a2_reads_a_stored_search_folder(tmp_path, capsys):
                                 "--search-folder", str(search)], call=ScriptedModel(answer))
     assert code == 0 and report["source"] == "llm" and report["kept"] == 4 and report["searched"] == 4
     assert report["answer_fields"] == ["active_variables", "log_variables", "reason"]
-    assert sorted(p.name for p in search.iterdir()) == before  # the stored folder is untouched
+    assert sorted(p.name for p in search.iterdir()) == before
     code, out = run(capsys, ["a2", "--live", "--run-folder", str(tmp_path / "check_a2"),
                              "--search-folder", str(search)], call=ScriptedModel(answer))
     assert code == 2 and "--again" in out["refused"]
@@ -185,8 +181,6 @@ def test_an_agent_check_without_live_prints_the_plan(tmp_path, capsys):
     assert not (tmp_path / "c").exists()
 
 
-# -- A1 without a skeleton: the base folder's slots (the presented path) ----------------------
-
 from sketch2sim.optim.agents import a1_slots  # noqa: E402
 from sketch2sim.optim.agents import a1_variables as a1  # noqa: E402
 from sketch2sim.optim.hysys.com_facts import load_registry  # noqa: E402
@@ -194,7 +188,6 @@ from tests.optim import test_agents_a1_note as t_note  # noqa: E402
 
 
 def slot_answer(base):
-    """The made-up answer of ``test_agents_a1_note`` for the slots of this base folder."""
     slots, _ = a1_slots.slots_for(a1.load_base_inputs(base), None, load_registry())
     return t_note.answer_for(slots)
 
@@ -210,14 +203,14 @@ def test_live_check_a1_without_a_skeleton_takes_the_base_folder_s_slots(tmp_path
                        call=ScriptedModel(slot_answer(base)))
     assert code == 0 and report["source"] == "llm" and report["tries"][0]["n_problems"] == 0
     assert report["path"] == "slots" and report["hand_over_note"] == "handover.json"
-    assert report["reactor_variables"] == 2 and report["reactor_kept"] == 2  # one per bed, both kept
+    assert report["reactor_variables"] == 2 and report["reactor_kept"] == 2
     assert report["variables"] >= 4 and report["structural"] == 1 and report["file_problems"] == 0
     assert report["no_slot"] > 0 and report["held_by_fallback"] == 0
     written = json.loads((run_folder / "variables.json").read_text(encoding="utf-8"))
     assert len(written["variables"]) == report["variables"]
     text = stable_text(report)
     for name in ("B-1_V", "HX-1_T_out", "madeup-note", "COL-1"):
-        assert name not in text  # counts and field names only, no slot and no case name
+        assert name not in text
     assert no_value_of(text, (400.0, 900.0, 1200.0, 8.0 * 0.8))
 
 
@@ -244,7 +237,7 @@ def test_live_check_a1_without_live_lists_the_slots_and_writes_nothing(tmp_path,
 
 
 def test_live_check_a1_without_live_names_a_refused_base_folder(tmp_path, capsys):
-    (tmp_path / "base").mkdir()  # no plain_base.json
+    (tmp_path / "base").mkdir()
     code, plan = run(capsys, ["a1", "--run-folder", str(tmp_path / "c"), "--base", str(tmp_path / "base")])
     assert code == 0 and plan["refused"].startswith("A1InputError")
     code, out = run(capsys, ["a1", "--live", "--run-folder", str(tmp_path / "c"), "--base", str(tmp_path / "base")],
@@ -271,9 +264,6 @@ def test_a_no_slot_reason_shows_names_but_no_standalone_number(text, expected):
     assert live_check.masked_reason(text) == expected
 
 
-# -- the model id that the API answered with (amendment 16, 16.3) -----------------------------
-
-
 def test_answered_model_reads_the_response_and_restores_the_layer(monkeypatch):
     from types import SimpleNamespace
 
@@ -297,7 +287,7 @@ def test_answered_model_reads_the_response_and_restores_the_layer(monkeypatch):
 def test_the_smoke_writes_the_answered_model_record(tmp_path, capsys):
     log_dir = tmp_path / "l0"
     code, report = run(capsys, ["smoke", "--live", "--log-dir", str(log_dir)], call=ScriptedModel(GOOD))
-    assert code == 0 and report["answered_models"] == []  # a fake model passes no response object
+    assert code == 0 and report["answered_models"] == []
     data = json.loads((log_dir / live_check.ANSWERED_FILE).read_text(encoding="utf-8"))
     assert data["format"] == live_check.ANSWERED_FORMAT and data["call_id"] == report["call_id"]
     assert data["requested_model"] == report["pin"]["model"] and data["answered_models"] == []

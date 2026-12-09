@@ -30,7 +30,6 @@ def sheet():
 
 
 def _basis(edit=None) -> drv.BasisBlock:
-    """The crop's bench basis block (b_s1_helpers), edited when asked."""
     data = crop_basis_block()
     if edit is not None:
         edit(data)
@@ -116,7 +115,7 @@ def test_the_arguments_of_the_crop_pass_d0s_own_checks(tmp_path, sheet, utilitie
     assert {s["component"] for s in column["specs"]} == {"Benzene"}
     assert {s["draw"] for s in column["specs"]} == {
         "Top Product"
-    }  # traced back from S15
+    }
     assert set(args.energy_streams) == {"E-102", "C-101A/B", "E-103", "E-105"}
     assert args.energy_streams["C-101A/B"]["utility"] == "Electricity"
     assert args.energy_streams["E-103"]["utility"] == "LP Steam"
@@ -141,7 +140,6 @@ def test_the_sheets_components_replace_the_forks_list_in_full(
     args = drv.d0_arguments(
         _build(tmp_path), sheet, basis=_basis(), utilities=rows, dT_min=dT_min
     )
-    # the stand-in build's package holds other species (b_s1_helpers.crop_inventory)
     assert args.required == list(sheet.components)
 
 
@@ -156,9 +154,6 @@ def test_two_column_feeds_are_a_named_stop_with_questions(tmp_path, sheet, utili
     assert record["questions"][0]["feeds"] == ["Column Feed", "Flash Gas"]
 
 
-# A drawn reflux return (REHEARSALS.md, C-R's request 4: Oracle 3's T-101 -> S7 ->
-# "Reflux split" -> S8 -> T-101 at stage 1, S9 onward); here the crop's top product
-# S_DIST runs through E-105 into the tee.
 REFLUX_RETURN = (
     "add_unit('RS', 'Reflux split', TYPES['tee'])",
     "add_stream('S_RET', 'Reflux to upper column')",
@@ -200,7 +195,7 @@ def test_a_drawn_reflux_return_is_a_named_stop_before_any_other_check(
     )
     rows, dT_min = utilities
 
-    def without_energy(data):  # a block that would stop on its energy units otherwise
+    def without_energy(data):
         data["block"]["energy_streams"] = []
 
     with pytest.raises(drv.DrawnRefluxReturn) as stop:
@@ -225,7 +220,7 @@ def test_a_drawn_reflux_return_is_a_named_stop_before_any_other_check(
 @pytest.mark.parametrize(
     "feed",
     [
-        "connect_column_feed('T-101', 'S_RET')",  # no place: the template's middle stage
+        "connect_column_feed('T-101', 'S_RET')",
         "connect_column_feed('T-101', 'S_RET', stage=2)",
         "connect_column_feed('T-101', 'S_RET', position='bottom')",
     ],
@@ -341,7 +336,6 @@ def test_a_mass_feed_goes_through_case_basis(tmp_path):
     kmol, fractions = drv.molar_feed(
         flow, composition, molecular_weights=made_up_mw, case_basis=STUB_CASE_BASIS
     )
-    # by hand: 500/10 + 500/40 = 50 + 12.5 = 62.5 kmol/h; A 50/62.5 = 0.8
     assert kmol == pytest.approx(62.5)
     assert fractions["A"] == pytest.approx(0.8)
     assert STUB_CASE_BASIS.calls[-1][0] == "mass_to_molar_feed"
@@ -383,9 +377,6 @@ def test_the_condenser_follows_the_overhead_vapour_or_the_answer(tmp_path, sheet
 
 
 def _column_relabelled(label: str, more: int = 0):
-    """An edit of the sheet: its column entry (and the entries in it) placed at
-    ``label``, and ``more`` column entries of made-up labels after it."""
-
     def edit(data):
         (column,) = data["columns"]
         column["label"] = label
@@ -408,12 +399,8 @@ def _column_relabelled(label: str, more: int = 0):
 def test_an_answered_condenser_type_holds_when_the_label_fails_match_unit(
     tmp_path, sheet
 ):
-    """Amendment 70, 70.7, item 1 (d) (FIRST_ATTEMPT_RISKS.md, F3-8): a column entry
-    whose label ``match_unit`` does not meet is the column's when the fork's build holds
-    one column and the sheet one entry, as stage basis takes the stage count
-    (``basis_agent.sheet_column``); the answered type then wins over the drawing's."""
     build = _build(tmp_path, overhead_vapour=False)
-    (column,) = build.column_products  # the stand-in's one column
+    (column,) = build.column_products
     answered = sheet.column(sheet.data["columns"][0]["label"])["condenser_type"]
     assert answered["value"] == "partial"
     edited = _sheet_with(tmp_path, sheet, _column_relabelled("QZ-9 tower"))
@@ -449,7 +436,6 @@ def test_a_fired_heater_needs_its_substitution_in_the_basis_block(
         data["block"]["substitute_units"] = [
             {"unit_id": "H-1", "from": "dynamicfiredheaterop", "to": "heaterop"}
         ]
-        # the substituted heater takes an energy stream (code's part of the block)
         data["block"]["energy_streams"].append({"unit_id": "H-1"})
         data["block"]["tears"] = [{"stream_id": "S99", "recycle_unit": "RCY-1"}]
 
@@ -465,9 +451,6 @@ def test_an_unreadable_script_is_a_named_stop(tmp_path):
     path.write_text("def broken(:\n", encoding="utf-8")
     with pytest.raises(drv.ForkBuildUnreadable):
         drv.read_fork_build(path)
-
-
-# -- review 2 of the driver (2 December): named stops in place of silent fallbacks ----------
 
 
 def _arguments(build, sheet, utilities):
@@ -539,9 +522,6 @@ def test_an_energy_stream_the_build_attached_is_a_named_stop(
 def test_the_committed_bench_block_is_the_helpers_and_passes_d0(
     tmp_path, sheet, utilities
 ):
-    """The review of R-S1's request 13, item 3: ``oracle2/basis_block_bench.json``
-    (copied by hand into task 6's basis folder) had ``energy_streams`` empty and now
-    stopped D0 with ``energy_units_differ``. It is the helper's block again."""
     path = SHEET_PATH.parent / "basis_block_bench.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     assert data == crop_basis_block()
@@ -562,8 +542,6 @@ def test_the_committed_bench_block_is_the_helpers_and_passes_d0(
 def test_a_unit_the_build_powered_and_the_block_leaves_out_is_a_named_stop(
     tmp_path, sheet, utilities
 ):
-    """Before the review of R-S1's request 13 (item 4) this passed: E-103 kept the
-    fork's stream, untagged, and its duty was never costed."""
     rows, dT_min = utilities
     build = _build(tmp_path, extra_lines=("connect_energy('E-103')",))
 
@@ -616,9 +594,6 @@ def test_a_helper_call_not_fully_read_is_a_named_stop(tmp_path, line, why):
 
 
 def test_keyword_arguments_are_bound_to_the_helpers_parameter_names(tmp_path):
-    """C-R's request 3 (REHEARSALS.md): Oracle 3's script calls
-    ``connect_column_feed("T-101", "S8", stage=1)``; the reader binds each argument, by
-    position or by keyword, to the template's parameter names and keeps the options."""
     build = _build(
         tmp_path,
         extra_lines=(
@@ -666,7 +641,7 @@ def test_a_helper_the_script_defines_with_other_parameters_is_not_read(tmp_path)
                 "    raise SystemExit('never run')",
             ),
         )
-    (question,) = stop.value.questions  # the crop's one call of it
+    (question,) = stop.value.questions
     assert (
         "connect_column_feed(unit_key, stream_key, stage, position)" in question["why"]
     )
@@ -717,23 +692,13 @@ def test_the_drivers_questions_never_overwrite_d0s(tmp_path):
     assert not list(tmp_path.glob("*.tmp"))
 
 
-# -- R-S1's request 13 (2 December): the block as written; a utility before round 0 -------
-
-
 def _no_outlet_answered(data):
-    """The sheet with no temperature at a heater's or cooler's outlet (a11 at E-102's
-    outlet, a15 on stream 10 from E-103, a21 on stream 15 from E-105): in the long order
-    these are slot values of round 0, set after D0."""
     data["values"] = [
         e for e in data["values"] if e.get("id") not in ("a11", "a15", "a21")
     ]
 
 
 def test_the_block_d0_executes_is_the_basis_blocks_own(tmp_path, sheet, utilities):
-    """P3's pass rule: the D0 record's ``inputs.hashes.completion_block`` equals
-    ``read_block(<the basis block's block>).sha256``, so stage ``d0`` adds no key and
-    replaces none (request 13 (b))."""
-
     def as_the_basis_agent_writes_it(data):
         data["block"].pop("preflight")
         data["block"].pop("tears")
@@ -752,8 +717,6 @@ def test_the_block_d0_executes_is_the_basis_blocks_own(tmp_path, sheet, utilitie
 def test_a_substituted_fired_heater_gets_its_energy_stream_and_a_utility(
     tmp_path, sheet, utilities
 ):
-    """H-101 of whole cs4: the fork's fired heater, substituted to a heater by the basis
-    block, which lists it among its energy units (request 13 (b))."""
     build = _build(tmp_path, extra_units=(("H-1", "H-1 Furnace", "fired_heater"),))
 
     def substitute(data):
@@ -789,7 +752,6 @@ def test_a_substituted_fired_heater_gets_its_energy_stream_and_a_utility(
 def test_with_no_outlet_answered_each_heater_and_cooler_takes_the_provisional_utility(
     tmp_path, sheet, utilities
 ):
-    """Request 13 (a): no named stop before HYSYS; D0's own checks pass."""
     unanswered = _sheet_with(tmp_path, sheet, _no_outlet_answered)
     rows, dT_min = utilities
     args = drv.d0_arguments(
@@ -832,7 +794,6 @@ def test_the_provisional_rule_serves_any_outlet_and_names_the_unit(utilities):
     assert drv.utility_without_outlet(drv.HEATING, no_fire)[0] == "HP Steam"
     no_cold = {k: v for k, v in rows.items() if k != "Refrigeration"}
     assert drv.utility_without_outlet(drv.COOLING, no_cold)[0] == "Cooling Water"
-    # a row whose utility needs a tag and gives none is passed over (D0 tags each stream)
     untagged = {**rows, "Fired Heat": dataclasses.replace(rows["Fired Heat"], tag=None)}
     assert drv.utility_without_outlet(drv.HEATING, untagged)[0] == "HP Steam"
     cold_only = {
@@ -880,11 +841,6 @@ def test_the_block_and_the_build_agree_on_the_energy_units(
 
 @pytest.mark.parametrize("name", ["cs4_p1", "cs4_section", "cs4_f62"])
 def test_the_gates_fork_records_hold_no_drawn_reflux_return(name):
-    """Amendment 20, 20.10, point 12 (a): the guard's inputs, copies of the fork records of
-    cs4 (part P1) and of its separation section (task 6), each with the SHA-256 of its
-    source, and the third, R-S1's run F62-1 on whole cs4 (task 11's fork folder).
-    Today's detection finds no return on any; the fold's guard (H5) runs on the same
-    files."""
     import hashlib
 
     folder = ROOT / "tests" / "optim" / "fixtures" / "fork_records" / name

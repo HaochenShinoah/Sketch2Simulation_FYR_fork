@@ -36,10 +36,8 @@ LEFT_OUT_COLUMNS = ("source", "locator", "reason")
 
 MARKER = "DEFAULT"
 NO_UNIT = "-"
-"""The unit of a card that holds no number."""
 NOTE_NONE, NOTE_PART, NOTE_WHOLE = "not yet carded", "carded in part", "carded whole"
 NOTE_REMARK = "; "
-"""What parts a note's state from its one remark (amendment 127)."""
 REASONS = (
     "names a process, a product or a reacting species",
     "stated for the process of the development bench",
@@ -50,39 +48,24 @@ REASONS = (
     "the printed figure fails a check of its units",
     "the printed figure contradicts another figure of the same table or list",
 )
-"""The closed list of reasons of ``handbook_left_out.csv`` (the page, section 2, item 11). The
-last but one was added by the advising session's ruling of 4 December, 19:19 UTC: no card states
-a figure that the book does not print, so a printed figure whose number or unit basis fails a
-check of units is left out, never corrected. The last was added by amendment 133 (133.5,
-item 1) for a figure whose units are sound and which cannot hold beside another figure that the
-same rule, table or list prints: it is left out too, never corrected."""
 
 CARD_ID = re.compile(r"^[A-Z]{2}-[0-9]{2,3}$")
 QUANTITY = re.compile(r"^[a-z][a-z0-9_.]{0,63}$")
 MAX_UNIT_CHARS = 64
 _WORD = r"[A-Za-z0-9][A-Za-z0-9,.\-]*"
 RULE_LABEL = re.compile(rf"^(?:{_WORD} )*rule [A-Za-z0-9][A-Za-z0-9.()\-]*$")
-"""A rule's label: ``rule 4``, ``rule 4a``, ``rule II.C.1a(3)(a)``, or ``rule N`` after the
-words of a sub-heading under which the table numbers again (``pressure vessels rule 3``)."""
 NOTE_LABEL = re.compile(r"^note(?: [a-z0-9]+)?$")
-"""A note or footnote under a table: ``note`` or ``note a``."""
 ROW_LABEL = re.compile(r"^[a-z]+(?: [a-z]+)*$")
-"""A named row of a table that has no number (``criteria``)."""
 LOCATOR_END = re.compile(r"^(?P<body>.+); PDF p\. (?P<page>[1-9][0-9]{0,3})$")
 REMARK = re.compile(r"^(?P<label>.+?)(?: \((?P<remark>[^()]+)\))?$")
 SECOND_SENTENCE = re.compile(r"[.!?][\"')\]]*\s+[A-Z]")
 AUTHOR = re.compile(r"(?:^|adapted from )([A-Z][A-Za-z\-]+)")
 ADAPTED_END = re.compile(r" \(adapted from [^()]*\)$")
-"""The end of a source string that names a table's own source (cut off by :func:`_book`)."""
 LOCATOR_WORDS = re.compile(r"\b(?:Tables?|Sections?|Figures?|Chapters?|Examples?|Problems?|Appendix) (?:[A-Z]\.?)?[0-9]+")
-"""A table, a section, a figure, a chapter, an example, a problem or an appendix named with
-its number: a locator, which a card's sentence never holds."""
 
 
 @dataclass(frozen=True)
 class Entry:
-    """One line of the fixed list."""
-
     line: int
     source: str
     prefix: str
@@ -94,9 +77,6 @@ class Entry:
 
 @dataclass(frozen=True)
 class Located:
-    """A locator read against the fixed list: its entry, its rule's label, its page and the
-    remark in brackets after the label (None when it has none)."""
-
     entry: Entry
     label: str
     page: int
@@ -127,8 +107,6 @@ class Report:
 
 
 def _rows(path: Path, columns: tuple[str, ...], report: Report) -> list[tuple[int, dict[str, str]]] | None:
-    """The rows of a CSV file with their line numbers, or None (with a problem) when the file
-    cannot be read or its columns are not ``columns``."""
     name = path.name
     try:
         text = path.read_bytes().decode("utf-8-sig")
@@ -156,9 +134,6 @@ def _rows(path: Path, columns: tuple[str, ...], report: Report) -> list[tuple[in
 
 
 def _one_line(text: str) -> bool:
-    """Whether ``text`` is one line that is not blank: no line break of any kind that
-    ``str.splitlines`` knows (the line feed, the carriage return, the next-line character, the
-    line and paragraph separators, the form feed and the others), as K-S1's loader reads it."""
     return text.splitlines() == [text] and bool(text.strip())
 
 
@@ -167,7 +142,6 @@ def _count(text: str) -> int | None:
 
 
 def _number(text: str) -> float | None | str:
-    """The number of a field: None when blank, a float, or the problem as a string."""
     if text == "":
         return None
     try:
@@ -180,9 +154,6 @@ def _number(text: str) -> float | None | str:
 
 
 def _covers(prefix: str, other: str) -> bool:
-    """Whether a locator that starts with ``other`` may also be read as one of ``prefix``
-    (K-S1's loader takes a prefix at a boundary: the next character is no letter, no digit
-    and no dot)."""
     if prefix == other or not other.startswith(prefix):
         return False
     following = other[len(prefix)]
@@ -190,9 +161,6 @@ def _covers(prefix: str, other: str) -> bool:
 
 
 def _book(source: str) -> str:
-    """The book of a source: one book may stand under two source strings, plain and with the
-    table's own source at the end ("(adapted from ...)"), so an entry is the same entry under
-    both."""
     return ADAPTED_END.sub("", source)
 
 
@@ -240,7 +208,6 @@ def read_entries(
 
 
 def locate(source: str, locator: str, entries: Sequence[Entry]) -> Located | str:
-    """The entry, the rule's label and the page of a locator, or the problem as a string."""
     if not (_one_line(source) and _one_line(locator)):
         return "a blank source or locator, or one of more than one line"
     matched = LOCATOR_END.match(locator)
@@ -268,8 +235,6 @@ def locate(source: str, locator: str, entries: Sequence[Entry]) -> Located | str
 
 
 def _authors(entries: Iterable[Entry]) -> set[str]:
-    """The authors' names in the fixed list's sources (the first word, and the name after
-    'adapted from'), which no card's sentence names."""
     names: set[str] = set()
     for entry in entries:
         names.update(match.group(1) for match in AUTHOR.finditer(entry.source))
@@ -308,8 +273,6 @@ def check_files(
     max_sentence_chars: int,
     max_cards: int | None = None,
 ) -> Report:
-    """Check the three files against the closed lists and the longest sentence given, and,
-    when ``max_cards`` is given, against the most cards that K-S1's loader takes in one file."""
     report = Report()
     unit_kinds, topics = frozenset(unit_kinds), frozenset(topics)
     source_rows = _rows(Path(sources_csv), SOURCE_COLUMNS, report)
@@ -324,7 +287,7 @@ def check_files(
     prefixes = {entry.prefix for entry in entries}
 
     cards_name = Path(cards_csv).name
-    if not card_rows:  # K-S1's loader refuses such a file as a whole: no card is shown
+    if not card_rows:
         report.problems.append(f"{cards_name}: no card in the file, and K-S1's loader would refuse it as a whole")
     if max_cards is not None and len(card_rows) > max_cards:
         report.problems.append(
@@ -395,7 +358,7 @@ def check_files(
         if isinstance(located, str):
             report.problems.append(f"{where}: {located}")
             continue
-        if located.remark is not None:  # one part of a rule whose other parts hold cards
+        if located.remark is not None:
             part = (*located.rule, located.remark)
             if part in parts:
                 report.problems.append(f"{where}: the part stands on line {parts[part]} already")
@@ -451,9 +414,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--left-out", type=Path, default=LEFT_OUT_CSV, help="the rules left out")
     args = parser.parse_args(argv)
     added = str(REPO) not in sys.path
-    if added:  # taken out again below, so that a caller's sys.path is left as it was
+    if added:
         sys.path.insert(0, str(REPO))
-    try:  # lazy: K-S1's module, so that the closed lists are the tree's own
+    try:
         from sketch2sim.optim.agents import handbook
 
         unit_kinds = tuple(handbook.UNIT_KINDS)

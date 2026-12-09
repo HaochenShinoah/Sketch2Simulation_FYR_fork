@@ -13,7 +13,7 @@ from typing import Any
 
 import numpy as np
 
-if __package__ in (None, ""):  # run as a file: make ``tools.paper`` importable
+if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.paper import load_run as lr  # noqa: E402
@@ -38,31 +38,24 @@ A-S2's progress note quote it); the factor named in this stream's brief."""
 HIGH = 1.4
 """DEFAULT: the upper bound, +40 % (same source)."""
 DRAWS = 1000
-"""The number of random draws named in this stream's brief ("about 1000")."""
 SEED = 1
-"""The fixed seed of the draws (a setting of this check, recorded in its outputs)."""
 
 
 class RepriceError(ValueError):
-    """A run that this check cannot reprice (exit 2)."""
+    pass
 
 
 @dataclass(frozen=True)
 class Candidate:
-    """One stored row as the check sees it."""
-
     eval_id: int
     capex: float
     opex: float
     co2e: float
     factor: float
-    """The row's total-module factor: its CapEx over its bare-module sum."""
     by_class: dict[str, float]
-    """Bare-module cost by equipment class."""
     edge: float
     parallel: float
     flagged: float
-    """Bare-module cost of the items priced at a curve edge, as parallel units, either."""
     bare: float
 
 
@@ -78,7 +71,6 @@ class Result:
 
 
 def candidates_of(tables: lr.RunTables) -> tuple[list[Candidate], list[str]]:
-    """The feasible converged search rows whose every item is priced."""
     notes: list[str] = []
     out = []
     for e in tables.search_evaluations():
@@ -126,7 +118,6 @@ def candidates_of(tables: lr.RunTables) -> tuple[list[Candidate], list[str]]:
 
 
 def repriced(matrix: np.ndarray, factors: np.ndarray, scales: np.ndarray) -> np.ndarray:
-    """CapEx of every row (columns) under every scale vector (rows of ``scales``)."""
     return (scales @ matrix.T) * factors[np.newaxis, :]
 
 
@@ -137,8 +128,6 @@ def stays(
     index: int,
     among: np.ndarray,
 ) -> np.ndarray:
-    """For each draw (row of ``capex``): no row of ``among`` (a boolean mask over the
-    columns) dominates column ``index``; OpEx and CO2e are the same in every draw."""
     others = among.copy()
     others[index] = False
     weak = others & (opex <= opex[index]) & (co2e <= co2e[index])
@@ -164,7 +153,7 @@ def reprice(
         raise RepriceError("--draws is at least 1")
     front = [p for p in tables.front if p["verified"]]
     if not front:
-        hidden = tables.facts.get("front_not_shown")  # amendment 165, 165.6, item 2
+        hidden = tables.facts.get("front_not_shown")
         raise RepriceError(
             f"{tables.facts['run_name']}: no point of a delivered epsilon-front to check" + (f" ({hidden})" if hidden else "")
         )
@@ -249,7 +238,6 @@ def reprice(
             "equipment_class": name,
             "rows_with_items": int(sum(1 for c in cands if name in c.by_class)),
             "share_of_front_bare_module": front_bare[name] / total_front_bare if total_front_bare > 0 else None,
-            # a point leaves when it was undominated at the stored prices and is not any more
             "front_points_leaving_at_low": sum(
                 1
                 for r in single
@@ -278,9 +266,6 @@ def reprice(
         "front_points_undominated_at_stored_prices": sum(on_front_at_stored.values()),
     }
     return Result(classes, cands, points, single, class_rows, settings, notes)
-
-
-# -- writing --------------------------------------------------------------------------------------
 
 
 def _csv(path: Path, rows: Sequence[Mapping[str, Any]], columns: Sequence[str]) -> Path:

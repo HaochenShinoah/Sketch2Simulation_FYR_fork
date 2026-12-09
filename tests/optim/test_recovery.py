@@ -32,9 +32,6 @@ LADDER_LABELS = tuple(
     label for label in FAILURE_LABELS if label not in ("timeout", "no_product")
 )
 
-# The pins of item I4, keyed by the pair (Ladder.version, EVALUATION_CODE_VERSION): a
-# change of the ladder's table must come with a bump of both versions and a new entry here.
-# Keep historical entries. E1-only bumps retain the same ladder and digest.
 PINS = {
     ("1", "1"): "1e772f5315e1761f55aba64fd02facc93200cf143b000732516bb0c1b353b961",
     ("1", "2"): "1e772f5315e1761f55aba64fd02facc93200cf143b000732516bb0c1b353b961",
@@ -47,14 +44,7 @@ def never_gone() -> bool:
     return False
 
 
-# == the table, the rule and the registry =====================================================
-
-
 class TestNoLadder:
-    """Row G2: the ladder serves search rows only; a check row, a no_product point and a
-    timeout point get none (decided; orch_brief_L_ladder.md, "Decided, not asked
-    again")."""
-
     @pytest.mark.parametrize("origin", CHECK_ORIGINS)
     @pytest.mark.parametrize("label", FAILURE_LABELS)
     def test_a_check_row_gets_no_ladder(self, origin, label):
@@ -81,7 +71,7 @@ class TestNoLadder:
     @pytest.mark.parametrize(
         ("origin", "label"),
         [
-            ("bayes", "sentinel"),  # a retired decision-14 origin
+            ("bayes", "sentinel"),
             ("Bayes", "sentinel"),
             ("screening", "unconverged"),
             ("screening", ""),
@@ -98,8 +88,6 @@ class TestNoLadder:
 
 
 class TestTable:
-    """Points 1 to 3 and item I4 of orch_decisions_l_ladder.md."""
-
     def test_the_label_table(self):
         assert recovery.LABEL_RUNGS == {
             "column_unconverged": (1, 2, 3, 4),
@@ -126,7 +114,7 @@ class TestTable:
             4: "reopen",
         }
         assert recovery.RUNG_STEPS == {1: 2, 2: 3, 3: 1, 4: 1}
-        assert sum(recovery.RUNG_STEPS.values()) == 7  # at most 7 solves per point
+        assert sum(recovery.RUNG_STEPS.values()) == 7
         assert recovery.RUNG_REOPENS == {1: 0, 2: 0, 3: 0, 4: 1}
         assert recovery.HALVINGS == 1
         assert recovery.COLD_MODE_RUNGS == (1, 2, 3)
@@ -154,7 +142,7 @@ class TestTable:
         assert len(evaluator_versions) == len(PINS)
 
     def test_the_table_must_be_the_one_climb_runs(self, monkeypatch):
-        recovery._check_table()  # the built table passes
+        recovery._check_table()
         swapped = {1: "halve", 2: "resolve", 3: "column", 4: "reopen"}
         monkeypatch.setattr(recovery, "RUNG_NAMES", swapped)
         with pytest.raises(RuntimeError, match="change of the code"):
@@ -223,7 +211,7 @@ class TestTable:
         [
             {"integer_ids": [""]},
             {"integer_ids": [3]},
-            {"integer_ids": "ab"},  # one string would split into ids "a" and "b"
+            {"integer_ids": "ab"},
             {"clock": 1.0},
             {"hysys_gone": True},
         ],
@@ -245,7 +233,7 @@ class TestTable:
         assert recovery.midpoint(start, x, (), 1.0) == x
 
     def test_the_midpoint_stays_on_the_segment(self):
-        tiny = 5e-324  # 0.5 * tiny rounds to 0: only the clamp keeps the point at tiny
+        tiny = 5e-324
         assert recovery.midpoint({"a": tiny}, {"a": tiny})["a"] == tiny
         assert recovery.midpoint({"a": 0.995}, {"a": 0.995})["a"] == 0.995
         assert 0.0 <= recovery.midpoint({"a": 0.0}, {"a": tiny})["a"] <= tiny
@@ -281,9 +269,6 @@ class TestTable:
 
 
 class TestRegistry:
-    """Each action of a rung names the COM members it adds beyond E1's own writes; a built
-    action rests only on members the registry lists as verified."""
-
     def test_every_built_action_rests_on_verified_members(self):
         registry = load_registry()
         built = [a for a in recovery.RUNGS if a.built]
@@ -309,8 +294,6 @@ class TestRegistry:
         for action in refused:
             assert action.rung == 3 and action.reason.startswith("waits for a probe")
             if action.name == "column_chapter8_choice":
-                # both reads are verified, on a converged column only (P2): refused
-                # because a read on a failed column is a first execution
                 assert registry.check(action.members) == []
                 assert "first execution" in action.reason
             else:
@@ -330,11 +313,11 @@ class TestRegistry:
 
     def test_the_members_are_those_of_the_brief(self):
         members = {a.name: set(a.members) for a in recovery.RUNGS}
-        assert members["resolve"] == members["halve"] == set()  # E1's own writes
+        assert members["resolve"] == members["halve"] == set()
         assert members["column_reset"] == {
             ("column_flowsheet", "Reset", "call"),
             ("column_flowsheet", "Run", "call"),
-            ("column_flowsheet", "MaximumIterations", "get"),  # item I3's read
+            ("column_flowsheet", "MaximumIterations", "get"),
         }
         assert members["column_clear_estimates"] == {
             ("column_flowsheet", "ClearAllEstimates", "call")
@@ -352,7 +335,6 @@ class TestRegistry:
         }
 
     def test_the_registry_statuses_the_brief_records(self):
-        """The statuses on which point 1 rests (the registry, read only)."""
         registry = load_registry()
         verified = {
             ("column_flowsheet", "Reset", "call"),
@@ -388,8 +370,6 @@ class TestRegistry:
                 assert kind in kinds and member and access in ("get", "put", "call")
 
 
-# == the policy on a scripted LadderContext (SYNTHETIC) =======================================
-
 COLUMNS = (
     gate.Column(name="T-101", feeds=["Feed"], products=["Top", "Bottom"]),
     gate.Column(name="T-102", feeds=["Side"], products=["Top2", "Bottom2"]),
@@ -400,7 +380,6 @@ MID = {"a": 0.5, "b": 7.0}
 
 
 def record(label: str | None, *, columns=None, unknown=()) -> dict:
-    """A gate record as the ladder reads it (status, label, hidden.columns, unknown)."""
     if columns is None:
         columns = {"T-101": label != "column_unconverged", "T-102": True}
     return {
@@ -411,13 +390,6 @@ def record(label: str | None, *, columns=None, unknown=()) -> dict:
 
 
 class ScriptedContext:
-    """A LadderContext stand-in, SYNTHETIC: each step's outcome comes from ``rule(where,
-    reset, reopened, visits, previous)``, which returns None (stage 1 passed), a label, or
-    "timeout". ``where`` is "start", "x", "mid" or "reopen"; ``previous`` is the ``where``
-    of the call before (None for the first). It refuses every call after a step that timed
-    out, as E1's context does. A step with reset columns carries ``column_caps`` when
-    ``caps`` is given (item I3's read); ``steps`` keeps every step it returned."""
-
     def __init__(
         self,
         rule,
@@ -498,7 +470,7 @@ def run(context, **kwargs):
     kwargs.setdefault("hysys_gone", never_gone)
     ladder = recovery.Ladder(clock=lambda: float(next(ticks)), **kwargs)
     result = ladder(context)
-    json.dumps(result.history, allow_nan=False)  # what E1 does with it
+    json.dumps(result.history, allow_nan=False)
     return result
 
 
@@ -518,13 +490,13 @@ class TestPolicy:
         assert result.row_step is None
         assert calls(context) == [
             ("solve", "start", ()),
-            ("solve", "x", ()),  # rung 1
+            ("solve", "x", ()),
             ("solve", "start", ()),
             ("solve", "mid", ()),
-            ("solve", "x", ()),  # rung 2
-            ("solve", "x", ("T-101",)),  # rung 3: the column that failed by itself
+            ("solve", "x", ()),
+            ("solve", "x", ("T-101",)),
             ("reopen", "reopen", ()),
-            ("solve", "x", ()),  # rung 4
+            ("solve", "x", ()),
         ]
         assert results(result.history) == [
             (1, "failed"),
@@ -533,7 +505,7 @@ class TestPolicy:
             (4, "failed"),
         ]
         steps = {r["rung"]: len(r["steps"]) for r in result.history["rungs"]}
-        assert steps == {1: 2, 2: 3, 3: 1, 4: 2}  # rung 4: the reopen and its step
+        assert steps == {1: 2, 2: 3, 3: 1, 4: 2}
 
     def test_the_midpoint_is_halfway(self):
         context = ScriptedContext(fails_everywhere_but_start)
@@ -585,18 +557,15 @@ class TestPolicy:
         monkeypatch.setattr(recovery, "RUNGS", rungs)
         context = ScriptedContext(fails_everywhere_but_start)
         result = run(context)
-        assert all(not c[2] for c in context.calls)  # no column is reset
+        assert all(not c[2] for c in context.calls)
         rung3 = result.history["rungs"][2]
         assert rung3["result"] == "refused" and rung3["reason"].startswith("waits")
 
     @pytest.mark.parametrize(
         ("rule", "rung"),
         [
-            # x passes when the restore came just before it (rung 1's path)
             (lambda w, r, o, v, p: None if w != "x" or p == "start" else "failed!", 1),
-            # x passes when the midpoint came just before it (rung 2's path)
             (lambda w, r, o, v, p: None if w != "x" or p == "mid" else "failed!", 2),
-            # x passes with its column reset (rung 3), or after a reopen (rung 4)
             (lambda w, r, o, v, p: None if w != "x" or r else "failed!", 3),
             (lambda w, r, o, v, p: None if w != "x" or o else "failed!", 4),
         ],
@@ -610,7 +579,7 @@ class TestPolicy:
         result = run(context)
         assert result.rung == rung and result.history["ended"] == "cured"
         last = context.calls[-1]
-        assert last[0] == "solve" and last[3] == X  # the requested x, exactly
+        assert last[0] == "solve" and last[3] == X
         outcomes = dict(results(result.history))
         assert outcomes[rung] == "cured"
         assert all(outcomes[r] == "not_reached" for r in range(rung + 1, 5))
@@ -648,7 +617,7 @@ class TestPolicy:
             return fails_everywhere_but_start(where, reset, reopened, visits, previous)
 
         context = ScriptedContext(rule)
-        result = run(context)  # ScriptedContext raises on any call after the timeout
+        result = run(context)
         assert result.rung == 0 and result.history["ended"] == "timeout"
         assert len(context.calls) == at + 1
         outcomes = [r["result"] for r in result.history["rungs"]]
@@ -668,7 +637,7 @@ class TestPolicy:
         assert result.rung == 0 and result.history["ended"] == "no_product"
         assert calls(context) == [("solve", "start", ()), ("solve", "x", ())]
         assert results(result.history)[0] == (1, "no_product")
-        assert result.row_step is context.steps[1]  # the step itself (item I2)
+        assert result.row_step is context.steps[1]
 
     def test_row_step_names_the_no_product_step_in_any_rung(self):
         def rule(where, reset, reopened, visits, previous):
@@ -695,7 +664,7 @@ class TestPolicy:
     @pytest.mark.parametrize(
         ("caps", "kept"),
         [
-            ({"T-101": math.nan}, "{'T-101': nan}"),  # no NaN reaches the history
+            ({"T-101": math.nan}, "{'T-101': nan}"),
             ({"T-101": object}, "{'T-101': <class 'object'>}"),
             ({"T-101": 10000}, {"T-101": 10000}),
         ],
@@ -720,7 +689,7 @@ class TestPolicy:
         result = run(context)
         assert all(not c[2] for c in context.calls)
         assert dict(results(result.history))[3] == "not_applicable"
-        assert [c[0] for c in context.calls].count("solve") == 6  # 2 + 3 + 1
+        assert [c[0] for c in context.calls].count("solve") == 6
 
     @pytest.mark.parametrize("label", ["over_specified", "spec_not_met", "com_error"])
     def test_labels_with_no_rung_make_no_call(self, label):
@@ -821,7 +790,7 @@ class TestPolicy:
         context = ScriptedContext(fails_everywhere_but_start, failed=failed)
         result = run(context)
         resets = [c[2] for c in context.calls if c[2]]
-        assert resets == [("T-101",)]  # T-102's feed is unknown: a victim
+        assert resets == [("T-101",)]
         rung3 = result.history["rungs"][2]
         assert rung3["columns"] == ["T-101"]
         assert {r["action"] for r in rung3["refused"]} == {
@@ -854,7 +823,7 @@ class TestPolicy:
         result = run(context, hysys_gone=lambda: next(gone))
         steps = [s for r in result.history["rungs"] for s in r["steps"]]
         assert len(steps) == 8
-        assert all(s["seconds"] == 1.0 for s in steps)  # one tick per call
+        assert all(s["seconds"] == 1.0 for s in steps)
         assert [s["hysys_gone"] for s in steps][:3] == [False, False, True]
         assert steps[1]["label"] == "column_unconverged" and steps[0]["label"] is None
         assert steps[0]["status"] == "ok" and steps[1]["status"] == "failed"
@@ -908,14 +877,10 @@ class TestPolicy:
                 assert reopens <= recovery.RUNG_REOPENS[entry["rung"]]
 
 
-# == through E1 on the fake ===================================================================
-
-BASE = "C:/fake/cs4_base.hsc"  # a case the fake holds; no file is read or written
+BASE = "C:/fake/cs4_base.hsc"
 CS4_FILE = Path(__file__).parent / "fixtures" / "cs4_inputs" / "variables.json"
-SHA = "0" * 64  # a fixture manifest sha256
+SHA = "0" * 64
 
-# Copied from tests/optim/test_evaluator.py (its INPUTS, AREAS, DIAMETERS, FLOWS, the two
-# settings sets and RAW): the gate's inputs over the fake's cs4-named flowsheet.
 INPUTS = gate.GateInputs(
     columns=[
         {
@@ -936,12 +901,12 @@ INPUTS = gate.GateInputs(
     molecular_weights=fake.MOLECULAR_WEIGHTS,
 )
 BOXES = {v.id: v for v in fake.CS4_VARIABLES}
-AREAS = {"R101_V1": 29.82 / 10.0, "R101_V2": 11.19 / 5.0}  # the fake's proportion, m2
+AREAS = {"R101_V1": 29.82 / 10.0, "R101_V2": 11.19 / 5.0}
 DIAMETERS = {
     "R-101 Bed 1": math.sqrt(4.0 * AREAS["R101_V1"] / math.pi),
     "R-101 Bed 2": math.sqrt(4.0 * AREAS["R101_V2"] / math.pi),
 }
-FLOWS = {"H2_to_tol_fresh": fake.TOLUENE_FEED_KGMOLE_H}  # kgmole/h
+FLOWS = {"H2_to_tol_fresh": fake.TOLUENE_FEED_KGMOLE_H}
 SEARCH_SET = {
     ("column_flowsheet", fake.COLUMN, "MaximumIterations"): 1000,
     ("recycle", "RCY-1", "FlowSensitivityValue"): 1.0,
@@ -959,13 +924,11 @@ RAW = {
         ),
     },
 }
-LOW_T = {"H101_Tout": (0.0, 0.3)}  # a box of the unit H101_Tout: 580 to 598 C (fixture)
-AT_LOW_T = 590.0  # inside LOW_T; the base, 627.5 C, and the midpoint lie outside
+LOW_T = {"H101_Tout": (0.0, 0.3)}
+AT_LOW_T = 590.0
 
 
 def cs4_json() -> dict:
-    """The cs4 fixture's handles, with the fake's test boxes as bounds and its base values
-    as initial (fixtures), as tests/optim/test_evaluator.py builds it."""
     data = json.loads(CS4_FILE.read_text(encoding="utf-8"))
     for v in data["variables"]:
         box = BOXES[v["id"]]
@@ -980,7 +943,7 @@ def cs4_json() -> dict:
         )
         v["class"] = "heuristic"
     for v in data["structural_tier"]:
-        v.update(lower=15, upper=45, initial=25)  # the schemas example (section 3)
+        v.update(lower=15, upper=45, initial=25)
     return data
 
 
@@ -1000,8 +963,6 @@ def settings(*, budget: int = 400, timeout: float = 30.0) -> dict:
 
 
 class BedStandIn:
-    """A bed as the fake gives it, plus the three reads the fake does not serve."""
-
     def __init__(self, pfr, diameter: float) -> None:
         object.__setattr__(self, "_pfr", pfr)
         object.__setattr__(self, "TubeDiameterValue", diameter)
@@ -1026,18 +987,6 @@ def stand_in(backend):
 
 
 class PathFake(fake.FakeHysys):
-    """The fake with a failure that depends on the path: SYNTHETIC, no probe records it.
-
-    Inside ``box`` (unit coordinates of the variables), one release decides whether the
-    point fails, by ``rule``: ``first_visit`` (only the first release at that x),
-    ``long_step`` (a step longer than ``threshold`` from the last converged x),
-    ``until_reset`` (until a column ``Reset`` at that release), ``warm_only`` (any release
-    after the first of the case's open). A failure is the region kind ``kind`` (default
-    ``column_cap``, T-101 at its cap) until the next release; ``later`` gives the kind of
-    every visit after the first (``first_visit`` only). With ``reset_cap`` a ``Reset``
-    also sets the column's cap to that value (SYNTHETIC: no probe read the cap after a
-    Reset)."""
-
     RULES = ("first_visit", "long_step", "until_reset", "warm_only")
 
     def __init__(
@@ -1084,7 +1033,7 @@ class PathFake(fake.FakeHysys):
             return self.poison.kind if step > self.threshold else None
         if self.rule == "until_reset":
             return self.poison.kind
-        return self.poison.kind if self.since_open > 0 else None  # warm_only
+        return self.poison.kind if self.since_open > 0 else None
 
     def _evaluate(self, conversion=None):
         kind = getattr(self, "poison_now", None)
@@ -1181,8 +1130,6 @@ def kinds(backend, kind: str, since: int = 0) -> list:
 
 
 class TestThroughE1:
-    """The rows through E1's hook on the fake (orch_decisions_l_ladder.md, point 8)."""
-
     def test_a_point_no_rung_cures_is_one_row_with_every_solve_counted(self, tmp_path):
         backend, _, e = build(tmp_path, regions=(fake.Region("column_cap", LOW_T),))
         e.evaluate(e.base_request())
@@ -1190,10 +1137,10 @@ class TestThroughE1:
         request = moved(e, H101_Tout=AT_LOW_T)
         row = e.evaluate(request).row
         assert len(lines(e)) == 2 and e.ledger.search_row_count() == 2
-        assert row["x"] == request.x  # the requested point, never a halfway one
+        assert row["x"] == request.x
         assert row["gate"]["failure_label"] == "column_unconverged"
         assert row["recovery_rung"] == 0 and row["scale_factor"] is None
-        assert row["n_solves"] == 1 + 2 + 3 + 1 + 1  # the attempt and the 4 rungs
+        assert row["n_solves"] == 1 + 2 + 3 + 1 + 1
         history = row["recovery"]
         assert history["ended"] == "exhausted" and history["start"] == "warm"
         assert [r["result"] for r in history["rungs"]] == ["failed"] * 4
@@ -1214,7 +1161,7 @@ class TestThroughE1:
         search = {
             (name, member, value) for (_, name, member), value in SEARCH_SET.items()
         }
-        assert written == search  # only E1's search set (after the reset, the reopen)
+        assert written == search
 
     def test_a_label_without_a_column_rung_resets_nothing(self, tmp_path):
         region = fake.Region("recycle_max_iterations", LOW_T)
@@ -1286,7 +1233,7 @@ class TestThroughE1:
         )
         e.evaluate(e.base_request())
         pid = backend.pid
-        backend.stall = "column_flowsheet.Reset"  # rung 3's Reset hangs (SYNTHETIC)
+        backend.stall = "column_flowsheet.Reset"
         row = e.evaluate(moved(e, H101_Tout=AT_LOW_T)).row
         backend.stall = None
         history = row["recovery"]
@@ -1299,7 +1246,7 @@ class TestThroughE1:
         ]
         step = history["rungs"][2]["steps"][-1]
         assert step["timed_out"] is True and step["hysys_gone"] is True
-        assert row["gate"]["failure_label"] == "column_unconverged"  # the attempt's
+        assert row["gate"]["failure_label"] == "column_unconverged"
         healthy = e.evaluate(moved(e, H101_Tout=630.0)).row
         assert healthy["gate"]["status"] == "ok" and backend.pid != pid
 
@@ -1336,7 +1283,7 @@ class TestThroughE1:
         assert row["n_solves"] == solves
         assert row["recovery"]["ended"] == "cured"
         opened = len(kinds(backend, "open"))
-        nxt = e.evaluate(moved(e, H101_Tout=630.0)).row  # warm after a cure: no reopen
+        nxt = e.evaluate(moved(e, H101_Tout=630.0)).row
         assert len(kinds(backend, "open")) == opened
         assert nxt["gate"]["status"] == "ok" and nxt["recovery"] is None
 
@@ -1353,13 +1300,7 @@ class TestThroughE1:
             e.evaluate(moved(e, H101_Tout=630.0))
 
 
-# == items I1 to I3 (session I, built in evaluator.py) ======================================
-
-
 class TestItems:
-    """The three tests of orch_decisions_l_ladder.md, point 8, one per item of session I:
-    I1 the read-step error exit, I2 the no_product row, I3 the settings after a reset."""
-
     def test_i1_a_hysys_gone_at_the_gate_read_records_the_crash(
         self, tmp_path, monkeypatch
     ):
@@ -1370,7 +1311,7 @@ class TestItems:
 
         def run_gate(**kwargs):
             if armed["on"] and kwargs.get("outcome") is None:
-                armed["on"] = False  # the gate's read of the point (SYNTHETIC kill)
+                armed["on"] = False
                 pid = backend.pid
                 backend.table.kill(pid, backend.table.processes[pid].started)
             return real(**kwargs)
@@ -1389,32 +1330,28 @@ class TestItems:
         assert row["recovery"]["ended"] == "no_product"
         assert row["gate"]["failure_label"] == "no_product"
         assert row["recovery_rung"] == 0 and row["scale_factor"] is None
-        assert row["n_solves"] == 1 + 2  # the attempt, the restore and the step at x
+        assert row["n_solves"] == 1 + 2
 
     def test_i3_the_search_set_is_written_again_after_a_reset(self, tmp_path):
-        path = PathFake("until_reset", LOW_T, reset_cap=10000)  # SYNTHETIC
+        path = PathFake("until_reset", LOW_T, reset_cap=10000)
         backend, _, e = build(tmp_path, backend=path)
         e.evaluate(e.base_request())
         row = e.evaluate(moved(e, H101_Tout=AT_LOW_T)).row
         assert row["recovery_rung"] == 3
         step = row["recovery"]["rungs"][2]["steps"][-1]
-        assert step["column_caps"] == {fake.COLUMN: 10000}  # read after the reset's Run
+        assert step["column_caps"] == {fake.COLUMN: 10000}
         since = len(backend.calls)
-        e.evaluate(moved(e, H101_Tout=630.0))  # warm after the cure: no reopen
+        e.evaluate(moved(e, H101_Tout=630.0))
         caps = [
             c.value
             for c in kinds(backend, "setting", since)
             if c.member == "MaximumIterations"
         ]
-        assert caps == [1000]  # the search set's cap, written again
+        assert caps == [1000]
         assert len(kinds(backend, "setting", since)) == len(SEARCH_SET)
 
 
-# == the error exit (monitor.py) ============================================================
-
-
 def run_folder(tmp_path) -> RunFolder:
-    """A run folder whose invocation C0 began (only under tmp_path)."""
     folder = RunFolder(tmp_path / "run_root", "cs4_test")
     folder.begin_invocation(
         inputs={},
@@ -1437,14 +1374,11 @@ def no_own_process(backend, session) -> bool:
 
 
 def lock_is_free(tmp_path, backend, session) -> bool:
-    """A second Evaluator can be built on the search folder: the first released its lock.
-    The constructor makes no HYSYS call, so the run's own session object serves."""
     build_on(tmp_path, backend, session).close()
     return True
 
 
 def cleaned(tmp_path, backend, session) -> bool:
-    """No own HYSYS runs and the ledger's lock is free."""
     return no_own_process(backend, session) and lock_is_free(tmp_path, backend, session)
 
 
@@ -1472,8 +1406,6 @@ def build_on(tmp_path, backend, session):
 
 
 class Recorder:
-    """A stand-in session and Evaluator that record the guard's calls (SYNTHETIC)."""
-
     def __init__(self, log, name, *, fails=None):
         self.log, self.name, self.fails = log, name, fails
 
@@ -1489,8 +1421,6 @@ class Recorder:
 
 
 class TestErrorExit:
-    """Point 7 of orch_decisions_l_ladder.md, with its amendments (a) to (c)."""
-
     def test_three_restarts_with_no_completed_solve_end_in_the_error_exit(
         self, tmp_path
     ):
@@ -1536,7 +1466,7 @@ class TestErrorExit:
         with pytest.raises(monitor.ErrorExit) as caught:
             with monitor.error_exit(folder) as guard:
                 guard.register(session=session, evaluator=e)
-                build_on(tmp_path, backend, session)  # a second Evaluator: the lock
+                build_on(tmp_path, backend, session)
         assert caught.value.kind == "evaluator"
         assert ended(folder).startswith("error exit: evaluator: EvaluatorError: ")
         assert no_own_process(backend, session)
@@ -1578,7 +1508,7 @@ class TestErrorExit:
                 guard.register(session=session, evaluator=e)
                 e.evaluate(e.base_request())
                 raise interrupt
-        assert caught.value is interrupt  # raised again unchanged
+        assert caught.value is interrupt
         assert ended(folder) is None
         assert cleaned(tmp_path, backend, session)
 
@@ -1610,7 +1540,7 @@ class TestErrorExit:
                 raise RestartLimit("3 consecutive restarts (a fixture)")
         assert caught.value is second
         assert log == [("quit", "s"), ("close", "e")]
-        err = capsys.readouterr().err  # the line comes before the interrupt leaves
+        err = capsys.readouterr().err
         assert "could not be ended" in err and "Task Manager" in err
 
     def test_the_line_names_the_task_manager_only_for_a_hysys_left_running(
@@ -1665,7 +1595,7 @@ class TestErrorExit:
         assert any(p.startswith("ended was not written") for p in caught.value.problems)
         repaired = folder.manifest_path.read_text(encoding="utf-8")[:-1]
         folder.manifest_path.write_text(repaired, encoding="utf-8")
-        assert ended(folder) == "stop (c): a fixture stop"  # not overwritten
+        assert ended(folder) == "stop (c): a fixture stop"
 
     def test_a_manifest_read_that_fails_once_never_overwrites_a_recorded_end(
         self, tmp_path, monkeypatch
@@ -1686,9 +1616,9 @@ class TestErrorExit:
                 monkeypatch.setattr(folder, "read_manifest", flaky)
                 raise RuntimeError("a fixture")
         monkeypatch.undo()
-        assert ended(folder) == "stop (b): a fixture stop"  # never overwritten
+        assert ended(folder) == "stop (b): a fixture stop"
         assert any(p.startswith("ended was not written") for p in caught.value.problems)
-        assert reads["n"] == 1  # no second read: no write was tried
+        assert reads["n"] == 1
 
     def test_a_stop_of_the_loop_passes_through_and_writes_nothing(self, tmp_path):
         folder = run_folder(tmp_path)
@@ -1790,7 +1720,7 @@ class TestErrorExit:
 
     def test_a_failed_record_is_kept_on_the_exit(self, tmp_path):
         folder = run_folder(tmp_path)
-        folder.run_id = "r-not-begun"  # an invocation the manifest does not hold
+        folder.run_id = "r-not-begun"
         with pytest.raises(monitor.ErrorExit) as caught:
             with monitor.error_exit(folder):
                 raise ev.EvaluatorError("a fixture")
@@ -1808,7 +1738,7 @@ class TestErrorExit:
         [
             (RestartLimit("r"), "restart_limit"),
             (StartRefused("s"), "start_refused"),
-            (SessionTimeout("t"), "hysys"),  # a SessionError subclass
+            (SessionTimeout("t"), "hysys"),
             (SessionError("h"), "hysys"),
             (ev.EvaluatorError("e"), "evaluator"),
             (
@@ -1840,7 +1770,6 @@ class TestErrorExit:
         with monitor.error_exit(folder) as guard:
             guard.register(session=session)
             result = monitor.guarded_search(guard, e, search, label="fixture")
-            # the Evaluator is closed before the guard ends
             assert lock_is_free(tmp_path, backend, session)
         assert result == "a fixture result" and seen == {"label": "fixture", "rows": 1}
         assert ended(folder) is None
@@ -1848,7 +1777,7 @@ class TestErrorExit:
     def test_guarded_search_closes_the_evaluator_when_the_search_raises(self, tmp_path):
         folder = run_folder(tmp_path)
         backend, session, e = build(tmp_path)
-        guard = monitor.Guard(folder)  # not entered: only guarded_search closes
+        guard = monitor.Guard(folder)
 
         def search(evaluate, rows):
             raise RuntimeError("a fixture failure of the search")
@@ -1870,7 +1799,7 @@ class TestErrorExit:
         with pytest.raises(monitor.ErrorExit) as caught:
             with monitor.error_exit(folder) as guard:
                 result = monitor.guarded_search(guard, evaluator, lambda e, r: "done")
-                assert result == "done"  # the search's result is returned
+                assert result == "done"
         assert caught.value.kind == "evaluator"
         assert "an Evaluator could not be closed" in ended(folder)
 
@@ -1895,14 +1824,10 @@ class TestErrorExit:
 
 
 class TestImports:
-    """Point 9: neither module is imported by evaluator.py, the engine or any __init__.py
-    of the package, in any form (absolute, relative, or ``from . import name``)."""
-
     FORBIDDEN = {"sketch2sim.optim.recovery", "sketch2sim.optim.monitor"}
 
     @staticmethod
     def imported(path: Path, root: Path) -> set[str]:
-        # a module's package is its folder, an __init__.py's too
         package = path.relative_to(root.parent).with_suffix("").parts[:-1]
         names = set()
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):

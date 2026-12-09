@@ -16,8 +16,6 @@ from .conftest import FIXED_NOW, WorkbookEditor
 ROOT = Path(__file__).resolve().parents[2]
 ORACLE = ROOT / "tools" / "hysys_probes" / "results" / "probe11_cs4_oracle.json"
 
-# The cs4 manifest's utility per energy stream (tests/optim/fixtures/cs4_inputs/
-# spec_manifest.json), keyed as raw keys them, with probe 11's stream names.
 CS4_STREAMS = {
     "P-101A/B": ("Q-P-101AB", "Electricity"),
     "E-101": ("Q-E-101", "HP Steam"),
@@ -29,9 +27,7 @@ CS4_STREAMS = {
     "T-101/cond": ("Q-Condenser", "Cooling Water"),
     "T-101/reb": ("Q-Reboiler", "MP Steam"),
 }
-# C6H6 by specification.FORMULAS and ATOMIC_WEIGHTS (C 12.011, H 1.008), as E1 uses it.
 BENZENE_MW = 6 * 12.011 + 6 * 1.008
-# 1 MMBtu = 1.055056 GJ: the conversion the shipped natural-gas price row cites.
 GJ_PER_MMBTU = 1.055056
 
 
@@ -114,13 +110,11 @@ class TestRows:
 
 class TestKernels:
     def test_fuel_energy_on_its_own_basis_is_duty_over_efficiency(self):
-        # identity: 1000 kW / 0.85 = 1.17647 MW (NCV to NCV)
         assert ec.fuel_energy_MW(1000.0, 0.85, "NCV", "NCV", 0.9025) == pytest.approx(
             1000 / 0.85 / 1000
         )
 
     def test_fuel_energy_moves_hhv_to_ncv_by_the_ratio(self):
-        # identity: steam 1000 kW / 0.80 (HHV) x 0.9025 on NCV
         assert ec.fuel_energy_MW(1000.0, 0.80, "HHV", "NCV", 0.9025) == pytest.approx(
             1.25 * 0.9025
         )
@@ -137,12 +131,8 @@ class TestKernels:
 
 
 class TestProbe11:
-    """Probe 11's record at the reference feed with the shipped rows (old basis)."""
-
     def test_co2e_per_tonne(self, cs4, oracle):
         r = ec.compute(_rows(cs4), _loads(oracle), product_kg_h=_product_kg_h(oracle))
-        # Identities over the cited rows: fired Q / 0.85 x 56.15; steam Q / 0.80 x
-        # 0.9025 x 56.15; electricity P x 0.3497.
         fired = oracle["duties_kW"]["Q-H-101"] / 0.85 * 0.0036 * 56.15
         steam_kw = sum(
             oracle["duties_kW"][n] for n in ("Q-E-101", "Q-E-103", "Q-Reboiler")
@@ -157,7 +147,6 @@ class TestProbe11:
         assert r.co2e_kg_t == pytest.approx(
             (fired + steam + power) / (_product_kg_h(oracle) / 1000), rel=1e-12
         )
-        # the research pass's independent arithmetic on the same inputs: 405.194526 kg/t
         assert r.co2e_kg_t == pytest.approx(405.194526, abs=1e-6)
 
     def test_primary_energy_per_tonne_on_ncv(self, cs4, oracle):
@@ -166,7 +155,7 @@ class TestProbe11:
         fired = d["Q-H-101"] / 0.85
         steam = (d["Q-E-101"] + d["Q-E-103"] + d["Q-Reboiler"]) / 0.80 * 0.9025
         power = (d["Q-P-101AB"] + d["Q-C-101AB"]) * 1.9
-        primary_MW = (fired + steam + power) / 1000  # identity of point 11's definition
+        primary_MW = (fired + steam + power) / 1000
         assert r.primary_MW == pytest.approx(primary_MW, rel=1e-12)
         assert r.energy_GJ_t == pytest.approx(
             primary_MW * 3.6 / (_product_kg_h(oracle) / 1000), rel=1e-12
@@ -228,7 +217,7 @@ class TestProbe11:
     def test_per_tonne_values_are_invariant_under_exact_scaling(self, cs4, oracle):
         rows = _rows(cs4)
         a = ec.compute(rows, _loads(oracle), product_kg_h=_product_kg_h(oracle))
-        s = 12500.0 / _product_kg_h(oracle)  # the exact feed scaling to the target
+        s = 12500.0 / _product_kg_h(oracle)
         b = ec.compute(rows, _loads(oracle, s), product_kg_h=_product_kg_h(oracle, s))
         assert b.co2e_kg_t == pytest.approx(a.co2e_kg_t, rel=1e-12)
         assert b.energy_GJ_t == pytest.approx(a.energy_GJ_t, rel=1e-12)
@@ -310,7 +299,7 @@ class TestEdges:
         r = ec.compute(_rows(cs4), loads, product_kg_h=_product_kg_h(oracle))
         assert r.co2e_kg_t is None and r.energy_GJ_t is None
         assert "raw:E-101" in r.missing
-        assert r.scope2_kg_h is not None  # the electricity part does not need E-101
+        assert r.scope2_kg_h is not None
 
     def test_a_missing_product_flow_makes_the_per_tonne_values_none(self, cs4, oracle):
         r = ec.compute(_rows(cs4), _loads(oracle), product_kg_h=None)
@@ -347,8 +336,6 @@ class TestEdges:
 
 class TestEpaFixture:
     def test_the_steam_rule_gives_epa_purchased_steam_factor(self, cs4_workbook):
-        # Plan 7.3: EPA's 66.33 kg CO2/MMBtu of purchased steam equals 53.06 / 0.80 on
-        # the HHV basis. A tmp_path copy holds EPA's natural-gas factor on HHV.
         with WorkbookEditor(cs4_workbook) as wb:
             wb.set_wide(
                 "tbl_emissions",
@@ -361,7 +348,7 @@ class TestEpaFixture:
             )
         data = load_settings(cs4_workbook, now=FIXED_NOW).data
         rows = ec.read_rows(data, ["HP Steam"])
-        duty_kW = 1000.0  # 3.6 GJ/h of steam duty
+        duty_kW = 1000.0
         r = ec.compute(rows, [Load("E-101", "HP Steam", duty_kW)], product_kg_h=1000.0)
         per_mmbtu = r.scope1_steam_kg_h / (duty_kW * 0.0036 / GJ_PER_MMBTU)
         assert per_mmbtu == pytest.approx(53.06 / 0.80, rel=1e-12)
@@ -371,7 +358,6 @@ class TestEpaFixture:
         rows = ec.read_rows(cs4, ["HP Steam"])
         r = ec.compute(rows, [Load("E-101", "HP Steam", 1000.0)], product_kg_h=1000.0)
         per_mmbtu = r.scope1_steam_kg_h / (1000.0 * 0.0036 / GJ_PER_MMBTU)
-        # identity: 56.15 x 0.9025 / 0.80 kg per GJ of steam, in kg per MMBtu
         assert per_mmbtu == pytest.approx(
             56.15 * 0.9025 / 0.80 * GJ_PER_MMBTU, rel=1e-12
         )

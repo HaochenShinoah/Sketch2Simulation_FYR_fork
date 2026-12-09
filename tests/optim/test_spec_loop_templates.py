@@ -35,7 +35,7 @@ def test_every_slot_names_a_verified_member_or_its_probe(registry):
                 hysys_type,
                 slot.name,
             )
-    assert pending == []  # probe 20 verified the valve's own pressure drop
+    assert pending == []
 
 
 def test_each_group_offers_one_of_several_slots():
@@ -48,9 +48,6 @@ def test_each_group_offers_one_of_several_slots():
 
 
 def test_a_tank_is_a_unit_type_with_no_slot():
-    """B-S2's request of 2 Dec, 14:58: stage ``basis`` takes the chain's unit types from the
-    keys of ``TEMPLATES`` but ``feed``; a tank is one of them and, like a mixer, takes no
-    value from the builder, so no slot is bound to it."""
     assert tpl.TEMPLATES["tankop"] == () and tpl.TEMPLATES["mixerop"] == ()
     assert "tankop" in set(tpl.TEMPLATES) - {"feed"}
     tank = UnitObjects("T-9 Tank", "tankop", "T-9", ("Feed A",), ("Liquid A", "Vent A"))
@@ -106,7 +103,6 @@ def test_a_good_proposal_passes(registry, defaults):
 
 def test_each_fault_is_reported(registry, defaults):
     slot = tpl.slot("heaterop", "outlet_temperature")
-    # a member of the type library only (DutyValue's put is verified since probe 20)
     refused = Proposal(
         "heater",
         "U-1",
@@ -166,7 +162,6 @@ def test_each_fault_is_reported(registry, defaults):
             defaults,
         )
     )
-    # an empty reference, for each source (REVIEW_C's R21: proposals.py refuses it)
     for source in ("answer", "llm", "DEFAULT"):
         problems = check_proposal(
             _proposal(slot, 120.0, source=source, ref=""), registry, slot, defaults
@@ -218,7 +213,6 @@ def test_the_start_pair_of_a_made_up_feed_is_the_hand_calculation():
         alpha=2.5,
         case_basis=SimpleNamespace(default_reflux=default_reflux),
     )
-    # by hand: D = F z / x_D = 200 x 0.4 / 0.95 = 84.2105... kmol/h
     assert pair["distillate_kgmole_h"] == pytest.approx(84.2105263)
     assert pair["reflux_ratio"] == 1.5 and calls == [(2.5, 0.4, 0.95)]
     with pytest.raises(ValueError):
@@ -245,8 +239,6 @@ def test_the_partial_condensers_third_specification():
 
 
 def test_the_operational_limits_and_the_new_rows_name_their_source():
-    """Task 5 (g): COLUMN-STAGES-MIN/MAX and COLUMN-CAP-MIN/MAX exist, each with its
-    source; the operational limits name no brief section, probe, run folder or case."""
     import csv
     import re
     from pathlib import Path
@@ -280,15 +272,10 @@ def test_the_operational_limits_and_the_new_rows_name_their_source():
         if key != "RELEASE-S":
             assert rows[key]["source"] == "operational limit", key
         assert not forbidden.search(rows[key]["source"] + " " + rows[key]["note"]), key
-    # the release deadline is three times the longest release measured (amendment 127,
-    # 127.3, item 5 (b): 71.5 s, so 214.5 s, rounded up to 240 s); its source cell
-    # names the measure
     release = rows["RELEASE-S"]
     assert float(release["value"]) == 240.0 >= 3 * 71.5
     assert "71.5 s" in release["source"] and "three times" in release["source"]
 
-
-# -- an exchanger's pressure drop by service (amendment 22, 22.9, item 5) -------------------
 
 RULE_5 = "Table 11.11 (Heuristics for Heat Exchangers), rule 5"
 
@@ -318,8 +305,6 @@ def test_the_exchanger_drop_has_a_row_for_each_service(defaults):
 
 
 def _drum_case():
-    """A heater and a cooler whose products go straight into flash drums (a side that
-    boils, a side that condenses), a cooler whose product goes to a valve, the valve."""
     return [
         UnitObjects("H-1", "heaterop", "H-1", ("A1",), ("A2",), "QH-1"),
         UnitObjects("D-1", "flashtank", "D-1", ("A2",), ("A3", "A4")),
@@ -333,9 +318,9 @@ def _drum_case():
 def test_an_exchanger_into_a_flash_drum_takes_the_row_for_a_change_of_phase(defaults):
     found = instances_for(_drum_case(), {}, partial_condenser=False, spec_names={})
     by_id = {i.id: i for i in found}
-    assert by_id["H-1:pressure_drop"].slot.default == "HX-DP-PHASE"  # boils
-    assert by_id["C-2:pressure_drop"].slot.default == "HX-DP-PHASE"  # condenses
-    assert by_id["C-1:pressure_drop"].slot.default == "HX-DP"  # into a valve
+    assert by_id["H-1:pressure_drop"].slot.default == "HX-DP-PHASE"
+    assert by_id["C-2:pressure_drop"].slot.default == "HX-DP-PHASE"
+    assert by_id["C-1:pressure_drop"].slot.default == "HX-DP"
     for unit in ("H-1", "C-1", "C-2"):
         rows = by_id[f"{unit}:pressure_drop"].slot.default_rows
         assert set(rows) == {"HX-DP", "HX-DP-PHASE"}
@@ -375,11 +360,6 @@ def test_the_check_takes_either_row_of_an_exchanger_drop_and_neither_elsewhere(
 
 
 def test_a26_an_llm_values_ref_is_held_against_its_call_id(registry, defaults):
-    """Amendment 26, 26.5, item 6 (a) (part P5's finding): the reference of a value of
-    source ``llm`` is the harness's call id, which the code sets. Given the call id of
-    the call that gave the value, the check refuses any other reference (the model's own
-    label among them), and an llm value in a write that names no call (None). Left out,
-    as before the call's id is known, the reference is held against no call id."""
     slot = tpl.slot("heaterop", "outlet_temperature")
     own = _proposal(slot, 120.0, source="llm", ref="A1-2")
     assert check_proposal(own, registry, slot, defaults, call_id="A1-2") == []
@@ -391,6 +371,6 @@ def test_a26_an_llm_values_ref_is_held_against_its_call_id(registry, defaults):
         for p in check_proposal(own, registry, slot, defaults, call_id=None)
     )
     assert check_proposal(label, registry, slot, defaults) == []
-    answer = _proposal(slot, 120.0, ref="a01")  # another source keeps its own ref
+    answer = _proposal(slot, 120.0, ref="a01")
     assert check_proposal(answer, registry, slot, defaults, call_id="A1-2") == []
     assert check_proposal(answer, registry, slot, defaults, call_id=None) == []

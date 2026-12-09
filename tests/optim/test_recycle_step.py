@@ -27,8 +27,6 @@ class Var:
 
 
 class DeafVar(Var):
-    """A value that does not take a write (it then reads back empty)."""
-
     def SetValue(self, value: float, unit: str = "") -> None:  # noqa: N802
         pass
 
@@ -76,10 +74,6 @@ class Items:
 
 
 class RecycleFake:
-    """What ``h.FakeBlock`` drives (``step_case``, ``step_held``, ``step_solve``): a release closes each active
-    Recycle in ``iterations`` passes, or leaves one in ``never_closes`` at its cap; ``column_drops`` leaves every column
-    unconverged after a release."""
-
     def __init__(self, *, iterations: int = 4, never_closes=(), column_drops: bool = False,
                  columns=("Column one",)) -> None:
         self.recycles = {"Loop one": Recycle(), "Loop two": Recycle()}
@@ -131,7 +125,7 @@ def test_a_seed_then_close_run_on_an_invented_case() -> None:
     s = hysys.streams["Loop one guess"]
     assert (s.Temperature.value, s.Pressure.value, s.MolarFlow.value, s.x) == (40.0, 300.0, 12.5, [0.5, 0.5, 0.0])
     assert "kept" in seeded["result"]["recycles"]["LOOP-2"] and hysys.step_releases == 0
-    block.release()  # the caller's open-loop release
+    block.release()
     closed = rc.close(block, d0_record(), {"recycle": "LOOP-1", "max_iterations": 20, "sensitivity": 5.0})
     assert closed["ok"] and closed["error"] is None, closed["error"]
     r = closed["result"]
@@ -161,7 +155,6 @@ def test_b_no_cs4_token_on_the_code_path() -> None:
 
 
 def test_b_no_token_of_p_s1s_list_on_the_code_path_when_the_tree_has_it(monkeypatch) -> None:
-    """Test (b) with P-S1's token list and its own matcher (as in ``test_reaction_step.py``)."""
     matcher = h.p_s1_matcher(monkeypatch)
     hits = []
     for rel in STRICT:
@@ -238,8 +231,8 @@ def test_every_column_is_tested_and_one_that_lost_convergence_is_run_once() -> N
     record = rc.close(block, d0_record(columns=("Column one", "Column two")), {"recycle": "LOOP-2"})
     assert record["ok"] and record["result"]["columns_converged"] == {"Column one": True, "Column two": True}
     assert [cf.runs for cf in hysys.cfs.values()] == [1, 1]
-    assert record["result"]["settings_written"] == {"max_iterations": 30.0}  # no cap given: RECYCLE-CAP-DEFAULT
-    assert labels(block).count("wait_idle") == 3  # after the release, and after each column's run
+    assert record["result"]["settings_written"] == {"max_iterations": 30.0}
+    assert labels(block).count("wait_idle") == 3
 
 
 def test_a_recycle_at_its_cap_is_a_result_not_an_error() -> None:
@@ -309,18 +302,12 @@ def test_an_iteration_count_read_as_a_one_element_tuple_is_a_number() -> None:
 
     def solve() -> None:
         RecycleFake.step_solve(hysys)
-        hysys.recycles["Loop one"].IterationNumberValue = (1.0,)  # as HYSYS V11 answered in try P9-1
+        hysys.recycles["Loop one"].IterationNumberValue = (1.0,)
 
     hysys.step_solve = solve
     record = rc.close(h.FakeBlock(hysys), d0_record(), {"recycle": "LOOP-1", "max_iterations": 15})
     assert record["ok"] and record["result"]["iterations"] == 1 and record["result"]["max_iterations"] == 15
 
-
-# -- the mode "seed without an estimate" and the loop test (amendment 11, 11.3) ----------------------------------------
-#
-# An invented flowsheet with three Recycles: a gas loop without a column (LOOP-1), a liquid loop through a column
-# (LOOP-2) and a pump-return loop (LOOP-3), coupled through one feed mixer, and a second column on a side branch that
-# leaves the gas loop and never returns.
 
 UNITS = {
     "Gas machine": (["Loop one guess"], ["Gas machine out"]),
@@ -358,9 +345,6 @@ def known(stream: EstimateStream, T: float, P: float, F: float, x: list[float]) 
 
 
 class SeedFake:
-    """What ``h.FakeBlock`` drives, for the flowsheet above: every stream readable, the fresh feeds known (and the
-    pumped liquid, which an estimate reaches, known with the largest flow, so that the rule must pass it over)."""
-
     def __init__(self, units=UNITS) -> None:
         names = {s for f, p in units.values() for s in (*f, *p)} | {s for _, i, e in LOOPS.values() for s in (i, e)}
         self.streams = {name: EstimateStream() for name in names}
@@ -384,12 +368,11 @@ def test_the_loop_test_splits_the_coupled_loops_as_the_long_order_closes_them() 
     assert split["without_column"] == ["LOOP-1", "LOOP-3"] and split["through_column"] == ["LOOP-2"]
     loops = split["loops"]
     assert loops["LOOP-2"]["columns"] == ["Column one"] and loops["LOOP-2"]["closed_before"] == ["LOOP-1"]
-    assert "Side column" not in loops["LOOP-1"]["units"]  # a side branch that leaves the loop and never returns
+    assert "Side column" not in loops["LOOP-1"]["units"]
     assert set(loops["LOOP-3"]["units"]) == {"Liquid drum", "Pump", "Pump tee", "Loop three"}
     assert {"Gas machine", "Gas splitter", "Feed mixer", "Reactor bed", "Separator", "Gas tee", "Loop one"} == set(
         loops["LOOP-1"]["units"])
     assert rc.loop_through_column(record, "LOOP-2") and not rc.loop_through_column(record, "LOOP-1")
-    # with the liquid loop closed first, the gas loop would run through the column: why the order matters
     assert rc.loop_through_column(record, "LOOP-1", closed=["LOOP-2"])
     assert rc.closing_order(record, ["LOOP-3", "LOOP-2", "LOOP-1"])["through_column"] == ["LOOP-2"]
 
@@ -401,7 +384,7 @@ def test_a_cycle_with_two_tears_runs_through_the_later_one() -> None:
     record = flowsheet_record(units, loops, cols=("Column one",))
     split = rc.closing_order(record)
     assert split["without_column"] == ["LOOP-1"] and split["through_column"] == ["LOOP-2"]
-    assert split["loops"]["LOOP-1"]["units"] == []  # its only cycle is cut at the other tear while that one is ignored
+    assert split["loops"]["LOOP-1"]["units"] == []
 
 
 def test_the_loop_test_refuses_what_the_record_does_not_hold() -> None:
@@ -444,7 +427,6 @@ def test_a_cold_seed_copies_the_largest_known_inlet_that_no_estimate_reaches() -
     assert rule == {("Loop one guess", "rule", "recycle_step.cold_seed")}
     assert {e["ref"] for e in writes if e["name"] == "Loop three guess"} == {
         f"params.estimates.LOOP-3.{k}" for k in ("T_C", "P_kPa", "molar_flow_kgmole_h", "composition")}
-    # the seeds are derived before any write, and the inlet that an estimate reaches is never read
     begun = [(e["label"], e.get("name")) for e in block.log if e.get("event") == "begin"]
     first_write = next(i for i, (label, _) in enumerate(begun) if ".SetValue" in label)
     last_read = max(i for i, (_, name) in enumerate(begun) if name in ("Fresh gas", "Fresh liquid"))
@@ -454,20 +436,20 @@ def test_a_cold_seed_copies_the_largest_known_inlet_that_no_estimate_reaches() -
 def test_a_cold_seed_with_no_known_inlet_keeps_hysys_values_and_says_so() -> None:
     hysys = SeedFake()
     hysys.streams["Fresh gas"].Temperature.value = None
-    hysys.streams["Fresh liquid"].Temperature.value = None  # the walk reaches it through Loop two
+    hysys.streams["Fresh liquid"].Temperature.value = None
     block = h.FakeBlock(hysys)
     record = rc.seed(block, flowsheet_record(), {"estimates": {"LOOP-1": rc.COLD_SEED}})
     entry = record["result"]["recycles"]["LOOP-1"]
     assert record["ok"] and entry["cold_seed"]["found"] is False and "kept" in entry and "written" not in entry
     assert entry["cold_seed"]["visited"][:3] == ["Gas machine", "Gas splitter", "Feed mixer"]
-    assert entry["cold_seed"]["path"] == [] and len(entry["cold_seed"]["visited"]) == 13  # the side column: never
+    assert entry["cold_seed"]["path"] == [] and len(entry["cold_seed"]["visited"]) == 13
     assert record["result"]["held"] is False and not [e for e in block.log if "source" in e]
 
 
 def test_seed_under_the_callers_hold_takes_no_hold_of_its_own() -> None:
     hysys = SeedFake()
     block = h.FakeBlock(hysys)
-    block.hold()  # round 0's hold, taken by the caller
+    block.hold()
     record = rc.seed(block, flowsheet_record(), {"estimates": {"LOOP-1": rc.COLD_SEED}}, held_by_caller=True)
     assert record["ok"] and record["result"]["held"] is True and record["result"]["held_by_caller"] is True
     assert labels(block).count("hold") == 1 and hysys.step_held is True and hysys.step_releases == 0
@@ -486,7 +468,6 @@ def test_an_error_under_the_callers_hold_releases_nothing() -> None:
 
 
 def _variant(**changes) -> tuple[dict, dict]:
-    """The flowsheet above with some units' (feeds, products) replaced."""
     units = {**UNITS, **changes}
     return units, flowsheet_record(units)
 
@@ -496,17 +477,15 @@ def test_the_walk_visits_each_unit_once_and_stops_on_a_cycle() -> None:
     for units, record in (_variant(Separator=(["Hot effluent"], ["Separator gas", "Separator liquid"])),
                           (UNITS, flowsheet_record())):
         hysys = SeedFake(units)
-        for name in ("Fresh gas", "Fresh liquid"):  # no inlet qualifies anywhere downstream of the gas loop's estimate
+        for name in ("Fresh gas", "Fresh liquid"):
             hysys.streams[name].Temperature.value = None
         walks.append(rc.cold_seed(h.FakeBlock(hysys), record, "LOOP-1"))
     seed = walks[0]
     assert seed["found"] is False and seed["path"] == []
-    # the loop's own cycle first, then its cycles through the other Recycles; by distance from the estimate stream, by
-    # name at one distance; each unit once; the side column, on a branch that never returns, not at all
     assert seed["visited"] == ["Gas machine", "Gas splitter", "Feed mixer", "Reactor bed", "Separator", "Gas tee",
                                "Loop one", "Column one", "Loop two", "Liquid drum", "Pump", "Pump tee", "Loop three"]
     assert [s["name"] for s in seed["read"]] == ["Fresh gas", "Fresh liquid"]
-    assert walks[1] == walks[0]  # the order in which the record lists the separator's products changes nothing
+    assert walks[1] == walks[0]
 
 
 def test_the_largest_qualifying_inlet_is_copied_and_a_zero_flow_never() -> None:
@@ -517,18 +496,13 @@ def test_the_largest_qualifying_inlet_is_copied_and_a_zero_flow_never() -> None:
     assert seed["found"] and seed["source_stream"] == "Second gas" and seed["values"]["T_C"] == 40.0
     hysys = SeedFake(units)
     known(hysys.streams["Second gas"], 40.0, 1500.0, 250.0, [0.0, 0.5, 0.5])
-    for name in ("Second gas", "Fresh gas", "Fresh liquid"):  # the walk reaches the fresh liquid through Loop two
+    for name in ("Second gas", "Fresh gas", "Fresh liquid"):
         hysys.streams[name].MolarFlow.value = 0.0
     seed = rc.cold_seed(h.FakeBlock(hysys), record, "LOOP-1")
     assert seed["found"] is False and {s["name"] for s in seed["read"]} == {"Fresh gas", "Second gas", "Fresh liquid"}
 
 
-# -- the advising session's request of Fri 4 Dec (74.6, item 2): the walk over every product of a unit, breadth first --
-
-
 def test_a_branch_with_no_known_inlet_listed_first_does_not_stop_the_walk() -> None:
-    # the Recycle's estimate enters a machine with no other inlet, then a tee; the tee's first-listed product leads to
-    # a branch with no known inlet: the old walk followed it and found nothing
     seeds = []
     for units, record in (_variant(**{"Gas splitter": (["Gas machine out"], ["Gas to side", "Gas to mixer"])}),
                           _variant(**{"Gas splitter": (["Gas machine out"], ["Gas to mixer", "Gas to side"]),
@@ -538,30 +512,29 @@ def test_a_branch_with_no_known_inlet_listed_first_does_not_stop_the_walk() -> N
     assert seed["found"] and seed["source_stream"] == "Fresh gas" and seed["unit"] == "Feed mixer" and seed["own_loop"]
     assert seed["path"] == ["Gas machine", "Gas splitter", "Feed mixer"]
     assert seed["visited"] == ["Gas machine", "Gas splitter", "Feed mixer"]
-    assert seeds[1] == seeds[0]  # two runs agree whatever order the record lists the products and the feeds in
+    assert seeds[1] == seeds[0]
 
 
 def test_the_nearest_distance_wins_then_the_largest_flow_then_the_first_name() -> None:
-    # the side column's bottom now returns to the loop through the reactor bed
     units, record = _variant(**{"Side column": (["Gas to side", "Side feed"], ["Side top", "Side bottom"]),
                                 "Reactor bed": (["Mixed feed", "Late feed", "Side bottom"], ["Hot effluent"])})
 
     def walk(side_flow: float | None, fresh_known: bool = True) -> dict:
         hysys = SeedFake(units)
-        known(hysys.streams["Late feed"], 45.0, 1800.0, 900.0, [0.2, 0.7, 0.1])  # one unit further: never taken first
+        known(hysys.streams["Late feed"], 45.0, 1800.0, 900.0, [0.2, 0.7, 0.1])
         if side_flow is not None:
             known(hysys.streams["Side feed"], 35.0, 1900.0, side_flow, [0.1, 0.8, 0.1])
         if not fresh_known:
             hysys.streams["Fresh gas"].Temperature.value = None
         return rc.cold_seed(h.FakeBlock(hysys), record, "LOOP-1")
 
-    seed = walk(150.0)  # the feed mixer and the side column are both three units from the estimate stream
+    seed = walk(150.0)
     assert seed["found"] and (seed["source_stream"], seed["unit"]) == ("Side feed", "Side column")
     assert seed["path"] == ["Gas machine", "Gas splitter", "Side column"] and seed["values"]["T_C"] == 35.0
     assert "Late feed" not in {s["name"] for s in seed["read"]}
-    seed = walk(100.0)  # the same flow as the fresh gas: the first by name
+    seed = walk(100.0)
     assert (seed["source_stream"], seed["unit"]) == ("Fresh gas", "Feed mixer")
-    seed = walk(None, fresh_known=False)  # nothing qualifies at three units: the next distance
+    seed = walk(None, fresh_known=False)
     assert (seed["source_stream"], seed["unit"]) == ("Late feed", "Reactor bed")
     assert seed["path"] == ["Gas machine", "Gas splitter", "Feed mixer", "Reactor bed"]
     assert seed["visited"] == ["Gas machine", "Gas splitter", "Feed mixer", "Side column", "Reactor bed"]
@@ -572,8 +545,7 @@ def test_the_gas_loop_reaches_the_fresh_liquid_through_the_liquid_loops_recycle(
     hysys.streams["Fresh gas"].Temperature.value = None
     seed = rc.cold_seed(h.FakeBlock(hysys), flowsheet_record(), "LOOP-1")
     assert seed["found"] and (seed["source_stream"], seed["unit"]) == ("Fresh liquid", "Liquid drum")
-    assert seed["own_loop"] is False  # nothing qualifies on the gas loop's own cycle
-    # the path is the route the walk first took to that unit; the units it came to on the way are in visited
+    assert seed["own_loop"] is False
     assert seed["path"] == ["Gas machine", "Gas splitter", "Feed mixer", "Reactor bed", "Separator", "Column one",
                             "Loop two", "Liquid drum"]
     assert seed["visited"] == ["Gas machine", "Gas splitter", "Feed mixer", "Reactor bed", "Separator", "Gas tee",
@@ -592,7 +564,6 @@ def test_the_walk_reads_no_stream_twice_and_no_stream_an_estimate_reaches() -> N
     assert seed["found"] is False and len(names) == len(set(names)) == 2
     begun = {e.get("name") for e in block.log if e.get("event") == "begin"}
     assert not begun & {"Pumped liquid", "Loop two guess", "Loop three guess", "Gas to mixer"}
-    # a record that lists one fresh stream as a feed of two units of the loop: it is read once
     units, record = _variant(**{"Reactor bed": (["Mixed feed", "Fresh gas"], ["Hot effluent"])})
     hysys = SeedFake(units)
     for name in ("Fresh gas", "Fresh liquid"):
@@ -602,7 +573,6 @@ def test_the_walk_reads_no_stream_twice_and_no_stream_an_estimate_reaches() -> N
 
 
 def test_a_branch_that_never_returns_to_the_loop_is_not_walked() -> None:
-    # a larger known inlet one unit nearer, on the side column, a branch that leaves the gas loop and never returns
     units, record = _variant(**{"Side column": (["Gas to side", "Side feed"], ["Side top", "Side bottom"])})
     hysys = SeedFake(units)
     known(hysys.streams["Side feed"], 35.0, 1900.0, 150.0, [0.1, 0.8, 0.1])
@@ -648,13 +618,7 @@ def test_the_public_rule_reads_only() -> None:
     assert not [e for e in block.log if "source" in e] and "hold" not in labels(block)
 
 
-# -- amendment 22, 22.4, item 11: the cap written when a call gives none (RECYCLE-CAP-DEFAULT, every case) ----------
-
-
 class CappedRecycleFake(RecycleFake):
-    """A release closes each active Recycle in ``iterations`` passes when its cap allows them, else leaves it at its
-    cap (state max_iterations)."""
-
     def step_solve(self) -> None:
         self.step_releases += 1
         for op in self.recycles.values():
@@ -671,8 +635,6 @@ def _cap_writes(block) -> list[dict]:
 
 
 def test_a_close_with_no_cap_writes_the_default_row_and_converges_past_the_recycles_own_cap() -> None:
-    """With no max_iterations the step writes the row RECYCLE-CAP-DEFAULT (origin DEFAULT): a closure that needs 25
-    iterations converges, where the Recycle's own cap of 10 would stop it."""
     hysys = CappedRecycleFake(iterations=25)
     block = h.FakeBlock(hysys)
     record = rc.close(block, d0_record(), {"recycle": "LOOP-1"})
@@ -682,7 +644,7 @@ def test_a_close_with_no_cap_writes_the_default_row_and_converges_past_the_recyc
     assert r["settings_before"]["max_iterations"] == 10.0 and r["settings_written"] == {"max_iterations": 30.0}
     [write] = _cap_writes(block)
     assert (write["value"], write["source"], write["ref"]) == (30.0, "DEFAULT", "step_defaults.csv:RECYCLE-CAP-DEFAULT")
-    assert hysys.recycles["Loop two"].MaximumIterationsValue == 10.0  # the other Recycle keeps its own
+    assert hysys.recycles["Loop two"].MaximumIterationsValue == 10.0
 
 
 def test_a_given_cap_is_written_in_place_of_the_default_row() -> None:
@@ -708,11 +670,6 @@ def test_the_default_cap_row_is_checked_before_any_com_call() -> None:
     assert rc.check_params("close", {"recycle": "LOOP-1", "max_iterations": 20}, d0_record(), defaults=missing) == []
 
 
-# -- the advising session's order P2-2 of Fri 4 Dec: an inlet of the loop that reads unknown is followed upstream -----
-#
-# The fresh gas now passes a warmer outside the loop before it joins the feed mixer. The warmed gas, a stream that a unit
-# outside the loop makes, reads unknown, as a calculated stream can read under the caller's hold in round 0.
-
 WARMED = {"Feed mixer": (["Warmed gas", "Gas to mixer", "Pumped liquid"], ["Mixed feed"]),
           "Gas warmer": (["Fresh gas"], ["Warmed gas"])}
 TWO_WAYS_IN = {**WARMED, "Feed mixer": (["Compressed gas", "Gas to mixer", "Warmed gas", "Pumped liquid"],
@@ -726,7 +683,6 @@ def test_an_inlet_that_reads_unknown_is_followed_upstream_to_the_fresh_feed() ->
     assert (seed["source_stream"], seed["unit"], seed["via_inlet"]) == ("Fresh gas", "Feed mixer", "Warmed gas")
     assert seed["path"] == ["Gas machine", "Gas splitter", "Feed mixer"] and seed["upstream_path"] == ["Gas warmer"]
     assert seed["upstream_visited"] == ["Gas warmer"] and [s["name"] for s in seed["read"]] == ["Warmed gas", "Fresh gas"]
-    # mode seed writes the fresh gas's temperature, pressure and composition, and the row's share of its flow
     hysys = SeedFake(units)
     seeded = rc.seed(h.FakeBlock(hysys), record, {"estimates": {"LOOP-1": rc.COLD_SEED}})
     assert seeded["ok"], seeded["error"]
@@ -738,8 +694,6 @@ def test_an_inlet_that_reads_unknown_is_followed_upstream_to_the_fresh_feed() ->
 
 
 def test_the_fresh_feed_that_a_walk_upstream_chose_is_named_in_the_write_log() -> None:
-    """Amendment 85, 85.4, item 5: each write-log line of a seed that a walk upstream took from a fresh feed names
-    that feed after the rule's name; a seed copied from an inlet of a unit of the loop keeps the rule's name alone."""
     units, record = _variant(**WARMED)
     block = h.FakeBlock(SeedFake(units))
     seeded = rc.seed(block, record, {"estimates": {"LOOP-1": rc.COLD_SEED, "LOOP-2": rc.COLD_SEED}})
@@ -749,13 +703,10 @@ def test_the_fresh_feed_that_a_walk_upstream_chose_is_named_in_the_write_log() -
     lines = [e for e in block.log if "source" in e and e["name"] == "Loop one guess"]
     assert len(lines) == 4 and {(e["source"], e["ref"]) for e in lines} == {
         ("rule", "recycle_step.cold_seed:fresh_feed_upstream:Fresh gas")}
-    # the next Recycle of the same call copies an inlet of a unit of its loop: its lines keep the rule's name alone
-    # (the review of item 5 (5): the ref is set again for each Recycle)
     seed_two = recycles["LOOP-2"]["cold_seed"]
     assert (seed_two["found_by"], seed_two["source_stream"]) == ("loop_unit_inlet", "Fresh liquid")
     lines = [e for e in block.log if "source" in e and e["name"] == "Loop two guess"]
     assert len(lines) == 4 and {(e["source"], e["ref"]) for e in lines} == {("rule", "recycle_step.cold_seed")}
-    # the same loop with a known inlet at the feed mixer: the seed copies it, under the rule's name alone
     units, record = _variant(**{**WARMED, "Feed mixer": (["Warmed gas", "Gas to mixer", "Pumped liquid", "Second gas"],
                                                          ["Mixed feed"])})
     hysys = SeedFake(units)
@@ -768,14 +719,12 @@ def test_the_fresh_feed_that_a_walk_upstream_chose_is_named_in_the_write_log() -
 
 
 def test_the_nearest_distance_of_the_loop_wins_and_a_known_inlet_there_comes_first() -> None:
-    # a known inlet one unit further round the loop, with a larger flow: the fresh gas upstream of the nearer unit wins
     units, record = _variant(**WARMED, **{"Reactor bed": (["Mixed feed", "Late feed"], ["Hot effluent"])})
     hysys = SeedFake(units)
     known(hysys.streams["Late feed"], 45.0, 1800.0, 900.0, [0.2, 0.7, 0.1])
     seed = rc.cold_seed(h.FakeBlock(hysys), record, "LOOP-1")
     assert (seed["found_by"], seed["source_stream"], seed["unit"]) == ("fresh_feed_upstream", "Fresh gas", "Feed mixer")
     assert "Late feed" not in {s["name"] for s in seed["read"]}
-    # a known inlet at the same distance, with a smaller flow: it is taken, and nothing upstream is walked or read
     units, record = _variant(**{**WARMED, "Feed mixer": (["Warmed gas", "Gas to mixer", "Pumped liquid", "Second gas"],
                                                          ["Mixed feed"])})
     hysys = SeedFake(units)
@@ -797,18 +746,15 @@ def test_upstream_the_fewest_units_win_then_the_largest_flow_then_the_first_name
         block = h.FakeBlock(hysys)
         return rc.cold_seed(block, record, "LOOP-1"), block
 
-    # two inlets of the feed mixer read unknown: the warmed gas, one unit from the fresh gas; the compressed gas, two
-    # units from the extra gas, which has the larger flow
     far = {**TWO_WAYS_IN, "Gas booster": (["Cooled gas"], ["Compressed gas"]), "Gas cooler": (["Extra gas"], ["Cooled gas"])}
     seed, _ = walk(far)
     assert (seed["source_stream"], seed["via_inlet"], seed["upstream_path"]) == ("Fresh gas", "Warmed gas", ["Gas warmer"])
-    assert seed["upstream_visited"] == ["Gas booster", "Gas warmer"]  # one distance up; its order by name: a test below
+    assert seed["upstream_visited"] == ["Gas booster", "Gas warmer"]
     seed, block = walk(far, fresh_known=False)
     assert (seed["source_stream"], seed["unit"], seed["via_inlet"]) == ("Extra gas", "Feed mixer", "Compressed gas")
     assert seed["upstream_path"] == ["Gas booster", "Gas cooler"] and seed["found_by"] == "fresh_feed_upstream"
     assert seed["upstream_visited"] == ["Gas booster", "Gas warmer", "Gas cooler"]
-    assert "Cooled gas" not in {e.get("name") for e in block.log}  # a stream between two units is walked through
-    # both one unit upstream: the larger flow first, whatever its name; at equal flow (100 each) the first name
+    assert "Cooled gas" not in {e.get("name") for e in block.log}
     near = {**TWO_WAYS_IN, "Gas booster": (["Extra gas"], ["Compressed gas"])}
     expected = {400.0: ("Extra gas", "Compressed gas", ["Gas booster"]),
                 50.0: ("Fresh gas", "Warmed gas", ["Gas warmer"]),
@@ -823,10 +769,8 @@ def test_a_fresh_feed_upstream_that_reads_unknown_is_not_taken_and_the_walk_goes
     hysys = SeedFake(units)
     hysys.streams["Fresh gas"].Temperature.value = None
     seed = rc.cold_seed(h.FakeBlock(hysys), record, "LOOP-1")
-    # nothing on the gas loop's own cycle: the walk goes on, through the liquid loop's Recycle, to the fresh liquid
     assert (seed["found_by"], seed["source_stream"], seed["own_loop"]) == ("loop_unit_inlet", "Fresh liquid", False)
     assert seed["upstream_visited"] == ["Gas warmer"]
-    # the fresh liquid passes a warmer outside the loops too: it is followed upstream from the liquid drum
     units, record = _variant(**WARMED, **{"Liquid drum": (["Warmed liquid", "Loop two guess", "Loop three guess"],
                                                           ["Drum out"]),
                                           "Liquid warmer": (["Fresh liquid"], ["Warmed liquid"])})
@@ -837,7 +781,6 @@ def test_a_fresh_feed_upstream_that_reads_unknown_is_not_taken_and_the_walk_goes
     assert (seed["source_stream"], seed["via_inlet"], seed["upstream_path"]) == ("Fresh liquid", "Warmed liquid",
                                                                                  ["Liquid warmer"])
     assert seed["upstream_visited"] == ["Gas warmer", "Liquid warmer"]
-    # and where the fresh liquid reads unknown as well: no seed, and the record says why
     hysys.streams["Fresh liquid"].Temperature.value = None
     seed = rc.cold_seed(h.FakeBlock(hysys), record, "LOOP-1")
     assert seed["found"] is False and seed["path"] == [] and "found_by" not in seed
@@ -857,8 +800,6 @@ def _unknown_fresh_gas(hysys: SeedFake) -> None:
 
 
 def test_the_walk_upstream_gives_the_same_seed_whatever_order_the_record_lists_things_in() -> None:
-    """Units, each unit's feeds and products, and the Recycles listed the other way round: the same seed and the same
-    record of the walk (the review of P2-2, its finding 1, for the last two layouts)."""
     def extra(flow: float):
         return lambda hysys: known(hysys.streams["Extra gas"], 20.0, 3000.0, flow, [0.1, 0.8, 0.1])
 
@@ -877,12 +818,9 @@ def test_the_walk_upstream_gives_the_same_seed_whatever_order_the_record_lists_t
 
 
 def test_upstream_the_units_at_one_distance_go_by_name_and_each_unit_and_stream_is_taken_once() -> None:
-    """The review of P2-2, its finding 1. The feed mixer's inlets sort in the other order than the units that make
-    them: those units are walked by their own names. The warmer feeds two units of the loop, at two distances: it is
-    walked once, and the fresh gas read once."""
     units, record = _variant(**SORT_APART)
     hysys = SeedFake(units)
-    _unknown_fresh_gas(hysys)  # the extra gas reads unknown as well
+    _unknown_fresh_gas(hysys)
     seed = rc.cold_seed(h.FakeBlock(hysys), record, "LOOP-1")
     assert seed["upstream_visited"] == ["Y booster", "Z warmer"]
     assert [s["name"] for s in seed["read"]] == ["A gas", "B gas", "Extra gas", "Fresh gas", "Fresh liquid"]
@@ -896,19 +834,11 @@ def test_upstream_the_units_at_one_distance_go_by_name_and_each_unit_and_stream_
     assert (seed["found_by"], seed["source_stream"], seed["own_loop"]) == ("loop_unit_inlet", "Fresh liquid", False)
 
 
-# -- (q1) of amendment 82, 82.4: the release that closes a Recycle has a deadline that grows with its cap ------------
-
-
 class SessionTimeout(Exception):
-    """By its name, the door's error for a solve that has not settled by its deadline (one of SESSION_ERRORS)."""
+    pass
 
 
 class DoorBlock(h.FakeBlock):
-    """``h.FakeBlock`` with the door's deadline where the door's block reads it at each release and wait
-    (``block.door.release_deadline_s``, B-S1's ``spec_loop/writer.py``): each release and wait notes the deadline in
-    effect. ``fails``: the release raises, as a release that outlasts its deadline does. ``fails_after``: the call of
-    that label raises after it has run, as a COM error after a write that took effect does."""
-
     def __init__(self, hysys, door_s: float = 120.0, fails: bool = False, fails_after: str | None = None) -> None:
         super().__init__(hysys)
         self.door = SimpleNamespace(release_deadline_s=door_s)
@@ -940,9 +870,6 @@ def _pass_rows() -> tuple[float, float, float]:
 
 
 def test_the_release_that_closes_a_recycle_has_its_cap_times_a_pass_as_its_deadline() -> None:
-    """With no measure, each of the cap's passes is given the row RECYCLE-PASS-S: the release and the wait run under
-    the cap times it, and the door's own deadline is set back after. The record says which deadline was in effect;
-    a caller's clock check counts the same seconds before the release."""
     per_pass, _margin, cap = _pass_rows()
     n = len(rc.columns(d0_record()))
     block = DoorBlock(CappedRecycleFake(iterations=25), door_s=1.0)
@@ -959,8 +886,6 @@ def test_the_release_that_closes_a_recycle_has_its_cap_times_a_pass_as_its_deadl
 
 
 def test_a_caller_with_a_measured_pass_raises_the_doors_deadline_around_the_close_and_the_longer_one_holds() -> None:
-    """The measure with its margin where that is longer than the row; the caller's raise holds inside the close
-    where it is longer than the close's own, and both are set back after."""
     per_pass, margin, _cap = _pass_rows()
     for pass_s, each in ((per_pass, margin * per_pass), (per_pass / (2 * margin), per_pass)):
         measured = rc.recycle_release_deadline(20, pass_s=pass_s)
@@ -976,8 +901,6 @@ def test_a_caller_with_a_measured_pass_raises_the_doors_deadline_around_the_clos
 
 
 def test_a_clock_check_counts_every_wait_of_a_close() -> None:
-    """Mode close waits at most twice plus once after each column's run, and runs each column under the same deadline
-    (amendment 87, 87.3): ``close_s`` counts them all."""
     per_pass, _margin, cap = _pass_rows()
     deadline = rc.recycle_release_deadline(columns=2)
     assert (deadline["cap"], deadline["waits"], deadline["runs"], deadline["seconds"], deadline["close_s"]) == (
@@ -989,10 +912,6 @@ def test_a_clock_check_counts_every_wait_of_a_close() -> None:
 
 
 def test_a_clock_check_counts_the_deadline_in_effect_and_the_doors_read_back() -> None:
-    """The review of 87.3, low 1: each release, wait and run of a close stands under the deadline in effect, the
-    door's own where that is longer than the cap's (the close never lowers it), and the release's read-back of the
-    close's writes has a deadline of the door's own: ``close_s`` counts both where they are given, and mode close
-    gives both from its door."""
     plain = rc.recycle_release_deadline(columns=2)
     longer = rc.recycle_release_deadline(columns=2, door_s=1e6, read_back_s=60.0)
     assert (longer["call_s"], longer["close_s"], longer["read_back_s"]) == (1e6, 6 * 1e6 + 60.0, 60.0)
@@ -1009,8 +928,6 @@ def test_a_clock_check_counts_the_deadline_in_effect_and_the_doors_read_back() -
 
 
 def test_an_undo_after_the_recycle_is_switched_on_releases_under_the_same_deadline() -> None:
-    """The ``IsIgnored`` write takes effect and its call then raises: the undo's release, with the Recycle maybe
-    iterating, waits under the raised deadline, and the record names the deadline in effect."""
     per_pass, _margin, cap = _pass_rows()
     block = DoorBlock(CappedRecycleFake(iterations=25), fails_after="recycle.IsIgnored.put")
     record = rc.close(block, d0_record(), {"recycle": "LOOP-1"})
@@ -1023,8 +940,6 @@ def test_an_undo_after_the_recycle_is_switched_on_releases_under_the_same_deadli
 
 
 def test_close_keeps_the_signature_that_b_s1s_stand_in_mirrors() -> None:
-    """A caller's measure of a pass reaches mode close through the door (:func:`raised_release_deadline`), not
-    through a new parameter: B-S1's stand-in mirrors this signature, and its test compares the two."""
     assert list(inspect.signature(rc.close).parameters) == ["block", "d0_record", "params", "defaults", "clock"]
 
 
@@ -1041,17 +956,12 @@ def test_a_column_run_while_the_recycle_iterates_waits_under_the_same_deadline()
     block = DoorBlock(RecycleFake(column_drops=True))
     record = rc.close(block, d0_record(), {"recycle": "LOOP-1"})
     assert record["ok"] and record["result"]["columns"]["Column one"]["runs"] == 1, record["error"]
-    assert record["result"]["columns"]["Column one"]["run_deadline_s"] is None  # no session deadline: unbounded
+    assert record["result"]["columns"]["Column one"]["run_deadline_s"] is None
     assert block.seen == [("release", cap * per_pass), ("wait_idle", cap * per_pass), ("wait_idle", cap * per_pass)]
     assert block.door.release_deadline_s == 120.0
 
 
 class DeadlineSession:
-    """The door's session as a column's run inside the close meets it (``session.deadline`` of the shared session
-    module, ``sketch2sim/optim/hysys/session.py``): notes each deadline's seconds in the block's ``seen`` and the
-    deadline that a call runs inside; ``times_out`` raises ``SessionTimeout`` on leaving, as the session does once it
-    has ended its own HYSYS."""
-
     def __init__(self, seen: list, times_out: bool = False) -> None:
         self.seen, self.times_out, self.inside = seen, times_out, None
 
@@ -1068,12 +978,9 @@ class DeadlineSession:
 
 
 def test_a_columns_own_run_while_the_recycle_iterates_stands_under_the_deadline_in_effect() -> None:
-    """Amendment 87, 87.3: the column's own run inside the close stands under the session's deadline in effect (the
-    door's release deadline, which the close has raised), not under the wall alone; the run and the wait after it
-    under the same seconds, and the door's deadline set back after."""
     per_pass, _margin, cap = _pass_rows()
     hysys = RecycleFake(column_drops=True)
-    block = DoorBlock(hysys, door_s=1.0)  # the cap's deadline is in effect whatever the pass row
+    block = DoorBlock(hysys, door_s=1.0)
     block.door.session = session = DeadlineSession(block.seen)
     column = hysys.cfs["Column one"]
     inside = []
@@ -1089,8 +996,6 @@ def test_a_columns_own_run_while_the_recycle_iterates_stands_under_the_deadline_
 
 
 def test_a_columns_own_run_that_outlasts_its_deadline_ends_the_close_fatally_and_names_the_deadline() -> None:
-    """The session ends its own HYSYS once the run outlasts the deadline in effect: the close ends in a fatal
-    ``SessionTimeout`` with no undo, the record names the deadline in effect, and the door's deadline is set back."""
     per_pass, _margin, cap = _pass_rows()
     hysys = RecycleFake(column_drops=True)
     block = DoorBlock(hysys, door_s=1.0)
@@ -1099,7 +1004,7 @@ def test_a_columns_own_run_that_outlasts_its_deadline_ends_the_close_fatally_and
     error = record["error"]
     assert not record["ok"] and error["class"] == "SessionTimeout" and error["fatal"] is True, error
     assert error["undo"] == {} and error["released"] and error["activated"]
-    assert block.seen[-1] == ("deadline", cap * per_pass) and hysys.cfs["Column one"].runs == 1  # it stops there
+    assert block.seen[-1] == ("deadline", cap * per_pass) and hysys.cfs["Column one"].runs == 1
     assert record["result"] is None
     assert record["release_deadline"]["in_effect_s"] == cap * per_pass and block.door.release_deadline_s == 1.0
 

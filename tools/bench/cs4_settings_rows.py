@@ -14,12 +14,10 @@ from sketch2sim.optim.settings.errors import Problem, SettingsError
 
 
 def capex_items(TURTON_4E: str, CAPEX_BASE: str) -> list[dict[str, Any]]:  # noqa: N803
-    """The scoped purchases of the cs4 study, one per costing key (``tbl_capex_items``)."""
     return _cs4_capex_items(TURTON_4E, CAPEX_BASE)
 
 
 def _cs4_capex_items(TURTON_4E, CAPEX_BASE):  # noqa: N803
-    """One purchased item per costing key, with actual and reference materials distinguished."""
     rows = []
     for keys, equipment, material, b1, b2, fm, chart_id, profile, basis in (
         (
@@ -233,8 +231,6 @@ SIZING_BEFORE_GENERIC: tuple[tuple, ...] = (
         "Example 11.2(b), Table 11.11 rule 8. The liquid product cooler example uses F = 0.9. Its U does not prescribe a project F.",
     ),
 )
-"""The scoped sizing inputs of ``tbl_capex_sizing`` that stand before its generic row
-(scope, item or service, quantity, unit, value, required F, basis, source after the book)."""
 
 SIZING_AFTER_GENERIC: tuple[tuple, ...] = (
     (
@@ -278,7 +274,6 @@ SIZING_AFTER_GENERIC: tuple[tuple, ...] = (
         "Table 1.7 identifies a storage drum; Table 11.6 rules 5–6 do not establish its working inventory or normal fill.",
     ),
 )
-"""The scoped sizing inputs that stand after the generic row."""
 
 PRICES: list[dict[str, Any]] = [
     {
@@ -311,7 +306,6 @@ PRICES: list[dict[str, Any]] = [
         "this project and is not yet verified.",
     },
 ]
-"""The price rows of the case's two raw materials (``tbl_prices``, after the fuel)."""
 
 HEATING_VALUES: list[dict[str, Any]] = [
     {
@@ -353,7 +347,6 @@ HEATING_VALUES: list[dict[str, Any]] = [
         "source_year": 2026,
     },
 ]
-"""The heating values of the case's four species (``tbl_heating_values``)."""
 
 TRAY_T101 = (
     "the shipped 0.6 is the efficiency Turton assumes for T-101 of cs4 (Problem 13.7, "
@@ -362,7 +355,6 @@ TRAY_T101 = (
     "found for such columns (section 21.3.2, Figures 21.16 and 21.18); Turton et al., 4th "
     "ed. (2012), checked in the full text on 2026-11-26; decision 15 (2) of the plan"
 )
-"""The original sentence of the source of ``sizing.tray_efficiency_distillation``."""
 
 TEXTS: dict[tuple[str, str], str] = {
     ("sizing", "electric_drive_efficiency_compressor"): (
@@ -372,7 +364,6 @@ TEXTS: dict[tuple[str, str], str] = {
         "Turton et al., 4th ed. (2012), Example 8.9(f) and Figure 8.7. P-101 shaft power is 14.2 kW."
     ),
 }
-"""The original sources of two long rows, by (sheet, key)."""
 
 OPTIMIZER_SOLVE_BUDGET_CASE = "(a healthy cs4 run at budget 400)"
 MORRIS_R_NOTE = (
@@ -381,43 +372,24 @@ MORRIS_R_NOTE = (
 )
 HP_STEAM_LATENT_SOURCE = "Turton et al., 4th ed. (2012), Example 8.9(a), E-101"
 HP_STEAM_LATENT_HEAT_KJ_KG = 1699.3
-"""The bench's HP steam latent heat (kJ/kg; its source above). The general template takes
-the steam table's 1698.0 kJ/kg since Haochen's word of 3 Dec 2026, about 00:01 (point 9;
-review R48); the bench workbook keeps this value."""
 CW_HEAT_CAPACITY_SOURCE = (
     "Cooling-water heat capacity in kJ/(kg K) follows Turton et al., "
     "4th ed. (2012), Example 8.9(b)."
 )
-"""The original sentence on the cooling-water heat capacity in the source of its row."""
 CW_DENSITY_SOURCE = "Water density in kg/m3 follows Example 20.5."
-"""The original sentence on the water density in the same source."""
 README_MEANINGS = {("tbl_capex_items", "scope"): "The equipment scope, e.g. cs4."}
-"""The readme's original column texts (amendment 19, 19.3, D5: the catalogue words them
-without the case; the two bench builds keep these)."""
 
 FIRED_HEAT_SOURCE = (
     "furnace efficiency 0.85 (NCV): plan sections 7.3 and 10.2, flagged "
     "unsourced; the duty is priced as duty / efficiency at the prices sheet's fuel "
     "price; HYSYS utility name read by probe 2"
 )
-"""The original source of the row Fired Heat (the general template takes amendment 18, K2)."""
 CORRELATIONS_README = (
     "OpenPyTEA attribution. Selected cs4 curves cite their fourth-edition check. "
     "Their scoped material and pressure factors are in the two CapEx tables."
 )
-"""The original tail of the readme's line on ``tbl_correlations``."""
 
 
-# -- the cs4 approvals of the bench (amendment 19, 19.3, D4) ------------------------------
-# Moved from the loader's C0 (settings/capex_inputs.py) on the advising session's ruling (a)
-# of 2 December 2026: the bench build (build_settings_template.py --cs4-bench and
-# --cs4-full-study, through ``build``), A-S2's bench tools and the bench tests call
-# check_cs4_purchases; no chain module calls it. A limit of the bench path: C0 no longer
-# refuses a hand-edited cs4 row for an approval; a bench workbook is checked where it is
-# built.
-
-# These assignments identify the approved cs4 purchases. Numerical factors
-# and separately sourced rows for other studies remain workbook inputs.
 CS4_CLASSES = {
     "Pressure vessels: Horizontal": ("equation_a4", "vessel_a2", ("V-101",)),
     "Pressure vessels: Vertical": (
@@ -476,9 +448,6 @@ CS4_SIZING_SERVICES = {key[:2] for key in CS4_SIZING_BASIS}
 
 
 def cs4_purchase_problems(data, where=str):
-    """The cs4 approvals of a loaded workbook's scoped CapEx rows, as C0 checked them
-    before D4: a list of problems, empty when every row of scope ``cs4`` keeps its approved
-    class, form, profile and sizing basis. ``data`` holds ``capex_inputs``."""
     section = data["capex_inputs"]
     problems = []
     for row in section["items"]:
@@ -521,8 +490,6 @@ def cs4_purchase_problems(data, where=str):
         if (scope, item, quantity) == ("cs4", "v-101", WORKING_FILL) and not (
             has_feed_drum_holdup
         ):
-            # The historical storage drum has no working-inventory basis. The
-            # study's half-fill assumption belongs to its heater-feed holdup row.
             supported = ("unresolved", None)
         if supported is not None:
             expected_basis, expected_f = supported
@@ -545,27 +512,16 @@ def cs4_purchase_problems(data, where=str):
 
 
 class Cs4ApprovalError(SettingsError):
-    """A workbook breaks an approval of the cs4 study: the bench check refused it (a
-    ``SettingsError``, so that a caller that catches C0's refusals catches it too)."""
-
     header = "the bench check refused an approval of the cs4 study"
 
 
 def check_cs4_purchases(data, where=str):
-    """Raise :class:`Cs4ApprovalError` with every cs4 approval that a loaded workbook
-    breaks (:func:`cs4_purchase_problems`); return None when it breaks none."""
     problems = cs4_purchase_problems(data, where)
     if problems:
         raise Cs4ApprovalError(problems)
 
 
 def workbook_capex_rows(path):
-    """The scoped CapEx rows of a workbook file as C0 reads them, with no run row filled:
-    C0's reader ``read_workbook`` (tables found by a case-folded name, cells converted as
-    C0 converts them, a cell problem refused) and the loader's ``_wide_dict`` (choice cells
-    in their canonical spelling), so that the bench check sees what C0 sees. A workbook
-    without the scoped CapEx tables is refused. The shape that
-    :func:`cs4_purchase_problems` reads."""
     from sketch2sim.optim.settings.catalogue import CAPEX_TABLES
     from sketch2sim.optim.settings.loader import _wide_dict
     from sketch2sim.optim.settings.workbook import read_workbook
@@ -586,7 +542,4 @@ def workbook_capex_rows(path):
 
 
 def check_built_workbook(path):
-    """The bench build's check (amendment 19, 19.3, D4): the cs4 approvals of the rows of
-    a workbook file, as the bench build wrote it (no C0 involved); raises
-    :class:`Cs4ApprovalError` when one is broken."""
     check_cs4_purchases(workbook_capex_rows(path))

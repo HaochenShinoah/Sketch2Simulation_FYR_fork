@@ -58,7 +58,6 @@ def answers() -> dict:
 
 
 def _entries(sheet: dict):
-    """Every answer entry of a sheet, with where it is (the package only when it is given)."""
     if sheet["property_package"] != NOT_GIVEN:
         yield "property_package", sheet["property_package"]
     for i, entry in enumerate(sheet["components"]):
@@ -73,9 +72,6 @@ def _entries(sheet: dict):
     for i, item in enumerate(sheet.get("answers_to_questions") or ()):
         if item.get("answer") != NOT_GIVEN:
             yield f"answers_to_questions[{i}]", item["answer"]
-
-
-# ---------------------------------------------------------------- step 1: the two sheets
 
 
 def test_both_sheets_carry_the_fields_of_answers_format(source, answers):
@@ -171,8 +167,6 @@ def test_the_product_matches_its_purity_and_the_components(answers):
 
 
 def test_the_case_rehearses_the_options_of_the_brief(source, answers):
-    """Section 4 of the brief: a flow unit other than kmol/h, a pressure unit other than
-    kPa, a gauge pressure, the composition basis stated, no stage count or feed stage."""
     printed = [line for line in source["values"] if line.get("reading") != "user"]
     assert any(line["quantity"] == "flow" and line["unit"] != "kmol/h" for line in printed)
     assert any(line["quantity"] == "pressure" and line["unit"] != "kPa" for line in printed)
@@ -188,9 +182,6 @@ def test_the_case_rehearses_the_options_of_the_brief(source, answers):
 
 
 def test_version_2_leaves_the_package_and_the_stage_counts_not_given(source, answers):
-    """Version 2 (briefs/AMENDMENTS.md, amendment 12, 12.2, item 5; USER_SHEET.md, section 7,
-    point 5): the package and each column's stage count and feed stage are "not given"; the
-    source sheet holds no line for any of them and lists each under not_given."""
     assert answers["version"] == 2
     assert answers["property_package"] == NOT_GIVEN
     for col in answers["columns"]:
@@ -208,12 +199,7 @@ def test_version_2_leaves_the_package_and_the_stage_counts_not_given(source, ans
         assert ("feed_stage", "column", col["label"]) in missing
 
 
-# ---------------------------------------------------------------- step 1: what is printed
-
-
 def _printed_texts(source: dict) -> list[str]:
-    """Every text the renderings draw: tags, generic tags, names, stream labels, the texts
-    at the battery limits and the printed values."""
     drawing = source["drawing"]
     texts = []
     for unit in drawing["units"]:
@@ -299,9 +285,6 @@ def test_the_drawing_block_is_consistent(source):
             assert place["label"] in tags
 
 
-# ---------------------------------------------------------------- step 1: the workbook
-
-
 def test_the_workbook_loads_with_its_run_rows():
     from sketch2sim.optim.settings.loader import load_settings
 
@@ -312,19 +295,14 @@ def test_the_workbook_loads_with_its_run_rows():
     source = _load("source.json")
     target = next(line for line in source["values"] if line["class"] == TARGET)
     run = loaded.data["run"]
-    # the production target is the printed product flow, in the workbook's unit cell
     assert run["production_target"]["value"] == target["value"]
     assert run["production_target"]["unit"] == target["unit"] == "kg/h"
     assert run["purity_min"]["value"] == answers["product"]["purity"]["value"]
     assert run["product_name"]["value"] == answers["product"]["component"]
-    # only the sheet run is filled: no price row for the feed's material
     assert not any("pentan" in name.lower() for name in loaded.data["prices"])
 
 
 def test_the_workbook_is_made_from_the_general_template_and_names_no_case():
-    """Amendment 23, point 5 (the outside reviewer's R50): Oracle 3's workbook is made with
-    ``settings new`` from the general template, so no row of it is marked for a case; the copy
-    of the cs4 bench workbook that it replaced held 22 rows of scope ``cs4``."""
     from openpyxl import load_workbook
 
     book = load_workbook(ORACLE3 / "setting_oracle3.xlsx", read_only=True)
@@ -335,9 +313,6 @@ def test_the_workbook_is_made_from_the_general_template_and_names_no_case():
         if any(isinstance(value, str) and "cs4" in value.lower() for value in row)
     ]
     assert named == []
-
-
-# ---------------------------------------------------------------- step 2: the drawing
 
 
 SCRIPT = ROOT / "tools" / "sprint" / "draw_oracle3.py"
@@ -352,7 +327,6 @@ def draw():
 
 
 def _synthetic_source() -> dict:
-    """A made-up case of two units and two streams: no label of Oracle 3."""
     return {
         "format": "s2s-source-1",
         "case": "tiny",
@@ -416,7 +390,6 @@ def test_drawing_json_matches_the_files(draw, tmp_path):
         with Image.open(tmp_path / "out" / image["file"]) as img:
             assert [img.width, img.height] == image["size"]
     assert record["images"]["clean"]["size"] == [320, 200]
-    # the degraded one is smaller, turned (so a little larger than the plain scale) and tagged generically
     width, height = record["images"]["degraded"]["size"]
     assert round(320 * draw.DEGRADE_SCALE) <= width < 320 and round(200 * draw.DEGRADE_SCALE) <= height < 200
     assert record["degradation"]["jpeg_quality"] == draw.DEGRADE_JPEG_QUALITY

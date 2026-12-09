@@ -53,8 +53,6 @@ UNITS = dict(zip((*OBJECTIVES, TAC), ("MUSD", "MUSD/y", "kg CO2e/t", "MUSD/y")))
 _TRAYS = "uncertain_physics:T-101:tray_efficiency"
 _EFF = "tray_efficiency_distillation"
 _FREE_CONDENSER = "Let the condenser temperature solve freely instead of setting it from the column top pressure."
-# Bind a numerical interpretation to the actual register statement. New text
-# still appears in coverage and cannot accidentally inherit an old override.
 _CS4 = {
     "a903b53914e0fe4ea52c1c7c1222e3d295aad2bce00770fe254a1cdd78de4715": (
         "representation:V-103:letdown",
@@ -129,7 +127,6 @@ def _frame_values(value, name):
 
 
 def scenario_variants(register: Mapping) -> list[dict]:
-    """Keep each compound variant and its register identity in publication order."""
     variants = []
     entries = register["entries"]
     if any(
@@ -137,7 +134,6 @@ def scenario_variants(register: Mapping) -> list[dict]:
         or str(e.get("id", "")).startswith("costing_gap:")
         for e in entries
     ):
-        # The register reader enforces empty alternatives and unique costing-gap IDs.
         parse_register(register)
     register_hash = _digest(register)
     for entry in entries:
@@ -246,7 +242,6 @@ def _verified_source(point, row, case_sha256):
     for k in ("settings_sha256", "manifest_sha256", "evaluator_inputs_sha256"):
         if not _pin(row.get(k)):
             raise ValueError(f"missing verified {k}")
-    # Weight edits can change delivered point JSON without changing the assessment.
     core = {
         k: point[k]
         for k in ("eval_id", "base_case_id", "x", "scale_factor", "slacks_verified")
@@ -285,7 +280,6 @@ def _directory(folder, identity):
 
 
 def _ordinary(path, *, missing=False):
-    """Fail closed on links/reparse points in every existing component."""
     path = Path(path).absolute()
     for item in (*reversed(path.parents), path):
         try:
@@ -333,7 +327,6 @@ def _json_lines(body):
 
 
 def _inventory_proof(proof, kind, expected):
-    """Recheck escrowed release, original file digests and the terminal observation."""
     ctrl, ob, custody = _decode_package(
         proof["controls_json"].encode(),
         expected,
@@ -488,7 +481,6 @@ def _inventory_proof(proof, kind, expected):
 
 
 def _package(handoff, kind, *, evidence_dir=None):
-    """Authenticate the first import using original files and an independent host inventory."""
     if not isinstance(handoff, Mapping) or not _pin(handoff.get("controls_sha256")):
         raise ValueError(
             "no independently pinned controls and observation for this verified subject"
@@ -707,8 +699,6 @@ _DIRECTORY_LOCK = threading.Lock()
 
 def _publish_immutable(dest, body):
     directory = dest.parent
-    # Concurrent Windows directory creation can briefly report access denied
-    # or path-not-found while another publisher is making a parent visible.
     with _DIRECTORY_LOCK:
         _ordinary(dest, missing=True)
         for retry in range(3):
@@ -733,8 +723,6 @@ def _publish_immutable(dest, body):
             stream.flush()
             os.fsync(stream.fileno())
         try:
-            # Windows rename fails atomically if the fully written destination
-            # already exists. POSIX rename replaces it, so publish by link there.
             if os.name == "nt":
                 os.rename(tmp, dest)
             else:
@@ -758,7 +746,6 @@ def _save_attempt(directory, record):
 
 
 def publish_scenario_report(evidence_dir, report, *, validate=None):
-    """Keep the full selection inputs and verified generated receipts under the target."""
     snapshot = deepcopy(report)
     custody = snapshot["custody"]
     documents = custody.pop("attempt_documents")
@@ -942,8 +929,6 @@ _PRESSURE = "representation:V-103:letdown"
 _PACKAGE = "uncertain_physics:Basis-1:property_package"
 _STAGES = "design_alternative:T-101:T101_N"
 _CLOSURE = "numerical_method:RCY-1:closure_order"
-# Probe 13, HYSYS_COM_OPTIMIZATION_FACTS section 16. These are observed
-# stage/feed pairs and impose no interpolation rule on other configurations.
 _STAGE_FEEDS = {"42 stages": (42, 20), "27 stages": (27, 13), "29 stages": (29, 14)}
 _NATIVE_READERS = {
     _SEGMENTS: ("specification_exec", "_Run.check"),
@@ -1006,15 +991,11 @@ def _require_full_study_native(variables, x, stages):
         cs4_study_controls.StudyAttempt(variables, x, stages)
     except cs4_study_controls.StudyControlError as exc:
         raise ValueError(f"{exc}. {_STUDY_NATIVE_PENDING}") from exc
-    # Run 2a's physical tolerances cover its qualification points only. The
-    # current W9 producer has no qualified same-attempt port for these reads.
     raise ValueError(_STUDY_NATIVE_PENDING)
 
 
 def _study_flash_attempt(variables, requested, observed, stages):
     attempt = cs4_study_controls.StudyAttempt(variables, requested, stages)
-    # A solved pressure relationship must use the requested operating point.
-    # Keep the underlying primary setting/branch readings separately observable.
     for name in ("T101_P", "quench"):
         if observed.get(name) != attempt.x[name]:
             raise ValueError(
@@ -1024,7 +1005,6 @@ def _study_flash_attempt(variables, requested, observed, stages):
 
 
 def _study_flash_check(attempt, variant, nominal, pressures, inlet, products, drop):
-    """Check the measured flash subset. A matching subset cannot qualify native W9."""
     if (
         len(products) != 2
         or len({inlet, *products}) != 3
@@ -1096,8 +1076,6 @@ def _pressure_inputs(expected, ob):
 
 
 def _package_inputs(expected, ob, ctrl):
-    # The property-package choice lives in the design basis. An assembled spec
-    # also carries D0's package destination. D1 records the parsed design hash.
     if "completion" in expected:
         change = expected["completion"]["property_package"]
         if change["fluid_package"] != "Basis-1" or change["to"] != "SRK":
@@ -1162,7 +1140,6 @@ def _stage_inputs(expected, ob, ctrl, choice):
         raise ValueError(
             f"the actual column lacks the registered {count}-stage / feed-{feed} observation"
         )
-    # E1 accepts continuous x only: the altered structural value is in its base.
     if column["stages"]["variable_id"] in ob["row"]["x"]:
         raise ValueError(
             "structural stage count was supplied as an E1 continuous coordinate"
@@ -1291,9 +1268,6 @@ def _closed_flow(ob, manifest):
 
 
 def _native_identity(data, variables, settings, row, expected_id):
-    # E1 derives A11b from the answered variables, gated manifest, frozen
-    # economic/physical settings and evaluation-code version. Ids stay distinct
-    # from the originating invocation and its verified physical case.
     identity = search_identity(row["manifest_sha256"], variables, settings)
     parts = identity.as_dict()
     recorded = {k: data[k] for k in parts if isinstance(data, dict) and k in data}
@@ -1332,7 +1306,6 @@ def _measured_scale(row, name, constraint):
 
 
 def _calibration_invocations(ctrl, rows, nominal, identity):
-    """Resolve each immutable original row to its producing C0 setting snapshot."""
     needed = {}
     for row in [nominal, *rows]:
         run_id, digest = row.get("run_id"), row.get("settings_sha256")
@@ -1347,8 +1320,6 @@ def _calibration_invocations(ctrl, rows, nominal, identity):
             )
     current = {nominal["run_id"]: nominal["settings_sha256"]}
     evidence = ctrl.get("calibration_c0")
-    # A single original invocation shares the already authenticated verified
-    # subject's complete snapshot. Another invocation needs its own C0 entry.
     if evidence is None and needed == current:
         return needed
     if not isinstance(evidence, dict) or not isinstance(
@@ -1491,8 +1462,6 @@ def _constraint_evidence(
     expected = original.as_json()
     actual = scenario.as_json()
     if variant["entry_id"] == _STAGES:
-        # The registered structural sweep may restate the established stage
-        # count in the structural initial. Every physical constraint stays fixed.
         stages = _STAGE_FEEDS[variant["choice"]][0]
         for prior, after in zip(expected["structural_tier"], actual["structural_tier"]):
             if (
@@ -1523,8 +1492,6 @@ def _constraint_evidence(
         raise ValueError(
             "the complete nominal outcome constraints or the common uncertainty basis are missing"
         )
-    # A known protocol stop carries no score or limit judgement. Its observed
-    # failure can still be retained when no numerical tolerance was supplied.
     eps = (
         None
         if (
@@ -1559,8 +1526,6 @@ def _measured_equal(left, right):
     return type(left) is type(right) and left == right
 
 
-# Both producing versions recorded the subtotal of the persisted E1 rows as the
-# total after a paid request lost its end event. The pre-run intent pins the code.
 _LEGACY_E1_SUBTOTAL_PRODUCERS = {
     "567b0d5feb8dc8adca0cbb40ed920888e5f6ad1a663f281afb2d5a375b7ae637",
     "d9b81af864a84f755e9ea381429b651daef2faf0b21241f0310b3c1b2eb75cf9",
@@ -1568,7 +1533,6 @@ _LEGACY_E1_SUBTOTAL_PRODUCERS = {
 
 
 def _solve_timing(log, rows, *, log_observed=True):
-    """Use the producing protocol's matched requests and actual ledger durations."""
     from .scenario_observation import _paid_work, _spent_e1
 
     work = _paid_work(log, rows)
@@ -1584,7 +1548,6 @@ def _solve_timing(log, rows, *, log_observed=True):
 
 
 def _verified_old_subtotal(ob, custody, log, rows, claimed, subtotal):
-    """Recover one superseded value only when the detached original exhibits the old bug."""
     if (
         "row" in ob
         or ob.get("procedural_stop", {}).get("disposition")
@@ -1607,7 +1570,6 @@ def _verified_old_subtotal(ob, custody, log, rows, claimed, subtotal):
         or calls[-1][1]["event"] != "w9.e1.start"
     ):
         return False
-    # Earlier starts, including served requests, must still witness every durable row.
     cutoff, last = calls[-1]
     earlier, _ = _solve_timing(log[:cutoff], rows)
     return (
@@ -1688,7 +1650,6 @@ def record_interrupted_attempt(
     log_sha256,
     ledger_sha256,
 ):
-    """Import an independently inventoried, unrecoverable-without-terminal native attempt."""
     from .scenario_observation import PinnedFile, inspect_incomplete_attempt
 
     root = Path(root)
@@ -1757,7 +1718,6 @@ def _interrupted_history(folder, subject):
 
 
 def _native_charges(ctrl, ob, custody):
-    """Reassemble actual spent work from the signed original isolated process log and ledger."""
     log = _json_lines(custody["source_text"]["observation.jsonl"])
     rows = _json_lines(
         custody["source_text"].get("isolated_search/" + e1.LEDGER_NAME, "")
@@ -1871,7 +1831,6 @@ def _closed_recycles(states, open_names=(), *, after_unignore=False):
 
 
 def _observe_physics(ctrl, ob, primary, rows, variant):
-    """Replay measured nominal, costing, paid and saved observations against the true ledger."""
     checks = ob.get("physical_checks") or {}
     if checks != ob["origin"].get("physical_checks") or "nominal" not in checks:
         raise ValueError(
@@ -1931,7 +1890,6 @@ def _observe_physics(ctrl, ob, primary, rows, variant):
         )
         units = data["units"]
         witness = expected[stage]
-        # A failed/partially published cost may precede its durable row.
         x = witness["x"] if witness else primary["x"]
         if stage == "cost_e1_base" and witness is None:
             x = {v.id: v.initial for v in variables.variables}
@@ -2167,13 +2125,10 @@ def _native_source_matches(filename, pin, ctrl, custody):
     if original.get(filename) != pin:
         return False
     if filename == "evaluator.py" and pin == _PRE_STUDY_SOURCES[filename]:
-        # Check both original modules against their independently retained copy.
         _verify_tray_sources(
             {k: original.get(k) for k in _PRE_STUDY_SOURCES}, metrics_engine.VERSION
         )
         return True
-    # The joint-recycle reader's body, procedure and physical evidence checks
-    # were unchanged when full-study costing was added to the observation module.
     return (
         filename == "scenario_observation.py"
         and pin == "2b31fab8ce0f13d07f4625b375310a9fe01cc1d4ed506b2372e69661c19535d3"
@@ -2231,8 +2186,6 @@ def _external_native(
         )
     charges, paid_rows, logs = _native_charges(ctrl, ob, custody)
     if "row" in ob and charges["e1_solve_s"] is None:
-        # A missing row duration alone does not disqualify a completed scientific
-        # read. Reconcile the calls as well, including an open intermediate start.
         calls = [
             (r["event"], r["data"].get("stage"))
             for r in logs
@@ -2311,8 +2264,6 @@ def _external_native(
         and ob.get("readback_case_sha256") == scenario_case
         and ctrl.get("saved_scenario_case_sha256") == scenario_case
     )
-    # A certified startup failure can end before any output case exists.
-    # Accept only the direct verified input copy and the actual stopped D1 trace.
     stopped_on_input = (
         key == _CLOSURE
         and (ob.get("startup_outcome") or {}).get("status") == "failed"
@@ -2488,12 +2439,6 @@ def tray_evaluator_inputs(
     gate_inputs,
     ladder_version,
 ):
-    """Serialize the producing E1 constructor inputs for offline nominal E2 verification.
-
-    Supply the same physical operands used by the original evaluator, including
-    the complete raw read plan. The original row's independent input digest is
-    the authority. The original E2 engine configuration is derived separately.
-    """
     groups = e1._check_raw_reads(raw_reads)
     return {
         "sources": {
@@ -2524,14 +2469,11 @@ def tray_evaluator_inputs(
 
 
 def verify_tray_economics(settings, plan, witness, verify_row):
-    """Return the nominal configuration digest only when the producing E1 digest proves it."""
     return _verified_tray_engine(
         settings, plan, witness, verify_row
     ).configuration_sha256
 
 
-# Before full-study costing, the host retained the two source files used by
-# both historical E2 signatures. Recheck both original files before reuse.
 _PRE_STUDY_ARCHIVE = (
     Path(__file__).resolve().parents[2]
     / "runs/first_e1_host_run6_attempt3/registered_sources/sketch2sim/optim"
@@ -2571,8 +2513,6 @@ def _verified_tray_engine(settings, plan, witness, verify_row):
         raise ValueError(
             "the original frozen E1 settings do not match this verification"
         )
-    # E2 copies these mappings with dict() and discards the drive subtype for
-    # heat duties. Validate the supplied representation before either operation.
     if not isinstance(plan, EnginePlan):
         raise ValueError("tray economics requires an E2 engine plan")
     for key in ("molecular_weights", "compressor_efficiency", "beds", "columns"):
@@ -2692,8 +2632,6 @@ def _plan_from_evidence(data):
         else:
             plan["costing_binding"] = CostingBinding(**binding)
     restored = EnginePlan(**plan)
-    # Scoped receipts contain the full dataclass. A JSON object used in place
-    # of an array could otherwise be coerced into the same tuple of keys.
     if binding is not None and _digest(asdict(restored)) != _digest(data):
         raise ValueError("the archived scoped E2 plan has a different JSON structure")
     return restored
@@ -2717,7 +2655,6 @@ def record_assessment(
     point_file_sha256=None,
     trusted_sources=None,
 ):
-    """Import an external claim. Only independent, subject-bound evidence can resolve it."""
     variant = next(
         (v for v in scenario_variants(register) if v["key"] == variant_key), None
     )
@@ -2847,12 +2784,6 @@ def assess_tray_efficiency(
     search_id=None,
     point_file_sha256=None,
 ):
-    """Run E2 on the original production-scaled reads, changing only tray efficiency.
-
-    stage_readback points to the independent, pre-pinned external observation
-    package (root and controls_sha256). The real read producer must have observed
-    NumberOfTrays on this precise saved verify case.
-    """
     variants = [
         v
         for v in scenario_variants(register)
@@ -2893,7 +2824,6 @@ def assess_tray_efficiency(
 def _tray_common_basis(
     plan, settings, model_version, *, calculator_sha256, recorded_plan=None
 ):
-    # Archived layouts may omit fields whose historical defaults the decoder restores.
     common_plan = asdict(plan) if recorded_plan is None else deepcopy(recorded_plan)
     common_plan["columns"] = {
         k: {"has_condenser_or_reboiler": v[1]} for k, v in plan.columns.items()
@@ -2932,7 +2862,6 @@ def _tray_values(metrics, derived):
 
 
 def _same_costing_reads(actual, expected):
-    """The supplemental evidence keeps exact native units, targets, nulls and scale."""
     fields = (
         *metrics_engine.costing_read_members(),
         "costing_reference",
@@ -2958,7 +2887,6 @@ def _verify_observed_costing_binding(engine_plan, stage):
 
 
 def _paid_costing_operands(row, search_id, observed_scale):
-    """Recover the producing final attempt and its solved scale from its signed row."""
     breakdown = row.get("e2_breakdown")
     raw = row.get("raw")
     if not isinstance(breakdown, Mapping) or not isinstance(raw, Mapping):
@@ -3172,7 +3100,6 @@ def _absent(variant):
 
 
 def _historical_native(data, variant, verified, row, search_id):
-    """Reclassify an earlier native packet from its original controlled bytes."""
     source = data["source"]
     old = source.get("custody") or source.get("provided_artifacts")
     charges = None
@@ -3212,7 +3139,6 @@ def _historical_native(data, variant, verified, row, search_id):
 
 
 def _historical_tray(data, row, point=None):
-    """Reauthenticate the full producing configuration without evaluating E2 again."""
     if data["outcome"] == "unassessed":
         return {**data, "values": dict.fromkeys(UNITS), "source": {}, "at_limit": []}
     try:
@@ -3250,8 +3176,6 @@ def _historical_tray(data, row, point=None):
         alternate = _alternate_tray_settings(settings)
         derived = source["derived"]
         values = _tray_values(source["e2_result"]["metrics"], derived)
-        # The register broker authenticates data['point'] against its original
-        # front. A report cell supplies its independently verified point here.
         verified_point = data["point"] if point is None else point
         if nominal.version == metrics_engine.FULL_STUDY_VERSION:
             scale = verified_point.get("scale_factor")
@@ -3857,12 +3781,6 @@ def _study_source(report, variant, envelope):
 
 
 def accept_materiality_study(evidence_dir, report, variant, *, root, inventory_sha256):
-    """Archive the separately inventoried project study and estimate for this exact variant.
-
-    An external custodian supplies the original inventory digest. Each file has
-    a fixed name. Published tables or a collection of caller-declared intervals
-    cannot be substituted for the source documents.
-    """
     from .scenario_materiality import materiality_basis
 
     if not _pin(inventory_sha256):
@@ -4004,12 +3922,6 @@ def scenario_report(
     asf_alternatives=None,
     estimate_basis=None,
 ) -> dict:
-    """Build JSON-ready F2 tables without invoking a physics model or E2.
-
-    points and anchors are the current FrontDelivery. case_hashes accepts the
-    delivery's files_sha256 mapping or {search_eval_id: file_sha256}. A changed
-    weight selects neighbours anew while all attempts remain frozen and reusable.
-    """
     points = list(points)
     anchors = {
         "recommended": sorted(set(recommended_ids)),
@@ -4118,7 +4030,6 @@ def scenario_report(
             and row.get("verifies") in parents
             and row.get("base_case_id") == parents[row["verifies"]].get("base_case_id")
         ):
-            # An ambiguous verify is not pinned by the current delivered point.
             idx = row["verifies"]
             if idx in verify and verify[idx] != row:
                 verify[idx] = None
@@ -4206,14 +4117,6 @@ def scenario_admission(
     approved_native=(),
     operational_stop=None,
 ):
-    """Plan complete cohorts within M4's remaining time, without running a job.
-
-    For each variant provide the route-specific source, kind ('measured' or
-    'reviewed_bound'), setup_s, assessment_s and close_s. Candidate_input_pins
-    maps every cohort ID to the digest of its assessed readiness evidence,
-    including its physical mappings and constraints. Native timing also needs
-    checks_s, reopen_s and the enclosing watchdog_s. No fixed W9 allowance.
-    """
     if not all(_finite(v) and v >= 0 for v in (remaining_s, protected_s)):
         raise ValueError(
             "remaining and protected time must be nonnegative finite seconds"
@@ -4290,7 +4193,6 @@ def scenario_admission(
 
 
 def _joint_inputs(expected, ob):
-    """P11's single release from the checked open checkpoint for this candidate."""
     names = ["RCY-1", "RCY-2"]
     if [s for s in expected["solve_order"] if s.startswith("close:")] != [
         "close:" + x for x in names

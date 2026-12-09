@@ -26,7 +26,7 @@ study_workbook = full.study_workbook
 
 
 class FixtureInterruption(BaseException):
-    """An abrupt stop at the atomic C0 publication boundary."""
+    pass
 
 
 def test_historical_science_is_preserved_and_the_one_use_account_stays_ineligible():
@@ -47,7 +47,6 @@ def test_historical_science_is_preserved_and_the_one_use_account_stays_ineligibl
 
 @pytest.fixture
 def cohort(tmp_path, monkeypatch, capsys, study_workbook):
-    """Exercise the public M2 entry with the same native-disabled nine-control fixture as X101."""
     from tools.hysys_probes import hysys_cs4_m2_first_e1 as test_port
 
     rest = full.study_rest()
@@ -90,7 +89,6 @@ def cohort(tmp_path, monkeypatch, capsys, study_workbook):
     monkeypatch.setattr(full, "standin_lookup", provide_read)
 
     def launch(argv, *, standin):
-        # A permanent-base caller has a SHA-256 key. No physical-store provider is exercised.
         physical = replace(
             standin.physical,
             binding=replace(standin.physical.binding, base_case_id="f" * 64),
@@ -141,7 +139,6 @@ def cohort(tmp_path, monkeypatch, capsys, study_workbook):
 
 
 def check_store_bind(folder, binding, monkeypatch, *, ended):
-    # The provider already admitted synthetic evidence. Isolate the unmodified public C0 binder.
     stored = store.StoredBase(folder.path / "standin-base", binding)
     placeholder = object()
 
@@ -186,7 +183,6 @@ def test_first_e1_interruption_at_atomic_publication(cohort, monkeypatch, cut):
         and row["run_id"] == entry["run_id"]
         and row["n_solves"] == 1
     )
-    # Both cases actually reached the terminal write with the complete new shape.
     terminal = cohort.snapshots[-1]
     assert terminal["ended"] and terminal["m2"]["disposition"] == "complete"
     regression = terminal["m2"]["regression"]
@@ -206,7 +202,6 @@ def test_first_e1_interruption_at_atomic_publication(cohort, monkeypatch, cut):
         folder, cohort.invocation.physical.binding, monkeypatch, ended=cut == "after"
     )
     if cut == "before":
-        # Resume exactly the still-open invocation at the normal public M2 port.
         cohort.stop = None
         paid_solves = len(cohort.invocation.world.solves())
         assert m2.command("first-e1", [], standin=cohort.invocation) == 0
@@ -255,14 +250,13 @@ def test_search_reads_the_first_receipt_and_keeps_its_own_account_separate(
     calls = []
 
     def short_search(evaluate, rows, **kwargs):
-        # Exercise M2's search return and accounting. This fixture spends no new call.
         calls.append([r["eval_id"] for r in rows()])
         return SimpleNamespace(entered=True, stop_rule=None, events=[], backbone=None)
 
     monkeypatch.setattr(m2, "run_search", short_search)
     assert (
         cohort.search() != 0
-    )  # Deliberately shortened E3 with no registered terminal.
+    )
     assert calls == [[1]]
     manifest = cohort.invocation.folder.read_manifest()
     first, served, search = manifest["invocations"]

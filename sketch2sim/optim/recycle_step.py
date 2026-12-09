@@ -22,7 +22,6 @@ CLOSE_KEYS = ("recycle", "max_iterations", "sensitivity")
 ESTIMATE_KEYS = ("T_C", "P_kPa", "molar_flow_kgmole_h", "composition")
 COMPOSITION_SUM_TOL = 1e-6
 STATES = {0: "unconverged", 1: "converged", 2: "ignored", 3: "max_iterations"}
-"""``RecycleConvergence``: Unconverged 0, Converged 1, Ignored 2, MaxIterations 3 (registry recycle.RecycleConvergence.get)."""
 
 SENSITIVITIES = (
     ("flow", "FlowSensitivityValue", "recycle.FlowSensitivityValue.put.2"),
@@ -32,9 +31,7 @@ SENSITIVITIES = (
     ("enthalpy", "EnthSensitivityValue", "recycle.EnthSensitivityValue.put"),
     ("vapour_fraction", "VapFracSensitivityValue", "recycle.VapFracSensitivityValue.put"),
 )
-"""The six sensitivities: the parameter's key, the member, the registry id of its write under the hold."""
 
-# the estimate stream's writes under the hold, each with the registry id of its read-back
 STREAM_WRITES = (
     ("T_C", "Temperature", "C", "material_stream.Temperature.SetValue.call.3", "material_stream.Temperature.GetValue.call"),
     ("P_kPa", "Pressure", "kPa", "material_stream.Pressure.SetValue.call", "material_stream.Pressure.GetValue.call"),
@@ -43,41 +40,23 @@ STREAM_WRITES = (
 )
 
 COLD_SEED = "cold_seed"
-"""The builder agent's answer for a tear that it gives no estimate for: the step derives one by :func:`cold_seed`."""
 COLD_SEED_RULE = "recycle_step.cold_seed"
-"""The ``ref`` of a cold seed's writes (origin ``rule``): the rule's module and function; where a walk upstream chose a
-fresh feed, the first part of the ref (:func:`_cold_seed_ref`), so that a match on this prefix finds every cold seed."""
 FOUND_BY = ("loop_unit_inlet", "fresh_feed_upstream")
-"""How :func:`cold_seed` found its source stream (a seed's ``found_by``): an inlet of a unit of the loop that HYSYS reads
-as known, or a fresh feed stream upstream of such an inlet that reads unknown, through units outside the loop."""
 SEED_FRACTION_ROW = "RECYCLE-SEED-FRACTION"
-"""The row of step_defaults.csv that gives the cold seed's share of its source inlet's molar flow."""
 CAP_DEFAULT_ROW = "RECYCLE-CAP-DEFAULT"
-"""The row of step_defaults.csv that gives the cap written by mode ``close`` when the call gives no ``max_iterations``
-(origin DEFAULT): a safety net under rule 24, not HYSYS's own cap of a new Recycle (amendment 22, 22.4, item 11)."""
 PASS_ROW = "RECYCLE-PASS-S"
-"""The row of step_defaults.csv that gives the seconds one pass of a Recycle's loop may take where the run has
-measured none (:func:`recycle_release_deadline`)."""
 PASS_MARGIN_ROW = "RECYCLE-PASS-MARGIN"
-"""The row of step_defaults.csv that gives the margin on a measured pass of the loop's units: at least
-:data:`MARGIN_MIN` (rule 24)."""
 MARGIN_MIN = 3.0
-"""Rule 24: every budget, cap and deadline is a safety net of at least three times the measured need."""
 DEADLINE_RULE = "recycle_step.recycle_release_deadline"
-"""The ``rule`` of the deadline of a release while a Recycle iterates (a close record's ``release_deadline``)."""
 
 
 class RecycleStepError(ValueError):
-    """A named stop of the recycle step; ``problems`` lists what stopped it."""
-
     def __init__(self, *problems: str) -> None:
         super().__init__("; ".join(problems))
         self.problems = list(problems)
 
 
 def recycles(d0_record: Mapping[str, Any]) -> dict[str, dict[str, str]]:
-    """Each Recycle of the D0 record by its id, in the record's order: its HYSYS name, its estimate stream (the
-    Recycle's product), its inlet and its tear stream."""
     out: dict[str, dict[str, str]] = {}
     for uid, entry in ((d0_record.get("handle_table") or {}).get("units") or {}).items():
         if not isinstance(entry, Mapping) or entry.get("type") != "recycle":
@@ -90,14 +69,10 @@ def recycles(d0_record: Mapping[str, Any]) -> dict[str, dict[str, str]]:
 
 
 def columns(d0_record: Mapping[str, Any]) -> list[str]:
-    """The HYSYS name of every column of the D0 record."""
     return [str(c["hysys_name"]) for c in (d0_record.get("columns") or {}).values() if isinstance(c, Mapping) and c.get("hysys_name")]
 
 
 def _operations(d0_record: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
-    """Every unit of the D0 record by its HYSYS name, with its feed and product streams: the units of
-    ``structure_operations``, and each Recycle of ``handle_table``, which takes its inlet and gives its estimate
-    stream."""
     out: dict[str, dict[str, Any]] = {}
     for name, op in (d0_record.get("structure_operations") or {}).items():
         if isinstance(op, Mapping):
@@ -120,12 +95,6 @@ def _reach(start: str, edges: Mapping[str, set[str]]) -> set[str]:
 
 
 def loop_units(d0_record: Mapping[str, Any], recycle: str, *, closed: Sequence[str] = ()) -> list[str]:
-    """The units of a Recycle's loop, by their HYSYS names, in the D0 record's order: the units that lie both
-    downstream of the unit its estimate stream enters and upstream of the unit that makes its inlet, in the graph of
-    the D0 record's connections (an edge from A to B when a product stream of A is a feed stream of B). This Recycle,
-    and each Recycle in ``closed`` (those closed before it), passes its inlet to its estimate stream. Every other
-    Recycle is still ignored when this one closes: its estimate acts as a fixed feed, so it has no edge and the loop
-    does not run through it. A unit on a side branch that leaves the loop and never returns is not in both sets."""
     places = recycles(d0_record)
     problems = [f"{u!r} is not a Recycle of the D0 record" for u in (recycle, *closed) if u not in places]
     if problems:
@@ -147,20 +116,11 @@ def loop_units(d0_record: Mapping[str, Any], recycle: str, *, closed: Sequence[s
 
 
 def loop_through_column(d0_record: Mapping[str, Any], recycle: str, *, closed: Sequence[str] = ()) -> bool:
-    """The loop test: whether the Recycle's loop (:func:`loop_units`, with the Recycles in ``closed`` closed before
-    it) holds a unit listed under the D0 record's ``columns``. It needs no name and no value of a case."""
     found = set(columns(d0_record))
     return any(unit in found for unit in loop_units(d0_record, recycle, closed=closed))
 
 
 def closing_order(d0_record: Mapping[str, Any], order: Sequence[str] | None = None) -> dict[str, Any]:
-    """The Recycles split for the long order of the build: ``without_column`` (closed before the column's switch to
-    its final pair, in this order) and ``through_column`` (closed after it, in this order). ``order`` is the order of
-    the tears (default: the D0 record's ``completion.tears``, then any other Recycle of its ``handle_table``). Each
-    Recycle is tested with the loops without a column before it closed, as they are when it closes; a loop that
-    passes through a column with fewer Recycles closed still does with more, so a Recycle found through a column
-    stays there. ``loops`` gives each Recycle's units and columns; ``columns`` lists the columns the D0 record names
-    (none: every loop is without a column)."""
     places = recycles(d0_record)
     if order is None:
         tears = [str(t.get("recycle_unit")) for t in (d0_record.get("completion") or {}).get("tears") or ()
@@ -184,8 +144,6 @@ def closing_order(d0_record: Mapping[str, Any], order: Sequence[str] | None = No
 
 
 def _unpack(value: Any) -> Any:
-    """A one-element tuple or list as its element: HYSYS V11 answered the get of a Recycle's iteration count with
-    one (R-S1's try P9-1)."""
     return value[0] if isinstance(value, list | tuple) and len(value) == 1 else value
 
 
@@ -217,13 +175,6 @@ def _estimate_problems(name: str, estimate: Any, order: Sequence[str]) -> list[s
 
 def check_params(mode: str, params: Mapping[str, Any], d0_record: Mapping[str, Any], *,
                  defaults: Mapping[str, Mapping[str, str]] | None = None) -> list[str]:
-    """The problems of a parameter set (empty: valid). Mode ``seed``: ``estimates``, a Recycle id of the D0 record to
-    its estimate (``T_C``, ``P_kPa``, ``molar_flow_kgmole_h``, ``composition`` as component to fraction; each
-    optional) or to the answer ``cold_seed`` (the step derives the estimate: :func:`cold_seed`). Mode ``close``:
-    ``recycle`` (one Recycle id), ``max_iterations`` (a whole number inside the rows RECYCLE-CAP-MIN and
-    RECYCLE-CAP-MAX) and ``sensitivity`` (one number for all six, or a mapping by name), both optional; with no
-    ``max_iterations`` the row RECYCLE-CAP-DEFAULT must be a whole number inside the same rows; the rows
-    RECYCLE-PASS-S and RECYCLE-PASS-MARGIN must hold the numbers of :func:`recycle_release_deadline`."""
     if mode not in MODES:
         return [f"mode {mode!r} is not one of {MODES}"]
     if not isinstance(params, Mapping):
@@ -280,16 +231,13 @@ def check_params(mode: str, params: Mapping[str, Any], d0_record: Mapping[str, A
 
 
 class _Calls:
-    """The step's calls, each through ``block.call`` with its registry id; the solver held and released only through
-    the block; a held solver is released after an error."""
-
     def __init__(self, block: Any) -> None:
         self.block = block
         self.case = block.case
         self.held = False
         self.writes = 0
-        self.released = False  # a release was started: the case may have solved since
-        self.activated = False  # a Recycle's IsIgnored was written false
+        self.released = False
+        self.activated = False
 
     def call(self, label: str, fn: Callable[[], Any], **record: Any) -> Any:
         return self.block.call(label, fn, {"step": STEP, **record})
@@ -305,8 +253,6 @@ class _Calls:
 
     def set_stream(self, stream: Any, member: str, value: float, unit: str, label: str, read: str, *, source: str,
                    ref: str, name: str) -> float:
-        # the record names the member and access as the registry entry of the label does (<Member>.SetValue, call),
-        # so that a door that reads them from the record checks the entry the label names
         self.writes += 1
         self.call(label, lambda: getattr(stream, member).SetValue(value, unit), object_kind="material_stream",
                   member=f"{member}.SetValue", access="call", value=value, unit=unit, source=source, ref=ref, name=name)
@@ -332,7 +278,6 @@ class _Calls:
         self.held = True
 
     def release(self) -> Any:
-        # marked first: a release that raises (its deadline, a COM error) is not started a second time by undo
         self.held, self.released = False, True
         return self.block.release()
 
@@ -367,8 +312,6 @@ class _Calls:
                 for key, member, unit, _, read in STREAM_WRITES}
 
     def state(self, name: str, order: Sequence[str]) -> dict[str, Any]:
-        """A stream's temperature (C), pressure (kPa), molar flow (kgmole/h) and composition as HYSYS holds them;
-        ``known`` when all four read as values and the fractions are not all zero."""
         stream = self.stream(name)
         out: dict[str, Any] = {"name": name, **self.stream_reads(stream, name)}
         raw = self.call("material_stream.ComponentMolarFractionValue.get", lambda: stream.ComponentMolarFractionValue,
@@ -392,7 +335,6 @@ def _seed_fraction(rows: Mapping[str, Mapping[str, str]]) -> float:
 
 
 def _default_cap(rows: Mapping[str, Mapping[str, str]]) -> int:
-    """The row RECYCLE-CAP-DEFAULT: a whole number inside the rows RECYCLE-CAP-MIN and RECYCLE-CAP-MAX."""
     try:
         cap, low, high = (float(rows[row]["value"]) for row in (CAP_DEFAULT_ROW, "RECYCLE-CAP-MIN", "RECYCLE-CAP-MAX"))
     except (KeyError, TypeError, ValueError) as error:
@@ -405,8 +347,6 @@ def _default_cap(rows: Mapping[str, Mapping[str, str]]) -> int:
 
 
 def _pass_rows(rows: Mapping[str, Mapping[str, str]]) -> tuple[float, float]:
-    """The rows RECYCLE-PASS-S (seconds above 0) and RECYCLE-PASS-MARGIN (at least :data:`MARGIN_MIN`, rule 24); a
-    named stop where they hold no such number."""
     try:
         per_pass, margin = (float(rows[row]["value"]) for row in (PASS_ROW, PASS_MARGIN_ROW))
     except (KeyError, TypeError, ValueError) as error:
@@ -426,24 +366,6 @@ def _pass_rows(rows: Mapping[str, Mapping[str, str]]) -> tuple[float, float]:
 def recycle_release_deadline(cap: float | None = None, *, pass_s: float | None = None, columns: int = 0,
                              defaults: Mapping[str, Mapping[str, str]] | None = None, door_s: float | None = None,
                              read_back_s: float | None = None) -> dict[str, Any]:
-    """The deadline of each release and wait while a Recycle iterates: in its close, and in any later release before
-    it has converged or stopped (a higher cap, a column's run, a pass of the reaction step's mode ``closed_loop``).
-    HYSYS may make up to ``cap`` passes of the loop's units inside one release, so ``seconds`` is the cap (None: the
-    row RECYCLE-CAP-DEFAULT, the cap that mode ``close`` writes when the call gives none) times the seconds one pass
-    may take: the row RECYCLE-PASS-S, or, where the run has measured a pass of the units inside the loop (``pass_s``:
-    the seconds of the last release that solved them, the column and the beds), RECYCLE-PASS-MARGIN times that measure
-    where that is longer (rule 24). Mode ``close`` makes up to ``waits`` = 2 + ``columns`` waits under it (the release,
-    the wait after it, and one wait after each column's run, for ``columns`` columns of the D0 record) and up to
-    ``runs`` = ``columns`` runs of a column under it (amendment 87, 87.3). Each stands under ``call_s``: ``seconds``,
-    or the door's own deadline where that is longer (``door_s``, the door's ``release_deadline_s`` when the close
-    starts: the close never lowers it); and the release's read-back of the close's writes has a deadline of the
-    door's own (``read_back_s``, the door's ``read_back_s``). So a clock check before a close counts ``close_s`` =
-    (``waits`` + ``runs``) times ``call_s``, plus ``read_back_s``: the close's whole wait where the door's two are
-    given (the review of 87.3, low 1); before any other single release ``call_s``. Reads nothing of HYSYS; a named
-    stop (:class:`RecycleStepError`) where a cap, a measure or ``door_s`` is not a number above 0, ``read_back_s``
-    not a number of at least 0, or ``columns`` not a whole number of at least 0. Returns ``seconds``, ``call_s``,
-    ``close_s``, ``waits``, ``runs``, ``read_back_s``, ``per_pass_s``, ``cap``, ``pass_s``, ``columns`` and
-    ``rule``."""
     rows = load_defaults() if defaults is None else defaults
     per_pass, margin = _pass_rows(rows)
     if cap is None:
@@ -464,7 +386,7 @@ def recycle_release_deadline(cap: float | None = None, *, pass_s: float | None =
     if pass_s is not None:
         per_pass = max(per_pass, margin * float(pass_s))
     seconds = float(cap) * per_pass
-    call_s = seconds if door_s is None else max(seconds, float(door_s))  # the close never lowers the door's own
+    call_s = seconds if door_s is None else max(seconds, float(door_s))
     back = None if read_back_s is None else float(read_back_s)
     return {"seconds": seconds, "call_s": call_s, "close_s": (2 + 2 * columns) * call_s + (back or 0.0),
             "waits": 2 + columns, "runs": columns, "read_back_s": back, "per_pass_s": per_pass, "cap": float(cap),
@@ -473,13 +395,6 @@ def recycle_release_deadline(cap: float | None = None, *, pass_s: float | None =
 
 @contextmanager
 def raised_release_deadline(door: Any, seconds: float) -> Iterator[dict[str, Any]]:
-    """The door's release deadline raised to ``seconds`` for every release and wait inside the with-block, never
-    lowered, and set back after, also after an error. B-S1's door reads ``door.release_deadline_s`` at each release and
-    wait of its blocks (``spec_loop/writer.py``); a door without a finite one, or ``seconds`` that is not a finite
-    number, leaves the deadline as it is (``applied`` false). Mode ``close`` raises it for its own release and waits; a
-    caller raises it around any other release while a Recycle iterates (:func:`recycle_release_deadline`), and around
-    a close with a measured pass: mode ``close`` then keeps the longer of the two. Yields ``door_s`` (the door's own),
-    ``in_effect_s`` and ``applied``."""
     before = getattr(door, "release_deadline_s", None)
     if not _finite(before):
         yield {"door_s": None, "in_effect_s": None, "applied": False}
@@ -495,11 +410,6 @@ def raised_release_deadline(door: Any, seconds: float) -> Iterator[dict[str, Any
 
 
 def _session_deadline_s(block: Any) -> float | None:
-    """The seconds under which :func:`_under_session_deadline` runs a call made now: the door's release deadline as
-    it stands (``door.release_deadline_s``, which mode ``close`` has raised by :func:`raised_release_deadline`), where
-    the door has a session deadline (``door.session.deadline``) and that release deadline is a finite number above 0;
-    else None, and the call runs unbounded (a stand-in). The record of a column's run names it (``run_deadline_s``,
-    the review of 87.3, low 2)."""
     door = getattr(block, "door", None)
     if not callable(getattr(getattr(door, "session", None), "deadline", None)):
         return None
@@ -508,13 +418,6 @@ def _session_deadline_s(block: Any) -> float | None:
 
 
 def _under_session_deadline(block: Any, fn: Callable[[], Any]) -> Callable[[], Any]:
-    """``fn`` run under the deadline in effect, through the session's own deadline (``door.session.deadline``: past
-    it the session ends its own HYSYS, and the call ends in a fatal ``SessionTimeout``, or in a fatal ``SessionError``
-    where the end of its HYSYS cannot be confirmed), at the seconds of :func:`_session_deadline_s` when the call
-    starts. For a call that HYSYS may answer only once the Recycle's passes have run, a column's own run inside the
-    close (amendment 87, 87.3): bounded as a release is, not by the wall alone. Where :func:`_session_deadline_s`
-    gives None, ``fn`` runs as it is."""
-
     def bounded() -> Any:
         seconds = _session_deadline_s(block)
         if seconds is None:
@@ -526,8 +429,6 @@ def _under_session_deadline(block: Any, fn: Callable[[], Any]) -> Callable[[], A
 
 
 def _downstream_of_estimates(ops: Mapping[str, Mapping[str, Any]], places: Mapping[str, Mapping[str, str]]) -> set[str]:
-    """Every stream that a Recycle's estimate stream reaches through the units, the estimate streams included: their
-    values carry an estimate's, so the cold seed copies none of them."""
     takers: dict[str, list[str]] = {}
     for name, op in ops.items():
         for stream in op["feeds"]:
@@ -560,7 +461,7 @@ def _cold_seed(io: _Calls, d0_record: Mapping[str, Any], uid: str, fraction: flo
     read: list[dict[str, Any]] = []
     out: dict[str, Any] = {"rule": COLD_SEED_RULE, "fraction": fraction, "fraction_row": SEED_FRACTION_ROW,
                            "visited": visited, "upstream_visited": upstream_visited, "read": read}
-    try:  # the loop's own cycle (the other Recycles cut), then its cycles through other loops' Recycles
+    try:
         own = set(loop_units(d0_record, uid))
         through = set(loop_units(d0_record, uid, closed=[u for u in places if u != uid]))
     except RecycleStepError as error:
@@ -569,13 +470,9 @@ def _cold_seed(io: _Calls, d0_record: Mapping[str, Any], uid: str, fraction: flo
                           "keeps HYSYS's own estimate"}
     seen: set[str] = set()
     seen_up: set[str] = set()
-    states: dict[str, dict[str, Any]] = {}  # each stream read once, over every walk
+    states: dict[str, dict[str, Any]] = {}
 
     def upstream(starts: list[tuple[str, str]], units: set[str]) -> tuple[str, str, list[str], dict[str, Any]] | None:
-        # from the loop unit's inlets in starts ((loop unit, inlet), each read unknown) up through the units outside the
-        # loop, breadth first, each unit at most once, by name at one distance, to the fresh feed streams (those no
-        # unit makes; a stream a unit makes is walked through, not read); came[unit]: the unit nearer the loop (None:
-        # it makes the inlet), the loop unit and its inlet
         came: dict[str, tuple[str | None, str, str]] = {}
         level: list[str] = []
         for unit, inlet in starts:
@@ -598,7 +495,6 @@ def _cold_seed(io: _Calls, d0_record: Mapping[str, Any], uid: str, fraction: flo
                     if state["known"] and state["molar_flow_kgmole_h"] > 0.0:
                         found.append((up, state))
             if found:
-                # the fewest units from the loop, then the largest molar flow, then the first stream by name
                 up, source = min(found, key=lambda f: (-f[1]["molar_flow_kgmole_h"], f[1]["name"]))
                 chain = [up]
                 while (nearer := came[chain[-1]][0]) is not None:
@@ -629,9 +525,6 @@ def _cold_seed(io: _Calls, d0_record: Mapping[str, Any], uid: str, fraction: flo
                            "composition": dict(source["composition"])}}
 
     for own_loop, units in ((True, own), (False, through)) if through != own else ((True, own),):
-        # breadth first, each unit at most once (on a cycle the walk would otherwise come round to the units it has
-        # seen); the units at one distance by name, and a unit's feeds and products by name, so that nothing depends on
-        # the order in which the record lists them; before[unit]: the unit the walk came from (None: the estimate's)
         before: dict[str, str | None] = {u: None for u in takers.get(places[uid]["estimate"], ()) if u in units}
         level = sorted(before)
         while level:
@@ -650,7 +543,6 @@ def _cold_seed(io: _Calls, d0_record: Mapping[str, Any], uid: str, fraction: flo
                     elif not state["known"]:
                         unknown.append((unit, inlet))
             if found:
-                # at the nearest distance, the largest molar flow; at equal flow, the first stream by name
                 unit, source = min(found, key=lambda f: (-f[1]["molar_flow_kgmole_h"], f[1]["name"]))
                 return seed_from(source, unit, before, own_loop)
             far = upstream(unknown, units) if unknown else None
@@ -672,11 +564,6 @@ def _cold_seed(io: _Calls, d0_record: Mapping[str, Any], uid: str, fraction: flo
 
 
 def _cold_seed_ref(seed: Mapping[str, Any]) -> str:
-    """The ``ref`` of the write-log lines of a cold seed: the rule's name, :data:`COLD_SEED_RULE`; where a walk
-    upstream chose a fresh feed (``found_by`` ``fresh_feed_upstream``), the rule's name, that word and the fresh feed's
-    name, ``recycle_step.cold_seed:fresh_feed_upstream:<stream>``, so that the write log names the stream whose
-    temperature, pressure and composition the seed copies (amendment 85, 85.4, item 5). A seed copied from an inlet of
-    a unit of the loop keeps the rule's name alone; the step's record names that inlet (``source_stream``)."""
     if seed.get("found_by") == FOUND_BY[1]:
         return f"{COLD_SEED_RULE}:{FOUND_BY[1]}:{seed['source_stream']}"
     return COLD_SEED_RULE
@@ -684,38 +571,6 @@ def _cold_seed_ref(seed: Mapping[str, Any]) -> str:
 
 def cold_seed(block: Any, d0_record: Mapping[str, Any], recycle: str, *,
               defaults: Mapping[str, Mapping[str, str]] | None = None) -> dict[str, Any]:
-    """The rule "seed without an estimate" (origin ``rule``, ``ref`` ``recycle_step.cold_seed``, and where a walk
-    upstream chose a fresh feed ``recycle_step.cold_seed:fresh_feed_upstream:<stream>``), reads only. The walk
-    goes downstream breadth first from the unit that the Recycle's estimate stream enters: every product of a unit, to
-    every unit that takes it, each unit at most once, by distance from the estimate stream and by name among the units
-    at one distance (a unit's feeds and products by name too), so that the result does not depend on the order in
-    which the D0 record lists units, streams or Recycles. It walks only the units of the Recycle's loop
-    (:func:`loop_units`): first its own cycle, the other Recycles cut; then, where no inlet qualifies there, its cycles
-    through other loops' Recycles. A branch that leaves the loop and never returns to its inlet is not walked. It
-    stops at the nearest distance at which a unit has another inlet that HYSYS reads as known, with a flow above zero,
-    that no Recycle's estimate stream reaches; when several qualify there, the one with the largest molar flow, and at
-    equal flow the first by name. Where none qualifies at a distance, each inlet there that no estimate reaches and
-    that reads unknown (a stream that a unit outside the loop makes, which a held solver has not yet calculated) is
-    followed upstream, breadth first through the units outside the loop (each at most once, by name at one distance),
-    to the fresh feed streams that feed it: the streams that no unit of the D0 record makes (the streams between are
-    walked through, not read). Where such a fresh feed reads as known with a flow above zero, the walk stops at that
-    distance of the loop and takes the one fewest units upstream, then the one with the largest molar flow, then the
-    first by name; else it goes on to the next distance of the loop. An inlet that reads known, with a flow above zero,
-    at that distance comes before any fresh feed upstream. The seed is the source stream's temperature, pressure and
-    composition, and the share ``RECYCLE-SEED-FRACTION`` of step_defaults.csv of its molar flow: an operational
-    starting point, not a physical value (a fresh feed's temperature and pressure are those before the units outside
-    the loop change them). ``found_by`` (:data:`FOUND_BY`): ``loop_unit_inlet`` where the source is an inlet of a unit
-    of the loop, ``fresh_feed_upstream`` where it is a fresh feed upstream; ``via_inlet``: for the latter, the loop
-    unit's inlet that read unknown, else None; ``upstream_path``: for the latter, the units outside the loop from the
-    one that makes ``via_inlet`` to the one that takes the fresh feed, else empty. ``unit``: the loop unit whose inlet
-    is copied or followed; ``path``: the units from the one that the estimate stream enters to that unit, as the walk
-    first reached it; ``own_loop``: whether that unit lies on the loop's own cycle; ``visited``: every unit of the loop
-    the walk came to, each once, in order; ``upstream_visited``: every unit outside the loop that a walk upstream came
-    to, each once, in order; ``read``: each stream read, each once. ``found`` false: no such stream, ``path`` empty, and
-    the Recycle keeps HYSYS's own estimate. Mode ``seed`` uses this rule for each tear whose estimate is
-    the answer ``cold_seed``, before its first write; in round 0 of the long order that is under the caller's hold,
-    after the other slot values are written, so that the inlets it reads hold those values. An inlet that reads known
-    is taken as it reads: on a case solved before, a calculated stream can still hold an earlier solution."""
     if recycle not in recycles(d0_record):
         raise RecycleStepError(f"{recycle!r} is not a Recycle of the D0 record")
     fraction = _seed_fraction(load_defaults() if defaults is None else defaults)
@@ -734,7 +589,6 @@ def _fail(record: dict[str, Any], io: _Calls, error: Exception) -> None:
         record["error"] = {"class": "stop", "problems": list(error.problems)}
     else:
         record["error"] = {"class": type(error).__name__, "text": str(error)}
-    # released: a release was started, so the case may have solved; activated: a Recycle's IsIgnored was written false
     record["error"].update(fatal=gone or any(v is not True for v in undo.values()), undo=undo, case_changed=io.writes > 0,
                            released=io.released, activated=io.activated)
 
@@ -742,15 +596,6 @@ def _fail(record: dict[str, Any], io: _Calls, error: Exception) -> None:
 def seed(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *,
          defaults: Mapping[str, Mapping[str, str]] | None = None, held_by_caller: bool = False,
          clock: Callable[[], float] = time.monotonic) -> dict[str, Any]:
-    """Mode ``seed``. Reads every Recycle's state; for each tear whose estimate is the answer ``cold_seed``, derives the
-    seed by :func:`cold_seed` (all of them before any write); writes each estimate, given (origin ``llm``, ``ref`` its
-    parameter) or derived (origin ``rule``, ``ref`` the rule's name, and where a walk upstream chose a fresh feed the
-    rule's name, ``fresh_feed_upstream`` and that feed's name: :func:`_cold_seed_ref`), under one hold and reads it
-    back; reads and logs the estimate stream of a Recycle with no estimate, or with a cold seed that found no inlet
-    (HYSYS's own values are kept). No release: when it wrote, the step returns with the solver held (``result.held``),
-    and the caller's writes and release follow. ``held_by_caller``: the caller holds the solver already (round 0 of the
-    long order writes the seeds under its own hold); the step then takes no hold of its own and leaves the release to
-    the caller. After an error the step releases only a hold it took itself."""
     begun = clock()
     record = _record("seed", params)
     rows = load_defaults() if defaults is None else defaults
@@ -808,24 +653,6 @@ def seed(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *,
 def close(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *,
           defaults: Mapping[str, Mapping[str, str]] | None = None,
           clock: Callable[[], float] = time.monotonic) -> dict[str, Any]:
-    """Mode ``close`` for one Recycle (D1's blocks ``recycle_settings`` and ``close``). The Recycle must read
-    ``IsIgnored`` true at the start. Under one hold: the given sensitivities written and read back (the rest read and
-    logged), the cap written and read back (the given one, origin ``repair``; else the row RECYCLE-CAP-DEFAULT, origin
-    ``DEFAULT``; the cap read before is logged), ``IsIgnored`` false and read back; one release; the
-    wait until the solver is idle; every column tested (one more run of a column that is not converged); then the
-    Recycle's ``RecycleConvergence``, ``IterationNumberValue`` and ``MaximumIterationsValue`` read, and every other
-    Recycle's state. ``ok`` says the step ran; ``result.state`` says how the Recycle closed. Every release and wait of
-    the step (the wait after a column's run too, and the release of the undo after an error, when the Recycle may
-    already iterate) runs under the deadline of :func:`recycle_release_deadline` for the cap to be written and the
-    columns of the D0 record (the row RECYCLE-PASS-S for each pass), set on the door by
-    :func:`raised_release_deadline`, never under less than the door's own: a caller that has measured a pass raises
-    the door's deadline around the call, and the longer one holds. A column's own run stands under the same deadline,
-    through the session's (:func:`_under_session_deadline`, amendment 87, 87.3): HYSYS may answer it only once the
-    Recycle's passes have run, and past the deadline the session ends its own HYSYS (a fatal ``SessionTimeout``; a
-    fatal ``SessionError`` where the end of its HYSYS cannot be confirmed). The record's ``release_deadline`` says
-    which deadline was in effect, also after an error, and its ``close_s`` the close's whole wait with the door's
-    own deadline and read-back; each tested column's ``run_deadline_s`` says the seconds its run stood under (None:
-    no run, or a door without a session deadline)."""
     begun = clock()
     record = _record("close", params)
     rows = load_defaults() if defaults is None else defaults
@@ -838,8 +665,6 @@ def close(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *
     uid = str(params["recycle"])
     places = recycles(d0_record)
     name = places[uid]["hysys_name"]
-    # the deadline for the cap to be written (check_params has checked the cap, or the row, and the pass rows), and
-    # the close's whole wait with the door's own two deadlines where it gives them (the review of 87.3, low 1)
     door = getattr(block, "door", None)
     own, back = getattr(door, "release_deadline_s", None), getattr(door, "read_back_s", None)
     deadline = record["release_deadline"] = recycle_release_deadline(
@@ -857,8 +682,6 @@ def close(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *
 def _close(record: dict[str, Any], io: _Calls, *, op_name: str, uid: str, places: Mapping[str, Mapping[str, str]],
            d0_record: Mapping[str, Any], params: Mapping[str, Any], rows: Mapping[str, Mapping[str, str]],
            block: Any) -> None:
-    """The calls of mode ``close``, inside the raised deadline; an error is recorded there, so that the undo's release
-    runs under the same deadline."""
     name = op_name
     try:
         op = io.operation(name)
@@ -871,7 +694,6 @@ def _close(record: dict[str, Any], io: _Calls, *, op_name: str, uid: str, places
         sensitivity = params.get("sensitivity")
         wanted = {} if sensitivity is None else (
             dict(sensitivity) if isinstance(sensitivity, Mapping) else {key: sensitivity for key, _, _ in SENSITIVITIES})
-        # D1's order: the six sensitivities, then the cap, then IsIgnored; each is not a physical value (origin repair)
         io.hold()
         settings: dict[str, Any] = {}
         for key, member, label in SENSITIVITIES:
@@ -883,13 +705,12 @@ def _close(record: dict[str, Any], io: _Calls, *, op_name: str, uid: str, places
             settings["max_iterations"] = io.put(op, "MaximumIterationsValue", float(params["max_iterations"]),
                                                 label="recycle.MaximumIterationsValue.put", source="repair",
                                                 ref="params.max_iterations", name=name)
-        else:  # no cap given: the row, not the cap the case holds (HYSYS's own for a new Recycle)
+        else:
             settings["max_iterations"] = io.put(op, "MaximumIterationsValue", float(_default_cap(rows)),
                                                 label="recycle.MaximumIterationsValue.put", source="DEFAULT",
                                                 ref=f"step_defaults.csv:{CAP_DEFAULT_ROW}", name=name)
-        io.activated = True  # from here an error leaves the Recycle possibly active: the record says so
+        io.activated = True
         io.put(op, "IsIgnored", False, label="recycle.IsIgnored.put", source="repair", ref=f"recycle:{uid}", name=name)
-        # HYSYS may make as many passes of the loop's units as the cap inside this release: the raised deadline
         release = io.release()
         idle = block.wait_idle()
         tested: dict[str, Any] = {}
@@ -899,13 +720,13 @@ def _close(record: dict[str, Any], io: _Calls, *, op_name: str, uid: str, places
             converged = bool(io.call("column_flowsheet.CfsConverged.get", lambda f=cf: f.CfsConverged, name=column))
             runs = 0
             idle_after_run = None
-            run_deadline_s = None  # the seconds the run stood under; None: no run, or a door without the deadline
-            if not converged:  # the run may start the Recycle's passes again: it and its wait under the same deadline
-                run_deadline_s = _session_deadline_s(block)  # the review of 87.3, low 2: the record says it
-                run = _under_session_deadline(block, lambda f=cf: f.Run())  # amendment 87, 87.3
+            run_deadline_s = None
+            if not converged:
+                run_deadline_s = _session_deadline_s(block)
+                run = _under_session_deadline(block, lambda f=cf: f.Run())
                 io.call("column_flowsheet.Run.call.2", run, name=column)
                 runs = 1
-                idle_after_run = block.wait_idle()  # the solve the run starts downstream ends before the readings
+                idle_after_run = block.wait_idle()
                 converged = bool(io.call("column_flowsheet.CfsConverged.get", lambda f=cf: f.CfsConverged,
                                          name=column))
             tested[column] = {"converged": converged, "runs": runs, "idle_after_run": idle_after_run,
@@ -926,4 +747,4 @@ def _close(record: dict[str, Any], io: _Calls, *, op_name: str, uid: str, places
         }
         record["ok"] = True
     except Exception as error:  # noqa: BLE001 - recorded; the caller decides
-        _fail(record, io, error)  # inside the raised deadline: the undo's release with the Recycle active too
+        _fail(record, io, error)

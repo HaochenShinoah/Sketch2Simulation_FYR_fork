@@ -29,8 +29,6 @@ from sketch2sim.optim.constraints import (
     read_value,
 )
 
-# -- reads of probe 11's oracle (snapshot.streams; kgmole/h and C) ------------------
-
 HEATED_FEED_FLOWS = {
     "Toluene": 144.19084781982937,
     "Hydrogen": 735.063641451957,
@@ -41,8 +39,6 @@ HEATED_FEED_T_C = 600.0
 BENZENE_PRODUCT_T_C = 79.99994580298085
 
 DT_MIN_FROM = "design_basis.utilities.dT_min (workbook:sizing.dT_min_C)"
-
-# -- the entries of MANIFEST_SCHEMAS.md section 3 -----------------------------------
 
 REACTOR_BED1_T_MAX: dict[str, Any] = {
     "id": "reactor_bed1_T_max",
@@ -156,10 +152,6 @@ PURITY_MIN_CS5: dict[str, Any] = {
     "slack_scale": {"value": 0.7394, "unit": "mol fraction", "from": "1 - purity_min"},
 }
 
-# -- illustrative entries (no example in the schemas) -------------------------------
-
-# A lower limit at the probe-11 reactor inlet temperature (600 C). The scale follows
-# the schemas' rule for a temperature limit, dT_min.
 HEATED_FEED_T_MIN: dict[str, Any] = {
     "type": "lower_limit",
     "read": {
@@ -173,7 +165,6 @@ HEATED_FEED_T_MIN: dict[str, Any] = {
     "slack_scale": {"value": 10, "unit": "K", "from": DT_MIN_FROM},
 }
 
-# The max side of a ratio limit: H2 / aromatics at most 6 (illustrative).
 H2_RATIO_MAX: dict[str, Any] = {
     "type": "ratio_limit",
     "read": copy.deepcopy(H2_RATIO["read"]),
@@ -182,8 +173,6 @@ H2_RATIO_MAX: dict[str, Any] = {
     "slack_scale": {"value": 6, "unit": "mol/mol", "from": "the limit itself"},
 }
 
-# The steam side of an approach: a reboiler below LP steam, 160 C (the template's LP
-# Steam row, supply_T_C; Turton Table 8.3, restated). The stream name is illustrative.
 REBOILER_UTILITY: dict[str, Any] = {
     "type": "temperature_approach",
     "read": {
@@ -205,9 +194,6 @@ REBOILER_UTILITY: dict[str, Any] = {
     "slack_scale": {"value": 10, "unit": "K", "from": DT_MIN_FROM},
 }
 
-# The duty of H-101's energy stream, as in schemas section 6, where the gate record
-# shows 8400 kW. The name and the object word are illustrative: they are D0's. The
-# scale is the base-case magnitude, an input.
 H101_DUTY_SIGN: dict[str, Any] = {
     "type": "duty_sign",
     "read": {
@@ -238,12 +224,7 @@ ALL_ENTRIES = {
 }
 
 
-# -- helpers --------------------------------------------------------------------------
-
-
 class FakeCase:
-    """The fake backend: values by (name, member), with a log of what was read."""
-
     def __init__(self, values: dict[tuple[str, str], Any]):
         self.values = values
         self.asked: list[Read | RatioTerm] = []
@@ -254,7 +235,6 @@ class FakeCase:
 
 
 def catalogue_fields(entry: dict[str, Any]) -> dict[str, Any]:
-    """The five fields the catalogue owns; the variables part keeps the others."""
     return {key: entry[key] for key in CONSTRAINT_FIELDS if key in entry}
 
 
@@ -263,7 +243,6 @@ def parse(entry: dict[str, Any]) -> Constraint:
 
 
 def edited(entry: dict[str, Any], path: tuple[str, ...], value: Any) -> dict:
-    """A deep copy of the entry's catalogue fields, with one slot set."""
     out = copy.deepcopy(catalogue_fields(entry))
     node = out
     for key in path[:-1]:
@@ -273,7 +252,6 @@ def edited(entry: dict[str, Any], path: tuple[str, ...], value: Any) -> dict:
 
 
 def without(entry: dict[str, Any], path: tuple[str, ...]) -> dict:
-    """A deep copy of the entry's catalogue fields, with one slot removed."""
     out = copy.deepcopy(catalogue_fields(entry))
     node = out
     for key in path[:-1]:
@@ -295,9 +273,6 @@ def ratio_case(entry: dict[str, Any], flows: Any) -> FakeCase:
 
 def temperature_case(entry: dict[str, Any], value: Any) -> FakeCase:
     return FakeCase({(entry["read"]["name"], entry["read"]["member"]): value})
-
-
-# -- the catalogue ---------------------------------------------------------------------
 
 
 def test_the_catalogue_is_closed_with_the_six_types_of_a8a():
@@ -367,9 +342,6 @@ def test_difference_unit_and_the_boundary_of_a_met_constraint():
     assert not is_met(-1e-12)
 
 
-# -- upper_limit and lower_limit ------------------------------------------------------
-
-
 @pytest.mark.parametrize("entry", [REACTOR_BED1_T_MAX, REACTOR_BED2_T_MAX])
 @pytest.mark.parametrize(
     ("exit_T_C", "signed"),
@@ -386,8 +358,6 @@ def test_upper_limit_on_the_exit_of_each_bed(entry, exit_T_C, signed):
 
 @pytest.mark.parametrize("entry", [REACTOR_BED1_T_MAX, REACTOR_BED2_T_MAX])
 def test_upper_limit_at_its_boundary_is_met(entry):
-    # By the design rule of decision 15 (1), each bed is sized so that its exit
-    # reaches 655 C, so the base case lies on this boundary.
     constraint = parse(entry)
     case = temperature_case(entry, 655.0)
     assert constraint.signed_slack(case) == 0.0
@@ -407,12 +377,7 @@ def test_lower_limit(inlet_T_C, signed):
     assert is_met(constraint.signed_slack(case)) is (signed >= 0)
 
 
-# -- ratio_limit -----------------------------------------------------------------------
-
-
 def test_ratio_min_on_the_probe_11_oracle_is_violated():
-    # Schemas section 3: the M1 oracle (probe 11) gives 4.840 on Heated Feed,
-    # against the hard minimum of 5.
     constraint = parse(H2_RATIO)
     case = ratio_case(H2_RATIO, HEATED_FEED_FLOWS)
     ratio = constraint.ratio(case)
@@ -441,7 +406,6 @@ def test_ratio_reads_the_numerator_then_the_denominator_and_sums_their_component
 @pytest.mark.parametrize(
     ("flows", "signed"),
     [
-        # 5.6 against 5 gives the 0.6 of the gate record's example (schemas section 6)
         ({"Hydrogen": 56.0, "Toluene": 9.0, "Benzene": 1.0}, 0.6),
         ({"Hydrogen": 50.0, "Toluene": 9.0, "Benzene": 1.0}, 0.0),
         ({"Hydrogen": 40.0, "Toluene": 9.0, "Benzene": 1.0}, -1.0),
@@ -485,12 +449,7 @@ def test_ratio_max_on_the_probe_11_oracle_is_met():
     assert round(constraint.signed_slack(case), 3) == 1.160
 
 
-# -- temperature_approach --------------------------------------------------------------
-
-
 def test_condenser_utility_on_the_probe_11_oracle():
-    # Schemas section 3: at the 80 C condenser specification the slack is
-    # 80 - 30 - 10 = 40 K; the oracle's distillate reads 79.99995 C.
     constraint = parse(CONDENSER_UTILITY)
     case = temperature_case(CONDENSER_UTILITY, BENZENE_PRODUCT_T_C)
     signed = constraint.signed_slack(case)
@@ -524,9 +483,6 @@ def test_temperature_approach_below_a_hot_utility(reboiler_T_C, signed):
     assert is_met(constraint.signed_slack(case)) is (signed >= 0)
 
 
-# -- duty_sign ---------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("duty_kW", "signed"),
     [(8400.0, 8400.0), (0.0, 0.0), (-840.0, -840.0)],
@@ -554,8 +510,6 @@ def test_duty_sign_negative(duty_kW, signed):
 
 
 def test_duty_sign_takes_its_scale_as_an_input():
-    # The base-case magnitude is put in by whoever writes the entry; the module
-    # reads no base case. 9100 kW is E-102's duty in the gate record's example.
     at_8400 = parse(H101_DUTY_SIGN)
     at_9100 = parse_constraint(edited(H101_DUTY_SIGN, ("slack_scale", "value"), 9100))
     case = temperature_case(H101_DUTY_SIGN, 4550.0)
@@ -564,13 +518,9 @@ def test_duty_sign_takes_its_scale_as_an_input():
     assert at_9100.scaled_slack(case) == 0.5
 
 
-# -- purity_min --------------------------------------------------------------------------
-
-
 def purity_min_entry(
     settings: dict[str, Any], stream: str, component: str
 ) -> dict[str, Any]:
-    """A purity_min entry filled from settings_resolved, as C3 would fill it."""
     purity_min = settings["run"]["purity_min"]
     unit = purity_min["unit"]
     return {
@@ -593,7 +543,6 @@ def purity_min_entry(
 
 
 def condenser_entry_from_settings(settings: dict[str, Any]) -> dict[str, Any]:
-    """condenser_utility filled from settings_resolved, as C3 would fill it."""
     cooling_water = settings["utilities"]["Cooling Water"]
     dt_min = settings["sizing"]["dT_min_C"]
     dt_min_from = f"design_basis.utilities.dT_min ({dt_min['provenance']})"
@@ -617,9 +566,6 @@ def condenser_entry_from_settings(settings: dict[str, Any]) -> dict[str, Any]:
     return entry
 
 
-# The shape of settings_resolved.json (MANIFEST_SCHEMAS.md section 10): C0 stores
-# every long-form scalar as value, unit, provenance, source and source_year. The
-# value is cs5's limit (schemas section 3).
 CS5_SETTINGS: dict[str, Any] = {
     "run": {
         "purity_min": {
@@ -686,9 +632,6 @@ def test_purity_min_from_a_settings_shaped_dict():
 def test_purity_min_and_the_condenser_from_the_c0_output_of_the_cs4_workbook(
     cs4_workbook,
 ):
-    # cs4 pins its purity, so it has no purity_min entry (schemas section 3); the
-    # entry here only tests the arithmetic on C0's real output. The workbook is
-    # the fixture's copy of the template, read only.
     from sketch2sim.optim.settings import load_settings
 
     settings = load_settings(cs4_workbook).data
@@ -714,16 +657,8 @@ def test_purity_min_and_the_condenser_from_the_c0_output_of_the_cs4_workbook(
     assert condenser.signed_slack(case) == pytest.approx(40.0, abs=1e-4)
 
 
-# -- the flow of a completion outlet (W16.1) ---------------------------------------------
-
-# The rule Haochen approved on 2026-11-27: an upper_limit on the outlet's MolarFlow in
-# kgmole/h. Its limit and its scale are both tau = r x the base-case flow of the
-# vessel's drawn outlet, r = 1e-6. The variables part writes the entry; here it is
-# written as that code will write it. The source wording is illustrative.
 OUTLET_REL_TOL = 1e-6
 
-# The drawn outlets' flows: V-101's Drum Liquid (probe 11's oracle, and part 1 of
-# probe 14) and cs5's Product from reactor (probe 12, drawn_streams).
 V101_DRUM_LIQUID_KGMOLE_H = 144.09946579485106
 CS5_REACTOR_PRODUCT_KGMOLE_H = 229.11620999999997
 
@@ -764,8 +699,6 @@ def test_the_outlet_slack_is_an_upper_limit_on_the_outlet_flow():
 
 @pytest.mark.parametrize("outlet", OUTLETS)
 def test_the_outlet_slack_on_the_measured_zero_flows(outlet):
-    # Probe 11 (V-101 Vent) and probe 12 (Liquid from reactor) read 0.0 kgmole/h:
-    # the slack is the tolerance itself, and the scaled slack is 1, not 0.
     constraint = parse_constraint(outlet_entry(outlet, OUTLETS[outlet]))
     case = FakeCase({(outlet, "MolarFlow"): 0.0})
     assert constraint.signed_slack(case) == constraint.limit.value
@@ -789,15 +722,10 @@ def test_the_outlet_slack_is_one_minus_the_flow_over_its_tolerance(
 
 
 def test_an_outlet_tolerance_of_zero_has_no_scale():
-    # A zero limit would leave tau, the scale, at zero, which the catalogue refuses:
-    # the rule therefore takes a tolerance above zero.
     problems = refused(outlet_entry("V-101 Vent", 0.0))
     assert problems == (
         "upper_limit: slack_scale.value: Input should be greater than 0",
     )
-
-
-# -- rejections: the type, the slots and the scale ---------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -937,9 +865,6 @@ def test_an_entry_that_is_not_an_object_is_refused(data):
     )
 
 
-# -- rejections: units and the scale rules of plan section 7.1 ---------------------------
-
-
 @pytest.mark.parametrize(
     ("entry", "path", "value", "problem"),
     [
@@ -1038,7 +963,6 @@ def test_a_scale_that_differs_from_its_rule_is_refused(entry, path, value, probl
 
 
 def test_a_scale_within_float_rounding_of_its_rule_is_accepted():
-    # 1 - 0.995 is 0.0050000000000000044 in binary floating point.
     entry = edited(PURITY_MIN_CS5, ("limit", "value"), 0.995)
     entry["slack_scale"]["value"] = 0.005
     assert parse_constraint(entry).slack_scale.value == 0.005
@@ -1058,15 +982,11 @@ def test_every_problem_across_slots_is_listed_apart():
 
 
 def test_problems_across_slots_show_once_the_slots_are_valid():
-    # The unit check needs valid slots: with a blank source only the slot shows.
     entry = edited(REACTOR_BED1_T_MAX, ("limit", "unit"), "K")
     entry["source"] = " "
     assert refused(entry) == ("upper_limit: source: must not be blank",)
     entry["source"] = "a source"
     assert refused(entry) == ("upper_limit: limit.unit 'K' differs from read.unit 'C'",)
-
-
-# -- rejections: what each type requires ---------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -1108,7 +1028,6 @@ def test_a_ratio_whose_terms_read_different_members_is_refused():
         ({"Toluene", "Benzene"}, "must be a list of component names, not set"),
         ((c for c in ["Toluene"]), "must be a list of component names, not generator"),
         (["Toluene", 3], "Input should be a valid string"),
-        # bytes would pass a lax string check: the items are strict
         (["Toluene", b"Benzene"], "Input should be a valid string"),
     ],
 )
@@ -1163,9 +1082,6 @@ def test_a_minimum_approach_that_is_not_above_zero_is_refused(value):
     assert problems == (
         f"temperature_approach: limit: dT_min.value must be above 0, not {float(value)!r}",
     )
-
-
-# -- the reads a slack refuses ---------------------------------------------------------------
 
 
 @pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf, "655", True, None])
@@ -1232,9 +1148,6 @@ def test_a_ratio_whose_denominator_is_not_above_zero_raises(aromatics):
         f"ComponentMolarFlowValue) reads {aromatics!r}; a ratio needs a denominator "
         "above 0",
     )
-
-
-# -- the review of 2026-11-27: edges of the contract -------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -1344,8 +1257,6 @@ def test_a_ratio_bound_must_be_above_zero(limit, problem):
     ],
 )
 def test_a_note_stands_only_where_the_approved_brief_puts_it(entry, path):
-    # Notes are taken on a read, a ratio's read and a value limit (the schema
-    # examples carry them there), and nowhere else.
     problems = refused(edited(entry, path, "a note"))
     assert problems == (
         f"{entry['type']}: {'.'.join(path)}: Extra inputs are not permitted",
@@ -1418,7 +1329,6 @@ def test_a_reader_s_own_error_reaches_the_caller_unchanged():
 
 
 def test_a_sum_whose_partial_sum_overflows_is_still_read():
-    # fsum overflows on 1e308 + 1e308 before the -1e308 brings the sum back.
     read = Read(
         object="stream",
         name="Heated Feed",

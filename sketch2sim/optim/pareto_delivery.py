@@ -47,13 +47,11 @@ _HEX = re.compile(r"[0-9a-f]{64}\Z")
 
 
 class DeliveryError(ValueError):
-    """The delivery inputs or existing output cannot identify a consistent front."""
+    pass
 
 
 @dataclass(frozen=True)
 class FrontDelivery:
-    """The complete nominal presentation. Every identifier is a search subject ID."""
-
     search_id: str
     base_case_id: str
     points: tuple[dict[str, Any], ...]
@@ -105,7 +103,6 @@ def _exists(path: Path) -> bool:
 
 
 def _ordinary(path: Path, *, folder: bool = False) -> None:
-    """Refuse redirects before reading, copying or retiring run-owned evidence."""
     info = path.lstat()
     reparse = getattr(info, "st_file_attributes", 0) & getattr(
         stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0
@@ -125,7 +122,6 @@ def _sync_bytes(path: Path, data: bytes) -> None:
 
 
 def _copy_case(source: Path, target: Path) -> str:
-    """Copy bytes from one verified save. Check its identity and stability across the copy."""
     _ordinary(source)
     digest = hashlib.sha256()
     with source.open("rb") as src, target.open("xb") as dst:
@@ -325,11 +321,6 @@ def _quantity(settings: Mapping, path: tuple[str, ...], unit: str) -> float:
 def finance_sensitivities(
     delivery: FrontDelivery, settings: Mapping[str, Any]
 ) -> list[dict]:
-    """F2's finance table from the verified CapEx/OpEx and current reporting settings.
-
-    The settings projections must match the search that produced the observations.
-    F1 does not use the sensitivity table, payback inputs or carbon-reference rows.
-    """
     frozen = dict(settings)
     if frozen.get("sha256") != settings_sha256(frozen) or settings_identity_sha256(
         frozen
@@ -400,7 +391,6 @@ def finance_sensitivities(
 
 
 def _owned_generation(folder: Path, search_id: str) -> dict[str, str]:
-    """Check the last delivered manifest before moving any of its artifacts."""
     index = folder / _INDEX
     pareto = folder / "pareto"
     if _exists(pareto):
@@ -448,7 +438,6 @@ def _owned_generation(folder: Path, search_id: str) -> dict[str, str]:
 
 
 def _safe_stage(stage: Path) -> dict:
-    """Recognize only this publication journal and its narrowly owned filenames."""
     _ordinary(stage, folder=True)
     if {p.name for p in stage.iterdir()} != {"journal.json", "old", "new"}:
         raise DeliveryError(f"unrecognized pending delivery at {stage}")
@@ -485,7 +474,6 @@ def _recover(folder: Path) -> None:
     journal = _safe_stage(pending)
     old, new = pending / "old", pending / "new"
     if _exists(new / _INDEX):
-        # The new index is always installed last. Restore the old index last too.
         for name in _OUTPUTS:
             live = folder / name
             if name in journal["new"] and not _exists(new / name):
@@ -498,9 +486,7 @@ def _recover(folder: Path) -> None:
                     )
                 os.replace(old / name, live)
     else:
-        # The index rename committed the new generation, even if cleanup was interrupted.
         _ordinary(folder / _INDEX)
-    # Once detached, backup disposal cannot leave a partially erased live journal.
     retired = Path(tempfile.mkdtemp(dir=folder, prefix=".pareto-retire-"))
     try:
         os.replace(pending, retired / "finished")
@@ -518,7 +504,6 @@ def _install(folder: Path, stage: Path, confirm_source: Callable[[], None]) -> N
     _safe_stage(stage)
     os.replace(stage, pending)
     try:
-        # A visible index names only a completed generation.
         for name in reversed(old_names):
             os.replace(folder / name, pending / "old" / name)
         for name in new_names:
@@ -558,7 +543,6 @@ def _generation_digest(result: VerificationResult) -> str:
 def _case_observations(
     folder: Path, result: VerificationResult, previous_hashes: dict
 ) -> dict[str, str]:
-    """Preserve the first observed verify-case bytes even after a subject leaves the front."""
     index = folder / _INDEX
     previous = _read(index) if _exists(index) else {}
     if previous and previous.get("base_case_id") != result.base_case_id:
@@ -568,7 +552,6 @@ def _case_observations(
         raise DeliveryError("invalid prior verified-case observation table")
     observed = dict(observed)
     for name, digest in previous_hashes.items():
-        # Older delivered fronts predate this table. Their matching cases already have a digest.
         if name.endswith(".hsc") and name.startswith("pareto/point_"):
             subject = name[len("pareto/point_") : -len(".hsc")]
             if observed.setdefault(subject, digest) != digest:
@@ -640,11 +623,6 @@ def presentation_lock(
     verification: VerificationResult | None = None,
     evaluator=None,
 ):
-    """Hold the producing E1 source and presentation locks together through publication.
-
-    A caller with an open real E1 may pass that owner to avoid reacquiring its lock.
-    Every publisher acquires source protection before presentation protection.
-    """
     folder = Path(search_folder).absolute()
     if folder.resolve(strict=True) != folder:
         raise DeliveryError("the search folder may not be a redirected path")
@@ -694,12 +672,6 @@ def write_front(
     *,
     evaluator=None,
 ) -> FrontDelivery:
-    """Render and replace only the front previously delivered by this search.
-
-    The verified/ cases are read only. On a weight-only invocation F1 has no
-    evaluation port here. The last manifest is the commit point. A retry under
-    the publication lock restores any interrupted generation first.
-    """
     folder = Path(search_folder).absolute()
     if folder.resolve(strict=True) != folder:
         raise DeliveryError("the search folder may not be a redirected path")
@@ -768,7 +740,6 @@ def _verified_record(
 
 
 def _knees(rows: list[list[float]], indices: list[int]) -> tuple[list[int], str]:
-    """Apply the named indicator to normalized objectives only when there is a trade-off."""
     distinct = set(map(tuple, rows))
     if (
         len(distinct) < 3
@@ -779,7 +750,6 @@ def _knees(rows: list[list[float]], indices: list[int]) -> tuple[list[int], str]
     from pymoo.mcdm.high_tradeoff import HighTradeoffPoints
 
     with warnings.catch_warnings():
-        # Pymoo processes coincident neighbors with 0/0 and omits nonfinite ratios.
         warnings.simplefilter("ignore", RuntimeWarning)
         try:
             positions = HighTradeoffPoints().do(np.asarray(rows, dtype=float))
@@ -810,7 +780,6 @@ def _normalization(
         for key in PROCESS_OBJECTIVES:
             lo, hi = ideal[key], nadir[key]
             value = point["metrics_verified"][key]
-            # Keep (hi-lo) finite even for opposite signs at opposite float limits.
             if not math.isfinite(hi - lo):
                 value, lo, hi = value * 0.5, lo * 0.5, hi * 0.5
             row.append((value - lo) / (hi - lo) if hi > lo else 0.0)
@@ -874,10 +843,6 @@ def _discrepancy(point: VerifiedPoint, result: VerificationResult) -> tuple[dict
 def achievement_choices(
     normalized: Mapping[int, Sequence[float]], weights: Mapping[str, float]
 ) -> dict:
-    """Minimize the largest multiplied departure, using exact comparisons for ties.
-
-    Also retain the reciprocal scores for comparison with earlier reports.
-    """
     from fractions import Fraction
 
     if set(weights) != set(PROCESS_OBJECTIVES):
@@ -906,8 +871,6 @@ def achievement_choices(
     direct_ids, reciprocal_ids = _minima(multiply), _minima(divide)
 
     def displayed(scores: dict) -> dict:
-        # An unrepresentable score cannot be printed as a JSON float. Its exact
-        # rational stays available, with no effect on the selection comparisons.
         result = {}
         for i, score in scores.items():
             try:
@@ -1016,7 +979,6 @@ def _presentation(
 def plausibility_findings(
     verification: VerificationResult, variables, screening: Mapping | None
 ) -> tuple[dict, ...]:
-    """Build F2's A4/W8 evidence table. These checks cannot remove a point or cause a solve."""
     from sketch2sim.optim.variables import VariablesFile, parse_variables
 
     if not isinstance(variables, VariablesFile):

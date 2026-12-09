@@ -13,9 +13,7 @@ STATUSES = ("verified", "negative", "tlb")
 ACCESSES = ("get", "put", "call")
 BEGIN = "<!-- BEGIN generated from sketch2sim/optim/hysys/hysys_com_facts.json; do not edit by hand -->"
 END = "<!-- END generated from sketch2sim/optim/hysys/hysys_com_facts.json -->"
-# matched with fullmatch: a "$" would also accept a probe with a trailing line end
 _PROBE = re.compile(r"P(?:[1-9]|[1-9][0-9])|R[23456]|E1|TLB")
-# a line end as CommonMark and universal newlines read it: CRLF, CR or LF
 _LINE_END = re.compile(r"\r\n?|\n")
 _ENTRY_KEYS = {
     "id",
@@ -31,12 +29,11 @@ _ENTRY_KEYS = {
 
 
 class RegistryError(ValueError):
-    """The registry file breaks its own rules (the message lists every problem), or a
-    facts file has no generated block to write the rendering into."""
+    pass
 
 
 class UnverifiedMember(LookupError):
-    """A handle names a member that no probe verified for that kind of object."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -76,8 +73,6 @@ class Registry:
     def require_verified(
         self, object_kind: str, member: str, access: str
     ) -> list[Member]:
-        """The verified entries of that member; raises :class:`UnverifiedMember` (naming any
-        negative or type-library entry) when there is none."""
         found = self.find(object_kind, member, access)
         verified = [m for m in found if m.status == "verified"]
         if verified:
@@ -88,8 +83,6 @@ class Registry:
         )
 
     def check(self, uses: Iterable[tuple[str, str, str]]) -> list[str]:
-        """The problems of a list of (object kind, member, access) uses: one line for each
-        use that no verified entry covers (what a validator reports)."""
         problems = []
         for object_kind, member, access in uses:
             try:
@@ -151,7 +144,7 @@ def _validate(data: object) -> list[str]:
             )
         ):
             problems.append(f"{where}: sections is a non-empty list of section numbers")
-        if isinstance(entry["id"], str):  # a list or object id is reported above
+        if isinstance(entry["id"], str):
             if entry["id"] in seen:
                 problems.append(f"{where}: duplicate id")
             seen.add(entry["id"])
@@ -159,7 +152,6 @@ def _validate(data: object) -> list[str]:
 
 
 def load_registry(path: str | Path = REGISTRY_PATH) -> Registry:
-    """Read and check the registry; raises :class:`RegistryError` listing every problem."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     problems = _validate(data)
     if problems:
@@ -182,14 +174,10 @@ def load_registry(path: str | Path = REGISTRY_PATH) -> Registry:
 
 
 def _cell(text: str) -> str:
-    """A table cell: each ``|`` escaped and each line end (CRLF, CR or LF) folded to a
-    space, so that the row stays one line in Markdown and in the text that ``render
-    --check`` reads back."""
     return _LINE_END.sub(" ", text).replace("|", "\\|").strip()
 
 
 def render_markdown(registry: Registry) -> str:
-    """The generated block of the facts file: one table per object kind."""
     counts = {s: sum(1 for m in registry.members if m.status == s) for s in STATUSES}
     lines = [
         BEGIN,
@@ -224,9 +212,6 @@ def render_markdown(registry: Registry) -> str:
 
 
 def rendered_block(text: str) -> str | None:
-    """The generated block of a facts-file text (line ends as LF), from the first BEGIN
-    marker to the first END marker after it, or None if it has none (no BEGIN marker,
-    or no END marker after it)."""
     text = text.replace("\r\n", "\n")
     start = text.find(BEGIN)
     end = text.find(END, start) if start >= 0 else -1
@@ -236,8 +221,6 @@ def rendered_block(text: str) -> str | None:
 
 
 def write_into_facts_file(registry: Registry, path: str | Path) -> bool:
-    """Replace the generated block of the facts file by a fresh rendering, keeping the
-    file's line ends; returns whether the file changed. The block must exist."""
     raw = Path(path).read_bytes().decode("utf-8")
     crlf = "\r\n" in raw
     text = raw.replace("\r\n", "\n")

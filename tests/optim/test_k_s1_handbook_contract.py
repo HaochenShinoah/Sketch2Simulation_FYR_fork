@@ -41,9 +41,9 @@ def test_the_forks_types_are_a_copy_of_its_closed_list_and_are_logged_as_given()
     assert hb.FORK_TYPES == frozenset(PORTS)
     assert set(hb.TYPE_KIND) | set(hb.EXTRA_TYPE_KIND) <= hb.FORK_TYPES <= hb.LOGGED_TYPES
     assert hb.FEED_TYPE in hb.LOGGED_TYPES and "a made-up type" not in hb.LOGGED_TYPES
-    (query,) = hb.reviewer_queries(["heatexop"])  # a type of the fork's list of no unit kind
+    (query,) = hb.reviewer_queries(["heatexop"])
     assert hb.logged_query_fields("reviewer", query) == {"unit_kind": None, "hysys_type": "heatexop", "decision": hb.REVIEW}
-    assert hb.resolve("reviewer", query).unit_kind == hb.ANY  # so it matches the ``any`` cards only
+    assert hb.resolve("reviewer", query).unit_kind == hb.ANY
 
 
 def test_the_forks_air_cooler_has_its_kind():
@@ -62,12 +62,11 @@ def test_topics_hold_the_five_of_the_rows_and_the_basis_decisions():
     assert {row.slot for row in rows} == {
         "outlet_pressure", "outlet_temperature", "top_pressure", "reflux_ratio", "stage_count",
     }
-    for row in rows:  # the first 27 cards keep their kind and slot (as topic)
+    for row in rows:
         assert row.unit_kind in hb.UNIT_KINDS
         assert row.slot in hb.TOPICS
     assert {"property_package", "feed_stage", "stage_count"} <= set(hb.TOPICS)
     assert all(hb.FIELD_SHAPE.match(topic) for topic in hb.TOPICS)
-    # the last group: the topics that no wired agent decides (amendment 125, section 6)
     assert tuple(hb.TOPICS)[-3:] == hb.UNDECIDED_TOPICS == ("sizing", "structure", "general")
 
 
@@ -95,9 +94,9 @@ def test_settings_are_fixed_numbers():
     assert hb.K_NEAREST >= 1
     assert hb.MAX_CARDS_PER_DECISION >= 3 * hb.K_NEAREST
     assert hb.MAX_CARDS_PER_CALL >= hb.MAX_CARDS_PER_DECISION
-    assert hb.MAX_CARDS_IN_FILE == hb.MAX_CARDS_PER_CALL  # a call over the whole file never passes the cap
+    assert hb.MAX_CARDS_IN_FILE == hb.MAX_CARDS_PER_CALL
     assert hb.MAX_SENTENCE_CHARS == 300
-    assert hb.MAX_LABEL_CHARS == 3 * 64  # K-S2's checker: a quantity name and a unit of at most 64 characters
+    assert hb.MAX_LABEL_CHARS == 3 * 64
     assert hb.EMBED_DEADLINE_S == 60.0
     assert hb.EMBED_DEADLINE_S >= 3 * hb.LONGEST_MEASURED_EMBED_S
     assert hb.EMBED_BATCH == 256
@@ -148,12 +147,12 @@ def test_a_query_off_the_closed_fields_returns_no_card(agent, query, words):
 def test_stage_one_matches_the_kind_or_any_and_the_topic():
     cards = hb.STAND_IN_CARDS
     ids = [c.card_id for c in hb.exact_matches(cards, "heater", "outlet_temperature")]
-    assert ids == ["SI-05", "SI-06"]  # file order
+    assert ids == ["SI-05", "SI-06"]
     assert [c.card_id for c in hb.exact_matches(cards, "any", "outlet_temperature")] == ["SI-06"]
     every_topic = [c.card_id for c in hb.exact_matches(cards, "column", None)]
     assert every_topic == ["SI-01", "SI-02", "SI-03", "SI-04", "SI-06", "SI-07"]
     decided = [c.card_id for c in hb.exact_matches(cards, "column", None, hb.UNDECIDED_TOPICS)]
-    assert decided == ["SI-01", "SI-02", "SI-03", "SI-04", "SI-06"]  # SI-07 is of the topic sizing
+    assert decided == ["SI-01", "SI-02", "SI-03", "SI-04", "SI-06"]
     (review,) = hb.exact_returned(cards, "reviewer", [("column", "distillation", "review")])
     assert [card.card_id for card, _, _ in review.cards] == decided
 
@@ -283,8 +282,8 @@ def test_a_partial_cut_takes_the_lowest_scores_first_then_the_card_id():
     got, cut = hb.assemble(
         returned, mode="embedding", seqs=(1, 2), card_file_sha256="x", embedding_model="m", max_cards_per_call=3
     )
-    assert got.ids == ("SI-02", "SI-03", "SI-06")  # the order of first sight is kept
-    assert cut == [["SI-04"], ["SI-07"]]  # 0.3 and 0.3, SI-04 before SI-07
+    assert got.ids == ("SI-02", "SI-03", "SI-06")
+    assert cut == [["SI-04"], ["SI-07"]]
     assert got.by_query == (("SI-02", "SI-03"), ("SI-06",))
 
 
@@ -297,7 +296,6 @@ def test_the_cap_per_decision_bounds_the_nearest_cards_only(monkeypatch):
 
 
 def test_the_caps_and_the_label_limit_hold_three_times_the_bounds_of_the_commits_card_file():
-    """RULES.md rule 24 on the real card file: it runs in every build that holds K-S2's cards."""
     if not hb.CARDS_CSV.is_file():
         pytest.skip("K-S2's card file is not in this tree")
     loaded = hb.load_cards()
@@ -307,8 +305,6 @@ def test_the_caps_and_the_label_limit_hold_three_times_the_bounds_of_the_commits
 
 
 def block_chars(ids):
-    """The length of the block of the stand-in cards ``ids`` (a block's length does not
-    depend on the cards' order)."""
     return len(hb.render_block([c.as_prompt() for c in hb.STAND_IN_CARDS if c.card_id in ids]))
 
 
@@ -317,8 +313,8 @@ def test_the_widest_call_of_each_agent_asks_every_decision_of_every_hysys_type()
     types = len(hb.TYPE_KIND) + len(hb.EXTRA_TYPE_KIND)
     assert {agent: len(hb.widest_queries(agent)) for agent in hb.AGENTS} == {
         "basis": 3,
-        "a1": (kinds + 1) * len(hb.TABLES["a1"]),  # and a stream, of no listed kind (e_ktool2)
-        "reviewer": kinds + 1,  # and one type outside the tables
+        "a1": (kinds + 1) * len(hb.TABLES["a1"]),
+        "reviewer": kinds + 1,
         "builder": (types + 1) * len(hb.TABLES["builder"]),
     }
     assert {q.decision for q in hb.widest_queries("reviewer")} == {hb.REVIEW}
@@ -328,9 +324,6 @@ def test_the_widest_call_of_each_agent_asks_every_decision_of_every_hysys_type()
 
 
 def test_the_widest_call_holds_the_query_texts_of_units_of_no_listed_kind():
-    """The readers' e_ktool2: A1 gives a stream's slot the kind ``stream`` and no type, and the
-    reviewer makes a type outside the tables its own query; both look under ``any``, and the
-    widest call of the agent forms their texts."""
     def texts(agent, queries):
         return {hb.query_embed_text(hb.resolve(agent, query), query.decision) for query in queries}
 
@@ -338,7 +331,6 @@ def test_the_widest_call_holds_the_query_texts_of_units_of_no_listed_kind():
     outside = [hb.CardQuery(None, t, hb.REVIEW) for t in sorted(hb.FORK_TYPES - set(hb.TYPE_KIND) - set(hb.EXTRA_TYPE_KIND))]
     for agent, queries in (("a1", streams), ("reviewer", outside)):
         assert texts(agent, queries) <= texts(agent, hb.widest_queries(agent))
-    # the two that look under ``any`` (a slot whose table fixes a kind, such as a tee's, looks under it)
     assert hb.resolve("a1", hb.CardQuery("stream", None, "temperature")).unit_kind == hb.ANY
     assert hb.resolve("reviewer", hb.CardQuery(None, "heatexop", hb.REVIEW)).unit_kind == hb.ANY
     assert {hb.resolve("reviewer", query).unit_kind for query in outside} == {hb.ANY}
@@ -349,7 +341,7 @@ def test_the_longest_block_of_one_call_over_the_stand_in(monkeypatch):
     exact = {
         "basis": {"SI-01", "SI-02", "SI-03"},
         "a1": {"SI-02", "SI-04", "SI-05", "SI-06"},
-        "reviewer": {"SI-01", "SI-02", "SI-03", "SI-04", "SI-05", "SI-06"},  # SI-07 (sizing) is left out
+        "reviewer": {"SI-01", "SI-02", "SI-03", "SI-04", "SI-05", "SI-06"},
         "builder": {"SI-04", "SI-05", "SI-06"},
     }
     sizes = hb.longest_blocks(hb.STAND_IN_CARDS)
@@ -357,8 +349,7 @@ def test_the_longest_block_of_one_call_over_the_stand_in(monkeypatch):
         agent: (block_chars(ids), every) for agent, ids in exact.items()
     }
     assert sizes["reviewer"].exact_chars == len(hb.StandIn()(None, "reviewer", hb.widest_queries("reviewer")).block)
-    assert all(s.most_ids == len(hb.STAND_IN_CARDS) for s in sizes.values())  # every card, each once
-    # stage 2 adds the longest other cards, at most nearest_budget per query, never past the call's cap
+    assert all(s.most_ids == len(hb.STAND_IN_CARDS) for s in sizes.values())
     others = sorted(
         (c for c in hb.STAND_IN_CARDS if c.card_id not in exact["basis"]),
         key=lambda c: len(json.dumps(c.as_prompt(), ensure_ascii=False)),
@@ -378,8 +369,6 @@ def test_the_longest_block_of_one_call_over_the_stand_in(monkeypatch):
 
 
 def test_the_longest_block_of_one_call_on_the_commits_card_file():
-    """The readers' item k_tool1: on the commit's card file, the longest card block that one
-    call of each wired agent can show (the note states it beside the reviewer's deadline)."""
     if not hb.CARDS_CSV.is_file():
         pytest.skip("K-S2's card file is not in this tree")
     loaded = hb.load_cards()
@@ -389,15 +378,13 @@ def test_the_longest_block_of_one_call_on_the_commits_card_file():
     print({agent: tuple(size) for agent, size in sizes.items()}, "of", every, "characters for", len(loaded.cards), "cards")
     assert all(0 <= s.exact_chars <= s.most_chars <= every for s in sizes.values())
     decided = [c.as_prompt() for c in loaded.cards if c.topic not in hb.UNDECIDED_TOPICS]
-    assert sizes["reviewer"].exact_chars == len(hb.render_block(decided))  # every unit kind is asked
-    # B-S2's reader (e_a1cards-8): the widest enum of card ids per agent, printed above and
-    # stated in the note each time the card file grows; no bound is asserted (the note says why)
+    assert sizes["reviewer"].exact_chars == len(hb.render_block(decided))
     assert all(0 <= s.most_ids <= len(loaded.cards) for s in sizes.values())
 
 
 def test_the_self_check_passes(capsys, monkeypatch, tmp_path):
     import tempfile
 
-    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))  # its made-up files stay in the test's folder
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     assert hb.self_check() == 0
     assert "FAIL" not in capsys.readouterr().out

@@ -13,14 +13,12 @@ READS = (
     ("component", "NormalBoilingPointValue", "get"),
     ("component", "MolecularWeightValue", "get"),
 )
-"""The registry entries of the read, in the order of the calls."""
 
 SOURCE = (
     "HYSYS read of the case's fluid package: component.NormalBoilingPointValue (C) and"
     " component.MolecularWeightValue (probe 20, registry section 31)"
 )
 UNKNOWN = -32767.0
-"""HYSYS's sentinel for a value it does not know (registry ``real_variable.IsKnown.get``)."""
 
 
 def _number(read: Callable[[], Any]) -> tuple[float | None, str | None]:
@@ -36,8 +34,6 @@ def _number(read: Callable[[], Any]) -> tuple[float | None, str | None]:
 def read_properties(
     session: Any, components: Sequence[str], *, registry: Any = None
 ) -> dict[str, dict[str, Any]]:
-    """``{component: {"tb_C", "mw", "source"}}`` for each component name, as HYSYS stores
-    it (D0's ``component_order``); a value not read is None, with ``errors``."""
     registry = registry if registry is not None else load_registry()
     for kind, member, access in READS:
         registry.require_verified(kind, member, access)

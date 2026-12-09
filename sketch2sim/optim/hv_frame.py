@@ -27,12 +27,11 @@ __all__ = [
 OBJECTIVES: tuple[str, str, str] = ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t")
 RULE = "z = (f - f_base) / |f_base|; reference z = +margin"
 DEFAULT_MARGIN = 0.5
-"""Proposed in brief A-S2; an open question to Haochen (progress note A-S2)."""
 FORMAT = "s2s-hv-frame-1"
 
 
 class FrameError(ValueError):
-    """A frame that cannot be built or used: refused, never patched."""
+    pass
 
 
 def _number(value: Any, what: str) -> float:
@@ -47,11 +46,6 @@ def _number(value: Any, what: str) -> float:
 def fixed_frame(
     base_metrics: Mapping[str, float], *, margin: float = DEFAULT_MARGIN
 ) -> dict[str, Any]:
-    """The fixed frame from the base row's metrics (``row["metrics"]`` of E1).
-
-    A zero, missing or non-finite base objective is refused: stop and ask
-    Haochen (brief A-S2, section 10).
-    """
     if not isinstance(base_metrics, Mapping):
         raise FrameError("base_metrics must be the base row's metrics mapping")
     margin = _number(margin, "margin")
@@ -104,7 +98,6 @@ def _checked(frame: Mapping[str, Any]) -> Mapping[str, Any]:
 def normalise(
     row_metrics: Mapping[str, float], frame: Mapping[str, Any]
 ) -> tuple[float, float, float]:
-    """The row's point in the frame: z_c = (f_c - f_base,c) / |f_base,c|."""
     frame = _checked(frame)
     if not isinstance(row_metrics, Mapping):
         raise FrameError("row_metrics must be a row's metrics mapping")
@@ -118,7 +111,6 @@ def normalise(
 
 
 def _feasible_row(row: Mapping[str, Any]) -> bool:
-    """Stage 1 ``ok`` and every slack at or above 0 (E1's ``is_feasible``)."""
     from sketch2sim.optim.evaluator import is_feasible
 
     return is_feasible(row)
@@ -130,15 +122,6 @@ def hypervolume_curve(
     *,
     feasible: Callable[[Mapping[str, Any]], bool] | None = None,
 ) -> list[tuple[int, float]]:
-    """(evaluation index, hypervolume of the feasible converged rows so far).
-
-    ``rows`` are E1 ledger rows of one search in evaluation order; the index is
-    the 1-based position in ``rows``. A row counts when ``feasible(row)`` holds
-    (default: E1's ``is_feasible``, stage 1 ok and every slack at or above 0);
-    its point is :func:`normalise` of ``row["metrics"]`` against the frame's
-    reference z = +margin, through ``engine.hypervolume.hypervolume``. A
-    feasible row without an objective is refused by name.
-    """
     frame = _checked(frame)
     test = _feasible_row if feasible is None else feasible
     reference = [frame["reference"][name] for name in OBJECTIVES]
@@ -162,15 +145,10 @@ def _canonical(frame: Mapping[str, Any]) -> str:
 
 
 def frame_sha256(frame: Mapping[str, Any]) -> str:
-    """SHA-256 of the frame's canonical JSON (sorted keys, no spaces)."""
     return hashlib.sha256(_canonical(_checked(frame)).encode("utf-8")).hexdigest()
 
 
 def write_frame(path: str | Path, frame: Mapping[str, Any]) -> str:
-    """Write ``hv_frame.json`` (format, frame, sha256) and return the frame's SHA-256.
-
-    An existing file is never overwritten: one frame per case, made once.
-    """
     target = Path(path)
     digest = frame_sha256(frame)
     text = json.dumps(
@@ -189,7 +167,6 @@ def write_frame(path: str | Path, frame: Mapping[str, Any]) -> str:
 
 
 def read_frame(path: str | Path) -> tuple[dict[str, Any], str]:
-    """Read ``hv_frame.json``; refuse a file whose frame does not match its hash."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(data, Mapping) or data.get("format") != FORMAT:
         raise FrameError(f"{path} is not a {FORMAT} file")

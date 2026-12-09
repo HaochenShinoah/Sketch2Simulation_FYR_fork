@@ -32,8 +32,6 @@ from .test_spec_loop_reflux_fold import record, sheet_of
 
 @pytest.fixture(autouse=True)
 def recycle_in_types(monkeypatch):
-    """The stand-in script's ``TYPES`` with the fork template's own entry for a Recycle
-    block, ``"recycle": ["recycle"]`` (``sketch2sim/instructions/hysys_template_base.py``)."""
     entry = '    "expandop": ["expandop"],\n'
     assert entry in fold_tests.HEAD
     monkeypatch.setattr(
@@ -42,8 +40,6 @@ def recycle_in_types(monkeypatch):
         fold_tests.HEAD.replace(entry, entry + '    "recycle": ["recycle"],\n'),
     )
 
-
-# -- the stand-in loops -------------------------------------------------------------------------
 
 LOOP_WITH_BLOCK = (
     "add_unit('Q11', 'U11', TYPES['mixerop'])",
@@ -63,10 +59,6 @@ LOOP_WITH_BLOCK = (
     "connect('Q13', 'W14', 'single_in')",
     "connect('Q13', 'W15', 'single_out')",
 )
-"""A loop beside the column, drawn with a Recycle block: the mixer Q11 takes the fresh
-stream W11 and the stream W15, the tee Q12 splits the mixer's outlet W12 into W13 (onward)
-and W14, and the block Q13 (U13) takes W14 and gives W15 back to the mixer. The roles are
-the fork template's (``PORTS``)."""
 
 LOOP_WITHOUT_BLOCK = (
     "add_unit('Q11', 'U11', TYPES['mixerop'])",
@@ -82,9 +74,6 @@ LOOP_WITHOUT_BLOCK = (
     "connect('Q12', 'W13', 'tee_out')",
     "connect('Q12', 'W15', 'tee_out')",
 )
-"""The same loop drawn as the question asks: its two streams W14 and W15 as one stream
-(W15), without the block. D0 tears this loop and places its own Recycle there, in its
-record; the fork's build holds no unit of type ``recycle``."""
 
 SECOND_BLOCK = (
     "add_unit('Q14', 'U14', TYPES['recycle'])",
@@ -92,8 +81,6 @@ SECOND_BLOCK = (
     "connect('Q14', 'W13', 'single_in')",
     "connect('Q14', 'W16', 'single_out')",
 )
-"""A second Recycle block, on the loop's onward stream W13. Put before
-:data:`LOOP_WITH_BLOCK`, its ``add_unit`` comes first in the script."""
 
 RECYCLE_QUESTION = {
     "id": "q_drawn_recycle_Q13",
@@ -104,7 +91,6 @@ RECYCLE_QUESTION = {
     "outlets": ["W15"],
     "stream_names": {"W14": "N14", "W15": "N15"},
 }
-"""The question of the block Q13, without its ``asked``."""
 
 
 class _Sentinel(d0_driver.D0DriverStop):
@@ -118,8 +104,6 @@ def _record_in(tmp_path, name: str, lines: tuple[str, ...] = (), **options):
 
 
 def _run_counted(folder, monkeypatch):
-    """``run_stage_d0`` with its session factory counted: the exit code, D0's calls, the
-    factory's calls and the stand-in session."""
     made: list = []
     stage_d0 = command.stage_d0
 
@@ -139,16 +123,7 @@ def _run_counted(folder, monkeypatch):
     return code, calls, made, session
 
 
-# -- 26.6, item 4: the stop drawn_recycle ---------------------------------------------------------
-
-
 def test_a_drawn_recycle_block_is_the_named_stop_drawn_recycle(tmp_path):
-    """Rule (26.6, item 4): a unit of type ``recycle`` in the fork's build stops
-    ``drawn_recycle`` in ``d0_arguments`` (``DrawnRecycle``, a ``D0DriverStop``; not the code
-    ``long_order``), with one question that names the block and its two streams and says
-    what to change: the two streams drawn as one, without the block, then a new fork run.
-    No answer is read for it. The message names the block. The build is the plain shape,
-    whose return W4 the fold takes, with the loop of :data:`LOOP_WITH_BLOCK`."""
     spec, build, view, topology = record(tmp_path, LOOP_WITH_BLOCK)
     assert build.units["Q13"] == d0_driver.ForkUnit("Q13", "U13", "recycle")
     stop = _stop_of(lambda: _arguments(build, view, topology))
@@ -166,10 +141,6 @@ def test_a_drawn_recycle_block_is_the_named_stop_drawn_recycle(tmp_path):
 
 
 def test_a_loop_whose_recycle_is_d0s_own_passes(tmp_path):
-    """Rule (26.6, item 4): a record whose Recycles are all D0's own passes. Drawn without
-    its block (:data:`LOOP_WITHOUT_BLOCK`), the loop holds no unit of type ``recycle`` in
-    the fork's build: D0 tears it and places its own Recycle. D0's arguments come as
-    before, with the fold of the return W4. The same loop with its block stops."""
     spec, build, view, topology = _record_in(tmp_path, "without", LOOP_WITHOUT_BLOCK)
     assert [u.key for u in build.units.values() if u.type == "recycle"] == []
     arguments = _arguments(build, view, topology)
@@ -181,8 +152,6 @@ def test_a_loop_whose_recycle_is_d0s_own_passes(tmp_path):
 
 
 def test_each_drawn_block_is_asked_once_in_the_builds_order(tmp_path):
-    """Rule (26.6, item 4: one question for each such unit), in the order of the build's
-    units, which is the order of the script's ``add_unit`` calls: Q14 before Q13."""
     spec, build, view, topology = record(tmp_path, (*SECOND_BLOCK, *LOOP_WITH_BLOCK))
     stop = _stop_of(lambda: _arguments(build, view, topology))
     assert _code(stop) == "drawn_recycle"
@@ -202,12 +171,6 @@ def test_each_drawn_block_is_asked_once_in_the_builds_order(tmp_path):
 
 @pytest.mark.parametrize(("lines", "product", "code"), LATER_CHECKS)
 def test_drawn_recycle_comes_before_every_later_check(tmp_path, lines, product, code):
-    """Rule (26.6, item 4, precedence: beside ``fork_skipped``, before the session): the
-    stop comes before every check after ``fork_skipped``. With the loop drawn without its
-    block each build stops at its own check (the control); with the block,
-    ``drawn_recycle``; with the fork's skips as well, ``fork_skipped``. The valve Q7 and
-    the stream W9 of ``SKIP_LINES`` stand in every build; only the third holds the
-    skips."""
     sheet = sheet_of(product)
     builds = {
         name: _record_in(tmp_path, name, (*head, *lines, *loop))
@@ -228,12 +191,6 @@ def test_drawn_recycle_comes_before_every_later_check(tmp_path, lines, product, 
 
 
 def test_stage_d0_stops_drawn_recycle_before_the_session(tmp_path, monkeypatch):
-    """Rule (26.6, item 4, through the command): stage d0 on a fork record whose build holds
-    a Recycle block ends with the exit ``named_stop`` (6) and ``questions.json`` with the
-    stop ``drawn_recycle`` and the block's question. The session factory is never called,
-    D0 is not called, no fold folder is written and the fork's files stay as they were.
-    The control is a record whose Recycles are all D0's own (the loop drawn without its
-    block): the session starts once, the return is folded on HYSYS and D0 runs."""
     control, _, _ = fork_run(tmp_path / "control", LOOP_WITHOUT_BLOCK)
     code, calls, made, session = _run_counted(control, monkeypatch)
     assert code == command.EXIT["ok"]
@@ -252,14 +209,7 @@ def test_stage_d0_stops_drawn_recycle_before_the_session(tmp_path, monkeypatch):
     assert fork_files(folder) == before
 
 
-# -- 26.6, item 5: one helper -------------------------------------------------------------------
-
-
 def test_one_helper_holds_fork_skipped_and_drawn_recycle(tmp_path):
-    """Rule (26.6, item 5): one helper, ``stop_on_fork_build(build)``, holds both stops of
-    the fork's build: ``fork_skipped`` first, then ``drawn_recycle``. A build with neither
-    gives None. It reads the build only, so stage loop can call it on the fork record it
-    has read, before its session."""
     helper = getattr(d0_driver, "stop_on_fork_build", None)
     assert callable(helper)
     builds = {
@@ -284,11 +234,6 @@ def test_one_helper_holds_fork_skipped_and_drawn_recycle(tmp_path):
 def test_d0_arguments_stops_through_the_helper_on_the_folded_build(
     tmp_path, monkeypatch
 ):
-    """Rule (26.6, item 5): ``d0_arguments`` takes both stops from the helper, called on the
-    folded build (the return W4 is out of the build the helper gets) and after the check
-    of a drawn reflux return: a return that the fold does not take (a heater on its way)
-    keeps its own stop, and the helper is not called. Without step 7 and step 9 the helper
-    gets the build as read (a shape without a tee, whose top feed is no reflux return)."""
     seen: list = []
 
     def helper(build):
@@ -312,15 +257,7 @@ def test_d0_arguments_stops_through_the_helper_on_the_folded_build(
     assert isinstance(stop, _Sentinel) and seen[-1] is build
 
 
-# -- 26.6, item 6, and 26.7, item 7: two question texts ------------------------------------------
-
-
 def test_fork_skippeds_question_says_no_answer_is_read_and_the_way_on(tmp_path):
-    """Rule (26.6, item 6): the stop stays, since a connection that the fork skipped is
-    never silent, and its question's text is corrected. It says that no answer is read
-    for it, and that the way on is a drawing in which the stream has its place (for a
-    fired heater: one burner feed, or none), then a new fork run. It still names the unit,
-    the stream and the fork's reason, and no longer asks where the stream connects."""
     spec, build, view, topology = record(tmp_path, SKIP_LINES)
     stop = _stop_of(lambda: _arguments(build, view, topology))
     assert _code(stop) == "fork_skipped"
@@ -342,11 +279,6 @@ def test_fork_skippeds_question_says_no_answer_is_read_and_the_way_on(tmp_path):
 
 
 def test_two_column_feeds_says_what_a_reflux_return_is(tmp_path):
-    """Rule (26.7, item 7): the question of ``two_column_feeds`` keeps its sentence and
-    gains one: a stream that comes back from the column's own overhead is a reflux return,
-    and the fold takes a return out only when its way holds pumps, valves and mixers with
-    one inlet. The build is the plain shape (its return W4 is folded) with a second feed
-    W16 at stage 3."""
     lines = ("add_stream('W16', 'N16')", "connect_column_feed('Q1', 'W16', stage=3)")
     spec, build, view, topology = record(tmp_path, lines)
     stop = _stop_of(lambda: _arguments(build, view, topology))

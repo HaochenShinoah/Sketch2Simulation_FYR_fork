@@ -16,8 +16,6 @@ def _child(where: str, key: Any, position: int, data: bool, names: frozenset[str
 
 
 def _absence(file: str, where: str, key: Any, value: Any) -> bool:
-    """The one absence that is listed apart: a reactions file without ``limits``, against
-    an empty list of limits on the other side."""
     return file == REACTIONS and where == "" and key == "limits" and isinstance(value, list) and not value
 
 
@@ -63,11 +61,6 @@ def _walk(a: Any, b: Any, where: str, file: str, data: bool, out: list[Problem],
 
 def compare_content(original: Any, converted: Any, file: str,
                     names: frozenset[str] = cat.FORMAT_KEYS) -> tuple[list[Problem], list[Problem]]:
-    """The differences between two contents of one file, and the places listed apart: a
-    number that came back with another type, an object whose keys stand in another order,
-    a reactions file's missing ``limits`` against an empty list. ``names`` are the key names
-    that a place names (the case workbook's formats by default; ``SOURCE_FORMAT_KEYS`` for
-    the source file and the drawing record); any other key is named by its position."""
     out: list[Problem] = []
     kinds: list[Problem] = []
     _walk(original, converted, "", file, False, out, kinds, names)

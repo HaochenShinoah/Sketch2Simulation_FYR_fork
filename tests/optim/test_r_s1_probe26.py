@@ -158,7 +158,7 @@ def test_a_known_inlet_downstream_of_an_estimate_is_never_a_seed() -> None:
     registry = {m["id"]: m["status"] for m in json.loads(
         (ROOT / "sketch2sim" / "optim" / "hysys" / "hysys_com_facts.json").read_text(encoding="utf-8"))["members"]}
     block = driver.MinimalBlock(session, lambda *a: None, registry, 10)
-    assert driver.cold_seed(block, record, "RCY-1")["source"] == "fresh-h"  # tol has the larger flow but is not cold
+    assert driver.cold_seed(block, record, "RCY-1")["source"] == "fresh-h"
     del record["structure_operations"]["mix-x"]
     with pytest.raises(RuntimeError):
         driver.cold_seed(block, record, "RCY-1")

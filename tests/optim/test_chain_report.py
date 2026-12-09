@@ -14,7 +14,6 @@ OPTIM = ROOT / "sketch2sim" / "optim"
 CHAIN = OPTIM / "chain_report.py"
 SOURCES = {"pareto_run": OPTIM / "pareto_run.py", "nominal_report": OPTIM / "nominal_report.py"}
 BENCH_REPORT = frozenset(SOURCES)
-"""The two modules of F2's bench report, which the chain module never imports."""
 
 F1_NAMES = (
     "_SHA", "_FINISHED", "StoredRunError", "NominalOutcome", "_pin", "_digest",
@@ -22,8 +21,6 @@ F1_NAMES = (
     "_check_repair_guards", "_audit_edit", "_edit_records", "_edit_bindings", "_edits",
     "_report_inputs", "BENCH_REPORT_LEFT_OUT", "finish_nominal_search",
 )
-"""Copied from ``pareto_run.py``, in its order: F1's part of ``finish_nominal_search`` and the
-18 names that this part reaches (A-S1's note, section "Proposal 2's list", point 3)."""
 REPORT_NAMES = (
     "LABELS", "PLOT", "ReportError", "ReportFiles", "_mapping", "_plain", "_num", "_number",
     "_show", "_cell", "_table", "_section", "_kv", "_relation", "design_diagnostics",
@@ -34,19 +31,10 @@ REPORT_NAMES = (
     "_digest_file", "_hash_or_none", "_retire", "_rollback", "_publish", "_source_records",
     "CHAIN_LEFT_OUT", "chain_basis_section", "_removals_section", "write_chain_report",
 )
-"""Copied from ``nominal_report.py``, in its order: the 40 names that the chain report reaches,
-then the chain report's four names (A-S1's note, section "Proposal 2's list", points 1 and 2)."""
 F1_ROOT = "finish_nominal_search"
-"""Copied up to its statement ``if not bench_report:``, the return of F1 alone: F2's part of
-the original, which writes the bench report, is not copied."""
-
-
-# -- reading the files with ast --------------------------------------------------------------
 
 
 def _definitions(path: Path) -> tuple[list[str], dict[str, tuple[list[ast.stmt], int, int]]]:
-    """The file's lines, and each top-level name with its nodes (a constant with the string
-    that follows it), its first line (decorators included) and its last line."""
     text = path.read_text(encoding="utf-8")
     body = ast.parse(text).body
     out: dict[str, tuple[list[ast.stmt], int, int]] = {}
@@ -72,8 +60,6 @@ def _definitions(path: Path) -> tuple[list[str], dict[str, tuple[list[ast.stmt],
 
 
 def _f1_part(function: ast.FunctionDef) -> tuple[ast.FunctionDef, int]:
-    """``finish_nominal_search`` cut after its statement ``if not bench_report:`` (inside the
-    function's last ``with``), and that statement's last line."""
     part = copy.deepcopy(function)
     block = part.body[-1]
     assert isinstance(block, ast.With), ast.dump(block)[:120]
@@ -91,8 +77,6 @@ def _dump(nodes: list[ast.stmt]) -> list[str]:
 
 
 def _bound(node: ast.AST) -> set[str]:
-    """The names bound inside a function or class: parameters, assignments, loop and
-    comprehension targets, handlers, imports and inner definitions."""
     out: set[str] = set()
     for n in ast.walk(node):
         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
@@ -112,7 +96,6 @@ def _bound(node: ast.AST) -> set[str]:
 
 
 def _free(nodes: list[ast.stmt]) -> set[str]:
-    """The names that the nodes load and do not bind, annotations included."""
     used: set[str] = set()
     for node in nodes:
         local = _bound(node) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else set()
@@ -124,7 +107,6 @@ def _free(nodes: list[ast.stmt]) -> set[str]:
 
 
 def _top_imports(path: Path) -> set[str]:
-    """The names that the file's top-level imports bind."""
     out: set[str] = set()
     for node in ast.parse(path.read_text(encoding="utf-8")).body:
         if isinstance(node, (ast.Import, ast.ImportFrom)) and getattr(node, "module", None) != "__future__":
@@ -133,16 +115,13 @@ def _top_imports(path: Path) -> set[str]:
 
 
 def _top_bound(path: Path) -> set[str]:
-    """The names that a module binds at its top: imports, definitions and assignments, also
-    inside an ``if``, a ``try``, a ``with`` or a loop there, but not inside a function, a
-    class or a comprehension; and the names that a ``global`` statement declares."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
     out = {name for node in ast.walk(tree) if isinstance(node, ast.Global) for name in node.names}
     pending: list[ast.AST] = list(tree.body)
     while pending:
         node = pending.pop()
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            out.add(node.name)  # its body is a scope of its own
+            out.add(node.name)
         elif isinstance(node, (ast.Import, ast.ImportFrom)):
             out.update((a.asname or a.name).split(".")[0] for a in node.names)
         elif not isinstance(node, (ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
@@ -155,11 +134,6 @@ def _top_bound(path: Path) -> set[str]:
 
 
 def _unknown_uses(chain: Path, sources: dict[Path, tuple[str, ...]]) -> dict[str, list[str]]:
-    """Each copy in ``chain`` that uses a name that is not a copy, not a name the chain module
-    imports and not a builtin, with those names. ``sources``: each original module's path,
-    with the names copied from it. A builtin's name counts as the builtin only where the
-    copy's original module does not bind it at its top (A-S3's review of proposal 2, nit 2):
-    there it is that module's object, which the copy must import."""
     _lines, copies = _definitions(chain)
     imported = _top_imports(chain)
     out: dict[str, list[str]] = {}
@@ -172,14 +146,7 @@ def _unknown_uses(chain: Path, sources: dict[Path, tuple[str, ...]]) -> dict[str
     return out
 
 
-# -- the copies ------------------------------------------------------------------------------
-
-
 def test_each_copy_equals_its_original_by_ast_and_by_its_text():
-    """29.7, item 3: every copied name stands in the chain module as in its original, by its
-    ``ast`` and line for line; ``finish_nominal_search`` up to its return for
-    ``bench_report=False``. Read by path, imported by none. Failing first: the module did not
-    exist."""
     lines, chain = _definitions(CHAIN)
     for source, names in (("pareto_run", F1_NAMES), ("nominal_report", REPORT_NAMES)):
         source_lines, original = _definitions(SOURCES[source])
@@ -196,11 +163,6 @@ def test_each_copy_equals_its_original_by_ast_and_by_its_text():
 
 
 def test_the_chain_module_holds_the_copies_and_their_imports_only():
-    """The chain module's top level is its docstring, its imports and the copied names (a
-    constant with its string); every name a copy uses is a copy, a name the module imports
-    or a builtin that its original's module does not bind at its top; and no import in the
-    file, at its top, inside a function or by a written name, reaches ``nominal_report`` or
-    ``pareto_run``. Failing first: no module."""
     tree = ast.parse(CHAIN.read_text(encoding="utf-8"))
     _lines, chain = _definitions(CHAIN)
     copied = set(F1_NAMES) | set(REPORT_NAMES)
@@ -208,7 +170,7 @@ def test_the_chain_module_holds_the_copies_and_their_imports_only():
     held = {(type(node), node.lineno) for nodes, _first, _last in chain.values() for node in nodes}
     for i, node in enumerate(tree.body):
         if i == 0:
-            assert isinstance(node, ast.Expr) and isinstance(node.value.value, str)  # the docstring
+            assert isinstance(node, ast.Expr) and isinstance(node.value.value, str)
         elif not isinstance(node, (ast.Import, ast.ImportFrom)):
             assert (type(node), node.lineno) in held, f"line {node.lineno}: not a copy, an import or the docstring"
     assert _unknown_uses(CHAIN, {SOURCES["pareto_run"]: F1_NAMES, SOURCES["nominal_report"]: REPORT_NAMES}) == {}
@@ -229,13 +191,6 @@ def test_the_chain_module_holds_the_copies_and_their_imports_only():
 
 
 def test_a_builtin_name_bound_at_the_top_of_an_original_is_not_a_builtin_for_its_copy(tmp_path):
-    """A-S3's review of proposal 2, nit 2: a name that an original's module binds at its top
-    (an import, a definition or an assignment, also inside an ``if`` or a ``try`` there) is
-    that module's object, even where a builtin has the same name, so a copy that uses it is
-    held to import it (the next test then holds the import to the original's object). A name
-    bound inside a function stays local to it. Failing first: every builtin name was
-    subtracted, so a copy that used ``pow`` without the original's ``from math import pow``
-    passed."""
     functions = (
         "def square(x):\n    return pow(x, 2)\n\n\n"
         "def shown(x):\n    return repr(abs(x))\n\n\n"
@@ -250,14 +205,10 @@ def test_a_builtin_name_bound_at_the_top_of_an_original_is_not_a_builtin_for_its
     assert _unknown_uses(chain, copied) == {"square": ["pow"], "shown": ["repr"]}
     imports = "from json import dumps as repr\nfrom math import pow\n"
     chain.write_text('"""A chain module."""\n\n' + imports + "\n\n" + functions, encoding="utf-8")
-    assert _unknown_uses(chain, copied) == {}  # imported: the next test holds them to the original's
+    assert _unknown_uses(chain, copied) == {}
 
 
 def test_each_name_the_copies_import_is_the_object_their_originals_use():
-    """A copy behaves as its original only where the names it imports are the same objects
-    (E1's ledger, F1's verification and delivery, the run folder's records ...): each name
-    the chain module imports for a copy is the very object of that copy's source module.
-    Failing first: no module."""
     from sketch2sim.optim import chain_report, nominal_report, pareto_run
 
     modules = {"pareto_run": pareto_run, "nominal_report": nominal_report}
@@ -271,7 +222,7 @@ def test_each_name_the_copies_import_is_the_object_their_originals_use():
                     f"{name} uses {used}, which is not {source}'s"
                 )
                 checked.add(used)
-    assert checked == imported, sorted(imported - checked)  # and no import is left unused
+    assert checked == imported, sorted(imported - checked)
 
 
 def _files(root: Path) -> dict[str, bytes]:
@@ -279,16 +230,6 @@ def _files(root: Path) -> dict[str, bytes]:
 
 
 def test_both_copies_of_f1_and_of_the_chain_report_write_the_same_files(tmp_path, monkeypatch):
-    """28.2, item 2: one stand-in search on a base made by the chain (F1 left out of the
-    launcher's run), copied twice; on one copy ``pareto_run``'s F1 and ``nominal_report``'s
-    chain report, on the other the chain module's, both with ``bench_report=False``. Every
-    file that F1 and the report write, and every file they change, is the same in both
-    copies, byte for byte: no field differs, as these files hold no time and no absolute
-    path. On the stand-in F1 verifies no point ("insufficient_calibration"), so F1 runs its
-    zero-solve path: its verification, the front's delivery (``pareto_front.json``) and
-    its notes; the cold verification's evaluator passes only through names that the test
-    above holds to the same objects. Failing first: the launcher had no
-    ``finish_chain_search``, and there was no chain module."""
     from sketch2sim.optim import chain_report, nominal_report, pareto_run
     from sketch2sim.optim import plain_base as pb
     from sketch2sim.optim.run_folder import RunFolder
@@ -306,7 +247,7 @@ def test_both_copies_of_f1_and_of_the_chain_report_write_the_same_files(tmp_path
             verification=types.SimpleNamespace(status="F1 left out", front=[]),
         )
 
-    monkeypatch.setattr(rs, "finish_chain_search", no_f1)  # the search alone: F1 runs below
+    monkeypatch.setattr(rs, "finish_chain_search", no_f1)
     case = Case(tmp_path / "case", budget=12)
     case.base = h.write_base(tmp_path / "case", "chain_base", stage="spec_loop")
     assert case.run(arm="engine") == 0, case.output
@@ -329,7 +270,7 @@ def test_both_copies_of_f1_and_of_the_chain_report_write_the_same_files(tmp_path
             basis=basis,
         )
         after = _files(folder)
-        assert set(before) <= set(after)  # neither removes a file of the search
+        assert set(before) <= set(after)
         written = {k: v for k, v in after.items() if before.get(k) != v}
         sides[side] = (written, outcome, files, search)
     (bench_written, bench, bench_files, bench_search), (chain_written, chain, chain_files, chain_search) = (

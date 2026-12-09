@@ -23,7 +23,7 @@ def test_hypervolume_1d() -> None:
     assert hypervolume_1d([5.0, 3.0, 4.0], 10.0) == 7.0
     assert hypervolume_1d([], 10.0) == 0.0
     assert hypervolume_1d([12.0], 10.0) == 0.0
-    assert hypervolume_1d([-2.0], -1.0) == 1.0  # a negative OpEx (by-product credits)
+    assert hypervolume_1d([-2.0], -1.0) == 1.0
     assert hypervolume_1d(iter([3.0]), 4.0) == 1.0
 
 
@@ -38,9 +38,9 @@ def test_hypervolume_1d_refuses_a_value_that_is_not_a_finite_number(bad) -> None
 def test_b4_rise() -> None:
     assert B4_RELATIVE_RISE == 1e-3
     assert not raises_hypervolume(0.0, 0.0)
-    assert raises_hypervolume(0.0, 1e-12)  # from zero
+    assert raises_hypervolume(0.0, 1e-12)
     assert not raises_hypervolume(1.0, 1.0)
-    assert not raises_hypervolume(2.0, 2.0 * (1 + 1e-3))  # by exactly 1e-3: not more
+    assert not raises_hypervolume(2.0, 2.0 * (1 + 1e-3))
     assert raises_hypervolume(2.0, 2.0 * (1 + 1.01e-3))
     assert not raises_hypervolume(2.0, 1.5)
     with pytest.raises(HypervolumeError):
@@ -54,19 +54,14 @@ def test_plateau_is_not_tested_before_hv_window_rows() -> None:
 
 def test_plateau_zero_before_and_after_and_a_rise_from_zero() -> None:
     assert plateau([0.0, 0.0, 0.0], 0.0, 3, 1.0)
-    assert not plateau([0.0, 0.0, 5.0], 0.0, 3, 1.0)  # a rise from zero improves
-    # the window is the last three rows; before it, the row just before
+    assert not plateau([0.0, 0.0, 5.0], 0.0, 3, 1.0)
     assert not plateau([0.0, 0.0, 0.0, 0.0, 0.1], 0.0, 3, 1.0)
 
 
 def test_plateau_relative_rise_across_the_window() -> None:
-    # before the window (start): 100; after: 100.5 -> 0.5 % < 1 %: a plateau
     assert plateau([100.2, 100.4, 100.5], 100.0, 3, 1.0)
-    # 100 -> 101.5: 1.5 % >= 1 %: no plateau
     assert not plateau([100.5, 101.0, 101.5], 100.0, 3, 1.0)
-    # exactly 1 %: not below the limit
     assert not plateau([100.0, 100.0, 101.0], 100.0, 3, 1.0)
-    # a later window: the value before it is the row just before it (101.5)
     assert plateau([100.5, 101.0, 101.5, 101.6, 101.7, 101.8], 100.0, 3, 1.0)
 
 
@@ -87,7 +82,7 @@ def test_plateau_refuses_a_negative_hypervolume() -> None:
 
 def test_multidimensional_hypervolume_is_the_union_of_supplied_boxes() -> None:
     points = [(0, 3), (4, 0), (0.1, 3.1), (4, 0), (6, -10), (8, -11)]
-    assert hypervolume(points, (6, 6)) == 24  # 18 + 12 - 6
+    assert hypervolume(points, (6, 6)) == 24
     assert hypervolume([(*p, -1) for p in points], (6, 6, 2)) == 72
     assert hypervolume(points[::-1], (6, 6)) == 24
     assert hypervolume([], (6, 6)) == 0
@@ -177,8 +172,6 @@ def test_exact_exclusive_volumes_match_independent_rational_inclusion_exclusion(
                 for _ in range(5)
             ]
             points.append(points[0])
-            # Inclusion–exclusion independently expresses the volume lost when each
-            # index is removed. The products and cancellations are exact rationals.
             losses = [Fraction()] * len(points)
             for size in range(1, len(points) + 1):
                 for subset in combinations(range(len(points)), size):

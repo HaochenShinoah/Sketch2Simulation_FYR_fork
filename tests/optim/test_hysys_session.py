@@ -24,34 +24,28 @@ from sketch2sim.optim.hysys import (
 )
 from sketch2sim.optim.hysys import processes as proc
 
-# probe 13's log (tools/hysys_probes/results/probe13_20261126_131901.jsonl): the two
-# entries this laptop lists with no thread
 DEAD = {16716: 0, 24848: 0}
 TASKLIST_ROWS = (
     '"AspenHysys.exe","16716","Console","1","32 K"\r\n'
     '"AspenHysys.exe","24848","Console","1","32 K"\r\n'
 )
-START = 134_389_377_204_924_182  # a start time as the Get-Process call writes it
+START = 134_389_377_204_924_182
 
 
-# --------------------------------------------------------------------------- stand-ins
 class ComError(Exception):
-    """What a COM call raises once its server has been killed, or when HYSYS refuses it."""
+    pass
 
 
 class FakeTable:
-    """AspenHysys.exe entries: PID -> thread count (None when it cannot be read) and
-    PID -> start time (None when it cannot be read)."""
-
     def __init__(self, threads=None):
         self.threads = {}
         self.started = {}
         self.fail_list = False
         self.fail_threads = False
         self.kill_fails = False
-        self.kill_lag = 0  # listings a killed process still runs for (0: none)
-        self.killed = []  # the PIDs a kill ended
-        self.kill_calls = []  # every kill asked for: (pid, start time)
+        self.kill_lag = 0
+        self.killed = []
+        self.kill_calls = []
         self.listings = 0
         self._due = []
         self._ticks = 0
@@ -59,7 +53,6 @@ class FakeTable:
             self.spawn(pid, n)
 
     def later(self, listings, action):
-        """Run ``action`` just before the ``listings``-th listing from now answers."""
         self._due.append((self.listings + listings, action))
 
     def listed(self):
@@ -83,10 +76,9 @@ class FakeTable:
         }
 
     def kill(self, pid, started):
-        """As WindowsProcessTable.kill: the identity first, then the kill."""
         self.kill_calls.append((pid, started))
         if self.kill_fails:
-            return False  # taskkill failed: nothing changes
+            return False
         try:
             entry = self.entries([pid]).get(pid)
         except ProcessTableError:
@@ -96,10 +88,10 @@ class FakeTable:
         if entry.started is None:
             return False
         if entry.started != started:
-            return True  # another process has the PID now: it is not touched
+            return True
 
         def end():
-            self.threads[pid] = 0  # ended, but still listed while a handle is held
+            self.threads[pid] = 0
 
         if self.kill_lag:
             self.later(self.kill_lag, end)
@@ -197,8 +189,6 @@ class FakeApp:
 
 
 class Factory:
-    """The COM factory: each call starts a process (new PIDs from ``pids``)."""
-
     def __init__(
         self,
         table,
@@ -213,7 +203,6 @@ class Factory:
     ):
         self.table = table
         self.pids = list(pids)
-        # more new entries at each start: PIDs (40 threads each) or PID -> thread count
         if not isinstance(extra, dict):
             extra = dict.fromkeys(extra, 40)
         self.extra = dict(extra)
@@ -257,8 +246,6 @@ class Clock:
 
 
 class Timers:
-    """A stand-in for threading.Timer that fires only when told to."""
-
     def __init__(self):
         self.made = []
 
@@ -300,8 +287,6 @@ def make_session(table, factory=None, **kw):
 
 
 def hang_then_fail(timers):
-    """A COM call that hangs until the newest timer fires (its kill ends the server)."""
-
     def call(*args):
         timers.made[-1].fire()
         raise ComError("the RPC server is unavailable")
@@ -309,12 +294,11 @@ def hang_then_fail(timers):
     return call
 
 
-# --------------------------------------------------------------------------- the census
 def test_the_census_sorts_every_listed_entry():
     table = FakeTable({1: 12, 2: 0, 3: None})
     c = census(table)
     assert (c.running, c.ended, c.unreadable) == ({1}, {2}, {3})
-    assert set(c.started) == {1, 2}  # 3 has no count, so nothing of it was read
+    assert set(c.started) == {1, 2}
     assert not c.may_start
     assert "PID 1" in c.refusal() and "PID 3" in c.refusal()
 
@@ -346,7 +330,6 @@ def test_an_unreadable_thread_count_counts_as_running():
     assert c.unreadable == set(DEAD) and not c.may_start
 
 
-# --------------------------------------------------------------------------- start
 def test_the_session_starts_beside_ended_entries_and_records_its_own_process():
     table = FakeTable(DEAD)
     factory = Factory(table)
@@ -361,7 +344,7 @@ def test_the_session_starts_beside_ended_entries_and_records_its_own_process():
         "start",
         {"pid": 5001, "started": table.started[5001], "seconds": 0.0},
     )
-    assert table.kill_calls == []  # an ended entry is never touched
+    assert table.kill_calls == []
 
 
 def test_the_time_limits_have_their_defaults_and_must_be_positive():
@@ -416,9 +399,9 @@ def test_ordinary_discovery_never_terminates_the_unrelated_survivor(first_poll):
     def dispatch(prog_id):
         app = factory(prog_id)
         if first_poll == "unreadable server":
-            table.threads[5151] = None  # trace 1: only unrelated 7777 is readable
+            table.threads[5151] = None
         else:
-            table.later(2, lambda: table.leave(5151))  # trace 2: 7777 survives
+            table.later(2, lambda: table.leave(5151))
         return app
 
     session, events = make_session(
@@ -429,7 +412,7 @@ def test_ordinary_discovery_never_terminates_the_unrelated_survivor(first_poll):
     except StartRefused:
         pass
     else:
-        session.quit()  # exposes the wrong fallback kill if startup claimed 7777
+        session.quit()
     assert table.kill_calls == [] and 7777 in table.running()
     assert factory.apps[0].quit_calls == 0
     assert session.own_pid is None and session.app is None
@@ -470,8 +453,8 @@ def test_start_timer_refusal_survives_a_clean_singleton_at_recovery(
         elif first_poll == "missing birth":
             table.started[5151] = None
         else:
-            table.spawn(16716)  # a pre-start ended PID is running beside 5151
-        timers.made[-1].fire()  # trace 3: deadline observes the uncertain census
+            table.spawn(16716)
+        timers.made[-1].fire()
         table.fail_list = table.fail_threads = False
         table.leave(5151)
         table.threads[16716] = 0
@@ -598,7 +581,7 @@ def test_timeout_before_a_late_exclusive_server_leaves_that_server_untouched():
 
     def dispatch(prog_id):
         timers.made[-1].fire()
-        return factory(prog_id)  # positive identification in failed-start recovery
+        return factory(prog_id)
 
     session, events = make_session(table, dispatch, timer=timers)
     with pytest.raises(SessionTimeout, match="nothing was killed"):
@@ -805,7 +788,7 @@ def test_foreign_pid_is_untouchable_if_interrupt_precedes_factory_entry(boundary
     finally:
         sys.settrace(previous)
     if timers.made:
-        timers.made[0].fire()  # a delayed timer may wake after its cancel
+        timers.made[0].fire()
         assert timers.made[0].cancelled
     assert factory.apps == [] and not table.kill_calls and table.running() == {7777}
     assert session.app is None and session.own_pid is None
@@ -985,7 +968,7 @@ def test_interrupt_while_settling_checks_the_original_deadline_once(elapsed, bou
         assert not receipts and "start_timeout" not in events[-1][1]
     completed = list(events)
     timers.made[0].fire()
-    assert events == completed  # no late write to a caller's already closed journal
+    assert events == completed
 
 
 @pytest.mark.parametrize("elapsed", [299.0, 300.0, 301.0])
@@ -1073,7 +1056,7 @@ def test_two_new_processes_leave_the_session_without_a_pid_of_its_own():
     with pytest.raises(StartRefused, match="no single new"):
         session.start()
     assert factory.apps[0].quit_calls == 0 and session.app is None
-    assert table.kill_calls == []  # it kills nothing it cannot call its own
+    assert table.kill_calls == []
     reason = "no single new AspenHysys.exe appeared after the start (new: [5001, 6001])"
     assert ("refused", {"reason": reason, "new": [5001, 6001]}) in events
 
@@ -1089,7 +1072,7 @@ def test_an_unidentified_dispatch_never_enters_quit_or_its_watchdog():
     session, events = make_session(table, factory, timer=timers)
     with pytest.raises(StartRefused):
         session.start()
-    assert len(timers.made) == 1 and timers.made[0].cancelled  # only the start timer
+    assert len(timers.made) == 1 and timers.made[0].cancelled
     assert table.kill_calls == [] and {5001, 6001} <= table.running()
     assert events[-1][0] == "start_failed" and events[-1][1]["pid"] is None
 
@@ -1098,12 +1081,12 @@ def test_a_process_that_never_shows_up_is_not_waited_for_forever():
     table = FakeTable()
 
     def dispatch(prog_id):
-        return FakeApp(table, 0, True)  # no entry appears in the table
+        return FakeApp(table, 0, True)
 
     session, events = make_session(table, dispatch, pid_wait_s=10.0, poll_s=2.0)
     with pytest.raises(StartRefused):
         session.start()
-    assert session._clock.now == 10.0  # it looked for pid_wait_s, then gave up
+    assert session._clock.now == 10.0
     assert table.kill_calls == []
 
 
@@ -1112,7 +1095,7 @@ def test_the_own_pid_is_found_when_it_is_listed_only_after_a_few_looks():
     apps = []
 
     def dispatch(prog_id):
-        table.later(3, lambda: table.spawn(5001))  # listed from the third look on
+        table.later(3, lambda: table.spawn(5001))
         apps.append(FakeApp(table, 5001))
         return apps[-1]
 
@@ -1128,7 +1111,7 @@ def test_the_own_pid_is_found_when_it_is_listed_only_after_a_few_looks():
 def test_a_new_entry_with_no_thread_is_left_out_when_the_own_pid_is_identified():
     table = FakeTable(DEAD)
     timers = Timers()
-    factory = Factory(table, extra={6001: 0})  # appears beside it, with no thread
+    factory = Factory(table, extra={6001: 0})
     session, events = make_session(table, factory, timer=timers)
     session.start()
     assert session.own_pid == 5001
@@ -1137,14 +1120,14 @@ def test_a_new_entry_with_no_thread_is_left_out_when_the_own_pid_is_identified()
         with session.deadline(60.0):
             timers.made[-1].fire()
             raise ComError("the RPC server is unavailable")
-    assert table.killed == [5001] and table.threads[6001] == 0  # never touched
+    assert table.killed == [5001] and table.threads[6001] == 0
 
 
 def test_a_new_entry_with_no_thread_alone_is_not_taken_for_the_own_process():
     table = FakeTable(DEAD)
 
     def dispatch(prog_id):
-        table.spawn(7001, threads=0)  # the only new entry has no thread
+        table.spawn(7001, threads=0)
         return FakeApp(table, 7001)
 
     session, _ = make_session(table, dispatch)
@@ -1203,7 +1186,6 @@ def test_a_second_start_is_refused():
         session.start()
 
 
-# --------------------------------------------------------------------------- a start that fails after the dispatch
 @pytest.mark.parametrize(
     "quit_ends", [True, False], ids=["Quit ends it", "Quit does not"]
 )
@@ -1216,7 +1198,7 @@ def test_an_error_after_the_dispatch_ends_the_own_process_and_is_raised_again(
     with pytest.raises(ComError, match="rejected by callee"):
         session.start()
     assert factory.apps[0].quit_calls == 1
-    assert table.killed == ([] if quit_ends else [5001])  # a kill only after the wait
+    assert table.killed == ([] if quit_ends else [5001])
     assert 5001 not in table.running()
     assert session.app is None and session.own_pid is None
     record = {
@@ -1229,7 +1211,7 @@ def test_an_error_after_the_dispatch_ends_the_own_process_and_is_raised_again(
         record["termination_status"] = "ended_or_already_gone"
     assert events[-1] == ("start_failed", record)
     following, _ = make_session(table, Factory(table, pids=(5002,)))
-    following.start()  # nothing of the failed start is left running
+    following.start()
     assert following.own_pid == 5002
 
 
@@ -1261,7 +1243,7 @@ def test_an_interrupt_during_the_pid_wait_still_ends_the_process_the_start_made(
     apps = []
 
     def dispatch(prog_id):
-        table.later(2, lambda: table.spawn(5001))  # listed only after the first look
+        table.later(2, lambda: table.spawn(5001))
         apps.append(FakeApp(table, 5001))
         return apps[-1]
 
@@ -1290,15 +1272,14 @@ def test_a_start_that_fails_inside_with_leaves_nothing_running():
     assert table.running() == set() and session.own_pid is None
 
 
-# --------------------------------------------------------------------------- the start timer
 def test_dispatch_error_after_start_timeout_preserves_the_unverified_server():
     table = FakeTable(DEAD)
     timers = Timers()
 
     def dispatch(prog_id):
-        table.spawn(5001)  # DispatchEx has started its process, and waits
-        timers.made[-1].fire()  # the start timer goes off while DispatchEx waits
-        raise ComError("the server process ended")  # what the pending call raises
+        table.spawn(5001)
+        timers.made[-1].fire()
+        raise ComError("the server process ended")
 
     session, events = make_session(table, dispatch, timer=timers)
     with pytest.raises(SessionTimeout, match="within 300.0 s"):
@@ -1321,7 +1302,7 @@ def test_the_start_timer_kills_nothing_without_a_single_new_process():
 
     def dispatch(prog_id):
         table.spawn(5001)
-        table.spawn(6001)  # another HYSYS starts at the same moment
+        table.spawn(6001)
         timers.made[-1].fire()
         raise ComError("the server did not register")
 
@@ -1341,7 +1322,7 @@ def test_a_dispatch_that_returns_after_the_start_timer_fired_is_a_timeout():
 
     def dispatch(prog_id):
         app = factory(prog_id)
-        timers.made[-1].fire()  # the timer acted just before DispatchEx returned
+        timers.made[-1].fire()
         return app
 
     session, events = make_session(table, dispatch, timer=timers)
@@ -1363,15 +1344,14 @@ def test_timers_that_go_off_after_their_call_returned_kill_nothing():
     timers = Timers()
     session, events = make_session(table, timer=timers)
     session.start()
-    timers.made[0].fire()  # the start timer, after DispatchEx returned
+    timers.made[0].fire()
     assert table.kill_calls == [] and session.app is not None
     session.quit()
-    timers.made[-1].fire()  # the Quit watchdog, after Quit returned
+    timers.made[-1].fire()
     assert table.kill_calls == []
     assert events[-1] == ("exit", {"quit": True, "killed": False, "pid": 5001})
 
 
-# --------------------------------------------------------------------------- the case
 def test_open_hold_release_save_and_close_use_the_verified_members():
     table = FakeTable()
     factory = Factory(table)
@@ -1391,7 +1371,7 @@ def test_open_hold_release_save_and_close_use_the_verified_members():
         (
             "Open",
             base,
-        ),  # absolute: HYSYS reads a relative path against its own directory
+        ),
         ("Activate", base),
         ("CanSolve", False),
         ("CanSolve", True),
@@ -1429,7 +1409,7 @@ def test_holding_releases_the_solver_when_the_block_raises():
             raise ComError("E_FAIL")
     assert not session.held
     assert factory.apps[0].log[-2:] == [("CanSolve", False), ("CanSolve", True)]
-    session.save_as("copy.hsc")  # the solver is free again
+    session.save_as("copy.hsc")
 
 
 def test_a_deadline_that_fires_inside_holding_ends_in_a_timeout():
@@ -1465,7 +1445,6 @@ def test_case_calls_need_a_started_session_and_an_open_case():
         session.hold()
 
 
-# --------------------------------------------------------------------------- quit
 def test_quit_ends_the_process_without_a_kill():
     table = FakeTable(DEAD)
     factory = Factory(table)
@@ -1479,14 +1458,14 @@ def test_quit_ends_the_process_without_a_kill():
 
 def test_a_process_that_leaves_some_polls_after_quit_is_waited_for_not_killed():
     table = FakeTable(DEAD)
-    factory = Factory(table, quit_lag=3)  # gone from the third look after Quit
+    factory = Factory(table, quit_lag=3)
     session, events = make_session(table, factory, quit_wait_s=90.0, poll_s=2.0)
     session.start()
     before = session._clock.now
     session.quit()
     assert table.kill_calls == []
     assert events[-1] == ("exit", {"quit": True, "killed": False, "pid": 5001})
-    assert session._clock.now - before == 4.0  # two polls, far inside quit_wait_s
+    assert session._clock.now - before == 4.0
 
 
 def test_quit_kills_only_its_own_process_when_it_outlives_the_wait():
@@ -1495,11 +1474,11 @@ def test_quit_kills_only_its_own_process_when_it_outlives_the_wait():
     session, events = make_session(table, factory, quit_wait_s=90.0, poll_s=2.0)
     session.start()
     own = session.own_started
-    table.spawn(7777)  # a HYSYS the user starts meanwhile
+    table.spawn(7777)
     session.quit()
     assert table.kill_calls == [(5001, own)] and table.killed == [5001]
     assert 7777 in table.running()
-    assert session._clock.now >= 90.0  # killed only after the wait
+    assert session._clock.now >= 90.0
     assert events[-1] == ("exit", {"quit": True, "killed": True, "pid": 5001})
 
 
@@ -1513,13 +1492,13 @@ def test_a_quit_that_hangs_is_ended_by_killing_the_own_process():
     seen = []
 
     def hang():
-        timers.made[-1].fire()  # the watchdog fires while Quit is still waiting
-        seen.extend(table.killed)  # the watchdog made the kill, not the wait after Quit
+        timers.made[-1].fire()
+        seen.extend(table.killed)
         raise ComError("the RPC server is unavailable")
 
     factory.apps[0].Quit = hang
     session.quit()
-    assert seen == [5001] and table.killed == [5001]  # its own process, nothing else
+    assert seen == [5001] and table.killed == [5001]
     assert 7777 in table.running()
     assert timers.made[-1].daemon and timers.made[-1].cancelled
     assert events[-1] == (
@@ -1550,7 +1529,7 @@ def test_a_kill_that_fails_at_quit_is_the_error_exit_and_its_record_is_written()
             "error": "PID 5001 is still running 30.0 s after a kill (refused or failed)",
         },
     )
-    assert session.own_pid == 5001 and session.app is None  # kept for another try
+    assert session.own_pid == 5001 and session.app is None
     table.kill_fails = False
     session.quit()
     assert table.killed == [5001] and session.own_pid is None
@@ -1561,7 +1540,7 @@ def test_a_kill_that_fails_at_quit_is_the_error_exit_and_its_record_is_written()
 def test_a_killed_process_that_takes_a_few_looks_to_stop_is_waited_for(path):
     table = FakeTable(DEAD)
     timers = Timers()
-    table.kill_lag = 3  # still running at the first two looks after the kill
+    table.kill_lag = 3
     factory = Factory(table, quit_ends=False)
     session, events = make_session(table, factory, timer=timers)
     session.start()
@@ -1577,7 +1556,7 @@ def test_a_killed_process_that_takes_a_few_looks_to_stop_is_waited_for(path):
             "timeout",
             {"pid": 5001, "seconds": 60.0, "killed": True},
         )
-    assert len(table.kill_calls) == 1  # one kill, then the wait for it to take
+    assert len(table.kill_calls) == 1
     assert table.killed == [5001] and 5001 not in table.running()
 
 
@@ -1593,13 +1572,10 @@ def test_a_table_that_cannot_tell_at_quit_is_the_error_exit(failure):
     event, record = events[-1]
     assert event == "exit" and record["quit"] is True and record["killed"] is False
     assert "30.0 s after a kill" in record["error"]
-    # the kill is made only while its identity can be checked (Get-Process still works
-    # when only tasklist fails)
     assert table.killed == ([5001] if failure == "fail_list" else [])
     assert session._clock.now >= 90.0 + 30.0
 
 
-# --------------------------------------------------------------------------- deadline
 def test_a_call_past_its_deadline_kills_the_own_process_and_ends_in_a_timeout():
     table = FakeTable(DEAD)
     timers = Timers()
@@ -1609,7 +1585,7 @@ def test_a_call_past_its_deadline_kills_the_own_process_and_ends_in_a_timeout():
     table.spawn(7777)
     with pytest.raises(SessionTimeout, match="PID 5001 killed"):
         with session.deadline(60.0):
-            timers.made[-1].fire()  # the solve hangs; the alarm fires
+            timers.made[-1].fire()
             raise ComError("the RPC server is unavailable")
     assert table.killed == [5001] and session.app is None
     assert 7777 in table.running()
@@ -1634,7 +1610,7 @@ def test_an_alarm_that_goes_off_after_the_block_has_ended_kills_nothing():
     session.start()
     with session.deadline(60.0):
         pass
-    timers.made[-1].fire()  # the alarm thread had passed Timer.run's check at cancel()
+    timers.made[-1].fire()
     assert table.kill_calls == [] and session.app is not None
     assert "timeout" not in [e for e, _ in events]
 
@@ -1650,7 +1626,7 @@ def test_the_end_of_a_block_waits_for_a_kill_in_progress():
     def slow_kill(pid, started):
         kills_begun.append(threading.current_thread().name)
         kill_begun.set()
-        time.sleep(0.2)  # taskkill takes a moment
+        time.sleep(0.2)
         done = real_kill(pid, started)
         kills_done.append(threading.current_thread().name)
         return done
@@ -1661,13 +1637,11 @@ def test_the_end_of_a_block_waits_for_a_kill_in_progress():
         with session.deadline(60.0):
             threads.append(threading.Thread(target=timers.made[-1].fire, name="alarm"))
             threads[0].start()
-            assert kill_begun.wait(5.0)  # the alarm thread is inside its kill
-            # the block returns now, while the kill is still running
+            assert kill_begun.wait(5.0)
     except SessionTimeout:
         at_timeout.extend(kills_done)
     threads[0].join(5.0)
-    assert at_timeout == ["alarm"]  # SessionTimeout came only after the alarm's kill
-    # the end of the block waited for that kill and made none of its own
+    assert at_timeout == ["alarm"]
     assert kills_begun == ["alarm"]
     assert table.killed == [5001]
 
@@ -1680,7 +1654,7 @@ def test_a_block_that_returns_after_the_alarm_fired_ends_in_a_timeout():
     session.open("base.hsc")
     with pytest.raises(SessionTimeout, match="PID 5001 killed"):
         with session.deadline(60.0):
-            timers.made[-1].fire()  # the call returns just after the alarm's kill
+            timers.made[-1].fire()
     assert session.app is None and session.case is None
     assert table.killed == [5001]
     assert ("timeout", {"pid": 5001, "seconds": 60.0, "killed": True}) in events
@@ -1733,8 +1707,8 @@ def test_a_deadline_whose_kill_fails_is_the_error_exit_and_its_record_is_written
         with session.deadline(60.0):
             timers.made[-1].fire()
             raise ComError("the RPC server is unavailable")
-    assert not isinstance(caught.value, SessionTimeout)  # no claim that it was killed
-    assert table.kill_calls == [(5001, own), (5001, own)]  # the alarm's, and once more
+    assert not isinstance(caught.value, SessionTimeout)
+    assert table.kill_calls == [(5001, own), (5001, own)]
     assert 5001 in table.running()
     assert events[-1] == (
         "timeout",
@@ -1747,7 +1721,7 @@ def test_a_deadline_whose_kill_fails_is_the_error_exit_and_its_record_is_written
     )
     assert session.app is None and session.own_pid == 5001
     table.kill_fails = False
-    session.quit()  # once a kill works, quit() ends what the deadline could not
+    session.quit()
     assert table.killed == [5001] and session.own_pid is None
     assert events[-1] == ("exit", {"quit": None, "killed": True, "pid": 5001})
 
@@ -1766,7 +1740,6 @@ def test_quit_after_a_timeout_writes_the_exit_record():
     assert table.killed == [5001] and session.own_pid is None
 
 
-# --------------------------------------------------------------------------- restart
 def test_a_restart_after_a_timeout_starts_again_and_reopens_the_case():
     table = FakeTable(DEAD)
     timers = Timers()
@@ -1778,15 +1751,14 @@ def test_a_restart_after_a_timeout_starts_again_and_reopens_the_case():
         with session.deadline(60.0):
             timers.made[-1].fire()
             raise ComError("the RPC server is unavailable")
-    # the killed process stays listed with no thread: an ended entry, not a running one
     assert table.threads[5001] == 0
     case = session.restart()
     assert session.own_pid == 5002 and session.restarts_without_solve == 1
     assert case.path == str(Path("runs/cs4/base.hsc").resolve()) and case.activated
-    assert table.killed == [5001]  # nothing else was killed
+    assert table.killed == [5001]
     record = {"count": 1, "quit": None, "killed": False, "pid": 5001}
     assert ("restart", record) in events
-    reopen = timers.made[-1]  # the reopen ran under its deadline
+    reopen = timers.made[-1]
     assert reopen.seconds == 120.0 and reopen.cancelled
 
 
@@ -1834,9 +1806,9 @@ def test_the_start_check_runs_again_before_a_restart(threads, message):
     table.spawn(7777, threads=threads)
     with pytest.raises(StartRefused, match=message):
         session.restart()
-    assert len(factory.apps) == 1  # no second HYSYS was started
+    assert len(factory.apps) == 1
     assert events[-1][0] == "refused"
-    assert table.kill_calls == []  # its own process quit; 7777 is never touched
+    assert table.kill_calls == []
     assert session.app is None and session.own_pid is None
     assert session.restarts_without_solve == 1
 
@@ -1879,7 +1851,7 @@ def test_a_restart_after_a_timeout_is_refused_beside_a_foreign_hysys():
         with session.deadline(60.0):
             timers.made[-1].fire()
             raise ComError("the RPC server is unavailable")
-    assert table.threads[5001] == 0  # its own killed process, listed as ended
+    assert table.threads[5001] == 0
     table.spawn(7777)
     with pytest.raises(StartRefused, match=r"is running \(PID 7777\)"):
         session.restart()
@@ -1906,7 +1878,7 @@ def test_a_reopen_that_hangs_ends_in_a_timeout_and_counts_toward_the_limit():
     timers = Timers()
 
     def hang_on_reopen(app):
-        if app.pid != 5001:  # every HYSYS a restart starts hangs in its reopen
+        if app.pid != 5001:
             app.SimulationCases.Open = hang_then_fail(timers)
 
     factory = Factory(table, on_app=hang_on_reopen)
@@ -1917,7 +1889,7 @@ def test_a_reopen_that_hangs_ends_in_a_timeout_and_counts_toward_the_limit():
         pid = 5001 + n
         with pytest.raises(SessionTimeout, match=rf"within 120.0 s: PID {pid} killed"):
             session.restart()
-        assert table.killed == list(range(5002, pid + 1))  # only the new process
+        assert table.killed == list(range(5002, pid + 1))
         assert session.restarts_without_solve == n
     with pytest.raises(RestartLimit):
         session.restart()
@@ -1945,7 +1917,6 @@ def test_a_restart_whose_quit_hangs_records_the_watchdogs_kill():
     ) in events
 
 
-# --------------------------------------------------------------------------- a reused PID
 @pytest.mark.parametrize("path", ["quit", "deadline", "restart"])
 def test_a_pid_that_windows_hands_to_another_hysys_is_never_killed(path):
     table = FakeTable(DEAD)
@@ -1955,7 +1926,6 @@ def test_a_pid_that_windows_hands_to_another_hysys_is_never_killed(path):
     session.start()
     session.open("base.hsc")
     own = session.own_started
-    # the session's HYSYS crashes, and Windows hands its PID to a HYSYS the user starts
     table.leave(5001)
     other = table.spawn(5001)
     assert other != own
@@ -1982,11 +1952,10 @@ def test_a_pid_that_windows_hands_to_another_hysys_is_never_killed(path):
     else:
         with pytest.raises(StartRefused, match=r"is running \(PID 5001\)"):
             session.restart()
-    assert table.killed == []  # the other HYSYS is never hit
+    assert table.killed == []
     assert table.threads[5001] == 40 and table.started[5001] == other
 
 
-# --------------------------------------------------------------------------- the context manager
 def test_the_context_manager_quits_after_the_block():
     table = FakeTable(DEAD)
     factory = Factory(table)
@@ -2008,7 +1977,6 @@ def test_the_context_manager_quits_when_the_block_raises():
     assert factory.apps[0].quit_calls == 1 and session.own_pid is None
 
 
-# --------------------------------------------------------------------------- the real table
 class Done:
     def __init__(self, out="", code=0):
         self.stdout, self.returncode = out.encode("mbcs"), code
@@ -2059,7 +2027,7 @@ def test_the_windows_table_makes_probe_13s_calls(monkeypatch):
     assert calls[0] == ["tasklist", "/FI", "IMAGENAME eq AspenHysys.exe", "/FO", "CSV"]
     assert calls[1][:4] == ["powershell", "-NoProfile", "-NonInteractive", "-Command"]
     assert "Threads.Count" in calls[1][4] and "StartTime.ToFileTimeUtc()" in calls[1][4]
-    assert calls[2] == calls[1]  # the kill reads the identity first, in the same call
+    assert calls[2] == calls[1]
     assert calls[3] == [
         "taskkill",
         "/F",
@@ -2182,14 +2150,14 @@ def test_a_pid_that_get_process_does_not_report_stays_unreadable(
 ):
     def run(command, **kwargs):
         if command[0] == "tasklist":
-            return Done(TASKLIST_ROWS)  # lists 16716 and 24848
+            return Done(TASKLIST_ROWS)
         if command[0] == "powershell":
             return Done(out)
         raise AssertionError(command)
 
     monkeypatch.setattr(subprocess, "run", run)
     table = WindowsProcessTable()
-    assert set(table.entries(DEAD)) == set(DEAD) - unreadable  # no count, not 0
+    assert set(table.entries(DEAD)) == set(DEAD) - unreadable
     c = census(table)
     assert c.unreadable == unreadable and not c.may_start
     dispatched = []
@@ -2200,9 +2168,6 @@ def test_a_pid_that_get_process_does_not_report_stays_unreadable(
 
 
 class FakeWindows:
-    """``subprocess.run`` for tasklist, the Get-Process call and taskkill, over
-    PID -> (thread count, start time)."""
-
     def __init__(self, procs):
         self.procs = dict(procs)
         self.calls = []
@@ -2268,11 +2233,11 @@ def test_the_session_over_the_real_table_kills_only_its_own_process(
     session, events = make_session(WindowsProcessTable(), dispatch)
     session.start()
     assert (session.own_pid, session.own_started) == (5001, START)
-    windows.procs[7777] = (25, START + 10)  # a HYSYS the user starts meanwhile
+    windows.procs[7777] = (25, START + 10)
     if not tasklist_fails:
         session.quit()
         assert events[-1] == ("exit", {"quit": True, "killed": True, "pid": 5001})
-    else:  # fails closed: the end of its own process cannot be seen
+    else:
         windows.fail["tasklist"] = subprocess.TimeoutExpired("tasklist", 60.0)
         with pytest.raises(SessionError, match="could not be listed"):
             session.quit()
@@ -2281,11 +2246,7 @@ def test_the_session_over_the_real_table_kills_only_its_own_process(
     assert windows.procs[7777] == (25, START + 10) and windows.procs[5001][0] == 0
 
 
-# --------------------------------------------------------------------------- re-verification of 2026-11-27
-# Two cases the re-verifiers found that no earlier test reached.
 def test_a_restart_whose_own_start_check_cannot_list_is_refused_before_any_dispatch():
-    # the listing works while the old process is ended and fails only at the restart's
-    # own start check: decision 16 fails closed there too, so no second HYSYS starts
     table = FakeTable(DEAD)
     factory = Factory(table)
     session, _ = make_session(table, factory)
@@ -2301,14 +2262,11 @@ def test_a_restart_whose_own_start_check_cannot_list_is_refused_before_any_dispa
     session.start = start_with_a_failing_listing
     with pytest.raises(SessionError, match="could not be listed"):
         session.restart()
-    assert len(factory.apps) == 1  # DispatchEx was not called again
+    assert len(factory.apps) == 1
     assert table.listings > 0
 
 
 def test_quit_on_a_running_process_whose_start_time_cannot_be_read_is_the_error_exit():
-    # the own process still runs after Quit, and its start time can no longer be read:
-    # it counts as running (decision 16 fails closed), the kill cannot check the
-    # identity, and the session ends in the error exit instead of reporting it ended
     table = FakeTable(DEAD)
     factory = Factory(table, quit_ends=False)
     session, _ = make_session(table, factory)
@@ -2317,4 +2275,4 @@ def test_quit_on_a_running_process_whose_start_time_cannot_be_read_is_the_error_
     table.started[own] = None
     with pytest.raises(SessionError):
         session.quit()
-    assert table.threads[own] and own not in table.killed  # never killed blind
+    assert table.threads[own] and own not in table.killed

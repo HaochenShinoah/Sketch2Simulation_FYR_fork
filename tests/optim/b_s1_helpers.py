@@ -83,7 +83,6 @@ def crop_script(
     overhead_vapour: bool = True,
     extra_lines: tuple[str, ...] = (),
 ) -> str:
-    """The stand-in's generated script, with optional changes for a test."""
     lines = [SCRIPT_HEAD, "units = {}"]
     lines += [
         f"add_unit({k!r}, {n!r}, TYPES[{t!r}])" for k, n, t in (*UNITS, *extra_units)
@@ -128,7 +127,6 @@ def _ends() -> dict[str, dict[str, Any]]:
 
 
 def crop_ir() -> tuple[dict, dict]:
-    """``step7_unit_view.json`` and ``step9_topology.json`` of the stand-in build."""
     ends = _ends()
     view = []
     topology: dict[str, Any] = {"units": {}, "energy": []}
@@ -184,13 +182,9 @@ def crop_ir() -> tuple[dict, dict]:
 
 
 FOLDED = {"S19": ("overhead", "V-104"), "S_DIST": ("unknown", "P-102A/B")}
-"""The column's outlets the fork leads through its folded overhead system, as in the
-cs4 build's IR (``tests/optim/fixtures/cs4/step7_unit_view.json``): the drum gas leaves
-by the reflux drum, the top product by the reflux pump."""
 
 
 def _fold_overhead(entry: dict[str, Any]) -> None:
-    """The fork's ``hysys_overrides`` on the column, in the shape of the cs4 build's IR."""
     for stream in entry["streams_out"]:
         if stream["id"] in FOLDED:
             stream["connect_point"], stream["integrated_via"] = FOLDED[stream["id"]]
@@ -226,7 +220,6 @@ COLUMN_PORTS = {
 def crop_inventory(
     package: str = "Peng-Robinson", components=("Benzene", "Toluene", "Ethane")
 ) -> dict:
-    """The stand-in build as ``StandinHysys`` holds it (``standin_fork_case.json``'s form)."""
     operations = []
     for key, name, kind in UNITS:
         feeds = [NAMES[s] for u, s, r in CONNECTIONS if u == key and r.endswith("_in")]
@@ -272,7 +265,6 @@ def crop_inventory(
 
 
 def crop_columns(trays: int = 10, feed_stage: int = 5) -> dict:
-    """``StandinHysys``'s ``columns`` for the stand-in column (the template's specs)."""
     from .standin_fork_build import TEMPLATE_SPECS
 
     return {
@@ -290,9 +282,6 @@ def crop_columns(trays: int = 10, feed_stage: int = 5) -> dict:
             "pressures_kPa": [None, None],
         }
     }
-
-
-# -- the stub of case_basis (signatures of C-CB's note; numbers of the stub) -------------------
 
 
 @dataclass(frozen=True)
@@ -363,14 +352,12 @@ class StubReflux:
 def _stub_default_reflux(
     alpha: float, x_feed: float, x_distillate: float
 ) -> StubReflux:
-    """Made-up arithmetic with C-CB's signature (not Underwood's)."""
     _STUB_CALLS.append(("default_reflux", alpha, x_feed, x_distillate))
     r_min = 1.0 / (alpha - 1.0)
     return StubReflux(alpha / 2.0, r_min, 1.3 * r_min)
 
 
 def _stub_alpha(tb_light: float, tb_heavy: float, pressure: float) -> float:
-    """Made-up arithmetic with C-CB's signature (not the Trouton estimate)."""
     _STUB_CALLS.append(("alpha_from_boiling_points", tb_light, tb_heavy, pressure))
     return 1.0 + (tb_heavy - tb_light) / 50.0
 
@@ -384,12 +371,7 @@ STUB_CASE_BASIS = SimpleNamespace(
 )
 
 
-# -- the command's stand-in (``spec_loop.__main__.Hooks``) -----------------------------------
-
-
 def write_crop_build(folder, image, log, **changes) -> None:
-    """The fork stage of the stand-in: the generated script, the built case and the IR;
-    and, in place of stage basis, the crop's bench basis block."""
     import json as _json
 
     folder.fork_output_dir.mkdir(parents=True, exist_ok=True)
@@ -406,13 +388,11 @@ def write_crop_build(folder, image, log, **changes) -> None:
     (folder.fork_log_dir / "step9_topology.json").write_text(
         _json.dumps(topology), encoding="utf-8"
     )
-    write_crop_basis(folder)  # the stand-in chain has no stage basis: its bench block
+    write_crop_basis(folder)
     log("stand-in fork build", {"image": str(image)})
 
 
 def crop_world(**options):
-    """D0's stand-in HYSYS holding the crop-shaped build, and a session factory on it
-    that hands the command an unstarted session."""
     from sketch2sim.optim.hysys import HysysSession
 
     from .standin_fork_build import StandinHysys
@@ -437,9 +417,6 @@ BENCH_BASIS_RUN_ID = "20261202T000000Z-bench0"
 
 
 def crop_basis_block(sheet_path=None) -> dict:
-    """A bench basis block of the crop, in the form of ``STRUCTURE.md`` 4.3, made from the
-    hand sheet ``oracle2/answers.json`` (bench: ``STRUCTURE.md`` section 10). It stands in
-    for stage ``basis`` (B-S2) in the stand-in chain; the chain never reads it."""
     from pathlib import Path as _Path
 
     from sketch2sim.optim.completion_exec import ENERGY_PORT_TYPES
@@ -468,8 +445,6 @@ def crop_basis_block(sheet_path=None) -> dict:
         "block": {
             "property_package": {"fluid_package": "Basis-1", "to": sheet.package},
             "substitute_units": [],
-            # code's part (STRUCTURE.md 4.3), as B-S2's basis agent makes it: each unit
-            # whose type after substitution takes an energy stream, in the build's order
             "energy_streams": [
                 {"unit_id": key}
                 for key, _, kind in UNITS
@@ -492,7 +467,6 @@ def crop_basis_block(sheet_path=None) -> dict:
 
 
 def write_crop_basis(folder, block=None, run_id=BENCH_BASIS_RUN_ID):
-    """``basis/<run_id>/basis_block.json`` in a run folder (the stand-in of stage basis)."""
     import json as _json
 
     path = folder.path / "basis" / run_id / "basis_block.json"

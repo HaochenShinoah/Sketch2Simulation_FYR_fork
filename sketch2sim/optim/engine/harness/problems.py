@@ -23,7 +23,6 @@ __all__ = [
 OBJECTIVE_ID = "f"
 SLACK_ID = "g"
 BASE_U = 0.25
-"""The base point's unit coordinate in every dimension (point 14)."""
 
 CRASH_RADIUS: dict[tuple[str, float], float] = {
     ("branin", 0.2): 0.5055,
@@ -31,7 +30,6 @@ CRASH_RADIUS: dict[tuple[str, float], float] = {
     ("hartmann6", 0.2): 0.8093,
     ("hartmann6", 0.5): 0.7015,
 }
-"""r_c for a crash share of 20 % and 50 % (point 14; Monte Carlo, 2 x 10^6 points)."""
 
 _BRANIN_Z = np.array([math.pi, 2.275])
 _HARTMANN6_Z = np.array(HARTMANN6.minimizers[0])
@@ -40,13 +38,6 @@ _ZERO_U0 = 0.6
 
 @dataclass(frozen=True)
 class Outcome:
-    """One evaluation: crashed, or the objective with the signed and scaled slack.
-
-    A problem with several slacks gives them by id in ``slacks`` and ``scaled_slacks``
-    (an empty pair for an unconstrained problem), and one with several objectives gives
-    them by id in ``objectives``; the single fields then stay ``None``.
-    """
-
     crashed: bool
     objective: float | None = None
     slack: float | None = None
@@ -56,13 +47,11 @@ class Outcome:
     objectives: Mapping[str, float] | None = None
 
     def slack_maps(self) -> tuple[dict[str, float], dict[str, float]]:
-        """The signed and the scaled slacks by id."""
         if self.slacks is not None:
             return dict(self.slacks), dict(self.scaled_slacks or {})
         return {SLACK_ID: self.slack}, {SLACK_ID: self.scaled_slack}
 
     def metrics(self) -> dict[str, float]:
-        """The row's ``metrics`` block: every objective by id."""
         if self.objectives is not None:
             return dict(self.objectives)
         return {OBJECTIVE_ID: self.objective}
@@ -70,8 +59,6 @@ class Outcome:
 
 @dataclass(frozen=True)
 class HarnessProblem:
-    """A minimized analytic problem with one measurable constraint and a crash region."""
-
     name: str
     base: AnalyticProblem
     slack: Callable[[np.ndarray, np.ndarray], float]
@@ -84,7 +71,6 @@ class HarnessProblem:
         return self.base.dim
 
     def spec(self) -> SearchSpec:
-        """The search spec: x1..xd on the problem's box, initial at :data:`BASE_U`."""
         base_x = self.base.from_unit(np.full(self.dim, BASE_U))
         candidates = tuple(
             Candidate(f"x{i + 1}", lo, up, float(base_x[i]), True)
@@ -102,7 +88,6 @@ class HarnessProblem:
         )
 
     def evaluate(self, x: np.ndarray) -> Outcome:
-        """The outcome at x (the problem's own units)."""
         x = np.asarray(x, dtype=float)
         u = self.base.to_unit(x)
         if self.crashes(u):
@@ -209,13 +194,9 @@ HARNESS_PROBLEMS: dict[str, HarnessProblem] = {
         ),
     )
 }
-"""The single-objective harness problems by name (0 % cases have no optimum: nan)."""
 
 
 def all_problems() -> dict[str, object]:
-    """Every harness problem by name: the problems of this module, then those of the
-    harness modules that add their own (Williams-Otto, the CSTR PID problem, the
-    multi-objective problems), each imported here only when it exists."""
     import importlib
 
     found: dict[str, object] = dict(HARNESS_PROBLEMS)

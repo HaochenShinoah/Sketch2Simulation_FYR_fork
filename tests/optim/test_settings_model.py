@@ -17,7 +17,6 @@ def problems_after(path, edit) -> list[str]:
 
 
 CASES = {
-    # units
     "unit not allowed": (
         lambda wb: wb.set("run", "production_target", "t/d", column="unit"),
         "unit 't/d' is not allowed",
@@ -26,7 +25,6 @@ CASES = {
         lambda wb: wb.set("run", "operating_hours", None, column="unit"),
         "unit missing",
     ),
-    # ranges: the workbook's min / max and the hard limits
     "below the row's min": (
         lambda wb: (
             wb.set("optimizer", "solve_budget", 50, column="min"),
@@ -51,7 +49,6 @@ CASES = {
         lambda wb: wb.set("run", "production_target", 0),
         "must be > 0",
     ),
-    # relations
     "n_dep above n_life": (
         lambda wb: wb.set("economics", "n_dep", 12),
         "n_dep 12 exceeds n_life 10",
@@ -70,7 +67,6 @@ CASES = {
         ],
         "the three weights are all zero",
     ),
-    # run name
     "reserved run name": (
         lambda wb: wb.set("run", "run_name", "CON"),
         "not a valid Windows folder name",
@@ -79,7 +75,6 @@ CASES = {
         lambda wb: wb.set("run", "run_name", "cs4/v12"),
         "cannot name a folder",
     ),
-    # utilities: the price method is fixed per row
     "price method changed": (
         lambda wb: wb.set_wide(
             "tbl_utilities",
@@ -123,7 +118,6 @@ CASES = {
         lambda wb: wb.clear_row("tbl_utilities", {"utility": "Refrigeration"}),
         "the row 'Refrigeration' is missing",
     ),
-    # heating-value bases
     "per-GJ fuel price without basis": (
         lambda wb: wb.set_wide(
             "tbl_prices", {"material": "natural_gas"}, "heating_value", None
@@ -142,12 +136,10 @@ CASES = {
         ),
         "fuel factors are global",
     ),
-    # one region across prices and grid emission factors
     "region without a grid factor": (
         lambda wb: wb.set("run", "region", "UK"),
         "no grid_electricity row for region 'UK'",
     ),
-    # wide-table choices and limits
     "price role misspelled": (
         lambda wb: wb.set_wide(
             "tbl_prices", {"material": "natural_gas"}, "role", "fuels"
@@ -189,7 +181,6 @@ def test_resolved_radius_with_the_wrong_type_reports_its_field(cs4_workbook, key
 
 
 def test_a_blank_run_name_is_refused(template_copy):
-    """Decided 2026-11-12: C0 refuses a blank run_name; the shipped template is refused."""
     with pytest.raises(SettingsError) as info:
         load_settings(template_copy)
     problems = [str(p) for p in info.value.problems]
@@ -220,7 +211,6 @@ def test_rows_of_another_region_are_left_out(cs4_workbook):
     assert loaded.data["prices"]["natural_gas"]["region"] == "US"
     assert loaded.data["prices"]["natural_gas"]["value"] != 9.99
     assert loaded.data["emissions"]["grid_electricity"]["region"] == "US"
-    # left out by design, but listed, so a misspelt region does not vanish silently
     assert len(loaded.left_out) == 2
     assert all("of region 'UK'" in line for line in loaded.left_out)
 

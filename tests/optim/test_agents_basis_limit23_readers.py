@@ -20,9 +20,8 @@ from tests.optim.test_agents_a1 import run as run_a1
 pytestmark = pytest.mark.usefixtures("no_live_llm")
 
 TRAYS_READ = "tray_section|COL-1/Main Tower|NumberOfTrays|stages"
-"""The base read of the made-up column's tray section in ``test_agents_a1.py``."""
 
-SETTINGS = {  # made-up rows in the long form of settings_resolved.json
+SETTINGS = {
     "sizing": {
         "tray_efficiency_distillation": {"value": 0.5, "unit": "-"},
         "tray_efficiency_absorption": {"value": 0.5, "unit": "-"},
@@ -31,11 +30,8 @@ SETTINGS = {  # made-up rows in the long form of settings_resolved.json
         "column_bottom_allowance_m": {"value": 2.0, "unit": "m"},
     }
 }
-SIEVE_TRAYS = {"form": "sieve_trays", "F_BM": 1.5, "F_BM0": 1.0}  # made-up factors
+SIEVE_TRAYS = {"form": "sieve_trays", "F_BM": 1.5, "F_BM0": 1.0}
 NO_PRESSURE = {"usable_factor": None, "disposition": "not_applicable", "reason": None}
-
-
-# -- D0's conversion ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -53,18 +49,12 @@ def test_d0_converts_a_count_outside_the_range_into_its_tray_section(count, feed
 
 
 def test_the_edge_of_the_rule_on_the_chains_own_conversion():
-    """The least theoretical count that the stage takes is 3 behind a total condenser and 4
-    behind a partial one (a tray section of :data:`basis_agent.MIN_TRAYS` = 2 trays); one
-    below gives 1 tray. On the trays basis the count is the tray section."""
     seam = ba.load_seam()
     assert ba.MIN_TRAYS == 2
-    assert seam.stage_range == (10, 100)  # the agent's own range does not change
+    assert seam.stage_range == (10, 100)
     theoretical = [(3, False), (2, False), (4, True), (3, True), (150, False), (5, True)]
     assert [ba.tray_section(seam, n, "theoretical", p) for n, p in theoretical] == [2, 1, 2, 1, 149, 3]
     assert [ba.tray_section(seam, n, "trays", True) for n in (2, 1, 150)] == [2, 1, 150]
-
-
-# -- A1's held structural entry ------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -90,9 +80,6 @@ def test_a1_holds_the_tray_section_of_a_count_outside_the_range(tmp_path, trays,
     assert check_bounds(file) == ()
     (held,) = file.structural_tier
     assert (held.lower, held.initial, held.upper) == (float(lower), float(trays), float(upper))
-
-
-# -- the tray count in the column's cost ---------------------------------------------------------
 
 
 @pytest.mark.parametrize(

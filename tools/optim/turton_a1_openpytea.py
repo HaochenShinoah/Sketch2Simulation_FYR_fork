@@ -11,7 +11,6 @@ Panji Tamarona; the notice is in sketch2sim/optim/settings/THIRD_PARTY_NOTICES.m
 
 OPENPYTEA_COMMIT = "f863c507377b0c4308041d1604be6ed3678f1aec"
 
-# (category, type, size basis, size unit, s_min, s_max, K1, K2, K3)
 TURTON_A1 = [
     (
         "Agitators, blenders, & mixers",

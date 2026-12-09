@@ -11,17 +11,16 @@ from .variables import Variable, VariablesFile
 
 
 class StudyControlError(ValueError):
-    """The full-study input or held evidence cannot authorize these writes."""
+    pass
 
 
 COLUMN = "T-101 Benzene Column"
 SECTION = COLUMN + "/Main Tower"
 TEE = "Tee from C-101AB"
-BRANCHES = ("Recycle Gas", "Quench Gas")  # S5, S7
+BRANCHES = ("Recycle Gas", "Quench Gas")
 FEED = "Column Feed"
 SPECS = ("Benzene Purity", "Benzene Recovery", "Condenser Temperature")
 QUENCH_BASE = 0.05315697529323684
-# X72's full-study domain; each operating point still comes from the bound VariablesFile.
 DOMAIN = MappingProxyType(
     {
         "H101_Tout": (575.0, 650.0, "C"),
@@ -47,12 +46,6 @@ def _number(value: object) -> bool:
 
 
 def condenser_target(top_kpa: float) -> float:
-    """Constant benzene Psat(T)/P, anchored to 80 C and 250 kPa absolute.
-
-    Crowl and Louvar, Chemical Process Safety, 4th ed., Appendix C (Himmelblau,
-    7th ed., p. 1057). The original ln(mmHg) fit uses kelvin from 280 to 377.
-    Taking a pressure ratio cancels its prefactor and pressure-unit conversion.
-    """
     if not _number(top_kpa) or not 175 <= top_kpa <= 325:
         raise StudyControlError("T-101 top pressure is outside 175–325 kPa absolute")
     kelvin = 52.36 + 2788.51 / (2788.51 / (353.15 - 52.36) - math.log(top_kpa / 250))
@@ -63,8 +56,6 @@ def condenser_target(top_kpa: float) -> float:
 
 @dataclass(frozen=True)
 class Handle:
-    """Named study object, quantity and unit; the port maps it to a verified call."""
-
     subject: str
     member: str
     unit: str
@@ -108,8 +99,6 @@ COND_STAGE = Handle(COND_GOAL.subject, "SpecifiedStage.Name", "name")
 
 @dataclass(frozen=True, eq=False)
 class StudyAttempt:
-    """One case opening and solve attempt. Even equal coordinates get a fresh identity."""
-
     catalogue: VariablesFile
     x: Mapping[str, float]
     stages: int
@@ -148,7 +137,6 @@ class StudyAttempt:
             raise StudyControlError(
                 "the structural case needs 24–40 theoretical T-101 stages"
             )
-        # Reject even a plausible member on the wrong stream, operation or branch.
         primary = {
             "H101_Tout": (
                 "stream",
@@ -229,8 +217,6 @@ class StudyAttempt:
 
 @dataclass(frozen=True)
 class Reading:
-    """A port records the actual handle, unit, phase and attempt at acquisition."""
-
     attempt: StudyAttempt
     phase: str
     handle: Handle
@@ -244,11 +230,8 @@ class Reading:
 
 
 class ControlPort(Protocol):
-    """Return missing measurement evidence; propagate actual session, crash and timeout errors."""
-
     @property
     def attempt(self) -> StudyAttempt:
-        """The attempt bound to the current opening of the case, including a G2 rung."""
         ...
 
     def read(self, attempt: StudyAttempt, phase: str, handle: Handle) -> Reading: ...
@@ -304,7 +287,6 @@ def _connections(attempt: StudyAttempt):
         SEPARATOR_PRODUCTS: lambda v: _names(
             v, tuple(h.subject for h in OUTLETS), ordered=False
         ),
-        # The full-study T-101 specification targets from the staged manifest.
         PURITY_DRAW: lambda v: v == "Benzene Product",
         RECOVERY_DRAW: lambda v: v == "Benzene Product",
         PURITY_COMPONENTS: lambda v: _names(v, ("Benzene",)),
@@ -348,11 +330,6 @@ class Command:
 
 
 def apply_held(attempt: StudyAttempt, port: ControlPort) -> Command:
-    """Check fresh topology and inlet, delegate all nine primary writes, then write the three derived targets.
-
-    The caller already holds the solver under its deadline. write_primary uses the
-    ordinary E1 handle setter once. In particular the quench tee receives (1−q, q).
-    """
     if port.attempt is not attempt:
         raise StudyControlError(
             "the port is bound to another case opening or solve attempt"
@@ -386,13 +363,6 @@ def apply_held(attempt: StudyAttempt, port: ControlPort) -> Command:
 
 @dataclass(frozen=True)
 class TrayPressureSource:
-    """The integration owner supplies an independently qualified getter for this actual attachment.
-
-    Its evidence must establish both the native unit and stage mapping under a
-    settled solve. No native implementation is registered here. P2's held raw
-    array does not establish such a mapping.
-    """
-
     section: str
     feed: str
     stages: int
@@ -404,16 +374,12 @@ class TrayPressureSource:
 
 @dataclass(frozen=True)
 class Readback:
-    """Raw observations and numeric residuals, in their stated engineering units."""
-
     attempt: StudyAttempt
     observations: Mapping[Handle, Reading]
     problems: Mapping[Handle, str]
-    # Observed minus requested. None denotes unavailable comparable evidence.
     residuals: Mapping[Handle, float | None]
     observed_quench_fraction: float | None
     quench_fraction_residual: float | None
-    # From the settled inlet and drop, independent of both observed outlet pressures.
     inlet_minus_drop_minus_target_kpa: float | None
     receiving_kpa: float | None
     feed_minus_receiving_kpa: float | None
@@ -425,11 +391,6 @@ class Readback:
 def inspect_settled(
     command: Command, port: ControlPort, *, tray: TrayPressureSource | None = None
 ) -> Readback:
-    """Read evidence for the same attempt after quiescence; no write, solve or substitution.
-
-    A valid signed pressure gap can be reported independently of a failed control
-    target. Each nonzero target residual remains visible with no inferred tolerance.
-    """
     attempt = command.attempt
     if port.attempt is not attempt:
         raise StudyControlError(
@@ -499,7 +460,6 @@ def inspect_settled(
         DROP: command.separator_drop_kpa,
         **dict.fromkeys(OUTLETS, command.separator_target_kpa),
     }
-    # An active spec can still be attached to an unintended draw, component or stage.
     targets = {
         PURITY: (ACTIVE, PURITY_DRAW, PURITY_COMPONENTS),
         RECOVERY: (ACTIVE, RECOVERY_DRAW, RECOVERY_COMPONENTS),

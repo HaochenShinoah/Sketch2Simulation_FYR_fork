@@ -31,20 +31,11 @@ SOURCE_FILES = (
 
 @pytest.fixture(autouse=True)
 def bench_costing_registered():
-    """Each test of this file starts with the bench costing registered, the state that the
-    whole suite gives it (its collection imports `metrics_engine` through other files) and that
-    a bench search has before its first row (amendment 40, 40.3, item 4, A-S2's point). E1's
-    search label comes from the costing registered in the process (amendment 19, 19.3, D2), and
-    F2's bench report imports `scenario_run`, which imports `metrics_engine` and registers it.
-    A search made in the test's own process (`test_finish_and_repeat_stopped_e3`) would
-    otherwise take its label before the registration and F2's check after it when this file
-    runs alone. The command's own process starts with nothing registered: guard (ii) of 38.2."""
     from sketch2sim.optim import metrics_engine  # noqa: F401  (registers on its first import)
 
 
 @pytest.fixture
 def stored(tmp_path, monkeypatch, cs4_workbook):
-    """Actual frozen C0 snapshot and real E3 loop; SaveAs writes inert test bytes."""
     for cache in (
         "TORCH_EXTENSIONS_DIR",
         "TORCHINDUCTOR_CACHE_DIR",
@@ -69,8 +60,6 @@ def stored(tmp_path, monkeypatch, cs4_workbook):
             feasible=count,
             budget=budget,
         )
-        # E2-shaped observations are attached at the test ledger producer. The
-        # workflow must use those frozen unit costs and the cited price row.
         append = case.ledger.append
 
         def append_costed(row):
@@ -229,7 +218,6 @@ def test_cli_reports_the_estimate_used_by_f2(stored, tmp_path, capsys, status):
             estimate,
         )
 
-    # A rerender must use the register F2 has already frozen for this search.
     register_path = case.run_folder.path / "modelling_register.json"
     write_json_atomic(register_path, {**frozen_register, "entries": []})
     assert workflow.main([str(case.folder), "--run-id", case.run_id]) == 0
@@ -256,7 +244,6 @@ def test_cli_reports_the_estimate_used_by_f2(stored, tmp_path, capsys, status):
         )
     if status == "verified":
         assert "unavailable" not in note
-        # The signed receipt remains on disk, but its comparison used other weights.
         updated = copy.deepcopy(case.settings)
         updated["run"]["weights"]["co2e_kg_t"]["value"] = 8.0
         updated["sha256"] = settings_sha256(updated)
@@ -293,12 +280,6 @@ def test_early_budget_and_reopened_search_are_distinct(stored):
 
 
 def test_weight_only_cli_uses_named_c0_snapshot_for_legacy_record(stored, monkeypatch):
-    # amendment 38, 38.2 (ii): the bench costing is registered before the record is made, as a
-    # bench search registers it before its first row, so that the command, whose fresh process
-    # starts with no costing registered, must load the bench report's modules before its first
-    # identity, in any order of the tests (E1's search label comes from the costing registered
-    # in the process: amendment 19, 19.3, D2). The file's fixture registers it too; this line
-    # keeps the test's own point wherever the test runs.
     from sketch2sim.optim import metrics_engine  # noqa: F401  (registers on its first import)
 
     case = stored(count=2)
@@ -324,8 +305,6 @@ def test_weight_only_cli_uses_named_c0_snapshot_for_legacy_record(stored, monkey
     case.register_settings(later, "presentation")
     source = hashes(case.folder)
     monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")
-    # An isolated subprocess has no E1 port. Only the module's positional folder and
-    # --run-id are supplied; the cwd stays the project root, as in the documented command.
     command = [
         sys.executable,
         "-B",
@@ -595,8 +574,6 @@ def test_interrupted_f2_report_can_be_retried_from_the_same_costed_ledger(
     stored, monkeypatch
 ):
     case = stored()
-    # The normal F2 publisher stages a bundle and replaces its files in order.
-    # Fail on report.md, after the earlier target files have been installed.
     from sketch2sim.optim import nominal_report
 
     replace = nominal_report.os.replace

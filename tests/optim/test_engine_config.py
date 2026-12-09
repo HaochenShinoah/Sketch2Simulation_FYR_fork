@@ -34,7 +34,6 @@ from sketch2sim.optim.engine.designs import MORRIS_DELTA, Trajectory
 from sketch2sim.optim.engine.screening import Metric, ScreeningResult, screen
 from sketch2sim.optim.engine.space import Candidate, ObjectiveSpec, SearchSpec
 
-# Use the approved example itself so the production serializer cannot track a stale copy.
 _SCHEMA_PATH = (
     Path(__file__).resolve().parents[2] / "docs/optimization/MANIFEST_SCHEMAS.md"
 )
@@ -53,12 +52,8 @@ EMPTY_PHASE_0 = "phase 0 empty (harness): every searched candidate kept"
 
 
 def _suspected(why: str) -> pytest.MarkDecorator:
-    """A case this file's author found as a suspected bug, fixed in the module since:
-    the mark expects no failure any more (it never skips)."""
     return pytest.mark.skipif(False, reason=f"fixed: {why}")
 
-
-# -- settings ----------------------------------------------------------------------
 
 SHIPPED = {"solve_budget": 400, "morris_r": 10, "sobol_factor": 2}
 SHIPPED |= {"hv_plateau_pct": 1.0, "hv_window": 30, "seed": 0}
@@ -88,7 +83,6 @@ def _parent(settings, path):
 
 
 def _settings(**values):
-    """The optimizer block as ``settings_resolved.json`` holds it: C0's leaves."""
     settings = {"run": {"run_name": {"value": "cs4", "unit": None, **META}}}
     timeout = {"value": 60.0, "unit": "s", **META}
     settings["optimizer"] = {"stopping": {}, "eval_timeout_s": timeout}
@@ -195,12 +189,12 @@ def test_stop_limits_are_the_three_limits_that_end_a_search() -> None:
     s = optimizer_settings(_settings())
     limits = s.stop_limits()
     assert limits == {"solve_budget": 400, "hv_plateau_pct": 1.0, "hv_window": 30}
-    assert json.loads(json.dumps(limits)) == limits  # as search.json stores them
+    assert json.loads(json.dumps(limits)) == limits
     new = {"solve_budget": 600, "hv_plateau_pct": 0.5, "hv_window": 40}
     new |= {"morris_r": 12, "sobol_factor": 3, "seed": 7}
     after = {k: optimizer_settings(_settings(**{k: v})) for k, v in new.items()}
     changed = {k for k in new if after[k].stop_limits() != limits}
-    assert changed == {"solve_budget", "hv_plateau_pct", "hv_window"}  # A12c
+    assert changed == {"solve_budget", "hv_plateau_pct", "hv_window"}
 
 
 def test_the_shipped_workbook_supplies_the_five_backbone_settings(tmp_path) -> None:
@@ -280,12 +274,10 @@ def test_invalid_backbone_inputs_name_the_setting(key, value) -> None:
         dataclasses.replace(OptimizerSettings(400, 10, 2, 1.0, 30, 0), **{key: value})
 
 
-# -- E4's deterministic default (point 5) ------------------------------------------
-
-FILE_ORDER = tuple(f"x{i}" for i in range(8, -1, -1))  # x8 ... x0: not alphabetical
-SCORES = (0.1, 0.9, 0.3, 0.8, 0.2, 0.7, 0.6, 0.05, 0.5)  # the six: x7 x5 x3 x2 x0 x6
+FILE_ORDER = tuple(f"x{i}" for i in range(8, -1, -1))
+SCORES = (0.1, 0.9, 0.3, 0.8, 0.2, 0.7, 0.6, 0.05, 0.5)
 SIX = ("x7", "x6", "x5", "x3", "x2", "x0")
-TIED = (None, 0.5, 0.9, 0.5, 0.8, 0.5, 0.7, 0.5, 0.6)  # x7, x5, x3, x1 tie at the cut
+TIED = (None, 0.5, 0.9, 0.5, 0.8, 0.5, 0.7, 0.5, 0.6)
 
 
 def _spec(ids=FILE_ORDER, bounds=None, held=()):
@@ -295,14 +287,13 @@ def _spec(ids=FILE_ORDER, bounds=None, held=()):
 
 
 def _result(scores, survived=None, r=10, usable=True):
-    """A ScreeningResult over ``scores`` (in the file's order) on one metric."""
     ids, m = tuple(scores), "opex_MUSD_y"
     used = (m,) if usable else ()
     skipped = {} if usable else {m: "null on every converged screening row"}
     survived = dict.fromkeys(ids, r) | dict(survived or {})
     mu = {v: {m: scores[v]} for v in ids}
     norm = mu if usable else dict.fromkeys(ids, {})
-    score = {v: scores[v] for v in reversed(ids)}  # reversed: ties need file order
+    score = {v: scores[v] for v in reversed(ids)}
     head = (r, ids, (Metric(m),), used, skipped, dict.fromkeys(used, 1.0), {}, survived)
     return ScreeningResult(*head, mu, norm, score, ())
 
@@ -311,7 +302,6 @@ def _result(scores, survived=None, r=10, usable=True):
     ("scores", "kept", "rules"),
     [
         (SCORES, SIX, {}),
-        # file order keeps x7, x5 (not x1, x3); x8 has no mu*, takes no place, is kept
         (TIED, ("x8", "x7", "x6", "x5", "x4", "x2", "x0"), {"x8": NO_MU_RULE}),
     ],
 )
@@ -326,7 +316,6 @@ def test_the_six_highest_are_kept_ties_by_the_files_order(scores, kept, rules) -
     [(1, (), D_AT_MOST_SIX), (6, (), D_AT_MOST_SIX), (7, ("x7",), TOP_SIX)],
 )
 def test_d_at_most_six_keeps_all_and_seven_keep_six(d, dropped, rule) -> None:
-    # plan 9.6: "7 candidates and 6 kept"; x7's mu* of 0 is a mu*, ranked, not missing
     ids = FILE_ORDER[:d]
     scores = dict(zip(ids, (0.4, 0.0, 0.6, 0.1, 0.5, 0.3, 0.2)))
     e4 = default_e4(_result(scores, survived={ids[0]: 4}), _spec(ids))
@@ -335,7 +324,6 @@ def test_d_at_most_six_keeps_all_and_seven_keep_six(d, dropped, rule) -> None:
 
 
 def test_d_counts_the_searched_candidates_only() -> None:
-    # three held (empty opposed_by, point 8): d = 6; a held one gets no log flag
     held = ("x8", "x4", "x0")
     spec = _spec(bounds=dict.fromkeys(FILE_ORDER, (0.1, 10.0)), held=held)
     searched = tuple(i for i in FILE_ORDER if i not in held)
@@ -350,19 +338,18 @@ def test_d_counts_the_searched_candidates_only() -> None:
 )
 def test_fewer_than_half_of_r_effects_keeps_a_variable(r, survived, kept) -> None:
     result = _result(dict(zip(FILE_ORDER, SCORES)), survived={"x1": survived}, r=r)
-    e4 = default_e4(result, _spec())  # x1 has the lowest mu*; exactly half is enough
+    e4 = default_e4(result, _spec())
     one = ("x1",) if kept else ()
     assert e4.active_variables == tuple(i for i in FILE_ORDER if i in SIX + one)
     assert e4.rules == {"kept": TOP_SIX} | dict.fromkeys(one, UNDERSAMPLED)
 
 
 def test_every_undersampled_variable_is_kept_one_among_the_six_by_rank() -> None:
-    # r = 10: x7 (among the six), x8, x4 and x1 (no mu*, no effect) are under-sampled
     scores = dict(zip(FILE_ORDER, (0.1, 0.9, 0.3, 0.8, 0.2, 0.7, 0.6, None, 0.5)))
     survived = {"x7": 4, "x8": 4, "x4": 1, "x1": 0}
     e4 = default_e4(_result(scores, survived=survived), _spec())
-    assert e4.active_variables == FILE_ORDER  # 6 + 3: the count exceeds 6
-    under = dict.fromkeys(("x8", "x4", "x1"), UNDERSAMPLED)  # x1: not NO_MU_RULE
+    assert e4.active_variables == FILE_ORDER
+    under = dict.fromkeys(("x8", "x4", "x1"), UNDERSAMPLED)
     assert e4.rules == {"kept": TOP_SIX} | under
 
 
@@ -371,11 +358,11 @@ def test_every_undersampled_variable_is_kept_one_among_the_six_by_rank() -> None
 def test_no_usable_metric_or_an_empty_phase_0_keeps_every_candidate(d, empty) -> None:
     ids = FILE_ORDER[:d]
     result = _result(dict(zip(ids, SCORES)), {ids[0]: 0}, usable=False)
-    bounds = {"x8": (0.01, 1.0), "x7": (1.0, 9.0)}  # x8 a log flag, x7 none
+    bounds = {"x8": (0.01, 1.0), "x7": (1.0, 9.0)}
     e4 = default_e4(None if empty else result, _spec(ids, bounds))
     assert e4.active_variables == ids and e4.scaling == {"x8": "log"}
     assert e4.rules == {"kept": EMPTY_PHASE_0 if empty else NO_METRIC_RULE}
-    assert NO_METRIC_RULE == "no usable metric: nothing screened out"  # point 5's words
+    assert NO_METRIC_RULE == "no usable metric: nothing screened out"
 
 
 def test_a_log_flag_needs_lower_above_zero_a_decade_and_a_kept_variable() -> None:
@@ -384,25 +371,25 @@ def test_a_log_flag_needs_lower_above_zero_a_decade_and_a_kept_variable() -> Non
     bounds |= {"e": (0.0, 100.0), "f": (-1.0, 100.0), "g": (300.0, 700.0)}
     spec = _spec(tuple(bounds), bounds)
     assert log_flags(spec, tuple(bounds)) == dict.fromkeys("abc", "log")
-    assert log_flags(spec, ["b", "e"]) == {"b": "log"}  # only those kept are flagged
+    assert log_flags(spec, ["b", "e"]) == {"b": "log"}
     with pytest.raises(ValueError, match="'nope' is not a candidate"):
         log_flags(spec, ["nope"])
     spec = _spec(bounds=dict.fromkeys(FILE_ORDER, (0.1, 10.0)))
     e4 = default_e4(_result(dict(zip(FILE_ORDER, SCORES))), spec)
-    assert e4.scaling == dict.fromkeys(SIX, "log")  # the three dropped get none
+    assert e4.scaling == dict.fromkeys(SIX, "log")
 
 
 @pytest.mark.parametrize(
     ("lower_text", "upper_text"),
     [
-        ("0.07", "0.7"),  # binary multiplication rounds the threshold up
-        ("0.09", "0.9"),  # binary multiplication rounds it down
+        ("0.07", "0.7"),
+        ("0.09", "0.9"),
         ("0.03", "0.3"),
         ("7e-5", "7e-4"),
         ("7.3e-300", "7.3e-299"),
         ("7.3e299", "7.3e300"),
         ("1.7e307", "1.7e308"),
-        ("5e-324", "5e-323"),  # smallest positive binary64 lower bound
+        ("5e-324", "5e-323"),
     ],
 )
 def test_the_decimal_decade_and_its_adjacent_parsed_floats(
@@ -422,7 +409,7 @@ def test_the_decimal_decade_and_its_adjacent_parsed_floats(
 
 def test_exact_decade_uses_the_available_parsed_bounds() -> None:
     alias, threshold = json.loads("[0.69999999999999999, 0.7]")
-    assert alias == threshold  # the JSON parser has already lost the difference
+    assert alias == threshold
     lower = json.loads("0.07")
     bounds = {
         "alias": (lower, alias),
@@ -477,8 +464,6 @@ WEIGHTS = (8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0)
 
 
 def _screened(r=2, weights=WEIGHTS, capex=None, failed=(), nulls=()):
-    """screen() over r one-at-a-time trajectories: v_k's OpEx effect is w_k (OpEx = w.u,
-    CapEx = c.u); point (j, k) fails when in ``failed``, has null metrics in ``nulls``."""
     d, n = len(weights), len(weights) + 1
     points = np.tril(np.full((n, d), MORRIS_DELTA), -1)
 
@@ -502,13 +487,11 @@ def _screened(r=2, weights=WEIGHTS, capex=None, failed=(), nulls=()):
 
 
 def test_screen_ranks_by_the_largest_mu_star_over_each_metrics_range() -> None:
-    # CapEx moves with v7 alone, by 1: raw mu* puts v7 last, over CapEx's range first
     result = _screened(capex=(0, 0, 0, 0, 0, 0, 0, 1.0))
     assert result.usable == ("opex_MUSD_y", "capex_MUSD")
     e4 = default_e4(result, _spec(V))
     assert e4.active_variables == ("v0", "v1", "v2", "v3", "v4", "v7")
     assert e4.rules == {"kept": TOP_SIX}
-    # every metric null on every converged row (cs4 at M2), or a constant metric
     every = set(np.ndindex(2, 9))
     for result in (_screened(nulls=every), _screened(weights=(0.0,) * 8)):
         assert result.usable == () and set(result.skipped) == {"opex_MUSD_y"}
@@ -519,8 +502,8 @@ def test_screen_ranks_by_the_largest_mu_star_over_each_metrics_range() -> None:
 @pytest.mark.parametrize(
     ("failed", "nulls", "survived", "rule"),
     [
-        ({(0, 8), (1, 8)}, (), 1, UNDERSAMPLED),  # 1 of r = 3 effects survived
-        ((), {(0, 8), (1, 8), (2, 8)}, 3, NO_MU_RULE),  # OpEx null at v7's high point
+        ({(0, 8), (1, 8)}, (), 1, UNDERSAMPLED),
+        ((), {(0, 8), (1, 8), (2, 8)}, 3, NO_MU_RULE),
     ],
 )
 def test_screen_keeps_what_it_cannot_screen_out(failed, nulls, survived, rule) -> None:
@@ -535,7 +518,7 @@ def test_e4_fields_survive_a_json_round_trip() -> None:
     spec, rules = _spec(bounds={"x7": (0.1, 5.0)}), {"kept": TOP_SIX, "x8": NO_MU_RULE}
     e4 = default_e4(_result(dict(zip(FILE_ORDER, TIED))), spec)
     assert e4.scaling == {"x7": "log"} and e4.rules == rules
-    data, kept = e4.as_json(), list(e4.active_variables)  # plain JSON: ids as a list
+    data, kept = e4.as_json(), list(e4.active_variables)
     assert data == dataclasses.asdict(e4) | {"active_variables": kept}
     assert E4Fields.from_json(json.loads(json.dumps(data))) == e4
     stored = E4Fields.from_json({"active_variables": ["a", "b"]})
@@ -554,9 +537,6 @@ def test_e4_fields_survive_a_json_round_trip() -> None:
 def test_unreadable_stored_e4_fields_are_refused(data) -> None:
     with pytest.raises(ConfigError, match="stored E4 fields are not readable"):
         E4Fields.from_json(data)
-
-
-# -- optimizer_config.json (point 4) -----------------------------------------------
 
 
 def _mutated(change):
@@ -622,7 +602,6 @@ REFUSED = {
     "solve-budget-0": lambda d: d.update(solve_budget=0),
     "plateau-0": lambda d: d["stopping"].update(hv_plateau_pct=0),
 }
-# and every field is required
 REFUSED |= {f"no-{key}": (lambda d, key=key: d.pop(key)) for key in EXAMPLE}
 
 
@@ -670,11 +649,10 @@ def test_init_points_are_sobol_factor_times_d_plus_one(sobol_factor, d, points) 
     config = _four_phase(
         E4Fields(FILE_ORDER[:d], {}), optimizer_settings(_settings(**values))
     )
-    assert config.phases[1].points == points  # never rounded to a power of two
+    assert config.phases[1].points == points
     assert config.phases[1].rule == f"sobol_factor x (d + 1), d = {d} kept variables"
     assert (config.phases[0].morris_r, config.solve_budget) == (4, 77)
     assert config.stopping.model_dump() == {"hv_plateau_pct": 1.0, "hv_window": 12}
-    # nothing kept, a repeat, a flag on a variable that is not kept
     for kept, scaling in (((), {}), (("a", "a"), {})):
         with pytest.raises(ValidationError):
             _four_phase(E4Fields(kept, scaling))

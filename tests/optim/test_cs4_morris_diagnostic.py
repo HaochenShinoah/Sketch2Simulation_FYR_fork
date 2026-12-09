@@ -28,7 +28,6 @@ def isolate_numeric_caches(tmp_path, monkeypatch):
 
 @pytest.fixture
 def example(tmp_path, monkeypatch, request):
-    # Produce ordinary E3-shaped test receipts with controlled finite measurements.
     original = synthetic.fixture_settings
 
     def settings(*args, **kwargs):
@@ -40,7 +39,6 @@ def example(tmp_path, monkeypatch, request):
 
     monkeypatch.setattr(synthetic, "fixture_settings", settings)
     monkeypatch.setattr(synthetic.Nominal, "seal_budget", lambda self: None)
-    # Four physical grid subjects, two Sobol subjects, one new backbone subject and one new densify subject.
     dropped = getattr(request, "param", False)
     case = synthetic.Nominal(tmp_path, budget=100 if dropped else 8, screened=dropped)
     if dropped:
@@ -112,7 +110,6 @@ def example(tmp_path, monkeypatch, request):
 
 
 def seal_original(case, receipt):
-    # The prior proposal exhausted its fresh-row allowance. E1 refuses a new x after checking the cache.
     limit = diagnostic.optimizer_settings(case.settings)
     assert case.ledger.search_row_count() == limit.solve_budget
     case.record.set("stop_rule", "solve_budget")
@@ -151,7 +148,6 @@ def test_main_fits_production_models_on_same_observed_proposal(
     case, receipt = example
     seal_original(case, receipt)
     before = paths(case)
-    # No optimization of a simulator or acquisition. Only fit the two actual small GP stacks.
     orig_threads = torch.get_num_threads()
     torch.set_num_threads(1)
     try:
@@ -172,7 +168,7 @@ def test_main_fits_production_models_on_same_observed_proposal(
     assert len(set(e for path in ordered for e in path)) < sum(map(len, ordered))
     assert 1 in [
         e for path in ordered for e in path
-    ]  # Morris borrowed the original base
+    ]
     assert report["screening"]["4"]["trajectory_eval_ids"] == ordered[:4]
     assert report["screening"]["6"]["trajectory_eval_ids"] == ordered[:6]
     assert report["screening"]["10"]["kept_by_default_e4"] == recorded["kept"]
@@ -237,7 +233,6 @@ def test_missing_or_contradictory_fit_keeps_morris_evidence(
     elif change == "join new archive":
         receipt["paid_before"] = receipt["paid_after"] - 1
         receipt["paid_this_invocation"] = 1
-        # Keep individual paid ownership consistent so the pre-existing backbone is what refuses the frame.
         monkeypatch.setattr(
             diagnostic, "checkpoint", _ambiguous_checkpoint(diagnostic.checkpoint)
         )
@@ -415,7 +410,6 @@ def test_prefixes_recompute_ranking_and_denominators_from_their_own_rows():
     for j, path in enumerate(trajectories):
         for point in path.points:
             x = Space(spec).x_from_unit(point)
-            # A synthetic fixture with exposed coefficient changes at the two prefix boundaries.
             coeffs = (
                 [1, 2, 3, 4, 5, 6, 0]
                 if j < 4
@@ -520,7 +514,6 @@ def test_bad_model_subject_refuses_only_affected_diagnostic(
     elif damage == "foreign inputs":
         subject["evaluator_inputs_sha256"] = "e" * 64
     elif damage == "nonfinite":
-        # Valid JSON, invalid as a finite E1 measurement.
         subject["x"][case.candidate] = None
     else:
         subject["x"] = {}
@@ -829,7 +822,6 @@ def test_paid_extension_rejects_a_closed_zero_charge(example, capsys, monkeypatc
 
 
 def close_paid_successor(case, account):
-    """Publish the normal ninth paid row, budget stop, E3 events and C0 terminal generation."""
     assert case.ledger.search_row_count() == 9
     assert account["paid_before"] == 8
     last = case.ledger.rows[-1]
@@ -995,7 +987,6 @@ def test_matching_limits_cannot_claim_an_entered_configured_predecessor(
     case, receipt = example
     prior = seal_original(case, receipt)
     successor, _ = stage_successor(case, prior)
-    # A zero-paid native replay at unchanged limits observes the old terminal instead of entering.
     case.run_folder.update_invocation(settings_sha256=case.settings["sha256"])
     cfg = diagnostic.read_json(case.folder / diagnostic.CONFIG_JSON)
     case.record.write_config(
@@ -1020,7 +1011,6 @@ def test_returned_reentry_of_a_witnessed_legacy_close_remains_partial(
     proof = witness["m2"]["observed_terminal"]
     prior = {**source["m2"], "terminal_generation_sha256": proof["generation_sha256"]}
     successor, account = stage_successor(case, prior)
-    # The old source lacked its own hash, so native M2 could not publish predecessor_terminal.
     del account["predecessor_terminal"]
     case.run_folder.update_invocation(m2=account)
     monkeypatch.setattr(diagnostic, "fit_summary", quick_models)

@@ -31,8 +31,6 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "tools" / "hysys_probes" / "hysys_b_s1_probe32.py"
 COLUMN = "A stand-in column"
 START_KPA = {"Condenser": 13.8, "Reboiler": 5.0}
-"""Made-up first values: the reboiler's equals the probe's first other value, so its
-other value is the second one."""
 DP_KEY = {"Condenser": "condenser_dp", "Reboiler": "reboiler_dp"}
 READS = (
     "VesselPressureDropValue.get",
@@ -60,18 +58,12 @@ def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-# -- made-up reads on the stand-in's column parts -------------------------------------
-
-
 def _drop(backend, owner: str) -> float:
     part = owner.rpartition("/")[2]
     return backend.column.get(DP_KEY[part], START_KPA[part])
 
 
 class _Drop(fsf.SpecVariable):
-    """A part's ``VesselPressureDrop`` (made up): it reads what the put wrote;
-    ``scale`` 0.01 makes ``Value`` read in bar."""
-
     scale = 1.0
 
     def GetValue(self, unit: str) -> float:  # noqa: N802
@@ -129,17 +121,12 @@ def _unreadable(base: type) -> type:
 
 @pytest.fixture
 def unreadable(monkeypatch):
-    """The parts as the stand-in served them before this probe's run: a put only."""
     monkeypatch.setitem(fsf.COLUMN_PARTS, "Condenser", _unreadable(fsf.Condenser))
     monkeypatch.setitem(fsf.COLUMN_PARTS, "Reboiler", _unreadable(fsf.Reboiler))
 
 
 @pytest.fixture
 def settle_plan(monkeypatch):
-    """A made-up ``Solver.IsSolving`` after each release, by a plan per release in order:
-    a number n reads true n times and then false; ``"stuck"`` reads true for as long as
-    the probe looks. A release past the plan settles at once."""
-
     def install(fake: FakeSpecFlowsheet, plan: list) -> dict:
         state = {"releases": 0, "looks": 0}
         real = fake.can_solve
@@ -164,9 +151,6 @@ def settle_plan(monkeypatch):
         return state
 
     return install
-
-
-# -- the folders of one machine, made up ------------------------------------------------
 
 
 @dataclass
@@ -252,7 +236,6 @@ def _events(lines, event):
 
 
 def _gate_held(s: Setup, lines) -> None:
-    """The marker was written and removed, and the protected cases kept their hashes."""
     assert _events(lines, "marker_written") and _events(lines, "marker_removed")
     assert not s.marker.exists()
     (after,) = _events(lines, "protected_after")
@@ -262,8 +245,6 @@ def _gate_held(s: Setup, lines) -> None:
 
 
 def _left_kept(s: Setup, lines) -> list[dict]:
-    """The marker stayed with its note, the protected cases kept their hashes, and
-    ``hysys_left.json`` names what may be left; its entries are returned."""
     assert s.marker.exists() and "hysys_left.json" in s.marker.read_text(
         encoding="utf-8"
     )
@@ -280,9 +261,6 @@ def _only_the_copy_opened(s: Setup, fake) -> None:
     assert copy.read_bytes() == s.case.read_bytes()
 
 
-# -- the probe on parts that serve the reads ----------------------------------------------
-
-
 def test_each_part_is_read_written_as_the_door_writes_and_restored(
     probe, setup, readable
 ):
@@ -293,7 +271,7 @@ def test_each_part_is_read_written_as_the_door_writes_and_restored(
     assert list(parts) == ["condenser", "reboiler"]
     for word, part, targets in (
         ("condenser", "Condenser", [5.0, 0.0, 13.8]),
-        ("reboiler", "Reboiler", [7.0, 0.0, 5.0]),  # it read 5 kPa first
+        ("reboiler", "Reboiler", [7.0, 0.0, 5.0]),
     ):
         found = parts[word]
         assert found["name"] == f"{COLUMN}/{part}" and found["reached"]
@@ -311,7 +289,7 @@ def test_each_part_is_read_written_as_the_door_writes_and_restored(
         assert found["writes_made"] == 3 and found["values_made"] == targets
         assert found["restored"] is True
         assert found["verified_reads"] == list(READS)
-        assert fake.column[DP_KEY[part]] == START_KPA[part]  # left as it was found
+        assert fake.column[DP_KEY[part]] == START_KPA[part]
     _only_the_copy_opened(setup, fake)
     _gate_held(setup, lines)
     (closed,) = _events(lines, "closed")
@@ -353,11 +331,10 @@ def test_a_read_that_does_not_give_back_the_value_written_is_not_verified(
     assert code == command.EXIT["ok"]
     condenser = result["parts"]["condenser"]
     assert condenser["verified_reads"] == list(READS[:2])
-    # 0 kPa reads back in any unit: that is why the probe writes another value too
     by_value = [w["reads_back"][READS[2]] for w in condenser["writes"]]
     assert [w["target"] for w in condenser["writes"]] == [5.0, 0.0, 13.8]
     assert by_value == [False, True, False]
-    assert condenser["restored"] is True  # the get reads back
+    assert condenser["restored"] is True
     assert result["parts"]["reboiler"]["verified_reads"] == list(READS)
 
 
@@ -373,14 +350,14 @@ def test_the_wait_reads_is_solving_until_the_solve_has_settled(
     assert first["settle"]["seconds"] > 0 and first["made"] is True
     assert all(w["settle"]["looks"] == 1 for w in others)
     assert result["parts"]["condenser"]["verified_reads"] == list(READS)
-    assert state["releases"] == 6  # three writes on each part
+    assert state["releases"] == 6
 
 
 def test_a_write_whose_solve_does_not_settle_is_not_counted(
     probe, setup, readable, settle_plan
 ):
     fake = _fake()
-    settle_plan(fake, ["stuck", 0, "stuck"])  # the condenser's 5 kPa and restore
+    settle_plan(fake, ["stuck", 0, "stuck"])
     code, result, _ = _run(probe, setup, fake)
     assert code == command.EXIT["ok"]
     condenser = result["parts"]["condenser"]
@@ -389,33 +366,28 @@ def test_a_write_whose_solve_does_not_settle_is_not_counted(
         assert write["settle"]["idle"] is False
         assert write["settle"]["seconds"] >= probe.SETTLE_S
         assert write["made"] is False
-        assert write["reads_back"] == dict.fromkeys(READS)  # not judged: null
+        assert write["reads_back"] == dict.fromkeys(READS)
     assert door["made"] is True and door["reads_back"] == dict.fromkeys(READS, True)
-    # 0 kPa alone was counted: it reads back in any unit, so no read is verified
     assert condenser["writes_made"] == 1 and condenser["values_made"] == [0.0]
     assert condenser["verified_reads"] == []
     assert condenser["restored"] is False
     assert result["parts"]["reboiler"]["verified_reads"] == list(READS)
 
 
-# -- parts that do not serve the reads, or are not reached ---------------------------------
-
-
 def test_reads_that_fail_are_recorded_and_the_probe_goes_on(probe, setup, unreadable):
-    fake = _fake()  # parts that serve a put only
+    fake = _fake()
     code, result, lines = _run(probe, setup, fake)
     assert code == command.EXIT["ok"]
     for word, key in (("condenser", "condenser_dp"), ("reboiler", "reboiler_dp")):
         found = result["parts"][word]
         assert all(not r["ok"] and r["value"] is None for r in found["before"].values())
-        # no first value: the other value and the door's, and no restore
         assert found["first_value"] == {"value": None, "from": None}
         assert [w["target"] for w in found["writes"]] == [5.0, 0.0]
         assert all(w["put"] and not w["under_hold"]["ok"] for w in found["writes"])
         assert all(w["made"] for w in found["writes"])
         assert found["values_made"] == [5.0, 0.0] and found["verified_reads"] == []
         assert found["restored"] is None
-        assert fake.column[key] == 0.0  # the door's value, the last put
+        assert fake.column[key] == 0.0
     failed = [c for c in result["calls"] if not c["ok"]]
     assert failed and all(set(c["error"]) == {"class", "error"} for c in failed)
     _gate_held(setup, lines)
@@ -432,8 +404,6 @@ def test_parts_not_reached_end_in_the_error_exit(probe, setup, readable):
     assert none["column"] == "No column"
     _gate_held(setup, lines)
 
-
-# -- refusals before HYSYS ------------------------------------------------------------------
 
 BAD: dict[str, Callable[[Setup], dict[str, str]]] = {
     "a marker not named HYSYS_IN_USE_<stream>.md": lambda s: {
@@ -518,7 +488,7 @@ def test_another_marker_refuses_and_the_own_marker_is_withdrawn(probe, setup):
     assert other.read_text(encoding="utf-8") == "A-S1's run"
     assert _events(lines, "marker_withdrawn") and not _events(lines, "started")
     assert fake.opened == [] and "parts" not in result
-    assert not setup.results.exists()  # the gate refused: nothing outside the folder
+    assert not setup.results.exists()
 
 
 def test_a_marker_of_the_same_name_is_never_overwritten(probe, setup):
@@ -566,11 +536,8 @@ def test_an_error_after_the_gate_ends_in_the_error_exit_with_the_result_written(
     assert code == command.EXIT["error"] == result["exit"]
     assert result["error"]["class"] == "OSError"
     assert _events(lines, "probe_failed") and not _events(lines, "started")
-    assert fake.opened == [] and fake.pid is None  # HYSYS never started
+    assert fake.opened == [] and fake.pid is None
     _gate_held(setup, lines)
-
-
-# -- HYSYS: the start ------------------------------------------------------------------------
 
 
 def test_the_sessions_start_timer_waits_for_the_wall_deadline(probe, setup, readable):
@@ -584,7 +551,7 @@ def test_another_hysys_running_refuses_the_start_and_is_left_alone(probe, setup)
     code, result, lines = _run(probe, setup, fake)
     assert code == command.EXIT["start_refused"] == result["exit"]
     assert fake.opened == [] and fake.table.killed == []
-    assert 41000 in fake.table.processes  # the other HYSYS still runs
+    assert 41000 in fake.table.processes
     assert not (setup.runs / FOLDER / "hysys_left.json").exists()
     _gate_held(setup, lines)
 
@@ -624,7 +591,7 @@ def test_a_start_that_failed_before_its_process_was_known_keeps_the_marker(
         fake.table.processes[fake.pid + 1] = Entry(40, 133_000_000_000_000_001)
         return app
 
-    fake.dispatch = two_new  # two new AspenHysys.exe: neither is known as the session's
+    fake.dispatch = two_new
     code, result, lines = _run(probe, setup, fake)
     assert code == command.EXIT["hysys_left"] == result["exit"]
     assert _events(lines, "start_refused") and not _events(lines, "started")
@@ -661,12 +628,11 @@ def test_a_quit_that_fails_keeps_the_marker_and_names_the_process(
     assert left["by"] == "quit" and left["pid"] == started["pid"]
     assert "could not be ended" in left["error"]
     assert result["parts"]["condenser"]["verified_reads"] == list(READS)
-    assert fake.table.killed == []  # the probe ends no process itself
+    assert fake.table.killed == []
 
 
 def test_too_little_time_left_after_the_start_opens_nothing(probe, setup):
     fake = _fake()
-    # 270 s: after the start, less than the reserve for the end and a minute of work
     code, result, lines = _run(probe, setup, fake, {"deadline_min": "4.5"})
     assert code == command.EXIT["wall"] == result["exit"]
     assert _events(lines, "no_time_left") and _events(lines, "quit")
@@ -675,7 +641,6 @@ def test_too_little_time_left_after_the_start_opens_nothing(probe, setup):
 
 
 def test_the_starts_own_time_is_taken_from_the_work(probe, setup, monkeypatch):
-    # 330 s of wall: 90 s of work before the start, 30 s after a start of 60 s
     monkeypatch.setitem(fsf.TIMES, "start", 60.0)
     fake = _fake()
     code, _, lines = _run(probe, setup, fake, {"deadline_min": "5.5"})
@@ -687,13 +652,9 @@ def test_the_starts_own_time_is_taken_from_the_work(probe, setup, monkeypatch):
     _gate_held(setup, lines)
 
 
-# -- HYSYS: the deadlines ---------------------------------------------------------------------
-
-
 def test_a_stalled_put_is_ended_by_the_sessions_deadline_before_the_wall(
     probe, setup, unreadable
 ):
-    # the get is not served here, so the stall is met first at the put
     fake = _fake(stall="condenser.VesselPressureDropValue")
     walls: list[int] = []
     code, result, lines = _run(probe, setup, fake, exit_fn=walls.append)
@@ -702,7 +663,6 @@ def test_a_stalled_put_is_ended_by_the_sessions_deadline_before_the_wall(
     assert fake.table.killed == [started["pid"]]
     (kill,) = [c for c in fake.calls if c.kind == "kill"]
     (work,) = _events(lines, "work")
-    # the session's own deadline kills at the end of the work, before the wall
     assert kill.t <= work["t"] + work["work_s"] + 1e-6
     assert kill.t <= WALL_S - probe.END_RESERVE_S + 1e-6 and walls == []
     assert "HYSYS is gone" in result["stopped"]
@@ -716,7 +676,7 @@ def test_a_stalled_put_is_ended_by_the_sessions_deadline_before_the_wall(
 
 
 class _Ended(BaseException):
-    """``os._exit``'s place: nothing of the probe runs on, but its finally blocks."""
+    pass
 
 
 def _wall(timers: ManualTimers):
@@ -740,7 +700,7 @@ def test_the_wall_watchdog_ends_only_the_probes_own_hysys(probe, setup, readable
 
         def open_then_the_wall(path):
             case = opened(path)
-            timers.fire_running()  # the wall deadline falls just after the open
+            timers.fire_running()
             return case
 
         session.open = open_then_the_wall
@@ -768,7 +728,7 @@ def test_a_start_still_pending_at_the_wall_keeps_the_marker(probe, setup):
     ended, exit_fn = _wall(timers)
 
     def pending(prog_id):
-        timers.fire_running()  # the wall deadline falls while DispatchEx is pending
+        timers.fire_running()
         raise AssertionError("not reached: the wall ends the probe")
 
     fake.dispatch = pending
@@ -783,8 +743,6 @@ def test_a_start_still_pending_at_the_wall_keeps_the_marker(probe, setup):
     assert first["by"] == "wall_deadline" and "pending" in first["left"][0]["what"]
     assert fake.table.killed == []
 
-
-# -- HYSYS gone ------------------------------------------------------------------------------
 
 GONE = {
     "RPC_S_CALL_FAILED": (FakeComError(RPC_S_CALL_FAILED, "made-up", None, None), True),
@@ -833,9 +791,6 @@ def test_a_call_that_finds_hysys_gone_is_recorded_and_stops_the_probe(probe):
     (entry,) = rec.calls
     assert entry["ok"] is False and entry["error"]["class"] == "FakeComError"
     assert logged == [("probe_call", entry)]
-
-
-# -- the results file ---------------------------------------------------------------------------
 
 
 def test_the_results_line_file_holds_every_call_and_the_summary(probe, setup, readable):

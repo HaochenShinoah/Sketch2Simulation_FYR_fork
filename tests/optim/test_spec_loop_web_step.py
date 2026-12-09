@@ -19,19 +19,11 @@ from .test_spec_loop_general_case import CONDENSER_GOAL_C, neutral_chain
 from .test_spec_loop_web_values import StandInWrapper, WebError
 
 setup = command_tests.setup
-"""The fixture of ``test_spec_loop_command.py``: the hooks of stages fork and d0, and a
-run folder that holds nothing yet."""
 
 WRAPPER = "sketch2sim.optim.web_wrapper"
 CASE_PART = "# s2s-web-block-1 case\nnone\n"
-"""A case part of the block list in the format ``s2s-web-block-1``: a case with no
-published source holds the single entry ``none``."""
-
-# -- the neutral case's web step: made up ----------------------------------------------
 
 SLOT = "Q2:pressure_drop"
-"""The heater's pressure drop: a DEFAULT row's in the fallback; here the model's own
-estimate, which the web step may replace."""
 ESTIMATE = 20.0
 CONDENSER = "Q1:condenser_temperature"
 QUERY = "heater pressure drop in service"
@@ -51,13 +43,6 @@ def _sha(data: bytes) -> str:
 
 
 class Harness:
-    """B-S2's ``run_agent`` as a stand-in, by the call's schema. The reader reads
-    nothing. The fill gives the fallback's values, with the slots of ``estimates`` as
-    the model's own (origin ``llm``, with a reason). The plan and the values call give
-    their scripted answers; a free round's builder stops. Each answer goes through the
-    call's own ``validate``, as the harness does; a call whose answer it refuses falls
-    back."""
-
     def __init__(self, *, estimates, searches=(), answers=()):
         self.estimates = dict(estimates)
         self.searches, self.answers = list(searches), list(answers)
@@ -104,7 +89,7 @@ class Harness:
             answer = {"searches": self.searches}
         elif schema_name == "web_values":
             answer = {"answers": self.answers}
-        else:  # a free round's builder
+        else:
             answer = {**command_tests_stop()}
         value, problems = validate(answer)
         if problems:
@@ -136,7 +121,6 @@ class Harness:
 
 
 def command_tests_stop() -> dict:
-    """A free round's ``stop``, as the stage test's stand-in builder gives it."""
     return {
         "action": "stop",
         "reason": "the stand-in's builder stops",
@@ -180,9 +164,6 @@ def _events(folder: Path, name: str) -> list[dict]:
 
 
 def _maker(made: list, marker: Path, *, results=None, pages=None):
-    """A stand-in of C-R's ``WebWrapper`` class, called as the command calls it: it
-    records the run folder, the case part and whether the marker stood at the call."""
-
     def make(run_folder, *, block_case):
         made.append(
             {
@@ -200,9 +181,6 @@ def _maker(made: list, marker: Path, *, results=None, pages=None):
     return make
 
 
-# -- the flags -------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("flags", "said"),
     [
@@ -213,9 +191,6 @@ def _maker(made: list, marker: Path, *, results=None, pages=None):
     ids=["web_without_case_part", "case_part_without_web", "web_without_agents"],
 )
 def test_the_web_flags_are_refused_without_their_partners(setup, capsys, flags, said):
-    """Rule (22.6): ``--web`` without a case part is refused, as is a case part without
-    ``--web``; ``--web`` needs the builder (``--agents on``). Before the run folder: no
-    marker, no record."""
     tmp_path, hooks, world, folder, marker, argv = setup
     part = str(_case_part(tmp_path))
     flags = [part if f == "PART" else f for f in flags]
@@ -234,8 +209,6 @@ def test_the_web_flags_are_refused_without_their_partners(setup, capsys, flags, 
 
 @pytest.mark.parametrize("stage_name", ["fork", "d0"])
 def test_web_is_refused_outside_stage_loop(setup, capsys, stage_name):
-    """Rule: the web step is stage ``loop``'s; ``--web`` with stage ``fork`` or ``d0``
-    is refused before the run folder (``all`` holds ``loop`` and is taken)."""
     tmp_path, hooks, world, folder, marker, argv = setup
     part = str(_case_part(tmp_path))
     made: list = []
@@ -250,8 +223,6 @@ def test_web_is_refused_outside_stage_loop(setup, capsys, stage_name):
 
 
 def test_a_case_part_that_is_not_a_file_refuses_before_the_marker(setup):
-    """Rule: the case part is checked with the command's other inputs: not a file, the
-    exit ``refused`` with its reason in ``command.jsonl``; no wrapper, no marker."""
     tmp_path, hooks, world, folder, marker, argv = setup
     made: list = []
     hooks.web_wrapper = _maker(made, marker)
@@ -268,15 +239,7 @@ def test_a_case_part_that_is_not_a_file_refuses_before_the_marker(setup):
     assert not marker.exists() and not made
 
 
-# -- the wrapper -----------------------------------------------------------------------
-
-
 def test_the_command_builds_the_wrapper_from_the_case_part_before_the_marker(setup):
-    """Rule (22.6): stage ``loop`` with ``--web`` builds the wrapper over the run folder
-    with the case part ``--web-block-case`` (the general part is the wrapper's own
-    default), once, before the marker; ``command.jsonl`` records the open book and the
-    case part's SHA-256. The stage then runs (here it stops: the run folder holds no D0
-    record)."""
     tmp_path, hooks, world, folder, marker, argv = setup
     part = _case_part(tmp_path)
     made: list = []
@@ -297,17 +260,14 @@ def test_the_command_builds_the_wrapper_from_the_case_part_before_the_marker(set
 
 
 class BlockListRefused(WebError):
-    """C-R's name: the wrapper refuses to start for its block list."""
+    pass
 
 
 class BlockListMalformed(BlockListRefused):
-    """C-R's name: a part that is not well formed, named by its line."""
+    pass
 
 
 def test_a_block_list_the_wrapper_refuses_refuses_the_command(setup):
-    """Rule (22.6, item 1): the wrapper refuses to start unless both parts are given,
-    readable and well formed; the command then exits ``refused`` before the marker and
-    any stage, with the wrapper's own text (the part and the line, never an entry)."""
     tmp_path, hooks, world, folder, marker, argv = setup
     part = _case_part(tmp_path)
 
@@ -329,14 +289,9 @@ def test_a_block_list_the_wrapper_refuses_refuses_the_command(setup):
 
 
 def test_without_c_rs_wrapper_web_is_refused(setup, monkeypatch):
-    """Rule: with no wrapper of a stand-in's, the command imports C-R's; where it cannot
-    (here made so on any tree), ``--web`` is refused before the marker."""
     tmp_path, hooks, world, folder, marker, argv = setup
     part = _case_part(tmp_path)
     hooks.web_wrapper = None
-    # the import fails on any tree: None in sys.modules, and no attribute of the
-    # package, which an earlier import of the wrapper (another test file's) sets and
-    # which ``from .. import web_wrapper`` takes first
     monkeypatch.setitem(sys.modules, WRAPPER, None)
     monkeypatch.delattr(sys.modules["sketch2sim.optim"], "web_wrapper", raising=False)
     flags = ["--agents", "on", "--web", "--web-block-case", str(part)]
@@ -350,9 +305,6 @@ def test_without_c_rs_wrapper_web_is_refused(setup, monkeypatch):
 
 
 def test_c_rs_wrapper_records_both_parts_when_the_tree_has_it(setup):
-    """Rule (22.6, item 8): C-R's wrapper, built by the command, writes
-    ``web/block_list.json`` with both parts, the general part its own default and the
-    case part ``--web-block-case``: each part's kind, SHA-256 and entry count."""
     web_wrapper = pytest.importorskip(WRAPPER)
     tmp_path, hooks, world, folder, marker, argv = setup
     part = _case_part(tmp_path)
@@ -373,8 +325,6 @@ def test_c_rs_wrapper_records_both_parts_when_the_tree_has_it(setup):
 
 
 def test_c_rs_wrapper_refuses_a_malformed_case_part_when_the_tree_has_it(setup):
-    """Rule (22.6, item 1): a case part that is not well formed refuses the command
-    before the marker, named by its line."""
     pytest.importorskip(WRAPPER)
     tmp_path, hooks, world, folder, marker, argv = setup
     part = _case_part(tmp_path, "# s2s-web-block-1 case\nnot one entry\n")
@@ -389,17 +339,12 @@ def test_c_rs_wrapper_refuses_a_malformed_case_part_when_the_tree_has_it(setup):
     assert not marker.exists()
 
 
-# -- the web step in stage loop (the neutral case) -------------------------------------
-
-
 @pytest.fixture
 def chain(tmp_path):
     return neutral_chain(tmp_path)
 
 
 def _web_run(chain, tmp_path, harness, *, web=True, pages=None):
-    """Stage ``loop`` of the neutral case, the agents on, with ``--web`` (a stand-in
-    wrapper) or without it."""
     chain.hooks.loop["run_agent"] = harness
     chain.hooks.loop["builder_try_s"] = 0.0
     flags = ["--agents", "on"]
@@ -422,11 +367,6 @@ def _lines_of(out: Path, slot: str) -> list[dict]:
 
 
 def test_a_web_value_takes_the_place_of_the_models_estimate_in_round_0(chain, tmp_path):
-    """Rule: the web step comes after the fill and before round 0's write. Its one open
-    slot is the model's estimate of a round-0 slot; the page's value takes its place,
-    written in round 0 with origin ``web``, the page's SHA-256 as ``ref``, by
-    ``builder`` under the values call's id. The plan's and the values call's ids follow
-    the fill's among the run's calls, and the book is open."""
     harness = Harness(
         estimates={SLOT: (ESTIMATE, "kPa"), CONDENSER: (CONDENSER_GOAL_C, "C")},
         searches=[{"query": QUERY, "slots": [SLOT]}],
@@ -460,7 +400,6 @@ def test_a_web_value_takes_the_place_of_the_models_estimate_in_round_0(chain, tm
     assert result["book"] == "open"
     assert result["call_ids"][:4] == [c["call_id"] for c in harness.calls[:4]]
     assert result["calls_used"] == len(harness.calls)
-    # the web step's two calls count with the fill's before the first round (29.3)
     assert result["call_limit"]["fill_calls"] == 4
     [step] = _events(chain.folder, "web_step")
     assert step["open_slots"] == [SLOT] and step["replaced"] == [SLOT]
@@ -469,9 +408,6 @@ def test_a_web_value_takes_the_place_of_the_models_estimate_in_round_0(chain, tm
 
 
 def test_a_web_value_that_the_doors_check_refuses_leaves_the_estimate(chain, tmp_path):
-    """Rule: a kept value is offered to the door only when it passes the door's own
-    check of a proposal (here the slot's range); else it is logged as refused, and the
-    fill's value stands in round 0."""
     harness = Harness(
         estimates={SLOT: (ESTIMATE, "kPa"), CONDENSER: (CONDENSER_GOAL_C, "C")},
         searches=[{"query": QUERY, "slots": [SLOT]}],
@@ -493,8 +429,6 @@ def test_a_web_value_that_the_doors_check_refuses_leaves_the_estimate(chain, tmp
 
 
 def test_without_web_the_stage_makes_no_web_call(chain, tmp_path):
-    """Rule: a closed book (no ``--web``) has no web step: no plan, no values call, no
-    ``web`` folder; the model's estimate is written as the fill gave it."""
     harness = Harness(
         estimates={SLOT: (ESTIMATE, "kPa"), CONDENSER: (CONDENSER_GOAL_C, "C")}
     )
@@ -516,10 +450,6 @@ def test_without_web_the_stage_makes_no_web_call(chain, tmp_path):
 def test_the_fills_estimate_of_a_partial_condenser_is_written_under_the_fills_call(
     chain, tmp_path
 ):
-    """Found with the web step: round 0 leaves a partial condenser's temperature to the
-    column step. When the fill gave it as the model's own estimate, the column step
-    writes it under the fill's call (by ``builder``, the fill's call id), as round 0
-    writes the fill's values, so the door takes it, and the stage ends ``ok``."""
     harness = Harness(
         estimates={SLOT: (ESTIMATE, "kPa"), CONDENSER: (CONDENSER_GOAL_C, "C")}
     )
@@ -537,9 +467,6 @@ def test_the_fills_estimate_of_a_partial_condenser_is_written_under_the_fills_ca
     assert goals == [("column", "llm", fill, "builder", fill, True)]
 
 
-# -- the open slots --------------------------------------------------------------------
-
-
 def _inst(slot_id, *, kind="material_stream", group=None, default=None):
     unit, name = slot_id.split(":")
     return SimpleNamespace(
@@ -555,12 +482,6 @@ def _prop(slot_id, source):
 
 
 def test_the_open_slots_are_round_0s_open_slots_and_the_models_estimates():
-    """Rule: the web step's open slots are round 0's slots of one number that the fill
-    left open or filled with the model's own estimate; never an answer, a drawing value,
-    a DEFAULT row or a rule's value, a list (a composition, a tee's splits), a column's
-    specification, a slot whose DEFAULT row leaves it to HYSYS, or a slot whose group
-    another slot of the fill fills. Two open slots of one group are both open (the
-    web step writes one)."""
     instances = [
         _inst("W1:temperature"),
         _inst("W1:pressure"),
@@ -620,10 +541,6 @@ def _kept(slot_id, value, unit):
 
 
 def test_kept_values_become_door_items_one_per_group():
-    """Rule: each kept value that passes the door's own check becomes a door item of
-    origin ``web`` (by ``builder``, under the values call's id), in the values call's
-    order; a second value for a group that another value fills (a heater's outlet
-    temperature or its duty) is refused, as is a value out of its slot's range."""
     heater = {s.name: s for s in stage.TEMPLATES["heaterop"]}
     temperature = SlotInstance(
         "U6:outlet_temperature",
@@ -664,8 +581,6 @@ def test_kept_values_become_door_items_one_per_group():
     assert "group" in refused[0]["refused"]
 
 
-# -- gather: the next hit on a blocked page; only the hits fetched ---------------------
-
 URL_A = "https://example.org/first"
 URL_B = "https://example.org/second"
 URL_C = "https://example.org/third"
@@ -674,8 +589,6 @@ PAGE_C = b"<html><body><p>A drop of 14 kPa, see https://example.net/other.</p></
 
 
 def test_gather_goes_on_to_the_next_hit_on_a_blocked_page_and_counts_it_not(tmp_path):
-    """Rule (22.6): on ``PageBlocked`` gather asks the next hit; a page the block list
-    refuses is no page fetched, so it does not use up one of ``max_pages``."""
     wrapper = StandInWrapper(
         tmp_path / "run",
         results={QUERY: (URL_A, URL_B, URL_C)},
@@ -701,18 +614,12 @@ def test_gather_goes_on_to_the_next_hit_on_a_blocked_page_and_counts_it_not(tmp_
 
 
 class Redirecting(StandInWrapper):
-    """A wrapper whose fetches land elsewhere (a redirect) on pages that name other
-    addresses."""
-
     def fetch(self, url, *, call_id=None):
         page = super().fetch(url, call_id=call_id)
         return SimpleNamespace(**{**vars(page), "final_url": URL_C + "/moved"})
 
 
 def test_gather_fetches_only_the_addresses_that_a_search_returned(tmp_path):
-    """Rule (22.6; ``STRUCTURE.md`` section 9, the block list's rule 7): gather fetches
-    only the hits of its searches, each once: never the address a redirect led to, nor
-    an address that a page names."""
     wrapper = Redirecting(
         tmp_path / "run",
         results={QUERY: (URL_B,), "a second query": (URL_C, URL_B)},
@@ -733,9 +640,6 @@ def test_gather_fetches_only_the_addresses_that_a_search_returned(tmp_path):
 
 
 class Transport:
-    """A stand-in of the wrapper's transport: the hits of every search, and each page
-    with its final address (a redirect where one is given)."""
-
     def __init__(self, hits, pages):
         self.hits, self.pages = list(hits), dict(pages)
         self.fetched: list[str] = []
@@ -754,9 +658,6 @@ class Transport:
 def test_with_c_rs_wrapper_blocked_hits_and_pages_are_passed_when_the_tree_has_it(
     tmp_path,
 ):
-    """Rule (22.6) with C-R's own wrapper: a hit on the block list is dropped by the
-    search and never fetched; a fetch that a redirect leads onto the list raises
-    ``PageBlocked``, and gather goes on to the next hit; only the hits are fetched."""
     web_wrapper = pytest.importorskip(WRAPPER)
     part = _case_part(tmp_path, "# s2s-web-block-1 case\nblocked.example.org\n")
     hits = [

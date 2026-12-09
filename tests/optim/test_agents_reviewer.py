@@ -170,9 +170,6 @@ def review(tmp_path, *script, **kw):
     return run, fake, result
 
 
-# -- the remarks ------------------------------------------------------------------------------------
-
-
 def test_accepted_remarks_are_written_with_their_counts(tmp_path):
     run, fake, result = review(tmp_path, GOOD)
     assert result.exit_code == 0
@@ -241,7 +238,6 @@ def test_a_refused_pin_gives_the_labelled_fallback_and_exit_0(tmp_path):
     run = make_run(tmp_path)
     (run / "agents").mkdir()
     rv.run_review(run, ctx=AgentContext(log_dir=run / "agents", call=ScriptedModel({"remarks": []})))
-    # a second check in the same folder, with a reviewer pin that differs from the first
     second = run / "accept" / "20261203T020000Z-eeeeee"
     second.mkdir()
     (second / "acceptance.json").write_text((run / "accept" / ACCEPT_ID / "acceptance.json").read_text(encoding="utf-8"), encoding="utf-8")
@@ -265,9 +261,6 @@ def test_no_remark_is_a_valid_answer(tmp_path):
     run, fake, result = review(tmp_path, {"remarks": []})
     assert result.outcome.source == "llm" and result.review["remarks"] == []
     assert result.review["counts"] == {"notes": 0, "concerns": 0}
-
-
-# -- refused, then accepted ---------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -295,9 +288,6 @@ def test_too_many_or_repeated_remarks_are_refused(tmp_path):
     assert any("the same remark twice" in p for p in result.outcome.errors[1])
 
 
-# -- the labelled fallback: no remarks; exit 0 ---------------------------------------------------------
-
-
 def test_three_refusals_give_the_labelled_fallback_with_no_remarks(tmp_path):
     bad = {"remarks": [{"about": "nowhere", "kind": "note", "text": "x"}]}
     run, fake, result = review(tmp_path, bad, bad, bad)
@@ -318,9 +308,6 @@ def test_a_failed_model_call_still_writes_review_json_and_exits_0(tmp_path, caps
     data = json.loads((run / "accept" / ACCEPT_ID / "review.json").read_text(encoding="utf-8"))
     assert data["source"] == "fallback" and data["fallback_reason"] == "llm_error"
     assert "0 notes, 0 concerns (M7 info)" in capsys.readouterr().out
-
-
-# -- the inputs ----------------------------------------------------------------------------------------
 
 
 def test_a_bench_check_has_no_write_log_and_no_basis_block(tmp_path):
@@ -373,9 +360,6 @@ def test_the_schema_is_strict_and_the_pin_entry_exists():
     assert "reviewer" in AGENT_PIN
 
 
-# -- the review of 2 Dec, about 15:30 (brief task 8, before NG2) ------------------------------
-
-
 def test_a_number_in_words_is_refused_and_counts_in_digits_pass(tmp_path):
     words = {"remarks": [{"about": "B3", "kind": "note",
                           "text": "Three of the five blocking lines have no reading, and twelve values came from defaults."}]}
@@ -385,7 +369,7 @@ def test_a_number_in_words_is_refused_and_counts_in_digits_pass(tmp_path):
     problems = " ".join(result.outcome.errors[0])
     for word in ("'three'", "'five'", "'twelve'"):
         assert word in problems
-    assert "digits" in fake.calls[1]["user_prompt"]  # the problems reach the next try
+    assert "digits" in fake.calls[1]["user_prompt"]
     assert json.loads(result.path.read_text(encoding="utf-8"))["remarks"] == digits["remarks"]
 
 
@@ -403,7 +387,7 @@ def test_the_instructions_ask_for_digits_never_for_words():
 
 def test_the_count_of_a_list_or_a_group_is_a_number_of_the_inputs(tmp_path):
     numbers = rv.known_numbers(rv.load_review_inputs(make_run(tmp_path)))
-    assert 5.0 in numbers and 6.0 in numbers  # five blocking lines, six benchmark lines
+    assert 5.0 in numbers and 6.0 in numbers
 
 
 @pytest.mark.parametrize("run_id", ["..", "../x", r"..\..\x", r"C:\elsewhere", "a/b", ".hidden"])
@@ -427,16 +411,10 @@ def test_the_reviewer_call_carries_its_wall_budget(tmp_path):
     run, fake, result = review(tmp_path, GOOD)
     rec = next(r for r in read_records(run / "agents") if r["call_id"] == result.outcome.call_id)
     assert rec["budget"] == {"budget_s": rv.REVIEW_BUDGET_S, "stopped": False}
-    # a try starts only when it can end inside the budget, so the call ends by the budget,
-    # before a 15-minute cap, with time left to write review.json
     assert rv.REVIEW_BUDGET_S < 15 * 60 and rv.REVIEW_BUDGET_S >= 300.0
 
 
-# -- a failed blocking line is a concern (the advising session's message of 2 Dec, 22:08, item 1) --
-
-
 def make_failed_run(tmp_path, failed="B4"):
-    """A run whose check failed on the blocking line ``failed`` and is not accepted."""
     run = make_run(tmp_path)
     path = run / "accept" / ACCEPT_ID / "acceptance.json"
     record = json.loads(path.read_text(encoding="utf-8"))

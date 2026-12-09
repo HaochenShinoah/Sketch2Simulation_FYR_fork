@@ -43,9 +43,6 @@ def _places(problems: list[Any]) -> list[tuple[Any, ...]]:
     return [(p.code, p.file, p.where) for p in problems]
 
 
-# -- the catalogue -------------------------------------------------------------------------
-
-
 def test_the_source_workbook_has_four_sheets_with_the_audit_columns_at_the_right():
     assert [s.name for s in cat.SOURCE_SHEETS] == ["source", "lines", "parts", "not_given"]
     assert cat.source_sheet("source").single
@@ -70,15 +67,12 @@ def test_the_source_workbooks_lists_are_the_loaders_lists():
     assert lines.column("basis").choices == tuple(loader.BASES)
     assert lines.column("pressure_basis").choices == tuple(loader.PRESSURE_BASES)
     assert cat.source_sheet("not_given").column("quantity").choices == tuple(loader.QUANTITIES)
-    # a source keeps the unit that it prints: a text, not a word of a list
     assert lines.column("unit").kind == cat.TEXT
     assert lines.column("reading").choices == cat.READINGS
 
 
 @pytest.mark.parametrize("word", cat.READINGS)
 def test_each_reading_word_is_the_loaders_word_for_the_users_reading(word):
-    # the loader names the word inline in check_against_source, with no list to import: a drawing
-    # entry that names a line marked with the word fails its check 2, the unmarked line passes it
     answers = examples.answers_example()
     drawn = [entry for _, entry in loader.iter_entries(answers) if entry.get("source") == "drawing"]
     ref = drawn[0]["source_ref"]
@@ -104,9 +98,6 @@ def test_the_self_check_runs_the_source_checks():
     assert selfcheck.run() == (0, [])
 
 
-# -- the empty source workbook ---------------------------------------------------------------
-
-
 def test_source_new_writes_the_empty_source_workbook(tmp_path, capsys):
     dest = tmp_path / "source_empty.xlsx"
     assert _run(capsys, "source-new", str(dest)) == (0, [])
@@ -116,8 +107,6 @@ def test_source_new_writes_the_empty_source_workbook(tmp_path, capsys):
         ws = wb[sheet.name]
         assert [c.value for c in ws[1]] == list(sheet.names)
         assert ws.max_row == 1
-        # 231.10, items 1 and 2: sheet lines frozen right of its first four columns; a filter on
-        # the header row alone of an empty sheet of many rows
         assert ws.freeze_panes == ("E2" if sheet.name == "lines" else "A2")
         last = get_column_letter(len(sheet.columns))
         assert ws.auto_filter.ref == (None if sheet.name == "source" else f"A1:{last}1")
@@ -132,7 +121,6 @@ def test_source_new_writes_the_empty_source_workbook(tmp_path, capsys):
                 assert ws.cell(1, index).number_format == TEXT_FORMAT
             assert ws.cell(1, index).comment is not None
         assert rules == {}
-    # never over an existing file
     assert _run(capsys, "source-new", str(dest)) == (3, [{"code": "exists", "where": "dest"}])
 
 
@@ -151,15 +139,11 @@ def test_the_case_workbook_is_unchanged_by_the_new_catalogue():
     assert problems == []
 
 
-# -- the handling of the source workbook (amendment 231, 231.10: the one message on the layout, C) --
-
 _VML = "urn:schemas-microsoft-com:vml"
 _EXCEL = "urn:schemas-microsoft-com:office:excel"
 
 
 def _boxes(data: bytes) -> list[dict[tuple[int, int], tuple[str, str]]]:
-    """The note boxes of each sheet of a workbook, in the order of its drawings: the cell's
-    row and column (both from 0) to the box's width and height as the file gives them."""
     found = []
     with zipfile.ZipFile(io.BytesIO(data)) as book:
         names = sorted((n for n in book.namelist() if n.endswith(".vml")), key=lambda n: int(re.sub(r"\D", "", n)))
@@ -200,7 +184,6 @@ def test_the_source_workbook_filters_its_tables_to_the_last_row_written(tmp_path
         assert wb[name].max_row == count + 1
     assert wb["source"].auto_filter.ref is None
     assert [wb[s.name].freeze_panes for s in cat.SOURCE_SHEETS] == ["A2", "E2", "A2", "A2"]
-    # the four frozen columns of sheet lines are the line's id, quantity, kind and label
     assert cat.source_sheet("lines").names[:4] == ("id", "quantity", "kind", "label")
 
 
@@ -223,7 +206,6 @@ def test_a_long_notes_box_grows_with_its_note_and_keeps_its_width():
     for index, column in enumerate(sheet.columns):
         over = max(0, len(column.note) - 150)
         assert boxes[(0, index)] == ("320px", f"{60 + 15 * math.ceil(over / 45)}px"), column.name
-    # the unit's note lists the units of each quantity: a long note, a higher box
     unit = sheet.names.index("unit")
     assert len(sheet.column("unit").note) > 195
     assert int(boxes[(0, unit)][1][:-2]) > 75
@@ -235,9 +217,6 @@ def test_a_long_notes_box_grows_with_its_note_and_keeps_its_width():
 def test_the_height_of_a_note_box(length, height):
     assert note_height("x" * length, True) == height
     assert note_height("x" * length, False) == 60
-
-
-# -- from a source file to the tables ----------------------------------------------------------
 
 
 def test_to_tables_holds_every_key_and_shape_of_the_made_up_source():
@@ -254,14 +233,11 @@ def test_to_tables_holds_every_key_and_shape_of_the_made_up_source():
     lines = _rows(tables, "lines")
     assert [row["id"] for row in lines] == [line["id"] for line in source["values"]]
     by_id = {row["id"]: row for row in lines}
-    # a number, a text, and a value made of parts (both value cells empty)
     assert by_id["p01"]["value"] == 1000 and "value_text" not in by_id["p01"]
     assert by_id["p06"]["value_text"] == "total" and "value" not in by_id["p06"]
     for line_id in ("p02", "p16", "p17"):
         assert "value" not in by_id[line_id] and "value_text" not in by_id[line_id]
-    # the empty unit is an empty cell; a printed unit is its text
     assert "unit" not in by_id["p06"] and by_id["p01"]["unit"] == "kg/h"
-    # the place, the class and the audit cells
     assert by_id["p15"]["port"] == "outlet" and by_id["p17"]["part"] == "bottom"
     assert by_id["p19"]["role"] == "internal" and by_id["p19"]["class"] == "comparison only"
     assert by_id["p14"]["converted_from"] == "p04" and by_id["p14"]["arithmetic"] == "5 + 1.013 = 6.013 bar"
@@ -307,7 +283,6 @@ def test_the_writer_writes_the_rows_that_the_reader_reads_back():
     wb = openpyxl.load_workbook(io.BytesIO(data))
     ws = wb["lines"]
     header = [c.value for c in ws[1]]
-    # a written text keeps the text format, so that Excel never turns it into a number
     assert ws.cell(2, header.index("id") + 1).number_format == TEXT_FORMAT
     assert ws.cell(2, header.index("value") + 1).data_type == "n"
 
@@ -322,7 +297,6 @@ def _changed(change: Any) -> list[tuple[Any, ...]]:
 @pytest.mark.parametrize(
     ("change", "expected"),
     [
-        # a drawing block, and any other unknown key, named by position
         (lambda s, d: s.__setitem__("drawing", {"images": []}), ("unknown_key", "source", "[5]")),
         (lambda s, d: s["values"][0].__setitem__("page", 3), ("unknown_key", "source", "values[0][6]")),
         (lambda s, d: s["values"][0]["place"].__setitem__("side", "a"), ("unknown_key", "source", "values[0].place[3]")),
@@ -351,13 +325,11 @@ def _changed(change: Any) -> list[tuple[Any, ...]]:
          ("shape", "source", "values[0].value_added_in_copy")),
         (lambda s, d: s["values"].__setitem__(0, "a line"), ("shape", "source", "values[0]")),
         (lambda s, d: s["not_given"].__setitem__(0, {}), ("shape", "source", "not_given[0]")),
-        # an id given twice: sheet parts names a line by its id
         (lambda s, d: s["values"][2].__setitem__("id", s["values"][0]["id"]), ("duplicate", "source", "values[2].id")),
         (lambda s, d: d.__setitem__("case", "another"), ("case", "drawing", "case")),
         (lambda s, d: d.__setitem__("images", ["a.png"]), ("shape", "drawing", "images")),
         (lambda s, d: d["images"].__setitem__("page", 1), ("unknown_key", "drawing", "images[2]")),
         (lambda s, d: d.__setitem__("source_sheet", "source.json"), ("shape", "drawing", "source_sheet")),
-        # an images or source_sheet object without its file or its SHA-256 cannot come back as it was
         (lambda s, d: d.__setitem__("images", {}), ("shape", "drawing", "images")),
         (lambda s, d: d["images"].pop("sha256"), ("shape", "drawing", "images")),
         (lambda s, d: d["source_sheet"].pop("file"), ("shape", "drawing", "source_sheet")),
@@ -371,7 +343,6 @@ def test_to_tables_refuses_what_the_sheets_cannot_hold_and_names_the_place(chang
 @pytest.mark.parametrize(
     ("change", "expected"),
     [
-        # the cells' own rules, named by the cell and by the key path
         (lambda s, d: s["values"][0].__setitem__("quantity", 5), ("not_text", "lines", "B2", "values[0].quantity")),
         (lambda s, d: s["values"][0].__setitem__("class", "spec"), ("not_in_list", "lines", "H2", "values[0].class")),
         (lambda s, d: s["values"][0].__setitem__("value", 0.12345678901234567),
@@ -391,12 +362,10 @@ def test_to_tables_names_the_cell_of_a_cell_rule(change, expected):
 @pytest.mark.parametrize(
     ("change", "expected"),
     [
-        # one change, one problem: an id that its cell refuses is not refused again for the parts
         (lambda s, d: s["values"][1].__setitem__("id", None), ("null", "source", "values[1].id")),
         (lambda s, d: s["values"][1].__setitem__("id", ""), ("empty_text", "source", "values[1].id")),
         (lambda s, d: s["values"][1].__setitem__("id", s["values"][0]["id"]), ("duplicate", "source", "values[1].id")),
         (lambda s, d: d["images"].pop("file"), ("shape", "drawing", "images")),
-        # a line without its id: a number's line, and a line whose parts would name it
         (lambda s, d: s["values"][2].pop("id"), ("shape", "source", "values[2].id")),
         (lambda s, d: s["values"][1].pop("id"), ("shape", "source", "values[1].id")),
     ],

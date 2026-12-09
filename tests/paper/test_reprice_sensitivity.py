@@ -27,11 +27,10 @@ def test_a_run_is_repriced_and_every_output_is_written(tmp_path, capsys):
     points = _rows(out / "reprice_points.csv")
     assert {int(p["eval_id"]) for p in points} == {p["eval_id"] for p in t.front}
     for p in points:
-        assert p["nominal_nondominated"] == "True"  # the stand-in's front is the plain front
+        assert p["nominal_nondominated"] == "True"
         for key in ("share_stays_among_feasible_rows", "share_stays_among_front"):
             assert 0.0 <= float(p[key]) <= 1.0
         assert float(p["share_stays_among_front"]) >= float(p["share_stays_among_feasible_rows"])
-        # the shares of the made-up items: PU-A at the curve's edge, CO-A/reb as two units
         row = t.rows[int(p["eval_id"])]
         x = row["x"]
         bare = s.bare_module(x["u"], x["v"])
@@ -40,11 +39,11 @@ def test_a_run_is_repriced_and_every_output_is_written(tmp_path, capsys):
         assert float(p["parallel_share"]) == pytest.approx(bare["CO-A/reb"] / total)
         assert float(p["edge_or_parallel_share"]) == pytest.approx((bare["PU-A"] + bare["CO-A/reb"]) / total)
     single = _rows(out / "reprice_one_at_a_time.csv")
-    assert len(single) == 4 * 2 * len(points)  # four classes, two factors
+    assert len(single) == 4 * 2 * len(points)
     assert {float(r["factor"]) for r in single} == {rp.LOW, rp.HIGH}
     report = (out / "reprice_report.md").read_text(encoding="utf-8")
     assert "CapEx, study estimate" in report and "1000 draws" in report
-    assert "# The delivered epsilon-front under a repriced CapEx, study estimate" in report  # amendment 162, 162.3
+    assert "# The delivered epsilon-front under a repriced CapEx, study estimate" in report
     assert "stays in" in capsys.readouterr().out
 
 
@@ -64,8 +63,6 @@ def _candidate(eval_id, by_class, opex, co2e, factor=1.0, edge=0.0):
 
 
 def test_one_class_at_a_time_against_a_hand_example():
-    # A is cheaper than B on the nominal prices and equal in OpEx and CO2e; its only
-    # class X at x1.4 makes it dearer than B (class Y), so B then dominates A.
     cands = [_candidate(1, {"X": 1.00}, 1.0, 1.0), _candidate(2, {"Y": 1.05}, 1.0, 1.0)]
     classes = ["X", "Y"]
     matrix = np.array([[c.by_class.get(k, 0.0) for k in classes] for c in cands])
@@ -76,7 +73,6 @@ def test_one_class_at_a_time_against_a_hand_example():
     for scale_x, expected in ((1.0, True), (rp.LOW, True), (rp.HIGH, False)):
         capex = rp.repriced(matrix, factors, np.array([[scale_x, 1.0]]))
         assert bool(rp.stays(capex, opex, co2e, 0, everyone)[0]) is expected
-    # random draws: A stays when 1.00 x sX <= 1.05 x sY; compare with the exact probability
     rng = np.random.default_rng(3)
     scales = rng.uniform(rp.LOW, rp.HIGH, size=(40000, 2))
     share = rp.stays(rp.repriced(matrix, factors, scales), opex, co2e, 0, everyone).mean()
@@ -108,8 +104,6 @@ def test_runs_without_a_front_or_with_bad_settings_are_refused(tmp_path):
 
 
 def test_a_front_file_that_the_run_does_not_vouch_for_is_not_repriced(tmp_path):
-    """Amendment 165, 165.6, item 2: the reprice report shows no point of a
-    ``pareto_front.json`` that the summary does not vouch for; the refusal says why."""
     folder = s.without_delivery(s.write_run(tmp_path, "cs_engine_9"))
     with pytest.raises(rp.RepriceError, match="pareto_front.json stands in the folder and is not read"):
         rp.reprice(lr.load_run(folder))
@@ -126,8 +120,6 @@ def test_a_front_point_without_items_is_named_not_repriced(tmp_path):
 
 
 def test_a_point_dominated_at_the_stored_prices_is_not_counted_as_leaving(tmp_path):
-    # review finding 10: make one front point dominated at the stored prices by moving
-    # a feasible search row below it in every objective, then reprice
     folder = s.write_run(tmp_path, "cs_engine_1")
     t = lr.load_run(folder)
     victim = t.front[0]["eval_id"]
@@ -151,9 +143,9 @@ def test_a_point_dominated_at_the_stored_prices_is_not_counted_as_leaving(tmp_pa
     assert any(f"front point {victim} is dominated at the stored prices" in n for n in result.notes)
     leaving = sum(c["front_points_leaving_at_low"] + c["front_points_leaving_at_high"] for c in result.class_rows)
     victim_rows = [r for r in result.one_at_a_time if r["eval_id"] == victim]
-    assert all(not r["stays_among_feasible_rows"] for r in victim_rows)  # dominated at every factor
+    assert all(not r["stays_among_feasible_rows"] for r in victim_rows)
     counted = sum(
         1 for r in result.one_at_a_time
         if r["nominal_nondominated"] and not r["stays_among_feasible_rows"]
     )
-    assert leaving == counted  # the victim is never counted as leaving
+    assert leaving == counted

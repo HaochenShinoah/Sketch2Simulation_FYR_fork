@@ -104,12 +104,11 @@ def _bed(T):
 
 def test_the_outer_pass_repeats_until_no_bed_is_off_and_the_exit_follows_the_end(setup, monkeypatch) -> None:
     driver, args, tmp, calls = setup
-    # off (660 C) only when read right after the first outer pass (the second sizing of the run)
     monkeypatch.setattr(driver, "state_now", lambda block, d, limits: {
         "beds": _bed(660.0 if [c[0] for c in calls].count("resize") == 2 else 654.2), "bed_volumes": {}})
     assert driver.main(args) == 0
     record = json.loads((tmp / "runs" / "z" / "probe30c_record.json").read_text(encoding="utf-8"))
-    assert [c[0] for c in calls].count("resize") == 3  # the sizing before the switch, then two outer passes
+    assert [c[0] for c in calls].count("resize") == 3
     assert len(record["outer_passes"]) == 2 and record["outer_passes"][0]["off"] == ["bed-a"] and record["resize"]["settled"]
 
 

@@ -111,13 +111,6 @@ def _digest(text: Any) -> bool:
 
 @dataclass(frozen=True)
 class Run3Custody:
-    """Values taken by the gate from its independent, checked post-run hand-back.
-
-    No production CLI builds this object from sidecars, user-provided digests, a
-    claimed exit in the summary, or an alternative run directory. The host's
-    observed exit and terminal census belong to the named host registration.
-    """
-
     run_id: str
     registration: str
     observed_exit: int | None
@@ -570,13 +563,11 @@ def _read_d1(m1, host, custody, evidence) -> AcceptedBase:
 
 
 def read_accepted_run3(custody: Run3Custody) -> AcceptedBase:
-    """Read-only validation of independent host custody at the genuine project locations."""
     require(isinstance(custody, Run3Custody), "Run 3 requires its historical custody")
     return _admit(PROJECT / "runs/m1_cs4", HOST_LOGS, custody, "HYSYS")
 
 
 def read_accepted_run4() -> AcceptedBase:
-    """Admit the one registered host Run 4 after its final publication, without starting E1."""
     with run4.native_custody() as (m1, hosts, custody):
         return _read_d1(m1, hosts, custody, "HYSYS")
 
@@ -587,7 +578,6 @@ def _accepted_run6(m1, hosts, *, standin=None, scratch=None):
 
 
 def read_accepted_run6() -> AcceptedBase:
-    """Admit only the published Run 6 at its fixed paths. This does not authorize E1."""
     return _accepted_run6(PROJECT / "runs/m1_cs4", HOST_LOGS)
 
 
@@ -600,7 +590,6 @@ def reconstruct_d1_plan(
     registry: Path,
     workbook: Path,
 ) -> d1.D1Plan:
-    """Rebuild the accepted D1 case lookup from its pinned original, non-oracle inputs."""
     for path, expected_name in (
         (d0_record, "d0_record.json"),
         (completed, "completed.hsc"),
@@ -647,7 +636,6 @@ def reconstruct_d1_plan(
             }
             for row in entries
         }
-        # Keep pathname consumers on the same input objects throughout reconstruction.
         for role, path in (("case", completed), ("registry", registry)):
             stream = locks.enter_context(stable_reader(path))
             require(
@@ -679,8 +667,6 @@ def reconstruct_d1_plan(
 
 @dataclass(frozen=True)
 class BaseBinding:
-    """Existing base store's attestation. D15 still reserves its source/format."""
-
     base_case_id: str
     d1_run_id: str
     base_sha256: str
@@ -689,13 +675,6 @@ class BaseBinding:
 
 @dataclass(frozen=True)
 class PhysicalInputs:
-    """Inputs supplied by their existing owners. A real D15/physical reader is held.
-
-    d1_files contains the original D0, basis, registry and workbook paths for reconstruct_d1_plan.
-    Source binding is checked against the already-accepted D1 record on every use.
-    Maps are keyed by their E1 variable IDs (area m², feed flow kgmole/h).
-    """
-
     binding: BaseBinding | None
     d1_files: Mapping[str, Path]
     variables: variables.VariablesFile
@@ -711,8 +690,6 @@ class PhysicalInputs:
 
 
 class _Application:
-    """Bound the Visible assignment G1 makes after dispatch and PID identification."""
-
     def __init__(self, raw, session, seconds):
         self.raw, self.session, self.seconds = raw, session, seconds
 
@@ -730,8 +707,6 @@ class _Application:
 
 
 class M2Session(HysysSession):
-    """G1 owns every process. Its normal restart also calls this authenticated open."""
-
     def __init__(
         self,
         processes,
@@ -775,8 +750,6 @@ class M2Session(HysysSession):
 
 
 class FirstPaidStart:
-    """Use start once on a fresh session. All subsequent restarts are ordinary G1 restarts."""
-
     def __init__(self, session: HysysSession, prepare_copy: Callable[[], None]):
         require(
             session.app is None
@@ -816,7 +789,6 @@ def _copy_base(base: AcceptedBase, dest: Path) -> None:
 
 
 def _frozen(folder: RunFolder, *, terminal=False) -> dict:
-    """Retrieve the canonical settings of the selected active or explicitly closed C0."""
     data = folder.read_manifest()
     require(data is not None and bool(folder.run_id), "missing C0 invocation")
     selected = [r for r in data["invocations"] if r["run_id"] == folder.run_id]
@@ -838,7 +810,6 @@ def _frozen(folder: RunFolder, *, terminal=False) -> dict:
 
 
 def _check_handle(plan, mark, variable):
-    """Compare each cs4 marked physical slot with the name/selection passed to E1."""
     path = mark["path"]
     group, uid, *fields = path
     handle = variable.hysys_handle
@@ -984,7 +955,6 @@ def _stored_variables(search_dir, phys, identity, settings, *, write=False):
             "the stored answered variables differ from this search",
         )
     elif write:
-        # This is under E1's exclusive search-folder lock.
         from .run_folder import write_json_atomic
 
         write_json_atomic(path, phys.variables.as_json())
@@ -1067,7 +1037,6 @@ def _search_control(result, record, paid, opts, *, paid_before=None, paid_here=N
 
 
 def _own_checked_terminal(old, account, previous, prior, generation):
-    """An interrupted paying invocation can recover a previously checked, durable close."""
     return (
         previous is not None
         and prior is not None
@@ -1089,7 +1058,7 @@ def _own_checked_terminal(old, account, previous, prior, generation):
 
 
 class _ForeignInvocation(MissingSource):
-    """The immutable existing C0 claim belongs to a different caller."""
+    pass
 
 
 def _claimed(entry, fields):
@@ -1112,7 +1081,6 @@ def _invoke(purpose, base, phys, folder, make_session, clock, sleep):
                 first_only.dispatch_guard(purpose, base, phys, folder)
             )
         except (AttributeError, KeyError, OSError, TypeError, ValueError) as exc:
-            # A foreign or changed request must never claim/close the original invocation.
             raise _ForeignInvocation(str(exc)) from exc
         return _invoke_paid(purpose, base, phys, folder, make_session, clock, sleep)
 
@@ -1202,7 +1170,6 @@ def _run_paid(
     raw_plan, reads = _science_reads(engine, plan)
 
     def science_inputs(raw_for_run, engine_for_run=None):
-        """Bind E1's physical inputs and, for a producing row, its actual E2 configuration."""
         return e1.evaluator_inputs_sha256(
             search_settings=phys.search_settings,
             reporting_settings=phys.reporting_settings,
@@ -1270,7 +1237,6 @@ def _run_paid(
     )
 
     def physical_settings(frozen):
-        # Solve budget limits admission. Timeout and product scaling can alter the observation.
         keys = (
             "run.product_name",
             "run.purity_min",
@@ -1302,8 +1268,6 @@ def _run_paid(
     def check_history(ledger):
         nonlocal previous, observed_terminal, predecessor_terminal, prior_terminal
         if phys.first_e1_pin is not None:
-            # The evaluator holds the ledger lease here. A row or partial appearing
-            # since the initial study check cannot be served or repaired into this run.
             require(
                 not ledger.rows and not ledger.path.exists(),
                 "first-E1-only authority requires a fresh paid evaluation on an empty ledger",
@@ -1316,7 +1280,7 @@ def _run_paid(
                     "foreign history in the dedicated first-E1 study",
                 )
                 _stored_variables(search_dir, phys, identity, settings)
-                return  # This separate study has no earlier E1 or E3 history to reuse.
+                return
         if old and "paid_before" in old:
             paid = [
                 r["run_id"] for r in ledger.rows if r.get("origin") in e1.SEARCH_ORIGINS
@@ -1344,8 +1308,6 @@ def _run_paid(
             and old.get("disposition") == "measuring",
             terminal_sources=prior_sources,
         )
-        # E3's completed-config branch returns entered=False when its three
-        # frozen limits match. Early pre-E4 budget stops are explicitly re-entered.
         if (
             purpose == "search"
             and prior_sources
@@ -1380,8 +1342,6 @@ def _run_paid(
                 if not changed_limits:
                     observed_terminal = target
                 elif all("terminal_generation_sha256" in r for r in receipts):
-                    # Each named closer independently registered this generation
-                    # before the next E3 entry can replace its terminal files.
                     predecessor_terminal = target
         previous = earlier_first(
             folder,
@@ -1579,8 +1539,6 @@ def _run_paid(
                     if result.entered:
                         account.pop("observed_terminal", None)
                     if not result.entered or account["paid_this_invocation"]:
-                        # New paid rows identify their own writer. A predecessor
-                        # link only orders two true closes at the same paid extent.
                         account.pop("predecessor_terminal", None)
                     account.update(
                         entered=result.entered,
@@ -1596,8 +1554,6 @@ def _run_paid(
                         if observed_terminal is None and _own_checked_terminal(
                             old, account, previous, prior_terminal, generation
                         ):
-                            # E3 returned a read-only replay on this attempt. The same
-                            # C0 invocation already paid for and recorded its own close.
                             account.update(
                                 entered=True,
                                 incomplete_subproblems=old["incomplete_subproblems"],
@@ -1640,8 +1596,6 @@ def _run_paid(
                             incomplete = "search incomplete: missing corroborated objectives, durable stop or first regression"
                         else:
                             account["terminal_generation_sha256"] = generation
-                            # Keep the checked outcome if cleanup or final C0 publication
-                            # is interrupted. The ordinary "ended" status is still pending.
                             folder.update_invocation(m2=account)
                     return result
                 except BaseException:
@@ -1657,7 +1611,7 @@ def _run_paid(
                         try:
                             generation = terminal_generation(evaluator.ledger.rows)
                         except (ValueError, OSError):
-                            pass  # Preserve the original failure without claiming an unchanged terminal.
+                            pass
                         else:
                             if generation == target["generation_sha256"]:
                                 account["observed_terminal"] = target
@@ -1682,7 +1636,6 @@ def _run_paid(
     return result
 
 
-# The checked X61 C0 snapshot is distinct from the workbook used by D1.
 _FIRST_SETTINGS = (
     "bac153e8b6562b2daa8ec851f160c6d23badc8dfc21d76d8c3bd7ca1bad2223e",
     "eb5eb4511cde955563d6197acb2b084533efafc37178a6112eeb942b5655681c",
@@ -1721,7 +1674,6 @@ def _first_host():
 
 
 def _first_evidence_hash(base):
-    # AcceptedBase contains mutable JSON objects shared with the scientific report.
     return row_sha(
         dict(
             record=base.record,
@@ -1769,8 +1721,6 @@ def _first_material(pin, historical, folder, locks, context, *, terminal):
         and asdict(pin) == context.registration["first_e1_pin"],
         "the first-E1 C0, receipt, stack or request pin differs from its registration",
     )
-    # That separate context validates the signed auditor, the source loader and the
-    # registered host events. Both qualify and closeout consume its held evidence.
     base = AcceptedBase(
         **locks.enter_context(run6.closed_first_e1_material(context, historical))
     )
@@ -1813,7 +1763,6 @@ def _first_material(pin, historical, folder, locks, context, *, terminal):
 
 
 def qualify_first_e1_owner(pin, historical_receipt, folder, locks, *, host_context):
-    """Keep the checked original producer, controls and unused C0 in the owner's stack."""
     global _first_grant
     require(_first_grant is None, "a first-E1 admission is already active")
     material = _first_material(
@@ -1840,14 +1789,12 @@ def qualify_first_e1_owner(pin, historical_receipt, folder, locks, *, host_conte
 
 
 def inspect_first_e1_owner(pin, historical_receipt, folder, locks, *, host_context):
-    """Reconstruct the consumed original C0 and its sources in the read-only supervisor."""
     return _first_material(
         pin, historical_receipt, folder, locks, host_context, terminal=True
     )
 
 
 def run_first_e1_owner(admission, make_session, *, host_context):
-    """Drive one ordinary paid base in the live private worker of its registered host."""
     grant = _first_grant
     require(
         grant is not None
@@ -1934,7 +1881,6 @@ class StandinInvocation:
 def command(
     purpose: Purpose, argv=None, *, standin: StandinInvocation | None = None
 ) -> int:
-    """Common terminal behavior. No native binding or CLI option releases a gate."""
     parser = argparse.ArgumentParser(
         description=f"Prepare the cs4 M2 {purpose} invocation."
     )
@@ -1977,7 +1923,6 @@ def command(
             own_invocation(standin.folder) as owner,
             first_only.paid_manifest(owner, scoped) as folder,
         ):
-            # Foreign evidence cannot close the single reserved C0 invocation.
             scoped_base = (
                 _admit(standin.m1, standin.hosts, standin.custody, "stand-in")
                 if scoped

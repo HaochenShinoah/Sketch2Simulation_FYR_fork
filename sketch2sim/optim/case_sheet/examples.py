@@ -63,12 +63,10 @@ _SOURCE: dict[str, Any] = {
 
 
 def source_sheet() -> dict[str, Any]:
-    """The made-up source sheet of ``ANSWERS_FORMAT.md``."""
     return copy.deepcopy(_SOURCE)
 
 
 def source_sheet_bytes() -> bytes:
-    """The bytes of the made-up source sheet, in the layout of the converter."""
     return dump(_SOURCE)
 
 
@@ -94,28 +92,18 @@ _FULL_LINES: list[dict[str, Any]] = [
 
 
 def source_full() -> dict[str, Any]:
-    """A made-up source sheet that uses every key and every shape of a value that the source
-    workbook holds: a number, a text, an object of numbers, an object with a list and a text
-    among its parts, a list with a text in it, a converted line, a reading, both flags of
-    ``value_added_in_copy``, a note, each place's optional key, and a DEFAULT rule's name
-    among the rows not given."""
     source = copy.deepcopy(_SOURCE)
     source["values"] += copy.deepcopy(_FULL_LINES)
     source["not_given"].append(
         {"quantity": "pressure_drop", "place": {"kind": "unit", "label": "H-1"}, "answer": "defaults.csv row <row_id>"}
     )
-    # every object its own, so that a caller may change one place without the others
     return json.loads(json.dumps(source))
 
 
 MADE_UP_IMAGE = b"an invented image, not a picture"
-"""The bytes that stand for a drawing's image in the made-up drawing record."""
 
 
 def drawing_example(source: dict[str, Any] | None = None) -> dict[str, Any]:
-    """A made-up drawing record for ``source`` (by default :func:`source_full`), as the
-    converter writes it: the source file's name and SHA-256 in the converter's layout, and
-    the made-up image's name and SHA-256."""
     source = source_full() if source is None else source
     return {
         "case": source["case"],
@@ -133,7 +121,6 @@ def _entry(entry_id: str, quantity: str, location: dict[str, Any], value: Any, u
 
 
 def answers_example() -> dict[str, Any]:
-    """The made-up answer sheet of ``ANSWERS_FORMAT.md``, which answers the source sheet."""
     return {
         "format": "s2s-answers-1",
         "case": "example",
@@ -176,7 +163,6 @@ def answers_example() -> dict[str, Any]:
 
 
 def answers_full() -> dict[str, Any]:
-    """A made-up answer sheet that uses every key of the format."""
     sheet = answers_example()
     sheet["version"] = 2
     sheet["status"] = "draft"
@@ -200,7 +186,6 @@ _LIT = "lit:an invented handbook, p. 1"
 
 
 def reactions_full() -> dict[str, Any]:
-    """A made-up reactions file that uses every optional key of the format."""
     return {
         "format": "s2s-reactions-1",
         "case": "example",

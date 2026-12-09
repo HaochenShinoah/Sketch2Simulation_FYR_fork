@@ -28,9 +28,6 @@ def _load():
 ec = _load()
 
 
-# --------------------------------------------------------------------------- stand-ins
-
-
 def api_error(cls, status: int, message: str, *, param=None, code=None, kind="invalid_request_error"):
     request = httpx.Request("POST", "https://made-up.invalid/v1/responses")
     response = httpx.Response(status, request=request)
@@ -75,8 +72,6 @@ def chat_answer(*, function=True, citations=True):
 
 
 class StandInClient:
-    """Answers each call from a list: a response object, or an exception to raise."""
-
     def __init__(self, *replies):
         self.replies = list(replies)
         self.requests: list[dict] = []
@@ -115,9 +110,6 @@ def no_key_anywhere(folder: Path, printed: str) -> None:
             assert MADE_UP_KEY[-12:] not in text, path
     assert MADE_UP_KEY not in printed
     assert MADE_UP_KEY[-12:] not in printed
-
-
-# --------------------------------------------------------------------------- the answers
 
 
 def test_both_tools_answered_in_one_call(tmp_path, capsys):
@@ -235,9 +227,6 @@ def test_refused_for_the_function_tool(tmp_path, capsys):
     assert record(folders[0])["exit_code"] == 1
 
 
-# --------------------------------------------------------------------------- errors and the key
-
-
 def test_authentication_error_drops_the_message(tmp_path, capsys):
     error = api_error(openai.AuthenticationError, 401, f"Incorrect API key provided: {MADE_UP_KEY}.",
                       code="invalid_api_key")
@@ -292,9 +281,6 @@ def test_not_a_refusal_when_the_status_is_not_400(tmp_path, capsys):
     assert code == 1 and len(client.requests) == 1
 
 
-# --------------------------------------------------------------------------- the chat transport
-
-
 def test_chat_transport_offers_web_search_options(tmp_path, capsys):
     client = StandInClient(chat_answer())
     code, folders = run(tmp_path, client, api="chat")
@@ -317,9 +303,6 @@ def test_chat_transport_refused_for_web_search_options(tmp_path, capsys):
     assert code == 0 and len(client.requests) == 2
     assert "web_search_options" not in client.requests[1]
     assert "tool calls: yes" in out and "web search: no" in out
-
-
-# --------------------------------------------------------------------------- refusals before a call
 
 
 def test_no_key_is_refused_before_any_call(tmp_path, capsys):
@@ -382,7 +365,7 @@ def test_the_prompt_names_no_case():
     text = (ec.INSTRUCTIONS + ec.PROMPT + ec.FUNCTION_DESCRIPTION + json.dumps(ec.FUNCTION_PARAMETERS)).lower()
     for word in ("cs4", "oracle", "hysys", "toluene", "benzene", "pentane", "hexane", "heptane", "column"):
         assert word not in text
-    assert re.findall(r"\d+", ec.PROMPT) == ["1", "2"]  # the step numbers only
+    assert re.findall(r"\d+", ec.PROMPT) == ["1", "2"]
 
 
 def test_redact_removes_the_key_and_key_like_texts():

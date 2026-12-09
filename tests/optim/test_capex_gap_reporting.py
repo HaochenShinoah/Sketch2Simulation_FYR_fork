@@ -20,7 +20,7 @@ from tests.optim.conftest import fill_run
 from tests.optim.fake_hysys import no_real_hysys  # noqa: F401
 from tests.optim.test_nominal_report import FIX, ReportSearch
 
-from .a_s2_helpers import BENCH_WORKBOOK  # part P12b: cs4's rows, bench input
+from .a_s2_helpers import BENCH_WORKBOOK
 
 
 def gap(key="catalyst_replacement"):
@@ -163,7 +163,6 @@ def search(tmp_path):
 
 
 def freeze_original_register(case, data, *, raw=None):
-    """Give the fake producing M2 invocation its ordinary raw input path and digest."""
     root = case.folder.parent.parent
     path = root / "producing-inputs" / "modelling_register.json"
     path.parent.mkdir(exist_ok=True)
@@ -468,7 +467,6 @@ def test_a_gap_present_at_the_original_search_survives_w9_only_recovery(
         case.register["entries"].append(gap())
         return case
 
-    # Build the original stand-in W9 control packet from the already extended register.
     monkeypatch.setattr(w9_examples, "ReportSearch", original_search)
     case, (request,) = w9_examples.tray_case(
         tmp_path, resolved_settings(tmp_path), monkeypatch

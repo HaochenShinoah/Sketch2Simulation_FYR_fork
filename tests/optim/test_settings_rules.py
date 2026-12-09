@@ -17,9 +17,8 @@ from sketch2sim.optim.settings.model import validate_resolved
 
 from .conftest import FIXED_NOW, WorkbookEditor
 
-MIXER = "Agitators, blenders, & mixers: Impeller mixer"  # a correlation row
-EU_ETS = "EU ETS allowance, 2025 average"  # a reference carbon price (EUR)
-# The Ulrich-Vasudevan columns of a utility row (MANIFEST_SCHEMAS.md section 10).
+MIXER = "Agitators, blenders, & mixers: Impeller mixer"
+EU_ETS = "EU ETS allowance, 2025 average"
 UV_COLUMNS = (
     "a0",
     "a1",
@@ -36,11 +35,6 @@ UV_COLUMNS = (
 SOURCE = "illustrative row for the test"
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-
 def load(path):
     return load_settings(path, now=FIXED_NOW)
 
@@ -52,7 +46,6 @@ def refused(path) -> list[Problem]:
 
 
 def has_problem(problems: list[Problem], message: str, path: str | None = None):
-    """One problem carries the message (about the settings path, when given)."""
     return any(
         message in p.message
         and (path is None or p.where == path or p.where.endswith(f" [{path}]"))
@@ -61,8 +54,6 @@ def has_problem(problems: list[Problem], message: str, path: str | None = None):
 
 
 def cells(table: str, match: dict, **values):
-    """An edit setting cells of the row of a wide Table that matches."""
-
     def edit(wb: WorkbookEditor) -> None:
         for column, value in values.items():
             wb.set_wide(table, match, column, value)
@@ -94,12 +85,7 @@ def new_row(table: str, **values):
     return lambda wb: wb.add_row(table, {"source": SOURCE, **values})
 
 
-# ---------------------------------------------------------------------------
-# The model's value rules, one workbook edit each
-# ---------------------------------------------------------------------------
-
 MODEL_RULES = {
-    # prices and emissions
     "two fuel rows in the run's region": (
         new_row(
             "tbl_prices",
@@ -217,7 +203,6 @@ MODEL_RULES = {
         "stream 'flare': use <fuel>_combustion, grid_electricity or process_vent",
         "emissions.flare",
     ),
-    # utilities
     "cooling water returning at its supply temperature": (
         utility("Cooling Water", supply_T_C=30.0, return_T_C=30.0),
         "return temperature must exceed supply",
@@ -268,7 +253,6 @@ MODEL_RULES = {
         "unknown utility 'Hot Oil'",
         "utilities.Hot Oil",
     ),
-    # wide Tables of the economics, sizing and correlations sheets
     "a USD carbon price with an exchange rate": (
         cells(
             "tbl_reference_carbon_prices",
@@ -304,7 +288,6 @@ MODEL_RULES = {
         "give both B1 and B2 or neither",
         f"correlations.{MIXER}.B1",
     ),
-    # long-form keys
     "a unit on a text key": (
         key("run", "region", "-", column="unit"),
         "a text key takes no unit; leave the unit cell blank",
@@ -316,7 +299,7 @@ MODEL_RULES = {
         "run.run_name",
     ),
     "a value above the row's max": (
-        key("sizing", "tray_spacing_m", 2.0),  # row max 1.5; the hard limit is > 0
+        key("sizing", "tray_spacing_m", 2.0),
         "2.0 is above the row's max 1.5",
         "sizing.tray_spacing_m",
     ),
@@ -378,10 +361,6 @@ def test_a_value_above_the_shipped_max_is_accepted_once_the_max_is_blanked(
     assert load(cs4_workbook).data["optimizer"]["solve_budget"]["value"] == budget
 
 
-# ---------------------------------------------------------------------------
-# The model's structure: what the catalogue does not declare never validates
-# ---------------------------------------------------------------------------
-
 RESOLVED_CASES = {
     "a top-level key the catalogue does not declare": (
         lambda d: d.update(surprise=1),
@@ -437,14 +416,7 @@ def test_the_model_refuses_a_resolved_dict_that_breaks_it(cs4_workbook, name):
     assert has_problem(info.value.problems, message, path), info.value.problems
 
 
-# ---------------------------------------------------------------------------
-# Recorded, not refused: basis_flags; required: the source_year
-# ---------------------------------------------------------------------------
-
-
 def test_prices_dated_outside_the_cost_year_are_flagged_not_refused(cs4_workbook):
-    # Shipped: Electricity and natural_gas are dated in the cost year 2024; the
-    # Ulrich-Vasudevan rows, dated 2006, carry no market price and are not flagged.
     assert load(cs4_workbook).data["basis_flags"] == [
         "prices.hydrogen",
         "prices.toluene",
@@ -468,13 +440,7 @@ def test_a_long_form_row_without_its_source_year_is_refused(cs4_workbook):
     ]
 
 
-# ---------------------------------------------------------------------------
-# C1.1's fills
-# ---------------------------------------------------------------------------
-
-
 def blank(path, *row_ids: str):
-    """Blank required long-form rows (C1.1's to fill) and load the workbook."""
     with WorkbookEditor(path) as wb:
         for row_id in row_ids:
             sheet, name = row_id.split(".")
@@ -518,7 +484,7 @@ def test_a_non_finite_fill_is_a_fill_error_never_a_value_error(
     cs4_workbook, kind, value
 ):
     target, change = NON_FINITE_TARGETS[kind]
-    rows = () if target.startswith("prices.") else (target,)  # blank C1.1's row
+    rows = () if target.startswith("prices.") else (target,)
     loaded = blank(cs4_workbook, *rows)
     problems = fill_refused(loaded, [fill(target, value=value, **change)])
     assert has_problem(problems, "finite number", f"fill {target}"), problems
@@ -546,7 +512,6 @@ def test_a_fill_below_the_rows_min_is_refused(cs4_workbook):
 )
 def test_a_fill_carries_its_source_and_source_year(cs4_workbook, change, message):
     loaded = blank(cs4_workbook, "run.purity_min")
-    # Compared whole: the source message is a prefix of the source_year message.
     assert [p.message for p in fill_refused(loaded, [fill(**change)])] == [
         f"a C1.1 fill carries its {message}"
     ]
@@ -615,9 +580,9 @@ def test_a_fill_breaking_a_fill_rule_is_refused_with_that_rules_message(
 
 def test_a_fuel_fill_priced_per_tonne_stops_at_c11(cs4_workbook):
     with WorkbookEditor(cs4_workbook) as wb:
-        price("natural_gas", value=None)(wb)  # a blank price: C1.1's to fill
+        price("natural_gas", value=None)(wb)
     loaded = load(cs4_workbook)
-    gas = fill("prices.natural_gas", value=180.0, unit="USD/t")  # role: the row's
+    gas = fill("prices.natural_gas", value=180.0, unit="USD/t")
     assert has_problem(
         fill_refused(loaded, [gas]),
         "the fuel 'natural_gas' is priced per GJ",
@@ -632,7 +597,7 @@ def test_a_price_row_kept_with_a_blank_value_is_accepted_and_completed_by_a_fill
         price("toluene", value=None, basis="spot")(wb)
     loaded = load(cs4_workbook)
     assert loaded.data["prices"]["toluene"]["value"] is None
-    toluene = fill("prices.toluene", value=950, unit="USD/t")  # no role, no basis
+    toluene = fill("prices.toluene", value=950, unit="USD/t")
     filled = apply_fills(loaded, [toluene])
     row = filled.data["prices"]["toluene"]
     assert (row["value"], row["role"], row["basis"]) == (950.0, "raw_material", "spot")

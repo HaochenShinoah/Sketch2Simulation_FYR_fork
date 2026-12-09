@@ -46,10 +46,7 @@ from tests.optim.standin_fork_build import (
 FIXTURES = Path(__file__).parent / "fixtures" / "cs4"
 REGISTRY = Path(completion_exec.__file__).parent / "hysys" / "hysys_com_facts.json"
 
-# components.required of the design basis (MANIFEST_SCHEMAS.md section 1)
 CS4_REQUIRED = ["Hydrogen", "Methane", "Benzene", "Toluene"]
-# the seven energy streams probe 11 created (probe11_20261113_011736.jsonl, record
-# A.substituted), keyed by IR unit id
 CS4_ENERGY = {
     "P-101A/B": "Q-P-101AB",
     "E-101": "Q-E-101",
@@ -107,22 +104,17 @@ def plan(graph, names, built):
 
 
 def built_names(built):
-    # the components of the package as read back: the stand-in's eight
     return load("standin_fork_case.json")["fluid_packages"][0]["components"]
 
 
-# -- the guard ----------------------------------------------------------------------
-
-
 def test_a_session_built_without_arguments_is_refused_at_construction():
-    # the default process table is the real one: refused before any table call
     with pytest.raises(RealHysysRefused):
         HysysSession()
 
 
 def test_the_real_dispatch_is_refused_too():
     table = StandinTable()
-    session = HysysSession(table)  # no dispatch given: the default is the real one
+    session = HysysSession(table)
     with pytest.raises(RealHysysRefused):
         session.start()
     assert table.threads == {}
@@ -135,34 +127,28 @@ def test_the_guard_replaces_every_name_for_the_length_of_a_test():
         assert getattr(importlib.import_module(module), name) is refuse_real_hysys
 
 
-# -- the stand-in is strict ------------------------------------------------------------
-
-
 def test_the_stand_in_offers_only_the_members_d0_uses(opened, tmp_path):
     session, world = opened
     case = session.case
     flowsheet = case.Flowsheet
     pump = flowsheet.Operations.Item("P-101AB Toluene Feed Pumps")
     with pytest.raises(AttributeError):
-        pump.FeedStream  # a single-port side is read by elimination, not by a get
+        pump.FeedStream
     with pytest.raises(StandinComError):
-        pump.FeedStream = "Drum Liquid"  # a put takes a stream object, not a name
+        pump.FeedStream = "Drum Liquid"
     with pytest.raises(AttributeError):
-        pump.Product = flowsheet.MaterialStreams.Item("Drum Liquid")  # no such port
+        pump.Product = flowsheet.MaterialStreams.Item("Drum Liquid")
     with pytest.raises(AttributeError):
-        case.Solver.CanSolve  # not a verified get
+        case.Solver.CanSolve
     with pytest.raises(StandinComError):
-        flowsheet.Operations.Add("Tee 2", "teeop")  # D0 adds no tee
+        flowsheet.Operations.Add("Tee 2", "teeop")
     with pytest.raises(StandinComError):
-        flowsheet.MaterialStreams.Add("toluene")  # taken, compared without case
+        flowsheet.MaterialStreams.Add("toluene")
     package = case.BasisManager.FluidPackages.Item(0)
     with pytest.raises(StandinComError):
-        package.Components.Add("Benzene")  # verified only inside a basis change
+        package.Components.Add("Benzene")
     with pytest.raises(StandinComError):
         case.BasisManager.FluidPackages.Item(1)
-
-
-# -- the stand-in's write side: one test per behaviour it models from the registry ------
 
 
 def column_of(session):
@@ -173,8 +159,6 @@ def column_of(session):
 
 
 def test_a_held_save_writes_only_on_an_unmodified_case(tmp_path):
-    # registry SaveAs.call.3 (held, unmodified: the file is written) and .call.4 (held
-    # after structural changes: no file); .call.2 with the solver free
     session, world = standin_session()
     session.hold()
     session.case.SaveAs(str(tmp_path / "unmodified.hsc"))
@@ -205,10 +189,10 @@ def test_the_held_stage_count_is_dropped_and_the_free_one_moves_the_feed():
     session, world = standin_session()
     _, _, _, tray = column_of(session)
     session.hold()
-    tray.NumberOfTrays = 42  # registry tray_section.NumberOfTrays.put.4
+    tray.NumberOfTrays = 42
     assert tray.NumberOfTrays == 10
     session.release()
-    tray.NumberOfTrays = 42  # .put.2: 5 -> 21 for 10 -> 42, as probe 11 read
+    tray.NumberOfTrays = 42
     assert tray.NumberOfTrays == 42
     assert list(tray.FeedStages.Names) == ["21__Main Tower"]
     assert "tray_section.NumberOfTrays.put.4" in world.accesses
@@ -218,12 +202,12 @@ def test_the_held_stage_count_is_dropped_and_the_free_one_moves_the_feed():
 @pytest.mark.parametrize(
     ("package", "old_trays", "feed_stage", "new_trays", "expected_stage"),
     [
-        ("SRK", 10, 5, 25, 12),  # run 2, T-101 on the unsolved cs4 build
-        ("Peng-Robinson", 42, 20, 29, 14),  # P13, the three B.resize readings
+        ("SRK", 10, 5, 25, 12),
+        ("Peng-Robinson", 42, 20, 29, 14),
         ("Peng-Robinson", 42, 20, 27, 13),
         ("Peng-Robinson", 42, 20, 25, 12),
-        ("SRK", 10, 1, 25, 3),  # unmeasured tie: the stand-in rounds 2.5 up
-        ("Peng-Robinson", 10, 5, 25, 13),  # unmeasured on this package
+        ("SRK", 10, 1, 25, 3),
+        ("Peng-Robinson", 10, 5, 25, 13),
     ],
 )
 def test_the_stand_in_feed_stage_immediately_after_a_free_resize(
@@ -240,11 +224,9 @@ def test_the_stand_in_feed_stage_immediately_after_a_free_resize(
 
 
 def test_the_feed_is_deleted_with_its_stream_and_re_added_at_a_stage():
-    # registry tray_section.DeleteFeedStream.call, FeedStreams.Item.get.2 and
-    # AddFeedStream.call; then E-103's ProductStream put back (heater.ProductStream.put.3)
     session, world = standin_session()
     flowsheet, col, cf, tray = column_of(session)
-    tray.NumberOfTrays = 25  # with the solver free, as D0 resizes first (point 2)
+    tray.NumberOfTrays = 25
     with pytest.raises(StandinComError, match="FeedStreams.Item"):
         tray.DeleteFeedStream(cf.MaterialStreams.Item("Column Feed"))
     tray.DeleteFeedStream(cf.FeedStreams.Item("Column Feed"))
@@ -255,7 +237,7 @@ def test_the_feed_is_deleted_with_its_stream_and_re_added_at_a_stage():
     with pytest.raises(StandinComError):
         cf.FeedStreams.Item("Column Feed")
     with pytest.raises(StandinComError):
-        cf.MaterialStreams.Item("Column Feed")  # its internal copy went with it
+        cf.MaterialStreams.Item("Column Feed")
     assert world.accesses[-2:] == [
         "column_flowsheet.FeedStreams.Item.get.2",
         "column_flowsheet.MaterialStreams.Item.get",
@@ -269,7 +251,6 @@ def test_the_feed_is_deleted_with_its_stream_and_re_added_at_a_stage():
 
 
 def test_a_feed_added_under_a_taken_name_is_exported_with_a_suffix():
-    # docs/HYSYS_COM_FACTS.md section 3.3, "Name collision": the export is name_2
     session, world = standin_session()
     flowsheet, col, cf, tray = column_of(session)
     tray.DeleteFeedStream(cf.FeedStreams.Item("Column Feed"))
@@ -293,13 +274,12 @@ def test_a_specification_takes_only_d0s_types_and_a_free_name():
 
 
 def test_a_draw_is_a_column_internal_copy_of_a_product():
-    # registry SpecifiedDraw.put.2 (a product), .put (the vapour draw, P9) and .put.3
     session, world = standin_session()
     flowsheet, _, cf, _ = column_of(session)
     spec = cf.Specifications.Add("Benzene Purity", "clmcompfracspec")
     for wrong in (
-        flowsheet.MaterialStreams.Item("Benzene Product"),  # the main-flowsheet stream
-        cf.MaterialStreams.Item("Column Feed"),  # the feed's internal copy
+        flowsheet.MaterialStreams.Item("Benzene Product"),
+        cf.MaterialStreams.Item("Column Feed"),
         cf.FeedStreams.Item("Column Feed"),
         "Benzene Product",
     ):
@@ -330,19 +310,18 @@ def test_a_stream_joins_one_inlet_and_one_outlet_and_an_energy_stream_one_unit()
     )
     compressor = ops.Item("C-101AB Recycle Gas Compressor")
     with pytest.raises(StandinComError, match="attached to 'P-101AB"):
-        compressor.FeedStream = streams.Item("Drum Liquid")  # P-101's feed already
+        compressor.FeedStream = streams.Item("Drum Liquid")
     drum = ops.Item("V-101 Toluene Storage Drum")
     with pytest.raises(StandinComError, match="attached to 'V-101"):
-        drum.VapourProduct = streams.Item("Toluene")  # its own feed
+        drum.VapourProduct = streams.Item("Toluene")
     with pytest.raises(StandinComError, match="attached"):
-        drum.Feeds.Add(streams.Item("Quench Gas"))  # R-101's feed already
+        drum.Feeds.Add(streams.Item("Quench Gas"))
     with pytest.raises(StandinComError, match="does not feed"):
         drum.Feeds.Remove(streams.Item("Quench Gas"))
     q = energy.Add("Q-Test")
     ops.Item("E-101 Feed Preheater").EnergyStream = q
     with pytest.raises(StandinComError, match="attached to 'E-101"):
         ops.Item("E-103 Tower Feed Heater").EnergyStream = q
-    # the tear's measured order: detach it first, then the Recycle takes it (P7, P11)
     estimate = streams.Add("Separator Gas RCY")
     compressor.FeedStream = estimate
     recycle = ops.Add("RCY-1", "recycle")
@@ -374,7 +353,6 @@ def test_a_removed_operation_or_stream_and_a_closed_case_end_their_handles():
 
 
 def test_an_open_restores_what_was_saved_or_the_build(tmp_path):
-    # registry simulation_case.Close.call: a Close then an Open resets the case
     session, world = standin_session()
     session.case.Flowsheet.Operations.Remove("R-101 Reactor")
     session.close()
@@ -396,7 +374,7 @@ def test_a_recycle_reads_ignored_and_the_tags_read_back():
     )
     flowsheet = session.case.Flowsheet
     recycle = flowsheet.Operations.Add("RCY-1", "recycle")
-    assert recycle.RecycleConvergence == 0  # not ignored: no physics, unconverged
+    assert recycle.RecycleConvergence == 0
     recycle.IsIgnored = True
     assert recycle.IsIgnored is True and recycle.RecycleConvergence == 2
     q = flowsheet.EnergyStreams.Add("Q-Test")
@@ -435,21 +413,17 @@ def test_a_member_can_be_made_to_raise_or_to_stall_at_its_nth_use():
 def test_the_stand_in_refuses_an_inventory_hysys_could_not_show():
     data = load_inventory()
     pump = next(op for op in data["operations"] if op["name"].startswith("P-101"))
-    pump["attached_feeds"].append("Toluene")  # V-101's feed too
+    pump["attached_feeds"].append("Toluene")
     with pytest.raises(ValueError, match="two operations"):
         standin_session(data)
     data = load_inventory()
     pump = next(op for op in data["operations"] if op["name"].startswith("P-101"))
-    pump["attached_products"].append("Drum Liquid")  # its own feed
+    pump["attached_products"].append("Drum Liquid")
     with pytest.raises(ValueError, match="both sides"):
         standin_session(data)
 
 
-# -- the read side -------------------------------------------------------------------
-
-
 def with_every_port(units):
-    """The build fixture with each port of PORTS present (a column's SideDraws)."""
     from sketch2sim.optim.completion import PORTS
 
     for unit in units.values():
@@ -547,7 +521,7 @@ def test_a_get_that_returns_a_stream_of_the_other_side_is_refused():
         for op in data["operations"]
         if op["type"] == "flashtank" and op["name"].startswith("V-103")
     )
-    v103["ports"]["VapourProduct"] = "Separator Liquid"  # its feed
+    v103["ports"]["VapourProduct"] = "Separator Liquid"
     session, _ = standin_session(data, check=False)
     with pytest.raises(CompletionError, match="not among the out streams"):
         read_case(session)
@@ -576,9 +550,6 @@ def test_reading_needs_an_open_case():
         read_case(session)
 
 
-# -- the live name resolution ----------------------------------------------------------
-
-
 def test_operations_are_found_by_their_read_back_names(reading, names):
     matches = operation_matches(reading, names.units)
     assert len(matches) == 16 and {m.rule for m in matches.values()} == {"exact"}
@@ -587,7 +558,7 @@ def test_operations_are_found_by_their_read_back_names(reading, names):
 def test_a_code_page_name_is_found_and_the_rule_recorded(names):
     data = load_inventory()
     tee = next(op for op in data["operations"] if op["name"] == "Tee from C-101AB")
-    tee["name"] = "Tee from C?101AB"  # as cs8 stores CO₂: one character per mangled one
+    tee["name"] = "Tee from C?101AB"
     session, _ = standin_session(data)
     reading = read_case(session)
     expected = {**names.units, "TEE_FROM_C-101A/B": "Tee from C–101AB"}
@@ -606,12 +577,7 @@ def test_a_missing_an_extra_or_a_shared_operation_is_refused(reading, names):
         built_case_data(reading, fewer)
 
 
-# -- the handle table's inputs and the TypeName re-check ------------------------------
-
-
 def planned_state(data, plan, names):
-    """A copy of the unsolved build's inventory, edited to the state the cs4 plan
-    leaves: what stage 2 builds, as names, TypeNames and attachments."""
     data = copy.deepcopy(data)
     removed_ops = {o for p in plan.substitutions for o in p.remove_operations}
     removed = {s for p in plan.substitutions for s in p.remove_streams}
@@ -621,7 +587,7 @@ def planned_state(data, plan, names):
         for obj in sub.objects:
             if obj.type == "heaterop":
                 ports = {"FeedStream": obj.feeds[0], "ProductStream": obj.products[0]}
-            else:  # pfreactorop and mixerop: Feeds and Product
+            else:
                 ports = {"Feeds": list(obj.feeds), "Product": obj.products[0]}
             operations.append(
                 {
@@ -661,13 +627,11 @@ def planned_state(data, plan, names):
 def test_the_unsolved_build_is_refused_by_the_cs4_plan(reading, names, built, plan):
     inputs = handle_table_inputs(reading, names, energy_units=())
     assert inputs["types"]["H-101 Feed Heater"] == "dynamicfiredheaterop"
-    # the first object the plan finds missing on the unsolved build is V-101's vent
     with pytest.raises(NameResolutionError, match="'V-101 Vent' is not among"):
         handle_table(names, plan, built, **inputs)
 
 
 def test_the_typename_recheck_refuses_an_operation_of_the_old_type(names, built, plan):
-    # the planned state, but with H-101 still read back as the fired heater
     data = planned_state(load_inventory(), plan, names)
     heater = next(op for op in data["operations"] if op["name"] == "H-101 Feed Heater")
     heater["type"] = "dynamicfiredheaterop"
@@ -705,9 +669,6 @@ def test_the_planned_state_passes_the_typename_recheck(names, built, plan):
 def test_the_structure_terms_pass_on_the_planned_state_in_the_basis_check(
     names, built, plan
 ):
-    # the contract with C3.1 (session C's hand-back, "B's reading shape"): the
-    # structure terms are checked against structure_operations, energy as a list
-    # skipped only when the module is absent: an error raised inside it fails here
     import importlib.util
 
     if importlib.util.find_spec("sketch2sim.optim.basis_check") is None:
@@ -720,10 +681,9 @@ def test_the_structure_terms_pass_on_the_planned_state_in_the_basis_check(
     terms = [t for p in plan.substitutions for t in p.invariant]
     terms += [t for o in plan.outlets for t in o.invariant()]
     structure = [t for t in terms if t["kind"] == "structure"]
-    assert len(structure) == 8  # H-101: 2, R-101: 5, V-101: 1
+    assert len(structure) == 8
     results = {t["id"]: check_term(t, None, operations).status for t in structure}
     assert set(results.values()) == {"passed"}, results
-    # on the unsolved build the planned objects are absent: the terms fail
     unsolved = structure_operations(read_case(standin_session()[0]))
     assert check_term(structure[0], None, unsolved).status == "failed"
 
@@ -731,9 +691,6 @@ def test_the_structure_terms_pass_on_the_planned_state_in_the_basis_check(
 def test_an_energy_unit_without_one_energy_stream_is_refused(reading, names):
     with pytest.raises(NameResolutionError, match="not one energy stream"):
         handle_table_inputs(reading, names, energy_units=["E-101"])
-
-
-# -- the basis change ----------------------------------------------------------------
 
 
 def test_the_basis_change_on_the_unsolved_build(opened):
@@ -765,8 +722,6 @@ def test_the_basis_change_on_the_unsolved_build(opened):
     assert change.names_after == ("Toluene", "Hydrogen", "Methane", "Benzene")
     assert result.species.passed and result.added == {"Benzene": "Benzene"}
     assert result.component_order == ("Toluene", "Hydrogen", "Methane", "Benzene")
-    # the whole basis change, then the release, each ran under its own deadline
-    # (orch_decisions_a_p16.md, point 6), and both ended unfired
     change_deadline, release_deadline = world.timers.made[-2:]
     for deadline in (change_deadline, release_deadline):
         assert (deadline.seconds, deadline.started, deadline.cancelled) == (
@@ -781,7 +736,6 @@ def test_the_basis_change_on_the_unsolved_build(opened):
 
 
 def test_a_reaction_set_on_the_package_is_the_error_exit_before_any_write():
-    # run 1a: HYSYS detaches an unsupported set behind a message box at the switch
     session, world = standin_session(reaction_sets=("HDA Set",))
     with pytest.raises(CompletionError, match="HDA Set"):
         change_basis(
@@ -809,7 +763,7 @@ def test_a_reaction_set_read_that_raises_is_the_error_exit_with_its_record():
 
 
 def test_a_package_write_that_does_not_return_ends_in_the_session_timeout():
-    def box(world):  # run 1a: the write waited on a message box no one could see
+    def box(world):
         world.timers.fire_running()
         raise StandinComError("the server was killed")
 
@@ -823,7 +777,7 @@ def test_a_package_write_that_does_not_return_ends_in_the_session_timeout():
             release_timeout_s=60.0,
         )
     fired = [t for t in world.timers.made if t.fired]
-    assert [t.seconds for t in fired] == [30.0]  # the deadline of the basis change
+    assert [t.seconds for t in fired] == [30.0]
     assert world.table.kills and PID not in world.table.threads
     assert session.case is None
 
@@ -881,7 +835,7 @@ def test_a_package_that_reads_back_another_name_is_the_error_exit():
 
 
 def test_a_release_that_does_not_return_ends_in_the_session_timeout():
-    def stall(world):  # the deadline expires while the release waits on HYSYS
+    def stall(world):
         world.timers.fire_running()
         raise StandinComError("the server was killed")
 
@@ -911,7 +865,6 @@ def test_the_release_timeout_and_the_session_have_no_default(opened):
             timeouts = {"change_timeout_s": 60.0, "release_timeout_s": 60.0, name: bad}
             with pytest.raises(ValueError, match="positive"):
                 change_basis(session, required=CS4_REQUIRED, package="SRK", **timeouts)
-    # refused before anything is written: no hold, no basis change (review B1)
     with pytest.raises(CompletionError):
         change_basis(
             session,
@@ -926,7 +879,6 @@ def test_the_release_timeout_and_the_session_have_no_default(opened):
 def test_an_energy_unit_replaced_by_a_renamed_object_is_found_through_the_plan(
     graph, names, built
 ):
-    # review of stage 1, B2: H-101's heater renamed by the entry's hysys_names
     block = copy.deepcopy(load("completion_block.json"))
     for entry in block["substitute_units"]:
         if entry["unit_id"] == "R-101":
@@ -944,9 +896,6 @@ def test_an_energy_unit_replaced_by_a_renamed_object_is_found_through_the_plan(
     assert inputs["created_energy"]["H-101"] == "Q-H-101"
     table = handle_table(names, plan, built, **inputs)
     assert table["units"]["H-101"]["objects"][0]["hysys_name"] == "H-101 Process Heater"
-
-
-# -- the member list and the module's imports -----------------------------------------
 
 
 def test_every_member_stage_1_uses_is_listed(opened):

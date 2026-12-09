@@ -53,8 +53,6 @@ class _Problem:
 
 @pytest.fixture
 def analytical_inputs(monkeypatch):
-    # The arithmetic fixtures do not execute a solver. An isolated code identity
-    # makes their manifests independent of other writers in the shared checkout.
     monkeypatch.setattr(provenance, "_sources", lambda: ({"test": "a" * 64}, {}))
     monkeypatch.setattr(provenance, "_versions", lambda: {"synthetic": "1"})
 
@@ -187,8 +185,6 @@ def test_nine_shared_design_observations_do_not_trigger_the_ten_feasible_rule(
     assert {s["arm"] for s in report["reference_sources"]} == {"plain"}
     assert report["common_paid_evaluations"] == 9
 
-    # Another genuinely paid observation has identical coordinates AND outcomes.
-    # Its different execution counts even though both local IDs are 1.
     d = _seal([copy.deepcopy(paid[0])], arm="plain", seed=1)
     with_ten = _report(source, b, c, d)
     assert with_ten["reference"] == {
@@ -392,8 +388,6 @@ def test_invalid_design_lineage_and_evaluation_identity(analytical_inputs, chang
 def test_genuine_native_nsga2_uses_only_its_evidenced_base_and_preserves_published_hv(
     base_first,
 ):
-    # This executes native pymoo on a registered analytical problem. Inputs and
-    # outputs are fingerprinted by the real harness transaction on both sides.
     native = run_nsga2(
         BRANIN_CURRIN, seed=7, n_evals=8, pop_size=4, base_first=base_first
     )
@@ -441,7 +435,6 @@ def test_a_claimed_complete_design_with_no_durable_boundary_cannot_freeze_a15(
     report = _report(replace(run, prefix_complete=True), published={"f1": 4, "f2": 4})
     assert report["reference"] is None and not report["all_designs_complete"]
     assert report["runs"][0]["published_hv"] == [2, 3]
-    # A mismatching end ID in a validly sealed record is a specific integrity error.
     with provenance.begin_harness_run(
         _Problem(), arm="plain", seed=0, settings={"n_evals": 30}
     ) as execution:
@@ -475,7 +468,6 @@ def test_supplied_reference_must_match_registered_publication():
 def test_signed_range_overflow_is_separate_from_unrepresentable_physical_a15(
     analytical_inputs, width, valid
 ):
-    # Zero width on f2 keeps the measured hypervolumes finite.
     run = _seal([_row(1, (-width, 1)), _row(2, (width, 1))])
     if valid:
         report = _report(run)
@@ -552,8 +544,6 @@ def test_range_safe_box_and_overlapping_prefix_in_every_physical_axis_order(
         widths = tuple(2.0 ** powers[i] for i in order)
         expected = math.ldexp(1.0, sum(powers))
         assert multi_objective_hypervolume(-np.array([widths]), np.zeros(3)) == expected
-        # Translate and mix objective directions; the two boxes have unit
-        # volumes in this lattice and overlap by exactly one half.
         directions = ("min", "max", "min")
         signs = np.array([1, -1, 1])
         w = np.array(widths)
@@ -578,7 +568,6 @@ def test_genuinely_out_of_range_positive_physical_volume_is_explicit(exponents):
 def test_mixed_exponent_spread_uses_exact_union_without_losing_a_covered_box():
     lo, hi = 2.0**-600, 2.0**600
     boxes = np.array([[-lo, -hi, -1.0], [-hi, -lo, -1.0]])
-    # Independent inclusion-exclusion in exact dyadic widths.
     true_area = Fraction(2) - Fraction(lo) ** 2
     assert multi_objective_hypervolume(boxes, [0, 0, 0]) == float(true_area)
     assert multi_objective_hypervolume(

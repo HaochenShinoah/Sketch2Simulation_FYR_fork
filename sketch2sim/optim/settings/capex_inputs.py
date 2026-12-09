@@ -12,17 +12,9 @@ from sketch2sim.optim.settings.catalogue import (
 )
 from sketch2sim.optim.settings.errors import Problem
 
-# Amendment 19, 19.3, D4: the approvals of a study's own purchases and sizing bases are
-# checked where the study's workbook is built (a bench check), not by C0; C0 keeps the
-# general checks below.
-
 HEAT_TRANSFER = "overall_heat_transfer_coefficient"
 WORKING_FILL = "working_fill_fraction"
 GENERIC_SCOPE = "generic"
-"""The scope of a general row of the scoped CapEx tables: the value that the shipped
-template's rows carry (review R50: A-S1's ``record_check`` reads it from here)."""
-# A populated assignment must keep its supported kind of evidence and any
-# required F. An explicitly unresolved row may withhold a value in any study.
 SIZING_BASIS = {
     (GENERIC_SCOPE, "gas_gas", HEAT_TRANSFER): ("generic_preliminary", None),
 }
@@ -47,7 +39,6 @@ _KEY_COLUMNS = {
 
 
 def capex_row_path(section, row):
-    """Identify a row from its original components, escaping the dotted-path separator."""
     parts = [
         str(row.get(column)).replace("\\", "\\\\").replace(".", "\\.")
         for column in _KEY_COLUMNS[section]
@@ -100,7 +91,6 @@ def _check_pressure(rows, where):
                 Problem(where(label), "expected increasing nonnegative limits in barg")
             )
             continue
-        # A common low floating-head branch applies to either supported side assignment.
         sides = (
             ("shell_and_tubes", "tubes_only")
             if row["side"] == "both_or_tubes"
@@ -323,7 +313,6 @@ def _check_sizing(row, where):
 
 
 def check_capex_inputs(data, where):
-    """Check table references, field applicability and unambiguous intervals."""
     section = data["capex_inputs"]
     problems = []
     if data["loader_version"] != LOADER_VERSION:

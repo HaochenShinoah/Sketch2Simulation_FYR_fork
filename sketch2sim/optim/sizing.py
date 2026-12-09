@@ -38,11 +38,6 @@ __all__ = [
     "terminal_differences",
 ]
 
-# ---------------------------------------------------------------------------
-# Defaults decided in auto mode (orch_decisions_k_e2_part2.md), one place each
-# ---------------------------------------------------------------------------
-
-# Point 14 (1): F of a heater or cooler on a utility (no document gives it).
 F_UTILITY_EXCHANGER = 1.0
 FLAG_F_ASSUMED = "F = 1 assumed for a utility exchanger"
 FLAG_AREA_NOT_COMPUTED = "area: not computed"
@@ -65,20 +60,15 @@ FLAG_TEMPERATURE_GAP = (
 )
 NO_COST_ITEM = "no cost item"
 
-# Point 14 (1): the U-by-service row of each cs4 duty, a rendering in one place.
-# None: no shipped row fits (H5).
 CS4_SERVICES: dict[str, str | None] = {
-    "E-101": "steam-light organics",  # its two-phase feed is vaporized
+    "E-101": "steam-light organics",
     "E-102": "gas-cooling water",
-    "E-103": None,  # a liquid heated by condensing steam without boiling (H5)
-    "E-105": None,  # a liquid cooled by cooling water (H5)
+    "E-103": None,
+    "E-105": None,
     "T-101/cond": "condensing organic-cooling water",
     "T-101/reb": "steam-light organics",
 }
 
-# The process streams at each end of a cs4 duty (inlet, outlet), as read into
-# stream_T_C. The reboiler's process side is taken as isothermal at the column
-# bottoms; the condenser's inlet is the top stage, which no lookup word reaches.
 CS4_EXCHANGER_STREAMS: dict[str, tuple[str, str] | None] = {
     "E-101": ("Mixer outlet to E-101", "Preheated Feed"),
     "E-102": ("Reactor Effluent", "Cooled Reactor Effluent"),
@@ -91,8 +81,6 @@ CS4_EXCHANGER_STREAMS: dict[str, tuple[str, str] | None] = {
 
 @dataclass(frozen=True)
 class CostSpec:
-    """One cost item of a unit: its key, correlation class, size kind and reason."""
-
     key: str
     equipment_class: str
     size: str
@@ -100,8 +88,6 @@ class CostSpec:
     flags: tuple[str, ...] = ()
 
 
-# Point 15: the cs4 table, unit id -> its items (or NO_COST_ITEM with a reason).
-# K's hand-back lists these class mappings as unconfirmed against Table 1.7.
 _UNCONFIRMED = "correlation class unconfirmed against Turton's Table 1.7"
 CS4_COST_TABLE: dict[str, tuple[CostSpec, ...] | str] = {
     "V-101": (
@@ -174,13 +160,7 @@ CS4_COST_TABLE: dict[str, tuple[CostSpec, ...] | str] = {
 }
 
 
-# ---------------------------------------------------------------------------
-# Kernels over plain floats
-# ---------------------------------------------------------------------------
-
-
 def lmtd(dt1: float, dt2: float) -> float:
-    """Log-mean temperature difference of two terminal differences, both above 0."""
     a = metrics.positive("terminal difference 1 (K)", dt1)
     b = metrics.positive("terminal difference 2 (K)", dt2)
     if a == b:
@@ -190,7 +170,6 @@ def lmtd(dt1: float, dt2: float) -> float:
     relative_difference = delta / lo
     if math.isfinite(relative_difference):
         return delta / math.log1p(relative_difference)
-    # The ratio can overflow even when the logarithmic mean is representable.
     return delta / (math.log(hi) - math.log(lo))
 
 
@@ -202,12 +181,6 @@ def terminal_differences(
     *,
     heating: bool,
 ) -> tuple[float, float]:
-    """The two terminal differences of a counter-current utility exchanger (K).
-
-    A blank return is a condensing utility at its supply temperature. Heating:
-    (supply - process out, return - process in); cooling: (process in - return,
-    process out - supply).
-    """
     t_in = metrics.finite("process inlet (C)", process_in_C)
     t_out = metrics.finite("process outlet (C)", process_out_C)
     supply = metrics.finite("utility supply (C)", supply_C)
@@ -220,7 +193,6 @@ def terminal_differences(
 
 
 def exchanger_area_m2(duty_kW: float, u_W_m2K: float, f: float, lmtd_K: float) -> float:
-    """A = |Q| / (U F dT_lm), with Q in kW and U in W/m2 K (plan 7.3, row CapEx)."""
     return (
         abs(metrics.finite("duty_kW", duty_kW))
         * 1000.0
@@ -233,7 +205,6 @@ def exchanger_area_m2(duty_kW: float, u_W_m2K: float, f: float, lmtd_K: float) -
 
 
 def cylinder_from_volume(volume_m3: float, l_over_d: float) -> tuple[float, float]:
-    """A plain cylinder's diameter and length (m) from its volume and L/D."""
     v = metrics.positive("volume (m3)", volume_m3)
     ratio = metrics.positive("L/D", l_over_d)
     diameter = (4.0 * v / (math.pi * ratio)) ** (1.0 / 3.0)
@@ -241,7 +212,6 @@ def cylinder_from_volume(volume_m3: float, l_over_d: float) -> tuple[float, floa
 
 
 def compressor_fluid_power_kW(power_drawn_kW: float, efficiency: float) -> float:
-    """Fluid power = power drawn x the compressor's efficiency (point 14 (4))."""
     eff = metrics.positive("compressor efficiency", efficiency)
     if eff > 1.0:
         raise MetricsError(
@@ -250,15 +220,8 @@ def compressor_fluid_power_kW(power_drawn_kW: float, efficiency: float) -> float
     return abs(metrics.finite("power_kW", power_drawn_kW)) * eff
 
 
-# ---------------------------------------------------------------------------
-# Items and CapEx
-# ---------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class SizedItem:
-    """A cost item with its size (None where it waits), the unit it belongs to and flags."""
-
     unit: str
     spec: CostSpec
     size: float | None
@@ -272,9 +235,6 @@ class SizedItem:
     allowance_ratio: float | None = None
 
 
-# Point 14: the size kinds of the table, with the unit of each and the field
-# under which e2_breakdown.sizes reports it (a code-side key beyond schemas 7's
-# diameter_m and height_m).
 SIZE_KINDS: dict[str, tuple[str, str]] = {
     "shaft_power": ("kW", "shaft_power_kW"),
     "fluid_power": ("kW", "fluid_power_kW"),
@@ -294,7 +254,6 @@ def _field(unit: str, key: str, name: str) -> str:
 
 
 def service_u(settings: Mapping[str, Any], service: str) -> tuple[float | None, str]:
-    """The resolved service coefficient in W/m2 K and its settings path."""
     path = f"sizing.u_by_service_W_m2K.{service}"
     sizing_rows = settings.get("sizing", {})
     table = (
@@ -312,9 +271,7 @@ def service_u(settings: Mapping[str, Any], service: str) -> tuple[float | None, 
 def area_coefficient(
     settings: Mapping, key: str, utility: str | None, *, scope: str | None = None
 ) -> tuple[float | None, str]:
-    """Return the bound U or the specific missing path for the E2 read planner."""
     if scope == "cs4" and "capex_inputs" in settings:
-        # E-104 and E-106 are identified by these column duties and utilities.
         column_utilities = {"T-101/cond": "Cooling Water", "T-101/reb": "MP Steam"}
         if key in column_utilities and utility != column_utilities[key]:
             return None, f"unmatched cs4 column duty {key} on {utility!r}"
@@ -476,7 +433,6 @@ def _separator_size(
 
 
 def _vapour_capacity_diameter(study, liquid_properties, gas, liquid_diameter, evidence):
-    """Check the actual gas loading on the larger of the two candidate diameters."""
     capacity = study.v103_capacity
     if (
         gas is None
@@ -577,8 +533,6 @@ def _vapour_capacity_diameter(study, liquid_properties, gas, liquid_diameter, ev
         return None, "V-103 available outlet area is outside the finite positive range"
     velocity = (gas_flow / 3600) / area
     reconstructed_loading = velocity / flood
-    # The gas-sized section is constructed at exactly this operating fraction.
-    # Recomputing it through the rounded diameter can move an inclusive boundary.
     loading = fraction if gas_diameter >= liquid_diameter else reconstructed_loading
     evidence.update(
         limit_velocity_m_s=flood,
@@ -599,7 +553,6 @@ def _vapour_capacity_diameter(study, liquid_properties, gas, liquid_diameter, ev
 
 
 def _study_drum_size(settings, unit, study, evidence):
-    """Size the heater feed buffer or the vertical flash drum at target production."""
     liquid = study.port(unit, "LiquidProduct") if study else None
     if liquid is None:
         return None, None, ["missing current-point, bound liquid outlet for " + unit]
@@ -724,14 +677,6 @@ def size_items(
     scope: str | None = None,
     physical: capex_costing.PhysicalInputs | None = None,
 ) -> tuple[list[SizedItem], dict[str, dict[str, Any]], dict[str, list[str]]]:
-    """Every item of the table sized from one point's scaled reads.
-
-    Returns the items, ``e2_breakdown.sizes`` keyed by unit, and the flags keyed
-    by unit. A size that waits is None and flagged; nothing is raised for a
-    converged point's values.
-    """
-    # The caller must bind the study and its equipment/duties explicitly. Names and
-    # CostSpec equality alone cannot identify the plant.
     full_study = scope == "cs4_full_study"
     scoped = full_study or (scope == "cs4" and "capex_inputs" in settings)
     reads = physical or capex_costing.PhysicalInputs()
@@ -904,7 +849,6 @@ def size_items(
             if size is not None and (not scoped or assigned is not None):
                 row = metrics.correlation_row(settings, spec.equipment_class)
                 if scoped:
-                    # On this path never even extrapolate a purchased cost outside its range.
                     if row["size_unit"] != size_unit:
                         raise MetricsError(
                             f"{spec.key!r}: incompatible purchased-size unit {size_unit!r}"
@@ -942,12 +886,6 @@ def size_items(
 
 
 def class_gaps(settings: Mapping[str, Any], classes: Sequence[str]) -> tuple[str, ...]:
-    """The settings paths that keep these classes from a bare-module cost (H4).
-
-    An unknown class is refused (a setup error at the engine's build). A class
-    outside Turton's Eq. A.4 form needs an F_BM column; an Eq. A.4 class needs
-    B1, B2 and F_M.
-    """
     gaps = []
     for name in sorted(set(classes)):
         row = metrics.correlation_row(settings, name)
@@ -966,7 +904,6 @@ def cost_table_gaps(
     *,
     scope: str | None = None,
 ) -> tuple[str, ...]:
-    """Static C0 gaps. Physical readings are assessed separately at the evaluation."""
     purchases = [
         (unit, spec)
         for unit, specs in table.items()
@@ -996,7 +933,6 @@ def cost_table_gaps(
 
 
 def _purchase_at_size(settings, item, row, factors, size, reasons, factor_gap):
-    """Price the given purchased size only inside its own correlation domain."""
     reasons = list(reasons)
     if size is None:
         reasons.append(f"size of {item.spec.key}")
@@ -1141,12 +1077,6 @@ def capex_or_missing(
     flags_by_unit: dict[str, list[str]] | None = None,
     costing_factors: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[float | None, dict[str, dict[str, float]] | None, tuple[str, ...]]:
-    """CapEx (MUSD) and its breakdown by unit, or None with the reasons.
-
-    CapEx needs every item's size and every class's factors; anything short of
-    that gives None and the missing rows, never a partial sum (G's point 8).
-    When supplied, flags_by_unit receives the costing flags with their item keys.
-    """
     if any(item.scope is not None for item in items):
         if items[0].scope not in ("cs4", "cs4_full_study") or any(
             item.scope != items[0].scope for item in items

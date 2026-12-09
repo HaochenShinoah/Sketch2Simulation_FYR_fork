@@ -53,8 +53,6 @@ from .test_engine_four_phase import (
 )
 from .test_evaluator import StubEngine, cs4_json
 
-# -- the e4_chooser hook (brief step 1) ------------------------------------------------------
-
 HOOK_VARIABLES = ("x", "y", "z")
 HOOK_SETTINGS = replace(SETTINGS, solve_budget=40, hv_window=1, hv_plateau_pct=1e8)
 CHOSEN = E4Fields(("x", "y"), {}, "llm", {"kept": "A2: the fake chooser of this test"})
@@ -62,11 +60,10 @@ LATER = (
     "init",
     "backbone",
     "densify",
-)  # the origins after E4, where a dropped candidate is held
+)
 
 
 def _port() -> StandInEvaluator:
-    """Three candidates on [0, 1], each starting at 0.5; three smooth objectives."""
     problem = _Problem(
         candidates=tuple(Candidate(v, 0.0, 1.0, 0.5) for v in HOOK_VARIABLES),
         values=lambda x: (
@@ -79,7 +76,6 @@ def _port() -> StandInEvaluator:
 
 
 def _proposals(monkeypatch):
-    """Scripted densify proposals (no acquisition model), the same in every run."""
     return scripted(
         monkeypatch,
         lambda i, search: search.space.x_from_unit(
@@ -89,8 +85,6 @@ def _proposals(monkeypatch):
 
 
 class _Chooser:
-    """A fake A2: it records each call and returns the fields it was given."""
-
     def __init__(self, fields):
         self.fields, self.calls = fields, []
 
@@ -102,7 +96,7 @@ class _Chooser:
 
 
 class _PowerCut(RuntimeError):
-    """The process stops after E4 was stored (the launcher's wall deadline, say)."""
+    pass
 
 
 def _search_json(folder):
@@ -134,7 +128,6 @@ def test_the_chooser_decides_e4_once_with_the_morris_result_and_is_stored(
     assert (
         screening.variables == HOOK_VARIABLES and screening.r == HOOK_SETTINGS.morris_r
     )
-    # The chooser's fields, source "llm" included, are written and read back unchanged.
     assert result.e4 == CHOSEN
     stored = _search_json(tmp_path)["e4"]
     assert stored == CHOSEN.as_json() and E4Fields.from_json(stored) == CHOSEN
@@ -143,9 +136,8 @@ def test_the_chooser_decides_e4_once_with_the_morris_result_and_is_stored(
     report = json.loads((tmp_path / "screening.json").read_text("utf-8"))
     assert report["kept"] == ["x", "y"] and report["rules"] == dict(CHOSEN.rules)
     later = [row for row in port.rows if row["origin"] in LATER]
-    assert later and {row["x"]["z"] for row in later} == {0.5}  # dropped: held
-    assert len({row["x"]["y"] for row in later}) > 1  # kept: searched
-    # A second run on the same finished record asks nothing and writes nothing.
+    assert later and {row["x"]["z"] for row in later} == {0.5}
+    assert len({row["x"]["y"] for row in later}) > 1
     before = bytes_in(tmp_path)
     again = dispatch(
         port,
@@ -181,8 +173,6 @@ def test_a_resume_after_e4_reuses_the_stored_choice_and_never_asks_again(
     assert _search_json(tmp_path)["e4"] == CHOSEN.as_json()
     assert _search_json(tmp_path)["stop_rule"] is None
     _proposals(monkeypatch)
-    # The re-entry replays the stored Morris report against the stored choice (the
-    # check that F1's replay also runs) before it goes on; the chooser is not asked.
     other = _Chooser(E4Fields(("z",), {}, "llm", {"kept": "A2: never asked"}))
     result = dispatch(
         port, SearchRecord(tmp_path), HOOK_SETTINGS, clock=lambda: 0.0, e4_chooser=other
@@ -253,9 +243,6 @@ def test_a_chooser_error_is_a_config_error():
         loop._chosen_e4(None)
 
 
-# -- the observer: its frame, the crash trigger, A4Stop and the limits (brief step 2a) -----------
-
-
 def _observer(tmp_path, evaluator, *, decide=None, session=None, **kwargs):
     return monitor.A4Observer(
         session=session or FakeSession(),
@@ -279,9 +266,6 @@ def _kinds(folder):
     return [line["event"] for line in _events(folder)]
 
 
-# a phase before the last one, where a crash keeps today's menu, stop included (amendment
-# 96, 96.5, item 3): the tests of a crash's mechanics run their crash there, since the
-# stand-in's rows and requests are of the last phase by default
 EARLY = "backbone"
 
 
@@ -313,11 +297,11 @@ def test_a_crash_row_is_decided_at_the_start_of_the_next_call(tmp_path):
         tmp_path, evaluator, decide=ScriptedDecider(decide), on_restart=pids.append
     )
     evaluate = observer.wrap(evaluator.evaluate)
-    assert evaluate.__self__ is evaluator  # the engine checks its E1 port as before
+    assert evaluate.__self__ is evaluator
     evaluate(request(EARLY))
     assert stored_when_asked == [] and pids == [77] and _kinds(tmp_path) == ["trigger"]
     evaluate(request(EARLY))
-    assert stored_when_asked == [2]  # decided before row 3 was solved
+    assert stored_when_asked == [2]
     assert _kinds(tmp_path) == ["trigger", "decision", "applied"]
     trigger, made, applied = _events(tmp_path)
     assert trigger["kind"] == "crash" and trigger["eval_ids"] == [1, 2]
@@ -342,7 +326,7 @@ def test_the_state_shows_the_window_phase_budget_and_variables(tmp_path):
     evaluate(request("init"))
     evaluate(request("init"))
     trigger, state = decider.asked[0]
-    assert trigger.eval_ids == tuple(range(4, 14))  # the last ten rows, any origin
+    assert trigger.eval_ids == tuple(range(4, 14))
     assert [r["eval_id"] for r in state.window] == list(range(4, 14))
     assert state.phase == "initial design (Sobol or random points)"
     assert state.budget_used == 13
@@ -391,10 +375,6 @@ def test_the_call_cap_and_the_time_cap_give_not_asked(tmp_path):
 
 
 def test_a4_takes_the_cs4_caps_from_its_caller_and_keeps_its_own_defaults(tmp_path):
-    """Haochen's word of 2 December, about 22:39, point 3 (amendment 22, 22.3, items 10
-    and 11): on cs4 A4 may make 30 calls and use 1000 s per run. The values reach the
-    observer only from its caller (A-S1's launcher, ``settings``); without them the
-    observer keeps 6 calls and 600 s."""
     defaults = monitor.A4Settings()
     assert (defaults.max_calls, defaults.a4_wall_cap_s) == (6, 600.0)
     cs4 = monitor.A4Settings(max_calls=30, a4_wall_cap_s=1000.0)
@@ -420,8 +400,8 @@ def test_a4_takes_the_cs4_caps_from_its_caller_and_keeps_its_own_defaults(tmp_pa
         + [row(6, crash=True), row(7)],
     )
     decider = ScriptedDecider(
-        spending(clock, 600.0, decision("continue")),  # past the default cap of 600 s
-        spending(clock, 400.0, decision("continue")),  # now at the cs4 cap of 1000 s
+        spending(clock, 600.0, decision("continue")),
+        spending(clock, 400.0, decision("continue")),
     )
     observer = _observer(folder, evaluator, decide=decider, clock=clock, settings=cs4)
     evaluate = observer.wrap(evaluator.evaluate)
@@ -459,7 +439,7 @@ def test_an_exception_in_the_decider_is_logged_and_the_next_trigger_is_asked(tmp
     error = _events(tmp_path)[1]
     assert error["error_class"] == "RuntimeError" and error["called"] is True
     assert "a fault in the prompt" in error["traceback"]
-    assert observer.calls == 2 and len(evaluator.calls) == 4  # the search went on
+    assert observer.calls == 2 and len(evaluator.calls) == 4
 
 
 def test_an_answer_the_trigger_does_not_offer_is_an_a4_error_and_nothing_is_applied(
@@ -469,7 +449,7 @@ def test_an_answer_the_trigger_does_not_offer_is_an_a4_error_and_nothing_is_appl
     evaluator = FakeEvaluator(
         [row(1, "base")], script=[row(2, EARLY, crash=True), row(3, EARLY)]
     )
-    decider = ScriptedDecider(decision("restart"))  # never offered at a crash trigger
+    decider = ScriptedDecider(decision("restart"))
     observer = _observer(tmp_path, evaluator, decide=decider, session=session)
     evaluate = observer.wrap(evaluator.evaluate)
     evaluate(request(EARLY))
@@ -491,18 +471,10 @@ def test_a_session_error_inside_an_applied_action_passes_through(tmp_path):
     with pytest.raises(SessionError, match="could not be closed"):
         evaluate(request(EARLY))
     assert _kinds(tmp_path) == ["trigger", "decision", "apply_failed"]
-    assert len(evaluator.calls) == 1  # the next point was never solved
+    assert len(evaluator.calls) == 1
 
 
 class _LineDrill:
-    """The drill's line alone, written as ``CrashDrill`` writes it: once per search
-    folder, when ``after_rows`` search rows are stored, before the call of the next row,
-    with that row's eval_id as ``before_eval_id``. It ends no process: the stand-in's next
-    scripted row is the crash. When the model gives no decision at a crash, only the
-    drill's own crash, the crash trigger whose ``at_eval_id`` is that eval_id, ends a try
-    of record (amendment 155, 155.3, item 2); the action ``stop``, where the menu offers
-    it and the model chooses it, ends one as before."""
-
     def __init__(self, after_rows):
         self.after_rows = after_rows
 
@@ -531,9 +503,6 @@ class _LineDrill:
         ("fallback", "fallback: rejected_3"),
         ("error", "a4_error: RuntimeError"),
         ("off", "not asked: agents off"),
-        # the only not-asked paths that a try of record can reach (amendment 162,
-        # 162.1, item 3): a natural crash before the drill's row, which the model
-        # decides, uses up the cap, and the drill's own crash is then not asked
         ("calls", "not asked: call cap"),
         ("time", "not asked: time cap"),
     ],
@@ -543,9 +512,8 @@ def test_the_switch_stops_before_the_next_point_when_the_crash_is_not_decided_by
 ):
     clock = Clock()
     capped = how in ("calls", "time")
-    # with a cap: a natural crash (row 2) and a row after it come before the drill
     early = [row(2, crash=True, restart_pid=33), row(3)] if capped else []
-    at = len(early) + 2  # the drill's crash row
+    at = len(early) + 2
     evaluator = FakeEvaluator(
         [row(1, "base")], script=[*early, row(at, crash=True), row(at + 1)]
     )
@@ -553,13 +521,9 @@ def test_the_switch_stops_before_the_next_point_when_the_crash_is_not_decided_by
         "fallback": ScriptedDecider(a4.fallback("rejected_3")),
         "error": ScriptedDecider(RuntimeError("bug")),
         "off": None,
-        # the natural crash's one call, decided by the model, uses up the cap: the
-        # one call of max_calls 1, or the 600 s of the time cap
         "calls": ScriptedDecider(decision("continue")),
         "time": ScriptedDecider(spending(clock, 600.0, decision("continue"))),
     }[how]
-    # the drill's line at the crash row: the crash is the drill's own (amendment 155,
-    # 155.3, item 2)
     observer = _observer(
         tmp_path,
         evaluator,
@@ -570,21 +534,17 @@ def test_the_switch_stops_before_the_next_point_when_the_crash_is_not_decided_by
         clock=clock,
     )
     evaluate = observer.wrap(evaluator.evaluate)
-    for _ in range(len(early) + 1):  # up to the drill's crash row
+    for _ in range(len(early) + 1):
         evaluate(request())
     assert observer.events.of("crash_drill")[0]["before_eval_id"] == at
-    if capped:  # the natural crash was decided by the model and applied
+    if capped:
         [made] = [e for e in _events(tmp_path) if e["event"] == "decision"]
         assert made["source"] == "llm" and "applied" in _kinds(tmp_path)
-    # the crash lies in the last phase (the stand-in's rows), where stop is withheld
-    # from A4's menu (amendment 96, 96.5, item 3); the switch still ends a try of
-    # record at the drill's crash when the model did not decide it, whatever the menu
-    # holds (the stated limit of 96.5, item 3)
     if switch:
         with pytest.raises(monitor.A4Stop) as stopped:
             evaluate(request())
         assert stopped.value.reason == f"crash trigger not decided by the model: {why}"
-        assert len(evaluator.calls) == len(early) + 1  # no HYSYS time after it
+        assert len(evaluator.calls) == len(early) + 1
         [tid] = [
             e["trigger_id"]
             for e in _events(tmp_path)
@@ -592,7 +552,7 @@ def test_the_switch_stops_before_the_next_point_when_the_crash_is_not_decided_by
         ]
         own = [e["event"] for e in _events(tmp_path) if e.get("trigger_id") == tid]
         assert "applied" not in own
-        asked = how in ("fallback", "error")  # the menu is worked out only when asked
+        asked = how in ("fallback", "error")
         assert (a4.WITHHELD_EVENT in own) == asked
         if capped:
             [line] = [e for e in _events(tmp_path) if e["event"] == "not_asked"]
@@ -623,28 +583,22 @@ def test_the_switch_stops_before_the_next_point_when_the_crash_is_not_decided_by
 def test_a_natural_crash_the_model_does_not_decide_lets_a_switched_run_go_on(
     tmp_path, how, key, count
 ):
-    """Amendment 155, 155.3, item 2 (failing first): in a try of record only the drill's
-    own crash ends the search when the model gives no decision. A crash that HYSYS
-    suffers of itself after the drill's, left to the fallback, ended by an ``a4_error``
-    or not asked under the caps, lets the search go on, and it is counted. The test is
-    the drill line's eval_id, never "at or above" it (``_reserve_held``'s test)."""
     clock = Clock()
     script = [
-        row(2, EARLY, crash=True),  # the drill's crash: its line after 1 search row
+        row(2, EARLY, crash=True),
         row(3, EARLY),
         row(4, EARLY),
-        row(5, EARLY, crash=True, restart_pid=33),  # a natural crash after it
+        row(5, EARLY, crash=True, restart_pid=33),
         row(6, EARLY),
         row(7, EARLY),
     ]
     evaluator = FakeEvaluator([row(1, "base")], script=script)
-    # the drill's crash is decided by the model: in the time case it spends the cap
     drill_crash = spending(clock, 600.0 if how == "time" else 1.0, decision("continue"))
     natural = {
         "fallback": [a4.fallback("rejected_3")],
         "error": [RuntimeError("bug")],
-        "calls": [],  # not asked: the one call went to the drill's crash
-        "time": [],  # not asked: the drill's crash spent the 600 s
+        "calls": [],
+        "time": [],
     }[how]
     decider = ScriptedDecider(drill_crash, *natural)
     settings = monitor.A4Settings(max_calls=1 if how == "calls" else 6)
@@ -657,34 +611,29 @@ def test_a_natural_crash_the_model_does_not_decide_lets_a_switched_run_go_on(
         settings=settings,
         clock=clock,
     )
-    _run(observer, evaluator, len(script))  # no A4Stop
+    _run(observer, evaluator, len(script))
     observer.close(search_returned=True)
-    assert len(evaluator.calls) == len(script)  # the search went on to its end
+    assert len(evaluator.calls) == len(script)
     triggers = [e for e in _events(tmp_path) if e["event"] == "trigger"]
     assert [t["at_eval_id"] for t in triggers] == [2, 5]
     decisions = [e for e in _events(tmp_path) if e["event"] == "decision"]
     assert decisions[0]["trigger_id"] == triggers[0]["trigger_id"]
-    assert decisions[0]["source"] == "llm"  # the drill's crash, from the model
+    assert decisions[0]["source"] == "llm"
     assert len(decider.asked) == (2 if natural else 1)
     summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
     assert summary["triggers"] == {"crash": 2}
-    assert summary[key] == count  # the natural crash is counted
+    assert summary[key] == count
 
 
 @pytest.mark.parametrize("resume", [False, True])
 def test_the_drill_s_own_crash_still_stops_a_switched_run_after_a_natural_crash(
     tmp_path, resume
 ):
-    """Amendment 155, 155.3, item 2 (failing first): a natural crash before the drill's,
-    left to the fallback, does not end a try of record; the drill's own crash, the crash
-    trigger whose ``at_eval_id`` is the drill line's ``before_eval_id``, still does when
-    the model gives no decision: live, and on a resume, where an earlier invocation left
-    the drill's crash trigger open and the resume's first request decides it."""
     script = [
-        row(2, EARLY, crash=True, restart_pid=33),  # a natural crash before the drill
+        row(2, EARLY, crash=True, restart_pid=33),
         row(3, EARLY),
         row(4, EARLY),
-        row(5, EARLY, crash=True),  # the drill's crash: its line after 4 search rows
+        row(5, EARLY, crash=True),
         row(6, EARLY),
     ]
     evaluator = FakeEvaluator([row(1, "base")], script=script)
@@ -693,15 +642,14 @@ def test_the_drill_s_own_crash_still_stops_a_switched_run_after_a_natural_crash(
         tmp_path, evaluator, decide=decider, stop_on_fallback=True, drill=_LineDrill(4)
     )
     evaluate = first.wrap(evaluator.evaluate)
-    for _ in range(4):  # rows 2 to 5; the natural crash is decided at row 3's call
+    for _ in range(4):
         evaluate(request(EARLY))
     assert len(evaluator.calls) == 4 and len(decider.asked) == 1
-    assert decider.asked[0][0].at_eval_id == 2  # the natural crash: the search went on
+    assert decider.asked[0][0].at_eval_id == 2
     assert first.events.of("crash_drill")[0]["before_eval_id"] == 5
     if resume:
-        # a resumable stop: the drill's crash trigger stays open
         first.close(search_returned=False)
-        evaluator.script = [1, 2, 3, 4, 5, row(6, EARLY)]  # the same command again
+        evaluator.script = [1, 2, 3, 4, 5, row(6, EARLY)]
         decider = ScriptedDecider(a4.fallback("rejected_3"))
         second = _observer(
             tmp_path,
@@ -717,19 +665,16 @@ def test_the_drill_s_own_crash_still_stops_a_switched_run_after_a_natural_crash(
     assert stopped.value.reason == (
         "crash trigger not decided by the model: fallback: rejected_3"
     )
-    assert len(evaluator.calls) == 4  # nothing was solved after the drill's crash
+    assert len(evaluator.calls) == 4
     assert decider.asked[-1][0].at_eval_id == 5
     assert decider.asked[-1][1].resumed == resume
     events = [e["event"] for e in _events(tmp_path)]
     acted = [e for e in events if e in ("decision", "applied")]
-    assert acted == ["decision", "applied", "decision"]  # the drill's: not applied
+    assert acted == ["decision", "applied", "decision"]
 
 
 @pytest.mark.parametrize("before", [None, True])
 def test_with_no_drill_line_for_a_crash_no_crash_ends_a_switched_run(tmp_path, before):
-    """Amendment 155, 155.3, item 2 (failing first): with no ``crash_drill`` line the
-    switch ends a try of record at no crash that the model does not decide; a line whose
-    ``before_eval_id`` is a bool names no row (True would match eval_id 1)."""
     if before is not None:
         _write_lines(
             tmp_path / a4.EVENTS_FILE,
@@ -749,7 +694,7 @@ def test_with_no_drill_line_for_a_crash_no_crash_ends_a_switched_run(tmp_path, b
     evaluator = FakeEvaluator([], script=script)
     decider = ScriptedDecider(a4.fallback("rejected_3"))
     observer = _observer(tmp_path, evaluator, decide=decider, stop_on_fallback=True)
-    _run(observer, evaluator, len(script))  # no A4Stop
+    _run(observer, evaluator, len(script))
     observer.close(search_returned=True)
     assert len(evaluator.calls) == len(script) and len(decider.asked) == 1
     assert decider.asked[0][0].at_eval_id == 1
@@ -760,14 +705,10 @@ def test_with_no_drill_line_for_a_crash_no_crash_ends_a_switched_run(tmp_path, b
 def test_a_natural_crash_left_open_by_an_earlier_invocation_does_not_end_the_resume(
     tmp_path,
 ):
-    """The review of amendment 155's change (nit 4; a guard written after the code): a
-    natural crash after the drill's that an earlier invocation left open is decided at
-    the resume's first request, with the drill's line read from the file; left to the
-    fallback there, it does not end the switched run either, and it is counted."""
     script = [
-        row(2, EARLY, crash=True),  # the drill's crash: its line after 1 search row
+        row(2, EARLY, crash=True),
         row(3, EARLY),
-        row(4, EARLY, crash=True, restart_pid=33),  # a natural crash after it
+        row(4, EARLY, crash=True, restart_pid=33),
     ]
     evaluator = FakeEvaluator([row(1, "base")], script=script)
     first = _observer(
@@ -777,19 +718,19 @@ def test_a_natural_crash_left_open_by_an_earlier_invocation_does_not_end_the_res
         stop_on_fallback=True,
         drill=_LineDrill(1),
     )
-    _run(first, evaluator, len(script))  # the drill's crash is decided by the model
-    first.close(search_returned=False)  # a resumable stop: the natural crash is open
+    _run(first, evaluator, len(script))
+    first.close(search_returned=False)
 
-    evaluator.script = [1, 2, 3, 4, row(5, EARLY)]  # the same command again
+    evaluator.script = [1, 2, 3, 4, row(5, EARLY)]
     again = ScriptedDecider(a4.fallback("rejected_3"))
     second = _observer(
         tmp_path, evaluator, decide=again, stop_on_fallback=True, drill=_LineDrill(1)
     )
     assert second._pending is not None and second._pending.at_eval_id == 4
-    _run(second, evaluator, len(evaluator.script))  # no A4Stop
+    _run(second, evaluator, len(evaluator.script))
     second.close(search_returned=True)
     assert len(again.asked) == 1 and again.asked[0][1].resumed
-    assert evaluator.ledger.rows[-1]["eval_id"] == 5  # the search went on
+    assert evaluator.ledger.rows[-1]["eval_id"] == 5
     summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
     assert summary["fallbacks_by_kind_and_reason"] == {"crash: rejected_3": 1}
 
@@ -815,17 +756,17 @@ def test_a_resume_decides_an_open_trigger_once_and_never_asks_a_closed_one(tmp_p
     evaluator = FakeEvaluator([row(1, "base")], script=[row(2, EARLY, crash=True)])
     first = _observer(tmp_path, evaluator, decide=ScriptedDecider())
     first.wrap(evaluator.evaluate)(request(EARLY))
-    first.close(search_returned=False)  # a resumable stop: the trigger stays open
+    first.close(search_returned=False)
     assert _kinds(tmp_path) == ["trigger"]
     assert (tmp_path / a4.SUMMARY_FILE).is_file()
 
-    evaluator.script = [1, 2, row(3, EARLY)]  # the resumed search: two served rows, one new
+    evaluator.script = [1, 2, row(3, EARLY)]
     decider = ScriptedDecider(decision("continue"))
     second = _observer(tmp_path, evaluator, decide=decider)
     assert second._pending is not None and second._pending.kind == "crash"
     evaluate = second.wrap(evaluator.evaluate)
     evaluate(request(EARLY))
-    assert len(decider.asked) == 1  # decided at the first call, before anything else
+    assert len(decider.asked) == 1
     evaluate(request(EARLY))
     evaluate(request(EARLY))
     second.close(search_returned=True)
@@ -909,8 +850,6 @@ def test_guarded_search_wraps_evaluate_and_closes_the_observer_first(tmp_path):
 
 
 class _NoDrill:
-    """A drill that is set but never due (the drill itself is step 5)."""
-
     def run_if_due(self, observer):
         return None
 
@@ -918,10 +857,10 @@ class _NoDrill:
 @pytest.mark.parametrize(
     "calls, seconds, drill, asked",
     [
-        (5, 0.0, _NoDrill(), False),  # one call left: kept for the crash trigger
-        (0, 240.0, _NoDrill(), False),  # 240 s + 3 x 120 s reaches the 600 s cap
+        (5, 0.0, _NoDrill(), False),
+        (0, 240.0, _NoDrill(), False),
         (4, 239.0, _NoDrill(), True),
-        (5, 0.0, None, True),  # without a drill nothing is reserved
+        (5, 0.0, None, True),
         (0, 240.0, None, True),
     ],
 )
@@ -933,8 +872,8 @@ def test_the_reserve_keeps_a_call_and_time_for_the_crash_trigger(
         script=[
             row(2, ok=False),
             row(3, ok=False),
-            row(4, ok=False),  # the third failure: a cluster trigger
-            row(5, crash=True),  # in the cluster's cooldown: a crash trigger only
+            row(4, ok=False),
+            row(5, crash=True),
             row(6),
         ],
     )
@@ -949,7 +888,6 @@ def test_the_reserve_keeps_a_call_and_time_for_the_crash_trigger(
         ("cluster", 4),
         ("crash", 5),
     ]
-    # the rows are densify rows: an asked cluster also has its line action_withheld
     lines = [
         e for e in _events(tmp_path) if e["event"] not in ("trigger", a4.WITHHELD_EVENT)
     ]
@@ -960,16 +898,13 @@ def test_the_reserve_keeps_a_call_and_time_for_the_crash_trigger(
     else:
         assert first["event"] == "not_asked"
         assert first["reason"] == monitor.NOT_ASKED_RESERVE
-    if drill is not None:  # the reserve kept a call and the time for the crash trigger
+    if drill is not None:
         assert crash["event"] == "decision"
-    elif calls == 5:  # without a drill the cap can be reached before a crash
+    elif calls == 5:
         assert (crash["event"], crash["reason"]) == (
             "not_asked",
             monitor.NOT_ASKED_CALLS,
         )
-
-
-# -- the cluster and base triggers with the cooldown (brief step 2, part 2b) -------------------
 
 
 def _fail(eval_id, origin="densify"):
@@ -989,9 +924,6 @@ def _run(observer, evaluator, n):
 
 
 def _next_request(evaluator):
-    """The request for the next scripted row, of the row's own origin, as the engine
-    stores a row at a request of its origin (densify for a served or a raising item; a
-    check row's request names the base row)."""
     from sketch2sim.optim.evaluator import CHECK_ORIGINS, ORIGINS, Request
 
     item = evaluator.script[0] if evaluator.script else None
@@ -1006,11 +938,11 @@ def test_a_cluster_fires_at_its_third_failure_and_check_rows_are_left_out(tmp_pa
     script = [
         row(2, "screening"),
         _fail(3, "screening"),
-        _fail(4, "eps_pair"),  # a check row: left out
-        _fail(5, "verify"),  # a check row: left out
+        _fail(4, "eps_pair"),
+        _fail(5, "verify"),
         _fail(6, "init"),
         row(7, "init"),
-        _fail(8, "init"),  # the third failure among the search rows
+        _fail(8, "init"),
         row(9, "init"),
         row(10, "init"),
     ]
@@ -1020,11 +952,11 @@ def test_a_cluster_fires_at_its_third_failure_and_check_rows_are_left_out(tmp_pa
     _run(observer, evaluator, len(script))
     assert _triggers(tmp_path) == [("cluster", 8)]
     trigger, state = decider.asked[0]
-    assert len(decider.asked) == 1  # a cluster gives exactly one A4 call
-    assert trigger.eval_ids == (1, 2, 3, 6, 7, 8)  # the search rows only
+    assert len(decider.asked) == 1
+    assert trigger.eval_ids == (1, 2, 3, 6, 7, 8)
     assert len(evaluator.calls) == len(
         script
-    )  # decided before row 9; the search went on
+    )
     assert list(a4.available_actions(trigger, state)) == [
         "continue",
         "reset",
@@ -1034,12 +966,11 @@ def test_a_cluster_fires_at_its_third_failure_and_check_rows_are_left_out(tmp_pa
 
 
 def test_the_cooldown_holds_ten_search_rows(tmp_path):
-    script = [_fail(i) for i in range(2, 16)]  # every search row fails
+    script = [_fail(i) for i in range(2, 16)]
     evaluator = FakeEvaluator([row(1, "base")], script=script)
     decider = ScriptedDecider(*[decision("continue")] * 3)
     observer = _observer(tmp_path, evaluator, decide=decider)
     _run(observer, evaluator, len(script))
-    # the third failure at row 4 (four search rows); the next window ends at row 14
     assert _triggers(tmp_path) == [("cluster", 4), ("cluster", 14)]
     assert len(decider.asked) == 2
 
@@ -1050,7 +981,7 @@ def test_a_crash_wins_over_a_cluster_which_starts_its_cooldown(tmp_path):
     decider = ScriptedDecider(decision("continue"))
     observer = _observer(tmp_path, evaluator, decide=decider)
     _run(observer, evaluator, len(script))
-    assert _triggers(tmp_path) == [("crash", 4)]  # rows 5 and 6 fall in the cooldown
+    assert _triggers(tmp_path) == [("crash", 4)]
     assert [t.kind for t, _ in decider.asked] == ["crash"]
 
 
@@ -1086,9 +1017,8 @@ def test_a_fallback_at_a_cluster_trigger_never_stops_the_run_and_is_counted(
     observer = _observer(tmp_path, evaluator, decide=decider, stop_on_fallback=switch)
     _run(observer, evaluator, len(script))
     observer.close(search_returned=True)
-    assert len(evaluator.calls) == len(script)  # the run went on
+    assert len(evaluator.calls) == len(script)
     kinds = _kinds(tmp_path)
-    # densify rows: the last phase, where the cluster's stop is withheld and logged
     assert kinds[:4] == ["trigger", a4.WITHHELD_EVENT, "decision", "applied"]
     summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
     assert summary["fallbacks_by_kind_and_reason"] == {"cluster: rejected_3": 1}
@@ -1110,8 +1040,6 @@ def test_a_resume_finds_the_same_cluster_and_base_triggers(tmp_path):
     assert [(t.kind, t.at_eval_id) for t in second._found] == found
     assert second._pending is None and again.asked == []
 
-
-# -- the agent: the schema, the prompt, the check and the decider (brief step 3) ----------------
 
 CRASH = a4.Trigger("crash", (3, 4, 5), 5)
 CLUSTER = a4.Trigger("cluster", (2, 3, 4, 5), 5)
@@ -1143,7 +1071,7 @@ def test_the_schema_is_strict_and_closed():
     assert properties["reset_mode"]["enum"] == ["once", "cold_rest_of_run", None]
     for name in a4.A4Decision.ARGUMENTS:
         assert "null" in properties[name]["type"]
-    harness = pytest.importorskip("sketch2sim.optim.agents._harness")  # from merge 1
+    harness = pytest.importorskip("sketch2sim.optim.agents._harness")
     assert harness.strict_schema_problems(a4.SCHEMA) == []
 
 
@@ -1151,20 +1079,20 @@ def test_the_actions_open_for_each_trigger_are_worked_out_in_code():
     def menu(trigger, **changes):
         return list(a4.available_actions(trigger, _state(trigger, **changes)))
 
-    backbone = {"phase": "COBYQA backbone"}  # before the last phase
-    base = {"phase": "base row"}  # the base row's own phase
-    assert menu(CRASH, **backbone) == ["continue", "reset", "stop"]  # G1 restarted
-    assert menu(CRASH) == ["continue", "reset"]  # the last phase: no stop (96.5)
+    backbone = {"phase": "COBYQA backbone"}
+    base = {"phase": "base row"}
+    assert menu(CRASH, **backbone) == ["continue", "reset", "stop"]
+    assert menu(CRASH) == ["continue", "reset"]
     assert menu(CLUSTER, **backbone) == ["continue", "reset", "restart", "stop"]
-    assert menu(CLUSTER) == ["continue", "reset", "restart"]  # the last phase: no stop
+    assert menu(CLUSTER) == ["continue", "reset", "restart"]
     assert menu(BASE, **base) == ["continue", "reset", "restart", "stop"]
-    assert menu(BASE) == ["continue", "reset", "restart"]  # shown in the last phase
+    assert menu(BASE) == ["continue", "reset", "restart"]
     assert "restart" not in menu(CLUSTER, restarts_without_solve=2)
     assert "restart" not in menu(CLUSTER, restarts_by_a4=2)
     assert "shrink_bound" in menu(CLUSTER, **TIER2)
-    assert "shrink_bound" not in menu(CLUSTER, tier=2)  # after the boundary
+    assert "shrink_bound" not in menu(CLUSTER, tier=2)
     assert menu(BASE, **base, **TIER2) == ["continue", "reset", "restart", "stop"]
-    assert "relax_limit" not in menu(CLUSTER, tier=3)  # no limit of class heuristic
+    assert "relax_limit" not in menu(CLUSTER, tier=3)
     cold = a4.available_actions(CLUSTER, _state(CLUSTER, cold=True))
     assert cold["reset"] == {"reset_mode": ["once"]}
     assert cold["restart"] == {"restarts_left_for_a4": 2}
@@ -1179,13 +1107,13 @@ SHRINK_A = {"variable_id": "a", "new_lower_u": 0.1, "new_upper_u": 0.9}
         (CLUSTER, {}, answer("jump"), "'jump' is not an action of the menu"),
         (
             CLUSTER,
-            {"before_boundary": True},  # the default tier 1 of a run
+            {"before_boundary": True},
             answer("shrink_bound", **SHRINK_A),
             "shrink_bound is not offered in this run",
         ),
         (
             CLUSTER,
-            {"tier": 2},  # after the boundary
+            {"tier": 2},
             answer("shrink_bound", **SHRINK_A),
             "offered only before the Morris-to-Sobol boundary",
         ),
@@ -1297,8 +1225,7 @@ def test_legal_answers_become_decisions_from_the_model():
         answer("shrink_bound", **SHRINK_A), CLUSTER, _state(CLUSTER, **TIER2)
     )
     assert problems == [] and made.args() == SHRINK_A
-    for trigger in (CRASH, CLUSTER, BASE):  # before the last phase (a cluster's stop
-        # is withheld there: test_the_prompt_and_the_check_hold_the_withheld_stop)
+    for trigger in (CRASH, CLUSTER, BASE):
         shown = _state(trigger, phase="COBYQA backbone")
         made, problems = a4.validate(answer("stop"), trigger, shown)
         assert problems == [] and made.action == "stop"
@@ -1355,8 +1282,6 @@ _NUMBER = re.compile(r"(?<![A-Za-z_\d.])-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
 
 
 def test_the_prompt_holds_fractions_counts_and_ids_only():
-    """No value in natural units reaches A4: the made-up bounds, values, process ids and
-    error texts below are all left out; every number is a count, an id or a fraction."""
     variables = (
         a4.VariableView("a", "C", "guess", 12.5, 87.25, 41.75, True),
         a4.VariableView("b", "kPa", "heuristic", 101.3, 287.9, 215.7, True),
@@ -1410,7 +1335,7 @@ def test_the_prompt_holds_fractions_counts_and_ids_only():
         assert leak not in user
     a_x = round((61.9 - 12.5) / (87.25 - 12.5), 3)
     b_x = round((133.3 - 101.3) / (287.9 - 101.3), 3)
-    assert f'"x": {{\n   "a": {a_x},\n   "b": {b_x}\n  }}' in user  # fractions of x
+    assert f'"x": {{\n   "a": {a_x},\n   "b": {b_x}\n  }}' in user
     assert f'"base": {round((41.75 - 12.5) / (87.25 - 12.5), 3)}' in user
     assert "resolve: failed" in user and "halve: cured" in user
     assert "restart: reopened" in user and '"c"' in user
@@ -1437,7 +1362,6 @@ def test_the_decider_through_the_observer_logs_its_call_and_the_switch_holds(tmp
     folder.mkdir()
     evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
     harness = FakeHarness(answer("restart"), answer("restart"), answer("restart"))
-    # the crash is the drill's own (amendment 155, 155.3, item 2)
     observer = _observer(
         folder,
         evaluator,
@@ -1452,13 +1376,7 @@ def test_the_decider_through_the_observer_logs_its_call_and_the_switch_holds(tmp
     assert len(evaluator.calls) == 1
 
 
-# -- the tier-1 actions on E1 over the fake backend, and the outcome lines (brief step 4) ------
-
-
 def _on_e1(tmp_path, decide, **kwargs):
-    """E1 on FakeHysys with an observer whose next decision is ``decide``'s; a cluster
-    trigger over the stored rows is set pending by the caller (the cluster rule itself
-    is part 2b)."""
     backend, evaluator = e1(tmp_path)
     observer = monitor.A4Observer(
         session=evaluator.session,
@@ -1486,14 +1404,14 @@ def test_reset_once_after_a_converged_point_reopens_the_base_before_the_next_poi
         warm = evaluate(at_fraction(evaluator, 0.4)).row
         assert warm["gate"]["status"] == "ok"
         before = opens(backend)
-        evaluate(at_fraction(evaluator, 0.45))  # warm: E1 does not reopen by itself
+        evaluate(at_fraction(evaluator, 0.45))
         assert opens(backend) == before
         _pending_cluster(observer, evaluator)
         row = evaluate(at_fraction(evaluator, 0.5)).row
         assert opens(backend) == before + 1 and row["gate"]["status"] == "ok"
         assert evaluator.session.case is not None
         evaluate(at_fraction(evaluator, 0.55))
-        assert opens(backend) == before + 1  # once: warm again afterwards
+        assert opens(backend) == before + 1
     applied = [e for e in _events(evaluator.ledger.folder) if e["event"] == "applied"]
     assert applied[0]["detail"].startswith("the case was closed")
 
@@ -1511,7 +1429,7 @@ def test_reset_cold_rest_of_run_makes_every_later_point_start_cold(tmp_path):
             assert (
                 evaluate(at_fraction(evaluator, fraction)).row["gate"]["status"] == "ok"
             )
-            assert opens(backend) == before + i  # every point reopens base.hsc
+            assert opens(backend) == before + i
         assert evaluator.cold
 
 
@@ -1528,7 +1446,7 @@ def test_restart_gives_a_new_process_and_the_next_point_solves(tmp_path):
         new = evaluator.session.own_pid
         assert new != old and pids == [new] and backend.pid == new
         assert row["gate"]["status"] == "ok" and "g1_events" not in row
-        assert evaluator.session.restarts_without_solve == 0  # the solve completed
+        assert evaluator.session.restarts_without_solve == 0
     applied = [e for e in _events(evaluator.ledger.folder) if e["event"] == "applied"]
     assert (applied[0]["detail"]["old_pid"], applied[0]["detail"]["new_pid"]) == (
         old,
@@ -1560,13 +1478,11 @@ def test_an_outcome_line_follows_ten_search_rows_and_reaches_the_record(tmp_path
     assert (outcome["rows_after"], outcome["failures_after"]) == (10, 0)
     assert outcome["next_converged_eval_id"] == 2 and outcome["at_end"] is False
     assert outcome["call_id"] == "call-1"
-    record = harness.records["call-1"][0]  # kept under the record's action_outcome
+    record = harness.records["call-1"][0]
     assert record["action"] == "reset" and record["rows_after"] == 10
 
 
 def _engine(tmp_path, folder=None):
-    """E1 on FakeHysys with a three-objective stand-in metrics engine, and the engine's
-    arguments, as ``test_engine_four_phase``'s real-E1 test runs them."""
     from sketch2sim.optim.engine.space import SearchSpec
     from sketch2sim.optim.evaluator import search_id
     from sketch2sim.optim.variables import parse_variables
@@ -1622,13 +1538,13 @@ def test_stop_ends_the_engine_search_and_a_rerun_resumes_without_asking_again(
         )
     assert crash.killed and len(decider.asked) == 1
     assert decider.asked[0][0].kind == "crash"
-    assert _search_json(folder)["stop_rule"] is None  # no new stop rule of the engine
+    assert _search_json(folder)["stop_rule"] is None
     crash_rows = [r for r in evaluator.ledger.rows if r.get("g1_events")]
     assert (
         len(crash_rows) == 1 and crash_rows[0]["gate"]["failure_label"] == "com_error"
     )
     stored = len(evaluator.ledger.rows)
-    assert stored == crash_rows[0]["eval_id"]  # nothing was solved after the decision
+    assert stored == crash_rows[0]["eval_id"]
 
     _proposals(monkeypatch)
     backend, evaluator, args = _engine(tmp_path, folder=folder)
@@ -1646,23 +1562,18 @@ def test_stop_ends_the_engine_search_and_a_rerun_resumes_without_asking_again(
         **args,
     )
     assert result.stop_rule in (loop.STOP_PLATEAU, loop.STOP_BUDGET)
-    assert again.asked == []  # the crash trigger has its decision line
+    assert again.asked == []
     kinds = _kinds(folder)
     assert kinds.count("trigger") == 1 and kinds.count("decision") == 1
     assert kinds.count("applied") == 1 and kinds[-1] == "outcome"
     assert len(evaluator.ledger.rows) > stored
 
 
-# -- the crash drill (brief step 5) ----------------------------------------------------------------
-
-
 class _Deadline(EvaluatorStop):
-    """The stand-in of the launcher's wall deadline (a resumable stop)."""
+    pass
 
 
 def _drilled(tmp_path, monkeypatch, *, decide, after=6, folder=None, stop_at=None):
-    """The engine over E1 on FakeHysys with an observer and the drill; ``stop_at`` stops
-    the search like the wall deadline once that many rows are stored."""
     _proposals(monkeypatch)
     backend, evaluator, args = _engine(tmp_path, folder=folder)
     pids = []
@@ -1710,7 +1621,7 @@ def test_the_drill_ends_the_own_hysys_once_and_a4_decides_the_crash(
     first = evaluator.session.own_pid
     result = run()
     assert result.stop_rule in (loop.STOP_PLATEAU, loop.STOP_BUDGET)
-    assert backend.table.killed == [first]  # once, and only the own process
+    assert backend.table.killed == [first]
     drills = [
         e for e in _events(evaluator.ledger.folder) if e["event"] == "crash_drill"
     ]
@@ -1721,14 +1632,14 @@ def test_the_drill_ends_the_own_hysys_once_and_a4_decides_the_crash(
     kinds = _kinds(evaluator.ledger.folder)
     assert kinds.index("crash_drill_ended") == kinds.index("crash_drill") + 1
     ended = _events(evaluator.ledger.folder)[kinds.index("crash_drill_ended")]
-    assert ended["pid"] == first and ended["wait_s"] >= 0  # the census saw it gone
+    assert ended["pid"] == first and ended["wait_s"] >= 0
     crashed = _g1_rows(evaluator)
     assert len(crashed) == 1 and crashed[0]["gate"]["failure_label"] == "com_error"
     assert crashed[0]["eval_id"] == drills[0]["before_eval_id"]
     events = crashed[0]["g1_events"]
     assert [e["event"] for e in events] == ["crash", "restart"]
     assert events[1]["outcome"] == "reopened" and events[1]["pid"] != first
-    assert pids == [events[1]["pid"]]  # the new PID goes to the marker
+    assert pids == [events[1]["pid"]]
     assert len(decider.asked) == 1
     trigger, state = decider.asked[0]
     assert trigger.kind == "crash" and crashed[0]["eval_id"] in trigger.eval_ids
@@ -1740,7 +1651,7 @@ def test_the_drill_ends_the_own_hysys_once_and_a4_decides_the_crash(
         for r in evaluator.ledger.rows
         if r["eval_id"] > crashed[0]["eval_id"] and r["gate"]["status"] == "ok"
     ]
-    assert converged_after  # the search went on and solved again
+    assert converged_after
 
 
 def test_a_kill_during_a_pending_gate_read_is_one_crash_that_a4_decides(
@@ -1763,7 +1674,7 @@ def test_a_kill_during_a_pending_gate_read_is_one_crash_that_a4_decides(
     def run_gate(**kwargs):
         if kwargs.get("outcome") is None:
             reads.append(1)
-            if len(reads) == 8:  # the gate's read of a later point (a SYNTHETIC kill)
+            if len(reads) == 8:
                 backend.table.kill(
                     backend.pid, backend.table.processes[backend.pid].started
                 )
@@ -1803,15 +1714,13 @@ def test_a_resume_after_a_deadline_kills_nothing_and_asks_nothing_twice(
     )
     result = run()
     assert result.stop_rule in (loop.STOP_PLATEAU, loop.STOP_BUDGET)
-    assert backend.table.killed == [] and again.asked == []  # nothing twice
+    assert backend.table.killed == [] and again.asked == []
     kinds = _kinds(folder)
     assert kinds.count("crash_drill") == 1 and kinds.count("decision") == 1
     assert len(_g1_rows(evaluator)) == 1
 
 
 class _Table:
-    """A process table whose own process does not end, or whose identity check fails."""
-
     def __init__(self, *, kill_ok=True):
         from sketch2sim.optim.hysys.processes import Entry
 
@@ -1851,7 +1760,7 @@ def test_the_drill_is_the_error_exit_when_the_own_process_does_not_end(
     with pytest.raises(SessionError, match="crash drill"):
         observer.wrap(evaluator.evaluate)(request())
     assert session.processes.killed == [11] and evaluator.calls == []
-    assert _kinds(tmp_path) == ["crash_drill"]  # logged before it acted
+    assert _kinds(tmp_path) == ["crash_drill"]
     if kill_ok:
         assert clock.now >= 3.0
 
@@ -1867,11 +1776,9 @@ def test_the_drill_waits_for_its_row_count_and_refuses_a_bad_one(tmp_path):
     observer = _observer(
         tmp_path, evaluator, session=session, drill=monitor.CrashDrill(6)
     )
-    observer.wrap(evaluator.evaluate)(request())  # five rows stored: not due
+    observer.wrap(evaluator.evaluate)(request())
     assert session.processes.killed == [] and _kinds(tmp_path) == []
 
-
-# -- the check of a run folder (brief step 7) ------------------------------------------------------
 
 PINNED = "stand-in-model"
 
@@ -1884,20 +1791,10 @@ def _write_lines(path, items):
 def _record(
     tmp_path, *, drill_at=18, budget=220, morris=17, init=20, after=18, cluster=False
 ):
-    """A stand-in run folder of an agent-driven run as the launcher lays it out:
-    ``<run>/search/<id>`` with the ledger, the A4 events and summary and search.json;
-    ``<run>/work/<run id>/session_log.jsonl``; ``<run>/agents`` with the pin and the
-    call log. Made-up rows: ``morris`` base and Morris rows, then ``init`` rows of the
-    initial design and densify rows after them; the drill after ``drill_at`` search
-    rows, the crash row, and ``after`` converged rows. By default the base row, 16
-    Morris rows and 20 rows of the design (eval_ids 18 to 37) at a budget of 220: the
-    drill after 18 stored search rows, so its crash falls on the design's second row
-    (eval_id 19), as the launcher places it (amendment 146), and the design's other 18
-    rows follow it."""
     run = tmp_path / "run"
     folder = run / "search" / ("a" * 64)
 
-    def origin(i):  # the initial design's rows follow the Morris rows, then densify's
+    def origin(i):
         return "init" if i <= morris + init else "densify"
 
     rows = [row(1, "base")] + [row(i, "screening") for i in range(2, morris + 1)]
@@ -2020,8 +1917,6 @@ def _edit_lines(path, change):
 
 
 def _set_drill(folder, **fields):
-    """Change fields of the drill line; a field given as None is taken out."""
-
     def changed(line):
         line = {**line, **fields}
         return {k: v for k, v in line.items() if v is not None}
@@ -2033,7 +1928,6 @@ def _set_drill(folder, **fields):
 
 
 def _crash_without_restart(eval_id):
-    """A ledger row with G1's crash and no restart after it."""
     crashed = row(eval_id, crash=True)
     return {**crashed, "g1_events": crashed["g1_events"][:1]}
 
@@ -2041,21 +1935,21 @@ def _crash_without_restart(eval_id):
 @pytest.mark.parametrize(
     "line, damage",
     [
-        (1, lambda run, folder: _record(run.parent / "x", drill_at=45)),  # after design
-        (1, lambda run, folder: _set_drill(folder, search_rows=10)),  # inside Morris
+        (1, lambda run, folder: _record(run.parent / "x", drill_at=45)),
+        (1, lambda run, folder: _set_drill(folder, search_rows=10)),
         (
             1,
             lambda run, folder: _edit_lines(
                 folder / a4.EVENTS_FILE,
-                lambda e: [e[0], *e],  # two drill lines
+                lambda e: [e[0], *e],
             ),
         ),
-        (1, lambda run, folder: _set_drill(folder, utc=None)),  # no UTC time
-        (1, lambda run, folder: _set_drill(folder, pid=True)),  # not a process id
-        (2, lambda run, folder: _set_drill(folder, before_eval_id=999)),  # no such row
-        (2, lambda run, folder: _set_drill(folder, before_eval_id=True)),  # not an id
+        (1, lambda run, folder: _set_drill(folder, utc=None)),
+        (1, lambda run, folder: _set_drill(folder, pid=True)),
+        (2, lambda run, folder: _set_drill(folder, before_eval_id=999)),
+        (2, lambda run, folder: _set_drill(folder, before_eval_id=True)),
         (
-            2,  # the drill's row failed with a label that is not a crash's
+            2,
             lambda run, folder: _edit_lines(
                 folder / "evaluations.jsonl",
                 lambda rows: [
@@ -2067,14 +1961,14 @@ def _crash_without_restart(eval_id):
             ),
         ),
         (
-            2,  # another crash row, without G1's restart after it
+            2,
             lambda run, folder: _edit_lines(
                 folder / "evaluations.jsonl",
                 lambda rows: [*rows, _crash_without_restart(200)],
             ),
         ),
         (
-            2,  # the drill's row is not a row of the initial design
+            2,
             lambda run, folder: _edit_lines(
                 folder / "evaluations.jsonl",
                 lambda rows: [
@@ -2084,7 +1978,7 @@ def _crash_without_restart(eval_id):
             ),
         ),
         (
-            2,  # the crash row is not the next row after the drill
+            2,
             lambda run, folder: _edit_lines(
                 folder / a4.EVENTS_FILE,
                 lambda e: [
@@ -2096,7 +1990,7 @@ def _crash_without_restart(eval_id):
             ),
         ),
         (
-            2,  # the crash is not of the process the drill ended
+            2,
             lambda run, folder: _edit_lines(
                 folder / a4.EVENTS_FILE,
                 lambda e: [
@@ -2105,7 +1999,7 @@ def _crash_without_restart(eval_id):
             ),
         ),
         (
-            2,  # G1's restart after the crash failed; an earlier restart is not it
+            2,
             lambda run, folder: _edit_lines(
                 folder / "evaluations.jsonl",
                 lambda rows: [
@@ -2156,7 +2050,7 @@ def _crash_without_restart(eval_id):
             ),
         ),
         (
-            4,  # A4's action at the drill's trigger was never applied
+            4,
             lambda run, folder: _edit_lines(
                 folder / a4.EVENTS_FILE,
                 lambda e: [x for x in e if x["event"] != "applied"],
@@ -2181,7 +2075,7 @@ def _crash_without_restart(eval_id):
 def test_a_folder_that_breaks_one_a4_line_fails_that_line(tmp_path, line, damage):
     run, folder = _record(tmp_path)
     made = damage(run, folder)
-    if isinstance(made, tuple):  # a folder made anew with one change
+    if isinstance(made, tuple):
         run, folder = made
     passed = _passed(folder)
     assert passed[line - 1] is False, a4.check_a4(folder)
@@ -2207,14 +2101,11 @@ def test_a_fallback_at_the_crash_trigger_fails_line_4_only(tmp_path):
 
 
 def test_a_baseline_arms_folder_is_read_without_the_engines_record(tmp_path):
-    """The random arm (H1) writes no ``search.json``: the budget, which line 1 shows and
-    no longer judges (amendment 146), comes from the drill's plan in
-    ``paper_summary.json``, and only line 6 needs the engine's stop rule."""
     _, folder = _record(tmp_path)
     (folder / "search.json").unlink()
     lines = a4.check_a4(folder)
     assert [ok for _, ok, _ in lines] == [True, True, True, True, True, False], lines
-    assert "a budget of None" in lines[0][2]  # no budget known
+    assert "a budget of None" in lines[0][2]
     (folder / "paper_summary.json").write_text(
         json.dumps({"crash_drill": {"after_rows": 18, "budget": 220}}), encoding="utf-8"
     )
@@ -2228,16 +2119,7 @@ def test_an_unreadable_search_folder_fails_every_line(tmp_path):
     assert len(lines) == 6 and not any(ok for _, ok, _ in lines)
 
 
-# -- the drill in the initial design, and a natural crash beside it (the advising
-# -- session's order of 5 December, about 02:04, on Haochen's word; amendment 146) ----
-
-
 def _natural_crash(folder, eval_id, *, restart, old_pid, new_pid, source="llm"):
-    """A natural crash of HYSYS at the ledger row ``eval_id`` beside the drill's: the
-    crash of process ``old_pid`` and, unless ``restart`` is None, G1's restart with that
-    outcome (``reopened``: as ``new_pid``, in the row and in the session log), and its
-    own crash trigger (window the 10 rows up to it, ``at_eval_id`` the row), decided
-    from ``source``, applied, with its outcome; the summary counts every line again."""
     events = [{"event": "crash", "operation": "write", "pid": old_pid}]
     if restart is not None:
         events.append(
@@ -2305,19 +2187,15 @@ def _natural_crash(folder, eval_id, *, restart, old_pid, new_pid, source="llm"):
 @pytest.mark.parametrize(
     "count, budget, inside",
     [
-        (18, 220, True),  # the design's second row; the middle third (74 to 146) gone
-        (36, 220, True),  # the design's last row
-        (17, 50, False),  # the Morris rows' last count: no row of the design stored
-        (37, 60, False),  # the Morris rows and the whole design: the crash after it
+        (18, 220, True),
+        (36, 220, True),
+        (17, 50, False),
+        (37, 60, False),
     ],
 )
 def test_line_1_wants_the_drills_count_inside_the_initial_design(
     tmp_path, count, budget, inside
 ):
-    """Line 1 reads the initial design from the ledger's origins: the stored base and
-    Morris rows (17) are fewer than the drill's count, and the count is fewer than those
-    rows plus the stored rows of the design (17 + 20 = 37). The budget is shown, no
-    longer judged: at 50 and at 60 the middle third would hold 17 and 37."""
     _, folder = _record(tmp_path, budget=budget)
     _set_drill(folder, search_rows=count)
     lines = a4.check_a4(folder)
@@ -2332,10 +2210,6 @@ def test_line_1_wants_the_drills_count_inside_the_initial_design(
 def test_line_2_judges_the_drills_row_and_names_another_crash_row(
     tmp_path, restart, passed
 ):
-    """A natural crash on Morris row 10, before the drill, of a process that G1 opened
-    before the drill's: its row must show G1's restart reopened too. It is named on
-    line 2 in every case; with its restart reopened it fails nothing, and with a failed
-    restart or none line 2 fails."""
     _, folder = _record(tmp_path)
     _natural_crash(folder, 10, restart=restart, old_pid=7, new_pid=11)
     lines = a4.check_a4(folder)
@@ -2349,11 +2223,6 @@ def test_line_2_judges_the_drills_row_and_names_another_crash_row(
 def test_line_4_takes_the_drills_trigger_by_its_row_beside_a_second_crash(
     tmp_path, source
 ):
-    """A natural crash on the design's row 22, after the drill's, of the process that
-    G1 opened after the drill's crash: its crash trigger's window (rows 13 to 22) also
-    holds the drill's row 19. Line 4 takes the trigger whose ``at_eval_id`` is the
-    drill's row; the other, decided by the model or by the fallback, is counted on line
-    5."""
     _, folder = _record(tmp_path)
     _natural_crash(
         folder, 22, restart="reopened", old_pid=22, new_pid=33, source=source
@@ -2367,9 +2236,6 @@ def test_line_4_takes_the_drills_trigger_by_its_row_beside_a_second_crash(
 
 
 def test_a_trigger_line_that_stands_twice_is_one_trigger_on_line_4(tmp_path):
-    """The monitor writes a trigger's line once, also on a resume; should the drill's
-    trigger line still stand twice with its one id, it is one trigger, and line 4 takes
-    it with its decision."""
     _, folder = _record(tmp_path)
     _edit_lines(folder / a4.EVENTS_FILE, lambda e: [*e[:2], e[1], *e[2:]])
     lines = a4.check_a4(folder)
@@ -2377,12 +2243,7 @@ def test_a_trigger_line_that_stands_twice_is_one_trigger_on_line_4(tmp_path):
     assert "1 crash triggers at the drill's row; decision continue" in lines[3][2]
 
 
-# -- the replay and the model check without HYSYS, on stand-ins (brief step 9) ----------------
-
-
 def _stored(tmp_path, rows):
-    """A stored search folder: its ledger, the stand-in variables file of the
-    evaluator tests, and search.json with a budget."""
     folder = tmp_path / "search"
     _write_lines(folder / "evaluations.jsonl", rows)
     (folder / "variables.json").write_text(json.dumps(cs4_json()), encoding="utf-8")
@@ -2442,7 +2303,7 @@ def test_the_live_check_asks_one_call_per_window_and_prints_no_value(tmp_path, c
     folder = _stored(tmp_path, FAILURES)
     run = tmp_path / "run"
     harness = FakeHarness(
-        answer("restart"),  # refused at the crash trigger, fed back
+        answer("restart"),
         answer("continue"),
         answer("reset", reset_mode="once"),
     )
@@ -2463,9 +2324,9 @@ def test_the_live_check_asks_one_call_per_window_and_prints_no_value(tmp_path, c
         "tries",
         "answer_fields",
     }
-    assert report["windows"][0]["tries"] == 2  # the fake writes no call log
+    assert report["windows"][0]["tries"] == 2
     assert "reset_mode" in report["windows"][1]["answer_fields"]
-    assert '"action": ' not in text and '"x": ' not in text  # names, no values
+    assert '"action": ' not in text and '"x": ' not in text
     for call in harness.calls:
         for number in _NUMBER.finditer(call["prompts"][0]):
             value = float(number.group())
@@ -2483,7 +2344,7 @@ def test_the_live_check_refuses_without_a_window_a_flag_or_a_fresh_folder(
     assert "no failure window" in json.loads(capsys.readouterr().out)["refused"]
     folder = _stored(tmp_path, FAILURES)
     args = ["--live-check", str(folder), "--run-folder", str(run), "--live"]
-    assert a4.main(args) == 2  # no harness in this tree yet, or the flag is not set
+    assert a4.main(args) == 2
     assert "refused" in json.loads(capsys.readouterr().out)
     (run / "agents").mkdir(parents=True)
     (run / "agents" / "A4_earlier.json").write_text("{}", encoding="utf-8")
@@ -2493,9 +2354,6 @@ def test_the_live_check_refuses_without_a_window_a_flag_or_a_fresh_folder(
     assert harness.calls == []
     with pytest.raises(SystemExit):
         a4.main([*args, "--windows", "4"])
-
-
-# -- the review's fixes (2 December) -----------------------------------------------------------
 
 
 @pytest.mark.parametrize("action", ["reset once", "restart"])
@@ -2517,18 +2375,18 @@ def test_a_trigger_found_at_the_drills_row_is_decided_before_the_drill(
         evaluate = observer.wrap(evaluator.evaluate)
         evaluate(evaluator.base_request())
         backend.regions = (fake.Region("column_cap", {}),)
-        for fraction in (0.4, 0.45, 0.5):  # rows 2 to 4 fail: a cluster at row 4
+        for fraction in (0.4, 0.45, 0.5):
             assert evaluate(at_fraction(evaluator, fraction)).row["gate"]["status"] == (
                 "failed"
             )
         backend.regions = ()
-        evaluate(at_fraction(evaluator, 0.55))  # the cluster, then the drill: row 5
-        evaluate(at_fraction(evaluator, 0.6))  # the crash trigger, then row 6
+        evaluate(at_fraction(evaluator, 0.55))
+        evaluate(at_fraction(evaluator, 0.6))
     kinds = _kinds(folder)
     assert "apply_failed" not in kinds and "a4_error" not in kinds
     first = kinds.index("crash_drill")
     applied = [i for i, k in enumerate(kinds) if k == "applied"]
-    assert applied[0] < first  # the cluster's action met the living HYSYS
+    assert applied[0] < first
     drill = _events(folder)[first]
     crashed = _g1_rows(evaluator)
     assert len(crashed) == 1 and crashed[0]["eval_id"] == drill["before_eval_id"] == 5
@@ -2552,13 +2410,13 @@ def test_the_drill_waits_while_hysys_has_gone_already(tmp_path):
     )
     observer = _observer(tmp_path, evaluator, session=session, drill=drill)
     evaluate = observer.wrap(evaluator.evaluate)
-    evaluate(request())  # no application: G1 restarts at this point; no drill
-    session.app = object()
-    session.processes.entry = Entry(0, 7)  # the own process has ended already
     evaluate(request())
-    waiting = ["crash_drill_waiting"]  # one line while it waits (delta review, nit 6)
+    session.app = object()
+    session.processes.entry = Entry(0, 7)
+    evaluate(request())
+    waiting = ["crash_drill_waiting"]
     assert session.processes.killed == [] and _kinds(tmp_path) == waiting
-    session.processes.entry = Entry(4, 7)  # a running own process: the drill acts
+    session.processes.entry = Entry(4, 7)
     with pytest.raises(SessionError, match="still runs"):
         evaluate(request())
     assert session.processes.killed == [11]
@@ -2578,15 +2436,6 @@ def test_a_row_that_breaks_the_scan_on_a_resume_is_a_fault_not_a_stop(tmp_path):
     assert len(evaluator.calls) == 1
 
 
-# -- through A-S1's launcher (brief step 6, on stand-ins) ------------------------------------------
-#
-# These run A-S1's ``run_search.run`` (its step 7 seam, ``origin/sprint/a-s1-launcher`` at
-# e4f8e48) with the agents on: A-S1's stand-ins of A1 to A3 (``StubAgents``), the real
-# observer, drill and A4 of this stream, and a fake model (``RecordingHarness``). They
-# are skipped where the launcher is not in the tree (this branch before merge 1) and run
-# on the integration tree and after the re-cut.
-
-
 def _through_launcher(
     tmp_path, harness, *, budget, drill_after, failing=(), natural=None
 ):
@@ -2599,9 +2448,6 @@ def _through_launcher(
 
     def make_observer(**kwargs):
         observer = monitor.A4Observer(**kwargs)
-        # the stand-in's points of the search rows ``failing`` fail (a cluster); before
-        # the call of search row ``natural`` its HYSYS ends once by itself (a natural
-        # crash, beside the drill's)
         if failing or natural is not None:
             observed = observer.wrap
             ended = []
@@ -2632,8 +2478,6 @@ def _through_launcher(
     )
 
     def make_session(copy_path):
-        """A-S1's stand-in session, with the session's own log where ``copy_session``
-        writes it (``<run>/work/<run id>/session_log.jsonl``, beside the copy)."""
         session = standin.session(copy_path)
         log = Path(copy_path).parent / "session_log.jsonl"
 
@@ -2658,10 +2502,6 @@ def _through_launcher(
 
 
 def _h1_shape(tmp_path, monkeypatch, form):
-    """H1's shape (arm random, budget 12, the drill after search row 5, the agents
-    off) through A-S1's launcher with its own ``copy_session`` (the ``CopySession`` that
-    checks the copy's hash before each open, with the session's own log) over the fake
-    backend; from the scratch test of the review of H1's path (2 December)."""
     rs = pytest.importorskip("sketch2sim.optim.run_search")
     pb = pytest.importorskip("sketch2sim.optim.plain_base")
     trs = pytest.importorskip("tests.optim.test_run_search")
@@ -2673,8 +2513,7 @@ def _h1_shape(tmp_path, monkeypatch, form):
     markers = []
     real_close = rs.LightGate.close
 
-    def close(self, *args, **kwargs):  # the marker's text as the run leaves it
-        # every argument passes through (A-S1's close(left_behind=...) since bc1d5d7)
+    def close(self, *args, **kwargs):
         if self.marker.is_file():
             markers.append(self.marker.read_text(encoding="utf-8"))
         return real_close(self, *args, **kwargs)
@@ -2719,7 +2558,7 @@ def test_h1s_shape_through_the_launchers_own_session(tmp_path, monkeypatch, form
     [drill] = [e for e in events if e["event"] == "crash_drill"]
     [ended] = [e for e in events if e["event"] == "crash_drill_ended"]
     assert ended["pid"] == drill["pid"] and backend.table.killed == [drill["pid"]]
-    assert markers and markers[0].count("- hysys_pid: ") == 2  # the first, G1's restart
+    assert markers and markers[0].count("- hysys_pid: ") == 2
     assert [p for p, e in backend.table.processes.items() if e.threads >= 1] == []
 
 
@@ -2730,9 +2569,9 @@ def test_h1_resumed_after_its_deadline_kills_nothing_more(
     import itertools
 
     case, backend, markers, run = _h1_shape(tmp_path, monkeypatch, "cache")
-    ticks = itertools.count(0.0, 10.0)  # every reading of the wall clock 10 s later
+    ticks = itertools.count(0.0, 10.0)
     assert run(wall=lambda: next(ticks), deadline_min=minutes) == 6, case.output
-    assert run() == 0, case.output  # the same command again
+    assert run() == 0, case.output
     kinds = _kinds(case.search_dir())
     assert kinds.count("crash_drill") == 1 and len(backend.table.killed) == 1
     crashed = [r for r in case.rows() if r.get("g1_events")]
@@ -2742,32 +2581,28 @@ def test_h1_resumed_after_its_deadline_kills_nothing_more(
 
 
 DESIGN_ROW_2 = 8
-"""The drill's count on the launcher's stand-in (budget 36: the base row, 6 Morris rows,
-3 rows of the initial design): 2 + the Morris rows, so the crash falls on the design's
-second row, as the launcher places it (amendment 146)."""
 
 
 def test_the_switch_ends_a_run_whose_crash_the_model_did_not_decide(tmp_path):
-    bad = answer("restart")  # never offered at a crash trigger: refused three times
+    bad = answer("restart")
     harness = RecordingHarness(bad, bad, bad)
     code, case, run = _through_launcher(
         tmp_path, harness, budget=36, drill_after=DESIGN_ROW_2
     )
-    assert code == 10, case.output  # A4's stop: resumable, not a run of record
+    assert code == 10, case.output
     ended = case.manifest()["invocations"][-1]["ended"]
     assert ended == (
         "stop: A4: crash trigger not decided by the model: fallback: rejected_3; "
         "resumable"
     )
     rows = case.rows()
-    assert rows[-1].get("g1_events")  # nothing was solved after the crash row
+    assert rows[-1].get("g1_events")
     lines = a4.check_a4(case.search_dir(), run_folder=run)
     assert [ok for _, ok, _ in lines] == [True, True, True, False, True, False]
 
 
 def test_a_fallback_at_a_cluster_does_not_end_a_switched_run(tmp_path):
     bad = answer("restart", reason="")
-    # the drill's crash on the design's second row comes first, the cluster after it
     harness = RecordingHarness(answer("continue"), bad, bad, bad)
     code, case, run = _through_launcher(
         tmp_path, harness, budget=36, drill_after=DESIGN_ROW_2, failing=(15, 16, 17)
@@ -2779,23 +2614,17 @@ def test_a_fallback_at_a_cluster_does_not_end_a_switched_run(tmp_path):
 
 
 NATURAL_ROW = 21
-"""A natural crash on the launcher's stand-in: its HYSYS ends by itself before search row
-21, after the drill's crash (search row 9) and the 10 rows that watch its outcome."""
 
 
 def test_a_natural_crash_beside_the_drill_does_not_end_a_switched_run(tmp_path):
-    """Amendment 155, 155.3, item 2 (failing first): through the launcher's stand-in, a
-    crash that HYSYS suffers of itself after the drill's, which the model does not decide
-    (three answers refused, so the fallback), lets the try of record go on to exit 0; the
-    check names its row on line 2 and counts its fallback on line 5."""
-    bad = answer("restart")  # never offered at a crash trigger: refused three times
+    bad = answer("restart")
     harness = RecordingHarness(answer("continue"), bad, bad, bad)
     code, case, run = _through_launcher(
         tmp_path, harness, budget=36, drill_after=DESIGN_ROW_2, natural=NATURAL_ROW
     )
     assert code == 0, case.output
     crashed = [r for r in case.rows() if r.get("g1_events")]
-    assert len(crashed) == 2  # the drill's and the natural one, each with its restart
+    assert len(crashed) == 2
     events = _events(case.search_dir())
     [drill] = [e for e in events if e["event"] == "crash_drill"]
     assert crashed[0]["eval_id"] == drill["before_eval_id"]
@@ -2804,9 +2633,6 @@ def test_a_natural_crash_beside_the_drill_does_not_end_a_switched_run(tmp_path):
     assert f"1 other crash rows: eval_id {crashed[1]['eval_id']} (" in lines[1][2]
     assert lines[1][2].endswith("restart reopened)"), lines[1][2]
     assert "'crash: rejected_3': 1" in lines[4][2]
-
-
-# -- tier 2: the bound shrink before the Morris-to-Sobol boundary (brief step 10) ---------
 
 
 def _edits(folder, *lines):
@@ -2828,8 +2654,8 @@ def _shrink(variable_id="x", new_u=(0.25, 0.75)):
 
 
 def test_the_engine_reads_the_shrinks_and_keeps_the_exact_ends(tmp_path):
-    assert a4.SPEC_EDITS_FILE == loop.SPEC_EDITS  # one file name on both sides
-    spec = _port().spec  # x, y, z on [0, 1], base 0.5
+    assert a4.SPEC_EDITS_FILE == loop.SPEC_EDITS
+    spec = _port().spec
     assert loop._spec_edits(SearchRecord(None)) == ()
     assert loop._shrunk(spec, ()) is spec
     record = _edits(
@@ -2871,7 +2697,6 @@ def test_the_shrink_is_offered_and_written_only_before_the_boundary(tmp_path):
     assert applied[0]["detail"] == {"variable_id": "a", "new_u": [0.3, 0.8]}
     assert a4.shrunk_ids(tmp_path) == ("a",)
     assert "shrink_bound" in harness.calls[0]["prompts"][0]
-    # once E4 is chosen the shrink is no longer offered, and not written if asked for
     (tmp_path / "search.json").write_text(json.dumps({"e4": {}}), encoding="utf-8")
     trigger = a4.Trigger("cluster", (5, 6, 7), 7)
     state = observer.state(trigger)
@@ -2897,7 +2722,7 @@ def test_a_shrink_during_the_morris_rows_holds_for_every_later_phase(
     )
     lower, upper = variable.numeric_bounds()
     base_u = (variable.initial - lower) / (upper - lower)
-    new_u = (0.4 * base_u, base_u + 0.6 * (1 - base_u))  # 0.6 of the width kept
+    new_u = (0.4 * base_u, base_u + 0.6 * (1 - base_u))
     harness = FakeHarness(
         answer(
             "shrink_bound",
@@ -2914,11 +2739,11 @@ def test_a_shrink_during_the_morris_rows_holds_for_every_later_phase(
         menu_tier=2,
     )
 
-    def keep_all(result, spec):  # A2's stand-in: every searched candidate kept
+    def keep_all(result, spec):
         return E4Fields(tuple(spec.searched), {}, "llm", {"kept": "A2: all (test)"})
 
     def search(evaluate, rows, **kwargs):
-        def failing(request):  # search rows 3 to 5 fail: a cluster in the Morris rows
+        def failing(request):
             n = evaluator.ledger.search_row_count() + 1
             backend.regions = (fake.Region("column_cap", {}),) if 3 <= n <= 5 else ()
             return evaluate(request)
@@ -2930,7 +2755,7 @@ def test_a_shrink_during_the_morris_rows_holds_for_every_later_phase(
     )
     assert result.stop_rule in (loop.STOP_PLATEAU, loop.STOP_BUDGET)
     assert a4.shrunk_ids(folder) == (variable.id,)
-    assert observer._found[0].kind == "cluster"  # the failures of the Morris rows
+    assert observer._found[0].kind == "cluster"
     lo = lower + new_u[0] * (upper - lower)
     hi = lower + new_u[1] * (upper - lower)
     later = [
@@ -2939,8 +2764,7 @@ def test_a_shrink_during_the_morris_rows_holds_for_every_later_phase(
         if r["origin"] in ("init", "backbone", "densify")
     ]
     assert later and all(lo <= r["x"][variable.id] <= hi for r in later)
-    assert len({r["x"][variable.id] for r in later}) > 1  # still searched
-    # F1's replay (inspect_search_history) reads the same file, and needs it
+    assert len({r["x"][variable.id] for r in later}) > 1
     history = loop.inspect_search_history(
         SearchRecord(folder),
         args["spec"],
@@ -2973,19 +2797,13 @@ def test_by_default_the_observer_offers_tier_1_only(tmp_path):
     )
     _run(observer, evaluator, 4)
     assert "shrink_bound" not in harness.calls[0]["prompts"][0].split("Actions you")[1]
-    assert harness.calls[0]["outcomes"] == ["rejected"] * 3  # not offered: refused
+    assert harness.calls[0]["outcomes"] == ["rejected"] * 3
     assert not (tmp_path / a4.SPEC_EDITS_FILE).exists()
     with pytest.raises(ValueError, match="menu_tier"):
         _observer(tmp_path / "x", FakeEvaluator(), menu_tier=3)
 
 
-# -- the delta review's fixes (2 December, afternoon): should-fix 1 and 2, nit 3 ------------
-
-
 def test_the_model_check_shows_the_tier_1_menu_of_a_run(tmp_path, capsys):
-    """Should-fix 1: the model check L4 (``--live-check``) shows A4 the menu of a run as
-    it is reviewed, tier 1: a cluster before the Morris-to-Sobol boundary lists no bound
-    shrink, and a shrink asked for is refused and fed back, never accepted."""
     from sketch2sim.optim.variables import load_variables
 
     rows = [row(1, "base"), *(_fail(i, "screening") for i in (2, 3, 4))]
@@ -3009,8 +2827,6 @@ def test_the_model_check_shows_the_tier_1_menu_of_a_run(tmp_path, capsys):
 
 
 def _cut_after_sobol(port, n):
-    """E1's port that stops the process at the Sobol point after the n-th (E4 is
-    stored by then)."""
     seen = []
 
     def evaluate(request):
@@ -3027,11 +2843,6 @@ def _cut_after_sobol(port, n):
 def test_a_change_of_the_shrinks_after_e4_is_refused_never_applied(
     monkeypatch, tmp_path, shrunk_at_e4
 ):
-    """Should-fix 2: the bound shrinks that E4 applied are frozen with it in
-    ``search.json`` (the SHA-256 of ``spec_edits.jsonl``, only when there is one); a line
-    appended or the file removed before a resume is refused (``ConfigError``) before
-    anything is written, on the resume and in F1's replay, so that the later rows never
-    mix two boxes."""
     port, folder = _port(), tmp_path
     if shrunk_at_e4:
         _edits(folder, _shrink("x", (0.25, 0.75)))
@@ -3040,8 +2851,8 @@ def test_a_change_of_the_shrinks_after_e4_is_refused_never_applied(
             port,
             SearchRecord(folder),
             HOOK_SETTINGS,
-            evaluate=_cut_after_sobol(port, 2),  # of 3 Sobol points (two kept)
-            e4_chooser=_Chooser(CHOSEN),  # x and y kept, z held
+            evaluate=_cut_after_sobol(port, 2),
+            e4_chooser=_Chooser(CHOSEN),
         )
     stored = _search_json(folder)
     assert "e4" in stored and stored["stop_rule"] is None
@@ -3049,9 +2860,9 @@ def test_a_change_of_the_shrinks_after_e4_is_refused_never_applied(
         frozen = (folder / loop.SPEC_EDITS).read_bytes()
         assert stored[loop.SPEC_EDITS_SHA256] == hashlib.sha256(frozen).hexdigest()
     else:
-        assert loop.SPEC_EDITS_SHA256 not in stored  # nothing new without a shrink
+        assert loop.SPEC_EDITS_SHA256 not in stored
     with open(folder / loop.SPEC_EDITS, "a", encoding="utf-8") as handle:
-        handle.write(json.dumps(_shrink("y", (0.0, 0.6))) + "\n")  # after E4
+        handle.write(json.dumps(_shrink("y", (0.0, 0.6))) + "\n")
     args = settings_for(port, HOOK_SETTINGS)
     before = bytes_in(folder)
     _proposals(monkeypatch)
@@ -3066,27 +2877,24 @@ def test_a_change_of_the_shrinks_after_e4_is_refused_never_applied(
             search_identity=args["search_identity"],
             settings_sha256=args["settings_sha256"],
         )
-    assert bytes_in(folder) == before  # the refused resume wrote nothing
+    assert bytes_in(folder) == before
     (folder / loop.SPEC_EDITS).unlink()
     if shrunk_at_e4:
         with pytest.raises(ConfigError, match="spec_edits.jsonl"):
             dispatch(port, SearchRecord(folder), HOOK_SETTINGS, clock=lambda: 0.0)
-        (folder / loop.SPEC_EDITS).write_bytes(frozen)  # as E4 applied it
+        (folder / loop.SPEC_EDITS).write_bytes(frozen)
     result = dispatch(port, SearchRecord(folder), HOOK_SETTINGS, clock=lambda: 0.0)
     assert result.entered and result.stop_rule in (loop.STOP_PLATEAU, loop.STOP_BUDGET)
     later = [r["x"] for r in port.rows if r["origin"] in LATER]
-    assert later and {x["z"] for x in later} == {0.5}  # dropped at E4: held
+    assert later and {x["z"] for x in later} == {0.5}
     if shrunk_at_e4:
         assert all(0.25 <= x["x"] <= 0.75 for x in later)
-    assert len({x["y"] for x in later}) > 1  # the unshrunk variable still ranges
+    assert len({x["y"] for x in later}) > 1
 
 
 def test_the_engine_checks_the_width_and_the_base_of_a_shrink(tmp_path):
-    """Should-fix 2: the engine checks again what A4's check holds and the spec can
-    tell: at least half of the width kept, the base point strictly inside (a variable's
-    class is not in the spec; A4's check refuses a hard one)."""
-    assert loop.SHRINK_MIN_WIDTH == a4.MIN_SHRUNK_WIDTH  # one rule on both sides
-    spec = _port().spec  # x, y, z on [0, 1], base 0.5
+    assert loop.SHRINK_MIN_WIDTH == a4.MIN_SHRUNK_WIDTH
+    spec = _port().spec
     for n, (new_u, refusal) in enumerate(
         (
             ((0.2, 0.6), "at least 0.5 of its width"),
@@ -3105,17 +2913,12 @@ def test_the_engine_checks_the_width_and_the_base_of_a_shrink(tmp_path):
 def test_the_drill_waits_while_the_start_time_of_the_own_process_cannot_be_read(
     tmp_path,
 ):
-    """Nit 3: the drill acts only on a census that shows the own process running with
-    the own start time; a running process whose start time cannot be read is not told
-    apart, so the drill ends nothing and waits for a later call (the identity-checked
-    kill would refuse it, and the run would end in the error exit); while it waits it
-    writes only its one waiting line (nit 6)."""
     from sketch2sim.optim.hysys.processes import Entry
 
     session = FakeSession()
     session.own_pid, session.own_started = 11, 7
     session.processes, session.kill_wait_s = _Table(kill_ok=False), 3.0
-    session.processes.entry = Entry(4, None)  # running; no start time read
+    session.processes.entry = Entry(4, None)
     evaluator = FakeEvaluator(
         [row(i, "screening") for i in range(1, 7)], script=[row(7), row(8), row(9)]
     )
@@ -3125,27 +2928,21 @@ def test_the_drill_waits_while_the_start_time_of_the_own_process_cannot_be_read(
     )
     observer = _observer(tmp_path, evaluator, session=session, drill=drill)
     evaluate = observer.wrap(evaluator.evaluate)
-    evaluate(request())  # not told apart: the point is solved, nothing is ended
+    evaluate(request())
     waiting = ["crash_drill_waiting"]
     assert session.processes.killed == [] and _kinds(tmp_path) == waiting
     assert len(evaluator.calls) == 1
-    session.processes.entry = Entry(4, 8)  # another process's start time: not its own
+    session.processes.entry = Entry(4, 8)
     evaluate(request())
     assert session.processes.killed == [] and _kinds(tmp_path) == waiting
-    session.processes.entry = Entry(4, 7)  # the own process, told apart: the drill acts
+    session.processes.entry = Entry(4, 7)
     with pytest.raises(SessionError, match="crash drill"):
         evaluate(request())
     assert session.processes.killed == [11]
     assert _kinds(tmp_path) == [*waiting, "crash_drill"]
 
 
-# -- the delta review's other findings, fixed once (2 December, afternoon) ------------------
-
-
 def test_tier_1_reads_no_record_of_the_search_folder_for_the_state(tmp_path):
-    """Nit 4: on the default tier 1 the observer builds A4's state without reading
-    ``search.json`` or ``spec_edits.jsonl``, so an unreadable one cannot turn a crash
-    trigger into an ``a4_error``; on tier 2 it reads both."""
     (tmp_path / "search.json").write_text("{not json", encoding="utf-8")
     (tmp_path / a4.SPEC_EDITS_FILE).write_text("{not json\n", encoding="utf-8")
     trigger = a4.Trigger("crash", (1, 2), 2)
@@ -3156,9 +2953,6 @@ def test_tier_1_reads_no_record_of_the_search_folder_for_the_state(tmp_path):
 
 
 def test_a_shrink_is_offered_only_for_a_classed_variable_with_its_base_inside():
-    """Nit 5: the bound shrink is offered for a searched variable of class guess or
-    heuristic whose base point lies strictly inside its interval; a variable of unset
-    class is neither offered nor accepted."""
     views = (
         a4.VariableView("a", "C", "guess", 0.0, 10.0, 5.0, True),
         a4.VariableView("u", "-", None, 0.0, 1.0, 0.5, True),
@@ -3178,9 +2972,6 @@ def test_a_shrink_is_offered_only_for_a_classed_variable_with_its_base_inside():
 
 
 def test_a_waiting_drill_writes_one_line_with_its_reason(tmp_path):
-    """Nit 6: a drill that is due but waits writes one ``crash_drill_waiting`` line with
-    its reason (once per search folder), so that a run whose drill never acts shows
-    why; the drill then acts as before, and the summary holds the line."""
     from sketch2sim.optim.hysys.processes import Entry
 
     session = FakeSession()
@@ -3195,9 +2986,9 @@ def test_a_waiting_drill_writes_one_line_with_its_reason(tmp_path):
     )
     observer = _observer(tmp_path, evaluator, session=session, drill=drill)
     evaluate = observer.wrap(evaluator.evaluate)
-    evaluate(request())  # no application: HYSYS has gone already
+    evaluate(request())
     session.app = object()
-    session.processes.entry = Entry(4, None)  # running; its start time cannot be read
+    session.processes.entry = Entry(4, None)
     evaluate(request())
     assert session.processes.killed == [] and _kinds(tmp_path) == ["crash_drill_waiting"]
     (waiting,) = _events(tmp_path)
@@ -3213,8 +3004,6 @@ def test_a_waiting_drill_writes_one_line_with_its_reason(tmp_path):
 
 
 def test_a_malformed_record_fails_every_line_of_the_check_instead_of_raising(tmp_path):
-    """Nit 8: ``check_a4`` reads the budget inside its guard, so a malformed record
-    gives six failed lines with the reason, never an exception in the check command."""
     _, folder = _record(tmp_path)
     (folder / "search.json").write_text(json.dumps({"stop_rule": None}), "utf-8")
     (folder / "optimizer_config.json").write_text("{broken", encoding="utf-8")
@@ -3226,9 +3015,6 @@ def test_a_malformed_record_fails_every_line_of_the_check_instead_of_raising(tmp
 
 
 def test_the_live_check_reads_a_random_arms_search_folder(tmp_path, capsys):
-    """The model check L4 reads a search folder without the engine's record (a random
-    arm's, as the crash-only smoke H1 wrote it): the budget comes from the drill's plan
-    in ``paper_summary.json``, as in ``check_a4``, and the crash window is asked."""
     folder = _stored(tmp_path, FAILURES)
     (folder / "search.json").unlink()
     (folder / "paper_summary.json").write_text(
@@ -3245,14 +3031,7 @@ def test_the_live_check_reads_a_random_arms_search_folder(tmp_path, capsys):
     assert json.loads(capsys.readouterr().out)["windows"][0]["source"] == "llm"
 
 
-# -- the review of the crash smoke's path (2 December, afternoon) --------------------------
-
-
 def test_reset_once_closes_the_case_under_the_sessions_deadline(tmp_path):
-    """Review of the crash smoke's path, finding 2: ``reset once`` closes the case under
-    the session's own deadline (``open_timeout_s``), so a ``Close`` that never returns
-    ends the run's own HYSYS at that deadline and the error passes through (the guard's
-    exit), logged ``apply_failed``; before, it waited with no limit and the run hung."""
     from sketch2sim.optim.hysys import SessionTimeout
 
     decider = ScriptedDecider(decision("reset", reset_mode="once"))
@@ -3263,41 +3042,22 @@ def test_reset_once_closes_the_case_under_the_sessions_deadline(tmp_path):
         evaluate(at_fraction(evaluator, 0.4))
         own = evaluator.session.own_pid
         _pending_cluster(observer, evaluator)
-        backend.stall = "simulation_case.Close"  # the close never returns by itself
+        backend.stall = "simulation_case.Close"
         try:
             with pytest.raises(SessionTimeout):
                 evaluate(at_fraction(evaluator, 0.5))
         finally:
             backend.stall = None
-        assert backend.table.killed == [own]  # only the run's own process, by its id
+        assert backend.table.killed == [own]
     failed = [e for e in _events(evaluator.ledger.folder) if e["event"] == "apply_failed"]
     assert len(failed) == 1 and failed[0]["error_class"] == "SessionTimeout"
 
 
 def test_a_random_arms_rows_are_not_called_sobol_in_the_prompt():
-    """Review of the crash smoke's path, nit 5: the origin ``init`` is the initial
-    design, Sobol points in the engine and random points in the random arm, so A4 is
-    shown "initial design", never a Sobol design that a random arm does not have."""
     assert monitor.PHASES["init"] == "initial design (Sobol or random points)"
 
 
-# -- phase 3 after a backbone run that ended on an unresolved identity (2 Dec, 20:54) ----
-#
-# The advising session's word of 2 December, about 20:54: the search goes on to phase 3
-# when the only backbone runs that did not complete ended on
-# ``numerical_identity_unresolved``; a run that ended for any other reason, a cap held for
-# review among them, still stops the search before phase 3, as before. ``search.json``
-# names those runs under ``loop.DENSIFY_AFTER_UNRESOLVED``. The caller opts in
-# (``densify_after_unresolved``); without it every caller keeps the old stop (the frozen
-# VehicleSafety harness and its test pin it), and a resume follows the stored record.
-
-
 def _scripted_densify(monkeypatch):
-    """Scripted densify proposals inside the unit box, drawn from the engine's own seed of
-    each densify index, so that a resume proposes the same points (no acquisition model:
-    at the acquisition time measured on machine A, about 2 minutes a row, amendment
-    21B.2, the real model would take hours for the rehearsal's 92 rows)."""
-
     def proposal(self, rows, centre, region, frame, required, seed):
         u = 0.2 + 0.6 * ((seed % 9973) / 9973)
         return self.space.x_from_unit([u] * len(self.space.kept)), {}
@@ -3306,11 +3066,6 @@ def _scripted_densify(monkeypatch):
 
 
 def _ending(monkeypatch, endings):
-    """``backbone._solve`` as built, except for the subproblems (0-based, in the
-    backbone's order) in ``endings``: after the real solve, "unresolved" raises the
-    backbone's own ``_UnknownPoint`` (as a re-read that it cannot tie to one measured row
-    does), and any other text becomes the run's reason. A replay ends the same way.
-    Returns the names of the runs that reached the solver."""
     from sketch2sim.optim.engine import backbone
 
     real, seen = backbone._solve, []
@@ -3346,25 +3101,19 @@ def _origins(folder):
     return Counter(json.loads(line)["origin"] for line in lines if line.strip())
 
 
-# the names as literals, so that a build without the change fails on its behaviour
 UNRESOLVED = "numerical_identity_unresolved"
 DENSIFY_KEY = "densify_after_unresolved_backbone"
 OPT_IN = {"densify_after_unresolved": True}
-# the plateau rule as SETTINGS has it (window 30): it cannot end these short searches
 PHASE3_SETTINGS = replace(HOOK_SETTINGS, hv_window=30, hv_plateau_pct=1.0)
 
 
 def test_phase_3_follows_a_backbone_whose_only_incomplete_run_is_unresolved(
     tmp_path, monkeypatch
 ):
-    """With the opt-in: run 4 ends on ``numerical_identity_unresolved`` and run 5 never
-    starts. Before the change the search ended there with no stop rule and no densify
-    row; now phase 3 starts, the search ends on its solve budget, and ``search.json``
-    says why."""
     _scripted_densify(monkeypatch)
     seen = _ending(monkeypatch, {3: "unresolved"})
     result = dispatch(_port(), SearchRecord(tmp_path), PHASE3_SETTINGS, **OPT_IN)
-    assert len(seen) == 4  # run 5 never reached the solver
+    assert len(seen) == 4
     assert [run.reason for run in result.backbone.runs][3:] == [UNRESOLVED]
     assert result.stop_rule == loop.STOP_BUDGET
     assert _origins(tmp_path)["densify"] > 0
@@ -3385,7 +3134,6 @@ def test_phase_3_follows_a_backbone_whose_only_incomplete_run_is_unresolved(
         ],
         "not_started": [5],
     }
-    # the marker of a search that stopped after its backbone is not written
     assert not any(e.get("backbone") == "incomplete" for e in result.events)
     assert (loop.UNRESOLVED_BACKBONE_RUN, loop.DENSIFY_AFTER_UNRESOLVED) == (
         UNRESOLVED,
@@ -3396,9 +3144,6 @@ def test_phase_3_follows_a_backbone_whose_only_incomplete_run_is_unresolved(
 def test_without_the_opt_in_an_unresolved_backbone_still_stops_the_search(
     tmp_path, monkeypatch
 ):
-    """Without the opt-in (every caller before this change: the M2 driver, the frozen
-    VehicleSafety harness and its tests) the same backbone stops the search as before:
-    no stop rule, no densify row, the blocking run in the events, no record key."""
     _scripted_densify(monkeypatch)
     _ending(monkeypatch, {3: "unresolved"})
     result = dispatch(_port(), SearchRecord(tmp_path), PHASE3_SETTINGS)
@@ -3413,10 +3158,6 @@ def test_without_the_opt_in_an_unresolved_backbone_still_stops_the_search(
 def test_a_resume_follows_the_stored_record_with_or_without_the_opt_in(
     tmp_path, monkeypatch
 ):
-    """A search that went on after an unresolved backbone and was cut off in phase 3
-    resumes the same way from its record, also when the resuming call does not opt in:
-    the replayed backbone ends on the same run, the key stays as written, and the search
-    ends on its solve budget."""
     _scripted_densify(monkeypatch)
     _ending(monkeypatch, {3: "unresolved"})
     port, densify = _port(), []
@@ -3459,10 +3200,6 @@ def test_a_resume_follows_the_stored_record_with_or_without_the_opt_in(
 def test_a_backbone_run_that_ends_for_another_reason_still_stops_the_search(
     tmp_path, monkeypatch, endings, blocking
 ):
-    """With the opt-in, a backbone run that ends for any other reason, alone or beside an
-    unresolved one, stops the search before phase 3 as before: no stop rule, no densify
-    row, the blocking runs in the events, and no ``DENSIFY_AFTER_UNRESOLVED`` in
-    ``search.json``."""
     _scripted_densify(monkeypatch)
     _ending(monkeypatch, endings)
     result = dispatch(_port(), SearchRecord(tmp_path), PHASE3_SETTINGS, **OPT_IN)
@@ -3478,19 +3215,6 @@ def test_a_backbone_run_that_ends_for_another_reason_still_stops_the_search(
 def test_the_rehearsals_profile_goes_on_to_phase_3_on_the_stand_in(
     tmp_path, monkeypatch
 ):
-    """A-S1's stand-in reproduction (``logs/notes_A/test_zz_a_s1_backbone_incomplete.py``,
-    2 Dec 20:56) of the rehearsal D1-1's profile as designed (amendment 21B.3): 7 searched
-    variables (``purge`` held), budget 282, Morris r 10, 30 calls per backbone run, the
-    plateau rule off, seed 1. Backbone run 4 ends after 19 calls on
-    ``numerical_identity_unresolved``; before the change the search ended at 190 rows
-    with no Bayesian row and no stop rule. With the launcher's engine call opted in (here
-    patched, as the launcher's one line would do it) it ends on its solve budget with
-    Bayesian rows. Through A-S1's launcher: runs where the launcher is in the tree.
-
-    A bench part test under RULES.md rule 21 (the outside reviewer's R52): the profile's
-    numbers are the rehearsal's, and A-S1's fixtures copy the cs4 bench workbook. The same
-    rule on a neutral stand-in with made-up numbers is
-    ``test_phase_3_follows_a_backbone_whose_only_incomplete_run_is_unresolved``."""
     import functools
 
     rs = pytest.importorskip("sketch2sim.optim.run_search")
@@ -3527,14 +3251,7 @@ def test_the_rehearsals_profile_goes_on_to_phase_3_on_the_stand_in(
     ]
 
 
-# -- the two follow-ups of the advising session's reviewer on eb53977 (2 Dec, 22:08) ----
-
-
 def test_an_unauthenticated_solver_never_takes_the_opt_in(tmp_path, monkeypatch):
-    """When the solver is not the audited SciPy, the backbone cannot tie any re-read to a
-    measured row and ends on the same reason ("unauthenticated source ..."). The opt-in
-    must not send such a search quietly into phase 3: it stops before phase 3 as
-    without the opt-in."""
     _scripted_densify(monkeypatch)
     _ending(monkeypatch, {3: "unauthenticated"})
     result = dispatch(_port(), SearchRecord(tmp_path), PHASE3_SETTINGS, **OPT_IN)
@@ -3549,9 +3266,6 @@ def test_an_unauthenticated_solver_never_takes_the_opt_in(tmp_path, monkeypatch)
 def test_a_solver_that_is_not_the_audited_one_never_takes_the_opt_in(
     tmp_path, monkeypatch
 ):
-    """Whatever the identity's reason says (another solver can end first on a nonfinite
-    or wrong-dimensional re-read), the opt-in applies only when this process's COBYQA is
-    the audited SciPy driver, asked as ``backbone._solve`` asks it."""
     _scripted_densify(monkeypatch)
     _ending(monkeypatch, {3: "unresolved"})
     monkeypatch.setattr(loop, "_audited_solver", lambda: False)
@@ -3577,7 +3291,6 @@ def test_the_audited_solver_is_asked_as_the_backbone_asks_it(monkeypatch):
 
 
 def _cut_in_phase_3(tmp_path, monkeypatch):
-    """A search opted in, cut off at its third densify point; returns its port."""
     _scripted_densify(monkeypatch)
     _ending(monkeypatch, {3: "unresolved"})
     port, densify = _port(), []
@@ -3595,8 +3308,6 @@ def _cut_in_phase_3(tmp_path, monkeypatch):
 
 
 def _rewrite_key(folder, change):
-    """Change the stored key through the engine's own record, so that the file keeps the
-    engine's format (a resume rewrites ``search.json`` at its boundary)."""
     import copy
 
     record = SearchRecord(folder)
@@ -3606,9 +3317,6 @@ def _rewrite_key(folder, change):
 
 
 def test_a_resume_stops_by_name_when_the_stored_key_differs(tmp_path, monkeypatch):
-    """On a resume the stored key is compared with the replayed backbone's; a difference
-    stops the search by name before phase 3 goes on. No file changes: the boundary's
-    replay rewrites ``search.json`` with the same bytes, and the key is not written."""
     port = _cut_in_phase_3(tmp_path, monkeypatch)
     _rewrite_key(tmp_path, lambda key: key["runs"][0].update(candidate_eval_ids=[8]))
     before = bytes_in(tmp_path)
@@ -3618,13 +3326,9 @@ def test_a_resume_stops_by_name_when_the_stored_key_differs(tmp_path, monkeypatc
 
 
 def test_a_resume_whose_backbone_completes_now_stops_by_name(tmp_path, monkeypatch):
-    """The stored key says phase 3 followed an unresolved run 4; a replay in which run 4
-    completes (here: the stand-in ending removed) allows no phase 3 after it, so the
-    search stops by name, the key stays as stored and no densify row is added. (Rows that
-    such a diverging replay solves for run 5 stay in the ledger, as for any replay.)"""
     port = _cut_in_phase_3(tmp_path, monkeypatch)
     stored = _search_json(tmp_path)[DENSIFY_KEY]
-    monkeypatch.undo()  # the real backbone._solve again (and no scripted densify)
+    monkeypatch.undo()
     with pytest.raises(ConfigError, match=f"the stored {DENSIFY_KEY} is not reproduced"):
         dispatch(port, SearchRecord(tmp_path), PHASE3_SETTINGS, **OPT_IN)
     assert _search_json(tmp_path)[DENSIFY_KEY] == stored
@@ -3632,23 +3336,12 @@ def test_a_resume_whose_backbone_completes_now_stops_by_name(tmp_path, monkeypat
 
 
 def test_a_key_written_before_the_identity_reason_still_resumes(tmp_path, monkeypatch):
-    """A key in the form of eb53977 (no ``identity_reason``; the rehearsal D1-2 writes it)
-    is compared without that field: the search resumes to its solve budget and the
-    stored key is not rewritten."""
     port = _cut_in_phase_3(tmp_path, monkeypatch)
     _rewrite_key(tmp_path, lambda key: [run.pop("identity_reason") for run in key["runs"]])
     old = _search_json(tmp_path)[DENSIFY_KEY]
     result = dispatch(port, SearchRecord(tmp_path), PHASE3_SETTINGS)
     assert result.stop_rule == loop.STOP_BUDGET and _origins(tmp_path)["densify"] > 2
     assert _search_json(tmp_path)[DENSIFY_KEY] == old
-
-
-# -- the session's limit of restarts in a row as a keyword, with a wait ------------------
-#
-# Haochen's word of 2 December, about 22:39, point 1 (amendment 22, 22.1 and 22.3, item 9):
-# the frozen hysys/session.py takes the limit as a keyword, 3 by default as today; on
-# cs4 A-S1's launcher passes 12 with a wait of 30 (n - 1) s, at most 120 s. The defaults
-# keep today's behaviour (A-S3's note, section "Budgets and caps").
 
 
 def _restarting_session(**options):
@@ -3686,13 +3379,11 @@ def test_twelve_restarts_in_a_row_wait_longer_each_time_and_the_thirteenth_is_re
         session.restart()
     with pytest.raises(RestartLimit, match="12 consecutive restarts"):
         session.restart()
-    # the n-th restart in a row waits 30 (n - 1) s, at most 120 s; the first waits nothing
     assert _waits(events) == [30.0, 60.0, 90.0] + [120.0] * 8
     assert events[-1] == ("restart_limit", {"restarts": 12})
 
 
 def _restart_times(**options):
-    """The session's own (fake) time that each of four restarts in a row takes."""
     session, events = _restarting_session(max_restarts_without_solve=12, **options)
     times = []
     for _ in range(4):
@@ -3703,9 +3394,6 @@ def _restart_times(**options):
 
 
 def test_the_wait_is_slept_after_the_old_process_ends_and_before_the_start():
-    """Review of the proposal, finding 3: the wait is really slept on the session's own
-    clock (the same restarts with no wait take exactly that much less time), and it falls
-    between the end of the old process (the ``restart`` line) and the new ``start``."""
     plain, _ = _restart_times()
     waiting, events = _restart_times(restart_wait_step_s=30.0)
     assert [w - p for w, p in zip(waiting, plain)] == pytest.approx(
@@ -3753,7 +3441,7 @@ def test_a4_keeps_one_restart_in_reserve_under_the_sessions_own_limit():
     def menu(**changes):
         return list(a4.available_actions(CLUSTER, _state(CLUSTER, **changes)))
 
-    assert "restart" in menu(restarts_without_solve=1)  # today's limit 3
+    assert "restart" in menu(restarts_without_solve=1)
     assert "restart" not in menu(restarts_without_solve=2)
     assert "restart" in menu(restarts_without_solve=10, max_restarts_without_solve=12)
     assert "restart" not in menu(restarts_without_solve=11, max_restarts_without_solve=12)
@@ -3769,10 +3457,6 @@ def test_a4_keeps_one_restart_in_reserve_under_the_sessions_own_limit():
     ids=["default-1", "default-2", "cs4-10", "cs4-11"],
 )
 def test_the_observer_gives_a4_the_sessions_own_limit(tmp_path, limit, restarts, offered):
-    """Review of 2 December (the proposal, finding 6): the observer builds A4's state
-    from the session's own limit of restarts in a row (12 on cs4); a session without
-    the attribute counts as today's 3. The restart is offered while one stays in
-    reserve under that limit."""
     session = FakeSession()
     session.restarts_without_solve = restarts
     if limit is not None:
@@ -3803,16 +3487,7 @@ def test_a4s_prompt_names_the_sessions_limit_and_keeps_todays_words():
     )
 
 
-# -- the review of the restart proposal: the points left for their owners (Haochen's yes,
-# amendment 22, point 1; the advising session's list of 3 December, item h) --------------
-
-
 def test_the_model_check_shows_a4_the_restart_limit_it_is_given(tmp_path, capsys):
-    """The model check L4 (``--live-check``) showed A4 the session's default limit of
-    restarts in a row (3) whatever the run's limit was. ``--restart-limit N`` gives it the
-    run's limit (the limit the run's session was made with): the plan names the limit,
-    and the prompt says that the session refuses restart number N + 1. Without the option
-    the plan names 3 and the prompt keeps today's words."""
     folder = _stored(tmp_path, FAILURES)
     args = ["--live-check", str(folder), "--windows", "1"]
     run = ["--run-folder", str(tmp_path / "run")]
@@ -3848,10 +3523,6 @@ def test_the_model_check_shows_a4_the_restart_limit_it_is_given(tmp_path, capsys
 def test_the_model_check_refuses_a_restart_limit_the_session_would_refuse(
     tmp_path, capsys, extra, words
 ):
-    """The session takes a whole number of at least 1 (``hysys/session.py``), and so
-    does the model check; the option belongs to ``--live-check`` alone. Each refusal
-    names its reason (review of 3 December, finding 2: an exit alone also came from a
-    parser that did not know the option)."""
     folder = _stored(tmp_path, FAILURES)
     run = ["--run-folder", str(tmp_path / "run")]
     with pytest.raises(SystemExit):
@@ -3869,12 +3540,6 @@ def test_the_model_check_refuses_a_restart_limit_the_session_would_refuse(
 def test_the_model_check_on_the_harness_path_shows_a4_the_restart_limit(
     tmp_path, capsys, monkeypatch
 ):
-    """Review of 3 December, finding 1: on the path without an injected ``run_agent``
-    (the real model call) the check put the client's time limit into the name that held
-    the restart limit, so A4 was told that the session refuses "restart number 121.0"
-    when the time limit was 120 s. The harness and the settings module are stand-ins here
-    (no model is called and no key file is read): the prompt must name the restart limit
-    given (3 without the option), and the check's report names the limit it showed."""
     import sys
     import types
 
@@ -3890,7 +3555,7 @@ def test_the_model_check_on_the_harness_path_shows_a4_the_restart_limit(
     )
     stand_in.pin_entry_for = lambda agent: SimpleNamespace(deadline_s=120.0)
     settings = types.ModuleType("sketch2sim.config")
-    settings.LLM_TIMEOUT = 120.0  # at A4's deadline per try, so the check goes on
+    settings.LLM_TIMEOUT = 120.0
     monkeypatch.setitem(sys.modules, stand_in.__name__, stand_in)
     monkeypatch.setattr(agents_package, "_harness", stand_in, raising=False)
     monkeypatch.setitem(sys.modules, settings.__name__, settings)
@@ -3921,10 +3586,6 @@ def test_the_model_check_on_the_harness_path_shows_a4_the_restart_limit(
 def test_a4s_summary_names_the_restart_limit_it_is_shown_and_where_it_came_from(
     tmp_path, limit, shown, source
 ):
-    """The observer fell back to 3 without a word when the session named no limit of
-    restarts in a row (an older session or a stand-in). The fallback stays, because it
-    keeps the menu stricter, never looser; ``a4_summary.json`` now names the limit that
-    A4 is shown and where it came from, so that a run's record says which one held."""
     session = FakeSession()
     if limit is not None:
         session.max_restarts_without_solve = limit
@@ -3942,23 +3603,7 @@ def test_a4s_summary_names_the_restart_limit_it_is_shown_and_where_it_came_from(
     assert trigger.kind == "cluster" and state.max_restarts_without_solve == shown
     summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
     assert summary["restart_limit"] == {"value": shown, "source": source}
-    assert summary["format"] == monitor.SUMMARY_FORMAT  # an added key; the format stays
-
-
-# -- the planned restart of HYSYS, the recycle (Haochen's word of 4 December, 00:19:
-# amendment 60, 60.9; the design in amendment 59, 59.4, items 3 and 4) -----------------
-#
-# The frozen hysys/session.py gets the count of reopens in one process
-# (opens_since_start: raised in open() once Activate has returned, set to 0 in start()
-# once the own process is identified) and recycle(): it ends the own process and
-# starts a new one, only while the census shows the own process running with its start
-# time. It returns False, and does nothing at all, when the own process is not found
-# running, so that a crash between two rows is still met by E1 as a crash (A-S3's
-# change 1 of its answer at 1bff9c4). A Quit that fails or that the watchdog ends is
-# not a recycle: the process is ended, no new one is started, and SessionTimeout sends
-# it down G1's path (the review's S1). No limit, no wait, and the count of restarts in
-# a row is not touched. E1 decides when to call it and opens the case itself
-# afterwards (A-S2's part).
+    assert summary["format"] == monitor.SUMMARY_FORMAT
 
 
 def _recycling_session(factory_options=None, **options):
@@ -3982,11 +3627,10 @@ def test_the_count_of_reopens_rises_with_each_open_and_starts_again_at_each_star
     for n in (1, 2, 3):
         session.open("base.hsc")
         assert session.opens_since_start == n
-    session.restart()  # a new process, and its case reopened once
+    session.restart()
     assert session.opens_since_start == 1
     assert session.recycle() is True
     assert session.opens_since_start == 0
-    # the records keep their keys: the count goes into neither "open" nor "start"
     assert {tuple(sorted(r)) for e, r in events if e == "open"} == {("path",)}
     assert {tuple(sorted(r)) for e, r in events if e == "start"} == {
         ("pid", "seconds", "started")
@@ -4025,20 +3669,17 @@ def test_the_recycle_ends_its_own_process_starts_a_new_one_and_leaves_the_case_c
         session.open("base.hsc")
     seen = len(events)
     assert session.recycle() is True
-    assert 5001 not in table.threads and not table.kill_calls  # its Quit ended it
+    assert 5001 not in table.threads and not table.kill_calls
     assert session.app is factory.apps[1] and session.own_pid == 5002
     assert session.own_started == table.started[5002]
     assert session.case is None and session.held is False
-    # case_path is kept, as a restart keeps it
     assert session.case_path == Path("base.hsc").resolve()
-    # the new HYSYS has opened nothing: E1 opens the case
     assert factory.apps[1].log == []
     new = events[seen:]
-    # the start comes beside ended entries
     assert _names(new) == ["recycle", "ended_listed", "start"]
     assert new[0][1] == {"opens": 3, "quit": True, "killed": False, "pid": 5001}
     assert new[2][1]["pid"] == 5002 and new[2][1]["started"] == table.started[5002]
-    session.open("base.hsc")  # E1's open after the recycle counts from 1 again
+    session.open("base.hsc")
     assert session.opens_since_start == 1 and events[-1][0] == "open"
 
 
@@ -4049,21 +3690,19 @@ def test_the_recycle_checks_no_limit_waits_nothing_and_leaves_the_restarts_in_a_
     session.start()
     session.open("base.hsc")
     for _ in range(3):
-        session.restart()  # three in a row: a fourth is refused (3 by default)
+        session.restart()
     assert session.restarts_without_solve == 3
     before = session._clock()
-    assert session.recycle() is True  # a restart here would be refused
-    assert session._clock() == before  # nothing was waited
-    assert session.restarts_without_solve == 3  # neither counted nor started again
+    assert session.recycle() is True
+    assert session._clock() == before
+    assert session.restarts_without_solve == 3
     assert "restart_limit" not in _names(events)
-    assert _names(events).count("restart_wait") == 2  # the restarts' own waits only
+    assert _names(events).count("restart_wait") == 2
     with pytest.raises(RestartLimit):
-        session.restart()  # the recycle did not stand in for a completed solve
+        session.restart()
 
 
 def test_the_recycle_starts_through_the_sessions_own_start():
-    """The launcher's session overrides ``start`` (the start under the run's watchdog);
-    the recycle's start goes through the override, as the restart's does."""
     from sketch2sim.optim.hysys import HysysSession
 
     from .test_hysys_session import DEAD, Clock, Factory, FakeTable, Timers
@@ -4093,7 +3732,7 @@ def test_a_recycle_whose_quit_leaves_the_process_kills_only_its_own():
     started = session.own_started
     assert session.recycle() is True
     assert table.kill_calls == [(5001, started)] and table.killed == [5001]
-    assert table.threads[16716] == 0 and table.threads[24848] == 0  # listed, untouched
+    assert table.threads[16716] == 0 and table.threads[24848] == 0
     record = {"opens": 1, "quit": True, "killed": True, "pid": 5001}
     assert ("recycle", record) in events
     assert session.own_pid == 5002
@@ -4101,10 +3740,6 @@ def test_a_recycle_whose_quit_leaves_the_process_kills_only_its_own():
 
 @pytest.mark.parametrize("how", ["ended", "gone", "reused", "timed_out", "quit"])
 def test_a_dead_own_process_is_not_recycled(how):
-    """Change 1 of A-S3's answer (1bff9c4): a HYSYS that died between two rows (the
-    crash drill's kill, a real crash) is met by E1's next COM call, which takes the
-    crash path. A recycle due at that row must not hide it: it finds the own process
-    not running, ends nothing, starts nothing, writes nothing and returns False."""
     from sketch2sim.optim.hysys import SessionTimeout
 
     from .test_hysys_session import START, ComError
@@ -4112,14 +3747,14 @@ def test_a_dead_own_process_is_not_recycled(how):
     session, events, table, factory = _recycling_session()
     session.start()
     session.open("base.hsc")
-    if how == "ended":  # killed, and still listed with no thread
+    if how == "ended":
         table.threads[5001] = 0
     elif how == "gone":
         table.leave(5001)
-    elif how == "reused":  # the PID is another process's now
+    elif how == "reused":
         table.leave(5001)
         table.spawn(5001, started=START + 999)
-    elif how == "timed_out":  # a deadline killed it: the session holds no application
+    elif how == "timed_out":
         with pytest.raises(SessionTimeout):
             with session.deadline(60.0):
                 session._timer.made[-1].fire()
@@ -4129,7 +3764,7 @@ def test_a_dead_own_process_is_not_recycled(how):
     app, pid = session.app, session.own_pid
     kills, seen = list(table.kill_calls), list(events)
     assert session.recycle() is False
-    assert events == seen  # no record at all
+    assert events == seen
     assert session.app is app and session.own_pid == pid
     assert table.kill_calls == kills and len(factory.apps) == 1
     assert factory.apps[0].quit_calls == (1 if how == "quit" else 0)
@@ -4137,9 +3772,6 @@ def test_a_dead_own_process_is_not_recycled(how):
 
 @pytest.mark.parametrize("fault", ["listing", "thread_count", "start_time"])
 def test_a_census_that_cannot_tell_recycles_nothing(fault):
-    """Only a census that shows the own process running with its start time lets the
-    recycle end it (decision 16 and the crash drill read it so). A census that cannot
-    tell gives False: nothing is ended or started, and E1 opens the case as today."""
     session, events, table, factory = _recycling_session()
     session.start()
     session.open("base.hsc")
@@ -4168,7 +3800,7 @@ def test_a_recycle_whose_start_is_refused_raises_with_no_application():
     session, events, table, factory = _recycling_session()
     session.start()
     session.open("base.hsc")
-    table.spawn(7777)  # a foreign HYSYS: the start check of decision 16 refuses
+    table.spawn(7777)
     with pytest.raises(StartRefused, match=r"is running \(PID 7777\)"):
         session.recycle()
     assert session.app is None and session.case is None and session.own_pid is None
@@ -4190,7 +3822,6 @@ def test_a_recycle_whose_start_times_out_raises_with_no_application():
     def dispatch(prog_id):
         app = factory(prog_id)
         if app.pid != 5001:
-            # the start timer acted just before DispatchEx returned
             timers.made[-1].fire()
         return app
 
@@ -4200,7 +3831,7 @@ def test_a_recycle_whose_start_times_out_raises_with_no_application():
     with pytest.raises(SessionTimeout, match="nothing was killed"):
         session.recycle()
     assert session.app is None and session.own_pid is None
-    assert table.running() == {5002} and not table.kill_calls  # left for the host check
+    assert table.running() == {5002} and not table.kill_calls
     assert factory.apps[1].quit_calls == 0
     ends = ["recycle", "ended_listed", "start_timeout", "start_failed"]
     assert _names(events)[-4:] == ends
@@ -4216,18 +3847,12 @@ def test_a_recycle_whose_own_process_cannot_be_ended_is_the_error_exit():
     event, record = events[-1]
     assert event == "recycle" and record["opens"] == 1
     assert record["killed"] is False and "still running" in record["error"]
-    # the PID is kept, so that quit() tries again
     assert session.app is None and session.own_pid == 5001
     assert len(factory.apps) == 1 and session.restarts_without_solve == 0
 
 
 @pytest.mark.parametrize("how", ["dying", "died"])
 def test_a_recycle_whose_quit_fails_starts_nothing_and_is_left_to_g1(how):
-    """S1 of A-S3's review of this part: a process that the census shows running but
-    whose Quit fails was not healthy (a crash that Windows still holds open, or a death
-    between the census and the Quit). The recycle ends it, starts no new HYSYS and
-    raises SessionTimeout, which E1 sends down G1's path: its restart is counted and
-    reopens the case."""
     from sketch2sim.optim.hysys import SessionTimeout
 
     from .test_hysys_session import ComError
@@ -4240,7 +3865,7 @@ def test_a_recycle_whose_quit_fails_starts_nothing_and_is_left_to_g1(how):
     def failing_quit():
         app.quit_calls += 1
         if how == "died":
-            table.leave(5001)  # it died between the census and the Quit
+            table.leave(5001)
         raise ComError("the RPC server is unavailable")
 
     app.Quit = failing_quit
@@ -4255,7 +3880,6 @@ def test_a_recycle_whose_quit_fails_starts_nothing_and_is_left_to_g1(how):
     assert len(factory.apps) == 1 and 5001 not in table.running()
     assert session.case_path == Path("base.hsc").resolve()
     assert session.restarts_without_solve == 0
-    # G1's path: its restart is counted, starts HYSYS and reopens the case
     session.restart()
     assert session.restarts_without_solve == 1 and session.own_pid == 5002
     assert session.case is not None and session.opens_since_start == 1
@@ -4265,9 +3889,6 @@ def test_a_recycle_whose_quit_fails_starts_nothing_and_is_left_to_g1(how):
 def test_a_recycle_whose_quit_the_watchdog_ends_starts_nothing_and_is_left_to_g1(
     quit_returns,
 ):
-    """A Quit that has not returned within ``quit_wait_s`` is a fault for G1, not a
-    recycle (A-S2's answer, (a) 2): the watchdog kills the process, the record says
-    ``by: "watchdog"``, no new HYSYS is started, and SessionTimeout is raised."""
     from sketch2sim.optim.hysys import SessionTimeout
 
     from .test_hysys_session import ComError
@@ -4279,7 +3900,7 @@ def test_a_recycle_whose_quit_the_watchdog_ends_starts_nothing_and_is_left_to_g1
 
     def hung_quit():
         app.quit_calls += 1
-        session._timer.made[-1].fire()  # the Quit watchdog kills the hung process
+        session._timer.made[-1].fire()
         if not quit_returns:
             raise ComError("the RPC server is unavailable")
 
@@ -4297,15 +3918,10 @@ def test_a_recycle_whose_quit_the_watchdog_ends_starts_nothing_and_is_left_to_g1
 
 @pytest.mark.parametrize("k", [1, 3, 25])
 def test_with_e1s_rule_each_process_makes_k_opens_before_its_planned_restart(k):
-    """The count includes the first open after a start (the advising session's question
-    of about 01:15 on 4 December). E1 (A-S2's part) calls recycle() before a reopen when
-    opens_since_start >= K, so each process makes exactly K opens: the record
-    ``recycle`` comes after the K-th ``open`` of the old process and names ``opens`` K,
-    and the next ``open`` is the first of the new process."""
     session, events, _, _ = _recycling_session()
     session.start()
     for _ in range(3 * k + 1):
-        if session.opens_since_start >= k:  # E1's rule, before the reopen
+        if session.opens_since_start >= k:
             assert session.recycle() is True
         session.open("base.hsc")
     opens_per_process = []
@@ -4321,19 +3937,10 @@ def test_with_e1s_rule_each_process_makes_k_opens_before_its_planned_restart(k):
 
 @pytest.mark.parametrize("how", ["quits", "stays_after_quit", "killed_before"])
 def test_on_the_fake_backend_the_recycle_never_ends_a_process_not_its_own(how):
-    """The fake E1 tests that open more than 25 cases in one process (among them
-    test_pareto_verification.py and test_engine_four_phase.py) hold a real HysysSession
-    over FakeHysys: the backend's own process table, which lists the two dead entries
-    16716 and 24848 (machine A's, no thread), its dispatch and its virtual clock. The
-    suite's autouse guard refuses the real Windows process table and DispatchEx. There
-    the recycle is a planned restart inside the fake. It quits its own fake process,
-    kills it only by its own PID and start time when it stays, and starts a new one.
-    With its own process already killed, it returns False with nothing ended and nothing
-    started. 16716 and 24848 are never passed to a kill."""
     from sketch2sim.optim.hysys import HysysSession
 
     with pytest.raises(fake.RealHysysRefused):
-        HysysSession()  # the real Windows process table is refused under the guard
+        HysysSession()
     backend = fake.FakeHysys(quit_frees=how != "stays_after_quit")
     kills = []
     real_kill = backend.table.kill
@@ -4349,11 +3956,11 @@ def test_on_the_fake_backend_the_recycle_never_ends_a_process_not_its_own(how):
     session.start()
     session.open(base)
     first, started, made = session.own_pid, session.own_started, backend.next_pid
-    if how == "killed_before":  # the crash drill's kill, between two rows
+    if how == "killed_before":
         backend.table.kill(first, started)
         kills.clear()
         assert session.recycle() is False
-        assert backend.next_pid == made and kills == []  # nothing started or ended
+        assert backend.next_pid == made and kills == []
         assert session.own_pid == first
     else:
         assert session.recycle() is True
@@ -4361,24 +3968,16 @@ def test_on_the_fake_backend_the_recycle_never_ends_a_process_not_its_own(how):
         assert kills == ([first] if how == "stays_after_quit" else [])
         assert backend.table.killed == kills
     for dead in (16716, 24848):
-        assert backend.table.processes[dead].threads == 0  # listed, never killed
+        assert backend.table.processes[dead].threads == 0
     assert 16716 not in kills and 24848 not in kills
 
 
-# -- stop withheld at a cluster in the engine's last phase (the advising session's order of 4
-# December, after a search on the bench that A4's stop ended in its last phase: the engine
-# caught only BudgetSpent, so the search had no stop rule and no front, F1, F2 or A3); since
-# its ruling of about 10:55 (amendment 87) one allow rule: a cluster's stop only where the
-# cluster is decided at a live search request of a phase before the last one -------------
-
-LAST = "trust-region BO"  # the phase that A4 is shown for a densify row (monitor.PHASES)
-WITHHELD = "action_withheld"  # the event of its own
+LAST = "trust-region BO"
+WITHHELD = "action_withheld"
 ACTIONS_NOW = "Actions you may choose now, with their limits:\n"
 
 
 def _rows_in(origin, *, crash=False):
-    """After the base row: three failed search rows of ``origin`` (a cluster at row 4) and
-    one more, or one crash row of ``origin`` (a crash trigger at row 2) and one more."""
     if crash:
         return [row(2, origin, crash=True), row(3, origin)]
     return [_fail(2, origin), _fail(3, origin), _fail(4, origin), row(5, origin)]
@@ -4415,7 +4014,7 @@ def test_a_cluster_in_the_last_phase_offers_no_stop_and_logs_the_withheld_stop(t
     assert "last phase" in line["reason"] and "are not checked" in line["reason"]
     assert (line["case"], line["resumed"]) == ("last phase", False)
     assert a4.withheld_case(trigger, state) == "last phase"
-    assert len(evaluator.calls) == len(script)  # the run went on
+    assert len(evaluator.calls) == len(script)
     summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
     assert summary["withheld"] == {"cluster: stop": 1}
 
@@ -4428,29 +4027,24 @@ def test_a_cluster_before_the_last_phase_still_offers_stop(tmp_path, origin):
         _run(observer, evaluator, len(script))
     trigger, state = decider.asked[0]
     assert trigger.kind == "cluster" and state.phase == monitor.PHASES[origin] != LAST
-    assert state.phase_now == state.phase  # asked at a request of the same phase
-    assert state.resumed is False  # a live request, not the first one of a resume
-    assert a4.withheld_case(trigger, state) is None  # the case the allow rule allows
+    assert state.phase_now == state.phase
+    assert state.resumed is False
+    assert a4.withheld_case(trigger, state) is None
     assert list(a4.available_actions(trigger, state))[-1] == "stop"
     assert a4.withheld_actions(trigger, state) == {}
     assert _kinds(tmp_path) == ["trigger", "decision", "applied"]
 
 
 def test_a_crash_in_the_last_phase_offers_no_stop_and_logs_the_withheld_stop(tmp_path):
-    """The advising session's decision on Haochen's word (4 December, amendment 96, 96.5,
-    item 3): in the last phase stop is withheld at a crash as well, by the same allow
-    rule and with the same event, which names the case ``last phase`` and the crash's own
-    reason. The crash's menu is otherwise today's: continue and reset (G1 has restarted
-    the simulator already), and the run goes on."""
     decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
     observer, evaluator, script = _asked_in(tmp_path, "densify", decider, crash=True)
-    _run(observer, evaluator, len(script))  # no A4Stop: the stop is refused
+    _run(observer, evaluator, len(script))
     observer.close(search_returned=True)
     assert len(evaluator.calls) == len(script)
     trigger, state = decider.asked[0]
     assert (trigger.kind, trigger.at_eval_id) == ("crash", 2)
     assert (state.phase, state.phase_now, state.resumed) == (LAST, LAST, False)
-    assert state.last_phase_stored is True  # the crash's own row is one of it
+    assert state.last_phase_stored is True
     assert a4.withheld_case(trigger, state) == "last phase"
     assert list(a4.available_actions(trigger, state)) == ["continue", "reset"]
     assert a4.withheld_actions(trigger, state) == {"stop": a4.STOP_WITHHELD_CRASH}
@@ -4468,14 +4062,10 @@ def test_a_crash_in_the_last_phase_offers_no_stop_and_logs_the_withheld_stop(tmp
 
 
 def test_an_unconverged_base_in_the_last_phase_offers_no_stop(tmp_path):
-    """Amendment 96, 96.5, item 3, at an unconverged base. The engine stores its base row
-    first and asks next for a row of phase 0, so on HYSYS this trigger is decided before
-    the last phase; the rule is the same at any request: here the stand-in asks at a
-    request of the last phase, and then on a resume whose ledger holds a row of it."""
     decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
     evaluator = FakeEvaluator([], script=[_fail(1, "base"), row(2, "densify")])
     observer = _observer(tmp_path, evaluator, decide=decider)
-    _run(observer, evaluator, 2)  # no A4Stop: the stop is refused
+    _run(observer, evaluator, 2)
     assert len(evaluator.calls) == 2
     trigger, state = decider.asked[0]
     assert (trigger.kind, trigger.at_eval_id) == ("base_unconverged", 1)
@@ -4493,15 +4083,13 @@ def test_an_unconverged_base_in_the_last_phase_offers_no_stop(tmp_path):
     observer.close(search_returned=True)
     summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
     assert summary["withheld"] == {"base_unconverged: stop": 1}
-    # the base trigger left open, decided at a resume's replayed base request: the ledger
-    # holds a row of the last phase, so the stored rows withhold its stop
     folder = tmp_path / "resume"
     folder.mkdir()
     decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
     stored = [_fail(1, "base"), row(2, "backbone"), row(3, "densify")]
     evaluator = FakeEvaluator(stored, script=[1])
     observer = _observer(folder, evaluator, decide=decider)
-    observer.wrap(evaluator.evaluate)(request("base"))  # no A4Stop: the stop is refused
+    observer.wrap(evaluator.evaluate)(request("base"))
     trigger, state = decider.asked[0]
     assert (trigger.kind, state.resumed) == ("base_unconverged", True)
     assert (state.phase, state.phase_now) == ("base row", "base row")
@@ -4524,7 +4112,6 @@ def test_the_prompt_and_the_check_hold_the_withheld_stop():
     earlier = _state(CLUSTER, phase="COBYQA backbone")
     user = a4.build_prompt(CLUSTER, earlier, a4.available_actions(CLUSTER, earlier))[1]
     assert list(json.loads(user.split(ACTIONS_NOW)[1]))[-1] == "stop"
-    # the system prompt says the allow rule in plain words, and why
     sentence = (
         "It is not offered once the search has reached its last phase "
         f"({LAST}), where a stop would stop the search before the engine's own stop "
@@ -4537,7 +4124,6 @@ def test_the_prompt_and_the_check_hold_the_withheld_stop():
         "the point at which the trigger is decided can lie in a later phase."
     )
     assert sentence in " ".join(a4.SYSTEM_PROMPT.split())
-    # the check refuses it with why, and keeps it where it is offered
     made, problems = a4.validate(answer("stop"), CLUSTER, state)
     assert made is None
     assert problems == [
@@ -4550,17 +4136,14 @@ def test_the_prompt_and_the_check_hold_the_withheld_stop():
     ):
         made, problems = a4.validate(answer("stop"), trigger, shown)
         assert problems == [] and made.action == "stop"
-    # a cluster of the backbone asked at the first request of the last phase: no stop
     boundary = _state(CLUSTER, phase="COBYQA backbone", phase_now=LAST)
     menu = a4.available_actions(CLUSTER, boundary)
     user = a4.build_prompt(CLUSTER, boundary, menu)[1]
     assert list(json.loads(user.split(ACTIONS_NOW)[1])) == ["continue", "reset", "restart"]
-    assert "Phase of the search: COBYQA backbone." in user  # the row's phase, as before
+    assert "Phase of the search: COBYQA backbone." in user
     made, problems = a4.validate(answer("stop"), CLUSTER, boundary)
     assert made is None and problems[0].startswith(a4.STOP_WITHHELD)
     assert a4.withheld_case(CLUSTER, boundary) == "last phase"
-    # a cluster of the backbone asked at a check request, or at the first request of a
-    # resume: no stop either, each refused with its own case's reason
     assert a4.CHECK_PHASE == monitor.PHASES["drift_check"] == "check rows"
     for case, changes, why in (
         ("check point", {"phase_now": a4.CHECK_PHASE}, a4.STOP_WITHHELD_CHECK),
@@ -4573,16 +4156,10 @@ def test_the_prompt_and_the_check_hold_the_withheld_stop():
         assert menu == ["continue", "reset", "restart"]
         made, problems = a4.validate(answer("stop"), CLUSTER, shown)
         assert made is None and problems[0].startswith(why)
-    # where two cases hold, the first in the allow rule's order is named (review of
-    # the allow rule, should-fix 1): a cluster of the last phase at a resume or a check
-    late = _state(CLUSTER, phase_now="base row", resumed=True)  # phase: the last one
+    late = _state(CLUSTER, phase_now="base row", resumed=True)
     assert a4.withheld_case(CLUSTER, late) == "resume"
     late = _state(CLUSTER, phase_now=a4.CHECK_PHASE)
     assert a4.withheld_case(CLUSTER, late) == "check point"
-    # a crash and an unconverged base (amendment 96, 96.5, item 3): before the last
-    # phase today's menu, also at a check request and at the first request of a
-    # resume; once the search has reached its last phase (the request, the row or a
-    # stored row) no stop, the case named "last phase" with the kind's reason
     for changes in (
         {"phase": "COBYQA backbone"},
         {"phase": "COBYQA backbone", "phase_now": a4.CHECK_PHASE},
@@ -4611,7 +4188,6 @@ def test_the_prompt_and_the_check_hold_the_withheld_stop():
             assert "stop" not in a4.available_actions(trigger, shown)
             made, problems = a4.validate(answer("stop"), trigger, shown)
             assert made is None and problems[0].startswith(why)
-    # through the decider: the refusal is fed back once and the next try is accepted
     harness = FakeHarness(answer("stop"), answer("continue"))
     made = _decider(harness)(CLUSTER, state)
     assert (made.action, made.source, made.tries) == ("continue", "llm", 2)
@@ -4625,7 +4201,7 @@ def test_a_stop_from_a_decider_that_ignores_the_menu_is_refused_and_the_run_goes
 ):
     decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
     observer, evaluator, script = _asked_in(tmp_path, "densify", decider)
-    _run(observer, evaluator, len(script))  # no A4Stop
+    _run(observer, evaluator, len(script))
     assert len(evaluator.calls) == len(script)
     kinds = _kinds(tmp_path)
     assert kinds[:3] == ["trigger", WITHHELD, "a4_error"] and "applied" not in kinds
@@ -4633,21 +4209,16 @@ def test_a_stop_from_a_decider_that_ignores_the_menu_is_refused_and_the_run_goes
 
 
 def test_a_cluster_that_the_backbones_last_row_completes_is_asked_with_no_stop(tmp_path):
-    """The review's should-fix (4 December): a trigger is decided at the request after its
-    last row, so a cluster that the backbone's last row completes is decided at the first
-    request of the last phase. A stop there would end the search in that phase with no
-    stop rule, so it is withheld too; the phase A4 is shown stays the row's, and the
-    record names both."""
     decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
     script = [
         _fail(2, "backbone"),
         _fail(3, "backbone"),
-        _fail(4, "backbone"),  # the backbone's last row completes the cluster
-        row(5, "densify"),  # the first row of the last phase: A4 is asked at its request
+        _fail(4, "backbone"),
+        row(5, "densify"),
     ]
     evaluator = FakeEvaluator([row(1, "base")], script=script)
     observer = _observer(tmp_path, evaluator, decide=decider)
-    _run(observer, evaluator, len(script))  # no A4Stop: the stop is refused
+    _run(observer, evaluator, len(script))
     assert len(evaluator.calls) == len(script)
     trigger, state = decider.asked[0]
     assert (trigger.kind, trigger.at_eval_id) == ("cluster", 4)
@@ -4663,39 +4234,30 @@ def test_a_cluster_that_the_backbones_last_row_completes_is_asked_with_no_stop(t
         LAST,
     )
     assert (line["case"], line["reason"]) == ("last phase", a4.STOP_WITHHELD)
-    # a stored state of the same ledger is asked in the next stored row's phase: the
-    # same menu (the model check on stored windows)
     stored = a4.stored_state(trigger, evaluator.ledger.rows, VARIABLES, 40)
     assert (stored.phase, stored.phase_now) == ("COBYQA backbone", LAST)
     assert list(a4.available_actions(trigger, stored)) == ["continue", "reset", "restart"]
-    # with no later row it is not known, and the row's phase decides
     alone = a4.stored_state(trigger, evaluator.ledger.rows[:4], VARIABLES, 40)
     assert alone.phase_now is None
     assert list(a4.available_actions(trigger, alone))[-1] == "stop"
 
 
 def test_a_cluster_decided_at_a_check_request_offers_no_stop(tmp_path):
-    """The advising session's ruling of about 10:55 on 4 December (amendment 87), case
-    ``check point``: the backbone issues a drift check at its drift checkpoints
-    (``engine/backbone.py``), so a cluster that a backbone row completes can be decided at
-    a check request, after which the phase the search goes on in is not known. Its stop
-    is withheld with the case's own reason; the check row stays out of the cluster, and
-    the run goes on."""
     decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
     script = [
         _fail(2, "backbone"),
         _fail(3, "backbone"),
-        _fail(4, "backbone"),  # completes the cluster
-        row(5, "drift_check"),  # a check row: A4 is asked at its request
+        _fail(4, "backbone"),
+        row(5, "drift_check"),
         row(6, "backbone"),
     ]
     evaluator = FakeEvaluator([row(1, "base")], script=script)
     observer = _observer(tmp_path, evaluator, decide=decider)
-    _run(observer, evaluator, len(script))  # no A4Stop: the stop is refused
+    _run(observer, evaluator, len(script))
     assert len(evaluator.calls) == len(script) and len(decider.asked) == 1
     trigger, state = decider.asked[0]
     assert (trigger.kind, trigger.at_eval_id) == ("cluster", 4)
-    assert trigger.eval_ids == (1, 2, 3, 4)  # the base row and the three failures
+    assert trigger.eval_ids == (1, 2, 3, 4)
     assert evaluator.calls[3][1].origin == "drift_check"
     assert (state.phase, state.phase_now, state.resumed) == (
         "COBYQA backbone",
@@ -4713,43 +4275,33 @@ def test_a_cluster_decided_at_a_check_request_offers_no_stop(tmp_path):
         False,
     )
     assert (line["phase"], line["phase_now"]) == ("COBYQA backbone", a4.CHECK_PHASE)
-    # the model check on stored windows asks in the next stored row's phase: the same case
     stored = a4.stored_state(trigger, evaluator.ledger.rows, VARIABLES, 40)
     assert (stored.phase_now, stored.resumed) == (a4.CHECK_PHASE, False)
     assert a4.withheld_case(trigger, stored) == "check point"
 
 
 def test_a_cluster_carried_over_a_resume_loses_its_stop_once(tmp_path):
-    """The advising session's ruling of about 10:55 on 4 December (amendment 87), case
-    ``resume``: a cluster that an earlier invocation left open is decided at the resume's
-    first request, a replayed one of an early phase, whose phase is not the phase the
-    search goes on in. Its stop is withheld whether a row of the last phase is stored or
-    not (a deadline just before the first densify request stores none: the launcher
-    checks the deadline before the observer's pre-hook). The cost: an early cluster
-    carried over a resume loses its stop once; the next cluster, decided live at a search
-    request of an early phase, offers it again."""
     stored = [
         row(1, "base"),
         _fail(2, "backbone"),
         _fail(3, "backbone"),
-        _fail(4, "backbone"),  # the cluster, left open: no closing line
+        _fail(4, "backbone"),
     ]
     later = [
         *(row(i, "backbone") for i in range(5, 12)),
-        # the next cluster, once the first one's cooldown has passed
         *(_fail(i, "backbone") for i in (12, 13, 14)),
-        row(15, "backbone"),  # A4 is asked at its request
+        row(15, "backbone"),
     ]
     for tail in ([row(5, "densify")], []):
         folder = tmp_path / ("with_densify" if tail else "without_densify")
         folder.mkdir()
         decider = ScriptedDecider(*[decision("stop", reason="stand-in stop")] * 2)
-        script = [1] if tail else [1, 2, 3, 4, *later]  # served rows, then new ones
+        script = [1] if tail else [1, 2, 3, 4, *later]
         evaluator = FakeEvaluator([*stored, *tail], script=script)
         observer = _observer(folder, evaluator, decide=decider)
         assert observer._pending is not None and observer._pending.at_eval_id == 4
         evaluate = observer.wrap(evaluator.evaluate)
-        evaluate(request("base"))  # no A4Stop: the stop is refused
+        evaluate(request("base"))
         trigger, state = decider.asked[0]
         assert (trigger.kind, trigger.at_eval_id) == ("cluster", 4)
         assert (state.phase, state.phase_now, state.resumed) == (
@@ -4771,8 +4323,6 @@ def test_a_cluster_carried_over_a_resume_loses_its_stop_once(tmp_path):
         assert (line["phase"], line["phase_now"]) == ("COBYQA backbone", "base row")
         if tail:
             continue
-        # the run goes on: rows 2 to 4 served, rows 5 to 14 new; the next cluster, decided
-        # live at the request of a backbone row, offers stop again
         for _ in range(len(later) + 2):
             evaluate(_next_request(evaluator))
         with pytest.raises(monitor.A4Stop, match="stop chosen at the cluster trigger"):
@@ -4798,22 +4348,17 @@ def test_a_cluster_carried_over_a_resume_loses_its_stop_once(tmp_path):
 
 
 def test_a_last_phase_cluster_carried_over_a_resume_is_named_by_its_request(tmp_path):
-    """The review of the allow rule (4 December), should-fix 1: where two cases hold, the
-    first in the allow rule's order is named. A deadline just after a densify row
-    completes a cluster leaves it open; on the resume it is decided at the replayed base
-    request, so its line names the case ``resume`` with its reason, in step with the
-    line's ``phase_now`` and ``resumed``."""
     stored = [
         row(1, "base"),
         row(2, "backbone"),
         _fail(3, "densify"),
         _fail(4, "densify"),
-        _fail(5, "densify"),  # the cluster, left open: no closing line
+        _fail(5, "densify"),
     ]
     decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
-    evaluator = FakeEvaluator(stored, script=[1])  # the base row, served
+    evaluator = FakeEvaluator(stored, script=[1])
     observer = _observer(tmp_path, evaluator, decide=decider)
-    observer.wrap(evaluator.evaluate)(request("base"))  # no A4Stop: the stop is refused
+    observer.wrap(evaluator.evaluate)(request("base"))
     trigger, state = decider.asked[0]
     assert (trigger.kind, trigger.at_eval_id) == ("cluster", 5)
     assert (state.phase, state.phase_now, state.resumed) == (LAST, "base row", True)
@@ -4828,14 +4373,11 @@ def test_a_last_phase_cluster_carried_over_a_resume_is_named_by_its_request(tmp_
         "base row",
         True,
     )
-    # the same cluster decided live, at a request of its own phase: the last phase
     live = replace(state, phase_now=LAST, resumed=False)
     assert a4.withheld_case(trigger, live) == "last phase"
 
 
 def test_the_summary_counts_a_withheld_action_once_per_trigger():
-    """Review of 4 December, nit 2: a trigger asked again after an interruption has a
-    line for each time it was asked; the summary counts the trigger once."""
     line = {"event": WITHHELD, "trigger_id": "t1", "kind": "cluster", "action": "stop"}
     lines = [line, dict(line), {**line, "trigger_id": "t2"}]
     assert a4.event_counts(lines)["withheld"] == {"cluster: stop": 2}
@@ -4844,11 +4386,6 @@ def test_the_summary_counts_a_withheld_action_once_per_trigger():
 def test_failed_last_phase_rows_end_at_the_engines_own_stop_and_stay_in_the_record(
     monkeypatch, tmp_path
 ):
-    """The bench search's shape on the stand-in: every densify row fails, and the model
-    answers stop first at each cluster it is asked about. Stop is not on the menu, so the
-    refusal goes back to it, and the search runs to the engine's own end with a stop rule
-    (the launcher then runs F1, F2 and A3 on the rows found). Nothing is hidden: every
-    failed row stays in the ledger, and A4's log keeps each trigger with its window."""
     _proposals(monkeypatch)
     backend, evaluator, args = _engine(tmp_path)
     folder = evaluator.ledger.folder
@@ -4861,7 +4398,7 @@ def test_failed_last_phase_rows_end_at_the_engines_own_stop_and_stay_in_the_reco
     )
 
     def search(evaluate, rows, **kwargs):
-        def failing(request):  # every row of the last phase fails
+        def failing(request):
             regions = (fake.Region("column_cap", {}),)
             backend.regions = regions if request.origin == "densify" else ()
             return evaluate(request)
@@ -4871,11 +4408,11 @@ def test_failed_last_phase_rows_end_at_the_engines_own_stop_and_stay_in_the_reco
     result = monitor.guarded_search(
         _Guard(), evaluator, search, observer=observer, **args
     )
-    assert result.stop_rule in a4.STOP_RULES  # the engine's own end, not A4Stop
+    assert result.stop_rule in a4.STOP_RULES
     assert _search_json(folder)["stop_rule"] == result.stop_rule
     densify = [r for r in evaluator.ledger.rows if r["origin"] == "densify"]
     assert len(densify) >= 3
-    assert all(r["gate"]["status"] != "ok" for r in densify)  # each one kept
+    assert all(r["gate"]["status"] != "ok" for r in densify)
     events = _events(folder)
     clusters = [e for e in events if e["event"] == "trigger" and e["phase"] == LAST]
     asked = [e for e in events if e["event"] == "decision"]
@@ -4891,7 +4428,7 @@ def test_failed_last_phase_rows_end_at_the_engines_own_stop_and_stay_in_the_reco
         assert "stop" not in json.loads(call["prompts"][0].split(ACTIONS_NOW)[1])
         assert call["outcomes"] == ["rejected", "accepted"]
     ledger = {r["eval_id"]: r for r in evaluator.ledger.rows}
-    for trigger in clusters:  # each window names its rows and their failure labels
+    for trigger in clusters:
         assert all(i in ledger for i in trigger["eval_ids"])
         failed = [i for i in trigger["eval_ids"] if ledger[i]["gate"]["status"] != "ok"]
         assert len(failed) >= 3 and trigger["failure_labels"].count(None) == len(
@@ -4901,8 +4438,6 @@ def test_failed_last_phase_rows_end_at_the_engines_own_stop_and_stay_in_the_reco
 
 @pytest.mark.parametrize("origin", ["screening", "init", "backbone"])
 def test_a_crash_and_an_unconverged_base_before_the_last_phase_keep_stop(tmp_path, origin):
-    """Amendment 96, 96.5, item 3: outside the last phase a crash and an unconverged base
-    keep today's menu, stop included, and a stop chosen there ends the search as before."""
     decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
     observer, evaluator, script = _asked_in(tmp_path, origin, decider, crash=True)
     with pytest.raises(monitor.A4Stop, match="stop chosen at the crash trigger"):
@@ -4932,46 +4467,36 @@ def test_a_crash_and_an_unconverged_base_before_the_last_phase_keep_stop(tmp_pat
 @pytest.mark.parametrize(
     "stored, script, seen, case",
     [
-        # live: a crash of the backbone asked at a drift check request: today's menu
         (
             [],
             [row(2, "backbone", crash=True), row(3, "drift_check"), row(4, "backbone")],
             ("COBYQA backbone", a4.CHECK_PHASE, False, False),
             None,
         ),
-        # live: a crash of the last phase asked at a drift check request
         (
             [],
             [row(2, "densify", crash=True), row(3, "drift_check"), row(4, "densify")],
             (LAST, a4.CHECK_PHASE, False, True),
             "last phase",
         ),
-        # live: a crash at a drift check of the last phase, asked at the next densify request
         (
             [],
             [row(2, "densify"), row(3, "drift_check", crash=True), row(4, "densify")],
             (a4.CHECK_PHASE, LAST, False, True),
             "last phase",
         ),
-        # on a resume: a crash at a drift check of the backbone, left open by a deadline
         (
             [row(2, "backbone"), row(3, "drift_check", crash=True)],
             [1],
             (a4.CHECK_PHASE, "base row", True, False),
             None,
         ),
-        # on a resume: a crash at a drift check of the last phase, left open by a deadline
         (
             [row(2, "densify"), row(3, "drift_check", crash=True)],
             [1],
             (a4.CHECK_PHASE, "base row", True, True),
             "last phase",
         ),
-        # the stated limit (review of this change, should-fix 1): a crash on the
-        # backbone's last row, left open by a deadline at the first request of the last
-        # phase, which the launcher checks before the observer's pre-hook; decided on the
-        # resume with no row of the last phase stored, it keeps stop, though decided live
-        # at that request it would lose it
         (
             [row(2, "backbone"), row(3, "backbone", crash=True)],
             [1],
@@ -4983,18 +4508,10 @@ def test_a_crash_and_an_unconverged_base_before_the_last_phase_keep_stop(tmp_pat
 def test_a_crash_at_a_check_request_or_a_resume_keeps_or_loses_stop_by_its_phase_alone(
     tmp_path, stored, script, seen, case
 ):
-    """Amendment 96, 96.5, item 3, where two cases would hold: the cases ``resume`` and
-    ``check point`` are a cluster's, so at a crash only the last phase withholds stop, and
-    its line names ``last phase`` whatever the request. Before the last phase a crash
-    decided at a check request or at the first request of a resume keeps stop; in it, its
-    stop is withheld at such a request too, by the crash's row, by the request or by a
-    stored row of the last phase (a crash at a drift check, on a resume). The last case
-    pins the stated limit of ``a4.withheld_case``: the stored rows show only a phase the
-    search has reached."""
     decider = ScriptedDecider(decision("continue"))
     evaluator = FakeEvaluator([row(1, "base"), *stored], script=script)
     observer = _observer(tmp_path, evaluator, decide=decider)
-    if stored:  # the same command again: the crash left open is decided first
+    if stored:
         assert observer._pending is not None and observer._pending.kind == "crash"
         observer.wrap(evaluator.evaluate)(request("base"))
     else:
@@ -5013,19 +4530,12 @@ def test_a_crash_at_a_check_request_or_a_resume_keeps_or_loses_stop_by_its_phase
             ("last phase", a4.STOP_WITHHELD_CRASH)
         ]
         assert (withheld[0]["resumed"], withheld[0]["last_phase_stored"]) == seen[2:]
-    assert "a4_error" not in _kinds(tmp_path)  # continue is on every menu
+    assert "a4_error" not in _kinds(tmp_path)
 
 
 def test_a_try_of_record_ended_at_an_undecided_crash_resumes_without_asking_again(
     tmp_path,
 ):
-    """The stated limit of amendment 96, 96.5, item 3: in a try of record the drill's
-    crash (the only crash that ends one when the model gives no decision, amendment 155,
-    155.3, item 2), here of the last phase, ends the search before the next point when
-    the model does not decide it,
-    though stop is withheld from A4's menu there. The crash has its closing line, so the
-    same command run again resumes: the resumed observer has nothing pending, asks
-    nothing again for that crash, and the search goes on."""
     evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
     decider = ScriptedDecider(a4.fallback("rejected_3"))
     first = _observer(
@@ -5037,12 +4547,12 @@ def test_a_try_of_record_ended_at_an_undecided_crash_resumes_without_asking_agai
         evaluate(request())
     first.close(search_returned=False)
     assert _kinds(tmp_path) == ["crash_drill", "trigger", WITHHELD, "decision"]
-    assert _events(tmp_path)[0]["before_eval_id"] == 2  # the drill's line, its row
+    assert _events(tmp_path)[0]["before_eval_id"] == 2
     assert _events(tmp_path)[2]["case"] == "last phase"
     assert _events(tmp_path)[3]["source"] == "fallback"
-    assert len(evaluator.calls) == 1  # row 3 was never solved
+    assert len(evaluator.calls) == 1
 
-    evaluator.script = [1, 2, row(3)]  # the same command again: two served rows, one new
+    evaluator.script = [1, 2, row(3)]
     again = ScriptedDecider()
     second = _observer(
         tmp_path, evaluator, decide=again, stop_on_fallback=True, drill=_LineDrill(1)
@@ -5059,9 +4569,9 @@ def test_a_try_of_record_ended_at_an_undecided_crash_resumes_without_asking_agai
 @pytest.mark.parametrize(
     "changes, case",
     [
-        ({"resumed": True, "phase_now": a4.CHECK_PHASE}, "resume"),  # resume first
-        ({"resumed": True, "phase_now": "base row"}, "resume"),  # its row: the last phase
-        ({"phase_now": a4.CHECK_PHASE}, "check point"),  # its row: the last phase
+        ({"resumed": True, "phase_now": a4.CHECK_PHASE}, "resume"),
+        ({"resumed": True, "phase_now": "base row"}, "resume"),
+        ({"phase_now": a4.CHECK_PHASE}, "check point"),
         (
             {"resumed": True, "phase_now": a4.CHECK_PHASE, "last_phase_stored": True},
             "resume",
@@ -5079,12 +4589,7 @@ def test_a_try_of_record_ended_at_an_undecided_crash_resumes_without_asking_agai
 def test_where_two_cases_hold_at_a_cluster_the_first_in_the_rules_order_is_named(
     changes, case
 ):
-    """Amendment 91, 91.3 (tests owed): at a cluster the cases are tried in the allow
-    rule's order, resume, check point, last phase, and the first that holds is named with
-    its own reason: resume before check point. The stored rows do not enter a cluster's
-    rule (the ruling of about 10:55): in a live run a cluster is never decided at a search
-    request of an early phase once a row of the last phase is stored."""
-    shown = _state(CLUSTER, **changes)  # the cluster's row: the last phase, unless changed
+    shown = _state(CLUSTER, **changes)
     assert a4.withheld_case(CLUSTER, shown) == case
     if case is None:
         assert a4.withheld_actions(CLUSTER, shown) == {}
@@ -5095,22 +4600,17 @@ def test_where_two_cases_hold_at_a_cluster_the_first_in_the_rules_order_is_named
 
 @pytest.mark.parametrize("origin", ["eps_pair", "verify"])
 def test_a_cluster_decided_at_any_check_request_offers_no_stop(tmp_path, origin):
-    """Amendment 91, 91.3 (tests owed): every check request is the case ``check point``,
-    not a drift check only: an ``eps_pair`` request (the engine's epsilon checks when
-    phase 1 ends) and a ``verify`` request. Today's launcher runs the front's
-    verification on an evaluator of its own, with no observer, so A4 never sees a
-    ``verify`` request; the case pins the rule should one reach it."""
     decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
     script = [
         _fail(2, "init"),
         _fail(3, "init"),
-        _fail(4, "init"),  # completes the cluster
-        row(5, origin),  # a check row: A4 is asked at its request
+        _fail(4, "init"),
+        row(5, origin),
         row(6, "backbone"),
     ]
     evaluator = FakeEvaluator([row(1, "base")], script=script)
     observer = _observer(tmp_path, evaluator, decide=decider)
-    _run(observer, evaluator, len(script))  # no A4Stop: the stop is refused
+    _run(observer, evaluator, len(script))
     assert len(evaluator.calls) == len(script) and len(decider.asked) == 1
     trigger, state = decider.asked[0]
     assert (trigger.kind, trigger.at_eval_id) == ("cluster", 4)
@@ -5131,18 +4631,12 @@ def test_a_cluster_decided_at_any_check_request_offers_no_stop(tmp_path, origin)
 
 
 def test_the_model_check_counts_rows_of_the_last_phase_only_up_to_the_trigger():
-    """Review of amendment 96's change, should-fix 2: ``stored_state`` reads
-    ``last_phase_stored`` from the rows up to the trigger's last row, as the live ledger
-    holds them when A4 is asked. A crash of the backbone keeps stop in the model check
-    though rows of the last phase follow it in the ledger, as a live observer offers it
-    there; a crash at a drift check of the last phase with no row after it loses it by
-    the stored rows alone, with the crash's reason."""
     rows = [
         row(1, "base"),
-        row(2, "backbone", crash=True),  # a crash of the backbone; a backbone row follows
+        row(2, "backbone", crash=True),
         row(3, "backbone"),
         row(4, "densify"),
-        row(5, "drift_check", crash=True),  # a crash at a drift check of the last phase
+        row(5, "drift_check", crash=True),
         row(6, "densify"),
     ]
     triggers = monitor.TriggerScanner(monitor.A4Settings()).scan_all(rows)
@@ -5153,15 +4647,12 @@ def test_the_model_check_counts_rows_of_the_last_phase_only_up_to_the_trigger():
     assert (state.resumed, state.last_phase_stored) == (False, False)
     assert a4.withheld_case(early, state) is None
     assert list(a4.available_actions(early, state)) == ["continue", "reset", "stop"]
-    # the crash at the drift check with no row after it: neither its row nor a request
-    # shows the last phase, and the stored densify row withholds its stop
     state = a4.stored_state(late, rows[:5], VARIABLES, 40)
     assert (state.phase, state.phase_now) == (a4.CHECK_PHASE, None)
     assert (state.resumed, state.last_phase_stored) == (False, True)
     assert a4.withheld_case(late, state) == "last phase"
     assert a4.withheld_actions(late, state) == {"stop": a4.STOP_WITHHELD_CRASH}
     assert list(a4.available_actions(late, state)) == ["continue", "reset"]
-    # with the next densify row stored, the request of the last phase withholds it too
     state = a4.stored_state(late, rows, VARIABLES, 40)
     assert (state.phase_now, state.last_phase_stored) == (LAST, True)
     assert a4.withheld_case(late, state) == "last phase"
